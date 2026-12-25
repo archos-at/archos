@@ -3,6 +3,7 @@ import { internalApiRoute, parseQuery } from '@/lib/api/handler'
 import { requireVerifiedContext } from '@/lib/api/internal-envelope'
 import { withOptionalSystemReader, withTenant } from '@/lib/db/tenant-context'
 import { NotFoundError } from '@/lib/api/errors'
+import { refuseLicensedFileForScript } from '@/lib/base-knowledge/door-guard'
 import { restrictedCollectionBase } from '@/lib/authz/folder-access-rule'
 import { drawableRestrictedCollections } from '@/lib/conversations/restricted-use'
 import { decisionFromRequest, withTurnShelves } from '@/lib/conversation-context'
@@ -33,6 +34,7 @@ const querySchema = z
     version: versionSelectorSchema.optional(),
     history: z.literal('1').optional(),
     calibrationsPage: z.coerce.number().int().min(1).optional(),
+    forScript: z.literal('1').optional(),
   })
   .transform(({ documentId, filename, ...rest }, ctx) => {
     const target: DocumentFileTarget | null = documentId ? { documentId } : filename ? { filename } : null
@@ -157,6 +159,7 @@ export const GET = internalApiRoute(
       return withTenant({ organizationId: context.organizationId, userId: context.userId }, async () => {
         await requireReadable(query.collection, context, decision)
         const found = await lookUp(query, context.organizationId, { userId: context.userId })
+        if (query.forScript) await refuseLicensedFileForScript(context.organizationId, found.documentId)
         return withCalibrations(found, query.calibrationsPage, context)
       })
     }

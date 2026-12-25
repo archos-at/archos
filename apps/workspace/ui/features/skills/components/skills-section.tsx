@@ -1,9 +1,12 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { JSX, Ref } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Library, MoreHorizontal, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { PresentRows } from '@/components/motion/presence-list'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -28,6 +31,7 @@ import {
   type SkillScope,
 } from '@/adapters/api/skills-client'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import type { SkillsInReach } from '../lib/skills-in-reach'
 import { SkillCategoryManager } from './skill-category-manager'
 import { SkillDetail } from './skill-detail'
 import { SkillEditorDialog } from './skill-editor-dialog'
@@ -36,16 +40,17 @@ export interface SkillsSectionProps {
   holder: SkillScope
   projectId?: string
   canWrite: boolean
+  initial?: SkillsInReach
 }
 
 function rowKey(skill: SkillListItem): string {
   return skill.id ?? `platform:${skill.name}`
 }
 
-export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProps): JSX.Element {
+export function SkillsSection({ holder, projectId, canWrite, initial }: SkillsSectionProps): JSX.Element {
   const t = useTranslations(skillsCopy)
-  const [skills, setSkills] = useState<SkillListItem[] | null>(null)
-  const [categories, setCategories] = useState<SkillCategoryListItem[]>([])
+  const [skills, setSkills] = useState<SkillListItem[] | null>(initial?.skills ?? null)
+  const [categories, setCategories] = useState<SkillCategoryListItem[]>(initial?.categories ?? [])
   const [error, setError] = useState(false)
   const [editor, setEditor] = useState<{ open: boolean; skill: SkillListItem | null; key: number }>({
     open: false,
@@ -67,9 +72,10 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
       .catch(() => setError(true))
   }, [projectId])
 
+  const known = initial !== undefined
   useEffect(() => {
-    load()
-  }, [load])
+    if (!known) load()
+  }, [known, load])
 
   const own = useMemo(() => (skills ?? []).filter((skill) => skill.scope === holder), [skills, holder])
   const offers = useMemo(
@@ -86,6 +92,16 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
   const selectedSkill = (skills ?? []).find((skill) => rowKey(skill) === selected) ?? null
   const categoryName = (id: string | null) =>
     id ? (categories.find((category) => category.id === id)?.name ?? null) : null
+
+  const contentRef = useRef<HTMLDivElement>(null)
+  const stateKey = error ? 'error' : skills === null ? 'loading' : 'ready'
+  const rowsKey =
+    stateKey === 'ready'
+      ? [own, offers, alsoInReach].map((list) => list.map(rowKey).join('|')).join('!')
+      : ''
+  const contentKey = `${stateKey}:${rowsKey}`
+  useSwapFade(contentRef, contentKey)
+  useHeightGlide(contentRef, contentKey)
 
   const toggle = async (skill: SkillListItem, enabled: boolean) => {
     const key = rowKey(skill)
@@ -111,6 +127,7 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
       await deleteSkill(doomed.id!)
       capturePosthog('skill_deleted', { scope: doomed.scope })
       setConfirm(null)
+      setSelected(null)
       setSkills((prev) => prev?.filter((row) => row.id !== doomed.id) ?? prev)
     } catch {
       toast.error(t('editor.saveError'))
@@ -122,76 +139,19 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
   const openEditor = (skill: SkillListItem | null) =>
     setEditor((current) => ({ open: true, skill, key: current.key + 1 }))
 
-  const rowMenu = (skill: SkillListItem): ActionMenuEntry[] => [
-    { type: 'item', id: 'edit', label: t('toolbox.actions.edit'), icon: Pencil, onSelect: () => openEditor(skill) },
-    {
-      type: 'item',
-      id: 'delete',
-      label: t('toolbox.actions.delete'),
-      icon: Trash2,
-      variant: 'destructive',
-      onSelect: () => setConfirm(skill),
-    },
-  ]
-
-  const renderRow = (skill: SkillListItem, editable: boolean, showHolder = false) => {
-    const note = !skill.enabled
-      ? t('toolbox.origin.disabled')
-      : skill.shadowedBy
-        ? t('toolbox.holder.shadowedBy', { holder: t(`toolbox.holder.${skill.shadowedBy}`) })
-        : null
-    return (
-      <li key={rowKey(skill)} className="flex items-center gap-3 py-3" data-testid="skill-row">
-        <div className={cn('min-w-0 flex-1', !skill.enabled && 'opacity-60')}>
-          <button
-            type="button"
-            onClick={() => setSelected(rowKey(skill))}
-            data-attr="skill-open"
-            className="max-w-full truncate rounded-sm text-left font-mono text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2"
-            aria-label={t('toolbox.actions.openAria', { name: skill.name })}
-          >
-            <span aria-hidden className="text-muted-foreground">
-              /
-            </span>
-            {skill.name}
-          </button>
-          <p className="text-muted-foreground line-clamp-1 text-sm">{skill.description}</p>
-          {(note || showHolder) && (
-            <p className="text-muted-foreground mt-0.5 text-xs" data-testid="skill-note">
-              {[showHolder ? t(`toolbox.holder.${skill.scope}`) : null, note]
-                .filter(Boolean)
-                .join(' · ')}
-            </p>
-          )}
-        </div>
-        {editable && (
-          <Switch
-            checked={skill.enabled}
-            disabled={busy.includes(rowKey(skill))}
-            onCheckedChange={(next) => void toggle(skill, next)}
-            data-attr="skill-toggle"
-            aria-label={t('toolbox.actions.enabledAria', { name: skill.name })}
-          />
-        )}
-        {editable && skill.id && (
-          <ActionMenu
-            mode="dropdown"
-            entries={rowMenu(skill)}
-            trigger={
-              <Button
-                variant="ghost"
-                size="icon"
-                className="text-muted-foreground size-8"
-                aria-label={t('section.rowActions', { name: skill.name })}
-              >
-                <MoreHorizontal className="size-4" aria-hidden />
-              </Button>
-            }
-          />
-        )}
-      </li>
-    )
-  }
+  const row = (skill: SkillListItem, editable: boolean, showHolder = false) => (
+    <SkillRow
+      key={rowKey(skill)}
+      skill={skill}
+      editable={editable}
+      showHolder={showHolder}
+      busy={busy.includes(rowKey(skill))}
+      onOpen={() => setSelected(rowKey(skill))}
+      onToggle={(next) => void toggle(skill, next)}
+      onEdit={() => openEditor(skill)}
+      onDelete={() => setConfirm(skill)}
+    />
+  )
 
   return (
     <Card data-testid={`skills-section-${holder}`}>
@@ -226,33 +186,41 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
         </div>
       </CardHeader>
       <CardContent>
-        {skills === null && !error && <Skeleton className="h-16 w-full rounded-md" />}
-        {error && <LoadError title={t('toolbox.loadError')} onRetry={load} />}
-        {skills !== null && !error && (
-          <div className="flex flex-col gap-6">
-            {own.length > 0 ? (
-              <ul className="divide-y" aria-label={t(`section.${holder}.title`)}>
-                {own.map((skill) => renderRow(skill, skill.canEdit))}
-              </ul>
-            ) : (
-              <p className="text-muted-foreground text-sm" data-testid="skills-empty">
-                {t(`section.${holder}.empty`)}
-              </p>
-            )}
-            {offers.length > 0 && (
-              <div>
-                <SectionLabel>{t('curated.origin')}</SectionLabel>
-                <ul className="mt-1 divide-y">{offers.map((skill) => renderRow(skill, canWrite))}</ul>
-              </div>
-            )}
-            {alsoInReach.length > 0 && (
-              <div>
-                <SectionLabel>{t('section.project.alsoInReach')}</SectionLabel>
-                <ul className="mt-1 divide-y">{alsoInReach.map((skill) => renderRow(skill, false, true))}</ul>
-              </div>
-            )}
-          </div>
-        )}
+        <div ref={contentRef}>
+          {skills === null && !error && <Skeleton className="h-16 w-full rounded-md" />}
+          {error && <LoadError title={t('toolbox.loadError')} onRetry={load} />}
+          {skills !== null && !error && (
+            <div className="flex flex-col gap-6">
+              {own.length > 0 ? (
+                <ul className="divide-y" aria-label={t(`section.${holder}.title`)}>
+                  <PresentRows>
+                    {own.map((skill) => row(skill, skill.canEdit))}
+                  </PresentRows>
+                </ul>
+              ) : (
+                <p className="text-muted-foreground text-sm" data-testid="skills-empty">
+                  {t(`section.${holder}.empty`)}
+                </p>
+              )}
+              {offers.length > 0 && (
+                <div>
+                  <SectionLabel>{t('curated.origin')}</SectionLabel>
+                  <ul className="mt-1 divide-y">
+                    {offers.map((skill) => row(skill, canWrite))}
+                  </ul>
+                </div>
+              )}
+              {alsoInReach.length > 0 && (
+                <div>
+                  <SectionLabel>{t('section.project.alsoInReach')}</SectionLabel>
+                  <ul className="mt-1 divide-y">
+                    {alsoInReach.map((skill) => row(skill, false, true))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
       </CardContent>
 
       <SkillDetail
@@ -310,5 +278,99 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
         />
       )}
     </Card>
+  )
+}
+
+function SkillRow({
+  ref,
+  skill,
+  editable,
+  showHolder,
+  busy,
+  onOpen,
+  onToggle,
+  onEdit,
+  onDelete,
+}: {
+  ref?: Ref<HTMLLIElement>
+  skill: SkillListItem
+  editable: boolean
+  showHolder: boolean
+  busy: boolean
+  onOpen: () => void
+  onToggle: (enabled: boolean) => void
+  onEdit: () => void
+  onDelete: () => void
+}): JSX.Element {
+  const t = useTranslations(skillsCopy)
+  const rowRef = useRef<HTMLLIElement>(null)
+  useImperativeHandle(ref, () => rowRef.current as HTMLLIElement)
+  const note = !skill.enabled
+    ? t('toolbox.origin.disabled')
+    : skill.shadowedBy
+      ? t('toolbox.holder.shadowedBy', { holder: t(`toolbox.holder.${skill.shadowedBy}`) })
+      : null
+  useHeightGlide(rowRef, note ?? '')
+  const menu: ActionMenuEntry[] = [
+    { type: 'item', id: 'edit', label: t('toolbox.actions.edit'), icon: Pencil, onSelect: onEdit },
+    {
+      type: 'item',
+      id: 'delete',
+      label: t('toolbox.actions.delete'),
+      icon: Trash2,
+      variant: 'destructive',
+      onSelect: onDelete,
+    },
+  ]
+  return (
+    <li ref={rowRef} className="flex items-center gap-3 py-3" data-testid="skill-row">
+      <div className={cn('min-w-0 flex-1', !skill.enabled && 'opacity-60')}>
+        <button
+          type="button"
+          onClick={onOpen}
+          data-attr="skill-open"
+          className="max-w-full truncate rounded-sm text-left font-mono text-sm font-medium hover:underline focus-visible:ring-2"
+          aria-label={t('toolbox.actions.openAria', { name: skill.name })}
+        >
+          <span aria-hidden className="text-muted-foreground">
+            /
+          </span>
+          {skill.name}
+        </button>
+        <p className="text-muted-foreground line-clamp-1 text-sm">{skill.description}</p>
+        {(note || showHolder) && (
+          <p className="text-muted-foreground mt-0.5 text-xs" data-testid="skill-note">
+            {[showHolder ? t(`toolbox.holder.${skill.scope}`) : null, note]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+        )}
+      </div>
+      {editable && (
+        <Switch
+          checked={skill.enabled}
+          disabled={busy}
+          onCheckedChange={onToggle}
+          data-attr="skill-toggle"
+          aria-label={t('toolbox.actions.enabledAria', { name: skill.name })}
+        />
+      )}
+      {editable && skill.id && (
+        <ActionMenu
+          mode="dropdown"
+          entries={menu}
+          trigger={
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-muted-foreground size-8"
+              aria-label={t('section.rowActions', { name: skill.name })}
+            >
+              <MoreHorizontal className="size-4" aria-hidden />
+            </Button>
+          }
+        />
+      )}
+    </li>
   )
 }

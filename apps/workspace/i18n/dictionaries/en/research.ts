@@ -19,6 +19,7 @@ export const research = {
       stopped: 'Stopped',
       failed: 'Failed',
       handedOff: 'Task created',
+      interrupted: 'Answer interrupted',
       refused: 'Not handled',
     },
     loggedOutTitle: '{productName} opens after your organization is verified.',
@@ -45,52 +46,6 @@ export const research = {
     rename: 'Rename',
     delete: 'Delete',
     changedOn: 'Changed {date}',
-  },
-
-  dataSources: {
-    loading: 'Loading data sources',
-    loadingEllipsis: 'Loading data sources...',
-    unableToLoad: 'Unable to load data sources',
-    retryAria: 'Retry loading data sources',
-  },
-
-  sourceBasis: {
-    label: 'Data basis',
-    triggerAria: 'Data basis: {summary}. Opens the picker.',
-    description: 'Where {productName} may search. What it actually used is in the derivation.',
-    allSources: 'All sources',
-    internalOnly: 'Project knowledge only',
-    overflowAria: '{count, plural, one {# more source type} other {# more source types}}',
-    alwaysOn: 'Always included',
-    alwaysOnChip: 'Always on',
-    external: 'External sources',
-    signInRequired: 'Sign-in required',
-    signInReason: 'Sign in to use this source.',
-    lockedBusy: 'The data basis cannot be changed while research is running.',
-    noExternalWarning: '{productName} will then search only your project documents.',
-    presetsLabel: 'Presets',
-    emptyTitle: 'No external sources',
-    emptyBody:
-      'No external sources are enabled for this project right now. {productName} searches your project documents.',
-    toggleAria: 'Allow {name}',
-    strata: {
-      law: 'Building law',
-      office: 'Office library',
-      project: 'Project knowledge',
-      auto: 'Web',
-    },
-    presets: {
-      all: 'All sources',
-      law: 'Building law & guidelines',
-      project: 'Project documents',
-      office: 'Office library',
-    },
-    knowledge: {
-      projectName: 'Project knowledge',
-      projectDescription: 'Your project documents in this project.',
-      officeName: 'Office library',
-      officeDescription: 'Shared documents from your office.',
-    },
   },
 
   deleteFeedback: {
@@ -130,15 +85,6 @@ export const research = {
     },
   },
 
-
-
-
-
-  fileCard: {
-    lines: '{count, plural, one {# line} other {# lines}}',
-    content: 'Content',
-  },
-
   fileSourceCard: {
     statusUploading: 'Uploading...',
     statusIngesting: 'Reading',
@@ -146,11 +92,8 @@ export const research = {
     statusError: 'Error',
     statusHeld: 'Held back',
     statusStored: 'Filed',
-    statusDeleting: 'Deleting...',
     statusCanceled: 'Canceled',
     dismiss: 'Dismiss {title}',
-    expiryPending: 'Deletion Pending - Reupload',
-    expiresIn: 'Expires in {minutes} min',
     deleteDisabled: 'Delete {title} (disabled)',
     delete: 'Delete {title}',
     waitUpload: 'Wait for upload to complete',
@@ -163,8 +106,6 @@ export const research = {
     uploadTo: 'Upload To',
     targetProject: 'Project knowledge',
     targetSession: 'Private session',
-    targetProjectLower: 'project knowledge',
-    targetSessionLower: 'private session',
     availableInProject: 'Available in this project.',
     projectFilesManagedInFiles: 'Delete project files in the project’s files.',
     preparingCorpus: 'Preparing project knowledge...',
@@ -173,7 +114,8 @@ export const research = {
     checkingFiles: 'Checking for files...',
     setupBackend: 'Files become available once the connection to {productName} is up.',
     noAttachedFiles: 'No Attached Files',
-    filesGoTo: 'Files uploaded here go to {target} unless removed.',
+    filesGoToProject: 'Files added here go to the project’s documents, for everyone on the project.',
+    filesGoToSession: 'Files from here belong to this chat only.',
     filesCount: '{target} Files ({count})',
     loadingFilesEllipsis: 'Loading files...',
     addFiles: 'Add files',
@@ -181,10 +123,18 @@ export const research = {
     addFile: '+ Add File',
   },
 
+  waitingText: {
+    onItsWay: 'Your text goes into the chat as soon as it is open.',
+    kept: 'This text is not in any chat yet. It goes in when you open the chat you wrote it for again.',
+    copy: 'Copy',
+    copied: 'Copied',
+    discard: 'Discard',
+  },
   inputArea: {
     subjectCleared: 'No longer asking about that file.',
     subjectClearedUndo: 'Undo',
     showFileFailed: 'The file can’t be opened right now.',
+    aiDisclosureShort: '{productName} is an AI and can be wrong. Check the sources.',
     aiDisclosure:
       '{productName} is an AI — answers can be wrong; verify them against the cited files.',
     placeholderDefault: 'Check data sources and ask a research question...',
@@ -209,6 +159,7 @@ export const research = {
     dropRefusedReadOnly: 'You can read this chat but not add files to it.',
     dropRefusedAnswering: '{productName} is answering. Attach files once the answer is complete.',
     dropRefusedQuestion: 'Answer {productName}’s question first, then attach files.',
+    dropRefusedApproval: 'First decide what {productName} may do, then you can attach files.',
     dropRefusedUploading: 'Wait until the current upload is finished.',
     selectFiles: 'Select files to upload',
     sendResponse: 'Send response',
@@ -282,8 +233,7 @@ export const research = {
     filterAll: 'All',
     filterChats: 'Chats',
     filterResearch: 'Deep Research',
-    noRuns: 'No deep research runs yet',
-    noRunsDescription: 'Deep research runs from this project will be listed here.',
+    startedByAgent: 'By {productName}',
   },
 
 

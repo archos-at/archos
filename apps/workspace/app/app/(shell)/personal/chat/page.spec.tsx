@@ -13,6 +13,7 @@ vi.mock('@/lib/conversations/chat-route', () => ({ chatRouteElsewhere: elsewhere
 vi.mock('@/lib/db/tenant-context', () => ({ runWithTenantSlot: (fn: () => unknown) => fn() }))
 vi.mock('./personal-chat-client', () => ({ PersonalChatClient: () => null }))
 
+import { LookOfferOnArrival } from '@/features/chat/look-offers'
 import PersonalChatPage from './page'
 
 beforeEach(() => {
@@ -48,9 +49,9 @@ describe('the server tells the personal chat whether it resumes one, so its firs
 
   beforeEach(() => cookieNames.clear())
 
-  test('no personal chat to resume: the greeting, with the name the server knows', async () => {
+  test('no personal chat to resume: the greeting, with the name the server knows and the office’s look on offer once the first steps are done', async () => {
     cookieNames.add('chat_resume.p1')
-    expect(await arrivalOf({})).toEqual({ resumes: false, greetingName: 'Anna Berger' })
+    expect(await arrivalOf({})).toEqual({ resumes: false, greetingName: 'Anna Berger', standing: <LookOfferOnArrival /> })
   })
 
   test('a personal chat to resume: the skeleton', async () => {

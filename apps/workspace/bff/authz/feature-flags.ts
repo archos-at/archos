@@ -37,6 +37,7 @@ export const FEATURE_FLAGS = {
   officeStandards: 'office-standards',
   reviewInvites: 'review-invites',
   reviewMeetings: 'review-meetings',
+  connectors: 'connectors',
 } as const
 
 export type KnownFeatureFlag = (typeof FEATURE_FLAGS)[keyof typeof FEATURE_FLAGS]
@@ -67,6 +68,7 @@ export const FLAG_KINDS: Readonly<Record<KnownFeatureFlag, 'entitlement' | 'roll
   'office-standards': 'entitlement',
   'review-invites': 'entitlement',
   'review-meetings': 'entitlement',
+  connectors: 'entitlement',
   'web-search': 'rollout',
   'project-knowledge-page': 'rollout',
   'image-upload': 'rollout',
@@ -119,6 +121,14 @@ export function isReviewInvitesEnabled(session: Pick<UserSession, 'featureFlags'
 
 export function isReviewMeetingsEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
   return isFeatureEnabled(session, FEATURE_FLAGS.reviewMeetings)
+}
+
+export function isConnectorsEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
+  return isFeatureEnabled(session, FEATURE_FLAGS.connectors)
+}
+
+export function isModelSettingsEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
+  return isFeatureEnabled(session, FEATURE_FLAGS.modelConfiguration) || isFeatureEnabled(session, FEATURE_FLAGS.byokLlm)
 }
 
 export function isAgentWakesEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {

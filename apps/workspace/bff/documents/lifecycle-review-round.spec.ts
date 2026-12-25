@@ -17,7 +17,6 @@ vi.mock('./version-repository', () => ({
   insertDocumentVersion: vi.fn(),
   insertPublishedVersion: vi.fn(),
   listDocumentVersions: vi.fn(),
-  nextVersionNumber: vi.fn().mockResolvedValue(2),
   compareAndSwapVersionState: vi.fn(),
   promoteVersionToPublished: vi.fn(),
   setDocumentLifecycle: vi.fn(),
@@ -26,7 +25,7 @@ vi.mock('./version-repository', () => ({
 }))
 vi.mock('./repository', () => ({
   findDocumentInOrg: vi.fn(),
-  findFolderPathInProject: vi.fn().mockResolvedValue('Berichte'),
+  findFolderPathOnShelf: vi.fn().mockResolvedValue('Berichte'),
 }))
 vi.mock('../files/declaration', () => ({ declareDocuments: vi.fn().mockResolvedValue([]) }))
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
@@ -36,7 +35,7 @@ vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
 vi.mock('@/lib/events/bus', () => ({ publishToUsers: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({
   emitInboxItems: vi.fn(),
-  resolveInboxItemsFor: vi.fn(),
+  resolveInboxItemsAnchoredOn: vi.fn(),
 }))
 vi.mock('./reviewers', () => ({
   listReviewCandidates: vi.fn(),
@@ -65,7 +64,7 @@ import { getAccessibleDocument } from './access'
 import { resolvePeople } from '@/lib/sharing/directory'
 import { recordAuditEvent } from '@/lib/audit/service'
 import { publishToUsers } from '@/lib/events/bus'
-import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
+import { emitInboxItems, resolveInboxItemsAnchoredOn } from '@/lib/inbox/service'
 import { listReviewCandidates, resolveReviewers } from './reviewers'
 import {
   compareAndSwapVersionState,
@@ -76,6 +75,8 @@ import {
   listDocumentVersions,
 } from './version-repository'
 import { renderVersionBytes, writeVersionContent } from './version-content'
+import { subscribe } from '@/lib/realtime/hub'
+import { documentRoomTopic } from '@/lib/realtime/document-topic'
 import { transitionDocumentVersion } from './lifecycle'
 import { session, document, version, approvedInOneStep } from './lifecycle.fixtures'
 
@@ -133,6 +134,23 @@ describe('transitionDocumentVersion — a held document', () => {
     await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'submit', { reviewerUserIds: ['user_a'] })
 
     expect(emitInboxItems).toHaveBeenCalled()
+  })
+})
+
+describe('transitionDocumentVersion — whoever has the document open', () => {
+  it.each([
+    ['submit', 'draft', 'in_review'],
+    ['withdraw', 'in_review', 'draft'],
+  ] as const)('hears of it at once: %s', async (op, before, after) => {
+    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: before }))
+    vi.mocked(compareAndSwapVersionState).mockResolvedValue(version({ state: after }))
+    const heard = vi.fn()
+    const leave = subscribe(documentRoomTopic('doc_1'), heard)
+
+    await transitionDocumentVersion(session, 'doc_1', 'ver_1', op, op === 'submit' ? { reviewerUserIds: ['user_a'] } : {})
+
+    leave()
+    expect(heard.mock.calls).toEqual([[{ kind: 'standing.changed' }]])
   })
 })
 
@@ -198,15 +216,6 @@ describe('transitionDocumentVersion — effects', () => {
     expect(order).toContain('swap')
   })
 
-  it('submits an Unvergeben draft rather than refusing it', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft' }))
-    vi.mocked(compareAndSwapVersionState).mockResolvedValue(version({ state: 'in_review' }))
-
-    await expect(
-      transitionDocumentVersion(session, 'doc_1', 'ver_1', 'submit', {}),
-    ).resolves.toMatchObject({ state: 'in_review' })
-  })
-
   it('records the sole-editor waiver on the audit event', async () => {
     vi.mocked(resolveReviewers).mockResolvedValue({
       reviewers: [session.userId],
@@ -234,7 +243,7 @@ describe('transitionDocumentVersion — effects', () => {
     expect(compareAndSwapVersionState).toHaveBeenCalledWith(
       'ver_1',
       'org_1',
-      { state: 'draft', round: 'none' },
+      { state: 'draft', round: 'none', contentHash: 'sha256:abc' },
       expect.objectContaining({ submittedBy: session.userId, submittedByActor: 'agent' }),
       expect.objectContaining({ kind: 'open', requestedBy: session.userId, requestedByActor: 'agent' }),
     )
@@ -261,10 +270,7 @@ describe('transitionDocumentVersion — effects', () => {
     })
     expect(emissions[0].payload).toHaveProperty('dueAt')
     expect(typeof (emissions[0].payload as { dueAt: unknown }).dueAt).toBe('string')
-    expect((emissions[0].payload as { excerpt: unknown }).excerpt).toContain(
-      'Bitte die Fluchtweglänge prüfen.',
-    )
-    expect((emissions[0].payload as { excerpt: unknown }).excerpt).toContain('2026-09-20')
+    expect(emissions[0].payload).toMatchObject({ excerpt: 'Bitte die Fluchtweglänge prüfen.', dueOn: '2026-09-20' })
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         metadata: expect.objectContaining({
@@ -291,24 +297,6 @@ describe('transitionDocumentVersion — effects', () => {
     expect(emissions[0].payload).toMatchObject({ previousVersionId: 'ver_2' })
     expect(findPreviousVersion).toHaveBeenCalledWith('doc_1', 'org_1', 3)
     expect(listDocumentVersions).not.toHaveBeenCalled()
-  })
-
-  it('asks the direct predecessor query even past 200 versions', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft', versionNumber: 201 }))
-    vi.mocked(compareAndSwapVersionState).mockResolvedValue(
-      version({ state: 'in_review', versionNumber: 201 }),
-    )
-    vi.mocked(findPreviousVersion).mockResolvedValue(
-      version({ id: 'ver_200', versionNumber: 200 }),
-    )
-
-    await transitionDocumentVersion(session, 'doc_1', 'ver_201', 'submit', {
-      reviewerUserIds: ['user_a'],
-    })
-
-    expect(findPreviousVersion).toHaveBeenCalledWith('doc_1', 'org_1', 201)
-    const emissions = vi.mocked(emitInboxItems).mock.calls[0][0]
-    expect(emissions[0].payload).toMatchObject({ previousVersionId: 'ver_200' })
   })
 
   it('falls back to no previous version for a first version and on a query failure', async () => {
@@ -340,21 +328,18 @@ describe('transitionDocumentVersion — effects', () => {
     })
   })
 
-  it('resolves the round for every reviewer, not only the one who decided', async () => {
+  it('resolves the round for everybody it was sent to, whoever may review the document by now', async () => {
     vi.mocked(findDocumentVersion).mockResolvedValue(version())
     approvedInOneStep()
 
-    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'approve', {
-      reviewerUserIds: ['user_a', 'user_b'],
-    })
+    await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'approve')
 
-    const targets = vi.mocked(resolveInboxItemsFor).mock.calls[0][0]
-    expect(targets.map((target) => target.recipientUserId).sort()).toEqual([
-      'user_a',
-      'user_b',
-      session.userId,
-    ])
-    expect(new Set(targets.map((target) => target.groupKey)).size).toBe(1)
+    expect(resolveReviewers).not.toHaveBeenCalled()
+    expect(resolveInboxItemsAnchoredOn).toHaveBeenCalledWith({
+      organizationId: 'org_1',
+      types: ['document.review_requested'],
+      anchorId: 'ver_1',
+    })
   })
 
   it('audits with the row’s own action and publishes a hint', async () => {

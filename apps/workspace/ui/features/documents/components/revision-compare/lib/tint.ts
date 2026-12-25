@@ -36,15 +36,3 @@ export function paperVariables(): Record<`--${string}`, string> {
     '--compare-mark-fill-active': `rgb(${MARK_INK.join(' ')} / 16%)`,
   }
 }
-
-export function contrastRatio(a: Rgb, b: Rgb): number {
-  const luminance = (rgb: Rgb): number => {
-    const [r, g, bl] = rgb.map((channel) => {
-      const c = channel / 255
-      return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
-    }) as [number, number, number]
-    return 0.2126 * r + 0.7152 * g + 0.0722 * bl
-  }
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number]
-  return (hi + 0.05) / (lo + 0.05)
-}

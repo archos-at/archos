@@ -1,0 +1,7 @@
+---
+# area: building-law
+# date: 2026-12-23
+improvements:
+  - >
+    When no passage answers your question, the search lists the places it found instead of long texts
+    that do not fit.

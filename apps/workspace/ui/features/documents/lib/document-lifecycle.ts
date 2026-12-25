@@ -115,11 +115,17 @@ export interface DocumentVersionBadgeSubject {
   versionCount?: number | null
   lifecycle?: 'active' | 'archived'
   authoredBy?: DocumentAuthor | null
+  isPage?: boolean
 }
+
+const SAID_OF_A_PAGE: ReadonlySet<DocumentVersionStanding> = new Set(['in_review', 'changes_requested', 'rejected'])
+
+export const isSaidOfAPage = (state: DocumentBadgeState): boolean => state === 'archived' || state === 'superseded' || SAID_OF_A_PAGE.has(state)
 
 export function showsVersionStateBadge(subject: DocumentVersionBadgeSubject): boolean {
   if (subject.lifecycle === 'archived') return true
   if (!subject.versionState) return false
+  if (subject.isPage) return SAID_OF_A_PAGE.has(subject.versionState)
   return (subject.versionCount ?? 0) > 1 || subject.authoredBy === 'agent'
 }
 
@@ -165,32 +171,6 @@ export function lifecycleProgress(
   if (!version) return { reached: 0, halted: false, archived, tone: 'moving' }
   const stage = STAGE_PROGRESS[version.state]
   return { ...stage, archived, tone: archived ? 'retired' : stage.tone }
-}
-
-export function lifecycleMeaning(
-  version: Pick<DocumentVersionView, 'state'> | null,
-  lifecycle: 'active' | 'archived',
-  { live }: { live: boolean },
-): string {
-  if (lifecycle === 'archived') return 'archived'
-  if (!version) return 'none'
-  const suffix = live ? 'Live' : 'Alone'
-  switch (version.state) {
-    case 'draft':
-      return `draft${suffix}`
-    case 'in_review':
-      return `inReview${suffix}`
-    case 'changes_requested':
-      return `changesRequested${suffix}`
-    case 'discarded':
-      return `discarded${suffix}`
-    case 'rejected':
-      return `rejected${suffix}`
-    case 'published':
-      return 'published'
-    case 'superseded':
-      return 'superseded'
-  }
 }
 
 export function lifecycleNeedsReader(

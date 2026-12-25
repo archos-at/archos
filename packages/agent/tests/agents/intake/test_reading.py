@@ -48,6 +48,24 @@ class TestReadDocument:
         assert "Not shown:" in text and "pages=[" in text
         assert read_log.contains("Baubeschreibung.pdf", "Seite 7:") is False, "an unshown page is not logged"
 
+    async def test_a_page_cut_for_room_is_offered_again_and_shown_whole_alone(self, project, read_log, monkeypatch):
+        pages = [("1", "a" * 9000), ("2", "b" * 4900 + "Ende"), ("3", "c" * 100)]
+        monkeypatch.setattr(reading, "fetch_document_pages", lambda collection, name, document_id=None: pages)
+
+        text = await _read(file_name="Baubeschreibung.pdf")
+        assert "page 2 was cut" in text and "cannot be shown" not in text
+        assert "pages=[2, 3]" in text
+
+        assert "bEnde" in await _read(file_name="Baubeschreibung.pdf", pages=[2, 3])
+
+    async def test_a_page_longer_than_a_read_is_found_by_search_not_read_again(self, project, read_log, monkeypatch):
+        pages = [("1", "a" * (reading.MAX_READ_CHARS + 1)), ("2", "b" * 100)]
+        monkeypatch.setattr(reading, "fetch_document_pages", lambda collection, name, document_id=None: pages)
+
+        text = await _read(file_name="Baubeschreibung.pdf")
+        assert "cannot be shown by read_document" in text and "knowledge_search" in text
+        assert "pages=[2]" in text
+
     async def test_an_unknown_name_is_refused_with_the_close_names(self, project, read_log):
         text = await _read(file_name="Baubeschreibng.pdf")
         assert "No document named „Baubeschreibng.pdf“" in text and "„Baubeschreibung.pdf“" in text
@@ -193,14 +211,6 @@ class TestTheBudget:
         assert result.content.startswith("ok\n\n[intake clock: ")
         assert "s of 1200 s elapsed, 1 of 5 tool calls used]" in result.content
         assert finished.content == "ok"
-
-    async def test_without_a_time_budget_a_result_is_unchanged(self, read_log):
-        middleware = IntakeToolMiddleware(max_steps=5, finish_tool="finish_intake")
-
-        async def handler(request):
-            return ToolMessage(content="ok", tool_call_id=request.tool_call["id"], name=request.tool_call["name"])
-
-        assert (await middleware.awrap_tool_call(_request("list_files"), handler)).content == "ok"
 
 
 class TestReadsThePagesFromTheVectorStore:

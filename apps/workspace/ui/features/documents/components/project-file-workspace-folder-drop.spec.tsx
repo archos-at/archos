@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { type ReactNode } from 'react'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -56,8 +55,8 @@ vi.mock('@/features/knowledge/components/pdf-viewer-dialog', () => ({
   PdfViewerDialog: () => null,
 }))
 
-vi.mock('../hooks/use-project-documents', () => ({
-  useProjectDocuments: vi.fn().mockImplementation(() => ({
+vi.mock('../hooks/use-document-upload', () => ({
+  useDocumentUpload: vi.fn().mockImplementation(() => ({
     uploadFiles: mockUploadFiles,
     retryFile: vi.fn(),
     isUploading: false,
@@ -67,26 +66,12 @@ vi.mock('../hooks/use-project-documents', () => ({
   })),
 }))
 
-vi.mock('@/components/shell/project-section-frame', () => ({
-  ProjectSectionActions: ({ children }: { children: ReactNode }) => children,
-  ProjectSectionTabActions: () => null,
-  useSectionTabActionsSlot: () => false,
-  ProjectSectionPlace: () => null,
-  useSectionPlaceSlot: () => false,
-  useSectionToolTier: () => null,
-  SectionLevelTools: () => null,
-  useSectionNewFolder: () => null,
-  useSectionPrimaryYields: () => false,
-  useInSectionToolRow: () => false,
-}))
-
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
     authRequired: true,
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -423,16 +408,5 @@ describe('ProjectFileWorkspace — a dropped folder', () => {
       expect(ensureRequests).toEqual([])
       expect(within(dialog).getByTestId('folder-upload-count-update')).toHaveTextContent('1')
     })
-  })
-
-  it('still takes a handful of picked files straight to the upload path', async () => {
-    renderWithCorpus()
-    const input = screen.getByTestId('project-upload-input') as HTMLInputElement
-    const file = new File(['x'], 'plan.pdf', { type: 'application/pdf' })
-    Object.defineProperty(input, 'files', { value: [file], configurable: true })
-    fireEvent.change(input)
-
-    await waitFor(() => expect(mockUploadFiles).toHaveBeenCalledWith([file], expect.objectContaining({ folderPathFor: expect.any(Function) })))
-    expect(screen.queryByTestId('folder-upload-dialog')).not.toBeInTheDocument()
   })
 })

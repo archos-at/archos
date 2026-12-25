@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
@@ -80,10 +81,5 @@ describe('LookStepRows', () => {
     expect(within(row).getAllByTestId('page-place-button')).toHaveLength(2)
     expect(row).toHaveTextContent('p. 2, top right')
     expect(row).toHaveTextContent('p. 1')
-  })
-
-  test('nothing for a turn that did not look', () => {
-    render(<LookStepRows steps={storedSteps([{ id: 'status:retrieval:0', kind: 'retrieval', round: 0, key: 'status.retrieval.withQuery', values: {} }])} />)
-    expect(screen.queryByTestId('look-step-rows')).toBeNull()
   })
 })

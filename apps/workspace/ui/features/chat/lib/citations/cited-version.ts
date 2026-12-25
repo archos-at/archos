@@ -10,6 +10,8 @@ export interface CitedVersionStanding {
   draftCited: boolean
   citedNumber: number | null
   currentNumber: number | null
+  /** The versions could not be read, so whether this one is current is not known. */
+  unchecked?: true
 }
 
 export const CITED_AS_TODAY: CitedVersionStanding = {
@@ -19,6 +21,8 @@ export const CITED_AS_TODAY: CitedVersionStanding = {
   citedNumber: null,
   currentNumber: null,
 }
+
+export const CITED_UNCHECKED: CitedVersionStanding = { ...CITED_AS_TODAY, unchecked: true }
 
 const BYTES_STATES: ReadonlySet<string> = new Set(['published', 'superseded'])
 

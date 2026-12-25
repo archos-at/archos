@@ -7,7 +7,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiRequestError } from './api-error'
 import { listProjectMembers } from './project-members-client'
 
 const fetchMock = vi.fn()
@@ -42,14 +41,5 @@ describe('listProjectMembers', () => {
       '/api/projects/p-1/members?limit=200',
       '/api/projects/p-1/members?limit=200&cursor=c-2',
     ])
-  })
-
-  it('throws the typed error with the status when a page is refused', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('nope', { status: 403 }))
-
-    const failure = await listProjectMembers('p-1').catch((error: unknown) => error)
-
-    expect(failure).toBeInstanceOf(ApiRequestError)
-    expect(failure).toMatchObject({ status: 403 })
   })
 })

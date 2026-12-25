@@ -19,6 +19,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { bimCopy } from '@/i18n/namespaces/bim'
 import type { BimProfileSuggestion } from '@/lib/bim/profile'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import { saveBlob } from '@/lib/browser-download'
 import {
   BIM_TAKEOFF_DIMENSION,
   BIM_TAKEOFF_QUANTITIES,
@@ -32,12 +33,7 @@ const baseName = (filename: string): string => filename.replace(/\.(ifc|ifczip)$
 
 /** A BOM up front, so Excel reads the umlauts as UTF-8. */
 function saveCsv(csv: string, name: string): void {
-  const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }))
-  const anchor = document.createElement('a')
-  anchor.href = url
-  anchor.download = name
-  anchor.click()
-  URL.revokeObjectURL(url)
+  saveBlob(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }), name)
 }
 
 function PanelError({ text, onRetry }: { text: string; onRetry?: () => void }): JSX.Element {
@@ -167,13 +163,7 @@ export function IfcRoomSchedule({
                 return (
                   <tbody key={storey.storeyName} className="border-t">
                     <tr className="bg-accent">
-                      {/*
-                        `rowgroup`, not `colgroup`. A colgroup header claims to
-                        head the rest of a COLUMN, so the rooms beneath were
-                        never associated with their storey — reading the
-                        Raumbuch cell by cell gave no way to tell which floor a
-                        room is on, which is the first thing the table sorts by.
-                      */}
+                      {/* rowgroup, so each room beneath is read with its storey. */}
                       <th
                         scope="rowgroup"
                         colSpan={3}
@@ -198,19 +188,7 @@ export function IfcRoomSchedule({
                         } ${room.globalId === selectedGlobalId ? 'bg-selected hover:bg-selected' : ''}`}
                       >
                         <td className="px-2 py-1">
-                          {/*
-                            A real button, the way the element table does it.
-                            A `<tr onClick>` is reachable by nothing else — no
-                            Tab stop, no Enter, nothing announced — so the
-                            Raumbuch was the one table on this page a keyboard
-                            could not select from.
-
-                            `aria-current` rather than `aria-selected` on the
-                            row: a `role="row"` inside a `role="table"` does
-                            not support `aria-selected`, so the selected room
-                            was conveyed by a background colour and nothing
-                            else.
-                          */}
+                          {/* A button, since a keyboard cannot reach a row; aria-current, since a row in a table takes no aria-selected. */}
                           {onSelect ? (
                             <button
                               type="button"
@@ -219,7 +197,7 @@ export function IfcRoomSchedule({
                                 onSelect(room.globalId)
                               }}
                               aria-current={room.globalId === selectedGlobalId}
-                              className="rounded-sm text-left focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none"
+                              className="rounded-sm text-left focus-visible:ring-ring focus-visible:ring-2"
                             >
                               {room.name}
                             </button>
@@ -433,12 +411,6 @@ export function IfcQuantityTakeoff({
               </tbody>
             </table>
           </div>
-          {/*
-            A toggle, like the Raumbuch's above it. It used to only expand,
-            which deleted the button the reader had just pressed: focus fell
-            out of the table, nothing announced that a few hundred rows had
-            appeared, and there was no way back to the short list.
-          */}
           {(rows?.length ?? 0) > VISIBLE_TAKEOFF_ROWS && (
             <Button
               type="button"

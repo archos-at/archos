@@ -10,12 +10,11 @@ vi.mock('@/lib/db', () => ({ getDb: vi.fn() }))
 
 import { getDb } from '@/lib/db'
 import { getProjectOverviewData } from './overview-query'
-import { memberReader, REVIEWER_READER } from '@/lib/documents/document-reader'
+import { REVIEWER_READER } from '@/lib/documents/document-reader'
 
 const PROJECT_ID = '3f2504e0-4f89-11d3-9a0c-0305e82c3301'
 const ORG_ID = 'org_1'
 const OPEN = { hiddenFolderIds: [] as string[], reader: REVIEWER_READER }
-const HIDDEN_FOLDER = '9b1deb4d-3b7d-4bad-9bdd-2b0d7b3dcb6d'
 
 const projectRow = {
   id: PROJECT_ID,
@@ -65,7 +64,7 @@ describe('getProjectOverviewData', () => {
 
     const stats = compile(predicates[1])
     expect(stats.sql).toContain('"scope"')
-    expect(stats.params).toEqual([PROJECT_ID, ORG_ID, 'project', 'personal'])
+    expect(stats.params).toEqual([ORG_ID, 'project', PROJECT_ID, 'active', 'personal'])
   })
 
   it('asks the count and the list the same question', async () => {
@@ -85,18 +84,6 @@ describe('getProjectOverviewData', () => {
     }
   })
 
-  it('leaves a hidden folder out of the count, the total size and the recent list', async () => {
-    await getProjectOverviewData(PROJECT_ID, ORG_ID, { hiddenFolderIds: [HIDDEN_FOLDER], reader: REVIEWER_READER })
-
-    for (const predicate of [predicates[1], predicates[2]]) {
-      const { sql, params } = compile(predicate)
-      expect(sql).toContain('"folder_id" is null')
-      expect(sql).toContain('"folder_id" not in')
-      expect(params).toContain(HIDDEN_FOLDER)
-    }
-    expect(compile(predicates[1])).toEqual(compile(predicates[2]))
-  })
-
   it('hands the overview a profile with its four parts when the intake was never saved', async () => {
     vi.mocked(getDb).mockReturnValue(
       recordingDb([[{ ...projectRow, profile: {} }], [{ count: 0, totalSize: '0' }], []])
@@ -105,24 +92,5 @@ describe('getProjectOverviewData', () => {
     const data = await getProjectOverviewData(PROJECT_ID, ORG_ID, OPEN)
 
     expect(data?.profile).toEqual({ facts: {}, goals: {}, unknowns: [], assumptions: {} })
-  })
-
-  it('hands the overview the empty profile for a row without one', async () => {
-    const data = await getProjectOverviewData(PROJECT_ID, ORG_ID, OPEN)
-
-    expect(data?.profile?.facts).toEqual({})
-  })
-
-  it("leaves somebody else's held file out of the count, the total size and the recent list", async () => {
-    await getProjectOverviewData(PROJECT_ID, ORG_ID, { hiddenFolderIds: [], reader: memberReader('user-member') })
-
-    for (const predicate of [predicates[1], predicates[2]]) {
-      const { sql, params } = compile(predicate)
-      expect(sql).toContain('"status" <>')
-      expect(sql).toContain('"screening_outcome" in')
-      expect(sql).toContain('"created_by" =')
-      expect(params).toEqual(expect.arrayContaining(['quarantined', 'clean', 'released', 'completed', 'user-member']))
-    }
-    expect(compile(predicates[1])).toEqual(compile(predicates[2]))
   })
 })

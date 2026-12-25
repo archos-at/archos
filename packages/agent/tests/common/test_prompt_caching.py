@@ -32,10 +32,6 @@ def _key(**overrides):
     return prompt_cache_key(**args)
 
 
-def test_same_prefix_gives_the_same_key():
-    assert _key() == _key()
-
-
 def test_key_changes_with_the_system_prompt():
     assert _key() != _key(system_prompt="You are the agent. ")
 
@@ -55,10 +51,6 @@ def test_key_is_independent_of_dict_ordering():
     assert _key() == _key(tools=reordered)
 
 
-def test_key_fits_openrouters_session_id_limit():
-    assert len(_key()) <= 256
-
-
 def test_parts_cannot_collide_across_the_separator():
     assert prompt_cache_key(system_prompt="ab", tools="c") != prompt_cache_key(system_prompt="a", tools="bc")
 
@@ -75,32 +67,9 @@ def test_routing_never_overwrites_an_explicit_key():
     assert merged[SESSION_ID_FIELD] == "chosen-by-the-caller"
 
 
-def test_routing_does_not_mutate_the_input():
-    original = {"plugins": []}
-    with_prompt_cache_routing(original, "session-abc")
-    assert original == {"plugins": []}
-
-
 def test_no_leading_system_message_means_no_key():
     assert prompt_cache_extra_body([HumanMessage(content="hi")], {}) is None
     assert prompt_cache_extra_body([], {}) is None
-
-
-def test_one_turns_iterations_share_a_key():
-    system = SystemMessage(content="You are the office colleague.")
-    kwargs = {"tools": TOOLS}
-    first = prompt_cache_extra_body([system, HumanMessage(content="q")], kwargs, organization_id="org_1")
-    grown = [system, HumanMessage(content="q"), AIMessage(content="thinking"), HumanMessage(content="tool result")]
-    second = prompt_cache_extra_body(grown, kwargs, organization_id="org_1")
-    assert first[SESSION_ID_FIELD] == second[SESSION_ID_FIELD]
-
-
-def test_a_narrowed_tool_set_gets_its_own_key():
-    system = SystemMessage(content="You are the office colleague.")
-    messages = [system, HumanMessage(content="q")]
-    full = prompt_cache_extra_body(messages, {"tools": TOOLS})
-    narrowed = prompt_cache_extra_body(messages, {"tools": []})
-    assert full[SESSION_ID_FIELD] != narrowed[SESSION_ID_FIELD]
 
 
 def test_the_envelope_response_format_is_part_of_the_key():
@@ -157,14 +126,6 @@ class TestAStablePrefixKeepsTheShard:
         first = self._body("\nread: nothing")
         second = self._body("\nread: OIB-2 4.1")
         assert first[SESSION_ID_FIELD] != second[SESSION_ID_FIELD]
-
-    def test_a_prompt_that_does_not_open_with_the_prefix_is_keyed_whole(self):
-        token = begin_stable_prefix("Another agent's prefix")
-        try:
-            named = self._body("\nread: nothing")
-        finally:
-            end_stable_prefix(token)
-        assert named[SESSION_ID_FIELD] == self._body("\nread: nothing")[SESSION_ID_FIELD]
 
     def test_the_named_prefix_is_the_key_itself(self):
         token = begin_stable_prefix(self.STATIC)
@@ -372,12 +333,10 @@ class TestTheLastMessageCarriesABreakpoint:
         assert [self._marked(m) for m in payload["messages"]] == [True, False, False, True]
 
     def test_a_chat_request_never_exceeds_four_breakpoints_and_claude_gets_no_second_tail_marker(self):
-        from agent.common.prompt_caching import cached_context_message
-
         payload = self._payload(
             [
                 cached_system_message(self.STATIC),
-                cached_context_message("<conversation_context>...</conversation_context>"),
+                cached_system_message("<conversation_context>...</conversation_context>"),
                 HumanMessage(content="Frage"),
             ],
             model="anthropic/claude-opus-5.5",

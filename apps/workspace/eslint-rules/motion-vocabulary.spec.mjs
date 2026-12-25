@@ -26,7 +26,15 @@ ruleTester.run('motion-vocabulary', rule, {
     `const a = 'transition-transform ease-exit'`,
     `const a = 'transition-[color,scale] active:scale-[0.98]'`,
     `const a = 'transition-[opacity,transform] duration-quick'`,
-    `const a = 'duration-snappy'`,
+    `const a = 'duration-(--motion-quick) group-hover:duration-ambient-slow'`,
+    `const a = 'the duration-in-days column'`,
+    `node.scrollTo({ top: 0, behavior: scrollTravel() })`,
+    `node.scrollTo({ top: 0, behavior: 'instant' })`,
+    `const style = { transition: 'none', transitionTimingFunction: 'var(--ease-out)' }`,
+    `const style = { transition: 'opacity var(--motion-quick) var(--ease-out)' }`,
+    `element.animate(keyframes, asWebAnimation(motionBase))`,
+    `element.animate(keyframes, { ...timing, composite: 'add' })`,
+    `element.animate(keyframes, { duration: 0 })`,
     `const a = 'animate-caret-breathe motion-reduce:animate-none'`,
     `const a = 'animate-typing-dot animate-progress-sweep ease-entrance'`,
     `const x = <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0 }} />`,
@@ -96,6 +104,22 @@ ruleTester.run('motion-vocabulary', rule, {
     {
       code: `const a = 'motion-safe:animate-pulse'`,
       errors: [{ messageId: 'animatePulse' }],
+    },
+    {
+      code: `const a = 'duration-slow md:duration-reveal'`,
+      errors: [{ messageId: 'unknownDuration' }, { messageId: 'unknownDuration' }],
+    },
+    {
+      code: `node.scrollIntoView({ block: 'start', behavior: 'smooth' })`,
+      errors: [{ messageId: 'unguardedScroll' }],
+    },
+    {
+      code: "const a = { transition: 'opacity 150ms ease' }; const b = { animation: `${name} .2s` }",
+      errors: [{ messageId: 'inlineTiming' }, { messageId: 'inlineTiming' }],
+    },
+    {
+      code: `element.animate(keyframes, { duration: 220, easing: 'ease-out' }); element.animate(keyframes, 220)`,
+      errors: [{ messageId: 'scriptTiming' }, { messageId: 'scriptTiming' }],
     },
     {
       code: `const a = 'ease-in-out ease-in'`,

@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { describe, expect, test } from 'vitest'
 import { render, screen } from '@/test-utils'
 import { buildGraph } from './build-graph'
@@ -8,7 +9,7 @@ import { DESKTOP_W, base, card, t } from './reasoning-flow.fixtures'
 
 const graph = () => {
   const layout = planFan(DESKTOP_W, 2)
-  return { layout, built: buildGraph({ ...base, answerConfidence: 'high' }, t, layout, [card('a'), card('b')]) }
+  return { layout, built: buildGraph({ ...base, escalationReason: 'Zu breit' }, t, layout, [card('a'), card('b')]) }
 }
 
 describe('the Herleitung lays itself out before the first paint', () => {
@@ -45,11 +46,6 @@ describe('the spine joins the nodes of the boxes the browser laid out', () => {
     ['col-1', { left: 320, top: 120, width: 200, height: 140 }],
     ['findings', { left: 0, top: 300, width: 600, height: 90 }],
   ])
-
-  test('the question runs straight to the Basis, past the documents and never into one', () => {
-    expect(built.edges.map((e) => [e.source, e.target])).toEqual([['framing', 'findings']])
-    expect(built.edges.some((e) => e.source.includes('col') || e.target.includes('col'))).toBe(false)
-  })
 
   test('a segment leaves one node and enters the next, on the gutter', () => {
     expect(edgeEnds(built.edges[0]!, boxes)).toEqual({

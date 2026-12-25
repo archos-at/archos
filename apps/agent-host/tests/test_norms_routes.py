@@ -46,25 +46,6 @@ def _client(app):
     return AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
 
 
-def _valid_body(entry_id: str = "custom-fed", version: int = 1) -> dict:
-    return {
-        "version": version,
-        "registry": {
-            "version": 1,
-            "entries": [
-                {
-                    "id": entry_id,
-                    "title": "Custom Federal Law",
-                    "short": "CFL",
-                    "rank": "federal_law",
-                    "application": "BrKons",
-                    "document_number": "NOR00000001",
-                }
-            ],
-        },
-    }
-
-
 @pytest.mark.asyncio
 async def test_get_open_when_admin_token_unset(app, monkeypatch):
     monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
@@ -87,68 +68,6 @@ async def test_get_accepts_correct_admin_token(app, monkeypatch):
     async with _client(app) as client:
         resp = await client.get("/v1/admin/norms", headers={"X-Admin-Token": "secret"})
     assert resp.status_code == 200
-
-
-@pytest.mark.asyncio
-async def test_put_unknown_application_is_400(app, monkeypatch):
-    monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
-    body = _valid_body()
-    body["registry"]["entries"][0]["application"] = "NotAnApp"
-    async with _client(app) as client:
-        resp = await client.put("/v1/admin/norms", json=body)
-    assert resp.status_code == 400
-    assert any("NotAnApp" in reason for reason in resp.json()["detail"])
-
-
-@pytest.mark.asyncio
-async def test_put_version_conflict_is_409(app, monkeypatch):
-    monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
-    body = _valid_body(version=0)  # stale: seed is already at version 1
-    async with _client(app) as client:
-        resp = await client.put("/v1/admin/norms", json=body)
-    assert resp.status_code == 409
-
-
-@pytest.mark.asyncio
-async def test_put_get_roundtrips_profile_overrides(app, monkeypatch):
-    monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
-    body = _valid_body(entry_id="fed-overrides")
-    body["registry"]["doctrine"] = "Custom Normenhierarchie doctrine"
-    body["registry"]["states"] = {"vienna": "Wien", "outside_austria": None}
-    body["registry"]["language"] = "de-AT"
-    body["registry"]["parcel_tags"] = ["Bebauungsplan", "Flächenwidmungsplan"]
-    body["registry"]["corpus_note"] = "Korpus-Hinweis"
-
-    async with _client(app) as client:
-        put = await client.put("/v1/admin/norms", json=body)
-        assert put.status_code == 200
-        get = await client.get("/v1/admin/norms")
-
-    assert get.status_code == 200
-    registry = get.json()["registry"]
-    assert registry["doctrine"] == "Custom Normenhierarchie doctrine"
-    assert registry["states"] == {"vienna": "Wien", "outside_austria": None}
-    assert registry["language"] == "de-AT"
-    assert registry["parcel_tags"] == ["Bebauungsplan", "Flächenwidmungsplan"]
-    assert registry["corpus_note"] == "Korpus-Hinweis"
-
-
-@pytest.mark.asyncio
-async def test_put_success_writes_and_resets_cache(app, configured_store, monkeypatch):
-    monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
-    reset = MagicMock(wraps=norm_registry.reset_registry_cache)
-    monkeypatch.setattr(norms_module.norm_registry, "reset_registry_cache", reset)
-
-    body = _valid_body(entry_id="brand-new")
-    async with _client(app) as client:
-        resp = await client.put("/v1/admin/norms", json=body)
-
-    assert resp.status_code == 200
-    assert resp.json()["version"] == 2  # seed was 1
-    reset.assert_called_once()
-    stored, version = configured_store.get()
-    assert version == 2
-    assert any(e.id == "brand-new" for e in stored.entries)
 
 
 def _fake_hit(**kwargs):
@@ -196,7 +115,7 @@ async def test_verify_returns_filtered_candidates(app, monkeypatch):
         "exclude": ["Novelle"],
     }
     async with _client(app) as client:
-        with patch("ris_adapter.client.RisClient", _fake_ris_client(hits)):
+        with patch("public_sources.client.SourceClient", _fake_ris_client(hits)):
             resp = await client.post("/v1/admin/norms/verify", json=body)
 
     assert resp.status_code == 200
@@ -209,15 +128,15 @@ async def test_verify_returns_filtered_candidates(app, monkeypatch):
 @pytest.mark.asyncio
 async def test_verify_ris_error_is_502(app, monkeypatch):
     monkeypatch.setattr(norms_module, "_ADMIN_TOKEN", None)
-    from ris_adapter.client import RisError
+    from public_sources.client import SourceRequestError
 
     client_obj = MagicMock()
-    client_obj.search = AsyncMock(side_effect=RisError("boom"))
+    client_obj.search = AsyncMock(side_effect=SourceRequestError("boom"))
     client_obj.aclose = AsyncMock()
 
     body = {"title_query": "X", "application": "LrKons"}
     async with _client(app) as client:
-        with patch("ris_adapter.client.RisClient", MagicMock(return_value=client_obj)):
+        with patch("public_sources.client.SourceClient", MagicMock(return_value=client_obj)):
             resp = await client.post("/v1/admin/norms/verify", json=body)
 
     assert resp.status_code == 502

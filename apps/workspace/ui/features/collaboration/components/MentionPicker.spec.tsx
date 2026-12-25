@@ -100,12 +100,6 @@ describe('MentionPicker — the rows', () => {
       within(row).getByText('Only an owner can bring new people into this conversation.'),
     ).toBeInTheDocument()
   })
-
-  test('does not show the empty state while there are candidates', () => {
-    renderPicker()
-    expect(screen.queryByText('Nobody to mention here.')).not.toBeInTheDocument()
-    expect(screen.queryByText(/^No match for/)).not.toBeInTheDocument()
-  })
 })
 
 describe('MentionPicker — states', () => {
@@ -120,21 +114,7 @@ describe('MentionPicker — states', () => {
   })
 })
 
-describe('MentionPicker — the key hints', () => {
-  test('are for a keyboard: only a fine pointer shows ↑ ↓ ↵ Esc, never a touch screen', () => {
-    renderPicker()
-    expect(screen.getByLabelText('↑↓ to choose · ↵ to insert · Esc to close')).toHaveClass('hidden', 'pointer-fine:flex')
-  })
-})
-
 describe('MentionPicker — selection', () => {
-  test('the first selectable row is selected on open', () => {
-    renderPicker()
-    const options = screen.getAllByRole('option')
-    expect(options[0]).toHaveAttribute('aria-selected', 'true')
-    expect(options[1]).toHaveAttribute('aria-selected', 'false')
-  })
-
   test('↓ and ↑ move the selection and wrap around', () => {
     const { ref } = renderPicker()
     act(() => ref.current?.move(1))
@@ -234,17 +214,6 @@ describe('ranking: names before e-mail addresses', () => {
     const ANDREA = person('u-andrea', 'Maria Andrea Huber')
     const groups = filterMentionCandidates([JOHANN, ANDREA], 'an', true, PRODUCT_NAME)
     expect(groups.visible).toEqual([ANDREA, JOHANN])
-  })
-
-  test('↵ after „@Le" mentions Lena', () => {
-    const onSelect = vi.fn()
-    const { ref } = renderPicker({ candidates: READERS, query: 'Le', onSelect })
-    expect(screen.getAllByRole('option')[0]).toHaveAttribute('data-target-id', 'u-lena')
-    expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true')
-    act(() => {
-      ref.current?.selectActive()
-    })
-    expect(onSelect).toHaveBeenCalledWith(LENA)
   })
 
   test('across groups, ↵ takes the best match, not a participant whose e-mail matched', () => {

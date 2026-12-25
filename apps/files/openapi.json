@@ -46,7 +46,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -133,7 +133,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -260,7 +260,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -368,7 +368,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -464,7 +464,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -583,7 +583,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -671,7 +671,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -811,7 +811,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -930,7 +930,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -1053,7 +1053,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -1171,7 +1171,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -1307,7 +1307,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -1406,7 +1406,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -1552,7 +1552,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -1697,7 +1697,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -1796,7 +1796,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -1887,7 +1887,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -1976,7 +1976,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -2083,7 +2083,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -2161,7 +2161,7 @@
             }
           },
           "401": {
-            "description": "the internal token is missing or wrong",
+            "description": "the caller token is missing or wrong",
             "content": {
               "application/json": {
                 "schema": {
@@ -2269,6 +2269,33 @@
               "null"
             ],
             "default": null
+          }
+        }
+      },
+      "Capture": {
+        "type": "object",
+        "properties": {
+          "camera": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "captured_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "position": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Position"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -2818,6 +2845,14 @@
       "Facts": {
         "type": "object",
         "properties": {
+          "added": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "default": null
+          },
           "ai_processing_attested": {
             "type": [
               "boolean",
@@ -2858,6 +2893,28 @@
             "oneOf": [
               {
                 "$ref": "#/components/schemas/Licence"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "mail_origin": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MailOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "mail_thread": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/MailThread"
               },
               {
                 "type": "null"
@@ -3080,6 +3137,16 @@
           "coverage"
         ],
         "properties": {
+          "capture": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Capture"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "coverage": {
             "$ref": "#/components/schemas/Coverage"
           },
@@ -3102,6 +3169,12 @@
                 "type": "null"
               }
             ]
+          },
+          "references": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Reference"
+            }
           },
           "sheet": {
             "oneOf": [
@@ -3163,6 +3236,100 @@
           },
           "seconds": {
             "$ref": "#/components/schemas/LinkSeconds"
+          }
+        }
+      },
+      "MailOrigin": {
+        "type": "object",
+        "required": [
+          "sent_at",
+          "sender_trust"
+        ],
+        "properties": {
+          "forwarded_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "forwarded_by_domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "forwarded_by_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from_domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "received_at": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "sender_trust": {
+            "type": "string"
+          },
+          "sent_at": {
+            "type": "string"
+          },
+          "signer_domain": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "thread_document_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "MailThread": {
+        "type": "object",
+        "required": [
+          "latest_sent_at"
+        ],
+        "properties": {
+          "latest_sent_at": {
+            "type": "string"
+          },
+          "locale": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "message_count": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "minimum": 0
           }
         }
       },
@@ -3631,6 +3798,23 @@
           }
         }
       },
+      "Position": {
+        "type": "object",
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "properties": {
+          "latitude": {
+            "type": "number",
+            "format": "double"
+          },
+          "longitude": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
       "Priority": {
         "type": "string",
         "enum": [
@@ -3839,6 +4023,43 @@
             ]
           }
         }
+      },
+      "Reference": {
+        "type": "object",
+        "required": [
+          "kind",
+          "key",
+          "label",
+          "pages"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ReferenceKind"
+          },
+          "label": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 0
+            }
+          }
+        }
+      },
+      "ReferenceKind": {
+        "type": "string",
+        "enum": [
+          "norm",
+          "law",
+          "plan",
+          "document"
+        ]
       },
       "RefusalCode": {
         "type": "string",

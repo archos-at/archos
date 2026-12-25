@@ -106,7 +106,7 @@ export function IfcModelCompare({
         ref={heading}
         tabIndex={-1}
         id="bim-compare-heading"
-        className="flex items-center gap-2 text-sm font-medium focus-visible:outline-none"
+        className="flex items-center gap-2 text-sm font-medium"
       >
         <GitCompare className="size-4 text-muted-foreground" aria-hidden="true" />
         {t('compare.title')}
@@ -187,15 +187,6 @@ export function IfcModelCompare({
             <p className="text-sm text-muted-foreground">{t('compare.empty')}</p>
           ) : (
             <ul className="space-y-1 text-sm">
-              {/*
-                The `+ − ~` glyphs are `aria-hidden`, and they were the ONLY
-                thing separating an added element from a deleted one: the three
-                buckets are concatenated into one list, so "Wall · Wand-3" read
-                identically whether that wall appeared or vanished — on the
-                panel an office resubmits from. An `sr-only` word beside each
-                glyph carries what the colour and the symbol carry visually,
-                and changes nothing on screen.
-              */}
               {comparison.result.added.slice(0, VISIBLE_ROWS).map((entry) => (
                 <li key={`added-${entry.globalId}`} className="flex gap-2">
                   <span aria-hidden="true" className="text-success">
@@ -207,13 +198,6 @@ export function IfcModelCompare({
                   </span>
                 </li>
               ))}
-              {/*
-                Each bucket says what it left out, directly under itself. Eight
-                rows per bucket is a deliberate cap on a panel in a 26 rem
-                drawer, and it was silent: the badges above give the totals,
-                but nothing on the list said the list was a sample — on the
-                panel an office resubmits from.
-              */}
               <DiffElided shown={comparison.result.added.length} total={comparison.result.counts.added} />
               {comparison.result.removed.slice(0, VISIBLE_ROWS).map((entry) => (
                 <li key={`removed-${entry.globalId}`} className="flex gap-2">

@@ -1,57 +1,14 @@
-import { buildProjectBriefView } from '@/lib/project-profile/brief-view'
 import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
-import { type Row, day, isEmpty, oneLine, quotedWord } from './cell'
-import type { Section } from './page'
+import { callOfRoute } from './call'
+import { isEmpty, type Row } from './cell'
+import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
+import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, type Layout, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
+import { citedSources, wikiPage } from './wiki-page-layout'
+import { classification, overview, projectMembers, projectRecord, projects, recordedPeople } from './project-layouts'
 import { moreFollow, words } from './shape'
-import { type Column, recordsIn, table } from './table'
-
-export interface Layout {
-  readonly noun: string
-  readonly rows: readonly Row[]
-  readonly columns: readonly Column[]
-  readonly total?: number
-  readonly atLeast?: boolean
-  readonly more?: boolean
-  readonly head?: readonly string[]
-  readonly facts?: readonly string[]
-  readonly sections?: readonly Section[]
-  readonly notes?: readonly string[]
-  readonly aside?: readonly string[]
-  readonly next?: readonly Readonly<Record<string, unknown>>[]
-}
-
-type Chosen = (body: Row) => Layout | null
-
-function column(label: string, keys: string | readonly string[] = label, of?: (row: Row) => unknown): Column {
-  const list = typeof keys === 'string' ? [keys] : keys
-  return { label, keys: list, of: of ?? ((row) => list.map((key) => row[key]).find((value) => !isEmpty(value))) }
-}
-
-const dayColumn = (label: string, key: string): Column => column(label, key, (row) => day(row[key]))
-
-const at = (value: unknown, key: string): unknown => (isRecord(value) ? value[key] : undefined)
-
-const within = (label: string, key: string, inner: string): Column => column(label, key, (row) => at(row[key], inner))
-
-function totalOf(body: Row): number | undefined {
-  return typeof body.total === 'number' ? body.total : undefined
-}
-
-const list =
-  (key: string, noun: string, columns: readonly Column[], beside: (body: Row) => Partial<Layout> = () => ({})): Chosen =>
-  (body) => (Array.isArray(body[key]) ? { noun, rows: recordsIn(body[key]), columns, total: totalOf(body), more: moreFollow(body), ...beside(body) } : null)
-
-const counted = (value: unknown): string[] =>
-  isRecord(value) ? Object.entries(value).flatMap(([key, count]) => (typeof count === 'number' && count > 0 ? [`${count} ${words(key)}`] : [])) : []
-
-const PROJECT_COLUMNS = [
-  column('id'),
-  column('name'),
-  column('address', 'siteAddress'),
-  column('status'),
-  dayColumn('created', 'createdAt'),
-]
+import { type Column, recordsIn } from './table'
+import { INBOX_COLUMNS, MARK_COLUMNS, projectIssue, projectIssues, RUN_COLUMNS, TEMPLATE_COLUMNS, WAITING_ON_COLUMNS } from './work-layouts'
 
 const CONVERSATION_COLUMNS = [
   column('id'),
@@ -61,15 +18,15 @@ const CONVERSATION_COLUMNS = [
   dayColumn('last changed', 'updatedAt'),
 ]
 
-const INBOX_COLUMNS = [
-  column('id'),
-  column('what', 'type'),
-  column('about', ['subject', 'excerpt']),
-  column('project', 'projectName'),
-  column('thing', ['resourceType', 'resourceId'], (row) => [row.resourceType, row.resourceId].filter((part) => !isEmpty(part)).join(':')),
-  column('state'),
-  dayColumn('when', 'updatedAt'),
+const DESIGN_SAMPLE_COLUMNS = [
+  column('name'),
+  column('format'),
+  column('stagedFileId'),
+  column('link', 'url'),
+  column('valid until', 'expiresAt'),
 ]
+
+const ARRIVING_COLUMNS = [column('id'), column('project', 'projectName'), column('expected'), column('read'), column('failed'), column('held'), column('sending')]
 
 const DOCUMENT_COLUMNS = [
   column('id'),
@@ -80,9 +37,79 @@ const DOCUMENT_COLUMNS = [
   column('read', 'status'),
   column('version', 'versionState'),
   column('replaced by', 'revision', (row) => at(at(row.revision, 'supersededBy'), 'id')),
+  column('newer, unconfirmed', 'revision', (row) => unconfirmedNewer(at(row.revision, 'newest'))),
   dayColumn('added', 'createdAt'),
   column('about', 'summary'),
 ]
+
+const inner = (label: string, path: string, of: (value: unknown) => unknown = (value) => value): Column => ({
+  label,
+  keys: [path],
+  of: (row) => of(path.split('.').reduce<unknown>((value, key) => at(value, key), row)),
+})
+
+const given = (values: readonly unknown[]): unknown[] => [...new Set(values.filter((value) => !isEmpty(value)))]
+
+const oneOrMore = (values: readonly unknown[]): unknown => (values.length > 1 ? values : values[0])
+
+function coverageOf({ coverage, pageCount }: Row): string {
+  const pages = at(coverage, 'pages')
+  const counts = isRecord(coverage) ? { ...coverage, pages: pages === pageCount ? 0 : pages } : {}
+  return [...counted(counts), ...counted(at(coverage, 'reasons'))].join(', ')
+}
+
+function sheetOf({ revisionFacts, dossier }: Row): unknown {
+  if (!isRecord(revisionFacts)) return revisionFacts
+  const { title, ...facts } = revisionFacts
+  return title === at(dossier, 'title') ? facts : revisionFacts
+}
+
+const DOCUMENT_RECORD_COLUMNS = [
+  column('id'),
+  column('file name', 'filename', (row) => (isEmpty(row.displayName) || row.displayName === row.filename ? null : row.filename)),
+  column('type', ['dossier.documentType', 'contentType'], (row) => given([at(row.dossier, 'documentType'), row.contentType])),
+  inner('title', 'dossier.title'),
+  column('projectId'),
+  column('folderId'),
+  column('came from', 'originPath'),
+  column('written by', 'authoredBy'),
+  column('size', 'fileSize', (row) => (typeof row.fileSize === 'number' ? byteSize(row.fileSize) : null)),
+  column('pages', 'pageCount'),
+  column('read', 'status'),
+  column('coverage', 'coverage', coverageOf),
+  column('error', 'errorMessage'),
+  column('quarantine'),
+  column('reading now', 'inFlight'),
+  column('version', 'versionState'),
+  column('versions', 'versionCount'),
+  column('lifecycle'),
+  inner('replaced by', 'revision.supersededBy'),
+  inner('newer, unconfirmed', 'revision.newest', unconfirmedNewer),
+  inner('replaces', 'revision.supersedes'),
+  inner('what changed', 'revision.changeSummary'),
+  column('sheet', 'revisionFacts', sheetOf),
+  dayColumn('added', 'createdAt'),
+  dayColumn('last changed', 'updatedAt'),
+  column('tags'),
+  column('topics'),
+  column('about', ['summary', 'dossier.summary'], (row) => oneOrMore(given([row.summary, at(row.dossier, 'summary')]))),
+  column('taken', 'capture'),
+  column('marks', 'marks', (row) => counted(row.marks).join(', ')),
+  column('assigned', 'assignees', (row) => namesOf(row.assignees)),
+  column('base knowledge entry', 'baseKnowledgeEntryId'),
+  column('mail thread', 'mailThread'),
+  column('came by mail', 'mailOrigins'),
+  column('source deleted', 'sourceDeletedAt'),
+  inner('place', 'dossier.place'),
+  inner('parties', 'dossier.parties'),
+  inner('dates', 'dossier.dates'),
+  inner('facts', 'dossier.facts'),
+  column('refers to', 'docReferences'),
+]
+
+const documentRecord = record('Document', ({ document }) => document, DOCUMENT_RECORD_COLUMNS, ({ id }) => [
+  { keys: ['collectionName', 'contentHash', 'chunkCount', 'contentTypes'], call: callOfRoute('document-status', { params: { id: String(id) } }) },
+])
 
 const CORPUS_COLUMNS = [
   column('file', 'fileName'),
@@ -120,19 +147,6 @@ const BASE_KNOWLEDGE_COLUMNS = [
   column('documentId'),
 ]
 
-const RUN_COLUMNS = [
-  column('id'),
-  column('title'),
-  column('status'),
-  column('review'),
-  column('because', 'reviewReason'),
-  column('asked by', 'requesterName'),
-  dayColumn('started', 'createdAt'),
-  column('filed document', 'filedDocumentId'),
-  column('taskId'),
-  column('conversationId'),
-]
-
 const SKILL_COLUMNS = [
   column('id'),
   column('name'),
@@ -164,19 +178,34 @@ const partyRoles = (body: Row): Partial<Layout> => {
   }
 }
 
-const MARK_COLUMNS = [
+const UPLOADED_FILE_COLUMNS = [column('id'), column('name'), column('folder'), dayColumn('added', 'uploadedAt'), column('by')]
+
+const outcomeOf = (label: string): Column => ({ label, keys: ['counts'], of: ({ counts }) => at(counts, label) || null })
+
+const UPLOAD_COLUMNS = [
   column('id'),
-  column('words', 'body'),
-  column('kind'),
-  column('document', 'documentName'),
-  column('documentId'),
-  column('page'),
-  column('assigned', 'assigneeName'),
-  column('due', 'dueOn'),
+  column('when', 'createdAt'),
   column('by', 'createdByName'),
-  column('status'),
-  column('replies', 'replies', (row) => recordsIn(row.replies).length || null),
+  column('sent', 'expectedCount'),
+  column('unchanged', 'unchangedCount', ({ unchangedCount }) => unchangedCount || null),
+  column('not uploaded', 'failedCount', ({ failedCount }) => failedCount || null),
+  column('left out', 'excludedCount', ({ excludedCount }) => excludedCount || null),
+  ...['ready', 'reading', 'quarantined', 'failed', 'stored'].map(outcomeOf),
+  column('more files, not named', 'moreFiles', ({ moreFiles }) => moreFiles || null),
 ]
+
+const uploads: Chosen = (body) => {
+  if (!Array.isArray(body.uploads)) return null
+  const batches = recordsIn(body.uploads)
+  return {
+    noun: 'uploaded files',
+    rows: batches.flatMap((batch) => recordsIn(batch.files).map((file) => ({ ...file, uploadedAt: batch.createdAt, by: batch.createdByName }))),
+    columns: UPLOADED_FILE_COLUMNS,
+    more: moreFollow(body),
+    facts: onlyFrom(body, 'uploads'),
+    sections: batches.length > 0 ? [titled(batches, UPLOAD_COLUMNS, 'The uploads they came in')] : [],
+  }
+}
 
 const RELEASE_COLUMNS = [column('week'), column('area'), column('kind', 'section'), column('text')]
 
@@ -202,11 +231,22 @@ const SEARCH_COLUMNS = [
   column('type', ['documentType', 'annotationKind']),
   column('project', 'projectName'),
   column('projectId'),
+  column('documentId'),
   column('plan', ['planNumber', 'planIndex'], (row) => [row.planNumber, row.planIndex].filter((part) => !isEmpty(part)).join(' ')),
   column('replaced', 'superseded', (row) => (row.superseded === true ? 'yes' : null)),
+  column('newer, unconfirmed', 'newest', (row) => (row.superseded === true ? null : unconfirmedNewer(row.newest))),
   dayColumn('added', 'uploadedAt'),
+  within('page', 'passage', 'page'),
   column('matching words', ['passage', 'excerpt'], (row) => at(row.passage, 'text') ?? row.passage ?? (row.name === undefined ? null : row.excerpt)),
 ]
+
+const nearestSpelling = (body: Row): string[] =>
+  typeof body.suggestion === 'string' ? [`Nothing matched; „${body.suggestion}“ is the nearest spelling that does.`] : []
+
+const daysMeant = (days: unknown): string[] =>
+  isRecord(days) && !isEmpty(days)
+    ? [`Days meant: ${Object.entries(days).map(([name, range]) => `${words(name)} ${['from', 'to'].flatMap((end) => (isEmpty(at(range, end)) ? [] : [`${end} ${String(at(range, end))}`])).join(' ')}`).join(', ')}.`]
+    : []
 
 const search: Chosen = (body) => {
   if (!isRecord(body.sections)) return null
@@ -217,6 +257,7 @@ const search: Chosen = (body) => {
   )
   return {
     noun: 'hits',
+    kind: 'kind',
     rows: sections.flatMap(([, section]) => recordsIn(section.hits)),
     columns: SEARCH_COLUMNS,
     total: totals.reduce((sum, { total }) => sum + total, 0),
@@ -224,210 +265,99 @@ const search: Chosen = (body) => {
     more: next.length > 0,
     facts: [
       ...(totals.length > 1 ? [`By kind: ${totals.map(({ kind, total }) => `${kind} ${total}`).join(', ')}.`] : []),
-      ...(typeof body.unread === 'number' && body.unread > 0 ? [`${body.unread} documents were not read, so their text was not searched.`] : []),
-      ...(body.contentPartial === true ? ['The search inside the documents did not finish; hits may be missing.'] : []),
+      ...(typeof body.withoutDetails === 'number' && body.withoutDetails > 0
+        ? [`${body.withoutDetails} documents have no type, parties or references recorded yet: filters and counts on those leave them out.`]
+        : []),
+      ...(typeof body.stillReading === 'number' && body.stillReading > 0
+        ? [`${body.stillReading} documents are still being read: only their names were searched.`]
+        : []),
+      ...daysMeant(body.days),
+      ...nearestSpelling(body),
+      ...(body.contentFailed === true
+        ? ['The search inside the documents is not answering right now: only names and recorded details were searched. Say that, never that nothing is there, and ask again later.']
+        : body.contentPartial === true ? ['The search inside the documents did not finish; hits may be missing.'] : []),
     ],
     next,
     ...(isEmpty(body.facets) ? {} : { aside: ['facets'] }),
   }
 }
 
-const projects: Chosen = (body) => {
-  if (!Array.isArray(body.result)) return null
-  const rows = recordsIn(body.result)
-  return rows.some((row) => 'profile' in row) ? null : { noun: 'projects', rows, columns: PROJECT_COLUMNS }
-}
+const INVITATION_COLUMNS = [column('email'), column('role', 'roleSlug'), dayColumn('valid until', 'expiresAt')]
 
-const factLine = (where: string, counts: readonly string[]): Partial<Layout> => (counts.length > 0 ? { facts: [`${where}: ${counts.join(', ')}.`] } : {})
-
-const byteSize = (bytes: number): string =>
-  bytes < 1024
-    ? `${bytes} B`
-    : bytes < 1024 * 1024
-      ? `${(bytes / 1024).toFixed(1)} KiB`
-      : `${(bytes / (1024 * 1024)).toFixed(1)} MiB`
-
-const OVERVIEW_COLUMNS = [column('label'), column('value'), column('source')]
-
-function overviewSource(profile: Row, key: string): string {
-  const facts = isRecord(profile.facts) ? profile.facts : {}
-  const raw = facts[key]
-  const fact = isRecord(raw) ? raw : null
-  const evidence = Array.isArray(fact?.evidence) ? fact.evidence.filter(isRecord) : []
-  const document = evidence.find((entry) => entry.kind === 'document')
-  if (document) {
-    const fileName = typeof document.fileName === 'string' ? document.fileName : ''
-    const page = typeof document.page === 'number' ? `, S. ${document.page}` : ''
-    return `Dok. ${fileName}${page}`
-  }
-  if (evidence.some((entry) => entry.kind === 'register')) return 'Register'
-  if (evidence.some((entry) => entry.kind === 'derivation')) return 'Abgeleitet'
-  if (evidence.some((entry) => entry.kind === 'person')) return 'Person'
-  if (fact?.source === 'onboarding') return 'Onboarding'
-  if (fact?.source === 'admin_edit') return 'Admin'
-  return 'Person'
-}
-
-const recentColumns = [
-  column('name', 'filename'),
-  dayColumn('added', 'createdAt'),
-  column('status'),
-  column('size', 'fileSize', (row) => (typeof row.fileSize === 'number' ? byteSize(row.fileSize) : null)),
-  column('type', 'contentType'),
+const PROPOSAL_COLUMNS = [
+  column('id'),
+  column('kind'),
+  column('what it would do', 'summary'),
+  column('project', 'projectName'),
+  column('asked for by', 'onBehalfOfName'),
+  dayColumn('proposed', 'createdAt'),
+  column('the person may decide', 'canDecide'),
 ]
 
-const overview: Chosen = (body) => {
-  const profile = body.profile
-  const display = body.profileDisplay
-  if (!isRecord(profile) || !isRecord(display)) return null
-  const brief = buildProjectBriefView(profile)
-  const profileFacts = brief.groups.flatMap((group) => group.facts)
-  const stored = Array.isArray(display.keyFacts) ? display.keyFacts.filter(isRecord) : []
-  const rows: Row[] =
-    profileFacts.length > 0
-      ? profileFacts.map((fact) => ({
-          label: fact.label,
-          value: fact.value,
-          source: overviewSource(profile, fact.key),
-        }))
-      : stored.map((fact) => ({ label: fact.label, value: fact.value, source: '–' }))
-  const facts: string[] = []
-  if (typeof body.status === 'string') facts.push(`Status: ${body.status}.`)
-  const count = typeof body.documentCount === 'number' ? body.documentCount : undefined
-  if (count !== undefined) {
-    const size = typeof body.totalFileSize === 'number' ? `, ${byteSize(body.totalFileSize)}` : ''
-    facts.push(`Documents: ${count}${size}.`)
-  }
-  const summary = typeof display.summary === 'string' ? oneLine(display.summary) : ''
-  if (summary) facts.push(`Summary: ${summary}`)
-  const missing = Array.isArray(display.missingInfo)
-    ? display.missingInfo.filter((item): item is string => typeof item === 'string' && item.trim() !== '')
-    : []
-  if (missing.length > 0) facts.push(`Missing info: ${missing.join('; ')}.`)
-  const recent = recordsIn(body.recentDocuments)
-  const sections: Section[] = recent.length > 0 ? [table(recent, recentColumns, `Recent documents (${recent.length}):`).section] : []
-  return {
-    noun: 'key facts',
-    rows,
-    columns: OVERVIEW_COLUMNS,
-    head: [`Project overview ${quotedWord(String(body.name ?? body.id ?? ''))}.`],
-    facts,
-    sections,
-  }
+const openProposals: Chosen = (body, call) => {
+  const listed = recordsIn(body.proposals) ?? []
+  if (listed.length === 0 || !listed.every(({ proposal }) => isRecord(proposal))) return list('proposals', 'open proposals', PROPOSAL_COLUMNS)(body, call)
+  const proposals = listed.map(({ proposal, ...beside }) => ({ ...(proposal as Row), ...beside }))
+  return list('proposals', 'open proposals', PROPOSAL_COLUMNS)({ ...body, proposals }, call)
 }
 
-function outcomeText(label: string, value: unknown): string | null {
-  if (!isRecord(value)) return null
-  const missing = Array.isArray(value.missing) ? value.missing.map(String) : []
-  const grade = value.value === null || value.value === undefined ? 'undetermined' : `class ${String(value.value)}`
-  const kind = value.highRise === true ? ' (high-rise)' : value.applicable === false ? ' (not applicable)' : ''
-  return `${label}: ${grade}${kind}${missing.length > 0 ? `; missing ${missing.join(', ')}` : ''}.`
-}
-
-const CONTESTED_COLUMNS = [
-  column('input', 'input'),
-  column('profile', 'profile'),
-  column('document', 'document'),
-  column('page', 'page'),
-  column('document name', 'name'),
-  column('document id', 'documentId'),
-]
-
-const REQUEST_COLUMNS = [
-  column('missing inputs', 'missing'),
-  column('document', 'document'),
-  column('reason', 'reason'),
-  column('sources', 'sources'),
-]
-
-const VARIANT_COLUMNS = [
-  column('input', 'input'),
-  column('document value', 'value', (row) => (Array.isArray(row.value) ? row.value.join(', ') : row.value)),
+const QUOTE_COLUMNS = [
+  column('cited as', 'numbers', (row) => (Array.isArray(row.numbers) ? row.numbers.join(', ') : undefined)),
+  column('verdict'),
+  column('page'),
+  column('quote'),
   column('document', 'name'),
-  column('page', 'pages', (row) => (Array.isArray(row.pages) ? row.pages.join(', ') : null)),
-  column('planned class', 'planned', (row) => (isRecord(row.planned) ? String(row.planned.value ?? 'undetermined') : null)),
-  column('existing class', 'existing', (row) => (isRecord(row.existing) ? String(row.existing.value ?? 'undetermined') : null)),
+  column('documentId'),
+  column('link', 'url'),
 ]
 
-const classification: Chosen = (body) => {
-  if (!('planned' in body) || !('requests' in body) || !('classification' in body)) return null
-  const status = String(body.status ?? 'evaluated')
-  const facts: string[] = []
-  const planned = outcomeText('Planned', body.planned)
-  if (planned) facts.push(planned)
-  const existing = outcomeText('Existing', body.existing)
-  if (existing) facts.push(existing)
-  if (isRecord(body.shift)) {
-    const differing = Array.isArray(body.shift.differingInputs) ? body.shift.differingInputs.map(String) : []
-    const changed = body.shift.changed === null ? 'undetermined' : String(body.shift.changed)
-    facts.push(`Shift: changed ${changed}${differing.length > 0 ? `; differing inputs ${differing.join(', ')}` : ''}.`)
-  }
-  if (isRecord(body.classification) && typeof body.classification.rule === 'string') {
-    facts.push(`Rule: ${body.classification.rule}${typeof body.classification.citation === 'string' ? ` (${body.classification.citation})` : ''}.`)
-  }
-  const requests = recordsIn(body.requests)
-  if (status === 'evaluated' && requests.length === 0) facts.push('All inputs are settled; no document is requested.')
-  const contested = recordsIn(body.contested)
-  const contestedRows: Row[] = contested.flatMap((entry) => {
-    const sources = recordsIn(entry.sources)
-    if (sources.length === 0) return [{ input: entry.input ?? entry.subject, profile: entry.profileValue, document: null, page: null, name: null, documentId: null }]
-    return sources.map((source) => ({
-      input: entry.input ?? entry.subject,
-      profile: entry.profileValue,
-      document: source.value ?? null,
-      page: Array.isArray(source.pages) ? source.pages.join(', ') : null,
-      name: source.name,
-      documentId: source.documentId,
-    }))
-  })
-  const variants = recordsIn(body.variants)
-  const sections: Section[] = []
-  if (requests.length > 0) {
-    sections.push(
-      table(
-        requests.map((request) => ({
-          missing: Array.isArray(request.factKeys) ? request.factKeys.join(', ') : '',
-          document: request.document,
-          reason: request.reason,
-          sources: recordsIn(request.sources)
-            .map((source) => [source.title, source.reference].filter((part) => typeof part === 'string' && part).join(', '))
-            .filter(Boolean)
-            .join('; '),
-        })),
-        REQUEST_COLUMNS,
-        `Requests (${requests.length}):`
-      ).section
-    )
-  }
-  if (contestedRows.length > 0) sections.push(table(contestedRows, CONTESTED_COLUMNS, `Contested inputs (${contestedRows.length}):`).section)
-  if (variants.length > 0) sections.push(table(variants, VARIANT_COLUMNS, `Document variants (${variants.length}):`).section)
-  return {
-    noun: 'classification inputs',
-    rows: [],
-    columns: [],
-    head: [`Building classification: ${status}.`],
-    facts,
-    sections,
-  }
+const checkedQuotes: Chosen = (body) => {
+  const rows = recordsIn(at(body.answer, 'sources'))
+  return rows && rows.length > 0 ? { noun: 'checked quotes', rows, columns: QUOTE_COLUMNS } : null
 }
 
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
+  'project-get': projectRecord,
   'project-overview-get': overview,
+  'project-member-list': projectMembers,
+  'project-record-get': recordedPeople,
   'classification-evaluate': classification,
   'project-list': projects,
   'conversation-list': list('conversations', 'conversations', CONVERSATION_COLUMNS),
-  'inbox-list': list('items', 'inbox items', INBOX_COLUMNS, (body) =>
-    factLine('In the whole inbox', [...counted({ pending: body.pending }), ...counted(body.counts)]),
-  ),
-  'document-list': list('documents', 'documents', DOCUMENT_COLUMNS),
+  'inbox-list': list('items', 'inbox items', INBOX_COLUMNS, (body) => ({
+    facts: [...onlyFrom(body, 'items that came or changed'), ...(factLine('In the whole inbox', [...counted({ pending: body.pending }), ...counted(body.counts)]).facts ?? [])],
+    kind: 'what',
+  })),
+  'inbox-waiting-on-get': list('waiting', 'open requests to others', WAITING_ON_COLUMNS),
+  'upload-arriving-get': list('arriving', 'uploads still being read', ARRIVING_COLUMNS),
+  'document-get': documentRecord,
+  'document-list': list('documents', 'documents', DOCUMENT_COLUMNS, (body) => ({ facts: [...onlyFrom(body, 'documents added'), ...nearestSpelling(body)] })),
   'workspace-search': search,
+  'wiki-read': wikiPage,
+  'wiki-sources-get': citedSources,
+  'passage-check': checkedQuotes,
+  'proposal-list': openProposals,
+  'design-system-draft-preview': (body) =>
+    isRecord(body.sample) ? { noun: 'sample file', rows: [body.sample], columns: DESIGN_SAMPLE_COLUMNS } : null,
   'skill-list': list('skills', 'skills', SKILL_COLUMNS, (body) => (isEmpty(body.categories) ? {} : { aside: ['categories'] })),
   'knowledge-base-get': list('files', 'files', CORPUS_COLUMNS, (body) => factLine('In the shared knowledge', counted(body.summary))),
   'norm-list': list('norms', 'norms', NORM_COLUMNS),
   'base-knowledge-work-list': list('works', 'works', WORK_COLUMNS),
   'base-knowledge-list': list('entries', 'base knowledge entries', BASE_KNOWLEDGE_COLUMNS),
-  'project-task-run-list': list('runs', 'task runs', RUN_COLUMNS),
-  'project-annotation-list': list('marks', 'issues', MARK_COLUMNS),
+  'project-task-run-list': list('runs', 'task runs', RUN_COLUMNS, (body) => ({ facts: onlyFrom(body, 'runs started') })),
+  'task-template-list': list('templates', 'task templates', TEMPLATE_COLUMNS),
+  'project-annotation-list': projectIssues,
+  'project-upload-list': uploads,
+  'project-issue-get': projectIssue,
+  'project-issue-chat-list': list('issues', 'issues', [column('messageId'), ...MARK_COLUMNS]),
+  'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
   'project-parties-get': list('parties', 'parties', PARTY_COLUMNS, partyRoles),
+  'connector-overview-get': connectors,
+  'connector-get': connector,
+  'connector-chat-get': connectorsInChat,
+  'connector-tool-find': foundTools,
+  'connector-directory-search': connectorDirectory,
+  'organization-member-connectors-get': memberConnectors,
+  'organization-invitation-list': list('invitations', 'open invitations', INVITATION_COLUMNS, (body) => (isEmpty(body.roles) ? {} : { aside: ['roles'] })),
 }

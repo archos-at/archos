@@ -1,6 +1,6 @@
 import type { TrackedFile, TrackedFileStatus } from '../types'
 
-const GONE: ReadonlySet<TrackedFileStatus> = new Set(['failed', 'canceled', 'deleting'])
+const GONE: ReadonlySet<TrackedFileStatus> = new Set(['failed', 'canceled'])
 
 export function isPresentInSession(file: Pick<TrackedFile, 'status'>): boolean {
   return !GONE.has(file.status)

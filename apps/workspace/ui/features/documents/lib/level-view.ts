@@ -1,13 +1,23 @@
 import type { DocumentReadFamily } from '@/lib/documents/document-status'
-import type { DocumentLevelSort } from '@/lib/documents/list-cursor'
+import { DOCUMENT_LEVEL_SORTS, type DocumentLevelSort } from '@/lib/documents/list-cursor'
 import type { FileFilters, FileStatusGroup } from './file-filters'
-import type { FileSort } from './file-sort'
+import { DEFAULT_FILE_SORT, type FileSort } from './file-sort'
 
 export const LEVEL_SEARCH_DEBOUNCE_MS = 250
+
+export interface LevelOrder {
+  sort: string
+  dir: FileSort['direction']
+}
+
+export function fileSortOf({ sort, dir }: LevelOrder): FileSort {
+  return { key: DOCUMENT_LEVEL_SORTS.find((key) => key === sort) ?? DEFAULT_FILE_SORT.key, direction: dir }
+}
 
 export function levelSortOf(sort: FileSort): DocumentLevelSort | null {
   switch (sort.key) {
     case 'added':
+    case 'edited':
     case 'name':
     case 'size':
       return sort.key

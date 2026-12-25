@@ -10,16 +10,14 @@
  *   - the log bridge (`observability/otel-logs.js`), which builds the regex
  *     that recognises the same outage in Next's own `⨯ Error: Failed query`
  *     records from {@link UNAVAILABLE_CODE_PATTERN};
- *   - the background workers (`scheduler/`, `purger/`), plain `node` processes
- *     with no build step, which log an outage as a warning until it persists
- *     (`./failure-streak.js`).
+ *   - the purger (`purger/`), a plain `node` process with no build step, which
+ *     logs an outage as a warning until it persists (`./failure-streak.js`).
  *
  * It is CommonJS so all three can load it, and it lives in `workers/` because
  * that directory is copied into the runtime image whole (`deploy/Dockerfile`),
  * so a worker's `require` of it cannot go missing the way a single-file COPY
- * can. It used to be three copies, and they had already drifted: the log
- * bridge's regex lacked `EPIPE`. `database-unavailable.spec.mjs` fails when a
- * code is spelled anywhere else.
+ * can. `database-unavailable.spec.mjs` fails when a code is spelled anywhere
+ * else.
  */
 
 /** SQLSTATEs that mean "no session", not "bad statement": class 08, and the three shutdown codes. */
@@ -55,8 +53,6 @@ const UNAVAILABLE_CODE_PATTERN = [
   ...UNAVAILABLE_DRIVER_CODES,
 ].join('|')
 
-const UNAVAILABLE_CODE = new RegExp(`^(${UNAVAILABLE_CODE_PATTERN})$`)
-
 const DATABASE_ONLY_CODE = new RegExp(`^(${[UNAVAILABLE_SQLSTATE_PATTERN, ...UNAVAILABLE_DRIVER_CODES].join('|')})$`)
 
 const DATABASE_ERROR_NAMES = new Set(['PostgresError', 'TransactionFailed'])
@@ -84,14 +80,6 @@ function findCauseCode(error, accept) {
     current = current instanceof Error ? current.cause : undefined
   }
   return undefined
-}
-
-/**
- * @param {string} code
- * @returns {boolean}
- */
-function isDatabaseUnavailableCode(code) {
-  return UNAVAILABLE_CODE.test(code)
 }
 
 class TransactionFailed extends Error {
@@ -186,6 +174,5 @@ module.exports = {
   UNAVAILABLE_ERRNOS,
   databaseUnavailableCode,
   findCauseCode,
-  isDatabaseUnavailableCode,
   namingTransactionFailures,
 }

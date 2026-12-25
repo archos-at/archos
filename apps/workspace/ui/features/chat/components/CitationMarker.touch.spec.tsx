@@ -8,7 +8,6 @@ import { buildCitationModel } from '../lib/citations'
 import { resetSourcePreviewIndexCache } from './source-preview/source-preview-index'
 import type { CitationSource } from '../types'
 import { popoverMounts, resetPopoverMounts } from '@/test-utils/popover-mounts'
-import { PRODUCT_NAME } from '@/lib/brand'
 
 vi.mock('@/components/ui/popover', async (importOriginal) =>
   (await import('@/test-utils/popover-mounts')).countPopoverMounts(await importOriginal())
@@ -113,8 +112,7 @@ describe('a citation marker under a finger', () => {
 
     const sheet = await screen.findByRole('dialog')
     expect(sheet).toHaveAttribute('data-citation-sheet')
-    expect(within(sheet).getByRole('heading', { name: 'OIB-Richtlinie 2.1, Ausgabe Mai 2023' })).toBeInTheDocument()
-    expect(within(sheet).queryByText('Source 1')).toBeNull()
+    expect(within(sheet).getByRole('heading', { name: 'OIB-Richtlinie 2.1, Ausgabe Mai 2023 Source 1' })).toBeInTheDocument()
     expect(within(sheet).getByText('Garagen sind mechanisch zu entlüften.')).toBeInTheDocument()
     expect(within(sheet).getByRole('button', { name: 'Close' })).toBeInTheDocument()
     const open = await within(sheet).findByRole('button', { name: /Open at this passage/i })
@@ -136,22 +134,6 @@ describe('a citation marker under a finger', () => {
     expect(body?.contains(actions ?? null)).toBe(false)
   })
 
-  test('offers „open at this passage“ in the one form the desk peek uses, among the other actions', async () => {
-    const user = userEvent.setup()
-    renderAnswer()
-
-    await user.click(screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i }))
-
-    const sheet = await screen.findByRole('dialog')
-    const open = await within(sheet).findByRole('button', { name: /Open at this passage/i })
-    const copyLink = within(sheet).getByRole('button', { name: /Copy a link to this passage/i })
-    const copyQuote = within(sheet).getByRole('button', { name: /Copy citation/i })
-    expect(open.closest('[data-citation-actions]')).toBe(copyLink.closest('[data-citation-actions]'))
-    expect(copyLink.parentElement).toBe(copyQuote.parentElement)
-    expect(copyLink.className).toBe(copyQuote.className)
-    expect(open.className).not.toMatch(/\bw-full\b/)
-  })
-
   test('closes on its own close button and stays closed', async () => {
     const user = userEvent.setup()
     renderAnswer()
@@ -165,21 +147,6 @@ describe('a citation marker under a finger', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  test('says a source has no file in a sentence, not as a control', async () => {
-    vi.stubGlobal('fetch', fetchWith([]))
-    resetSourcePreviewIndexCache()
-    const user = userEvent.setup()
-    renderAnswer()
-
-    const m = screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i })
-    await user.click(m)
-
-    const sheet = await screen.findByRole('dialog')
-    const note = await within(sheet).findByText(`No file for this source is available in ${PRODUCT_NAME}.`)
-    expect(note.tagName).toBe('P')
-    expect(within(sheet).queryByRole('button', { name: /Open at this passage/i })).toBeNull()
-  })
-
   test('a tap beside a marker, on nothing pressable, opens the nearest one', async () => {
     renderAnswer()
     const [first, second] = ['Source 1', 'Source 2'].map((label) =>
@@ -190,7 +157,9 @@ describe('a citation marker under a finger', () => {
     const prose = screen.getByText(/Zwei Fluchtwege sind erforderlich/)
 
     fireEvent.click(prose, { clientX: 130, clientY: 60 })
-    expect(within(await screen.findByRole('dialog')).getByText('p. 5')).toBeInTheDocument()
+    const sheet = await screen.findByRole('dialog')
+    expect(within(sheet).getByText('p. 5')).toBeInTheDocument()
+    expect(within(sheet).getByRole('heading', { name: / Source 1$/ })).toBeInTheDocument()
   })
 
   test('declares its reach on the frame, and with it the 20px pill is a 44px target', async () => {
@@ -206,24 +175,15 @@ describe('a citation marker under a finger', () => {
     expect(within(await screen.findByRole('dialog')).getByText('p. 5')).toBeInTheDocument()
   })
 
-  test('shows its number in a rounded box, says „Source 1“ to a screen reader, and keeps to its line with no overlay over its neighbour', () => {
-    renderAnswer()
-    const first = screen.getByRole('button', { name: /Source 1: OIB/i })
-    expect(first).toHaveTextContent(/^1$/)
-    expect(first.className).toContain('rounded-control')
-    expect(first.className).not.toContain('pointer-coarse:h-11')
-    expect(first.className).not.toContain('touch-target')
-  })
-
-  test('in the Herleitung, where no nearest tap is spread, the bare number is itself a 44px target to a finger', () => {
+  test('in the Herleitung, where no nearest tap is spread, the number keeps its pill and catches a 44px target around it', () => {
     render(
       <CitationScope documents={buildCitationModel({ citations: [citation(18, 1)] })} anchorPrefix="answer-src-">
         <CitationMarkers numbers={[1]} />
       </CitationScope>
     )
     const marker = screen.getByRole('button', { name: /Source 1/i })
-    expect(marker.className).toContain('pointer-coarse:h-11')
-    expect(marker.className).toContain('pointer-coarse:min-w-11')
+    expect(marker).toHaveClass('touch-target', 'pointer-coarse:h-6')
+    expect(marker).not.toHaveClass('pointer-coarse:h-11')
   })
 
   test('a tap too far from any marker opens nothing', () => {

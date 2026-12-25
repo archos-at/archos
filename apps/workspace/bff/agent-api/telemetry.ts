@@ -9,19 +9,18 @@ import type { CallDecision } from './policy'
 import type { AgentPrincipal } from './principal'
 import type { ProposalBudget } from './proposal-budget'
 
-export type { CallDoor, SessionSource } from './call-origin'
-export { sessionSourceOf }
-
 export interface McpCallContext {
   principal: AgentPrincipal
   door?: CallDoor
   confirmation?: Confirmation | null
   decisionSource?: DecisionSource
-  appHost?: 'declared' | 'unknown'
+  confirmedKey?: string
+  appHost?: 'declared' | 'undeclared' | 'unknown'
   protocol?: McpProtocol
   via?: CallVia
   askPath?: AskPath
   codeRun?: true
+  answersRunsAsTasks?: boolean
   proposals?: ProposalBudget
 }
 
@@ -40,6 +39,7 @@ function protocolProperties(ctx: McpCallContext): Record<string, string | boolea
   return {
     protocol_era: ctx.protocol.era,
     client_tasks: ctx.protocol.tasks,
+    client_apps: ctx.appHost === 'declared',
     via: ctx.via ?? 'tool',
     trace_linked: ctx.protocol.traceparent !== undefined,
     ...(ctx.askPath ? { ask_path: ctx.askPath } : {}),

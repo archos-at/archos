@@ -3,7 +3,7 @@
 import * as React from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Folder, SquarePen } from 'lucide-react'
+import { Bell, Folder, SquarePen } from 'lucide-react'
 
 import { AnimatePresence, motion, motionInstant, motionQuick, motionSnap } from '@/components/motion'
 import { useReducedMotion } from '@/hooks/use-reduced-motion'
@@ -24,10 +24,9 @@ import {
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { navCopy } from '@/i18n/namespaces/nav'
-import { pruneProjectSections, useRecordProjectSection } from '@/hooks/use-last-project-section'
 import { InboundMailWaitingBadge } from './inbound-mail-waiting-badge'
 import { useInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
-import { InboxBell } from '@/features/collaboration/components'
+import { InboxBell, InboxPendingBadge } from '@/features/collaboration/components'
 import { SetupRailEntry } from './setup-entries'
 import { cn } from '@/lib/utils'
 import { SidebarBrand } from './sidebar-brand'
@@ -45,7 +44,6 @@ import {
 } from './project-sections'
 import { phoneBackTarget } from './phone-back'
 import { useRecordRecentProject } from './recent-projects'
-import { framesProjectPage } from './project-section-frame'
 import { PhoneFloatingBar } from './phone-floating-bar'
 import { useShellOverlays } from './shell-overlays'
 import { RailActivePill } from './rail-active-pill'
@@ -64,8 +62,8 @@ const SIDE_SLIDE_PX = 10
 
 const SIDE_VARIANTS = {
   enter: (direction: number) => ({ opacity: 0, x: direction * SIDE_SLIDE_PX }),
-  shown: { opacity: 1, x: 0 },
-  leave: (direction: number) => ({ opacity: 0, x: -direction * SIDE_SLIDE_PX, transition: direction === 0 ? motionInstant : motionSnap }),
+  shown: { pointerEvents: 'auto' as const, opacity: 1, x: 0 },
+  leave: (direction: number) => ({ pointerEvents: 'none' as const, opacity: 0, x: -direction * SIDE_SLIDE_PX, transition: direction === 0 ? motionInstant : motionSnap }),
 }
 export function railActivePillId(iconRail: boolean, side: RailMode): string {
   return `rail-active-${side}-${iconRail ? 'icon' : 'full'}`
@@ -77,7 +75,6 @@ export interface AppSidebarProps extends ShellAccount {
   projects: ProjectSwitcherProject[]
   canAccessOfficeShelf?: boolean
   canAccessOfficeStandards?: boolean
-  showModels?: boolean
   showAutomation?: boolean
   canAccessInbox: boolean
   inboundMailEnabled?: boolean
@@ -128,7 +125,6 @@ function AppSidebarFrame(props: AppSidebarProps) {
     organizationName = null,
     canAccessOfficeShelf = false,
     canAccessOfficeStandards = false,
-    showModels = false,
     showAutomation = false,
     canAccessInbox,
     inboundMailEnabled = false,
@@ -150,6 +146,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
   const reduceMotion = useReducedMotion()
 
   const base = sideProjectId === null ? '' : `/app/projects/${sideProjectId}`
+  const railPath = pending === null ? pathname : mode === 'personal' ? PERSONAL_CHAT_PATH : `${base}/chat`
 
   const onChat = onSideChat(pathname, projectId, onSide)
   const iconRail = state === 'collapsed' && !isMobile && !peek
@@ -158,16 +155,17 @@ function AppSidebarFrame(props: AppSidebarProps) {
   const menuOpen = useShellOverlays((s) => s.menuOpen)
   const setMenuOpen = useShellOverlays((s) => s.setMenuOpen)
   const paletteOpen = useShellOverlays((s) => s.paletteOpen)
+  const switchedSides = React.useEffectEvent(() => pending !== null)
   React.useEffect(() => {
-    setMenuOpen(false)
-  }, [pathname, paletteOpen, setMenuOpen])
+    if (!switchedSides()) setMenuOpen(false)
+  }, [pathname, setMenuOpen])
+  React.useEffect(() => {
+    if (paletteOpen) setMenuOpen(false)
+  }, [paletteOpen, setMenuOpen])
 
   const projectIds = React.useMemo(() => projects.map((project) => project.id), [projects])
-  React.useEffect(() => {
-    pruneProjectSections(projectIds)
-  }, [projectIds])
 
-  const groups: RailGroupModel[] = railGroups({ showAutomation, showModels, canAccessOfficeShelf, canAccessOfficeStandards, canAccessInbox }).map(
+  const groups: RailGroupModel[] = railGroups({ showAutomation, canAccessOfficeShelf, canAccessOfficeStandards, canAccessInbox }).map(
     (group) => ({
       key: group.group,
       label: group.group === 'org' && organizationName ? organizationName : t(`sectionGroups.${group.group}`),
@@ -176,7 +174,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
         href: sectionLinkHref(item, base),
         icon: item.key === 'chat' ? SquarePen : item.icon,
         label: item.key === 'chat' ? t('newChat') : sectionLabel(item, t, tCollaboration),
-        active: isSectionPathActive(item, base, pathname) && !(item.key === 'chat' && chatOpen),
+        active: isSectionPathActive(item, base, railPath) && !(item.key === 'chat' && chatOpen),
         within: item.key === 'chat' && chatOpen && !iconRail,
         waitingCount: item.key === 'files' ? inboundMail.count : null,
         waitingMore: item.key === 'files' && inboundMail.more,
@@ -185,14 +183,13 @@ function AppSidebarFrame(props: AppSidebarProps) {
     })
   )
 
-  const org = groups.find((g) => g.key === 'org')
-  const orgGroup = org && { ...org, items: org.items.filter((item) => iconRail || item.key !== 'search') }
+  const orgGroup = groups.find((g) => g.key === 'org')
   const projectItems: RailItemModel[] =
     mode === 'personal'
-      ? personalRailItems(pathname, t, chatOpen, iconRail)
+      ? personalRailItems(railPath, t, chatOpen, iconRail)
       : [
           ...groups.filter((g) => g.key !== 'org').flatMap((g) => g.items),
-          ...(isMobile && sideProjectId !== null ? [projectOverviewItem(base, pathname, t)] : []),
+          ...(sideProjectId !== null ? [projectOverviewItem(base, railPath, t)] : []),
         ]
 
   const activePillId = railActivePillId(iconRail, mode)
@@ -219,14 +216,13 @@ function AppSidebarFrame(props: AppSidebarProps) {
       <PhoneFloatingBar
         onChat={onChat}
         newChatHref={sideProjectId === null ? NEW_PERSONAL_CHAT_HREF : `/app/projects/${sideProjectId}/chat?new=1`}
-        back={back && !framesProjectPage(pathname, projectId!) ? { href: back.href, label: t('backTo', { label: t(`sections.${back.sectionKey}`) }) } : null}
+        back={back ? { href: back.href, label: t('backTo', { label: t(`sections.${back.sectionKey}`) }) } : null}
         menuMark={phoneMenuMark}
       />
 
       <Sidebar
-        collapsible="icon"
         peekOnHover
-        drawer={{ open: menuOpen, onOpenChange: setMenuOpen, label: t('phoneMenu.title') }}
+        drawer={{ open: menuOpen, onOpenChange: setMenuOpen, label: t('phoneMenu.title'), page: pathname }}
         data-scope={mode}
         aria-label={t(mode === 'personal' ? 'personalNavigation' : 'projectNavigation')}
       >
@@ -248,7 +244,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
         >
           <SidebarBrand iconRail={iconRail} />
           <div className={cn('flex', iconRail ? 'mt-2 justify-center' : 'mb-1.5')}>
-            <RailModeSwitch mode={mode} projectIds={projectIds} collapsed={iconRail} navigate={navigateSide} tourAnchor={TOUR_ANCHORS.sides} />
+            <RailModeSwitch mode={mode} projectIds={projectIds} collapsed={iconRail} inDrawer={isMobile} navigate={navigateSide} tourAnchor={TOUR_ANCHORS.sides} />
           </div>
           {projectId !== null && onSide && <ProjectRecorder projectId={projectId} />}
         </SidebarHeader>
@@ -284,10 +280,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
           </nav>
           {/* An unfinished setup waits here, one click from where it was left (KAN-82). */}
           {mode === 'project' && !iconRail && <SetupRailEntry projectId={sideProjectId} />}
-          {/* The project's last chats, as a list of their own under the sections (owner decision 2026-11-11,
-              as a chat app lists its recent chats): headed „Letzte Chats“, scrolling between the sections
-              and the office's doorways, which both stay put. The icon rail has no room for a title: there
-              „Chat“ is its glyph, and the chat's toolbar names its door. */}
+          {/* The icon rail has no room for the list's title: there the chat's toolbar names its door. */}
           {railChats && !iconRail && <RailChatList chats={railChats} />}
             </motion.div>
           </AnimatePresence>
@@ -300,10 +293,7 @@ function AppSidebarFrame(props: AppSidebarProps) {
             iconRail && 'items-center overflow-hidden'
           )}
         >
-          {/* The office at the foot, the project at the top: two owners at
-              the band's two ends, so neither reads as the other's and the
-              band is held at both. Stacked under the project's sections the
-              two heads fought and the lower 60% of the band stood empty. */}
+          {/* The office at the foot, the project at the top, so neither reads as the other’s. */}
           {orgGroup && (
             <nav aria-label={orgGroup.label} className={cn('mb-5', iconRail ? 'w-9' : 'w-full')}>
               <SidebarGroup className="p-0">
@@ -324,6 +314,11 @@ function AppSidebarFrame(props: AppSidebarProps) {
               above the person while it reconnects or is gone, nothing (to the
               eye) while all is well. Nothing above it moves when it appears:
               the space it takes is the band's empty middle. */}
+          {isMobile && canAccessInbox && (
+            <SidebarMenu className="mb-2 gap-0.5">
+              <PhoneInboxRow pathname={railPath} label={tCollaboration('inbox.navLabel')} pillId={activePillId} />
+            </SidebarMenu>
+          )}
           <ConnectionBand appearance="rail" compact={iconRail} />
           <div className={cn('relative flex min-w-0 items-center gap-1', iconRail ? 'flex-col-reverse' : 'w-full')} data-slot="rail-person">
             <div className={cn('min-w-0', !iconRail && 'flex-1')}>
@@ -336,10 +331,10 @@ function AppSidebarFrame(props: AppSidebarProps) {
                 menuAlign="end"
                 menuSideOffset={iconRail ? 24 : 6}
                 menuMatchTrigger={!iconRail}
-                beforeChevron={canAccessInbox && !iconRail ? 'w-12' : undefined}
+                beforeChevron={canAccessInbox && !iconRail && !isMobile ? 'w-12' : undefined}
               />
             </div>
-            {canAccessInbox && (
+            {canAccessInbox && !isMobile && (
               <InboxBell
                 compact={iconRail}
                 tourAnchor={TOUR_ANCHORS.inbox}
@@ -365,15 +360,28 @@ function AppSidebarFrame(props: AppSidebarProps) {
 }
 
 
+function PhoneInboxRow({ pathname, label, pillId }: { pathname: string; label: string; pillId: string }): React.JSX.Element {
+  return (
+    <RailNavItem
+      icon={Bell}
+      href="/app/inbox"
+      active={pathname === '/app/inbox' || pathname.startsWith('/app/inbox/')}
+      label={label}
+      badge={<InboxPendingBadge />}
+      tooltip={false}
+      pillId={pillId}
+      tourAnchor={TOUR_ANCHORS.inbox}
+    />
+  )
+}
+
 function ProjectRecorder({ projectId }: { projectId: string }): null {
-  useRecordProjectSection(projectId)
   useRecordRecentProject(projectId)
   return null
 }
 
 const UNDER_OVERVIEW: readonly string[] = ['settings', 'setup', 'intake']
 
-/** The desktop reaches the project's overview through the project selector; the drawer lists it, as the phone's tab did. */
 function projectOverviewItem(base: string, pathname: string, t: (key: string) => string): RailItemModel {
   return {
     key: 'settings',
@@ -410,6 +418,7 @@ export function RailNavItem({
   label,
   waitingCount = null,
   waitingMore = false,
+  badge,
   tooltip,
   shortcutKey,
   pillId,
@@ -422,6 +431,7 @@ export function RailNavItem({
   label: string
   waitingCount?: number | null
   waitingMore?: boolean
+  badge?: React.ReactNode
   tooltip: boolean
   shortcutKey?: string
   pillId: string
@@ -461,6 +471,7 @@ export function RailNavItem({
           >
             {label}
           </span>
+          {badge && <span className="relative ml-auto">{badge}</span>}
           <InboundMailWaitingBadge
             count={waitingCount}
             more={waitingMore}

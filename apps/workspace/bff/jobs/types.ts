@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { JOB_OUTPUTS, type JobOutput } from '@/lib/db/schema/jobs'
+import { taskGroundingSchema } from '@/lib/tasks/grounding'
 import { skillNameSchema, type SkillSnapshot } from '@/lib/skills/types'
 import { isValidCronExpression, isValidTimezone } from './schedule'
 
@@ -11,10 +11,6 @@ export const KNOWLEDGE_SOURCE_ID = 'knowledge_layer'
 export const RIS_SOURCE_ID = 'ris'
 
 export const ALWAYS_ON_SOURCE_IDS: readonly string[] = [KNOWLEDGE_SOURCE_ID, RIS_SOURCE_ID]
-
-export const AGENT_FOR_OUTPUT: Record<JobOutput, 'researcher'> = {
-  chat: 'researcher',
-}
 
 export function withAlwaysOnSources(dataSources: string[] | null): string[] | null {
   if (dataSources === null) return null
@@ -38,13 +34,13 @@ export const jobPromptSchema = z
   .min(1, 'A prompt is required.')
   .max(MAX_JOB_PROMPT_LENGTH, `Prompts are at most ${MAX_JOB_PROMPT_LENGTH} characters.`)
 
-export const jobOutputSchema = z.enum(JOB_OUTPUTS)
-
 const attachedSkillNameSchema = skillNameSchema.nullish()
 
 const dataSourcesSchema = z.array(z.string().trim().min(1)).max(MAX_DATA_SOURCES)
 
 const dueAtSchema = z.coerce.date().nullish()
+
+const templateIdSchema = z.string().trim().min(1).max(80)
 
 function refineSchedule(
   value: { scheduleCron?: string | null; scheduleTimezone?: string; dueAt?: Date | null },
@@ -84,6 +80,8 @@ export const createJobSchema = z
     scheduleCron: z.string().trim().min(1).nullish(),
     scheduleTimezone: z.string().trim().min(1).optional(),
     dueAt: dueAtSchema,
+    grounding: taskGroundingSchema.nullish(),
+    templateId: templateIdSchema.nullish(),
   })
   .superRefine(refineSchedule)
 
@@ -99,6 +97,9 @@ export const patchJobSchema = z
     scheduleCron: z.string().trim().min(1).nullish(),
     scheduleTimezone: z.string().trim().min(1).optional(),
     dueAt: dueAtSchema,
+    grounding: taskGroundingSchema.nullish(),
+    followTemplate: z.literal(true).optional(),
+    pinned: z.boolean().optional(),
   })
   .superRefine(refineSchedule)
 

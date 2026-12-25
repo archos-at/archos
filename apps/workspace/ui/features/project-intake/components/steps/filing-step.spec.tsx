@@ -9,6 +9,7 @@ import { suggestionsByFolder } from '@/features/documents/lib/filing-suggestions
 import {
   INTAKE_COMPLETED,
   INTAKE_FILING,
+  INTAKE_READING,
   INTAKE_READY,
   INTAKE_WAITING,
 } from '@/app/dev/_fixtures/project-intake'
@@ -29,7 +30,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -40,6 +40,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }))
 
 const onFiles = vi.fn()
 const onNext = vi.fn()
+const onGoTo = vi.fn()
 
 function Framed(props: FilingStepProps): JSX.Element {
   const footer = useStepFooterChannel()
@@ -73,7 +74,7 @@ function setup(view: IntakeView, props: Partial<FilingStepProps> = {}, client?: 
         onFiles={onFiles}
         onReread={() => undefined}
         onNext={onNext}
-        onGoTo={() => undefined}
+        onGoTo={onGoTo}
         client={used}
         {...props}
       />
@@ -88,6 +89,49 @@ const row = (path: string): HTMLElement => {
 }
 
 const footer = (): HTMLElement => screen.getByTestId('intake-setup-footer')
+
+describe('when the reading of the upload starts', () => {
+  const change = (view: IntakeView, props: Partial<FilingStepProps> = {}) => {
+    onGoTo.mockClear()
+    const { rerender, client } = setup(INTAKE_WAITING, props)
+    rerender(
+      <Framed
+        view={view} projectId={view.projectId} busy={false} canDecide canUpload uploading={false} onDecide={async () => true}
+        onFiles={onFiles} onReread={() => undefined} onNext={onNext} onGoTo={onGoTo} client={client} {...props}
+      />
+    )
+  }
+
+  it('goes on to the reading by itself, where the findings arrive', () => {
+    change(INTAKE_READING)
+    expect(onGoTo).toHaveBeenCalledWith('reading')
+  })
+
+  it('goes on as soon as the files have arrived, before the reading of them starts', () => {
+    change({ ...INTAKE_WAITING, counts: { ...INTAKE_WAITING.counts, unreadDocuments: 4 } })
+    expect(onGoTo).toHaveBeenCalledWith('reading')
+  })
+
+  it('stays when a file failed, so the person sees which', () => {
+    change(INTAKE_READING, { uploadsFailed: true })
+    expect(onGoTo).not.toHaveBeenCalled()
+  })
+
+  it('stays when the person came back to it during a reading', () => {
+    onGoTo.mockClear()
+    setup(INTAKE_READING)
+    expect(onGoTo).not.toHaveBeenCalled()
+  })
+})
+
+describe('going on without documents', () => {
+  it('skips the reading step, which has nothing to read, and asks the questions', () => {
+    setup({ ...INTAKE_WAITING, counts: { ...INTAKE_WAITING.counts, documentsRead: 0, unreadDocuments: 0 } })
+    fireEvent.click(within(footer()).getAllByRole('button', { name: /Ohne Unterlagen weiter|without documents/i })[0]!)
+    expect(onGoTo).toHaveBeenCalledWith('questions')
+    expect(onNext).not.toHaveBeenCalled()
+  })
+})
 
 describe('FilingStep', () => {
   beforeEach(() => {
@@ -137,8 +181,25 @@ describe('FilingStep', () => {
       const sent = (onFiles.mock.calls[0]?.[0] as File[]).map((file) => file.webkitRelativePath)
       expect(sent).toHaveLength(13)
       expect(sent.some((path) => path.includes('/02_Bestand/') || path.includes('/Backup/') || path.includes('/_alt/'))).toBe(false)
+    })
+
+    it('keeps the choice until the upload runs, so a cancelled dialog loses nothing', async () => {
+      const user = userEvent.setup()
+      const client = fakeFilingClient(FILING_SCREENING, [])
+      const props = { initialChoice: FILING_PROJECT_FOLDER, client }
+      const { rerender } = setup(INTAKE_WAITING, props, client)
+      const framed = (uploading: boolean) => (
+        <Framed
+          view={INTAKE_WAITING} projectId={INTAKE_WAITING.projectId} busy={false} canDecide canUpload uploading={uploading}
+          onDecide={async () => true} onFiles={onFiles} onReread={() => undefined} onNext={onNext} onGoTo={onGoTo} {...props}
+        />
+      )
+      await user.click(await within(footer()).findByRole('button', { name: 'Upload 15 files' }))
+      rerender(framed(false))
+      expect(screen.getByTestId('filing-choice')).toBeInTheDocument()
+      rerender(framed(true))
       expect(screen.queryByTestId('filing-choice')).toBeNull()
-      expect(screen.getByTestId('filing-sent')).toBeInTheDocument()
+      expect(screen.getByTestId('filing-uploading')).toBeInTheDocument()
     })
 
     it('discards a choice without sending anything', async () => {

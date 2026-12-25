@@ -1,7 +1,7 @@
 'use client'
 
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
-import { askRegionOf } from '../../hooks/use-canvas-ask'
+import { regionAround } from '@/lib/annotations/region'
 import { roomAt, roomTitle } from '../../lib/plan-rooms'
 import { useCopyLink } from '../review/document-review/copy-link'
 import { useItemActions } from '../review/document-review/item-actions'
@@ -26,7 +26,7 @@ export function useSheetMenuHost(state: DocumentViewState, file: readonly Action
       return { room: room ? { title: roomTitle(room, shown.indexOf(room), words), keep: null } : null, countAlike: null }
     },
     agent: {
-      ask: frame.canAsk && !frame.askRefusal ? (place) => frame.ask(askRegionOf(place), 'menu') : null,
+      ask: frame.canAsk && !frame.askRefusal ? (place) => frame.ask(regionAround(place), 'menu') : null,
       delegate: review.agentWakes ? (annotation) => toggleDelegation(review, annotation) : null,
     },
     view: {

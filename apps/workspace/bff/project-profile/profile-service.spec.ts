@@ -174,6 +174,7 @@ describe('saveProjectProfile optimistic concurrency (If-Match)', () => {
   it('keeps the legacy in-request check when no version is supplied', async () => {
     await saveProjectProfile(session, 'proj-1', storedProfile)
     expect(updateProjectProfileIfVersion).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(updateProjectProfileIfVersion).mock.calls[0][2]).toBe(5)
   })
 
   it('drops the bindings of removed buildings inside the profile write, not after it', async () => {
@@ -202,6 +203,14 @@ describe('saveProjectProfile optimistic concurrency (If-Match)', () => {
     vi.mocked(syncProjectFacts).mockClear()
     await expect(saveProjectProfile(session, 'proj-1', storedProfile, 4)).rejects.toThrow()
     expect(syncProjectFacts).not.toHaveBeenCalled()
+  })
+
+  it('a patch planned on an older version is refused before anything is written', async () => {
+    await expect(patchProjectProfile(session, 'proj-1', [], undefined, { expectedVersion: 4 })).rejects.toThrow(/modified since/i)
+    expect(updateProjectProfileIfVersion).not.toHaveBeenCalled()
+
+    await patchProjectProfile(session, 'proj-1', [], undefined, { expectedVersion: 5 })
+    expect(updateProjectProfileIfVersion).toHaveBeenCalledTimes(1)
   })
 
   it('a patch drops the bindings of a building it removes inside the profile write, as a save does', async () => {

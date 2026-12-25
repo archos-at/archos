@@ -80,7 +80,7 @@ describe('an operation behind a feature flag on the door', () => {
   })
 
   it('offers the values of an operation behind the flag only where the organization holds it', () => {
-    expect(visibleVariants(without, documentRead)).toEqual(['text', 'visual', 'model'])
+    expect(visibleVariants(without, documentRead)).toEqual(['text', 'page', 'page-sources', 'visual', 'model'])
     expect(visibleVariants(holding, documentRead)).toEqual(expect.arrayContaining([...MEASURING_READS]))
   })
 

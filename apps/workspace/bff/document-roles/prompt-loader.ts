@@ -69,15 +69,11 @@ export async function loadDocumentRolesPromptSection(
   projectId: string,
   organizationId: string | null | undefined
 ): Promise<string> {
-  try {
-    const [bindings, profile] = await Promise.all([
-      readerFor(projectId, organizationId).then((reader) => listProjectDocumentRoles(projectId, reader)),
-      findProjectProfile(projectId, organizationId),
-    ])
+  const [bindings, profile] = await Promise.all([
+    readerFor(projectId, organizationId).then((reader) => listProjectDocumentRoles(projectId, reader)),
+    findProjectProfile(projectId, organizationId),
+  ])
 
-    const { recommended, buildingNames } = recommendedSlotsFor(profile)
-    return buildDocumentRolesSection(bindings, recommended, buildingNames)
-  } catch {
-    return ''
-  }
+  const { recommended, buildingNames } = recommendedSlotsFor(profile)
+  return buildDocumentRolesSection(bindings, recommended, buildingNames)
 }

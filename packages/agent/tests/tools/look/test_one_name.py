@@ -5,10 +5,6 @@ from pathlib import Path
 
 import pytest
 
-from agent.common.backend_tools import BACKEND_READ_TOOLS
-from agent.tools.canvas.register import DESCRIPTIONS
-from agent.tools.look.register import DESCRIPTION
-
 ROOT = Path(__file__).resolve().parents[5]
 RETIRED = re.compile(r"view_knowledge_image|canvas__look|knowledge-image-view")
 
@@ -27,15 +23,6 @@ EXECUTED_STEPS = ROOT / "apps" / "workspace" / "ui" / "features" / "chat" / "lib
 def test_no_agent_facing_file_names_a_retired_look(path: Path) -> None:
     hits = [line.strip() for line in path.read_text(encoding="utf-8").splitlines() if RETIRED.search(line)]
     assert hits == [], f"{path.relative_to(ROOT)} names a retired look tool; the tool is `look`: {hits}"
-
-
-def test_no_tool_description_names_a_retired_look() -> None:
-    for name, text in {"look": DESCRIPTION, **{f"canvas__{k}": v for k, v in DESCRIPTIONS.items()}}.items():
-        assert not RETIRED.search(text), f"{name}'s description names a retired look tool"
-
-
-def test_the_door_serves_look() -> None:
-    assert "look" in BACKEND_READ_TOOLS and "view_knowledge_image" not in BACKEND_READ_TOOLS
 
 
 def test_the_step_labels_keep_the_old_name_only_as_one_alias() -> None:

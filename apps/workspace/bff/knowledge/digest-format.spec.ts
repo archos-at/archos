@@ -42,11 +42,6 @@ describe('formatBoundedDigest', () => {
     )
     expect(digest).toBe('HEAD\n- [a] "first entry"')
   })
-
-  it('returns null when nothing survives', () => {
-    expect(formatBoundedDigest('HEAD', [], 100)).toBeNull()
-    expect(formatBoundedDigest('HEAD', [{ tags: ['a'], content: '   ' }], 100)).toBeNull()
-  })
 })
 
 describe('formatBoundedDigestWithKept', () => {

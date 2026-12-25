@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { BadRequestError } from '@/lib/api/api-error'
 import { shelfOf } from './shelf-scope'

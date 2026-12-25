@@ -28,8 +28,27 @@ describe('WhatsNewNotice', () => {
     const notice = await screen.findByRole('dialog', { name: 'New this week' })
     expect(notice).toHaveTextContent('Ctrl+K now searches everything your office holds.')
     expect(screen.getByRole('link', { name: 'See everything new' })).toHaveAttribute('href', '/app/whats-new')
-    await waitFor(() => expect(screen.getByRole('button', { name: "Don't show again" })).toHaveFocus())
     expect(capturePosthog).toHaveBeenCalledWith('whats_new_shown', { week: '2026-W44' })
+  })
+
+  it('leaves the focus with whoever is typing when it arrives, and when it is closed', async () => {
+    const page = (state: WhatsNewNoticeState | null) => (
+      <>
+        <input aria-label="Message" />
+        <input aria-label="Title" />
+        <WhatsNewNotice state={state} settleMs={0} />
+      </>
+    )
+    const { rerender } = render(page(null))
+    await userEvent.click(screen.getByRole('textbox', { name: 'Message' }))
+    rerender(page(STATE))
+    await screen.findByRole('dialog')
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveFocus()
+
+    await userEvent.click(screen.getByRole('textbox', { name: 'Title' }))
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveFocus()
   })
 
   it('once closed, records the week and never shows again', async () => {

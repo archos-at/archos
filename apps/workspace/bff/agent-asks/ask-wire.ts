@@ -1,31 +1,14 @@
+import type { PageRegion } from '@/shared/page-region'
 import { z } from 'zod'
-import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 import { conversationIdSchema } from '@/lib/session-documents/conversation-id'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { pagePointSchema, spansAnArea } from '@/lib/annotations/measure-shapes'
+import type { AskState } from './ask-states'
 import type { SOURCE_KINDS } from '@/shared/vocabularies.generated'
 
+export * from './ask-states'
+
 type SourceKind = (typeof SOURCE_KINDS)[number]
-
-export const ASK_STATES = ['submitted', 'working', 'completed', 'canceled', 'failed', 'rejected'] as const
-export type AskState = (typeof ASK_STATES)[number]
-
-export const ASK_LIFECYCLE = defineLifecycle<AskState, 'start' | 'complete' | 'cancel' | 'fail' | 'reject'>({
-  id: 'agent-ask',
-  initial: 'submitted',
-  states: {
-    submitted: { on: { start: 'working', complete: 'completed', cancel: 'canceled', fail: 'failed', reject: 'rejected' } },
-    working: { on: { complete: 'completed', cancel: 'canceled', fail: 'failed', reject: 'rejected' } },
-    completed: { type: 'final' },
-    canceled: { type: 'final' },
-    failed: { type: 'final' },
-    rejected: { type: 'final' },
-  },
-})
-
-export const TERMINAL_ASK_STATES: ReadonlySet<AskState> = new Set<AskState>(ASK_LIFECYCLE.finalStates)
-
-export const isTerminalAskState = (state: AskState): boolean => TERMINAL_ASK_STATES.has(state)
 
 export const AGENT_ASK_OPERATIONS = ['agent-ask-create', 'agent-ask-get', 'agent-ask-cancel'] as const
 
@@ -182,6 +165,7 @@ export interface AskDocument {
 
 export interface AskSource {
   documentId: string
+  storedDocumentId?: string
   name: string
   page?: number
   clause?: string
@@ -189,6 +173,16 @@ export interface AskSource {
   url: string
   citation: string
   binding?: string
+  numbers?: number[]
+  /** The passage as the source prints it; left out for a licensed copy. */
+  quote?: string
+  /** Where the passage stands on its page, as shares of the page. */
+  regions?: PageRegion[]
+}
+
+export interface AskDoubt {
+  statement: string
+  reason: string
 }
 
 export interface AskConfidence {
@@ -202,6 +196,8 @@ export interface AskAnswerEvidence {
   sources?: AskSource[]
   confidence?: AskConfidence
   confidencePending?: true
+  doubts?: AskDoubt[]
+  conditionsNotMentioned?: AskDoubt[]
 }
 
 export interface AskView {
@@ -211,7 +207,7 @@ export interface AskView {
   state: AskState
   question: string | null
   reason: string | null
-  answer: ({ messageId: string; text: string } & AskAnswerEvidence) | null
+  answer: ({ messageId: string; text: string; drawnCards?: Record<string, unknown>[] } & AskAnswerEvidence) | null
   documents: AskDocument[]
   createdAt: string
   updatedAt: string

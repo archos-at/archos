@@ -28,10 +28,7 @@ export function ReasonsCard({
   const t = useTranslations(platformCopy)
   const bars = useMemo(() => {
     const counts = new Map<FeedbackReason, number>()
-    for (const entry of data.reasons) {
-      const key = entry.reason ?? 'other'
-      counts.set(key, (counts.get(key) ?? 0) + entry.count)
-    }
+    for (const { reason, count } of data.reasons) counts.set(reason, (counts.get(reason) ?? 0) + count)
     const max = Math.max(1, ...FEEDBACK_REASONS.map((r) => counts.get(r) ?? 0))
     return FEEDBACK_REASONS.map((key) => ({
       key,
@@ -204,7 +201,7 @@ export function OrganizationsCard({
                         onOrg(o.organizationId)
                       }}
                       className={cn(
-                        'focus-visible:ring-ring/60 block max-w-full truncate rounded-sm text-left outline-none focus-visible:ring-2 pointer-coarse:leading-11',
+                        'focus-visible:ring-ring/60 block max-w-full truncate rounded-sm text-left focus-visible:ring-2 pointer-coarse:leading-11',
                         named ? 'font-medium' : 'font-mono text-xs'
                       )}
                       title={named ? o.organizationId : undefined}

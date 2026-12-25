@@ -1,4 +1,4 @@
-use crate::api::{CallerKeys, Callers};
+use crate::api::CallerKeys;
 use crate::domain::Claims;
 use crate::observe::Sink;
 use crate::outside::embedding::{DEFAULT_MODEL, Embedding};
@@ -27,7 +27,7 @@ pub(crate) struct Config {
     pub(crate) listen: SocketAddr,
     pub(crate) database_url: Secret,
     pub(crate) callback_token: Secret,
-    pub(crate) callers: Callers,
+    pub(crate) caller_keys: CallerKeys,
     pub(crate) bucket: Bucket,
     pub(crate) tenant_buckets: TenantBuckets,
     pub(crate) at_once: usize,
@@ -90,7 +90,6 @@ impl Config {
         };
         let database_url = Secret::from(needed("FILES_DATABASE_URL"));
         let callback_token = Secret::from(needed("FILES_CALLBACK_TOKEN"));
-        let (web, agent) = (Secret::from(needed("FILES_WEB_TOKEN")), Secret::from(needed("FILES_AGENT_TOKEN")));
         let caller_key = needed("FILES_CALLER_KEY");
         let bucket = Bucket {
             endpoint: needed("FILES_S3_ENDPOINT"),
@@ -234,10 +233,6 @@ impl Config {
                 Claims::default()
             }),
         };
-        if web == agent || web == callback_token || agent == callback_token {
-            wrong.push("FILES_WEB_TOKEN, FILES_AGENT_TOKEN and FILES_CALLBACK_TOKEN must differ: the service tells its callers apart by them".to_owned());
-        }
-        let callers = caller_keys.map(|keys| Callers { web, agent, keys });
         match (
             listen,
             at_once,
@@ -249,7 +244,7 @@ impl Config {
             replication,
             public_endpoint,
             tenant_buckets,
-            callers,
+            caller_keys,
         ) {
             (
                 Ok(listen),
@@ -262,12 +257,12 @@ impl Config {
                 Ok(replication),
                 Some(public_endpoint),
                 Ok(tenant_buckets),
-                Ok(callers),
+                Ok(caller_keys),
             ) if wrong.is_empty() => Ok(Self {
                 listen,
                 database_url,
                 callback_token,
-                callers,
+                caller_keys,
                 bucket,
                 tenant_buckets,
                 at_once,
@@ -341,8 +336,6 @@ mod tests {
         let base = [
             ("FILES_DATABASE_URL", "postgres://files"),
             ("FILES_CALLBACK_TOKEN", "token"),
-            ("FILES_WEB_TOKEN", "web"),
-            ("FILES_AGENT_TOKEN", "agent"),
             ("FILES_CALLER_KEY", PUBLIC),
             ("FILES_S3_ENDPOINT", "http://s3:8333"),
             ("FILES_S3_BUCKET", "grid-documents"),
@@ -441,8 +434,6 @@ mod tests {
         let credentials = [
             ("FILES_DATABASE_URL", "postgres://files:pw-database@db/files"),
             ("FILES_CALLBACK_TOKEN", "tok-callback"),
-            ("FILES_WEB_TOKEN", "tok-web"),
-            ("FILES_AGENT_TOKEN", "tok-agent"),
             ("FILES_S3_SECRET_KEY", "s3-secret"),
             ("OPENROUTER_API_KEY", "sk-openrouter"),
             ("REDIS_URL", "redis://:pw-redis@dragonfly:6379"),

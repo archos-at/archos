@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { notifyFrame, onFrameOf, pinPoints, placePins, unionCentre } from './viewpoint-pins'
+import { describe, expect, it } from 'vitest'
+import { pinPoints, placePins, unionCentre } from './viewpoint-pins'
 
 const SIZE = { width: 800, height: 600 }
 
@@ -86,23 +86,5 @@ describe('placePins', () => {
     )
     for (const id of ['behind', 'outside', 'unknown'])
       expect(child(layer, id).style.visibility).toBe('hidden')
-  })
-})
-
-describe('the frame hook', () => {
-  afterEach(() => vi.restoreAllMocks())
-
-  it('calls the listener of that canvas each frame, and no more once it is gone', () => {
-    const canvas = {}
-    const listener = vi.fn()
-    const off = onFrameOf(canvas, listener)
-    const project = () => null
-    notifyFrame(canvas, project, SIZE)
-    notifyFrame({}, project, SIZE)
-    expect(listener).toHaveBeenCalledTimes(1)
-    expect(listener).toHaveBeenCalledWith(project, SIZE)
-    off()
-    notifyFrame(canvas, project, SIZE)
-    expect(listener).toHaveBeenCalledTimes(1)
   })
 })

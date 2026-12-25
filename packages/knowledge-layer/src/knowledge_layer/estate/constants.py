@@ -4,12 +4,6 @@ import re
 
 READ_FILE_TOOL = "read_file"
 
-LS_TOOL = "ls"
-
-GLOB_TOOL = "glob"
-
-GREP_TOOL = "grep"
-
 MAX_READ_CHARS = 24_000
 
 MAX_READ_PAGES = 30

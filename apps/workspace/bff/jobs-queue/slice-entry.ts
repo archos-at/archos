@@ -3,6 +3,7 @@ import { bootLine } from '@/lib/boot'
 import { bootstrapPlatformModelDefaults } from '@/lib/model-config/bootstrap-defaults'
 import { shutdownPosthogServer } from '@/lib/analytics/posthog-server'
 import { schedulingTasks } from '@/lib/scheduling/tasks'
+import { startsSettled } from './enqueue'
 import { startBffJobWorker } from './orchestrator'
 import { dispatchStrandedJobs, releaseInFlightJobs, runBffJobTask } from './task-run'
 
@@ -18,6 +19,7 @@ export async function initSliceHost(): Promise<void> {
 
 export async function shutdownSliceHost(): Promise<void> {
   await releaseInFlightJobs()
+  await startsSettled()
   await shutdownPosthogServer()
 }
 

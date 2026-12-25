@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { findPassage, quoteOf, rangeOf, spanOf } from './passage-anchor'
+import { quoteOf } from '@/lib/annotations/passage-wire'
+import { findPassage, rangeOf, spanOf } from './passage-anchor'
 
 const TEXT = 'Die Raumhöhe beträgt 2,50 m im Erdgeschoss.\nIm Dachgeschoss beträgt die Raumhöhe 2,20 m.'
 const quote = (exact: string, prefix = '', suffix = '') => ({ exact, prefix, suffix })

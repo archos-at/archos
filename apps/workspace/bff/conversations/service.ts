@@ -28,9 +28,10 @@ import { sanitizeProvenance } from './message-provenance'
 import { answerMessageId, cutStoppedRow } from './stopped-cut'
 import { sanitizeStages } from './message-stages'
 import { restrictingOtherProjects, type RestrictingOtherProject } from './cross-project-use'
+import { requireSavableConversation } from './savable-conversation'
 import { lockedConversationIds } from './restricted-use'
 import { readerCut } from './reader-cut'
-import { hidesShelfChatFromAgent } from './shelf-titles'
+import { hidesPersonalUseFromAgent } from './shelf-titles'
 import {
   findConversationInOrg,
   findConversationRead,
@@ -65,7 +66,6 @@ export {
   retryConversationErasure,
 } from './conversation-erasure'
 export { generateConversationTitle, updateConversationTitle } from './conversation-title'
-export type { ConversationTitleMessageInput, GenerateConversationTitleResult } from './conversation-title'
 export type { CreateMessageInput, PersistedMessage } from './message-insert'
 
 export type CreateConversationInput = z.infer<typeof createConversationSchema>
@@ -117,7 +117,7 @@ export async function listConversations(
     resourceIdsWithGrants(session.organizationId, 'conversation', rows.map((row) => row.id)),
   ])
   const listed = (row: Conversation): ListedConversation => ({
-    ...(locked.has(row.id) || hidesShelfChatFromAgent(row, session.userId)
+    ...(locked.has(row.id) || hidesPersonalUseFromAgent(row, session.userId)
       ? withheldConversation(row)
       : { ...row, contentLocked: false }),
     shared: isShared(row.visibility, granted.has(row.id) ? 1 : 0),
@@ -431,8 +431,7 @@ export async function persistInternalConversationMessages(
   conversationId: string,
   inputs: CreateMessageInput[]
 ): Promise<Message[]> {
-  const conversation = await findConversationInOrg(conversationId, organizationId)
-  if (!conversation) throw new NotFoundError()
+  const conversation = await requireSavableConversation(organizationId, conversationId)
   const screened = await screenedInputs(organizationId, inputs)
 
   const rows = await insertMessages(

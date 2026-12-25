@@ -7,7 +7,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as evidence.\nInputs: `query`, a search query in the documents' language (topic, year), not the raw user message. `jurisdiction` names the Land whose binding editions are searched (a full name, alias or territory id from the binding data); omitted, the project's site or the office's default. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not there matches nothing, so never invent one), `folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind recognised at upload, `fire_safety_concept`), `refers_to=` (a norm, law or plan number the document cites) and `shelf=` (project, office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's document line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns every passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: each document once, best first, with its id, its place and where its edition binds; under it the passages as `[n]` with clause and page, the text in lines that start with `> `. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with what it applies to and its contents; a clause in it opens by number with read_passage `clause`.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 passages, as the result header counts them, spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie.",
+      "description": "Searches the office's documents and the OIB-Richtlinien and returns quotable passages as evidence.\nInputs: `query`, a search query in the documents' language (topic, year), not the raw user message. `jurisdiction` names the Land whose binding editions are searched (a full name, alias or territory id from the binding data); omitted, the project's site or the office's default. Narrow with `file_name=` (a name from the inventory, a listing or the person; a name that is not there matches nothing, so never invent one), `folder=` (a path as the inventory prints it after 'Ordner:', everything filed beneath it included), `doc_class=` (Dokumentart key, e.g. oib_guideline), `title_contains=`, `document_type=` (a document kind recognised at upload, `fire_safety_concept`), `refers_to=` (a norm, law or plan number the document cites) and `shelf=` (project, office for the Bürobibliothek, personal or base; omitted, every shelf is read), or with `path=` as a hit's document line names a place, a folder or one file. `group_by=\"document\"` (ranked search only) returns one entry per document: its best passage and how many passages of the ranked pool it held.\n`match=\"exact\"` returns every passage that contains the query literally, plus a table of the matching files with count and pages, and shows a term is written nowhere. Several spellings go in one query separated by '|'; case, ä/ae, ß/ss and a line break, space or hyphen between words are matched for you; a term of two or three characters matches as a whole word only. `stemmed=true` also finds inflected forms. Per shelf it states how many documents were searched and how many matched.\n`match=\"regex\"` is the same search with a regex in Python syntax, case-insensitive, for a pattern (a Geschäftszahl `MA 37/\\d{6}`, a fire door `\\bT30-\\d+`); `|` is then regex alternation. It needs one literal whole word or number it must contain (`37`, `T30`), or a `folder=`, `file_name=` or `doc_class=` to read in; a pattern that backtracks is refused. `context=` (0 to 3) adds the lines around every hit. A search that stops at its limit says so, and its counts are then lower bounds.\nReturns: each document once, best first, with its id, its place and where its edition binds; under it the passages as `[n]` with clause and page, the text in lines that start with `> `. A query that names a Richtlinie and nothing else ('OIB 2') returns every part of it the corpus holds, each with what it applies to and its contents; a clause in it opens by number with read_passage `clause`.\n`conclusion=`: Optional: one line on what you are looking for, shown to the person. No effect on the result. Returns up to 16 passages, as the result header counts them, spread across multiple distinct documents (at most 5 per document where possible), so cross-cutting questions see every relevant Richtlinie. A commentary among the first of them brings the rule it explains, on top of that number.",
       "inputSchema": {
         "properties": {
           "conclusion": {
@@ -124,6 +124,21 @@
             "description": "The state whose binding editions are searched (full name, alias or territory id); omitted, this turn's project site or the office's default place. Never read from `query`; an unknown or ambiguous value is refused with the accepted names.",
             "title": "Jurisdiction"
           },
+          "limit": {
+            "anyOf": [
+              {
+                "maximum": 50,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "At most this many passages (1 to 50); omitted, the platform's own number. With `group_by` it caps the documents; with `exact` and `regex` the passages shown, never the counts or the list of files.",
+            "title": "Limit"
+          },
           "match": {
             "default": "meaning",
             "description": "`meaning` ranks passages by meaning; `exact` finds every literal occurrence; `regex` takes a Python-syntax pattern.",
@@ -145,7 +160,7 @@
               }
             ],
             "default": null,
-            "description": "A place path as files-browse shows it (`/project/…`, `/office/…`, `/chat/…`, `/law/…`): narrows shelf, folder and file name from that path; a draft or unknown mount is refused.",
+            "description": "A place path as files-browse shows it (`/project/…`, `/office/…`, `/personal/…`, `/chat/…`, `/law/…`): narrows shelf, folder and file name from that path; a draft or unknown mount is refused.",
             "title": "Path"
           },
           "query": {
@@ -240,6 +255,7 @@
           },
           "changes": {
             "default": false,
+            "description": "Of a change list: only the changes it marks.",
             "title": "Changes",
             "type": "boolean"
           },
@@ -253,6 +269,7 @@
               }
             ],
             "default": null,
+            "description": "A source's citation, instead of `document` and `page`.",
             "title": "Citation"
           },
           "clause": {
@@ -268,6 +285,7 @@
               }
             ],
             "default": null,
+            "description": "A number (`3.5` brings 3.5.1 and the rest) or a table's caption.",
             "title": "Clause"
           },
           "conclusion": {
@@ -285,10 +303,12 @@
               }
             ],
             "default": null,
+            "description": "From a read that stopped early, to go on.",
             "title": "Cursor"
           },
           "document": {
             "default": "",
+            "description": "Id, file name or title, exactly as a listing or a hit printed it; alone, its outline.",
             "title": "Document",
             "type": "string"
           },
@@ -346,6 +366,7 @@
               }
             ],
             "default": null,
+            "description": "A range (`4-6`), at most 30 pages.",
             "title": "Pages"
           },
           "shelf": {
@@ -373,7 +394,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Browses the office's documents as files under mounts (/project/, /office/, /chat/, /law/oib/). `how=\"list\"` lists one folder (`path`, `/` for the mounts; `depth` 2 to 4 for the tree below); `shelf`, `name_contains`, `doc_class`, `added_since`, `topic`, `sort` and `offset` narrow and page it to matching files. `how=\"tree\"` gives a card per folder: counts, document types, pages, dates and the current revision. `how=\"revisions\"` lists the revisions of one document (`path`), newest first; `compare_to` shows what changed. `how=\"glob\"` finds files by name (`pattern`), `how=\"grep\"` finds wording inside documents (`pattern`), `how=\"read\"` reads one document by its path (`pages` or `clause`). A read or a grep with `output_mode=\"content\"` returns citable passages; a listing is an index, never cited.",
+      "description": "Browses the office's documents as files under mounts (/project/, /office/, /personal/, /chat/, /law/oib/). `how=\"list\"` lists one folder (`path`, `/` for the mounts; `depth` 2 to 4 for the tree below); `shelf`, `name_contains`, `doc_class`, `added_since`, `topic`, `sort` and `offset` narrow and page it to matching files. `how=\"tree\"` gives a card per folder: counts, document types, pages, dates and the current revision. `how=\"revisions\"` lists the revisions of one document (`path`), newest first; `compare_to` shows what changed. `how=\"glob\"` finds files by name (`pattern`), `how=\"grep\"` finds wording inside documents (`pattern`), `how=\"read\"` reads one document by its path (`pages` or `clause`). A read or a grep with `output_mode=\"content\"` returns citable passages; a listing is an index, never cited.",
       "inputSchema": {
         "properties": {
           "added_since": {
@@ -661,16 +682,18 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue in its lightened surroundings, so what it cuts is seen whole. `document`: the file name from the inventory or a hit's citation, a document id, or a draft's path (`/drafts/…`), `@v3` added for a version; empty means the document open on the canvas, then this chat's document. `page` starts at 1. `run_file`: instead of `document`, the `stagedFileId` of a file a script-run returned (a PDF, Word, Excel, PowerPoint, PNG or JPEG), while its link lives. `contact_sheet=true` tiles up to 16 pages of a draft or a run's file from `page` on into one numbered image, for one look. Look at a file you made before you present it: page 1, or every slide of a deck on a contact sheet, closer where one seems off, and again after the fix. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels; a hit's `region` gives its place. Where something lies on a drawing is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop in lines starting `Gelesen:`, a reading, never a measurement, and costs no look. A look at a document is headed by its id `[S…]`, which the answer cites. When a look finds nothing, say so in the prose: an absence is no card. At most 12 looks per turn, at most 4 of them whole pages and 3 contact sheets; every result says how many are left. Fails open with a sentence saying why.",
+      "description": "Shows you a page of a document as an image; with `region=[x, y, w, h]` that box, sharper, outlined in blue in its lightened surroundings, so what it cuts is seen whole. `document`: the file name from the inventory or a hit's citation, a document id, or a draft's path (`/drafts/…`), `@v3` added for a version; empty means the document open on the canvas, then this chat's document. `page` starts at 1. A page people write here (a `.md` file) is shown as they see it, as it stands now: icon, pictures, columns, tables, tick boxes; its formulas and diagrams stand as their source. `run_file`: instead of `document`, the `stagedFileId` of a file a script-run returned (a PDF, Word, Excel, PowerPoint, PNG or JPEG), while its link lives. `contact_sheet=true` tiles up to 16 pages of a draft or a run's file from `page` on into one numbered image, for one look. Look at a file you made before you present it: page 1, or every slide of a deck on a contact sheet, closer where one seems off, and again after the fix. `region` is shares of the page as shown: 0 to 1, origin top left, never pixels; a hit's `region` gives its place. Where something lies on a drawing is read off the image, not off the text. `question` (optional): a second reader, the office's vision model, answers it from the same crop in lines starting `Gelesen:`, a reading, never a measurement, and costs no look. A look at a document is headed by its id `[S…]`, which the answer cites. When a look finds nothing, say so in the prose: an absence is no card. At most 12 looks per turn, at most 4 of them whole pages and 3 contact sheets; every result says how many are left. Fails open with a sentence saying why.",
       "inputSchema": {
         "properties": {
           "contact_sheet": {
             "default": false,
+            "description": "Up to 16 pages of a draft or a run's file in one image.",
             "title": "Contact Sheet",
             "type": "boolean"
           },
           "document": {
             "default": "",
+            "description": "Id, file name (not the title) or a draft's path; empty: what is open on the canvas.",
             "title": "Document",
             "type": "string"
           },
@@ -681,6 +704,7 @@
           },
           "question": {
             "default": "",
+            "description": "A second reader answers it from the same image.",
             "title": "Question",
             "type": "string"
           },
@@ -697,10 +721,12 @@
               }
             ],
             "default": null,
+            "description": "[x, y, w, h] in shares of the page, 0 to 1 from the top left; omitted, the whole page.",
             "title": "Region"
           },
           "run_file": {
             "default": "",
+            "description": "Instead of `document`: the `stagedFileId` a run returned.",
             "title": "Run File",
             "type": "string"
           }
@@ -733,7 +759,7 @@
               }
             ],
             "default": null,
-            "description": "'light_incidence' only — the Lichteinfallswinkel in degrees, strictly between 0 and 90. It is a fact about the Bestimmung, not the model (OIB 3: 45, with swivel_deg 30), so the tool refuses without it rather than defaulting.",
+            "description": "'light_incidence' only — the light-incidence angle in degrees, strictly between 0 and 90. It is a fact about the provision, not the model (OIB 3: 45, with swivel_deg 30), so the tool refuses without it rather than defaulting.",
             "title": "Angle Deg"
           },
           "global_id": {
@@ -787,7 +813,7 @@
               }
             ],
             "default": null,
-            "description": "Three vocabularies on one field, scoped by operation.\n  'find_elements' and 'survey' — the spatial role, not the IFC type (a room is 'space'): project, site, building, storey, space, element, opening, group.\n  'fire' — which OIB 2 (Brandschutz) geometry, default 'escape_level':\n    escape_level — height of the topmost occupied floor above the lowest adjoining ground — the number the Gebäudeklasse hangs on. Returns a height and never a class\n    compartmentArea — floor area of a fire compartment across several rooms, each room listed\n    separatingElements — what lies between two rooms — wall, slab, and the doors in them — each with its declared FireRating, and explicitly with its absence\n    siteBoundary — distance to the site boundary (Brandübertragung). Undecidable on most exports, because a parcel boundary is rarely exported — and it is not guessed here\n    doorGraph — the whole building's walkable graph: rooms as nodes, outside as its own node, doors as edges, plus the doors that became neither (unbestimmt, ausgeschlossen). A room with no edge has no way out; an unresolved door is a hole in every route. Takes no global_id\n  'envelope' — which OIB 6 (Wärmeschutz) geometry of the whole building, default 'thermalEnvelope':\n    thermalEnvelope — which elements form the boundary between heated inside and outside, grouped by kind, each with its area, its declared U-value and which rung decided it (declared IsExternal or inferred from room contact), plus interior (decided, left out) and unbestimmt (neither counted nor discarded)\n    areaByOrientation — envelope area per compass bearing, opaque and transparent apart, with the window-to-wall ratio per facade. Needs a declared TrueNorth; without one the bearing is refused, not guessed\n    compactness — A/V in 1/m, with the characteristic length (V over A), and A and V separately. V is the net volume (the sum of the IfcSpace solids)\n  'element_profile' — 'expensive' to include escape route, reachability, turning circle and door approach, which are left out otherwise.\nUnused by every other operation.",
+            "description": "Three vocabularies on one field, scoped by operation.\n  'find_elements' and 'survey' — the spatial role, not the IFC type (a room is 'space'): project, site, building, storey, space, element, opening, group.\n  'fire' — which OIB 2 (fire safety) geometry, default 'escape_level':\n    escape_level — height of the topmost occupied floor above the lowest adjoining ground — the number the building class hangs on. Returns a height and never a class\n    compartmentArea — floor area of a fire compartment across several rooms, each room listed\n    separatingElements — what lies between two rooms — wall, slab, and the doors in them — each with its declared FireRating, and explicitly with its absence\n    siteBoundary — distance to the site boundary (fire spread to a neighbour). Undecidable on most exports, because a parcel boundary is rarely exported — and it is not guessed here\n    doorGraph — the whole building's walkable graph: rooms as nodes, outside as its own node, doors as edges, plus the doors that became neither (undetermined, excluded). A room with no edge has no way out; an unresolved door is a hole in every route. Takes no global_id\n  'envelope' — which OIB 6 (thermal protection) geometry of the whole building, default 'thermalEnvelope':\n    thermalEnvelope — which elements form the boundary between heated inside and outside, grouped by kind, each with its area, its declared U-value and which rung decided it (declared IsExternal or inferred from room contact), plus interior (decided, left out) and undetermined (neither counted nor discarded)\n    areaByOrientation — envelope area per compass bearing, opaque and transparent apart, with the window-to-wall ratio per facade. Needs a declared TrueNorth; without one the bearing is refused, not guessed\n    compactness — A/V in 1/m, with the characteristic length (V over A), and A and V separately. V is the net volume (the sum of the IfcSpace solids)\n  'element_profile' — 'expensive' to include escape route, reachability, turning circle and door approach, which are left out otherwise.\nUnused by every other operation.",
             "title": "Kind"
           },
           "limit": {
@@ -828,7 +854,7 @@
               }
             ],
             "default": null,
-            "description": "'measure' (one element) and 'survey' (a whole selection) — which quantity:\n    extent — width, depth, height and centroid of one element\n    floorArea — a room's floor area from the geometry, even when the export publishes none; a published one is compared and a contradiction reported\n    sillAndHead — Brüstungs- und Sturzhöhe of a window/door above its own storey\n    elevation — underside and top, absolute and above the element's own storey\n    clearHeight — lichte Raumhöhe — floor to the lowest thing hanging into the room (suspended ceiling, downstand, duct). Not the height of the space solid ('extent'), which a Raumhöhennachweis must not use\n    azimuth — which way a facade faces. Undecidable without TrueNorth in the file\n    lightEntryArea — a room's light-entry area and what percent of its floor area that is — the number an OIB 3 daylight check comes down to. Sums only the external openings (an internal door lights nothing) and measures the structural clear opening, not the glazed area. Applies no threshold: the percentage is in the Bestimmung, not in the model\n    egressPath — a room's shortest walkable route to the outside through doors (adjacency is not walkability), with the rooms, the doors and a length. The length runs through room and door centres, so it is a lower bound and not a Fluchtweglänge\n    reachableFrom — every room reachable from this one through doors, with door counts. Answers 'which rooms are behind this door', and finds rooms with no way out at all — itself a finding\n    clearWidth — the clear width and height of an opening, measured on the aperture itself. This is what a door-width or escape-route-width check needs\n    orientedExtent — length/width/height along the element's own axes plus its bearing from north. Use for anything skewed to the model grid, where 'extent' is axis-aligned and systematically too large\n    roomDepth — how deep a room runs back from its daylight facade, the width along that facade, and the ratio to the clear height. Names which facade it chose and, for a corner room, the runner-up\n    stairGeometry — riser height, tread depth, riser count and the clear usable width of a stair flight, plus the spread of the risers. Declared values are checked against the geometry and a contradiction reported\n    rampSlope — a ramp's slope as a percentage and as a ratio, with run, rise and clear width\n    headroom — clear height over a stair flight or ramp, measured perpendicular to the pitch, not vertically\n    stepsOf — the flights and landings a stair is made of, so one flight can be asked about\n    turningCircle — the largest circle that fits on a room's free floor, for a Wendekreis check. Counts fixed built-ins only; furniture is reported beside it. Applies no threshold\n    thresholdHeight — the step at a door. Where the export models no floor build-up this is a structural number, which says nothing about the finished threshold, and the answer says so\n    balustrade — where there is a fall at an opening, how far, and what stands there. Undecidable when the export contains no IfcRailing at all\n    clearApproach — the free floor in front of a door on each side, and what ends it",
+            "description": "'measure' (one element) and 'survey' (a whole selection) — which quantity:\n    extent — width, depth, height and centroid of one element\n    floorArea — a room's floor area from the geometry, even when the export publishes none; a published one is compared and a contradiction reported\n    sillAndHead — sill and head height of a window/door above its own storey\n    elevation — underside and top, absolute and above the element's own storey\n    clearHeight — clear room height — floor to the lowest thing hanging into the room (suspended ceiling, downstand, duct). Not the height of the space solid ('extent'), which a room-height check must not use\n    azimuth — which way a facade faces. Undecidable without TrueNorth in the file\n    lightEntryArea — a room's light-entry area and what percent of its floor area that is — the number an OIB 3 daylight check comes down to. Sums only the external openings (an internal door lights nothing) and measures the structural clear opening, not the glazed area. Applies no threshold: the percentage is in the provision, not in the model\n    egressPath — a room's shortest walkable route to the outside through doors (adjacency is not walkability), with the rooms, the doors and a length. The length runs through room and door centres, so it is a lower bound and not an escape-route length\n    reachableFrom — every room reachable from this one through doors, with door counts. Answers 'which rooms are behind this door', and finds rooms with no way out at all — itself a finding\n    clearWidth — the clear width and height of an opening, measured on the aperture itself. This is what a door-width or escape-route-width check needs\n    orientedExtent — length/width/height along the element's own axes plus its bearing from north. Use for anything skewed to the model grid, where 'extent' is axis-aligned and systematically too large\n    roomDepth — how deep a room runs back from its daylight facade, the width along that facade, and the ratio to the clear height. Names which facade it chose and, for a corner room, the runner-up\n    stairGeometry — riser height, tread depth, riser count and the clear usable width of a stair flight, plus the spread of the risers. Declared values are checked against the geometry and a contradiction reported\n    rampSlope — a ramp's slope as a percentage and as a ratio, with run, rise and clear width\n    headroom — clear height over a stair flight or ramp, measured perpendicular to the pitch, not vertically\n    stepsOf — the flights and landings a stair is made of, so one flight can be asked about\n    turningCircle — the largest circle that fits on a room's free floor, for a turning-circle check. Counts fixed built-ins only; furniture is reported beside it. Applies no threshold\n    thresholdHeight — the step at a door. Where the export models no floor build-up this is a structural number, which says nothing about the finished threshold, and the answer says so\n    balustrade — where there is a fall at an opening, how far, and what stands there. Undecidable when the export contains no IfcRailing at all\n    clearApproach — the free floor in front of a door on each side, and what ends it",
             "title": "Measure"
           },
           "mode": {
@@ -849,7 +875,7 @@
               }
             ],
             "default": null,
-            "description": "Two vocabularies on one field, scoped by operation.\n  'distance' (default 'min'):\n    min — gap between the two axis-aligned bounding boxes. 0 means the boxes overlap — it does not prove the solids touch, and on a skewed element the true gap is larger\n    centroid — centre to centre in 3D (Achsabstand). Not a clear dimension\n    horizontal — centre to centre in plan, Z ignored (Achsabstand) — what a plan drawing scales off. Not a clear width: for that use measure/clearWidth on the opening\n    vertical — difference in centre height — what a section scales off. Not a clear height: for that use measure/clearHeight on the room\n  none of those four is a clear dimension: use operation='clearance' for the smallest surface-to-surface gap.\n  'view' (default 'highlight'):\n    highlight — mark these elements red on the full plan — 'where is this in the building'\n    only — draw nothing but these elements — 'what does this look like'\nUnused by every other operation.",
+            "description": "Two vocabularies on one field, scoped by operation.\n  'distance' (default 'min'):\n    min — gap between the two axis-aligned bounding boxes. 0 means the boxes overlap — it does not prove the solids touch, and on a skewed element the true gap is larger\n    centroid — centre to centre in 3D. Not a clear dimension\n    horizontal — centre to centre in plan, Z ignored — what a plan drawing scales off. Not a clear width: for that use measure/clearWidth on the opening\n    vertical — difference in centre height — what a section scales off. Not a clear height: for that use measure/clearHeight on the room\n  none of those four is a clear dimension: use operation='clearance' for the smallest surface-to-surface gap.\n  'view' (default 'highlight'):\n    highlight — mark these elements red on the full plan — 'where is this in the building'\n    only — draw nothing but these elements — 'what does this look like'\nUnused by every other operation.",
             "title": "Mode"
           },
           "model_name": {
@@ -970,7 +996,7 @@
               }
             ],
             "default": null,
-            "description": "'light_incidence' only — the lateral Verschwenkung in degrees, from 0 to under 90. From the Bestimmung as well (OIB 3: 30).",
+            "description": "'light_incidence' only — the lateral swivel in degrees, from 0 to under 90. From the provision as well (OIB 3: 30).",
             "title": "Swivel Deg"
           },
           "when": {
@@ -1353,7 +1379,7 @@
         "openWorldHint": false,
         "readOnlyHint": true
       },
-      "description": "Reads RIS (RIS – Rechtsinformationssystem des Bundes (OGD-RIS API v2.6)) at its official source by explicit citation; it never parses a question.\n`view`: \"passages\" (default) fetches a law and returns the addressed provisions; \"editions\" reads the base knowledge's binding data for a work in a Bundesland, without searching RIS.\n`instrument`: the law's title (\"Bauordnung für Wien\"), a document number or a www.ris.bka.gv.at URL; for \"editions\" the work's title or designation (e.g. a guideline family). Put sections in `provisions`, not here.\n`provisions`: explicit citations in German (§/Artikel), up to six, e.g. \"§ 63\", \"§ 63 Abs 1\" or \"§§ 75 and 81 Bauordnung für Wien\"; each is cut out by its number and subsection. Omitted with a law that has sections, returns its table of contents as an index, never a guess; a provision not printed is named with the reason.\n`query`: search terms in German only when the law is not named or not addressable; never parsed for a section, date or Bundesland.\n`jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …, or its territory id); omitted, this turn's project site or the office's default place; an unknown or ambiguous value is refused with the names it accepts.\n`as_of`: YYYY-MM-DD, the version in force that day; today or later reads today's text and says so, a past day reads only that day's versions (a miss rather than today's text).\n`application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees; default statutes.\nReturns numbered passages under their law, each with its id, clause, version day and in-force state, text in lines that start with `> `; a script-run `sources` holds the same records. A miss says what was searched, which Bundesland was assumed and from where, what matched but was not read, and one concrete retry. \"editions\" answers with the binding rows and periods for that Bundesland and day.",
+      "description": "Reads RIS (RIS – Rechtsinformationssystem des Bundes (OGD-RIS API v2.6)) at its official source by explicit citation; it never parses a question.\n`view`: \"passages\" (default) fetches a law and returns the addressed provisions; \"editions\" reads the base knowledge's binding data for a work in a Bundesland, without searching RIS.\n`instrument`: the law's title (\"Bauordnung für Wien\"), a document number or a www.ris.bka.gv.at URL; for \"editions\" the work's title or designation (e.g. a guideline family). Put sections in `provisions`, not here.\n`provisions`: explicit citations in German (§/Artikel), up to six, e.g. \"§ 63\", \"§ 63 Abs 1\" or \"§§ 75 and 81 Bauordnung für Wien\"; each is cut out by its number and subsection. Omitted with a law that has sections, returns its table of contents as an index, never a guess; a provision not printed is named with the reason.\n`query`: search words in German, answered with the text of the provisions that hold every one of them, in `instrument` when it is named and else in all law in force; one word the law itself uses finds most, and it is never parsed for a section, date or Bundesland.\n`jurisdiction`: the Bundesland (\"Wien\", \"Niederösterreich\", …, or its territory id), or AT for national law; omitted, this turn's project site or the office's default place; an unknown or ambiguous value is refused with the names it accepts.\n`as_of`: YYYY-MM-DD, the version in force that day; today or later reads today's text and says so, a past day reads only that day's versions (a miss rather than today's text).\n`application`: only for \"Vwgh\"/\"Vfgh\"/\"Justiz\"/\"Bvwg\"/\"Lvwg\"/\"Dsk\" for case law, \"BgblAuth\"/\"LgblAuth\" for the authentic gazettes, \"Begut\"/\"RegV\" for drafts, \"Erlaesse\" for decrees; default statutes.\nReturns numbered passages under their law, each with its id, clause, version day and in-force state, text in lines that start with `> `; a script-run `sources` holds the same records. A miss says what was searched, which Bundesland was assumed and from where, what matched but was not read, and one concrete retry. \"editions\" answers with the binding rows and periods for that Bundesland and day.",
       "inputSchema": {
         "additionalProperties": false,
         "properties": {
@@ -1399,7 +1425,7 @@
           },
           "jurisdiction": {
             "default": "",
-            "description": "The jurisdiction (a full name, alias or territory id, e.g. a city name or territory id), or empty for this turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the names it accepts. Never guessed from `query`.",
+            "description": "The state, or the country for national law (a full name, alias or territory id), or empty for this turn’s project site or the office’s default place; an unknown or ambiguous value is refused with the names it accepts. Never guessed from `query`.",
             "title": "Jurisdiction",
             "type": "string"
           },
@@ -1414,7 +1440,7 @@
           },
           "query": {
             "default": "",
-            "description": "Search terms in the law’s language only when the law is not named or not addressable; never parsed for a section, date or jurisdiction.",
+            "description": "Search words in the law’s language; the answer is the text of the provisions that hold every one of them. Never parsed for a section, date or jurisdiction.",
             "title": "Query",
             "type": "string"
           },

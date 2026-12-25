@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
+import { nodesOf, parseSource, sourcesNaming, ts } from '@/test-utils/source-ast'
 
 const CURRENT_BYTES = new Set(['documentFileUrl', 'documentViewUrl'])
 
@@ -16,6 +16,7 @@ const READERS: Record<string, string> = {
   'ui/features/documents/hooks/use-revision-view.ts': `${IN_THE_VERSIONED_VIEW} (its drawing review)`,
   'ui/features/similar-passages/lib/use-similar-passages.ts': 'a dialog stage, built afresh each time a passage opens',
   'ui/features/chat/components/source-preview/use-document-preview.tsx': 'a dialog that drops its source on close and reads it again on open',
+  'ui/features/documents/pages/lib/cited-viewer.ts': 'a cited source beside the page: it drops its bytes on close and reads them again each time a citation opens',
   'ui/features/documents/components/revision-compare/lib/page-source.ts': 'opens the pages anew on every call',
   'ui/features/project-intake/components/profile/excerpt-loader.ts':
     'keeps four opened PDFs while the profile is shown; a profile quote cites an uploaded PDF, never a generated file',
@@ -31,7 +32,7 @@ function readersIn(path: string): boolean {
 }
 
 describe("the readers of a document's current bytes (#2183)", () => {
-  const readers = productionSources()
+  const readers = sourcesNaming([...CURRENT_BYTES])
     .filter((path) => path.startsWith('ui/') || path.startsWith('app/'))
     .filter(readersIn)
 

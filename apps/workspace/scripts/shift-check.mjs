@@ -2,13 +2,13 @@
 // Presses a control (`--press=<testid>`) at 1280 and 390, exit 1 on any shift; element.click() in the page, since real input hides shifts.
 // `--load`: the cold load at 390 and 360 (`--session=<wos-session>` signs in). `--stream`: a /dev stream page played to done at 1280 and 390,
 // the caret left out, counting boxes inside `--scope=<css>` against `--budget=<cls>`.
-import { chromium } from 'playwright-core'
+import { launchChromium } from './capture-browser.mjs'
 
 const args = process.argv.slice(2)
 const option = (name, fallback) => args.find((arg) => arg.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback
 const BASE = option('base', 'http://localhost:3311')
 const PRESS = option('press', 'temporary-chat-toggle')
-const CHROME = option('chrome', process.env.SHIFT_CHROME)
+const CHROME = option('chrome')
 const LOAD = args.includes('--load')
 const STREAM = args.includes('--stream')
 const SCOPE = option('scope', 'body')
@@ -48,7 +48,7 @@ const record = ({ fromLoad, scope }) => {
   }).observe({ type: 'layout-shift', buffered: fromLoad })
 }
 
-const browser = await chromium.launch(CHROME ? { executablePath: CHROME } : {})
+const browser = await launchChromium({ executablePath: CHROME })
 let failed = 0
 try {
   for (const route of ROUTES) {

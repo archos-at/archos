@@ -15,7 +15,6 @@ SITES: dict[str, tuple[str, ...]] = {
     "corpus_store": ("oib_corpus_files",),
     "event_store_instance": ("job_events",),
     "event_store_class": ("job_events",),
-    "event_store_async": ("job_events",),
     "job_access": ("job_access",),
     "langgraph_checkpointer": ("checkpoints", "checkpoint_blobs", "checkpoint_writes", "checkpoint_migrations"),
     "langgraph_store": ("store", "store_migrations"),
@@ -73,15 +72,6 @@ def _event_store_class(url: str) -> bool:
     return url in EventStore._tables_initialized
 
 
-def _event_store_async(url: str) -> bool:
-    import asyncio
-
-    from agent_host.jobs.event_store import EventStore
-
-    asyncio.run(EventStore._ensure_table_async(url))
-    return url in EventStore._tables_initialized
-
-
 def _job_access(url: str) -> bool:
     from agent_host.jobs import access
 
@@ -128,7 +118,6 @@ _ENSURE = {
     "corpus_store": _corpus_store,
     "event_store_instance": _event_store_instance,
     "event_store_class": _event_store_class,
-    "event_store_async": _event_store_async,
     "job_access": _job_access,
     "langgraph_checkpointer": _langgraph_checkpointer,
     "langgraph_store": _langgraph_store,

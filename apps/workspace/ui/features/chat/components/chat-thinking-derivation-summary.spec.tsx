@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { render, screen, within } from '@/test-utils'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ChatThinking } from './ChatThinking'
@@ -5,9 +6,12 @@ import { useLayoutStore } from '@/features/layout/store'
 import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import type { RetrievalLedger } from '@/lib/conversations/message-retrieval-ledger'
 import {
+  correctedCallScene,
+  correctingLiveScene,
   failedCallCitations,
   failedCallScene,
   foldScene,
+  givenUpCallScene,
   mockupCitations,
   mockupScene,
   retriedCallScene,
@@ -36,18 +40,18 @@ describe('ChatThinking', () => {
         />
       )
       const trigger = screen.getByRole('button')
-      expect(within(trigger).getByText(/^Trace ·/)).toHaveTextContent(
-        'Trace · 2 steps · 3 sources cited'
+      expect(within(trigger).getByText(/^Reasoning ·/)).toHaveTextContent(
+        'Reasoning · 2 steps · 3 sources cited'
       )
       expect(screen.getByTestId('derivation-warning')).toHaveTextContent(
         plain(tEn('thinking.derivationWarning.open', { count: 1 }))
       )
       expect(trigger).toHaveAccessibleName(
         new RegExp(
-          `^Done · Trace\u00A0· 2\\ssteps\u00A0· 3\\ssources cited · ${tEn('thinking.derivationWarning.open', { count: 1 })}$`
+          `^Done · Reasoning\u00A0· 2\\ssteps\u00A0· 3\\ssources cited · ${tEn('thinking.derivationWarning.open', { count: 1 })}$`
         )
       )
-      expect(within(trigger).getByText(/^Trace/).textContent).toMatch(/^Trace\u00A0· 2\ssteps\u00A0· /)
+      expect(within(trigger).getByText(/^Reasoning/).textContent).toMatch(/^Reasoning\u00A0· 2\ssteps\u00A0· /)
     })
 
     test('a failed call outranks an open point', () => {
@@ -70,6 +74,23 @@ describe('ChatThinking', () => {
         />
       )
       expect(screen.queryByTestId('derivation-warning')).not.toBeInTheDocument()
+    })
+
+    test('a refused call the agent corrected leaves nothing that failed, a given-up one still warns', () => {
+      const { rerender } = render(
+        <ChatThinking steps={foldScene(correctedCallScene())} isThinking={false} defaultOpen />
+      )
+      expect(screen.queryByTestId('derivation-warning')).not.toBeInTheDocument()
+      expect(document.body).not.toHaveTextContent(tEn('thinking.work.failed'))
+
+      rerender(<ChatThinking steps={foldScene(givenUpCallScene())} isThinking={false} defaultOpen />)
+      expect(screen.getByTestId('derivation-warning')).toHaveTextContent('3 calls failed')
+    })
+
+    test('a call just refused shows no failure while the turn works', () => {
+      render(<ChatThinking steps={foldScene(correctingLiveScene())} isThinking defaultOpen />)
+      expect(screen.getAllByTestId('work-row')).toHaveLength(2)
+      expect(document.body).not.toHaveTextContent(tEn('thinking.work.failed'))
     })
 
     test('no warning while the turn works', () => {
@@ -122,18 +143,6 @@ describe('ChatThinking', () => {
       expect(screen.queryByTestId('derivation-warning')?.textContent ?? '').not.toMatch(/statement|Aussage/)
     })
 
-    test('a clean check keeps the green check', () => {
-      render(
-        <ChatThinking
-          steps={foldScene(mockupScene())}
-          citations={mockupCitations()}
-          confidenceCheck={{ status: 'judged', level: 'high', findings: [] }}
-          isThinking={false}
-        />
-      )
-      expect(trigger().querySelector('.text-success')).not.toBeNull()
-    })
-
     test('a general-knowledge answer with a contradiction stays „without research“ and carries the pill', () => {
       render(
         <ChatThinking
@@ -150,6 +159,14 @@ describe('ChatThinking', () => {
         `${tEn('thinking.noResearch')} · ${plain(tEn('thinking.derivationWarning.contradicted', { count: 2 }))}`
       )
       expect(line.querySelector('.text-warning')).not.toBeNull()
+    })
+
+    test('beside an approval, only a warning is worth the „without research“ line', () => {
+      const answer = { steps: [], answerText: 'Der Plan ist geteilt.', isThinking: false, userQuestion: 'Teile den Plan', besidePrompt: true }
+      const { rerender } = render(<ChatThinking {...answer} />)
+      expect(screen.queryByTestId('derivation-no-research')).toBeNull()
+      rerender(<ChatThinking {...answer} confidenceCheck={contradicted()} />)
+      expect(screen.getByTestId('derivation-no-research')).toBeInTheDocument()
     })
 
     const ledger: RetrievalLedger = [
@@ -239,19 +256,6 @@ describe('ChatThinking', () => {
       expect(within(single).getByRole('button')).toHaveAttribute('data-citation-marker', '1')
       expect(document.querySelector('[data-derivation-trigger]')).not.toBeInTheDocument()
       expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
-    })
-
-    test('a one-liner that never opens is a plain line, not the grey sheet the Herleitung opens from', () => {
-      render(
-        <ChatThinking
-          steps={foldScene(singleReadScene())}
-          citations={singleReadCitations()}
-          isThinking={false}
-        />
-      )
-      const single = screen.getByTestId('derivation-single')
-      expect(single.className).not.toMatch(/\bbg-muted\b|\bshadow-xs\b|\brounded-surface\b/)
-      expect(single.querySelector('svg.lucide-chevron-down')).toBeNull()
     })
   })
 })

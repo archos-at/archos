@@ -27,7 +27,7 @@ AUDIENCE_CHANGED = "CROSS_PROJECT_AUDIENCE_CHANGED"
 
 NOT_FOUND = (
     "This project does not exist, or not everyone who reads this chat may open it. Use a project id from "
-    "`<reference_projects>`, a hit or `project-list` `list: other-projects` through call_operation."
+    "a hit or `project-list` `list: other-projects` through call_operation."
 )
 
 _ORDERED_SCOPES = ("similar", "closed")

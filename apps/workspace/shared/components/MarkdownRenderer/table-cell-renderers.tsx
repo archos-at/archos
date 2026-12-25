@@ -12,7 +12,7 @@ import { TASK_CELL } from './directive-shape'
 import { useCasesDecision } from './project-binding'
 import { useMarkdownStreamState } from './render-state-context'
 import { isStatusTone } from './status-marks'
-import { textOf } from './table-shape'
+import { columnWidth, textOf } from './table-shape'
 import { getTextFromChildren } from './utils'
 
 function cellAlignClass(
@@ -46,7 +46,11 @@ export function MarkdownHeaderCell({ children, align, style, node }: React.Compo
       })}
     >
       {children}
-      {recommended && <MarkChip>{t('markdown.recommended')}</MarkChip>}
+      {recommended && (
+        <span className="@max-[30rem]/answer-table:-ml-3.5 @max-[30rem]/answer-table:block">
+          <MarkChip>{t('markdown.recommended')}</MarkChip>
+        </span>
+      )}
     </th>
   )
 }
@@ -72,7 +76,7 @@ export function MarkdownCell({ children, align, style, node }: React.ComponentPr
     )
   }
   const caseIndex = properties.dataCaseIndex
-  const decided = cases !== null && caseIndex !== undefined
+  const decided = cases !== null && cases.known && caseIndex !== undefined
   const holds = decided && Number(caseIndex) === cases.match
   let content: ReactNode = children
   if (decided && properties.dataCaseStatus) {
@@ -121,6 +125,7 @@ export function MarkdownCell({ children, align, style, node }: React.ComponentPr
     <td
       data-label={typeof label === 'string' ? label : undefined}
       data-numeric={properties.dataNumeric ? 'true' : undefined}
+      data-width={columnWidth(properties.dataWidth)}
       className={dataCellClass({
         align: cellAlignClass(align, style) ?? (properties.dataNumeric ? 'text-right' : undefined),
         recommended: Boolean(properties.dataRecommended),
@@ -129,7 +134,7 @@ export function MarkdownCell({ children, align, style, node }: React.ComponentPr
       {content}
       {node && isBlankCell(node) && BLANK_CELL_LINE}
       {holds && properties.dataCaseLead && <MarkChip>{t('markdown.caseApplies')}</MarkChip>}
-      {bar && <ValueBar {...bar} valueText={getTextFromChildren(children)} />}
+      {bar && <ValueBar {...bar} valueText={getTextFromChildren(children).replaceAll('\u00a0', ' ')} />}
       {ask !== null && renderRowAction && (
         <span className="ml-1.5 inline-flex align-middle print:hidden">
           {renderRowAction({ subject: ask, detail: String(properties.dataAskDetail ?? '') })}

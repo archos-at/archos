@@ -4,14 +4,20 @@ import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { AgentResponse } from './AgentResponse'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { ChatStoreWithHydration } from '../store'
+import { __clearAnswerFeedbackCache } from '../hooks/use-answer-feedback'
 import { resetDecidedProposals } from '@/features/cards/decided-proposals'
 
-const storeFixture = vi.hoisted(() => ({ projectId: null as string | null }))
+const storeFixture = vi.hoisted(() => ({
+  projectId: null as string | null,
+  currentConversation: null as null | { id: string; messages: { id: string; role: 'user' | 'assistant'; content: string }[] },
+  chatSendFn: null as null | (() => void),
+}))
 
 vi.mock('../store', () => ({
   useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
     const state: DeepPartial<ChatStoreWithHydration> = {
-      currentConversation: null,
+      currentConversation: storeFixture.currentConversation,
+      chatSendFn: storeFixture.chatSendFn,
       projectId: storeFixture.projectId,
       patchConversationMessage: vi.fn(),
     }
@@ -33,6 +39,9 @@ describe('AgentResponse', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     storeFixture.projectId = null
+    storeFixture.currentConversation = null
+    storeFixture.chatSendFn = null
+    __clearAnswerFeedbackCache()
     resetDecidedProposals()
   })
 
@@ -43,17 +52,6 @@ describe('AgentResponse', () => {
 
       expect(container.querySelector('[class*="animation-delay"]')).toBeNull()
       expect(screen.queryByRole('button', { name: 'Copy answer' })).not.toBeInTheDocument()
-    })
-
-    test('the foot takes the answer’s own white under one hairline, never a grey band', () => {
-      render(<AgentResponse content="Answer" />)
-
-      const footer = screen.getByTestId('answer-footer')
-      const shell = footer.closest('article')?.firstElementChild
-      expect(footer.className).toContain('border-t')
-      expect(footer.className).not.toMatch(/\bbg-/)
-      expect(shell?.className).toContain('bg-card')
-      expect(shell?.className).not.toMatch(/bg-input-background|bg-muted/)
     })
 
     test('beside a plan the actions wrap inside the chat column instead of running under the plan, the vote keeps its divider and every press keeps 44px on touch', () => {
@@ -83,6 +81,59 @@ describe('AgentResponse', () => {
         const presses = within(row).getAllByRole('button')
         expect(presses.length).toBeGreaterThanOrEqual(4)
         for (const press of presses) expect(press.className).toMatch(/pointer-coarse:(?:size|h)-11/)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    test('the down-vote leaves every control of the row in its place: the offer to answer again stands below the row, with the reasons and after they are closed', async () => {
+      const user = userEvent.setup()
+      storeFixture.chatSendFn = vi.fn()
+      storeFixture.currentConversation = {
+        id: 'conv-1',
+        messages: [
+          { id: 'q-1', role: 'user', content: 'How wide must the stair be?' },
+          { id: 'm-vote', role: 'assistant', content: 'Answer' },
+        ],
+      }
+      const votes: { messageId: string; verdict: string }[] = []
+      vi.stubGlobal(
+        'fetch',
+        vi.fn(async (_url: string, init?: RequestInit) => {
+          if (init?.method === 'POST') votes.push(JSON.parse(String(init.body)))
+          if (init?.method === 'DELETE') votes.length = 0
+          return { ok: true, status: 200, json: async () => ({ feedback: votes.slice(-1) }) }
+        })
+      )
+      const answer = <AgentResponse content="Answer" messageId="m-vote" conversationId="conv-1" timestamp={new Date('2026-07-17T10:30:00')} />
+      const offer = () => screen.queryByRole('button', { name: /same question again/i })
+      const row = () => screen.getByTestId('answer-footer-actions')
+      const down = () => within(row()).getByRole('button', { name: 'Mark this answer as not helpful' })
+      try {
+        const { unmount } = render(answer)
+        const before = within(row()).getAllByRole('button')
+        expect(offer()).toBeNull()
+
+        await user.click(down())
+        await waitFor(() => expect(screen.getByTestId('answer-footer-drawer')).toHaveAttribute('data-panel', 'reasons'))
+        expect(within(row()).getAllByRole('button')).toEqual(before)
+        expect(offer()).not.toBeNull()
+        expect(down().compareDocumentPosition(offer()!)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+
+        await user.keyboard('{Escape}')
+        await waitFor(() => expect(screen.getByTestId('answer-footer-drawer')).not.toHaveAttribute('data-panel'))
+        expect(offer()).not.toBeNull()
+        await waitFor(() => expect(votes).toHaveLength(1))
+        unmount()
+
+        __clearAnswerFeedbackCache()
+        render(answer)
+        await waitFor(() => expect(offer()).not.toBeNull())
+        expect(screen.getByTestId('answer-footer-drawer')).not.toHaveAttribute('data-panel')
+        expect(within(row()).getAllByRole('button')).toHaveLength(before.length)
+
+        await user.click(down())
+        await waitFor(() => expect(offer()).toBeNull())
       } finally {
         vi.unstubAllGlobals()
       }

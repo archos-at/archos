@@ -17,7 +17,7 @@ const member = (over: Partial<OrganizationMemberWithRole> = {}): OrganizationMem
   id: 'user_1',
   email: 'anna.weber@buero.at',
   name: 'Anna Weber',
-  roleSlug: 'member',
+  roles: ['member'],
   status: 'active',
   ...over,
 })
@@ -29,7 +29,7 @@ describe('PeopleDirectory', () => {
   test('falls back to the raw slug for a role the catalog does not know', () => {
     render(
       <PeopleDirectory
-        members={[member({ roleSlug: 'org-fire-marshal' })]}
+        members={[member({ roles: ['org-fire-marshal'] })]}
         showManagement={false}
       />
     )

@@ -7,6 +7,7 @@ from typing import Any
 
 from agent.common.source_kinds import canonical_shelf_value
 
+from .rows import FileRow
 from .turn import _entry_shelf
 
 logger = logging.getLogger("knowledge_layer.browse.tool")
@@ -27,21 +28,42 @@ def _has_literal_word(pattern: str) -> bool:
     return bool(user_literal_tokens(pattern))
 
 
+def names_of(rows: Sequence[FileRow]) -> list[str]:
+    return [row.file_name for row in rows]
+
+
+def namesakes_left_out(rows: Sequence[FileRow], chosen: Sequence[FileRow]) -> list[str]:
+    names = {(row.collection, row.file_name) for row in chosen}
+    kept = {row.key for row in chosen}
+    return sorted(
+        {
+            row.document_id
+            for row in rows
+            if row.document_id and (row.collection, row.file_name) in names and row.key not in kept
+        }
+    )
+
+
 def _collection_filter(
     collection: str,
     *,
     base: str,
     caller_filters: dict[str, Any] | None,
     files: Sequence[str] | None,
-    folder_key: str | None = None,
+    folder_keys: Sequence[str] = (),
+    left_out: Sequence[str] = (),
 ) -> dict[str, Any] | None:
+    from knowledge_layer.vector_store import DOCUMENT_ID_FIELD
     from knowledge_layer.vector_store import FOLDER_FIELD
+    from knowledge_layer.vector_store import folder_condition
 
     clauses = [
         clause
         for clause in (
             {"file_name": {"$in": sorted(files)}} if files is not None else None,
-            {FOLDER_FIELD: folder_key} if folder_key else None,
+            {DOCUMENT_ID_FIELD: {"$nin": sorted(left_out)}} if left_out else None,
+            {FOLDER_FIELD: folder_condition(folder_keys)} if folder_keys else None,
+            caller_filters,
         )
         if clause
     ]
@@ -51,9 +73,7 @@ def _collection_filter(
     from knowledge_layer.search import base_collection_filters
     from knowledge_layer.search import only_change_documents
 
-    extra = [clause for clause in (caller_filters, narrowing) if clause]
-    combined = extra[0] if len(extra) == 1 else ({"$and": extra} if extra else None)
-    return base_collection_filters(combined, changes=only_change_documents(files))
+    return base_collection_filters(narrowing, changes=only_change_documents(files))
 
 
 async def _candidate_counts(

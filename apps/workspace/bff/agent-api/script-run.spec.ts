@@ -12,31 +12,34 @@ import { RUN_PROPOSAL_CAP } from './proposal-budget'
 const visible = new Set(['project-list', 'document-delete', 'knowledge-search'])
 const destructive = new Set(['document-delete'])
 
-vi.mock('./policy', () => ({
+vi.mock('./policy', async (original) => ({
+  ...(await original<typeof import('./policy')>()),
   doorOfPrincipal: (principal: { door?: string }) => principal.door ?? 'office',
   retiredNameRefusal: () => undefined,
   findCallableOperation: (_principal: unknown, name: string) => (visible.has(name) && name !== 'knowledge-search' ? { name } : undefined),
   findVisibleBackendOperation: (_principal: unknown, name: string) => (name === 'knowledge-search' ? { name } : undefined),
 }))
 vi.mock('./confirmation', () => ({
-  needsThePerson: (_principal: unknown, call: { operation: string }) => destructive.has(call.operation),
+  needsThePerson: (_principal: unknown, call: { operation: string; input: object }) => destructive.has(call.operation) && !('answerPage' in call.input),
 }))
 const callOperationTool = vi.fn()
-vi.mock('./discovery-call', () => ({ callOperationTool: (...args: unknown[]) => callOperationTool(...args) }))
-vi.mock('./telemetry', () => ({ recordOperationCalled: () => undefined }))
+vi.mock('./discovery-call', async (original) => ({
+  ...(await original<typeof import('./discovery-call')>()),
+  callOperationTool: (...args: unknown[]) => callOperationTool(...args),
+}))
+vi.mock('./telemetry', () => ({ recordOperationCalled: () => undefined, recordOperationMissing: () => undefined }))
 const linkRunFile = vi.fn()
 vi.mock('./script-run-link', () => ({ RUN_FILE_LINK_SECONDS: 3600, linkRunFile: (...args: unknown[]) => linkRunFile(...args) }))
 const skillsForRun = vi.fn()
 vi.mock('./script-run-skills', () => ({ RUN_SKILLS_ROOT: '/workspace/skills/', skillsForRun: (...args: unknown[]) => skillsForRun(...args) }))
 
 const designForRun = vi.fn()
-vi.mock('./script-run-design', () => ({
-  RUN_DESIGN_ROOT: '/workspace/design/',
-  NO_DESIGN: { files: [], name: null, revision: null, leftOut: null },
+vi.mock('./script-run-design', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./script-run-design')>()),
   designForRun: (...args: unknown[]) => designForRun(...args),
 }))
 
-const { offersScriptRun, runScript, scriptToolName } = await import('./script-run')
+const { offersScriptRun, runScript } = await import('./script-run')
 
 type Received = { type: string; tools?: string[]; input?: unknown; timeoutMs?: number }
 
@@ -106,10 +109,6 @@ describe('script-run, code mode for an outside agent', () => {
     expect(offersScriptRun({ actor: 'external_agent', credential: 'person', door: 'platform' } as never)).toBe(false)
   })
 
-  it('names each operation for the script with _ for -', () => {
-    expect(scriptToolName('project-list')).toBe('project_list')
-  })
-
   it('hands the runner the declared names and answers a call with the operation run as the person', async () => {
     callOperationTool.mockResolvedValue({ content: [{ type: 'text', text: '{}' }], structuredContent: { projects: [{ id: 'p1' }] } })
     script = callsThen([{ name: 'project_list', args: { query: { nameContains: 'Holz' } } }], (replies) => ({
@@ -140,6 +139,7 @@ describe('script-run, code mode for an outside agent', () => {
       [
         { name: 'document_delete', args: { params: { id: 'd1' } } },
         { name: 'project_list', args: {} },
+        { name: 'document_delete', args: { params: { id: 'd1' }, answerPage: 1 } },
       ],
       (replies) => ({ status: 'ok', value: replies, files: [] }),
     )
@@ -148,7 +148,30 @@ describe('script-run, code mode for an outside agent', () => {
 
     expect(callOperationTool).not.toHaveBeenCalled()
     expect(replies[0]).toMatchObject({ ok: false, error: expect.stringContaining('call-operation') })
+    expect(replies[2]).toMatchObject({ ok: false, error: expect.stringContaining('call-operation') })
     expect(replies[1]).toMatchObject({ ok: false, error: 'project_list is called under a name built at run time: name it in operations.' })
+  })
+
+  it('hands over a tool the script picks by a quoted name, and nothing else it quotes', async () => {
+    script = callsThen([], () => ({ status: 'ok', value: null, files: [] }))
+    const picks = 'export default async () => { const t = (n, i) => tools[n](i); return [await t("project_list", {}), await t("wien", {})] }'
+    await runScript(outside, { source: picks })
+    expect(received[0]).toMatchObject({ tools: ['project_list'] })
+
+    await runScript(outside, { source: 'export default async () => "project_list"' })
+    expect(received[1]).toMatchObject({ tools: [] })
+  })
+
+  it('says how to hand over a tool whose name the script builds', async () => {
+    const lost = ['ReferenceError: tools is not defined', 'Error: This run cannot call "project_get". It can call: project_list.']
+    for (const value of lost) {
+      script = callsThen([], () => ({ status: 'ok', value, files: [] }))
+      const result = await runScript(outside, { source: 'export default async () => tools["project" + "_get"]({})' })
+      expect((result.content[0] as { text: string }).text).toContain('list its operation in `operations`')
+    }
+    script = callsThen([], () => ({ status: 'ok', value: 'done', files: [] }))
+    const fine = await runScript(outside, { source: 'export default async () => "done"' })
+    expect((fine.content[0] as { text: string }).text).not.toContain('`operations`')
   })
 
   it('finds the operations a script calls in its source', async () => {
@@ -186,6 +209,14 @@ describe('script-run, code mode for an outside agent', () => {
       { path: '/workspace/out/deck.pptx', size: 2, mimeType: pptx, resource: 'workspace://script-run/out/deck.pptx' },
     ])
     expect((result.content?.[0] as { text: string }).text).toContain('attached as workspace://script-run/out/deck.pptx')
+  })
+
+  it('gives two files whose names differ only in an umlaut two addresses', async () => {
+    const files = ['Ä', 'Ö'].map((letter) => ({ path: `/workspace/Plan ${letter}.txt`, base64: 'YQ==', size: 1 }))
+    script = callsThen([], () => ({ status: 'ok', value: null, files }))
+    const result = await runScript(outside, { source: 'x' })
+    const uris = (result.content ?? []).flatMap((block) => ('resource' in block ? [block.resource.uri] : []))
+    expect(uris.map(decodeURIComponent)).toEqual(['workspace://script-run/Plan Ä.txt', 'workspace://script-run/Plan Ö.txt'])
   })
 
   it('stages a file a look can draw, small or not, so document-look can see the deck it just made', async () => {
@@ -346,5 +377,35 @@ describe('script-run, code mode for an outside agent', () => {
     second.abort()
     const ended = await Promise.all(running)
     expect(ended.map((result) => (result.structuredContent as { problem: { code: string } }).problem.code)).toEqual(['CANCELLED', 'CANCELLED'])
+  })
+
+  it('ends a run cancelled before it reached the runner, without opening a socket', async () => {
+    const cancelled = new AbortController()
+    skillsForRun.mockImplementation(async () => {
+      cancelled.abort()
+      return { files: [], skills: [], leftOut: {} }
+    })
+    const uncaught = vi.fn()
+    process.on('uncaughtException', uncaught)
+    const result = await runScript(outside, { source: 'x' }, cancelled.signal)
+    await new Promise((done) => setTimeout(done, 50))
+    process.off('uncaughtException', uncaught)
+
+    expect(result.structuredContent).toMatchObject({ problem: { code: 'CANCELLED' } })
+    expect(uncaught).not.toHaveBeenCalled()
+    expect(received).toHaveLength(0)
+  })
+
+  it('names a call still running when the run broke off, since it may be a write', async () => {
+    callOperationTool.mockImplementation(() => new Promise(() => undefined))
+    script = (socket) => {
+      socket.send(JSON.stringify({ type: 'tool_call', id: 0, name: 'project_list', args: {} }))
+      void vi.waitFor(() => expect(callOperationTool).toHaveBeenCalled()).then(() => socket.close())
+    }
+    const result = await runScript(outside, { source: 'x', operations: ['project-list'] })
+    const said = (result.content?.[0] as { text: string }).text
+
+    expect(said).toContain('project-list unfinished')
+    expect(said).toContain('may have happened')
   })
 })

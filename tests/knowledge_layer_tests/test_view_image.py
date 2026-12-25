@@ -11,11 +11,12 @@ from agent_testing.file_service import stand_in_file_service
 from agent_testing.file_service import words
 from knowledge_layer import view_image as view_image_module
 from knowledge_layer import vision_credentials
+from knowledge_layer.view_image import View
 from knowledge_layer.view_image import ViewLimits
 from knowledge_layer.view_image import _corpus_file
 from knowledge_layer.view_image import _is_enabled
 from knowledge_layer.view_image import _is_standalone_image
-from knowledge_layer.view_image import view_image
+from knowledge_layer.view_image import render_view
 from knowledge_layer.view_rendering import _normalize_image_to_jpeg
 
 from agent.common.stored_file import StoredFile
@@ -37,10 +38,10 @@ async def _invoke(
     corpus_file: StoredFile | None = None,
     enabled: bool = True,
     vlm_key: str = "sk-test",
-) -> list[dict] | str:
+) -> View | str:
     _patch_env(monkeypatch, enabled=enabled, vlm_key=vlm_key)
     monkeypatch.setattr(view_image_module, "_corpus_file", lambda _name: corpus_file)
-    return await view_image(file_name, page_number, collection, limits=ViewLimits())
+    return await render_view(file_name, page_number, collection, limits=ViewLimits())
 
 
 def _corpus(monkeypatch, **held) -> StandIn:
@@ -58,17 +59,18 @@ async def test_a_whole_page_of_a_base_corpus_pdf_is_the_file_services_picture_of
 
     result = await _invoke(monkeypatch, corpus_file=CORPUS_FILE)
 
-    assert isinstance(result, list) and len(result) == 2
-    assert result[0]["type"] == "text"
-    assert "Rendered page 3 of 'OIB-3.pdf' (100x50px)" in result[0]["text"]
-    assert "from collection" not in result[0]["text"]
-    assert result[1]["type"] == "image_url"
-    url = result[1]["image_url"]["url"]
+    assert isinstance(result, View)
+    text, image = result.blocks()
+    assert text["type"] == "text"
+    assert "Rendered page 3 of 'OIB-3.pdf' (100x50px)" in text["text"]
+    assert "from collection" not in text["text"]
+    assert image["type"] == "image_url"
+    url = image["image_url"]["url"]
     assert url.startswith("data:image/jpeg;base64,")
     assert base64.b64decode(url.split(",", 1)[1]) == picture
     (asked,) = service.asked_of(PICTURE)
     assert (asked.path, asked.query) == (f"/v1/files/{CORPUS_FILE.file_id}/pages/3/picture", {"long_side": "2048"})
-    assert {asked.headers["x-organization-id"] for asked in service.asked} == {"platform"}
+    assert {asked.organization for asked in service.asked} == {"platform"}
     assert sorted(service.routes) == [PICTURE, WORDS] and service.reads == 0
     assert service.off_contract == []
 
@@ -79,15 +81,15 @@ async def test_a_region_of_a_base_corpus_pdf_is_the_file_services_picture_of_tha
     _patch_env(monkeypatch)
     monkeypatch.setattr(view_image_module, "_corpus_file", lambda _name: CORPUS_FILE)
 
-    result = await view_image("OIB-3.pdf", 2, region=[0.1, 0.1, 0.4, 0.4], limits=ViewLimits())
+    result = await render_view("OIB-3.pdf", 2, region=[0.1, 0.1, 0.4, 0.4], limits=ViewLimits())
 
-    assert isinstance(result, list)
-    assert "of page 2 of 'OIB-3.pdf' (" in result[0]["text"]
+    assert isinstance(result, View)
+    assert "of page 2 of 'OIB-3.pdf' (" in result.text
     assert sorted((asked.route, asked.query) for asked in service.asked) == [
         (PICTURE, {**BOX, "long_side": "2048"}),
         (WORDS, BOX),
     ]
-    assert {asked.headers["x-organization-id"] for asked in service.asked} == {"platform"}
+    assert {asked.organization for asked in service.asked} == {"platform"}
 
 
 @pytest.mark.asyncio
@@ -102,7 +104,7 @@ async def test_a_base_corpus_file_is_read_before_any_collection_of_the_turn(monk
 
     result = await _invoke(monkeypatch, corpus_file=CORPUS_FILE, collection="proj_1")
 
-    assert isinstance(result, list) and "from collection" not in result[0]["text"]
+    assert isinstance(result, View) and "from collection" not in result.text
 
 
 @pytest.mark.asyncio
@@ -234,11 +236,20 @@ async def test_an_uploaded_image_is_shown_from_its_own_bytes(monkeypatch) -> Non
     service = _stored(monkeypatch, data=_png(), media="image/png")
     result = await _invoke(monkeypatch, file_name="plan.png", collection="proj_1")
 
-    assert isinstance(result, list)
-    assert "Uploaded image 'plan.png'" in result[0]["text"]
-    assert "proj_1" in result[0]["text"] and "200x100px" in result[0]["text"]
+    assert isinstance(result, View)
+    assert "Uploaded image 'plan.png'" in result.text
+    assert "proj_1" in result.text and "200x100px" in result.text
     assert [(asked.route, asked.query) for asked in service.asked] == [(BYTES, {})]
     assert service.off_contract == []
+
+
+@pytest.mark.asyncio
+async def test_an_image_with_braces_in_its_name_is_shown(monkeypatch) -> None:
+    _stored(monkeypatch, data=_png(), media="image/png")
+    result = await _invoke(monkeypatch, file_name="Foto {Nord}.jpg", collection="proj_1")
+
+    assert isinstance(result, View)
+    assert "Uploaded image 'Foto {Nord}.jpg'" in result.text and "200x100px" in result.text
 
 
 @pytest.mark.asyncio
@@ -274,12 +285,12 @@ async def test_a_whole_page_of_a_project_pdf_is_the_file_services_picture(monkey
     service = _stored(monkeypatch, data=_pdf(), pictures={3: picture}, words={3: words()})
     result = await _invoke(monkeypatch, collection="proj_1")
 
-    assert isinstance(result, list)
-    assert "Rendered page 3 of 'OIB-3.pdf' from collection 'proj_1' (100x50px)" in result[0]["text"]
-    assert base64.b64decode(result[1]["image_url"]["url"].split(",", 1)[1]) == picture
+    assert isinstance(result, View)
+    assert "Rendered page 3 of 'OIB-3.pdf' from collection 'proj_1' (100x50px)" in result.text
+    assert result.jpeg == picture
     (asked,) = service.asked_of(PICTURE)
     assert (asked.path, asked.query) == (f"/v1/files/{FILE_ID}/pages/3/picture", {"long_side": "2048"})
-    assert asked.headers["x-organization-id"] == ORGANISATION
+    assert asked.organization == ORGANISATION
     assert sorted(service.routes) == [PICTURE, WORDS] and service.reads == 0
     assert service.off_contract == []
 
@@ -291,8 +302,8 @@ async def test_a_page_of_an_office_file_is_shown_too(monkeypatch) -> None:
     )
     result = await _invoke(monkeypatch, file_name="Baubeschreibung.docx", collection="proj_1")
 
-    assert isinstance(result, list)
-    assert "Rendered page 3 of 'Baubeschreibung.docx'" in result[0]["text"]
+    assert isinstance(result, View)
+    assert "Rendered page 3 of 'Baubeschreibung.docx'" in result.text
     assert sorted(service.routes) == [PICTURE, WORDS]
 
 
@@ -304,10 +315,10 @@ async def test_a_region_of_an_office_file_is_the_file_services_picture_of_that_p
     _patch_env(monkeypatch)
     monkeypatch.setattr(view_image_module, "_corpus_file", lambda _name: None)
 
-    result = await view_image("Baubeschreibung.docx", 2, "proj_1", region=[0.1, 0.1, 0.4, 0.4], limits=ViewLimits())
+    result = await render_view("Baubeschreibung.docx", 2, "proj_1", region=[0.1, 0.1, 0.4, 0.4], limits=ViewLimits())
 
-    assert isinstance(result, list)
-    assert "of page 2 of 'Baubeschreibung.docx' from collection 'proj_1'" in result[0]["text"]
+    assert isinstance(result, View)
+    assert "of page 2 of 'Baubeschreibung.docx' from collection 'proj_1'" in result.text
     assert sorted((asked.route, asked.query) for asked in service.asked) == [
         (PICTURE, {**BOX, "long_side": "2048"}),
         (WORDS, BOX),
@@ -347,7 +358,7 @@ async def test_a_region_of_a_file_the_service_cannot_draw_is_said(monkeypatch) -
     _patch_env(monkeypatch)
     monkeypatch.setattr(view_image_module, "_corpus_file", lambda _name: None)
 
-    result = await view_image("Baubeschreibung.docx", 1, "proj_1", region=[0.1, 0.1, 0.4, 0.4], limits=ViewLimits())
+    result = await render_view("Baubeschreibung.docx", 1, "proj_1", region=[0.1, 0.1, 0.4, 0.4], limits=ViewLimits())
 
     assert result == "[look] 'Baubeschreibung.docx' has no page 1 to show."
 
@@ -443,7 +454,7 @@ async def test_per_turn_cap_stops_the_tool_before_any_work(monkeypatch) -> None:
     token = begin_image_view_budget(limit=2)
     try:
         for _ in range(2):
-            assert isinstance(await _invoke(monkeypatch, corpus_file=CORPUS_FILE), list)
+            assert isinstance(await _invoke(monkeypatch, corpus_file=CORPUS_FILE), View)
         asked_before_the_cap = len(service.asked)
         capped = await _invoke(monkeypatch, corpus_file=CORPUS_FILE)
     finally:
@@ -454,7 +465,7 @@ async def test_per_turn_cap_stops_the_tool_before_any_work(monkeypatch) -> None:
     assert "per turn" in capped
     assert len(service.asked) == asked_before_the_cap
 
-    assert isinstance(await _invoke(monkeypatch, corpus_file=CORPUS_FILE), list)
+    assert isinstance(await _invoke(monkeypatch, corpus_file=CORPUS_FILE), View)
 
 
 @pytest.fixture
@@ -495,12 +506,12 @@ async def test_look_shows_a_released_base_corpus_page_from_the_file_service_alon
     corpus_store.set_mark("OIB-3.pdf", corpus_store.FileMark(country_id="XA"))
     _patch_env(monkeypatch)
 
-    result = await view_image("OIB-3.pdf", 2, limits=ViewLimits())
+    result = await render_view("OIB-3.pdf", 2, limits=ViewLimits())
 
-    assert isinstance(result, list) and "Rendered page 2 of 'OIB-3.pdf' (100x141px)" in result[0]["text"]
-    assert base64.b64decode(result[1]["image_url"]["url"].split(",", 1)[1]) == picture
+    assert isinstance(result, View) and "Rendered page 2 of 'OIB-3.pdf' (100x141px)" in result.text
+    assert result.jpeg == picture
     assert {asked.path.split("/")[3] for asked in service.asked} == {row.file_id}
-    assert {asked.headers["x-organization-id"] for asked in service.asked} == {"platform"}
+    assert {asked.organization for asked in service.asked} == {"platform"}
     assert sorted(service.routes) == [PICTURE, WORDS] and service.off_contract == []
 
 

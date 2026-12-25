@@ -1,7 +1,6 @@
 import type { JSX } from 'react'
-import { ShieldAlert } from 'lucide-react'
 
-import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { NoAccessCard } from '@/components/settings/no-access-card'
 import { HorizontalScroll } from '@/components/ui/horizontal-scroll'
 import { PageHeader } from '@/components/ui/page-header'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -11,6 +10,7 @@ import { PermissionReference } from '@/features/organization/components/permissi
 import { RoleCatalog } from '@/features/organization/components/role-catalog'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { canManageMembers } from '@/lib/authz/organizations'
+import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import {
   listOrganizationMembersWithRoles,
   type OrganizationMemberWithRole,
@@ -30,15 +30,7 @@ export default async function OrganizationAccessPage(): Promise<JSX.Element> {
       return (
         <div className="flex flex-col gap-6">
           {header}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <ShieldAlert className="text-muted-foreground size-4" aria-hidden />
-                {t('access.notAllowed.title')}
-              </CardTitle>
-              <CardDescription>{t('access.notAllowed.description')}</CardDescription>
-            </CardHeader>
-          </Card>
+          <NoAccessCard title={t('access.notAllowed.title')} description={t('access.notAllowed.description')} />
         </div>
       )
     }
@@ -71,7 +63,11 @@ export default async function OrganizationAccessPage(): Promise<JSX.Element> {
           </HorizontalScroll>
 
           <TabsContent value="people" className="mt-4">
-            <PeopleDirectory members={members} error={membersError} />
+            <PeopleDirectory
+              members={members}
+              error={membersError}
+              canInvite={hasPermission(session, ORG_PERMISSIONS.membersManage)}
+            />
           </TabsContent>
           <TabsContent value="roles" className="mt-4">
             <RoleCatalog />

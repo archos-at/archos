@@ -1,13 +1,14 @@
 'use client'
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useProposalTransport } from '../hooks/proposal-transport'
 
-export type ProposalReadiness = 'ready' | 'waiting' | 'decided'
+export type ProposalReadiness = 'ready' | 'waiting' | 'closed'
 
 interface ProposalGroup {
   report: (proposalId: string, readiness: ProposalReadiness) => void
@@ -67,21 +68,25 @@ export function OperationProposalGroup({ count, children }: { count: number; chi
           {t('cards.operationProposal.group.nothingReady')}
         </p>
       )}
-      {refusals.length > 0 && (
-        <div role="alert" className="card-caption text-destructive" data-testid="operation-proposal-group-refused">
-          <p>{t('cards.operationProposal.group.refused', { count: refusals.length })}</p>
-          <ul className="list-disc pl-4">
-            {[...new Set(refusals)].map((reason) => (
-              <li key={reason}>{reason}</li>
-            ))}
-          </ul>
-        </div>
-      )}
-      {unknown && (
-        <p role="alert" className="card-caption text-destructive" data-testid="operation-proposal-group-unknown">
-          {t('cards.operationProposal.group.unknown')}
-        </p>
-      )}
+      <Arrival>
+        {refusals.length > 0 && (
+          <div role="alert" className="card-caption text-destructive" data-testid="operation-proposal-group-refused">
+            <p>{t('cards.operationProposal.group.refused', { count: refusals.length })}</p>
+            <ul className="list-disc pl-4">
+              {[...new Set(refusals)].map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </Arrival>
+      <Arrival>
+        {unknown && (
+          <p role="alert" className="card-caption text-destructive" data-testid="operation-proposal-group-unknown">
+            {t('cards.operationProposal.group.unknown')}
+          </p>
+        )}
+      </Arrival>
       <ProposalGroupContext.Provider value={group}>{children}</ProposalGroupContext.Provider>
     </div>
   )

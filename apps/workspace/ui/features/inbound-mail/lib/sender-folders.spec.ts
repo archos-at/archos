@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { translatorFor } from '@/i18n/namespace'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'

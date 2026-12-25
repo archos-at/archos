@@ -8,6 +8,7 @@ import { resolveResourceAccess } from '@/lib/sharing/access'
 import { describeResource } from '@/lib/sharing/registry'
 import {
   MARK_ANCHORED_INBOX_TYPES,
+  PASSAGE_INBOX_TYPES,
   PLATFORM_INBOX_PERMISSION,
   PROPOSAL_ANCHORED_INBOX_TYPES,
   REVISION_INBOX_TYPES,
@@ -25,6 +26,7 @@ export interface InboxTargetLinkContext {
   run?: RunMessageRef | null
   folderId?: string | null
   entryId?: string | null
+  excerpt?: string | null
 }
 
 export interface RunMessageRef {
@@ -58,6 +60,9 @@ function rootSortHref(shelfPath: string, runId: string | null | undefined): stri
   return run ? `${shelfPath}?rootSort=${encodeURIComponent(run)}` : shelfPath
 }
 
+const minutesHref = (documentId: string, minutesId: string): string =>
+  `/app/minutes/${encodeURIComponent(documentId)}?minutes=${encodeURIComponent(minutesId)}`
+
 function shareableTarget(type: ShareableResourceType): InboxTargetDescriptor {
   return {
     type,
@@ -69,12 +74,14 @@ function shareableTarget(type: ShareableResourceType): InboxTargetDescriptor {
         projectId: access.container.projectId,
         deepLink: (context) => {
           const anchor = context.anchorId ?? undefined
+          if (context.itemType === 'drawing_review.minutes_sent' && anchor) return minutesHref(resourceId, anchor)
           const onMark = MARK_ANCHORED_INBOX_TYPES.includes(context.itemType)
           const onProposal = PROPOSAL_ANCHORED_INBOX_TYPES.includes(context.itemType)
           return describeResource(type).deepLink(resourceId, {
             anchorId: onMark || onProposal ? undefined : anchor,
             markId: onMark ? anchor : undefined,
             changes: REVISION_INBOX_TYPES.includes(context.itemType) || undefined,
+            passage: (PASSAGE_INBOX_TYPES.includes(context.itemType) && context.excerpt) || undefined,
             projectId: access.container.projectId,
           })
         },
@@ -123,6 +130,10 @@ const projectTarget: InboxTargetDescriptor = {
           const folder = context.folderId?.trim()
           return `/app/projects/${resourceId}/files${folder ? `?folder=${encodeURIComponent(folder)}` : ''}`
         }
+        if (MARK_ANCHORED_INBOX_TYPES.includes(context.itemType) && context.anchorId) {
+          return `/app/projects/${resourceId}/files/open-points?issue=${encodeURIComponent(context.anchorId)}`
+        }
+        if (context.itemType === 'project.member_added' || context.itemType === 'project.role_changed') return `/app/projects/${resourceId}`
         if (context.itemType === 'agent.intake_ready') return `/app/projects/${resourceId}/setup`
         const mailLink = inboundMailLink(resourceId, context)
         if (mailLink) return mailLink

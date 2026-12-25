@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 
 import pytest
 from langchain_core.messages import AIMessage
@@ -9,8 +10,8 @@ from agent.common.claim_judge import Check
 from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import Passage
 from agent.common.turn_admission import TurnAdmissionError
+from agent.common.wire_steps import StatusStep
 from agent.common.wire_v2 import RunFinishedBody
-from agent.common.wire_v2 import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import UserMessage
 from agent.core import conversation_register as register_mod
@@ -39,14 +40,13 @@ EVIDENCE = Evidence(question="Wie hoch?", answer=ANSWER, passages=[Passage("[1] 
 JUDGE_S = 0.4
 
 
-def _graded_shallow(level: str = "high", *, judge_s: float = 0.0, law_unsettled: bool = False):
+def _graded_shallow(judge_s: float):
     async def judge(evidence):
         await asyncio.sleep(judge_s)
-        return Check(level, (), ())
+        return Check("high", (), ())
 
     async def shallow(state):
         result = await _shallow(state)
-        result.answer_law_unsettled = law_unsettled
         result.confidence_pending = hand_over_check(PendingCheck(EVIDENCE, judge), result.confidence_gates)
         return result
 
@@ -76,6 +76,13 @@ class TestRun:
         assert terminal.result.answer_confidence is None and terminal.result.confidence_pending is False
         assert terminal.result.skills_activated == ["oib-brandschutz"]
 
+    async def test_the_question_never_stands_in_the_log(self, harness, caplog):
+        with caplog.at_level(logging.DEBUG):
+            await harness["turn"](_ask("Darf Familie Ruckensteiner das Dach ausbauen?"))
+
+        assert "ChatDeepResearcherAgent" in caplog.text
+        assert "Ruckensteiner" not in caplog.text
+
     async def test_the_setup_steps_are_yielded_before_the_graph_starts(self, harness, monkeypatch):
         loading = StatusStep(id="status:documents", slot="documents", key="status.documents.project")
         waiting = StatusStep(id="status:documents:waiting", slot="documents:waiting", key="status.documents.waiting")
@@ -95,29 +102,13 @@ class TestRun:
         assert len(waited) == 1
 
     async def test_a_graded_turn_ends_with_no_level_and_hands_its_check_to_the_stage(self, harness):
-        bodies = await harness["turn"](_ask("Wie hoch?"), _graded_shallow(judge_s=JUDGE_S))
+        bodies = await harness["turn"](_ask("Wie hoch?"), _graded_shallow(JUDGE_S))
 
         result = bodies[-1].result
         assert result.confidence_pending is True
         assert result.answer_confidence is None and result.confidence_check is None
         (facts,) = harness["scheduled"]
         assert facts.confidence is not None and facts.confidence.pending.evidence is EVIDENCE
-
-    async def test_in_series_the_terminal_waits_for_the_judge_and_carries_the_held_level(self, harness):
-        harness["config"]["confidence_check_in_series"] = True
-
-        bodies = await harness["turn"](_ask("Wie hoch?"), _graded_shallow("high", law_unsettled=True))
-
-        result = bodies[-1].result
-        assert result.confidence_pending is False
-        assert result.answer_confidence == "medium" and result.answer_confidence_capped_reason == "law_unsettled"
-        assert result.confidence_check.level == "high" and result.answer_confidence_version == 2
-        (facts,) = harness["scheduled"]
-        assert facts.confidence is None
-
-    async def test_the_request_envelope_is_parsed_once_per_turn(self, harness):
-        await harness["turn"](_ask("Was gilt?"))
-        assert harness["from_context"] == 1
 
     async def test_a_refused_turn_delivers_one_refused_terminal_and_no_stage(self, harness, monkeypatch):
         async def refuse(agent, state, **_kwargs):
@@ -202,9 +193,9 @@ class TestTurnLedgers:
 
 class TestTheInventoryFactsReachTheAnswer:
     async def test_the_families_and_the_cap_drops_are_bound_for_the_agent(self, harness, monkeypatch):
-        from agent.knowledge.inventory import get_inventory_drops
-        from agent.knowledge.inventory import get_norm_families
         from agent.knowledge.schema import AvailableDocument
+        from agent.knowledge.turn_inventory import get_inventory_drops
+        from agent.knowledge.turn_inventory import get_norm_families
 
         monkeypatch.setenv("AVAILABLE_DOCUMENTS_MAX", "3")
         names = ["oib-rl_2_ausgabe_mai_2023.pdf", "oib-rl_2.1_ausgabe_mai_2023.pdf"]

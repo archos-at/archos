@@ -13,7 +13,7 @@ export interface Shape {
 const CURSOR_KEYS: ReadonlySet<string> = new Set(['nextCursor', 'cursor', 'hasMore', 'nextOffset'])
 const TOTAL_KEYS = ['total', 'totalCount'] as const
 const NAME_KEYS = ['name', 'title', 'displayName', 'filename', 'fileName', 'subject'] as const
-const UNSAID: ReadonlySet<string> = new Set(['organizationId', 'storageKey', 'objectKey', 'embedding'])
+const UNSAID: ReadonlySet<string> = new Set(['organizationId', 'storageKey', 'objectKey', 'embedding', 'drawnCards', 'regions'])
 const NAMELESS_LISTS: ReadonlySet<string> = new Set(['result', 'results', 'items', 'data', 'rows', 'hits', 'entries', 'list'])
 const INLINE_RECORD_CHARS = 160
 const SMALL_BESIDE_CHARS = 600
@@ -95,14 +95,17 @@ function bulletBlock(value: unknown): string {
   return isLong(value) ? quoted(plain(value)) : `- ${plain(value)}`
 }
 
+export function sharedInLead({ section, shared }: Table): Section {
+  if (shared.length === 0 || section.lead === undefined) return section
+  const [named, ...header] = section.lead.split('\n')
+  return { ...section, lead: [`${named} ${sharedLine(shared)}`, ...header].join('\n') }
+}
+
 function listSection(title: string, values: readonly unknown[]): Section {
   const given = values.filter((value) => !isEmpty(value))
   const rows = recordsIn(given)
   if (rows.length < given.length) return { lead: `${title} (${given.length})`, blocks: given.map(bulletBlock) }
-  const { section, shared } = wholeTable(rows, `${title} (${rows.length})${orderOf(rows)}:`, { urlColumn: true })
-  if (shared.length === 0 || section.lead === undefined) return section
-  const [named, ...header] = section.lead.split('\n')
-  return { ...section, lead: [`${named} All rows: ${shared.join('; ')}.`, ...header].join('\n') }
+  return sharedInLead(wholeTable(rows, `${title} (${rows.length})${orderOf(rows)}:`, { urlColumn: true }))
 }
 
 function longText(value: unknown): string {

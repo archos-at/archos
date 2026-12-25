@@ -14,8 +14,8 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('./audience-reach', () => ({
-  audienceReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: state.restrictedFolders, version: 7, ownProjectId: null })),
-  personReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: true, version: null, ownProjectId: null })),
+  audienceReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: state.restrictedFolders, version: 7 })),
+  personReach: vi.fn(async () => ({ projects: state.reachable, restrictedFolders: true, version: null })),
 }))
 vi.mock('@/lib/conversations/cross-project-use', () => ({
   recordCrossProjectHandOut: vi.fn(
@@ -74,6 +74,33 @@ describe('listLookupProjects', () => {
 })
 
 describe('readProjectBrief', () => {
+  it('names no contradiction where another project’s address was only spelled in two ways', async () => {
+    const NOW = '2026-11-01T00:00:00.000Z'
+    const withAlternative = (value: string) => ({
+      facts: {},
+      goals: {},
+      unknowns: [],
+      assumptions: {
+        site_address: {
+          value: 'Lacknergasse 12, 1180 Wien',
+          status: 'unconfirmed' as const,
+          reason: 'r',
+          source: 'agent_suggested' as const,
+          updatedAt: NOW,
+          alternatives: [{ value, evidence: [], recordedAt: NOW }],
+        },
+      },
+    })
+    state.reachable = [
+      project(1, { profile: withAlternative('1180 Wien, Lacknergasse 12') }),
+      project(2, { profile: withAlternative('Lacknergasse 14, 1180 Wien') }),
+    ]
+    const facts = async (index: number) => (await readProjectBrief(caller(), { projectId: state.reachable[index].id })).facts
+    expect(await facts(0)).toContain('site_address=')
+    expect(await facts(0)).not.toContain('contested:')
+    expect(await facts(1)).toContain('contested:')
+  })
+
   it('reads the confirmed facts and the summary of a project in reach, and records it', async () => {
     state.reachable = [
       project(1, {

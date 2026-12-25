@@ -9,7 +9,11 @@
         "organizationId": "org_123",
         "userId": "user_456",
         "projectId": "proj_789",
-        "collectionScope": ["base_corpus", "proj_proj_789", "s_conv_1"],
+        "collectionScope": [
+          "base_corpus",
+          "proj_proj_789",
+          "s_conv_1"
+        ],
         "projectContext": "Project: Acme widget audit\nFocus: supply chain resilience",
         "projectMemory": "- Prefers concise citations\n- Based in Germany",
         "modelOverrides": {
@@ -21,7 +25,9 @@
           "remainingUserUsd": 10,
           "remainingProjectUsd": 5.25
         },
-        "disabledSources": ["web_search"],
+        "disabledSources": [
+          "web_search"
+        ],
         "memoryReflectionEnabled": true
       },
       "headers": {
@@ -40,7 +46,9 @@
       "name": "anonymous_minimal_scope",
       "comment": "REQUIRE_AUTH=false / anonymous single-tenant deployment: no org, no user, no project — only the base collection scope and an explicit reflection-off flag survive.",
       "input": {
-        "collectionScope": ["base_corpus"],
+        "collectionScope": [
+          "base_corpus"
+        ],
         "memoryReflectionEnabled": false
       },
       "headers": {
@@ -54,7 +62,10 @@
         "organizationId": "org_222",
         "userId": "user_333",
         "projectId": "proj_444",
-        "collectionScope": ["base_corpus", "proj_proj_444"],
+        "collectionScope": [
+          "base_corpus",
+          "proj_proj_444"
+        ],
         "projectContext": "Multi-line\ncontext\nvalue with unicode: café",
         "modelOverrides": null,
         "budget": null,
@@ -79,7 +90,11 @@
         "organizationId": "org_123",
         "userId": "user_456",
         "projectId": "proj_789",
-        "collectionScope": ["base_corpus", "proj_proj_789", "s_conv_1"],
+        "collectionScope": [
+          "base_corpus",
+          "proj_proj_789",
+          "s_conv_1"
+        ],
         "projectContext": "Project: Acme widget audit\nFocus: supply chain resilience",
         "projectMemory": "- Prefers concise citations\n- Based in Germany",
         "modelOverrides": {
@@ -91,7 +106,9 @@
           "remainingUserUsd": 10,
           "remainingProjectUsd": 5.25
         },
-        "disabledSources": ["web_search"],
+        "disabledSources": [
+          "web_search"
+        ],
         "memoryReflectionEnabled": true
       },
       "envelopeJson": "{\"organizationId\":\"org_123\",\"userId\":\"user_456\",\"projectId\":\"proj_789\",\"collectionScope\":[\"base_corpus\",\"proj_proj_789\",\"s_conv_1\"],\"projectContext\":\"Project: Acme widget audit\\nFocus: supply chain resilience\",\"projectMemory\":\"- Prefers concise citations\\n- Based in Germany\",\"modelOverrides\":{\"deep_research\":\"openrouter/anthropic/claude-3.7-sonnet\",\"shallow_research\":\"openrouter/openai/gpt-4o-mini\"},\"budget\":{\"remainingOrgUsd\":42.5,\"remainingUserUsd\":10,\"remainingProjectUsd\":5.25},\"disabledSources\":[\"web_search\"],\"memoryReflectionEnabled\":true}",
@@ -103,7 +120,9 @@
       "comment": "Same input as the anonymous_minimal_scope case above, minted as an envelope. Exercises the case where most fields are omitted from the payload entirely (falsy/empty-array omission rules identical to buildRequestContextHeaders) -- including federalState, pinning the envelope-WITHOUT-federalState case (backlog T3-9 follow-up, 2026-07-16).",
       "secret": "grid-envelope-fixture-secret",
       "input": {
-        "collectionScope": ["base_corpus"],
+        "collectionScope": [
+          "base_corpus"
+        ],
         "memoryReflectionEnabled": false
       },
       "envelopeJson": "{\"collectionScope\":[\"base_corpus\"],\"memoryReflectionEnabled\":false}",
@@ -118,7 +137,11 @@
         "organizationId": "org_123",
         "userId": "user_456",
         "projectId": "proj_789",
-        "collectionScope": ["base_corpus", "proj_proj_789", "s_conv_1"],
+        "collectionScope": [
+          "base_corpus",
+          "proj_proj_789",
+          "s_conv_1"
+        ],
         "projectContext": "PROJECT_CONTEXT v1\n\nconfirmed:\n- federal_state=vienna",
         "projectMemory": "- Prefers concise citations\n- Based in Germany",
         "modelOverrides": {
@@ -130,7 +153,9 @@
           "remainingUserUsd": 10,
           "remainingProjectUsd": 5.25
         },
-        "disabledSources": ["web_search"],
+        "disabledSources": [
+          "web_search"
+        ],
         "memoryReflectionEnabled": true,
         "federalState": "vienna"
       },
@@ -146,7 +171,10 @@
         "organizationId": "org_123",
         "userId": "user_456",
         "projectId": "proj_789",
-        "collectionScope": ["base_corpus", "proj_proj_789"],
+        "collectionScope": [
+          "base_corpus",
+          "proj_proj_789"
+        ],
         "memoryReflectionEnabled": true,
         "conversationId": "s_conv_1",
         "issuedAt": 1789430400000

@@ -67,6 +67,7 @@ vi.mock('@/lib/upload-screening/service', async () => {
 })
 
 import { getDb } from '@/lib/db'
+import { asDb } from '@/test-utils/db-fixtures'
 import { buildMemoryDigests, buildProjectMemoryDigest, formatDigestLines, memoryVisibleTo } from './memory-service'
 import { mockSelectChain } from './memory-service-db.fixtures'
 import { and, digestItem, eq, isNull, openOnly, or } from './memory-service.fixtures'
@@ -171,6 +172,32 @@ describe('buildProjectMemoryDigest', () => {
     expect(before.recalled).toBeNull()
   })
 
+  it('counts as recalled only the notes the digest printed, not the ones its length left out', async () => {
+    const ids = Array.from({ length: 20 }, (_, index) => `note-${index}`)
+    const rows = ids.map((id) => ({
+      ...digestItem({ content: `${id} ${'y'.repeat(200)}` }),
+      id,
+      pinned: false,
+      salience: 0.5,
+      recallCount: 0,
+      lastReferencedAt: null,
+      relevance: null,
+      embeddingModel: null,
+      hasEmbedding: false,
+    }))
+    const limit = vi.fn().mockResolvedValue(rows)
+    const orderBy = vi.fn(() => ({ limit }))
+    const from = vi.fn(() => ({ where: vi.fn(() => ({ orderBy })) }))
+    const marked = vi.fn().mockResolvedValue(undefined)
+    vi.mocked(getDb).mockReturnValue(asDb({ select: vi.fn(() => ({ from })), update: vi.fn(() => ({ set: vi.fn(() => ({ where: marked })) })) }))
+
+    const digest = await buildProjectMemoryDigest('proj-1', undefined, { query: 'Attika' })
+
+    const printed = ids.filter((id) => digest?.includes(`"${id} `))
+    expect(printed.length).toBeLessThan(ids.length)
+    expect(marked).toHaveBeenCalledWith({ op: 'inArray', col: 'pm.id', values: printed })
+  })
+
   it('keeps office-wide and restricted notes out of the project standing notes, and recalls by id what none shows', async () => {
     const FOLDER = 'aaaaaaaa-0000-4000-8000-000000000001'
     const row = (content: string, extra: Record<string, unknown> = {}) => ({
@@ -258,7 +285,8 @@ describe('formatDigestLines', () => {
 
     expect(digest).not.toBeNull()
     const lines = (digest as string).split('\n')
-    expect(lines).toHaveLength(2)
+    expect(lines).toHaveLength(3)
+    expect(lines[2]).toMatch(/^\(\+1 weitere Notizen/)
     expect((digest as string).length).toBeLessThanOrEqual(1800)
   })
 })

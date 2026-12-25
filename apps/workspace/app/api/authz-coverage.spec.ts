@@ -3,7 +3,7 @@
  * @vitest-environment node
  */
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, relative } from 'node:path'
@@ -31,9 +31,7 @@ const POSTURE_KEY = new Map<string, string>([
 
 const HAND_ROLLED: Record<string, string> = {
   'v1/[...path]/route.ts':
-    'transport pass-through to the backend: resolves the session, forwards only the GET paths in lib/proxy/v1-allowlist (404 for the rest), and validates the collection scope via lib/proxy/collection-authz. Returns upstream responses verbatim, so it cannot use the factory’s JSON serialization.',
-  'jobs/async/[...path]/route.ts':
-    'async-job proxy: streams upstream responses and forwards the WorkOS access token. The BFF decides and the backend enforces (ADR-0084): on every method `buildCollectionScopeFromRequest` checks CHAT_PERMISSIONS on the named project and `viewer` on the named conversation, and `signJobRequestContext` signs what passed; agent_host/jobs/access.py then lets the job’s owner through, and anyone else only to a job inside that project (read and steer) or conversation (read), in the same organization. The one write it performs — filing a finished report as a document — is gated separately and in the BFF: `fileGeneratedDocument` requires `project:documents:write` AND `project:documents:generate` on the project, plus the agent-authored-documents flag, before any byte is stored (lib/documents/generated.ts).',
+    'transport pass-through to the backend: resolves the session, forwards only the GET paths in lib/proxy/v1-allowlist (404 for the rest), and resolves the named project and conversation for that session first. Returns upstream responses verbatim, so it cannot use the factory’s JSON serialization.',
   'a2a/route.ts':
     'the A2A door (ADR-0124): authenticates itself exactly as mcp/route.ts does, through resolvePrincipal (a WorkOS AuthKit bearer token for the agent door’s audience, the agent-mcp flag, the live membership), refuses the agent’s own credential, and speaks JSON-RPC and server-sent events through the A2A SDK, so it cannot use the cookie-session factory. Every method calls the piloti-ask routes through the dispatcher as that person, whose authz, rate limit and piloti-ask flag still decide.',
   'mcp/route.ts':
@@ -210,10 +208,36 @@ describe('API authorization coverage', () => {
       (route) =>
         route.file.startsWith('platform/') &&
         route.factory !== null &&
-        route.factory !== 'platformApiRoute' &&
-        !route.file.startsWith('platform/answer-feedback/')
+        route.factory !== 'platformApiRoute'
     ).map((route) => `${route.file} [${route.method}] uses ${route.factory}`)
 
+    expect(offenders).toEqual([])
+  })
+
+  it('the proxy lets a request without a session through to every publicApiRoute', async () => {
+    const authkitMiddleware = vi.fn((_: { middlewareAuth: { unauthenticatedPaths: string[] } }) => vi.fn())
+    vi.doMock('@workos-inc/authkit-nextjs', () => ({ authkitMiddleware }))
+    const { config } = await import('../../proxy')
+    const open = authkitMiddleware.mock.calls[0]![0].middlewareAuth.unauthenticatedPaths.map((path) => new RegExp(`^${path}$`))
+    const guarded = new RegExp(`^${config.matcher[0]}$`)
+    const needsASignInWithoutAnOffice = ['/api/organizations']
+
+    const paths = ROUTES.filter((route) => route.factory === 'publicApiRoute').map((route) =>
+      `/api/${route.file.replace('/route.ts', '')}`.replaceAll(/\[[^\]]+\]/g, 'x')
+    )
+    const turnedAway = paths.filter((path) => guarded.test(path) && !open.some((pattern) => pattern.test(path)))
+
+    expect(paths.length).toBeGreaterThan(5)
+    expect([...new Set(turnedAway)]).toEqual(needsASignInWithoutAnOffice)
+  })
+
+  it('internal routes go through internalApiRoute, which refuses a caller without the service token', () => {
+    const internal = ROUTES.filter((route) => route.file.startsWith('internal/'))
+    const offenders = internal
+      .filter((route) => route.factory !== 'internalApiRoute' && !(route.file in HAND_ROLLED))
+      .map((route) => `${route.file} [${route.method}] uses ${route.factory}`)
+
+    expect(internal.length).toBeGreaterThan(20)
     expect(offenders).toEqual([])
   })
 })

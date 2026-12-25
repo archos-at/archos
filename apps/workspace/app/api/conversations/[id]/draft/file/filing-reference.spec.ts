@@ -4,11 +4,13 @@
 import { describe, expect, it } from 'vitest'
 import { filingReference } from '@/lib/conversations/draft-filing'
 
-describe('filingReference — uniqueness after the bound', () => {
-  it('keeps the short readable form', () => {
-    expect(filingReference('conv-1', '/entwuerfe/Aktenvermerk Fluchtweg.md')).toBe(
-      'conv-1-aktenvermerk-fluchtweg',
-    )
+describe('filingReference — one reference per path', () => {
+  it.each([
+    ['the same file name in two folders', '/drafts/haus-a/raumbuch.xlsx', '/drafts/haus-b/raumbuch.xlsx'],
+    ['two names that differ only in a character a reference cannot hold', '/drafts/Bericht 1.docx', '/drafts/Bericht-1.docx'],
+    ['two names without a Latin letter', '/drafts/Отчёт.md', '/drafts/План.md'],
+  ])('keeps %s apart', (_which, one, other) => {
+    expect(filingReference('conv-1', one)).not.toBe(filingReference('conv-1', other))
   })
 
   it('bounds a long conversation id and keeps a hash suffix', () => {

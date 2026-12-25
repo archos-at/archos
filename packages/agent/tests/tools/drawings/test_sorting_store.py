@@ -5,6 +5,7 @@ from agent_testing.sheets import plan_sheet
 from knowledge_layer_testing.drawing_sheets import NumberedPlan
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 
+from agent.common import bff_http
 from agent.common.backend_tools import reading_only
 from agent.drawings import kept_sorting
 from agent.drawings import sheet_count
@@ -18,7 +19,7 @@ PLAN_PDF = build_sheet_pdf([NumberedPlan().page])
 def _counted(monkeypatch, version: str | None = "v1") -> tuple[LoadedSheet, list]:
     sorting.install(monkeypatch, lambda n: ("door", 0.9))
     sent: list = []
-    monkeypatch.setattr(sorting_store.bff_http, "post_json", lambda path, body, **_: sent.append((path, body)))
+    monkeypatch.setattr(bff_http, "post_json", lambda path, body, **_: sent.append((path, body)))
     sheet = plan_sheet(PLAN_PDF)
     sheet_count.count(sheet, None, Request(page=1), what="door", namer=sorting.namer("door"))
     return LoadedSheet("plan.pdf", 1, sheet, "project", "d1", version), sent
@@ -53,9 +54,9 @@ def test_a_sorting_the_service_did_not_take_is_sent_again_next_time(monkeypatch)
     loaded, _ = _counted(monkeypatch)
 
     def refused(*_: object, **__: object) -> None:
-        raise sorting_store.bff_http.BffError("down")
+        raise bff_http.BffError("down")
 
-    monkeypatch.setattr(sorting_store.bff_http, "post_json", refused)
+    monkeypatch.setattr(bff_http, "post_json", refused)
     sorting_store.keep(loaded)
 
     assert kept_sorting.unsaved(loaded.sheet) is not None

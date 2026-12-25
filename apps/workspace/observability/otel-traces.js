@@ -1,5 +1,5 @@
 /**
- * The BFF's request traces, for PostHog Tracing (ADR-0029 Amendment 6).
+ * The BFF's request traces, for PostHog Tracing (ADR-0100).
  *
  * Registering a tracer provider is all Next.js needs: it then records its own
  * spans for every request (the `[method] [route]` root, the route handler or
@@ -25,20 +25,23 @@ const UNTRACED_PREFIXES = ['/_next/', '/ingest', '/healthz', '/api/healthz', '/a
 /** A static file: the last path segment has an extension (`/logo.svg`, `/robots.txt`). */
 const STATIC_FILE = /\/[^/]+\.[a-z0-9]{1,8}$/i
 
-const URL_ATTRIBUTES_WITH_QUERY = ['http.target', 'http.url', 'url.full', 'url.query']
+const URL_ATTRIBUTES = ['http.target', 'http.url', 'url.full', 'url.query']
 
 const UPLOAD_LINK_TOKEN_QUERY = /(^|[?&])(token)=[^&#]*/gi
 
-function redactSecretQuery(value) {
-  return typeof value === 'string' ? value.replace(UPLOAD_LINK_TOKEN_QUERY, '$1$2=REDACTED') : value
+const GUEST_LINK_TOKEN_PATH = /^((?:https?:\/\/[^/?#]+)?\/(?:g|api\/guest\/enter)\/)[^/?#]+/i
+
+function redactLinkTokens(value) {
+  if (typeof value !== 'string') return value
+  return value.replace(UPLOAD_LINK_TOKEN_QUERY, '$1$2=REDACTED').replace(GUEST_LINK_TOKEN_PATH, '$1REDACTED')
 }
 
 function redactingProcessor(inner) {
   return {
     onStart(span, context) {
-      for (const key of URL_ATTRIBUTES_WITH_QUERY) {
+      for (const key of URL_ATTRIBUTES) {
         const value = span.attributes?.[key]
-        const redacted = redactSecretQuery(value)
+        const redacted = redactLinkTokens(value)
         if (redacted !== value) span.setAttribute(key, redacted)
       }
       inner.onStart(span, context)
@@ -129,4 +132,4 @@ async function shutdownOtelTraces() {
   if (provider) await provider.shutdown()
 }
 
-module.exports = { buildTracerProvider, initOtelTraces, redactSecretQuery, requestSampler, shouldRecordRequest, shutdownOtelTraces }
+module.exports = { buildTracerProvider, initOtelTraces, redactLinkTokens, requestSampler, shouldRecordRequest, shutdownOtelTraces }

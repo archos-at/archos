@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { parseShelfChannelId, shelfChannelKey, shelfTopic } from './shelf-live-events'
 

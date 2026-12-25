@@ -8,7 +8,7 @@ import { searchCopy } from '@/i18n/namespaces/search'
 import { DOSSIER_DOCUMENT_TYPES, DOSSIER_FACT_KEYS, DOSSIER_PARTY_ROLES } from '@/lib/documents/dossier'
 import { formatDate } from '@/lib/format'
 import { SEARCH_READ_STATES, type FacetCount, type SearchFacetDimension } from '@/lib/search/search-wire'
-import type { ActiveFilter } from '../lib/active-filters'
+import type { ActiveFilter, FilterNames } from '../lib/active-filters'
 
 function known(vocabulary: readonly string[], value: string | null | undefined): value is string {
   return typeof value === 'string' && vocabulary.includes(value)
@@ -21,8 +21,8 @@ export interface SearchLabels {
   factKey: (value: string) => string
   facetValue: (dimension: SearchFacetDimension, facet: Pick<FacetCount, 'value' | 'label'>) => string
   day: (iso: string | null | undefined) => string | null
-  activeFilter: (filter: ActiveFilter, projectName: (id: string) => string | null) => string
-  filterValue: (filter: ActiveFilter, projectName: (id: string) => string | null) => string | null
+  activeFilter: (filter: ActiveFilter, names: FilterNames) => string
+  filterValue: (filter: ActiveFilter, names: FilterNames) => string | null
 }
 
 export function useSearchLabels(): SearchLabels {
@@ -65,7 +65,7 @@ export function useSearchLabels(): SearchLabels {
       return a !== null ? t('filters.rangeFrom', { from: a }) : t('filters.rangeTo', { to: b ?? '' })
     }
 
-    const filterValue = (filter: ActiveFilter, projectName: (id: string) => string | null): string | null => {
+    const filterValue = (filter: ActiveFilter, names: FilterNames): string | null => {
       const v = filter.value
       switch (v.kind) {
         case 'text':
@@ -74,6 +74,12 @@ export function useSearchLabels(): SearchLabels {
           return documentType(v.value) ?? v.value
         case 'readState':
           return readState(v.value)
+        case 'kinds':
+          return new Intl.ListFormat(locale, { type: 'conjunction' }).format(v.kinds.map((kind) => t(`kinds.${kind}`)))
+        case 'annotationStatus':
+          return t(`annotation.statuses.${v.value}`)
+        case 'annotationKind':
+          return t(`annotation.kinds.${v.value}`)
         case 'partyRole':
           return [partyRole(v.role), v.name].filter(Boolean).join(' · ')
         case 'fact': {
@@ -85,16 +91,18 @@ export function useSearchLabels(): SearchLabels {
         case 'range':
           return range(v.from, v.to, filter.id !== 'pages')
         case 'project':
-          return projectName(v.projectId)
+          return names('project', v.projectId)
+        case 'uploader':
+          return names('uploader', v.userId)
         case 'flag':
           return t(filter.labelKey)
       }
     }
 
-    const activeFilter = (filter: ActiveFilter, projectName: (id: string) => string | null): string => {
+    const activeFilter = (filter: ActiveFilter, names: FilterNames): string => {
       const label = t(filter.labelKey)
       if (filter.value.kind === 'flag') return label
-      return t('filters.chip', { label, value: filterValue(filter, projectName) ?? '…' })
+      return t('filters.chip', { label, value: filterValue(filter, names) ?? '…' })
     }
 
     return { documentType, partyRole, readState, factKey, facetValue, day, activeFilter, filterValue }

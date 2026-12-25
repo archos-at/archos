@@ -14,6 +14,7 @@ ViewKind = Literal["overview", "region", "contact_sheet"]
 LookPeriod = Literal["turn", "five_minutes"]
 
 _PERIOD_WORDS: dict[str, str] = {"turn": "this turn", "five_minutes": "in these 5 minutes"}
+_CAP_WORDS: dict[str, str] = {"turn": "per turn", "five_minutes": "in 5 minutes"}
 
 
 @dataclass(frozen=True)
@@ -150,17 +151,20 @@ def view_kind(region: object, *, contact_sheet: bool = False) -> ViewKind:
 
 def spent_text(tool: str, kind: ViewKind) -> str:
     budget = _budget_var.get()
+    period = "turn" if budget is None else budget.period
+    span = _CAP_WORDS[period]
     if kind == "contact_sheet" and budget is not None and budget.remaining > 0:
         return (
-            f"[{tool}] Contact-sheet cap reached: at most {MAX_CONTACT_SHEETS_PER_TURN} contact sheets per turn. "
+            f"[{tool}] Contact-sheet cap reached: at most {MAX_CONTACT_SHEETS_PER_TURN} contact sheets {span}. "
             f"Look at the pages you changed one by one instead; {budget.remaining_text()}"
         )
     if budget is not None and budget.remaining > 0:
         return (
-            f"[{tool}] Whole-page cap reached: at most {MAX_OVERVIEW_VIEWS_PER_TURN} whole pages per turn. "
+            f"[{tool}] Whole-page cap reached: at most {MAX_OVERVIEW_VIEWS_PER_TURN} whole pages {span}. "
             f"Look at a region instead (region=[x, y, w, h]); {budget.remaining_text()}"
         )
+    again = "" if period == "turn" else " You may look again once they have passed."
     return (
-        f"[{tool}] Look cap reached: at most {MAX_IMAGE_VIEWS_PER_TURN} looks per turn. "
-        "Answer from the text and the images already seen."
+        f"[{tool}] Look cap reached: at most {MAX_IMAGE_VIEWS_PER_TURN} looks {span}. "
+        f"Answer from the text and the images already seen.{again}"
     )

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import workspacePackage from '../../package.json'
 import { VIEW_FONTS, VIEW_LIBRARIES, viewLibraryBase, viewLibraryUrl } from './libraries'

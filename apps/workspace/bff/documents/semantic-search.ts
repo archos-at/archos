@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { getProjectFolderAccess } from '@/lib/authz/folder-access'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { getBackendUrl } from '@/lib/backend-proxy'
@@ -50,7 +51,7 @@ export async function fetchGroupedSemanticHits(
   )
   let res: Response
   try {
-    res = await fetch(`${getBackendUrl()}/v1/collections/search`, {
+    res = await agentHostFetch(`${getBackendUrl()}/v1/collections/search`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...scopeHeaders },
       body: JSON.stringify({

@@ -6,6 +6,7 @@ const MAX_QUOTED_LINE_CHARS = 2_000
 
 const INVISIBLE = /\p{Cf}/gu
 const SPACES = /[\p{Cc}\p{Zl}\p{Zp}\s]+/gu
+const VISIBLE = /[^\p{Cf}\p{Cc}\p{Zl}\p{Zp}\s]/u
 const INSTANT = /^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|\+00:00)$/
 const PLAIN_TOKEN = /^[\p{L}\p{N}_][\p{L}\p{N}_.:/@#+-]*$/u
 const NEEDS_QUOTES = /[;,"()]|^$/
@@ -23,7 +24,7 @@ export function clip(text: string, max = MAX_CELL_CHARS): string {
 
 export function isEmpty(value: unknown): boolean {
   if (value === null || value === undefined) return true
-  if (typeof value === 'string') return oneLine(value) === ''
+  if (typeof value === 'string') return !VISIBLE.test(value)
   if (Array.isArray(value)) return value.every(isEmpty)
   return isRecord(value) && Object.values(value).every(isEmpty)
 }
@@ -38,7 +39,13 @@ function word(text: string): string {
 }
 
 export function quotedWord(text: string): string {
-  return `"${oneLine(text).replaceAll('"', '\\"')}"`
+  const said = oneLine(text)
+  const escaped = said.replace(/\\+|"/g, (found, at: number) => {
+    if (found === '"') return '\\"'
+    const next = said[at + found.length]
+    return next === undefined || next === '"' ? found + found : found
+  })
+  return `"${escaped}"`
 }
 
 export const isJsonSchema = (value: Row): boolean => '$schema' in value || (isRecord(value.properties) && typeof value.type === 'string')
@@ -73,7 +80,7 @@ export function label(key: string): string {
 
 export function cell(value: unknown): string {
   const text = clip(plain(value))
-  return text === '' ? EMPTY_CELL : text.replaceAll('|', '\\|')
+  return text === '' ? EMPTY_CELL : text.replace(/(\\*)\|/g, '$1$1\\|')
 }
 
 export function firstCell(value: unknown): string {
@@ -106,4 +113,7 @@ export function quoted(text: string): string {
     .join('\n')
 }
 
-export const isLong = (value: unknown): boolean => plain(value).length > MAX_CELL_CHARS
+export function isLong(value: unknown): boolean {
+  if (typeof value === 'string' && value.length <= MAX_CELL_CHARS) return false
+  return plain(value).length > MAX_CELL_CHARS
+}

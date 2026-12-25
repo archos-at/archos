@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { Inbox } from 'lucide-react'
+import { PresentRows } from '@/components/motion/presence-list'
+import { WhileOpen } from '@/components/ui/while-open'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ItemList } from '@/components/ui/item'
@@ -128,7 +130,7 @@ export function MailThreadTab({
   }
 
   return (
-    <div className={cn('flex flex-col gap-3', className)} data-testid="mail-thread-tab" data-state="ready">
+    <div className={cn('animate-arrive flex flex-col gap-3 motion-reduce:animate-none', className)} data-testid="mail-thread-tab" data-state="ready">
       {view.partyName && (
         <p className="text-foreground text-sm font-medium [overflow-wrap:anywhere]" data-testid="mail-thread-party-name">
           {view.partyName}
@@ -159,36 +161,40 @@ export function MailThreadTab({
             </SectionLabel>
           )}
           <ItemList as="ol" className="bg-card" aria-label={t('tab.timeline')} data-testid="mail-thread-entries">
-            {entries.map((entry) => (
-              <MailThreadEntryItem
-                key={entry.id}
-                projectId={projectId}
-                documentId={documentId}
-                threadId={view.id}
-                entry={entry}
-                versions={versions}
-                focused={entry.id === focused}
-                showTrust={sayingTrust.has(entry.id)}
-                onDetach={writable && view.entries.length > 1 ? setDetaching : undefined}
-                client={client}
-              />
-            ))}
+            <PresentRows>
+              {entries.map((entry) => (
+                <MailThreadEntryItem
+                  key={entry.id}
+                  projectId={projectId}
+                  documentId={documentId}
+                  threadId={view.id}
+                  entry={entry}
+                  versions={versions}
+                  focused={entry.id === focused}
+                  showTrust={sayingTrust.has(entry.id)}
+                  onDetach={writable && view.entries.length > 1 ? setDetaching : undefined}
+                  client={client}
+                />
+              ))}
+            </PresentRows>
           </ItemList>
         </div>
       )}
 
-      {detaching && (
-        <DetachDialog
-          open
-          onOpenChange={(open) => !open && setDetaching(null)}
-          projectId={projectId}
-          thread={view}
-          entry={detaching}
-          folderId={folderId}
-          client={client}
-          onDetached={detached}
-        />
-      )}
+      <WhileOpen value={detaching}>
+        {(entry, stands) => (
+          <DetachDialog
+            open={stands}
+            onOpenChange={(open) => !open && setDetaching(null)}
+            projectId={projectId}
+            thread={view}
+            entry={entry}
+            folderId={folderId}
+            client={client}
+            onDetached={detached}
+          />
+        )}
+      </WhileOpen>
     </div>
   )
 }

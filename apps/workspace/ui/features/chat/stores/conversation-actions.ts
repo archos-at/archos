@@ -1,16 +1,12 @@
 import { v4 as uuidv4 } from 'uuid'
 import type { CardDecision, CardInteractions } from '@/features/cards/card-decision'
 import type { AnswerExcerpt, ChatMessage, Conversation, ErrorCode } from '../types'
-import { useLayoutStore } from '@/features/layout/store'
 import { withErrorMessage } from './connection-errors'
 import { errorConcernsTheThread, getErrorMeta } from '../lib/error-registry'
 import { mergeRemoteMessages } from '../lib/remote-message-merge'
 import { withUnseenAnswer } from '../lib/turn-selectors'
-import {
-  createNewConversation,
-  updateConversationInList,
-  withConversation,
-} from '../lib/conversation-records'
+import { endsOnPrompt } from '../lib/turn-row'
+import { conversationById, updateConversationInList, withConversation } from '../lib/conversation-records'
 import type { MessagesGet, MessagesSet, MessagesSlice } from './messages-slice-types'
 import { titledByFirstMessage } from '../lib/conversation-title'
 import { composerSubjectFor, subjectOnSide } from '../lib/composer-subject-side'
@@ -42,15 +38,18 @@ export const createConversationActions = (
   | 'setProjectId'
   | 'enterSide'
   | 'retryLastUserMessage'
+  | 'sendOrPrefill'
   | 'insertRemoteMessages'
 > => {
   return {
     respondToPrompt: (messageId: string, response: string) => {
-      const { currentConversation, conversations } = get()
+      const { currentConversation } = get()
       if (!currentConversation) return
 
       const updatedMessages = currentConversation.messages.map((msg) =>
-        msg.id === messageId ? { ...msg, promptResponse: response, isPromptResponded: true } : msg
+        msg.id === messageId
+          ? { ...msg, promptResponse: response, isPromptResponded: true, promptRespondedAt: new Date().toISOString() }
+          : msg
       )
 
       const updatedConversation: Conversation = {
@@ -59,14 +58,12 @@ export const createConversationActions = (
         updatedAt: new Date(),
       }
 
-      const updatedConversations = updateConversationInList(conversations, updatedConversation)
-
       set(
         {
-          currentConversation: updatedConversation,
-          conversations: updatedConversations,
+          ...withConversation(get(), updatedConversation),
           isLoading: true,
           pendingInteraction: null,
+          ...(updatedMessages.some((msg) => msg.id === messageId && endsOnPrompt(msg)) && { currentTurnStartedAt: Date.now() }),
         },
         false,
         'respondToPrompt'
@@ -78,25 +75,21 @@ export const createConversationActions = (
     addUserMessage: (
       content: string,
       metadata?: {
-        enabledDataSources?: string[]
         messageFiles?: Array<{ id: string; fileName: string }>
         answerExcerpt?: AnswerExcerpt
-      }
+        replacesMessageId?: string
+      },
+      conversationId?: string
     ) => {
-      const { currentConversation, conversations, currentUserId } = get()
+      const elsewhere =
+        conversationId === undefined || conversationId === get().currentConversation?.id
+          ? undefined
+          : get().conversations.find((c) => c.id === conversationId)
+      if (!elsewhere) get().ensureSession()
 
-      let conversation = currentConversation
-      if (!conversation) {
-        if (!currentUserId) {
-          throw new Error('Cannot create conversation without authenticated user')
-        }
-        const layoutState = useLayoutStore.getState()
-        conversation = {
-          ...createNewConversation(currentUserId),
-          projectId: get().projectId ?? null,
-          enabledDataSourceIds: [...layoutState.enabledDataSourceIds],
-        }
-      }
+      const { currentConversation, conversations } = get()
+      const conversation = elsewhere ?? currentConversation
+      if (!conversation) throw new Error('Cannot create conversation without authenticated user')
 
       const newMessage: ChatMessage = {
         id: uuidv4(),
@@ -104,9 +97,9 @@ export const createConversationActions = (
         content,
         timestamp: new Date(),
         messageType: 'user',
-        enabledDataSources: metadata?.enabledDataSources,
         messageFiles: metadata?.messageFiles,
         ...(metadata?.answerExcerpt ? { answerExcerpt: metadata.answerExcerpt } : {}),
+        ...(metadata?.replacesMessageId ? { replacesMessageId: metadata.replacesMessageId } : {}),
       }
 
       const updatedConversation: Conversation = {
@@ -126,17 +119,19 @@ export const createConversationActions = (
 
       set(
         {
-          currentConversation: updatedConversation,
           conversations: updatedConversations,
-          isLoading: true,
-          currentUserMessageId: newMessage.id,
-          currentTurnStartedAt: Date.now(),
+          ...(!elsewhere && {
+            currentConversation: updatedConversation,
+            isLoading: true,
+            currentUserMessageId: newMessage.id,
+            currentTurnStartedAt: Date.now(),
+          }),
         },
         false,
         'addUserMessage'
       )
 
-      void get()._appendMessage(newMessage)
+      void get()._appendMessage(newMessage, updatedConversation.id)
       return newMessage
     },
 
@@ -159,16 +154,7 @@ export const createConversationActions = (
         updatedAt: new Date(),
       }
 
-      set(
-        {
-          ...(currentConversation?.id === conversationId && {
-            currentConversation: updatedConversation,
-          }),
-          conversations: updateConversationInList(conversations, updatedConversation),
-        },
-        false,
-        'adoptRunMessage'
-      )
+      set(withConversation(get(), updatedConversation), false, 'adoptRunMessage')
     },
 
     patchConversationMessage: (
@@ -176,9 +162,7 @@ export const createConversationActions = (
       messageId: string,
       patch: Partial<ChatMessage>
     ) => {
-      const { currentConversation, conversations } = get()
-
-      const targetConversation = conversations.find((c) => c.id === conversationId)
+      const targetConversation = get().conversations.find((c) => c.id === conversationId)
       if (!targetConversation) return
 
       const updatedMessages = targetConversation.messages.map((msg) =>
@@ -191,19 +175,7 @@ export const createConversationActions = (
         updatedAt: new Date(),
       }
 
-      const updatedConversations = updateConversationInList(conversations, updatedConversation)
-
-      const updatedCurrent =
-        currentConversation?.id === conversationId ? updatedConversation : currentConversation
-
-      set(
-        {
-          currentConversation: updatedCurrent,
-          conversations: updatedConversations,
-        },
-        false,
-        'patchConversationMessage'
-      )
+      set(withConversation(get(), updatedConversation), false, 'patchConversationMessage')
     },
 
     setCardDecision: (messageId: string, cardKey: string, decision: CardDecision) => {
@@ -230,26 +202,14 @@ export const createConversationActions = (
         messages: updatedMessages,
       }
 
-      set(
-        {
-          conversations: updateConversationInList(conversations, updatedConversation),
-          ...(currentConversation?.id === targetConversation.id && {
-            currentConversation: updatedConversation,
-          }),
-        },
-        false,
-        'setCardDecision'
-      )
+      set(withConversation(get(), updatedConversation), false, 'setCardDecision')
 
       void get()._persistCardInteractions(targetConversation.id, messageId, cardInteractions)
     },
 
     addErrorCard: (code: ErrorCode, message?: string, details?: string, conversationId?: string) => {
-      const { currentConversation, conversations } = get()
-      const owner =
-        conversationId === undefined || conversationId === currentConversation?.id
-          ? currentConversation
-          : conversations.find((conversation) => conversation.id === conversationId)
+      const { currentConversation } = get()
+      const owner = conversationId === undefined ? currentConversation : conversationById(get(), conversationId)
       if (!owner) return
 
       const errorMeta = getErrorMeta(code)
@@ -286,7 +246,7 @@ export const createConversationActions = (
     },
 
     dismissErrorCard: (messageId: string) => {
-      const { currentConversation, conversations } = get()
+      const { currentConversation } = get()
       if (!currentConversation) return
 
       const updatedMessages = currentConversation.messages.filter((msg) => msg.id !== messageId)
@@ -297,24 +257,12 @@ export const createConversationActions = (
         updatedAt: new Date(),
       }
 
-      const updatedConversations = updateConversationInList(conversations, updatedConversation)
-
-      set(
-        {
-          currentConversation: updatedConversation,
-          conversations: updatedConversations,
-        },
-        false,
-        'dismissErrorCard'
-      )
+      set(withConversation(get(), updatedConversation), false, 'dismissErrorCard')
     },
 
     dismissConnectionErrors: (conversationId?: string) => {
-      const { currentConversation, conversations } = get()
-      const owner =
-        conversationId === undefined || conversationId === currentConversation?.id
-          ? currentConversation
-          : conversations.find((conversation) => conversation.id === conversationId)
+      const { currentConversation } = get()
+      const owner = conversationId === undefined ? currentConversation : conversationById(get(), conversationId)
       if (!owner) return
 
       const updatedMessages = owner.messages.filter(
@@ -363,8 +311,14 @@ export const createConversationActions = (
       if (last) get().selectConversation(last.id)
     },
 
+    sendOrPrefill: (text) => {
+      const { chatSendFn, setComposerPrefill } = get()
+      if (chatSendFn) chatSendFn(text)
+      else setComposerPrefill(text)
+    },
+
     retryLastUserMessage: () => {
-      const { currentConversation, chatSendFn, setComposerPrefill } = get()
+      const { currentConversation, chatSendFn, currentUserId, setComposerPrefill } = get()
       const messages = currentConversation?.messages
       if (!messages || messages.length === 0) return
       const lastUser = [...messages]
@@ -382,8 +336,11 @@ export const createConversationActions = (
         )
       }
       if (chatSendFn) {
-        if (lastUser?.answerExcerpt) chatSendFn(text, { answerExcerpt: lastUser.answerExcerpt })
-        else chatSendFn(text)
+        const askedByMe = !lastUser?.authorUserId || lastUser.authorUserId === currentUserId
+        chatSendFn(text, {
+          ...(lastUser?.answerExcerpt ? { answerExcerpt: lastUser.answerExcerpt } : {}),
+          ...(lastUser && askedByMe ? { replacesMessageId: lastUser.id } : {}),
+        })
       } else {
         setComposerPrefill(text)
       }
@@ -414,17 +371,7 @@ export const createConversationActions = (
         ...(added ? { updatedAt: new Date() } : {}),
       }
 
-      set(
-        {
-          conversations: updateConversationInList(conversations, updatedConversation),
-          ...(currentConversation?.id === conversationId && {
-            currentConversation: updatedConversation,
-          }),
-        },
-        false,
-        'insertRemoteMessages'
-      )
-
+      set(withConversation(get(), updatedConversation), false, 'insertRemoteMessages')
     },
   }
 }

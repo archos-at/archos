@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import austria from '@/lib/base-knowledge/rulesets/seeds/at-setup-fact-definitions.json'
 import { intakeProfileStep as en } from '@/i18n/dictionaries/en/intake-profile-step'
@@ -99,7 +100,7 @@ describe('CLASS_INPUT_IDS', () => {
 
   it('has an English and a German word for every option a class input can hold', () => {
     for (const [base, id] of Object.entries(CLASS_INPUT_IDS)) {
-      const question = questionForKey(`${base}@bldg1`)
+      const question = questionForKey(`${base}@bldg1`, 'en')
       expect(question, base).toBeDefined()
       for (const { value } of question?.options ?? []) {
         expect(typeof getByPath(en.class, `value.${id}.${value}`), `en ${id}.${value}`).toBe('string')

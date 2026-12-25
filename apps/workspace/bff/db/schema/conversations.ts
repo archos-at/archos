@@ -23,7 +23,9 @@ export const conversations = pgTable(
     subjectResourceId: text('subject_resource_id'),
     temporary: boolean('temporary').notNull().default(false),
     personalShelfUsedAt: timestamp('personal_shelf_used_at', { withTimezone: true }),
+    connectorsUsedAt: timestamp('connectors_used_at', { withTimezone: true }),
     startedInPersonal: boolean('started_in_personal').notNull().default(false),
+    startedByAgent: boolean('started_by_agent').notNull().default(false),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -40,4 +42,3 @@ export const conversations = pgTable(
 )
 
 export type Conversation = typeof conversations.$inferSelect
-export type NewConversation = typeof conversations.$inferInsert

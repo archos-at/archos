@@ -168,8 +168,6 @@ export const replyToProductFeedbackSchema = z.object({
   message: z.string().trim().min(1).max(PRODUCT_FEEDBACK_MESSAGE_MAX),
 })
 
-export type ReplyToProductFeedbackInput = z.infer<typeof replyToProductFeedbackSchema>
-
 export const listOwnProductFeedbackQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(20).default(20).describe('Reports per page, newest first (1 to 20).'),
   cursor: z.string().max(200).optional().describe('`nextCursor` of the previous page.'),
@@ -230,4 +228,3 @@ export function feedbackThreadHref(reportId: string): string {
 export const posthogSupportPokeSchema = z.object({
   ticketId: z.string().trim().guid(),
 })
-export type PosthogSupportPoke = z.infer<typeof posthogSupportPokeSchema>

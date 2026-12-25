@@ -23,7 +23,7 @@ const { locale, sources, poster, label, ratio, loop = true, name = 'video', clas
   <video class="ui-video-media" muted loop={loop} playsinline preload="metadata" poster={poster} aria-label={label}>
     {sources.map((source) => <source src={source.src} type={source.type} />)}
   </video>
-  <button type="button" class="ui-video-play" aria-label={t(locale).playVideo} data-play>
+  <button type="button" class="ui-video-play" aria-label={t(locale).playVideo} data-label-play={t(locale).playVideo} data-label-pause={t(locale).pauseVideo} data-play>
     <span aria-hidden="true" />
   </button>
   <div class="ui-video-bar" aria-hidden="true" data-bar>
@@ -32,7 +32,7 @@ const { locale, sources, poster, label, ratio, loop = true, name = 'video', clas
 </div>
 
 <script>
-  // Muted poster video: play button while paused, tap toggles, progress line, click to seek.
+  // Muted poster video: the button and a tap play and pause, progress line, click to seek.
   function setupVideo(root: HTMLElement) {
     const video = root.querySelector('video');
     const play = root.querySelector<HTMLButtonElement>('[data-play]');
@@ -41,8 +41,11 @@ const { locale, sources, poster, label, ratio, loop = true, name = 'video', clas
     if (!video) return;
 
     const start = () => void video.play().catch(() => undefined);
+    const toggle = () => (video.paused ? start() : video.pause());
     const syncButton = () => {
-      if (play) play.hidden = !video.paused;
+      if (!play) return;
+      play.toggleAttribute('data-playing', !video.paused);
+      play.ariaLabel = (video.paused ? play.dataset.labelPlay : play.dataset.labelPause) ?? null;
     };
 
     video.addEventListener('play', syncButton);
@@ -56,8 +59,8 @@ const { locale, sources, poster, label, ratio, loop = true, name = 'video', clas
       { once: true },
     );
     video.addEventListener('pause', syncButton);
-    video.addEventListener('click', () => (video.paused ? start() : video.pause()));
-    play?.addEventListener('click', start);
+    video.addEventListener('click', toggle);
+    play?.addEventListener('click', toggle);
 
     video.addEventListener('timeupdate', () => {
       if (fill && video.duration) fill.style.transform = `scaleX(${video.currentTime / video.duration})`;

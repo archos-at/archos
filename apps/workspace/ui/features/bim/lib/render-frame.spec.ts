@@ -1,12 +1,8 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { frameOf, noteGeometryEvent, storeyBaseOf } from './render-frame'
 
 describe('the render frame', () => {
-  it('is unknown until an event reports one', () => {
-    const renderer = {}
-    noteGeometryEvent(renderer, { type: 'batch' })
-    expect(frameOf(renderer)).toBeNull()
-  })
 
   it('keeps the latest offsets per renderer', () => {
     const one = {}

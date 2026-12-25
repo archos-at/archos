@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, exists, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, exists, inArray, isNotNull, isNull, max, ne, notExists, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { stripJsonNullBytes } from '@/lib/text/jsonb'
@@ -12,6 +12,7 @@ import { conversationSourceProjects } from '@/lib/db/schema/conversation-source-
 import { conversations, type Conversation } from '@/lib/db/schema/conversations'
 import { DELETION_LIFECYCLE, deletionQueue } from '@/lib/db/schema/deletion-queue'
 import { messages, type Message, type NewMessage } from '@/lib/db/schema/messages'
+import { NOTICE_MESSAGE_TYPES } from './notice-message-types'
 import { mergeMetadataEntries } from './metadata-merge'
 import { projects } from '@/lib/db/schema/projects'
 import { resourceShares, type ShareableResourceType, type ResourceVisibility } from '@/lib/db/schema/resource-shares'
@@ -136,7 +137,7 @@ export async function lastProjectActivityByUser(
   const rows = await db
     .select({
       projectId: conversations.projectId,
-      lastActivityAt: sql<string | Date>`max(${messages.createdAt})`,
+      lastActivityAt: max(messages.createdAt),
     })
     .from(messages)
     .innerJoin(
@@ -159,21 +160,9 @@ export async function lastProjectActivityByUser(
   const activity: Record<string, string> = {}
   for (const row of rows) {
     if (!row.projectId) continue
-    const at = row.lastActivityAt instanceof Date ? row.lastActivityAt : new Date(row.lastActivityAt)
-    if (Number.isNaN(at.getTime())) continue
-    activity[row.projectId] = at.toISOString()
+    if (row.lastActivityAt) activity[row.projectId] = row.lastActivityAt.toISOString()
   }
   return activity
-}
-
-export async function conversationIdsExisting(ids: readonly string[]): Promise<Set<string>> {
-  if (ids.length === 0) return new Set()
-  const db = getDb()
-  const rows = await db
-    .select({ id: conversations.id })
-    .from(conversations)
-    .where(inArray(conversations.id, [...ids]))
-  return new Set(rows.map((row) => row.id))
 }
 
 export async function findConversationTenancy(
@@ -229,6 +218,7 @@ export async function insertConversation(values: {
   subjectResourceId?: string | null
   temporary?: boolean
   startedInPersonal?: boolean
+  startedByAgent?: boolean
 }): Promise<Conversation | null> {
   const [row] = await getDb().insert(conversations).values(values).onConflictDoNothing().returning()
   return row ?? null
@@ -242,7 +232,7 @@ export async function updateConversationTitleInOrg(
   const db = getDb()
   const [row] = await db
     .update(conversations)
-    .set({ title, updatedAt: new Date() })
+    .set({ title })
     .where(and(eq(conversations.id, conversationId), eq(conversations.organizationId, organizationId)))
     .returning()
   return row ?? null
@@ -251,13 +241,19 @@ export async function updateConversationTitleInOrg(
 export async function updateConversationMetaInOrg(
   conversationId: string,
   organizationId: string,
-  meta: { title: string; tags: string[] },
+  meta: { title: string; tags: string[]; replacing: string | null },
 ): Promise<Conversation | null> {
   const db = getDb()
   const [row] = await db
     .update(conversations)
-    .set({ title: meta.title, tags: meta.tags, updatedAt: new Date() })
-    .where(and(eq(conversations.id, conversationId), eq(conversations.organizationId, organizationId)))
+    .set({ title: meta.title, tags: meta.tags })
+    .where(
+      and(
+        eq(conversations.id, conversationId),
+        eq(conversations.organizationId, organizationId),
+        meta.replacing === null ? isNull(conversations.title) : eq(conversations.title, meta.replacing),
+      ),
+    )
     .returning()
   return row ?? null
 }
@@ -266,14 +262,31 @@ export async function markConversationDeleting(
   conversationId: string,
   organizationId: string,
   requestedBy: string,
+  { onlyIfEmpty = false }: { onlyIfEmpty?: boolean } = {},
 ): Promise<Conversation | null> {
   const db = getDb()
   return db.transaction(async (tx) => {
     const now = new Date()
+    const kind = sql<string>`${messages.metadata}->>'messageType'`
+    const said = tx
+      .select({ one: sql`1` })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.conversationId, conversations.id),
+          or(isNull(kind), notInArray(kind, [...NOTICE_MESSAGE_TYPES])),
+        ),
+      )
     const [row] = await tx
       .update(conversations)
       .set({ deletedAt: now, updatedAt: now })
-      .where(and(eq(conversations.id, conversationId), eq(conversations.organizationId, organizationId)))
+      .where(
+        and(
+          eq(conversations.id, conversationId),
+          eq(conversations.organizationId, organizationId),
+          onlyIfEmpty ? notExists(said) : undefined,
+        ),
+      )
       .returning()
     if (!row) return null
     await tx
@@ -477,57 +490,32 @@ export type MetadataPatch =
   | Record<string, unknown>
   | ((current: Record<string, unknown>) => Record<string, unknown> | null)
 
-export async function mergeMessageMetadata(
+export function mergeMessageMetadata(
   conversationId: string,
   messageId: string,
   patch: MetadataPatch,
   deepMergeKeys: readonly string[] = [],
 ): Promise<Message | null> {
-  const db = getDb()
-  const scope = and(eq(messages.id, messageId), eq(messages.conversationId, conversationId))
-
-  return db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(messages).where(scope).limit(1).for('update')
-    if (!existing) return null
-
+  return reviseMessage(conversationId, messageId, (existing) => {
     const current = (existing.metadata ?? {}) as Record<string, unknown>
     const entries = typeof patch === 'function' ? patch(current) : patch
-    if (!entries) return existing
-    const merged = mergeMetadataEntries(current, entries, deepMergeKeys)
-
-    const [row] = await tx
-      .update(messages)
-      .set({ metadata: stripJsonNullBytes(merged) })
-      .where(scope)
-      .returning()
-    return row ?? null
+    return entries && { metadata: mergeMetadataEntries(current, entries, deepMergeKeys) }
   })
 }
 
-export async function writeMessageContent(
+export function writeMessageContent(
   conversationId: string,
   messageId: string,
   content: string,
   metadataPatch: Record<string, unknown>,
 ): Promise<Message | null> {
-  const db = getDb()
-  const scope = and(eq(messages.id, messageId), eq(messages.conversationId, conversationId))
-
-  return db.transaction(async (tx) => {
-    const [existing] = await tx.select().from(messages).where(scope).limit(1).for('update')
-    if (!existing) return null
-
-    const merged = { ...((existing.metadata ?? {}) as Record<string, unknown>), ...metadataPatch }
-    const [row] = await tx
-      .update(messages)
-      .set({ content, metadata: stripJsonNullBytes(merged) })
-      .where(scope)
-      .returning()
-    return row ?? null
-  })
+  return reviseMessage(conversationId, messageId, (existing) => ({
+    content,
+    metadata: { ...((existing.metadata ?? {}) as Record<string, unknown>), ...metadataPatch },
+  }))
 }
 
-export type MessageRevision = (existing: Message) => { content: string; metadata: Record<string, unknown> } | null
+export type MessageRevision = (existing: Message) => { content?: string; metadata: Record<string, unknown> } | null
 
 export async function reviseMessage(
   conversationId: string,
@@ -545,7 +533,7 @@ export async function reviseMessage(
     if (!revision) return existing
     const [row] = await tx
       .update(messages)
-      .set({ content: revision.content, metadata: stripJsonNullBytes(revision.metadata) })
+      .set({ ...revision, metadata: stripJsonNullBytes(revision.metadata) })
       .where(scope)
       .returning()
     return row ?? null

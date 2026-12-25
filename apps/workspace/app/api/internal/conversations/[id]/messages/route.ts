@@ -1,7 +1,11 @@
 import { z } from 'zod'
+import { BadRequestError } from '@/lib/api/errors'
 import { internalApiRoute, parseJsonBody } from '@/lib/api/handler'
+import { FINISHED_ANSWER_CONTEXT_MAX_AGE_MS, requireVerifiedContext } from '@/lib/api/internal-envelope'
 import { withSystemReader } from '@/lib/db/tenant-context'
+import { requireAskerMayStillSave } from '@/lib/conversations/savable-conversation'
 import { persistInternalConversationMessages } from '@/lib/conversations/service'
+import { REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 
 type Params = { id: string }
 
@@ -19,6 +23,16 @@ export const POST = internalApiRoute<Params>(
   'Internal Conversation Messages',
   async ({ request, params }) => {
     const { organizationId, ...message } = await parseJsonBody(request, internalMessageSchema)
+    if (request.headers.has(REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT)) {
+      const context = requireVerifiedContext(request, FINISHED_ANSWER_CONTEXT_MAX_AGE_MS)
+      if (organizationId !== context.organizationId) {
+        throw new BadRequestError('organizationId does not match the request context envelope')
+      }
+      if (context.conversationId && context.conversationId !== params.id) {
+        throw new BadRequestError('The conversation does not match the request context envelope')
+      }
+      await requireAskerMayStillSave(context, params.id)
+    }
     const messages = await withSystemReader(organizationId, 'agent-host', () =>
       persistInternalConversationMessages(organizationId, params.id, [message])
     )

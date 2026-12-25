@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import importlib
 import random
 import re
 import uuid
@@ -10,23 +9,24 @@ from unittest.mock import MagicMock
 
 import pytest
 from agent_testing.passages import passages
+from knowledge_layer.read_passage import ReadPassageConfig
+from knowledge_layer.read_passage import read_passage
+from knowledge_layer.read_passage.ranges import _MAX_PASSAGE_CHUNKS
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.search import LlamaIndexRetriever
-from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import Hit
-from knowledge_layer.vector_store import build_payload
 from knowledge_layer.vector_store import chunk_metadata
 from knowledge_layer.vector_store import reads
 from knowledge_layer.vector_store import schema
 from knowledge_layer.vector_store import store as store_module
-from knowledge_layer.vector_store import writes
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import build_payload
+from knowledge_layer_testing.chunk_writer import upsert
 
 from agent.common.source_kinds import Shelf
 from agent.knowledge.base import READING_ORDER
 from agent.knowledge.base import reading_order
 from agent.knowledge.scoping import ScopedCollection
-
-rp = importlib.import_module("knowledge_layer.read_passage.tool")
 
 DIM = 8
 SCOPE = "base_corpus"
@@ -128,8 +128,7 @@ def _markdown() -> list[dict[str, Any]]:
 
 
 @pytest.fixture
-def qdrant_env(qdrant_store, monkeypatch):
-    monkeypatch.setattr(writes, "facts_by_file", lambda scope, names=None, *, document_ids=None: {})
+def qdrant_env(qdrant_store):
     return qdrant_store
 
 
@@ -158,14 +157,8 @@ def retriever(qdrant_env, monkeypatch, embed_spy) -> LlamaIndexRetriever:
 
 
 def _seed(retriever: LlamaIndexRetriever, rows: list[dict[str, Any]], scope: str = SCOPE) -> None:
-    for file_name in sorted({row["metadata"]["file_name"] for row in rows}):
-        records = [
-            ChunkRecord(row["id"], row["text"], row["embedding"], row["metadata"])
-            for row in rows
-            if row["metadata"]["file_name"] == file_name
-        ]
-        written = writes.write_chunks(scope, file_name, records, identity=retriever._identity())
-        assert written == len(records)
+    records = [ChunkRecord(row["id"], row["text"], row["embedding"], row["metadata"]) for row in rows]
+    upsert(store_module.get_store(retriever._identity()), scope, records)
 
 
 @pytest.fixture
@@ -200,7 +193,7 @@ def _builder() -> MagicMock:
 
 
 async def _read(**kwargs) -> str:
-    async with rp.read_passage(rp.ReadPassageConfig(), _builder()) as info:
+    async with read_passage(ReadPassageConfig(), _builder()) as info:
         return await info.single_fn(info.input_schema(**kwargs))
 
 
@@ -244,7 +237,7 @@ async def test_read_passage_answers_exactly_as_the_old_path_for_the_same_chunks(
 async def test_the_whole_document_fallback_opens_a_long_document_at_its_first_pages(corpus):
     out = await _read(document=LONG)
     pages = [int(passage.place.removeprefix("p.")) for passage in passages(out)]
-    assert pages == list(range(1, rp._MAX_PASSAGE_CHUNKS + 1))
+    assert pages == list(range(1, _MAX_PASSAGE_CHUNKS + 1))
 
 
 def _seed_pages(retriever: LlamaIndexRetriever, pages: list[int]) -> None:
@@ -324,7 +317,7 @@ async def test_a_cursor_continues_on_the_key_the_read_sorts_by(corpus, monkeypat
         (_row("Abschnitt Anhang. " + "a" * 500, file_name, page_label="1", section_order=9), None),
     ]
     records = [ChunkRecord(row["id"], row["text"], row["embedding"], row["metadata"], ordinal) for row, ordinal in rows]
-    writes.write_chunks(SCOPE, file_name, records, identity=corpus._identity())
+    upsert(store_module.get_store(corpus._identity()), SCOPE, records)
     statik = SimpleNamespace(file_name=file_name, display_title=None, summary=None, tags=None, superseded_by=None)
 
     async def _documents(collection: str):

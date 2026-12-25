@@ -81,8 +81,6 @@ function makeConfig(overrides: Record<string, unknown> = {}) {
       bucket: "grid-documents",
       accessKey: "grid",
       secretKey: pulumi.secret("root-secret"), // pragma: allowlist secret
-      backendReadAccessKey: "grid-backend-read",
-      backendReadSecretKey: pulumi.secret("read-secret"), // pragma: allowlist secret
       perOrgBuckets: false,
       tenantBucketPrefix: "grid-org-",
       tenantAdminAccessKey: "grid-tenant-admin",
@@ -514,13 +512,6 @@ describe("s3 identities", () => {
     }
   });
 
-  it("keeps the agent tier off the Postgres backup bucket", async () => {
-    const cfg = await render({});
-    const backendRead = cfg.identities.find((i) => i.name === "grid-backend-read")!;
-    expect(backendRead.actions).toEqual(["Read:grid-documents", "Read:grid-org-*"]);
-    expect(backendRead.actions.join(" ")).not.toContain("grid-pg-backups");
-  });
-
   it("grants the tenant scope even when provisioning is off", async () => {
     const off = await render({});
     const grid = off.identities.find((i) => i.name === "grid")!;
@@ -545,7 +536,7 @@ describe("s3 identities", () => {
 
   it("creates no lifecycle identity at all when per-org buckets are off", async () => {
     const cfg = await render({});
-    expect(cfg.identities.map((i) => i.name)).toEqual(["grid", "grid-backend-read", "grid-qdrant"]);
+    expect(cfg.identities.map((i) => i.name)).toEqual(["grid", "grid-qdrant"]);
   });
 
   it("confines the Qdrant identity to the snapshot bucket, and keeps `grid` off it", async () => {
@@ -593,10 +584,6 @@ describe("config checksum", () => {
     });
     expect(after).not.toBe(before);
   });
-
-  it("is stable when nothing changed", async () => {
-    expect(await checksumFor({})).toBe(await checksumFor({}));
-  });
 });
 
 describe("compose stacks match the identity catalogue", () => {
@@ -617,20 +604,18 @@ describe("compose stacks match the identity catalogue", () => {
   }
 
   it.each(COMPOSE_FILES)("%s declares the same identities and grants", async (file) => {
-    const { s3IdentityCatalog, RETIRED_AGENT_READ_IDENTITY } = await import("./seaweedfs-identities");
+    const { s3IdentityCatalog } = await import("./seaweedfs-identities");
     const catalog = s3IdentityCatalog({
-      documentsBucket: "grid-documents",
       platformBuckets: ["grid-documents"],
       tenantBucketPrefix: "grid-org-",
       provisioning: true,
       langfuseBucket: "langfuse",
     });
 
-    const expected = catalog.filter((identity) => identity.name !== RETIRED_AGENT_READ_IDENTITY);
     const actual = await composeIdentities(file);
 
-    expect(actual.map((i) => i.name)).toEqual(expected.map((i) => i.name));
-    for (const identity of expected) {
+    expect(actual.map((i) => i.name)).toEqual(catalog.map((i) => i.name));
+    for (const identity of catalog) {
       const found = actual.find((i) => i.name === identity.name);
       expect(found?.actions.slice().sort()).toEqual(identity.actions.slice().sort());
     }

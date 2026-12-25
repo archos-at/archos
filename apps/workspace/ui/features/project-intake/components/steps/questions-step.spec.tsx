@@ -18,7 +18,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -169,7 +168,7 @@ describe('QuestionsStep', () => {
     expect(onDecide).toHaveBeenCalledWith([{ key: 'gfa_above_ground@bldg1', action: 'answer', value: 1250 }])
     expect(await screen.findByTestId('intake-question-units_over_400@bldg1')).toHaveTextContent('Question 2 of 9')
     const done = within(screen.getByTestId('questions-group-missing')).getAllByRole('listitem')[0]
-    expect(done).toHaveTextContent('1 250') // German grouping
+    expect(done).toHaveTextContent('1,250')
     expect(done).toHaveTextContent('done')
   })
 

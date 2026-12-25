@@ -14,6 +14,7 @@ from agent.common.tool_declaration import model_tool_name
 from agent.core.deep.middleware import prompt as prompt_module
 from agent.tools.execute.code_tools import callable_tools
 from agent.tools.execute.description import execute_description
+from agent.tools.execute.prompted_operations import prompted_inputs
 from agent.tools.execute.turn_scope import EXECUTE
 
 SYSTEM_CEILING = 4_000
@@ -32,7 +33,7 @@ def _tool_tokens(name: str, description: str, schema: dict) -> int:
     return _tokens(json.dumps(payload, ensure_ascii=False))
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def chat_tools() -> dict[str, int]:
     built = built_tools()
     names: list[str] = []
@@ -44,6 +45,9 @@ def chat_tools() -> dict[str, int]:
         costs[EXECUTE] = _tool_tokens(
             EXECUTE, execute_description(list(callable_tools(offered).values())), built[EXECUTE][1]
         )
+    door = next(name for name in costs if model_tool_name(name) == WORKSPACE_CALL)
+    description, schema = built[door]
+    costs[door] = _tool_tokens(door, f"{description}\n\n{prompted_inputs()}", schema)
     return costs
 
 

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const FOLDERS = [
@@ -46,6 +47,7 @@ import { NameConflictError } from '@/lib/documents/name-conflict'
 import type { NameConflict } from '@/lib/documents/name-conflict-wire'
 import { resolveProjectDocumentsByName, type ListedDocument } from '@/lib/documents/document-listing'
 import { resolveShelfDocumentsById } from '@/lib/documents/resolve-by-id'
+import { createProjectFolder, listProjectFolders } from '@/lib/projects/folder-service'
 import { applyFileOperations, resolveItemDocuments } from './executors'
 
 const SESSION = { userId: 'user-1', organizationId: 'org-1', permissions: [], featureFlags: ['office-standards'] } as unknown as AuthorizedSession
@@ -134,7 +136,7 @@ describe('a proposed move in a project with two documents of one name in differe
       { source: 'project' as const, document: 'Plan.pdf' },
     ]
 
-    expect(await resolveItemDocuments(SESSION, 'proj-1', items)).toEqual([{ id: DRAFT, name: 'Plan.pdf' }])
+    expect(await resolveItemDocuments(SESSION, 'proj-1', items)).toEqual([{ id: DRAFT, name: 'Plan.pdf', folderId: null }])
   })
 
   it('hides a proposal naming a document id the reader may not see', async () => {
@@ -194,5 +196,23 @@ describe('a proposed change that meets a name already in the folder', () => {
     )
 
     expect(result).toEqual({ label: 'Plan.pdf', ok: false, reason: 'Folder not found in this project.' })
+  })
+})
+
+describe('a proposed folder and a folder inside it', () => {
+  it('finds the parent the same proposal just made', async () => {
+    const made = [...FOLDERS]
+    vi.mocked(listProjectFolders).mockImplementation(async () => [...made] as never)
+    vi.mocked(createProjectFolder).mockImplementation(async ({ name, parentId }) => {
+      made.push({ id: `folder-${name}`, path: parentId ? `Einreichung/${name}` : name })
+      return { ok: true, folder: {} } as never
+    })
+
+    const results = await applyFileOperations(
+      { operation: 'create_folder', operations: [{ folder_name: 'Einreichung' }, { folder_name: 'Pläne', parent_folder: 'Einreichung' }] },
+      { session: SESSION, projectId: 'p-1', request }
+    )
+
+    expect(results.map((result) => result.ok)).toEqual([true, true])
   })
 })

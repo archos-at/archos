@@ -13,7 +13,7 @@
     },
     {
       "package": "lucide",
-      "version": "1.88.0",
+      "version": "1.92.0",
       "files": { "lucide.min.js": "dist/umd/lucide.min.js" }
     },
     {
@@ -37,7 +37,7 @@
       "family": "Geist Mono",
       "weight": "100 900",
       "source": "node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2",
-      "sha256": "5d93ee62680b"
+      "sha256": "a3046bc79f88"
     }
   ]
 }

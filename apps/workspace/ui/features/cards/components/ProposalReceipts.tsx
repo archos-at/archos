@@ -1,36 +1,42 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { SectionLabel } from '@/components/ui/section-label'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { useMemoryKindLabels } from '@/components/memory/memory-kinds'
 import { FactLine } from '@/components/ui/fact-line'
 import { OPERATION_WORDING } from '@/shared/operation-wording'
 import { AlertTriangle } from 'lucide-react'
-import { invalidateProjectFacts } from '@/features/chat/hooks/use-project-facts'
+import { invalidateProjectFacts } from '@/hooks/use-project-facts'
+import { intakeDefinitionIn } from '@/lib/project-profile/intake-words'
 import { buildPatchPreviewRows } from '@/lib/project-profile/patch-preview'
 import type { ProjectProfilePatchOperation } from '@/lib/project-profile/types'
 import type { MemoryPayload, OperationTargetView, ProposedChangeResult } from '@/lib/proposals/types'
+import { humanizeKey } from '@/lib/text/humanize-key'
 import { useCurrentProfile } from '../hooks/use-current-profile'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { notifyIfAnyApplied, type FileOperationItem, type FileOperationKind } from '../lib/file-operations'
-import { humanizeKey, isNamedInputKey, operationInputRows, previewOf, rowKey, type OperationInputRow } from '../lib/operation-input'
+import { isNamedInputKey, operationInputRows, previewOf, rowKey, type OperationInputRow } from '../lib/operation-input'
+import { ClampedText } from './ClampedText'
 import { OperationList } from './FileOperationRows'
 import { useProposalGroup } from './OperationProposalGroup'
 import { ProfilePatchTable } from './ProfilePatchTable'
 import { ProposalReceipt } from './ProposalReceipt'
 
 export function FailureReasons({ results }: { results: readonly ProposedChangeResult[] | null }) {
-  const reasons = (results ?? []).filter((result) => !result.ok && result.reason)
+  const reasons = (results ?? []).flatMap(({ ok, label, reason }) => (ok || !reason ? [] : [{ label, reason }]))
   if (reasons.length === 0) return null
   return (
     <ul className="flex flex-col gap-1" data-testid="proposal-failures">
-      {reasons.map((result, index) => (
-        <li key={`${result.label}-${index}`} className="card-caption text-muted-foreground">
-          {result.reason}
+      {reasons.map(({ label, reason }, index) => (
+        <li key={`${label}-${index}`} className="card-caption text-muted-foreground flex flex-col">
+          <ClampedText lines={3} className="whitespace-pre-wrap">
+            {reason}
+          </ClampedText>
         </li>
       ))}
     </ul>
@@ -122,6 +128,8 @@ function OperationInput({
   onToggle: (key: string) => void
 }) {
   const t = useTranslations(chatCopy)
+  const rowsRef = useRef<HTMLDListElement>(null)
+  useHeightGlide(rowsRef, [...unfolded].join())
   if (rows.length === 0) return null
   const labelOf = (row: OperationInputRow): string => {
     const id = row.ids ?? row.value
@@ -131,6 +139,7 @@ function OperationInput({
   }
   return (
     <dl
+      ref={rowsRef}
       className="card-caption text-muted-foreground flex flex-col gap-0.5"
       aria-label={t('cards.operationProposal.inputLabel')}
       data-testid="operation-input"
@@ -203,7 +212,8 @@ export function OperationReceipt({
   }
   const unread = rows.filter((row, index) => row.long && !read.has(rowKey(row, index))).length
   const group = useProposalGroup()
-  const readiness = proposal?.status !== 'proposed' ? 'decided' : unread === 0 ? 'ready' : 'waiting'
+  const appliable = proposal?.status === 'proposed' && proposal.canDecide
+  const readiness = !appliable ? 'closed' : unread === 0 ? 'ready' : 'waiting'
   useEffect(() => {
     group?.report(proposalId, readiness)
   }, [group, proposalId, readiness])
@@ -338,6 +348,7 @@ export function ProfilePatchReceipt({
   projectId?: string | null
 }) {
   const t = useTranslations(chatCopy)
+  const { locale } = useLocale()
   const server = useServerProposal(proposalId, 'project_profile', (next) => {
     if (next.status === 'applied' || next.status === 'partially_applied') invalidateProjectFacts(next.projectId)
   })
@@ -349,12 +360,12 @@ export function ProfilePatchReceipt({
   const open = !proposal || proposal.status === 'proposed'
   const profile = useCurrentProfile(open ? (proposal?.projectId ?? projectId) : null)
   const openRows = useMemo(
-    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], profile),
-    [shownPatch, profile]
+    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], profile, intakeDefinitionIn(locale)),
+    [shownPatch, profile, locale]
   )
   const decidedRows = useMemo(
-    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], null),
-    [shownPatch]
+    () => buildPatchPreviewRows(shownPatch as ProjectProfilePatchOperation[], null, intakeDefinitionIn(locale)),
+    [shownPatch, locale]
   )
 
   const rationaleLine = (text: string | null | undefined): ReactNode =>

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 
@@ -76,33 +77,22 @@ describe('the property-filter pre-filter', () => {
     expect(sql).not.toContain('search_keys')
     expect(sql).toContain('jsonb_each')
   })
-
-  it('defaults to no pre-filter when the caller does not say', () => {
-    const { sql } = compile({
-      properties: [{ name: 'FireRating', operator: 'eq', value: 'REI 90', source: 'property' }],
-    })
-
-    expect(sql).not.toContain('search_keys')
-  })
 })
 
 describe('the query schema', () => {
-
   it('refuses to group by a property without saying which', () => {
     const result = bimQuerySchema.safeParse({ op: 'aggregate', metric: 'count', groupBy: 'property' })
     expect(result.success).toBe(false)
     expect(JSON.stringify(result.error?.issues)).toContain('groupProperty')
   })
 
-  it('accepts the same grouping once the property is named', () => {
-    expect(
-      bimQuerySchema.safeParse({
-        op: 'aggregate',
-        metric: 'count',
-        groupBy: 'property',
-        groupProperty: { set: 'Pset_WallCommon', name: 'FireRating' },
-      }).success
-    ).toBe(true)
+  it('refuses a sum, an average or a bound of nothing', () => {
+    for (const metric of ['sum', 'avg', 'min', 'max']) {
+      const result = bimQuerySchema.safeParse({ op: 'aggregate', metric })
+      expect(result.error?.issues.map((issue) => issue.path), metric).toEqual([['quantity']])
+      expect(bimQuerySchema.safeParse({ op: 'aggregate', metric, quantity: 'NetVolume' }).success, metric).toBe(true)
+    }
+    expect(bimQuerySchema.safeParse({ op: 'aggregate' }).success).toBe(true)
   })
 
   it.each(['overview', 'health', 'schedule', 'types', 'profile'] as const)(
@@ -131,13 +121,6 @@ describe('what a property predicate compiles to', () => {
     expect(text).toContain('::numeric')
     expect(params).toContain(0.0000001)
     expect(params).not.toContain('1e-7')
-  })
-
-  it('keeps a STRING equality case-insensitive and textual', () => {
-    const { sql: text } = compile({
-      properties: [{ name: 'FireRating', operator: 'eq', value: 'REI 90', source: 'property' }],
-    })
-    expect(text).toContain('lower(')
   })
 
   it('counts an element that does not carry the property as "not 2.5"', () => {

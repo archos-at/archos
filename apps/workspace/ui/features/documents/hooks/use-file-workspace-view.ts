@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { tagLabel } from '@/lib/documents/tag-vocabulary'
@@ -28,11 +28,13 @@ export function useFileWorkspaceView({
   state,
   writableHere,
   handlers,
+  phone,
 }: {
   shelf: FileShelf
   state: FileWorkspaceListing
   writableHere: boolean
   handlers: PreviewHandlers
+  phone: boolean
 }) {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
@@ -40,7 +42,6 @@ export function useFileWorkspaceView({
   const {
     chosenView,
     paneFiles,
-    files,
     filters,
     setFilters,
     search,
@@ -50,12 +51,12 @@ export function useFileWorkspaceView({
     setDetailsWanted,
     pagedView,
     listing,
+    files,
     shelfSummary,
     tree,
     selectedFolderId,
     selectFolder,
     level,
-    documentCountRef,
     reloadSummary,
   } = state
   const { folders } = tree
@@ -78,7 +79,7 @@ export function useFileWorkspaceView({
         : listedFiles.filter((file) => (file.folderId ?? null) === selectedFolderId),
     [listedFiles, selectedFolderId, tree.error]
   )
-  const view = fileViewFor(chosenView, levelFiles.length) // the reader's choice, else the list above fifty documents
+  const view = fileViewFor(chosenView, levelFiles, phone)
   const tagOptions = useMemo(
     () => tagOptionsOf(paneFiles, locale, (tag) => tagLabel(tag, t)),
     [paneFiles, locale, t]
@@ -99,12 +100,6 @@ export function useFileWorkspaceView({
     }
     return { counts, tallies: summaryTallies.subtree }
   }, [pagedView, summaryTallies, folders])
-  useEffect(() => {
-    documentCountRef.current = (folderId) =>
-      summaryTallies
-        ? (summaryTallies.direct.get(folderId)?.total ?? 0)
-        : files.filter((file) => file.folderId === folderId).length
-  })
 
   const corpusReady = (wholeShelf || detailsWanted) && listing.complete && !listing.isLoading && !listing.error
   const briefFolders = tree.error ? NO_FOLDERS : folders
@@ -129,6 +124,9 @@ export function useFileWorkspaceView({
     mayReadAgain: canManage && writableHere,
   })
 
+  const topLevelOccupied = summaryTallies
+    ? (summaryTallies.direct.get(null)?.total ?? 0) > 0
+    : files.some((file) => (file.folderId ?? null) === null)
   const levelKey = tree.error ? null : selectedFolderId
   const levelOccupied =
     pagedView && summaryTallies
@@ -160,6 +158,7 @@ export function useFileWorkspaceView({
     filteredFiles: searchFiles,
     levelFiles,
     summaryTallies,
+    topLevelOccupied,
     folderStats,
     briefSurface,
     filterEmptyNotice,

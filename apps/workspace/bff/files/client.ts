@@ -9,6 +9,7 @@ import {
   filesLinkSchema,
   filesPageTextSchema,
   filesPagesSchema,
+  filesPageWordsSchema,
   filesRefusedSchema,
   filesUsageSchema,
 } from '../files-contract/zod.generated'
@@ -21,6 +22,7 @@ import type {
   FilesLink,
   FilesLinkWanted,
   FilesPageText,
+  FilesPageWords,
   FilesRefused,
   FilesUsage,
   FilesZipWanted,
@@ -57,6 +59,8 @@ export const FILES_PATIENCE_MS = {
 
 const TRANSPORT_CODE = /^(E[A-Z]+|EAI_[A-Z]+|UND_ERR_[A-Z_]+)$/
 
+export const transportCode = (error: unknown): string | undefined => findCauseCode(error, (code) => TRANSPORT_CODE.test(code))
+
 const TIMED_OUT = 'TIMEOUT'
 
 const ANSWERED_IN_BYTES: ReadonlySet<Route> = new Set<Route>(['bytes', 'thumbnail', 'picture', 'pdf', 'zip'])
@@ -85,11 +89,11 @@ interface Asked {
 }
 
 async function credentials(organizationId: string): Promise<Record<string, string>> {
-  const headers = await filesCallerHeaders({ organizationId, actor: 'web', filesUrl: filesUrl(), retiringToken: process.env.FILES_TOKEN }).catch((error: unknown) => {
+  const headers = await filesCallerHeaders({ organizationId, actor: 'web', filesUrl: filesUrl() }).catch((error: unknown) => {
     if (error instanceof FilesDestinationUnsafe) throw new InternalServiceUnavailableError('unsafe_destination', error.message)
     throw error
   })
-  if (Object.keys(headers).length === 0) throw new InternalServiceUnavailableError('token_missing', 'neither FILES_SIGNING_KEY nor FILES_TOKEN is configured')
+  if (!headers) throw new InternalServiceUnavailableError('token_missing', 'FILES_SIGNING_KEY is not configured')
   return headers
 }
 
@@ -116,7 +120,7 @@ async function ask(organizationId: string, route: Route, asked: Asked = {}): Pro
     clearTimeout(timer)
     if (asked.signal?.aborted) throw error
     if (patience.signal.aborted) throw new FilesUnreachable(route, TIMED_OUT, error)
-    const transport = findCauseCode(error, (code) => TRANSPORT_CODE.test(code))
+    const transport = transportCode(error)
     if (transport) throw new FilesUnreachable(route, transport, error)
     throw error
   }
@@ -215,6 +219,10 @@ export const files = {
 
   page(organizationId: string, id: string, number: number): Promise<FilesPageText | null> {
     return orNone(read(filesPageTextSchema, ask(organizationId, 'page', { params: { id, number } })), 'no_such_file')
+  },
+
+  pageWords(organizationId: string, id: string, number: number): Promise<FilesPageWords | null> {
+    return orNone(read(filesPageWordsSchema, ask(organizationId, 'page_words', { params: { id, number } })), 'no_such_file')
   },
 
   picture(organizationId: string, id: string, number: number, longSide?: number): Promise<Response> {

@@ -78,7 +78,7 @@ export default function DownloadLogDevPage(): JSX.Element {
   }
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="text-foreground mx-auto flex w-full max-w-6xl flex-col gap-8 p-4 sm:p-8" data-testid="download-log-preview">
         <PageHeader
           title="Download-Protokoll"

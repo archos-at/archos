@@ -16,6 +16,6 @@ export function useFileFacts(file: FileItem): string {
   if (paged && file.pageCount && file.pageCount > 0) {
     facts.push(t('preview.pageCount', { count: file.pageCount }))
   }
-  if (file.fileSize && file.fileSize > 0) facts.push(formatBytes(file.fileSize, locale))
+  if (format?.key !== 'page' && file.fileSize && file.fileSize > 0) facts.push(formatBytes(file.fileSize, locale))
   return facts.join(' · ')
 }

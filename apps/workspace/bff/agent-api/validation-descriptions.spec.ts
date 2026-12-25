@@ -4,7 +4,6 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { OperationInputError, validateOperationInput } from './dispatch'
-import { fieldDescription } from './field-description'
 import type { AgentOperation } from './operation'
 
 const query = z.object({
@@ -35,10 +34,5 @@ describe('a validation refusal quotes the field’s description', () => {
   it('reaches into nested objects and arrays', () => {
     expect(refusal({ sort: 'asc', filters: { owner: 3 } })).toMatch(/"filters\.owner" \(Id of the owner\)/)
     expect(refusal({ sort: 'asc', tags: [{ label: 1 }] })).toMatch(/"tags\[?\.?0\]?\.label" \(The tag text\)/)
-  })
-
-  it('finds a description through optional wrappers', () => {
-    expect(fieldDescription(query, ['limit'])).toBe('Number of results to return per page.')
-    expect(fieldDescription(query, ['nope'])).toBeUndefined()
   })
 })

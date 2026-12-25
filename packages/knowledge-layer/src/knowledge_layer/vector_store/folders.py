@@ -14,6 +14,7 @@ from agent.common.door_calls import door_call
 from agent.common.quoted_lines import named
 from agent.common.quoted_lines import quote
 from agent.common.source_kinds import is_office_shelf_collection
+from agent.project_context import get_project_id_from_context
 
 from .folder_words import card_words
 from .folder_words import shared_words
@@ -124,27 +125,6 @@ def set_folder_card_status(store: QdrantStore, scope: str, folder_path: str, sta
     )
 
 
-def folder_cards(store: QdrantStore, scopes: Sequence[str]) -> list[dict[str, Any]]:
-    found: list[dict[str, Any]] = []
-    for scope in dict.fromkeys(scopes):
-        if not store.exists(scope):
-            continue
-        offset: Any = None
-        while True:
-            page, offset = store.client.scroll(
-                store.alias(scope),
-                scroll_filter=scope_filter([scope], None, kind="folder"),
-                limit=256,
-                offset=offset,
-                with_payload=True,
-                with_vectors=False,
-            )
-            found.extend(dict(record.payload or {}) for record in page)
-            if offset is None:
-                break
-    return found
-
-
 @dataclass(frozen=True)
 class FolderHit:
     scope: str
@@ -171,15 +151,15 @@ def search_folders(
     key = folder_key(folder)
     if key:
         extra.append(models.FieldCondition(key=FOLDER_FIELD, match=models.MatchValue(value=key)))
-    result = store.client.query_points(
+    points = store.query(
         store.alias(office[0]),
-        query=list(vector),
+        list(vector),
         using=DENSE,
         query_filter=ScopeRead(tuple(office), office_for(office)).filter(None, *extra, kind="folder"),
         limit=FOLDER_CANDIDATES + (1 if key else 0),
         with_payload=[SCOPE_FIELD, *_HIT_FIELDS],
     )
-    hits = [hit for point in result.points if (hit := _matching(point, question, key)) is not None]
+    hits = [hit for point in points if (hit := _matching(point, question, key)) is not None]
     return hits[:limit]
 
 
@@ -213,7 +193,13 @@ def render_folder_hits(hits: Sequence[FolderHit], query_hint: str = "…") -> st
         lines.append(f"folder {named(hit.folder_path, None)}{stale}")
         if abstract:
             lines.append(quote(abstract))
-    shelf = "office_shelf" if is_office_shelf_collection(hits[0].scope) else None
-    search = door_call(KNOWLEDGE_SEARCH, query=query_hint, folder=hits[0].folder_path, shelf=shelf)
+    on_shelf = is_office_shelf_collection(hits[0].scope)
+    search = door_call(
+        KNOWLEDGE_SEARCH,
+        query=query_hint,
+        folder=hits[0].folder_path,
+        shelf="office_shelf" if on_shelf else None,
+        projectId=None if on_shelf else get_project_id_from_context(),
+    )
     lines.append(f"A folder is a pointer, not a source: cite the documents in it.\nSearch in it: {search}")
     return "\n".join(lines)

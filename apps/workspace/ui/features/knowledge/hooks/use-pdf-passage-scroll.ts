@@ -2,11 +2,11 @@ import type { Dispatch, RefObject, SetStateAction } from 'react'
 import { useCallback, useEffect } from 'react'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 
+import { scrollTravel } from '@/components/motion'
 import { passageBounds, type HighlightRect } from '../lib/passage-highlight'
 import type { PdfDocumentViewProps } from '../components/pdf-document-view-props'
 import {
   PASSAGE_SCROLL_OFFSET,
-  scrollBehavior,
   searchRadius,
   type PassageHit,
 } from '../components/pdf-document-view-helpers'
@@ -64,7 +64,7 @@ export function usePdfPassageScroll({
       const pageTop =
         pageNode.getBoundingClientRect().top - frameNode.getBoundingClientRect().top + frameNode.scrollTop
       const offset = pageTop + top * pageNode.clientHeight - frameNode.clientHeight * PASSAGE_SCROLL_OFFSET
-      frameNode.scrollTo({ top: Math.max(0, offset), behavior: scrollBehavior(smooth) })
+      frameNode.scrollTo({ top: Math.max(0, offset), behavior: smooth ? scrollTravel() : 'auto' })
     },
     [page, regionsOnPage],
   )
@@ -85,7 +85,7 @@ export function usePdfPassageScroll({
     frameNode.scrollTo({
       top: Math.max(0, top),
       left: Math.max(0, left),
-      behavior: scrollBehavior(smooth),
+      behavior: smooth ? scrollTravel() : 'auto',
     })
   }, [])
 

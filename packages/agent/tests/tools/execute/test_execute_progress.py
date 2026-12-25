@@ -6,6 +6,7 @@ from typing import Any
 
 import httpx
 import pytest
+from agent_testing.code_run import run_report
 from langgraph.store.memory import InMemoryStore
 
 from agent.cards.registry import CardRegistry
@@ -94,6 +95,18 @@ class TestThePlan:
         plan = progress.plan_run(code, {"/workspace/in/Raumliste.xlsx"})
         assert plan == progress.RunPlan(writes=("/workspace/Raumbuch.xlsx",), written=("/workspace/Raumbuch.xlsx",))
 
+    def test_the_scripts_and_the_design_a_run_reads_are_no_files_it_makes(self) -> None:
+        code = (
+            "import {readDeck} from '/workspace/skills/pptx/scripts/read.js'; const p='/workspace/deck.pptx'; "
+            "const look = '/workspace/design/design.json'; await writeFile(p, b); return readDeck(p)"
+        )
+        assert progress.plan_run(code, set()).writes == ("/workspace/deck.pptx",)
+
+    def test_a_deck_saved_by_its_bare_name_is_a_write(self) -> None:
+        code = "import {newDeck} from '/workspace/skills/pptx/scripts/deck.js'; return await d.save('brandschutz.pptx')"
+        plan = progress.plan_run(code, set())
+        assert plan.writes == plan.written == ("/workspace/brandschutz.pptx",)
+
     def test_reading_back_an_existing_file_is_a_check(self) -> None:
         code = 'const wb = await readFile("/workspace/Raumbuch.xlsx"); return wb.length'
         plan = progress.plan_run(code, {"/workspace/Raumbuch.xlsx"})
@@ -119,7 +132,7 @@ class TestTheStepTheChatShows:
     ) -> None:
         _runner(monkeypatch, [_answer(files={"/workspace/Raumbuch.xlsx": b"PK"}, duration=1200)])
 
-        await run.execute(RUNNER, WRITE_XLSX)
+        await run_report(RUNNER, WRITE_XLSX)
 
         started, finished = _runs(emitted)
         assert started.id == finished.id
@@ -134,7 +147,7 @@ class TestTheStepTheChatShows:
         secret = 'const huber = "Mietvertrag Huber"; await writeFile("/workspace/a.docx", b)'
         _runner(monkeypatch, [_answer("error", stderr="TypeError: Huber is not a constructor")])
 
-        await run.execute(RUNNER, secret)
+        await run_report(RUNNER, secret)
 
         payload = json.dumps([step.model_dump() for step in _runs(emitted)])
         assert "Huber" not in payload
@@ -146,8 +159,8 @@ class TestTheStepTheChatShows:
     ) -> None:
         _runner(monkeypatch, [_answer("error"), _answer(files={"/workspace/Raumbuch.xlsx": b"PK"})])
 
-        await run.execute(RUNNER, WRITE_XLSX)
-        await run.execute(RUNNER, WRITE_XLSX)
+        await run_report(RUNNER, WRITE_XLSX)
+        await run_report(RUNNER, WRITE_XLSX)
 
         first, _, second, last = _runs(emitted)
         assert first.id != second.id
@@ -160,7 +173,7 @@ class TestTheStepTheChatShows:
         await backend.awrite_run_file(f"{DRAFT_ROOT}Raumbuch.xlsx", b"PK1")
         _runner(monkeypatch, [_answer(files={"/workspace/Raumbuch.xlsx": b"PK2"})])
 
-        await run.execute(RUNNER, WRITE_XLSX)
+        await run_report(RUNNER, WRITE_XLSX)
 
         started, finished = _runs(emitted)
         assert started.key == status_keys.KEY_ACTION_FILE_EDIT
@@ -171,7 +184,7 @@ class TestTheStepTheChatShows:
         code = 'await writeFile("/workspace/a.docx", x); await writeFile("/workspace/b.pdf", y)'
         _runner(monkeypatch, [_answer(files={"/workspace/a.docx": b"1", "/workspace/b.pdf": b"2"})])
 
-        await run.execute(RUNNER, code)
+        await run_report(RUNNER, code)
 
         started, finished = _runs(emitted)
         assert (started.key, started.values) == (status_keys.KEY_ACTION_FILES_MAKE, {"count": "2"})
@@ -184,7 +197,7 @@ class TestTheStepTheChatShows:
         monkeypatch.setattr(run, "_document_bytes", document)
         _runner(monkeypatch, [_answer(value=12)])
 
-        await run.execute(RUNNER, "export default () => 12", documents=["Raumliste.xlsx"])
+        await run_report(RUNNER, "export default () => 12", documents=["Raumliste.xlsx"])
 
         finished = _runs(emitted)[-1]
         assert (finished.detail["documents"], finished.detail["document_ids"]) == (["Raumliste.xlsx"], ["doc-7"])
@@ -199,7 +212,7 @@ class TestTheStepTellsTheTruth:
         await backend.awrite_run_file(f"{DRAFT_ROOT}raumbuch.xlsx", b"PK1")
         _runner(monkeypatch, [_answer(value=3)])
 
-        await run.execute(RUNNER, 'const src = "/workspace/raumbuch.xlsx"; return (await readFile(src)).length')
+        await run_report(RUNNER, 'const src = "/workspace/raumbuch.xlsx"; return (await readFile(src)).length')
 
         assert _runs(emitted)[-1].detail["failed"] == []
 
@@ -210,7 +223,7 @@ class TestTheStepTellsTheTruth:
         await backend.awrite_run_file(f"{DRAFT_ROOT}Raumbuch.xlsx", b"PK1")
         _runner(monkeypatch, [_answer()])
 
-        await run.execute(RUNNER, WRITE_XLSX)
+        await run_report(RUNNER, WRITE_XLSX)
 
         assert _runs(emitted)[-1].detail["failed"] == []
 
@@ -220,7 +233,7 @@ class TestTheStepTellsTheTruth:
         monkeypatch.setattr("agent.tools.documents.draft_store.MAX_RUN_FILE_BYTES", 1)
         _runner(monkeypatch, [_answer(files={"/workspace/Raumbuch.xlsx": b"PK-too-big"})])
 
-        await run.execute(RUNNER, WRITE_XLSX)
+        await run_report(RUNNER, WRITE_XLSX)
 
         finished = _runs(emitted)[-1]
         assert finished.detail["made"] == []
@@ -230,7 +243,7 @@ class TestTheStepTellsTheTruth:
     async def test_a_planned_file_the_run_never_wrote_is_a_failure(self, store, monkeypatch, registry, emitted) -> None:
         _runner(monkeypatch, [_answer()])
 
-        await run.execute(RUNNER, WRITE_XLSX)
+        await run_report(RUNNER, WRITE_XLSX)
 
         finished = _runs(emitted)[-1]
         assert finished.detail["status"] == "ok"
@@ -245,7 +258,7 @@ class TestTheStepTellsTheTruth:
         code = 'const name = "Raumbuch"; await writeFile(`/workspace/${name}.xlsx`, bytes)'
         _runner(monkeypatch, [_answer(files={"/workspace/Raumbuch.xlsx": b"PK"})])
 
-        await run.execute(RUNNER, code)
+        await run_report(RUNNER, code)
 
         started, finished = _runs(emitted)
         assert started.key == status_keys.KEY_ACTION_FILE_MAKE

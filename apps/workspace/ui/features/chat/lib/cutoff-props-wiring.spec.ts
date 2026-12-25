@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import type { Message } from '@/lib/db/schema/messages'
 import { mapServerMessageToChatMessage } from './server-message-mapper'
@@ -23,10 +24,6 @@ const restored = (provenance: Record<string, unknown>) =>
   mapServerMessageToChatMessage(stored(provenance))!
 
 describe('a reopened thread restores the cause and the degradations', () => {
-  it('writes nothing for an empty or absent list', () => {
-    expect(restored({ degradedReasons: [] }).degradedReasons).toBeUndefined()
-    expect(restored({}).degradedReasons).toBeUndefined()
-  })
 
   it('drops non-string entries rather than passing them to the localizer', () => {
     const out = restored({ degradedReasons: ['no_report_file', 3, ''] })

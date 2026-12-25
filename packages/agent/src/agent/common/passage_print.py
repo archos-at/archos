@@ -49,6 +49,9 @@ LAW_GOES_ON_NOTE = "(the passage goes on)"
 NO_TEXT_NOTE = "(no text)"
 PDF_PAGES_NOTE = "p. is the page of the PDF file, which passage-read takes; the page number printed on it may differ."
 REPEATED_STATUS_NOTE = "status as at [{at}]"
+PLACES_ONLY_NOTE = (
+    "Listed by place, without text. A place that fits the question can still answer it: read it before you answer."
+)
 
 AGENT_DOCUMENT_NOTE = "what the office decided, never a source for a normative value"
 
@@ -110,9 +113,8 @@ def printed_passages(hits: Sequence[GroundingHit]) -> Iterator[str]:
 
 
 def _with_lead(hits: Sequence[GroundingHit], with_text: int) -> int:
-    while 0 < with_text < len(hits) and _leads_into(hits[with_text - 1], hits[with_text]):
-        with_text += 1
-    return with_text
+    leads = 0 < with_text < len(hits) and _leads_into(hits[with_text - 1], hits[with_text])
+    return with_text + 1 if leads else with_text
 
 
 def _leads_into(lead: GroundingHit, hit: GroundingHit) -> bool:
@@ -163,7 +165,9 @@ def _head(hits: Sequence[GroundingHit], with_text: int) -> Iterator[str]:
         yield OTHER_EDITION_NOTE
     if not sites and no_edition_marked() and any(_states_binding(hit) for hit in hits):
         yield UNKNOWN_PLACE_NOTE
-    if with_text < len(hits):
+    if with_text == 0:
+        yield f"{PLACES_ONLY_NOTE} {QUOTE_NOTE}"
+    elif with_text < len(hits):
         yield f"Text for {with_text}, the rest by place (excerpts sets how many). {QUOTE_NOTE}"
     else:
         yield QUOTE_NOTE
@@ -206,6 +210,8 @@ def _read_call(document: str | None, page: int | None) -> str | None:
 def _goes_on(hit: GroundingHit) -> list[str]:
     if not hit.body_truncated:
         return []
+    if hit.read_on:
+        return [f"(the passage goes on: {hit.read_on})"]
     document = hit.document_id or (None if hit.shelf == Shelf.BASE else hit.file_name)
     if hit.content_type == "table" and hit.clause and document:
         return [

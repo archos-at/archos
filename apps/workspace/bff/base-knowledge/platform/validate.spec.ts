@@ -110,6 +110,19 @@ describe('validateProposal', () => {
       expect(check('im Sinne des § 3 des Landes-Immissionsschutzgesetzes')).toEqual(['/citations/1/quote'])
     })
 
+    it('finds a word the PDF broke at a line end, quoted as it reads on the page', () => {
+      const capture = new Map<string, KnownCapture>([
+        [CAPTURE, { text: 'MA 37 – Baupolizei. in höchs-\ntens 40 m Gehweglänge erreichbar', basis: 'fetched' }],
+      ])
+      const check = (quote: string) =>
+        validateProposal(parse([ma37({ citations: [...cited(), ...cited(quote)] })]), 'AT', KNOWN, capture)
+          .filter((problem) => problem.code === 'KC-6')
+          .map((problem) => problem.pointer)
+      expect(check('in höchstens 40 m Gehweglänge')).toEqual([])
+      expect(check('in höchs-\ntens 40 m Gehweglänge')).toEqual([])
+      expect(check('in mindestens 40 m Gehweglänge')).toEqual(['/citations/1/quote'])
+    })
+
     it('finds a quote across line breaks, typographic dashes and case, and nothing paraphrased', () => {
       expect(kc6(ma37({ citations: cited('ma 37 - baupolizei.') }))).toEqual([])
       expect(kc6(ma37({ citations: [...cited(), ...cited('Baubehörde erster\n  Instanz für Wien')] }))).toEqual([])

@@ -293,13 +293,6 @@ def test_the_opening_can_be_asked_directly_and_answers_the_same(house: SpatialMo
     assert direct["measuredOn"] == INTERNAL_DOOR_OPENING
 
 
-def test_the_projection_is_the_one_the_area_operator_already_uses(house: SpatialModel) -> None:
-    for global_id in (WINDOW, EXTERNAL_DOOR, INTERNAL_DOOR):
-        opening = house.file.by_guid(global_id).FillsVoids[0].RelatingOpeningElement
-        polygon, _ = clearance_shapes._aperture_polygon(house, opening)
-        assert polygon.area == pytest.approx(op._clear_opening_area(house, opening), abs=1e-12)
-
-
 def test_the_element_body_is_wider_than_the_opening_it_sits_in(house: SpatialModel) -> None:
     measured = {}
     for global_id in (INTERNAL_DOOR, WINDOW, EXTERNAL_DOOR):

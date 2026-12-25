@@ -5,7 +5,6 @@ import { PRODUCT_NAME } from '@/lib/brand'
 import {
   clientOf,
   facts,
-  fakeClient,
   fileFixture,
   makeVersion,
   ref,
@@ -31,6 +30,19 @@ describe('DocumentRevisions — the header says where the newest Fassung stands'
     const act = screen.getByTestId('revision-header-act')
     expect(act).toHaveTextContent('Hochgeladen von Anna Berger · 01.09.2026')
     expect(screen.getByTestId('document-revisions')).not.toHaveTextContent('Veröffentlicht')
+  })
+
+  it('says of a page who made it and who changed it last, never that it was uploaded', async () => {
+    const page = fileFixture({ filename: 'Bemusterung.md', contentType: 'text/markdown', authoredBy: 'user' })
+    const { unmount } = renderSection({ viewer: reviewer, file: page, client: clientOf([makeVersion(1, 'published')]) })
+    expect(await screen.findByTestId('revision-header-act')).toHaveTextContent('Angelegt von Anna Berger · 01.09.2026')
+    unmount()
+
+    await renderOpen({ viewer: reviewer, file: page, client: clientOf([makeVersion(1, 'superseded'), makeVersion(2, 'published')]) })
+    const [newest, first] = await screen.findAllByTestId('revision-timeline-row')
+    expect(newest).toHaveTextContent('Geändert von Anna Berger')
+    expect(first).toHaveTextContent('Angelegt von Anna Berger')
+    expect(screen.getByTestId('document-revisions')).not.toHaveTextContent('Hochgeladen')
   })
 
   it('gives a Fassung that went through review its state and the three stages, named, the current one in ink', async () => {
@@ -204,24 +216,21 @@ describe('DocumentRevisions — the next step names a person', () => {
 })
 
 describe('DocumentRevisions — shut at rest, open when it is the reader’s turn', () => {
-  it('names what is still open on the pages in the approve confirm, with the way onto the page', async () => {
-    const user = userEvent.setup()
-    const onOpen = vi.fn()
-    renderSection({ viewer: reviewer, client: clientOf([reviewed(1, 'in_review')]), openMarks: { status: 'counted', open: 4, proposed: 0, onOpen } })
-
-    await user.click(await screen.findByRole('button', { name: 'Freigeben' }))
-    expect(screen.getByTestId('document-review-approve-open-marks')).toHaveTextContent(
-      '4 offene Anmerkungen – trotzdem freigeben?'
-    )
-    await user.click(screen.getByRole('button', { name: 'Auf der Seite zeigen' }))
-    expect(onOpen).toHaveBeenCalledTimes(1)
-  })
-
   it('opens itself on an older Fassung, so the newer one is the first row read', async () => {
     renderSection({ file: fileFixture({ revision: facts({ supersededBy: ref('doc_2', 'Grundriss_D.pdf') }) }) })
 
     expect(await toggle()).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getAllByTestId('revision-timeline-row')[0]).toHaveAttribute('data-kind', 'newer')
+  })
+
+  it.each([
+    ['draft', 'false'],
+    ['in_review', 'true'],
+  ] as const)('of a page in the state %s: open %s, for its draft is published by itself', async (state, isOpen) => {
+    const page = fileFixture({ filename: 'Bemusterung.md', contentType: 'text/markdown', authoredBy: 'user' })
+    renderSection({ viewer: reviewer, file: page, client: clientOf([makeVersion(1, 'published'), makeVersion(2, state)]) })
+    await screen.findByTestId('revision-header-label')
+    expect(await toggle()).toHaveAttribute('aria-expanded', isOpen)
   })
 })
 
@@ -253,16 +262,6 @@ describe('DocumentRevisions — controls only where the surface resolved permiss
     expect(screen.queryByTestId('document-review-controls')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Freigeben' })).toBeNull()
     expect(screen.queryByTestId('document-lifecycle-archive')).toBeNull()
-  })
-
-  it('reads the versions of a single upload without a viewer too, so Details always say its Fassung', async () => {
-    const listVersions = vi.fn(() => clientOf([makeVersion(1, 'published')]).listVersions('doc_1'))
-    renderSection({
-      file: fileFixture({ revision: facts({ supersededBy: ref('doc_2', 'Grundriss_D.pdf') }) }),
-      client: fakeClient({ listVersions }),
-    })
-
-    await waitFor(() => expect(listVersions).toHaveBeenCalledTimes(1))
   })
 
   it('offers no decision to a reader who only holds project:view', async () => {

@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 /**
  * @vitest-environment node
  */
@@ -50,13 +51,12 @@ describe('buildGraph — the files and calculations the turn made are a step on 
       toolHit('plan', 'b', 1),
     ]
     const g = buildGraph(
-      { ...base, steps, answerConfidence: 'high', works: [madeFile] },
+      { ...base, steps, works: [madeFile] },
       t,
       planFan(DESKTOP_W, 2),
       [card('a'), card('b')]
     )
     expect(spine(g)).toEqual([
-      ['framing', 'round-0'],
       ['round-0', 'round-1'],
       ['round-1', 'files'],
       ['files', 'findings'],
@@ -73,13 +73,26 @@ describe('buildGraph — the files and calculations the turn made are a step on 
   })
 })
 
+describe('buildGraph — the question the reader just asked is not the first step', () => {
+  test('it stands alone while there is nothing else, and an escalation keeps its reason without it', () => {
+    const alone = buildGraph(base, t, planFan(DESKTOP_W, 0), [])
+    expect(alone.rows).toEqual([['framing']])
+    expect(alone.nodes[0]!.data.question).toBeTruthy()
+
+    const escalated = buildGraph({ ...base, escalationReason: 'Zu breit' }, t, planFan(DESKTOP_W, 1), [card('a')])
+    expect(escalated.rows[0]).toEqual(['framing'])
+    expect(escalated.nodes[0]!.data).toMatchObject({ escalation: expect.any(String) })
+    expect(escalated.nodes[0]!.data.question).toBeUndefined()
+  })
+})
+
 describe('buildGraph — parallel wiring (P1-4)', () => {
-  test('the spine runs from the question to the Basis; the documents stand beside it, side by side', () => {
+  test('the documents stand above the Basis, side by side, and the question is not repeated', () => {
     const cards = [card('a'), card('b'), card('c')]
-    const g = buildGraph({ ...base, answerConfidence: 'high' }, t, planFan(DESKTOP_W, 3), cards)
+    const g = buildGraph({ ...base }, t, planFan(DESKTOP_W, 3), cards)
 
     expect(columnCards(g)).toEqual([['a'], ['b'], ['c']])
-    expect(spine(g)).toEqual([['framing', 'findings']])
+    expect(spine(g)).toEqual([])
     expect(columnEdges(g)).toHaveLength(0)
   })
 
@@ -91,14 +104,13 @@ describe('buildGraph — parallel wiring (P1-4)', () => {
       toolHit('plan', 'b', 1),
     ]
     const g = buildGraph(
-      { ...base, steps, answerConfidence: 'high' },
+      { ...base, steps },
       t,
       planFan(DESKTOP_W, 2),
       [card('a'), card('b')]
     )
     expect(columnCards(g)).toEqual([['a'], ['b']])
     expect(g.nodes.map((n) => n.id)).toEqual([
-      'framing',
       'round-0',
       'r0-col-0',
       'round-1',
@@ -106,7 +118,6 @@ describe('buildGraph — parallel wiring (P1-4)', () => {
       'findings',
     ])
     expect(spine(g)).toEqual([
-      ['framing', 'round-0'],
       ['round-0', 'round-1'],
       ['round-1', 'findings'],
     ])
@@ -115,7 +126,6 @@ describe('buildGraph — parallel wiring (P1-4)', () => {
     expect(round0.actions).toEqual(['thinking.stepName.corpus'])
     expect(round1.text).toContain('der Plan fehlt')
     expect(g.rows).toEqual([
-      ['framing'],
       ['round-0'],
       ['r0-col-0'],
       ['round-1'],
@@ -138,7 +148,6 @@ describe('buildGraph — parallel wiring (P1-4)', () => {
       {
         ...base,
         steps: [retrievalStep(0, 'OIB 2'), retrievalStep(1, 'Grundriss'), merged],
-        answerConfidence: 'high',
       },
       t,
       planFan(DESKTOP_W, 2),
@@ -157,7 +166,7 @@ describe('buildGraph — parallel wiring (P1-4)', () => {
       ),
     ]
     const g = buildGraph(
-      { ...base, steps, answerConfidence: 'high' },
+      { ...base, steps },
       t,
       planFan(DESKTOP_W, 2),
       [card('a'), card('b')]
@@ -192,7 +201,7 @@ describe('buildGraph — parallel wiring (P1-4)', () => {
       toolHit('b', 'b', 1),
     ]
     const g = buildGraph(
-      { ...base, steps, answerConfidence: 'high' },
+      { ...base, steps },
       t,
       planFan(DESKTOP_W, 2),
       [card('a'), card('b')]
@@ -212,7 +221,7 @@ describe('buildGraph — parallel wiring (P1-4)', () => {
       retrievalStep(1, 'q1'),
     ]
     const g = buildGraph(
-      { ...base, steps, answerConfidence: 'high' },
+      { ...base, steps },
       translator,
       planFan(DESKTOP_W, 1),
       [card('a')]
@@ -232,7 +241,7 @@ describe('buildGraph — parallel wiring (P1-4)', () => {
   test('stacked columns take no edge — nothing pierces a card', () => {
     const cards = Array.from({ length: 8 }, (_, i) => card(`s${i}`))
     const fan = planFan(DESKTOP_W, 8)
-    const g = buildGraph({ ...base, answerConfidence: 'high' }, t, fan, cards)
+    const g = buildGraph({ ...base }, t, fan, cards)
 
     const columnIds = g.nodes.filter((n) => n.type === 'sourceColumn').map((n) => n.id)
     expect(columnIds.length).toBe(fan.columns.length)
@@ -241,12 +250,11 @@ describe('buildGraph — parallel wiring (P1-4)', () => {
   })
 
   test('phone: the single grouped column stands beside the spine', () => {
-    const g = buildGraph({ ...base, answerConfidence: 'high' }, t, planFan(PHONE_W, 2), [card('a'), card('b')])
+    const g = buildGraph({ ...base }, t, planFan(PHONE_W, 2), [card('a'), card('b')])
 
-    expect(g.nodes.map((n) => n.id)).toEqual(['framing', 'col-0', 'findings'])
-    expect((g.nodes.find((n) => n.id === 'col-0')!.data as unknown as { grouped: boolean }).grouped).toBe(true)
-    expect(spine(g)).toEqual([['framing', 'findings']])
-    expect(g.rows).toEqual([['framing'], ['col-0'], ['findings']])
+    expect(g.nodes.map((n) => n.id)).toEqual(['col-0', 'findings'])
+    expect(spine(g)).toEqual([])
+    expect(g.rows).toEqual([['col-0'], ['findings']])
   })
 })
 
@@ -275,7 +283,7 @@ describe('the live frontier: only the spine into the newest row marches', () => 
 
   test('a settled graph has no animated edge', () => {
     const cards = [card('a'), card('b')]
-    const g = buildGraph({ ...liveSpine(), live: false, answerConfidence: 'high' }, t, planFan(DESKTOP_W, 2), cards)
+    const g = buildGraph({ ...liveSpine(), live: false }, t, planFan(DESKTOP_W, 2), cards)
     expect(g.edges.length).toBeGreaterThan(0)
     expect(animateFrontier(g.edges, []).some((e) => e.animated)).toBe(false)
     expect(g.edges.some((e) => e.animated)).toBe(false)
@@ -334,7 +342,7 @@ describe('a ledger round draws its own fan', () => {
 
   const build = (retrievalLedger?: RetrievalLedger) =>
     buildGraph(
-      { ...base, steps, answerConfidence: 'high', ...(retrievalLedger ? { retrievalLedger } : {}) },
+      { ...base, steps, ...(retrievalLedger ? { retrievalLedger } : {}) },
       t,
       planFan(DESKTOP_W, 2),
       [card('a'), card('b')]
@@ -404,7 +412,6 @@ describe('a ledger round draws its own fan', () => {
       {
         ...base,
         steps: [retrievalStep(0, 'Fluchtweg', 'Die Regel steht nicht im Bestand.'), ...steps.slice(1)],
-        answerConfidence: 'high',
         retrievalLedger: concluded,
       },
       t,
@@ -428,7 +435,6 @@ describe('a ledger round draws its own fan', () => {
         {
           ...base,
           steps,
-          answerConfidence: 'high',
           retrievalLedger: [
             entry(0, [{ name: titled, title: 'OIB-Richtlinie 2' }, { name: untitled }], [titled, untitled], [
               'knowledge_search',
@@ -462,7 +468,6 @@ describe('a ledger round draws its own fan', () => {
       {
         ...base,
         steps,
-        answerConfidence: 'high',
         retrievalLedger: [
           ledger[0]!,
           entry(1, [{ name: 'a.pdf', detail: 'S. 12' }], [], ['read_passage']),

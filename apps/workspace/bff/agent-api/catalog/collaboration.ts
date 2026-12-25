@@ -5,36 +5,26 @@ import {
   assignmentDeleteQuerySchema,
 } from '@/lib/assignments/assignment-wire'
 import {
-  archiveAllSchema,
-  inboxListQuerySchema,
-  markReadSchema,
-  markUnreadSchema,
-  unarchiveAllSchema,
-  unreadAnchorsQuerySchema,
-} from '@/lib/inbox/inbox-wire'
-import { pushPreferencesPatchSchema } from '@/lib/inbox/push-categories'
-import {
   forgetPersonalMemorySchema,
   deletePersonalMemoryTopicSchema,
   listPersonalMemoryQuerySchema,
   patchPersonalMemorySchema,
   renamePersonalMemoryTopicSchema,
 } from '@/lib/personal-memory/wire'
-import { agentMemoryNoteBodySchema, memoryNoteBodySchema } from '@/lib/memory-notes/wire'
+import { agentMemoryNoteBodySchema } from '@/lib/memory-notes/wire'
 import { grantPostSchema, roleChangeSchema, visibilitySchema } from '@/lib/sharing/sharing-wire'
 import { SHAREABLE_RESOURCE_TYPES } from '@/lib/sharing/sharing-vocabulary'
 import { applyProposalRequestSchema, createProposalRequestSchema, proposalListQueryShape } from '@/lib/proposals/types'
 import { listSessionDocumentsQuerySchema } from '@/lib/session-documents/session-documents-wire'
 import { updatePreferencesSchema } from '@/lib/user-preferences/preferences-wire'
 import type { AgentOperation } from '../operation'
+import { inboxOperations } from './inbox'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const resourceParams = z.object({
   resourceType: z.enum(SHAREABLE_RESOURCE_TYPES).describe('The kind of shareable resource.'),
   resourceId: z.string().describe('The id of that resource, from its list operation.'),
 })
-
-const inboxItemParams = z.object({ id: z.string().describe('The inbox item id (a UUID), from inbox-get `view: list`.') })
 
 const personalMemoryParams = z.object({
   itemId: z.string().describe('The personal memory note id (a UUID), from memory-get `scope: personal`.'),
@@ -49,160 +39,7 @@ const proposalParams = z.object({
 })
 
 export const collaborationOperations = [
-  {
-    name: 'inbox-list',
-    domain: 'collaboration',
-    summary: 'List the person’s inbox',
-    description:
-      'The person’s own inbox, newest first. `filter`: `requests` (waits on them), `unread`, `pending` (unread OR open request), ' +
-      '`archived`, `all` (default); `type` and `projectId` narrow it. Page with `nextCursor`. An `upload.completed` ' +
-      'item of a project upload carries `uploadReport`: documents read by document type, new findings (read them ' +
-      'with project-get `view: findings`), references the project cannot resolve and pages not read in full.',
-    method: 'GET',
-    path: '/api/inbox',
-    query: inboxListQuerySchema,
-    spansProjects: 'always',
-    load: () => import('@/app/api/inbox/route'),
-  },
-  {
-    name: 'inbox-summary-get',
-    domain: 'collaboration',
-    summary: 'Read the inbox badge count',
-    description: 'Only the number of items waiting on the person, as the inbox badge shows it. Cheaper than `view: list`.',
-    method: 'GET',
-    path: '/api/inbox/summary',
-    load: () => import('@/app/api/inbox/summary/route'),
-  },
-  {
-    name: 'inbox-unread-anchor-list',
-    domain: 'collaboration',
-    summary: 'List unread annotations inside a document',
-    description:
-      'The ids of the annotations (anchors) in one document whose news the person has not read, as `{ anchorIds }`. ' +
-      'resourceId is a document id from document-list. Opening an annotation’s thread clears it.',
-    method: 'GET',
-    path: '/api/inbox/unread-anchors',
-    query: unreadAnchorsQuerySchema,
-    load: () => import('@/app/api/inbox/unread-anchors/route'),
-  },
-  {
-    name: 'inbox-item-mark-read',
-    domain: 'collaboration',
-    summary: 'Mark inbox items read',
-    description:
-      'Marks read by `itemIds` (from inbox-get `view: list`), or everything with `{ all: true }`, or the news on one document ' +
-      'annotation (`resourceType`, `resourceId`, `anchorId`), or the “new annotations” rows of a document (`marksSet: true`), ' +
-      'or its rows telling of a new revision, as opening that revision does (`revisionOpened: true`). ' +
-      'Returns the recomputed badge count.',
-    method: 'POST',
-    path: '/api/inbox/read',
-    body: markReadSchema,
-    idempotent: true,
-    load: () => import('@/app/api/inbox/read/route'),
-  },
-  {
-    name: 'inbox-item-mark-unread',
-    domain: 'collaboration',
-    summary: 'Mark inbox items unread again',
-    description: 'The inverse of `act: mark-read` for `itemIds` from inbox-get `view: list`. Returns the recomputed badge count.',
-    method: 'POST',
-    path: '/api/inbox/unread',
-    body: markUnreadSchema,
-    idempotent: true,
-    load: () => import('@/app/api/inbox/unread/route'),
-  },
-  {
-    name: 'inbox-item-archive',
-    domain: 'collaboration',
-    summary: 'Archive an inbox item',
-    description:
-      'Puts one inbox item (id from inbox-get `view: list`) away. The row survives and can be brought back with ' +
-      '`act: restore`.',
-    method: 'POST',
-    path: '/api/inbox/[id]/archive',
-    params: inboxItemParams,
-    idempotent: true,
-    load: () => import('@/app/api/inbox/[id]/archive/route'),
-  },
-  {
-    name: 'inbox-item-restore',
-    domain: 'collaboration',
-    summary: 'Take an inbox item out of the archive',
-    description: 'Brings an archived inbox item (id from inbox-get `view: list` with filter `archived`) back into the inbox.',
-    method: 'DELETE',
-    path: '/api/inbox/[id]/archive',
-    params: inboxItemParams,
-    destructive: false,
-    load: () => import('@/app/api/inbox/[id]/archive/route'),
-  },
-  {
-    name: 'inbox-archive-all',
-    domain: 'collaboration',
-    summary: 'Empty the inbox',
-    description:
-      'Marks every inbox item read and archives it, open requests included; the annotations, reviews and threads ' +
-      'they point to stay as they are, and new activity on one brings its item back. Send `{ all: true }`. ' +
-      'Returns the badge count and `archivedAt`, which `act: restore-all` takes to undo exactly this.',
-    method: 'POST',
-    path: '/api/inbox/archive',
-    body: archiveAllSchema,
-    idempotent: true,
-    load: () => import('@/app/api/inbox/archive/route'),
-  },
-  {
-    name: 'inbox-restore-all',
-    domain: 'collaboration',
-    summary: 'Undo emptying the inbox',
-    description: 'Brings back every item that the `act: archive-all` answering this `archivedAt` put away.',
-    method: 'DELETE',
-    path: '/api/inbox/archive',
-    body: unarchiveAllSchema,
-    destructive: false,
-    load: () => import('@/app/api/inbox/archive/route'),
-  },
-
-  {
-    name: 'push-device-list',
-    domain: 'collaboration',
-    summary: 'List the devices that receive push notifications',
-    description: 'The person’s own registered browsers and devices. Ids feed preference-change `act: push-device-remove`.',
-    method: 'GET',
-    path: '/api/notifications/push/devices',
-    load: () => import('@/app/api/notifications/push/devices/route'),
-  },
-  {
-    name: 'push-device-remove',
-    domain: 'collaboration',
-    summary: 'Stop push notifications to one device',
-    description: 'Removes one of the person’s own devices (id from preference-get `view: push-devices`). It receives no more pushes.',
-    method: 'DELETE',
-    path: '/api/notifications/push/devices/[id]',
-    params: z.object({ id: z.string().describe('The device id (a UUID), from preference-get `view: push-devices`.') }),
-    load: () => import('@/app/api/notifications/push/devices/[id]/route'),
-  },
-  {
-    name: 'push-preference-get',
-    domain: 'collaboration',
-    summary: 'Read the push notification preferences',
-    description:
-      'What the person wants pushed (categories requests, results, access, activity, office) and whether the lock screen shows content.',
-    method: 'GET',
-    path: '/api/notifications/push/preferences',
-    load: () => import('@/app/api/notifications/push/preferences/route'),
-  },
-  {
-    name: 'push-preference-update',
-    domain: 'collaboration',
-    summary: 'Change the push notification preferences',
-    description:
-      'Sets `showContent` and/or any of the `categories` booleans; fields left out stay as they are. Returns the ' +
-      'resolved preferences.',
-    method: 'PUT',
-    path: '/api/notifications/push/preferences',
-    body: pushPreferencesPatchSchema,
-    load: () => import('@/app/api/notifications/push/preferences/route'),
-  },
-
+  ...inboxOperations,
   {
     name: 'sharing-get',
     domain: 'collaboration',
@@ -379,10 +216,10 @@ export const collaborationOperations = [
   {
     name: 'proposal-list',
     domain: 'collaboration',
-    summary: 'List open proposed changes on a shelf',
+    summary: 'List the open proposed changes, everywhere or of one project or shelf',
     description:
-      PRODUCT_NAME + '’s open proposals (file operations, notes, profile changes) with the documents they name, newest first. Give ' +
-      '`projectId` (from project-list) or `shelf`, and optionally `kind`. Page with `nextCursor`. Ids feed proposal-get; the person decides each.',
+      PRODUCT_NAME + '’s open proposals (file operations, notes, profile changes) with the documents they name, newest first: everywhere the ' +
+      'person can open, or of one `projectId` (from project-list) or `shelf`, optionally of one `kind`. Page with `nextCursor`. Ids feed proposal-get; the person decides each.',
     method: 'GET',
     path: '/api/proposals',
     query: proposalListQueryShape,
@@ -496,8 +333,7 @@ export const collaborationOperations = [
       'already says returns that one (200, created false). 400 when the content holds a secret.',
     method: 'POST',
     path: '/api/memory/notes',
-    body: memoryNoteBodySchema,
-    agentBody: agentMemoryNoteBodySchema,
+    body: agentMemoryNoteBodySchema,
     unshownFields: ['provenanceType', 'salience', 'restrictedCollections', 'restrictionJudge'],
     load: () => import('@/app/api/memory/notes/route'),
   },

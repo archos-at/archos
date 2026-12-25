@@ -11,6 +11,8 @@ from ifc_spatial import accessibility as ac
 from ifc_spatial import clearance as cl
 from ifc_spatial import operators as op
 from ifc_spatial.envelope import Answer
+from ifc_spatial.geometry import larger_plan_face
+from ifc_spatial.geometry import plan_silhouette
 from ifc_spatial.model import SpatialModel
 from ifc_spatial.model import UnknownElementError
 from ifc_spatial.model import WrongKindError
@@ -37,9 +39,13 @@ SYNTH_DOOR = "0aaaaaaaaaaaaaaaaaTuer"
 SYNTH_WINDOW = "0aaaaaaaaaaaaaaaaFenst"
 COLUMN = "0aaaaaaaaaaaaaaaaaSt01"
 RAILING = "0aaaaaaaaaaaaaaaaaGel1"
+RAILINGS_OF_OTHER_STOREYS = ("0aaaaaaaaaaaaaaaaaGel2", "0aaaaaaaaaaaaaaaaaGel3")
+COVERINGS = {"Flur": "0aaaaaaaaaaaaaaaaaBel1", "Zimmer": "0aaaaaaaaaaaaaaaaaBel2", "Bad": "0aaaaaaaaaaaaaaaaaBel3"}
 
 
-def _write_synthetic(path: Path, *, railing: bool) -> None:
+def _write_synthetic(
+    path: Path, *, railing: bool = False, other_storeys: bool = False, floorings: tuple[str, ...] = ()
+) -> None:
     f = ifcopenshell.file(schema="IFC4")
     org = f.create_entity("IfcOrganization", Name="Testwerk")
     person = f.create_entity("IfcPerson", FamilyName="Test")
@@ -151,7 +157,7 @@ def _write_synthetic(path: Path, *, railing: bool) -> None:
             -0.2,
             1.30,
             4.2,
-            0.0,
+            0.0 - (0.02 if "Flur" in floorings else 0.0),
             PredefinedType="FLOOR",
         ),
         box(
@@ -163,7 +169,7 @@ def _write_synthetic(path: Path, *, railing: bool) -> None:
             -0.2,
             5.50,
             4.2,
-            0.045,
+            0.045 - (0.02 if "Zimmer" in floorings else 0.0),
             PredefinedType="FLOOR",
         ),
         box(
@@ -204,6 +210,30 @@ def _write_synthetic(path: Path, *, railing: bool) -> None:
     if railing:
         elements.append(
             box("IfcRailing", RAILING, "Gelaender", 5.50, 1.0, 0.045, 5.60, 2.80, 0.945, PredefinedType="BALUSTRADE")
+        )
+    if other_storeys:
+        for gid, foot in zip(RAILINGS_OF_OTHER_STOREYS, (3.045, -2.555), strict=True):
+            elements.append(
+                box(
+                    "IfcRailing", gid, "Gelaender", 5.50, 1.0, foot, 5.60, 2.80, foot + 0.9, PredefinedType="BALUSTRADE"
+                )
+            )
+    covered = {"Flur": (0.0, 1.10, 0.0), "Zimmer": (1.30, 5.30, 0.045), "Bad": (20.0, 22.0, 3.0)}
+    for room in floorings:
+        x0, x1, top = covered[room]
+        elements.append(
+            box(
+                "IfcCovering",
+                COVERINGS[room],
+                f"Belag {room}",
+                x0,
+                0.0,
+                top - 0.02,
+                x1,
+                4.0,
+                top,
+                PredefinedType="FLOORING",
+            )
         )
 
     def rel(cls: str, gid: str, **kw: Any) -> Any:
@@ -249,7 +279,7 @@ def house() -> SpatialModel:
 @pytest.fixture(scope="module")
 def stepped(tmp_path_factory: pytest.TempPathFactory) -> SpatialModel:
     path = tmp_path_factory.mktemp("accessibility") / "stufe.ifc"
-    _write_synthetic(path, railing=False)
+    _write_synthetic(path)
     return SpatialModel(str(path))
 
 
@@ -288,7 +318,7 @@ def test_the_inscribed_circle_agrees_with_geos_own_maximum_inscribed_circle(hous
 def test_the_footprint_polygon_is_the_area_floor_area_reports(house: SpatialModel) -> None:
     for space in (BEDROOM, LIVING_ROOM, ENTRANCE_HALL):
         triangles = house.geometry(space).triangles
-        assert ac._plan_footprint(triangles).area == pytest.approx(op._footprint_area(triangles), abs=1e-9)
+        assert larger_plan_face(triangles).area == pytest.approx(op._footprint_area(triangles), abs=1e-9)
 
 
 def test_the_ceiling_and_the_roof_are_not_obstacles_on_the_floor(house: SpatialModel) -> None:
@@ -319,14 +349,14 @@ def test_the_reported_centre_really_is_a_centre_the_circle_fits_at(house: Spatia
     centre_x, centre_y, centre_z = answer.value["centre"]
     circle = shapely.Point(centre_x, centre_y).buffer(answer.value["radius"] - 0.001, quad_segs=32)
 
-    footprint = ac._plan_footprint(house.geometry(LIVING_ROOM).triangles)
+    footprint = larger_plan_face(house.geometry(LIVING_ROOM).triangles)
     assert circle.within(footprint.buffer(1e-9))
     assert centre_z == pytest.approx(float(house.geometry(LIVING_ROOM).box[0][2]), abs=1e-6)
 
     for obstacle in answer.value["obstacles"]:
         if obstacle["counts"] != "fixed":
             continue
-        shadow = ac._plan_silhouette(house.geometry(obstacle["globalId"]).triangles)
+        shadow = plan_silhouette(house.geometry(obstacle["globalId"]).triangles)
         assert circle.intersection(shadow).area <= ac.MIN_OBSTACLE_AREA
 
 
@@ -401,6 +431,26 @@ def test_a_flush_door_says_the_zero_is_about_the_rohbau(house: SpatialModel) -> 
     assert "ROHBAU" in answer.caveat
 
 
+@pytest.mark.parametrize(
+    ("floorings", "basis", "listed"),
+    [
+        (("Bad",), "Rohbau", []),
+        (("Flur",), "auf einer Seite", ["Flur"]),
+        (("Flur", "Zimmer", "Bad"), "Fertigfußboden", ["Flur", "Zimmer"]),
+    ],
+)
+def test_the_basis_names_the_finished_floor_only_where_a_covering_carries_the_level(
+    tmp_path: Path, floorings: tuple[str, ...], basis: str, listed: list[str]
+) -> None:
+    path = tmp_path / "belag.ifc"
+    _write_synthetic(path, floorings=floorings)
+    answer = ac.threshold_height(SpatialModel(str(path)), SYNTH_DOOR)
+    assert answer.value["threshold"] == pytest.approx(0.045, abs=0.001)
+    assert answer.value["basis"].startswith(basis)
+    assert sorted(entry["globalId"] for entry in answer.value["floorFinishes"]) == [COVERINGS[room] for room in listed]
+    assert ("Rohbau" in answer.value["basis"]) is (len(listed) < 2)
+
+
 def test_the_tolerance_is_as_coarse_as_the_step_it_is_measuring(house: SpatialModel) -> None:
     answer = ac.threshold_height(house, INTERNAL_DOOR)
     assert answer.tolerance == pytest.approx(op.DIMENSION_TOLERANCE)
@@ -453,6 +503,14 @@ def test_a_railing_at_that_edge_is_reported_with_its_height_over_the_floor(
     assert railings[0]["height"] == pytest.approx(0.900, abs=0.002)
     assert railings[0]["top"] == pytest.approx(0.945, abs=0.002)
     assert answer.value["railingsInModel"] == 1
+
+
+@pytest.mark.parametrize("railing", [True, False])
+def test_the_railings_of_the_storeys_above_and_below_do_not_stand_at_this_edge(tmp_path: Path, railing: bool) -> None:
+    path = tmp_path / "gestapelt.ifc"
+    _write_synthetic(path, railing=railing, other_storeys=True)
+    answer = ac.balustrade_check(SpatialModel(str(path)), ZIMMER, 1.0)
+    assert [r["globalId"] for r in answer.value["edges"][0]["railings"]] == ([RAILING] if railing else [])
 
 
 def test_a_file_with_no_railings_is_undecidable_and_keeps_the_numbers(stepped: SpatialModel) -> None:

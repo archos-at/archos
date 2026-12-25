@@ -12,7 +12,14 @@ export function navigation(locale: Locale) {
   const ui = t(locale);
   const link = (route: RouteKey, label: string): NavLink => ({ label, href: localePath(route, locale), key: route });
   return {
-    mainNav: [link('home', ui.navPlatform), link('security', ui.navSecurity), link('blog', ui.navBlog)],
+    mainNav: [
+      link('home', ui.navPlatform),
+      link('firms', ui.navFirms),
+      link('assistants', ui.navAssistants),
+      link('buildingModel', ui.navBuildingModel),
+      link('security', ui.navSecurity),
+      link('blog', ui.navBlog),
+    ],
     login: { label: ui.login, href: '/sign-in', key: 'login' },
     demo: link('demo', ui.demo),
     footerColumns: [
@@ -20,6 +27,11 @@ export function navigation(locale: Locale) {
         title: ui.footerProduct,
         links: [
           link('home', ui.navPlatform),
+          link('firms', ui.navFirms),
+          link('assistants', ui.navAssistants),
+          link('buildingModel', ui.navBuildingModel),
+          link('revisions', ui.navRevisions),
+          link('buildingLaw', ui.navBuildingLaw),
           link('security', ui.navSecurity),
           link('changelog', ui.changelog),
         ],

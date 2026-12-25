@@ -6,7 +6,6 @@ from agent.common.knowledge_context import KnowledgeContext
 from agent.common.knowledge_context import set_turn_knowledge_context
 from agent.knowledge.law_lookup.address import AddressRefusal
 from agent.knowledge.law_lookup.address import parse_address
-from agent.knowledge.law_lookup.address import resolve_territory
 from agent.knowledge.law_lookup.source import law_source
 
 _LAW = law_source("at-ris")
@@ -43,6 +42,21 @@ def test_a_url_and_a_document_number_are_addresses_without_a_law_name():
     assert (_address(url).url, _address(url).law) == (url, "")
     assert _address("NOR40217157").document_number == "NOR40217157"
     assert _address("JWT_2020130074_20210415J00").document_number == "JWT_2020130074_20210415J00"
+
+
+def test_the_document_number_of_every_catalogued_law_opens_its_document():
+    from agent.common.norm_registry import load_registry
+
+    numbers = [entry.document_number for entry in load_registry().entries if entry.is_ris]
+
+    assert len(numbers) > 10
+    assert [number for number in numbers if not _LAW.document_url(number)] == []
+
+
+def test_a_code_the_source_cannot_place_is_the_name_of_a_law():
+    address = _address("BTV2023", ["§ 1"])
+
+    assert (address.document_number, address.law) == ("", "BTV2023")
 
 
 def test_a_foreign_url_is_not_an_address():
@@ -113,8 +127,3 @@ def test_the_office_default_is_labelled_as_such():
         set_turn_knowledge_context(None)
 
     assert (address.territory, address.territory_source) == ("Wien", "the office's default place")
-
-
-def test_without_an_argument_or_site_no_jurisdiction_is_assumed():
-    set_turn_knowledge_context(None)
-    assert resolve_territory("", _LAW) == ("", "")

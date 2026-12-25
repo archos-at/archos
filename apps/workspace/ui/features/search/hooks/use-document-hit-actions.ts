@@ -9,6 +9,7 @@ import { askAboutFile } from '@/features/documents/lib/ask-about-file'
 import { fileItemFromStatus, type DocumentShelfPlace } from '@/features/documents/lib/document-question'
 import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
+import { pageForReader } from '@/lib/documents/text-file-name'
 import type { DocumentHit } from '@/lib/search/search-wire'
 import { documentHitActionEntries } from '../lib/hit-actions'
 import { documentFolderHref, documentHitHref, documentLinkHref, documentReviewHitHref } from '../lib/search-hrefs'
@@ -18,8 +19,10 @@ export async function currentRevisionId(documentId: string, fetcher: typeof fetc
   try {
     const response = await fetcher(`/api/documents/${encodeURIComponent(documentId)}/status`)
     if (!response.ok) return null
-    const body = (await response.json()) as { revision?: { supersededBy?: { id?: unknown } | null } | null }
-    const id = body.revision?.supersededBy?.id
+    const body = (await response.json()) as {
+      revision?: { newest?: { id?: unknown } | null; supersededBy?: { id?: unknown } | null } | null
+    }
+    const id = body.revision?.newest?.id ?? body.revision?.supersededBy?.id
     return typeof id === 'string' && id ? id : null
   } catch {
     return null
@@ -63,7 +66,7 @@ export function useDocumentHitActions(hit: DocumentHit): ActionMenuEntry[] {
         onAsk: () => {
           const place = documentShelfPlaceOf(hit)
           if (!place) return
-          const page = hit.passage?.page ?? null
+          const page = pageForReader(hit.filename, hit.passage?.page) ?? null
           askAboutFile({
             ...place,
             file: fileItemFromStatus({

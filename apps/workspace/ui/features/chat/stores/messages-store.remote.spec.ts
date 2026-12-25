@@ -21,7 +21,6 @@ const mockConversationsClient = vi.hoisted(() => ({
   delete: vi.fn().mockResolvedValue(undefined),
   listMessages: vi.fn().mockResolvedValue([]),
   createMessage: vi.fn().mockResolvedValue(undefined),
-  createMessages: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({
   conversationsClient: mockConversationsClient,
@@ -83,15 +82,6 @@ describe('insertRemoteMessages', () => {
       turns: {},
     })
     mockConversationsClient.createMessage.mockClear()
-    mockConversationsClient.createMessages.mockClear()
-  })
-
-  test('appends a message the local copy does not have', () => {
-    seed([message('m1')])
-
-    insertRemoteMessages(CONVERSATION_ID, [message('m1'), message('m2', { timestamp: at(2) })])
-
-    expect(messagesNow().map((m) => m.id)).toEqual(['m1', 'm2'])
   })
 
   test('skips ids already present — an echo of our own write renders once', () => {
@@ -120,6 +110,36 @@ describe('insertRemoteMessages', () => {
     expect(stored.authorName).toBe('Anna Berger')
     expect(stored.mentions).toEqual([{ targetId: 'agent:piloti', display: PRODUCT_NAME }])
     expect(stored.addressees).toEqual({ agent: true, users: [] })
+  })
+
+  test('takes from the server what this copy lacks, and keeps every decision and text it already holds', () => {
+    const decided = (decision: 'accepted' | 'rejected', minute: number) => ({ decision, decidedAt: at(minute).toISOString() }) as never
+    seed([message('a', { role: 'assistant', content: 'here', cardInteractions: { 'draft-0': decided('accepted', 1) }, confidencePending: true })])
+
+    const check = { status: 'unavailable' as const, findings: [] }
+    insertRemoteMessages(CONVERSATION_ID, [
+      message('a', {
+        role: 'assistant',
+        content: 'there',
+        cardInteractions: { 'draft-0': decided('rejected', 2), 'draft-1': decided('accepted', 3) },
+        isPromptResponded: true,
+        promptResponse: 'Ja',
+        sourceDeletedAt: at(4).toISOString(),
+        answerConfidence: 'high',
+        confidenceCheck: check,
+      }),
+    ])
+
+    expect(messagesNow()[0]).toMatchObject({
+      content: 'here',
+      cardInteractions: { 'draft-0': decided('accepted', 1), 'draft-1': decided('accepted', 3) },
+      isPromptResponded: true,
+      promptResponse: 'Ja',
+      sourceDeletedAt: at(4).toISOString(),
+      answerConfidence: 'high',
+      confidenceCheck: check,
+    })
+    expect(messagesNow()[0].confidencePending).toBeUndefined()
   })
 
   test('takes the server’s run ledger when it is newer — the copy the spinner and „Recherche läuft" read', () => {
@@ -152,6 +172,17 @@ describe('insertRemoteMessages', () => {
     expect(messagesNow().map((m) => m.id)).toEqual(['a', 'b', 'c'])
   })
 
+  test('keeps the streaming answer under its question when this computer’s clock is three minutes behind', () => {
+    seed([
+      message('question', { timestamp: at(1) }),
+      message('answer', { role: 'assistant', messageType: 'agent_response', isStreaming: true, timestamp: at(1) }),
+    ])
+
+    insertRemoteMessages(CONVERSATION_ID, [message('earlier', { timestamp: at(3) }), message('question', { timestamp: at(4) })])
+
+    expect(messagesNow().map((m) => m.id)).toEqual(['earlier', 'question', 'answer'])
+  })
+
   test('never touches turn state, and never persists back to the server', () => {
     seed([message('m1')])
     useChatStore.setState({
@@ -167,7 +198,6 @@ describe('insertRemoteMessages', () => {
     expect(state.isLoading).toBe(true)
     expect(state.currentUserMessageId).toBe('m1')
     expect(mockConversationsClient.createMessage).not.toHaveBeenCalled()
-    expect(mockConversationsClient.createMessages).not.toHaveBeenCalled()
   })
 
   test('an arriving message counts as activity; a corrected one does not reshuffle the list', () => {

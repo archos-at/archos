@@ -4,21 +4,10 @@ import { consultOperations } from './consult'
 import { conversationsOperations } from './conversations'
 import { MERGED_ROUTES } from './merged-routes'
 import { reviewOperations } from './review'
-import { routeNamed } from './route-named'
+import { routesNamed } from './route-named'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const ROUTES = [...conversationsOperations, ...collaborationOperations, ...consultOperations, ...reviewOperations] as const
-
-type ConversationRouteName = (typeof ROUTES)[number]['name']
-
-const route = <const N extends ConversationRouteName>(name: N) => routeNamed(ROUTES, name)
-
-const CONVERSATION_GET = MERGED_ROUTES['conversation-get']
-const CONVERSATION_CHANGE = MERGED_ROUTES['conversation-change']
-const MESSAGE_CHANGE = MERGED_ROUTES['conversation-message-change']
-const AGENT_ASK = MERGED_ROUTES['agent-ask']
-const FEEDBACK_GET = MERGED_ROUTES['feedback-get']
-const FEEDBACK_CHANGE = MERGED_ROUTES['feedback-change']
 
 const CONVERSATION_ID = '`id` is a conversation id (`s_` plus a UUID with underscores) from `view: list`'
 
@@ -40,21 +29,7 @@ export const conversationGet = mergeOperations({
     'conversation-message-change.',
   discriminator: 'view',
   defaultValue: 'one',
-  variants: {
-    list: route(CONVERSATION_GET.list),
-    one: route(CONVERSATION_GET.one),
-    messages: route(CONVERSATION_GET.messages),
-    'answer-trail': route(CONVERSATION_GET['answer-trail']),
-    'message-changes': route(CONVERSATION_GET['message-changes']),
-    'message-export': route(CONVERSATION_GET['message-export']),
-    'message-usage': route(CONVERSATION_GET['message-usage']),
-    awaiting: route(CONVERSATION_GET.awaiting),
-    files: route(CONVERSATION_GET.files),
-    draft: route(CONVERSATION_GET.draft),
-    'draft-bytes': route(CONVERSATION_GET['draft-bytes']),
-    'draft-pdf': route(CONVERSATION_GET['draft-pdf']),
-    votes: route(CONVERSATION_GET.votes),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['conversation-get']),
 })
 
 export const conversationChange = mergeOperations({
@@ -71,16 +46,7 @@ export const conversationChange = mergeOperations({
     '`delete-all` deletes every chat the person started on one side (personal, or one project), for good, keeping ' +
     'held ones. Messages and votes: conversation-message-change.',
   discriminator: 'act',
-  variants: {
-    create: route(CONVERSATION_CHANGE.create),
-    'open-for-document': route(CONVERSATION_CHANGE['open-for-document']),
-    update: route(CONVERSATION_CHANGE.update),
-    'mark-read': route(CONVERSATION_CHANGE['mark-read']),
-    'generate-title': route(CONVERSATION_CHANGE['generate-title']),
-    'release-mention': route(CONVERSATION_CHANGE['release-mention']),
-    delete: route(CONVERSATION_CHANGE.delete),
-    'delete-all': route(CONVERSATION_CHANGE['delete-all']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['conversation-change']),
 })
 
 export const conversationMessageChange = mergeOperations({
@@ -97,15 +63,7 @@ export const conversationMessageChange = mergeOperations({
     'stays; `attachment-remove` deletes a file attached to the conversation, for good (`id`, its document id ' +
     'from conversation-get `view: files`). Read them with conversation-get.',
   discriminator: 'act',
-  variants: {
-    add: route(MESSAGE_CHANGE.add),
-    update: route(MESSAGE_CHANGE.update),
-    vote: route(MESSAGE_CHANGE.vote),
-    'vote-retract': route(MESSAGE_CHANGE['vote-retract']),
-    'draft-file': route(MESSAGE_CHANGE['draft-file']),
-    'draft-delete': route(MESSAGE_CHANGE['draft-delete']),
-    'attachment-remove': route(MESSAGE_CHANGE['attachment-remove']),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['conversation-message-change']),
 })
 
 export const agentAsk = mergeOperations({
@@ -122,10 +80,7 @@ export const agentAsk = mergeOperations({
     'organization’s model budget.',
   discriminator: 'act',
   defaultValue: 'ask',
-  variants: {
-    ask: route(AGENT_ASK.ask),
-    cancel: route(AGENT_ASK.cancel),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['agent-ask']),
 })
 
 export const feedbackGet = mergeOperations({
@@ -141,11 +96,7 @@ export const feedbackGet = mergeOperations({
     'feedback-change; a vote on an answer is conversation-message-change.',
   discriminator: 'view',
   defaultValue: 'mine',
-  variants: {
-    mine: route(FEEDBACK_GET.mine),
-    office: route(FEEDBACK_GET.office),
-    thread: route(FEEDBACK_GET.thread),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['feedback-get']),
 })
 
 export const feedbackChange = mergeOperations({
@@ -158,10 +109,7 @@ export const feedbackChange = mergeOperations({
     'refused (409) when it has no ticket to answer on. Not an answer vote: that is conversation-message-change ' +
     '`act: vote`.',
   discriminator: 'act',
-  variants: {
-    report: route(FEEDBACK_CHANGE.report),
-    reply: route(FEEDBACK_CHANGE.reply),
-  },
+  variants: routesNamed(ROUTES, MERGED_ROUTES['feedback-change']),
 })
 
 export const conversationMergedOperations = [

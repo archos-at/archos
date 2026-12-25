@@ -18,15 +18,14 @@ export interface FlowNode {
 
 export type FramingData = {
   label: string
-  question: string
+  question?: string
   escalation?: string
 }
 
 export type SourceColumnData = {
   cards: ColumnSlot[]
-  grouped: boolean
   groupLabel: string
-  colW?: number
+  colW: number
   live: boolean
   brief: boolean
   onSelect: (selection: LinkSelection | null) => void
@@ -52,7 +51,7 @@ export type FindingsData = {
   pendingNote?: string
   basis: Array<{ label: string; lines: BasisLine[]; open?: boolean }>
   compact: boolean
-  truncation?: { before: string; step?: string; after: string; mono: boolean }
+  truncation?: { before: string; step?: string; after: string }
   limits?: { label: string; lines: Array<{ text: string; warn: boolean }> }
 }
 

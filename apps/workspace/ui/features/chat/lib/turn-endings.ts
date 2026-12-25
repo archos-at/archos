@@ -1,6 +1,8 @@
 import type { TurnView } from '@/lib/turns/turn-fold'
 import { runErrorCard, type RunErrorCard } from './run-error'
+import { endsOnApproval, startsTurn, turnStartedBy } from './turn-row'
 import { mapServerMessagesToChatMessages } from './server-message-mapper'
+import { conversationById } from './conversation-records'
 import { useChatStore } from '../store'
 import type { ChatMessage } from '../types'
 
@@ -8,12 +10,7 @@ const store = () => useChatStore.getState()
 
 export const ending = new Set<string>()
 
-const ownerOf = (view: TurnView) => {
-  const { currentConversation, conversations } = store()
-  return currentConversation?.id === view.conversationId
-    ? currentConversation
-    : conversations.find((conversation) => conversation.id === view.conversationId)
-}
+const ownerOf = (view: TurnView) => conversationById(store(), view.conversationId)
 
 const partialAnswerOf = (view: TurnView): ChatMessage | undefined => {
   if (!view.messageId) return undefined
@@ -36,8 +33,10 @@ const storedAnswerOf = async (view: TurnView): Promise<ChatMessage | null | unde
   }
 }
 
-const isNewestQuestion = (view: TurnView): boolean =>
-  ownerOf(view)?.messages.findLast((message) => message.messageType === 'user')?.id === view.turnId
+const newestRowOf = (view: TurnView): ChatMessage | undefined => {
+  const newest = ownerOf(view)?.messages.findLast(startsTurn)
+  return newest && turnStartedBy(view.conversationId, newest) === view.turnId ? newest : undefined
+}
 
 const awaitLostTurn = (view: TurnView, partial?: ChatMessage): void => {
   store().dropTurn(view.turnId)
@@ -45,7 +44,9 @@ const awaitLostTurn = (view: TurnView, partial?: ChatMessage): void => {
     ._awaitServerAnswer(view.conversationId, view.turnId)
     .then((outcome) => {
       if (outcome !== 'nothing' || !ownerOf(view)) return
-      if (partial && isNewestQuestion(view)) {
+      const newest = newestRowOf(view)
+      if (newest && !partial && endsOnApproval(newest)) return
+      if (newest && partial) {
         store().adoptRunMessage(view.conversationId, { ...partial, isStreaming: undefined, failed: true })
       }
       store().addErrorCard('agent.response_interrupted', undefined, undefined, view.conversationId)

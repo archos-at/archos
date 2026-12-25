@@ -27,8 +27,8 @@ export const AGENT_GROUPS: AgentGroupDefinition[] = [
     id: 'small',
     label: 'Small',
     description:
-      'The helpers around each answer: law look-up planning, search reranking, the answer check, follow-up questions, quote repair, memory reflection and document summaries. Short structured outputs; each job keeps its own reasoning effort.',
-    configLlmRefs: ['law_planner_llm', 'rerank_llm', 'card_llm', 'follow_ups_llm', 'summary_llm'],
+      'The helpers around each answer: search reranking, the answer check, follow-up questions, quote repair, memory reflection and document summaries. Short structured outputs; each job keeps its own reasoning effort.',
+    configLlmRefs: ['rerank_llm', 'card_llm', 'follow_ups_llm', 'summary_llm'],
     requirements: { requiredParameters: [], minContextLength: 32768, reasoningOff: true, perJobEffort: true },
   },
   {

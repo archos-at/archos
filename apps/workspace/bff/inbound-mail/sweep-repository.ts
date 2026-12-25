@@ -2,6 +2,7 @@ import 'server-only'
 import { and, eq, isNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { inboundMailAddresses, inboundMailDecisions, inboundMailParts, inboundMails, type InboundMailDecisionRow } from '@/lib/db/schema/inbound-mail'
+import { atInstant } from '@/lib/db/predicates'
 import type {
   InboundMailCapNotice,
   InboundMailContentFinding,
@@ -22,7 +23,6 @@ export {
   type EndedPartBytes,
   findEndedPartBytes,
   findKeptMails,
-  findMailRow,
   findMailsToSettle,
   findReleasedErasures,
   type MailToSettle,
@@ -278,6 +278,7 @@ export interface UnreadText {
   rawFileId: string
   readFileId: string | null
   readerFaultAt: Date
+  receivedAt: Date
   senderClass: InboundMailSenderClass | null
 }
 
@@ -286,14 +287,14 @@ export async function findUnreadTexts(now: Date, limit: number): Promise<UnreadT
   const rows = await select<UnreadText>(sql`
     SELECT m.id, m.organization_id AS "organizationId", m.project_id AS "projectId", m.address_id AS "addressId",
            m.raw_file_id AS "rawFileId", m.read_file_id AS "readFileId",
-           m.reader_fault_at AS "readerFaultAt", m.sender_class AS "senderClass"
+           m.reader_fault_at AS "readerFaultAt", m.received_at AS "receivedAt", m.sender_class AS "senderClass"
       FROM inbound_mails m
      WHERE m.status = 'waiting' AND m.reader_fault_at IS NOT NULL AND m.reader_fault_at < ${due}::timestamptz
        AND m.expires_at > ${now.toISOString()}::timestamptz AND m.raw_file_id IS NOT NULL
        AND EXISTS (SELECT 1 FROM inbound_mail_parts p WHERE p.mail_id = m.id AND p.kind = 'message' AND p.state = 'waiting')
      ORDER BY m.reader_fault_at
      LIMIT ${limit}`)
-  return rows.map((row) => ({ ...row, readerFaultAt: new Date(row.readerFaultAt) }))
+  return rows.map((row) => ({ ...row, readerFaultAt: new Date(row.readerFaultAt), receivedAt: new Date(row.receivedAt) }))
 }
 
 export interface RereadText {
@@ -328,8 +329,7 @@ export async function recordReread(mail: UnreadText, text: RereadText): Promise<
 
 class TextNoLongerWaiting extends Error {}
 
-const faultSeen = (mail: UnreadText) =>
-  sql`date_trunc('milliseconds', ${inboundMails.readerFaultAt}) = ${mail.readerFaultAt.toISOString()}::timestamptz`
+const faultSeen = (mail: UnreadText) => atInstant(inboundMails.readerFaultAt, mail.readerFaultAt)
 
 export async function leaseReread(mail: UnreadText, leasedAt: Date): Promise<UnreadText | null> {
   const rows = await getDb()
@@ -377,6 +377,7 @@ export interface AddressCapState {
 export async function findAddressCapStates(
   caps: { address: number; organization: number },
   limit: number,
+  after: string | null,
 ): Promise<AddressCapState[]> {
   const rows = await select<Omit<AddressCapState, 'addressBytes' | 'organizationBytes'> & { addressBytes: string; organizationBytes: string }>(sql`
     WITH staged AS (
@@ -391,10 +392,11 @@ export async function findAddressCapStates(
       FROM inbound_mail_addresses a
       LEFT JOIN staged s ON s.address_id = a.id
       LEFT JOIN per_org o ON o.organization_id = a.organization_id
-     WHERE a.cap_notice IS NOT NULL
-        OR (a.revoked_at IS NULL
-            AND (coalesce(s.bytes, 0) >= ${Math.floor(caps.address * 0.8)}
-                 OR coalesce(o.bytes, 0) >= ${Math.floor(caps.organization * 0.8)}))
+     WHERE (${after}::uuid IS NULL OR a.id > ${after}::uuid)
+       AND (a.cap_notice IS NOT NULL
+            OR (a.revoked_at IS NULL
+                AND (coalesce(s.bytes, 0) >= ${Math.floor(caps.address * 0.8)}
+                     OR coalesce(o.bytes, 0) >= ${Math.floor(caps.organization * 0.8)})))
      ORDER BY a.id
      LIMIT ${limit}`)
   return rows.map((row) => ({ ...row, addressBytes: Number(row.addressBytes), organizationBytes: Number(row.organizationBytes) }))

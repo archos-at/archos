@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FileItem } from '../file-types'
 import { useFilePreviewStore } from '../stores/file-preview-store'
@@ -67,6 +68,15 @@ describe('the shown document after a card filed its new version (refreshShownDoc
     await refreshShownDocument('doc-1')
     expect(fetchMock).toHaveBeenCalledWith('/api/documents/doc-1/status')
     expect(useFilePreviewStore.getState().file).toMatchObject({ contentHash: 'sha256:v3', versionCount: 3 })
+  })
+
+  it('keeps the reason a held document already shows', async () => {
+    const quarantine = { reasons: [{ kind: 'iban', count: 1, pages: [2] }], checked: 'full' }
+    const held = { ...v2, status: 'quarantined', quarantine }
+    useFilePreviewStore.setState({ file: held as FileItem, mode: 'peek', hidden: false })
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ ...held, versionCount: 3, createdAt: '2026-12-07T16:34:16Z' })))
+    await refreshShownDocument('doc-1')
+    expect(useFilePreviewStore.getState().file).toMatchObject({ quarantine, versionCount: 3 })
   })
 
   it('reads nothing when the preview shows another document', async () => {

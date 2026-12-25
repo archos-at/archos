@@ -4,9 +4,11 @@ import { inboxTypePresentation, type InboxItemView } from '@/lib/inbox/types'
 const REASONS: Record<string, { key: string; actor: boolean }> = {
   annotationAssigned: { key: 'assigned', actor: true },
   annotationMentioned: { key: 'mentioned', actor: true },
+  documentMentioned: { key: 'mentioned', actor: true },
   agentAsksYou: { key: 'asks', actor: false },
   mentionRequested: { key: 'input', actor: true },
   documentReviewRequested: { key: 'approval', actor: true },
+  drawingReviewRequested: { key: 'review', actor: true },
 }
 
 export function inboxReason(item: InboxItemView, t: Translator): string | null {
@@ -17,6 +19,6 @@ export function inboxReason(item: InboxItemView, t: Translator): string | null {
     reason.actor && !item.actorName
       ? t(`inbox.reason.${reason.key}NoActor`)
       : t(`inbox.reason.${reason.key}`, { actor: item.actorName ?? '' })
-  const markNumber = item.resourceType === 'document' && item.type !== 'document.review_requested' ? item.related : null
+  const markNumber = item.resourceType === 'document' && item.type !== 'document.review_requested' && item.type !== 'drawing_review.response_requested' ? item.related : null
   return markNumber ? `${who} · ${t('inbox.reason.mark', { number: markNumber })}` : who
 }

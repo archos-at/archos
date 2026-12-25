@@ -28,7 +28,7 @@ export default function InboundMailDetailDevPage({ searchParams }: { searchParam
     return { ...base, partContentUrl: (_project: string, _mail: string, partId: string) => sheetOf(partId) }
   }, [fixture, sheets])
   return (
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       <main className="bg-background min-h-dvh" data-testid="inbound-mail-detail-preview">
         {/* The page scrolls, as `<main>` does in the app, so the decision bar sticks to the viewport and a full-page capture holds the whole mail. */}
         <div className="@container bg-background mx-auto flex min-h-dvh w-full max-w-4xl flex-col border-x">
@@ -41,7 +41,7 @@ export default function InboundMailDetailDevPage({ searchParams }: { searchParam
             folders={FOLDERS}
             client={client}
             onChanged={() => {}}
-            onFiled={() => {}}
+            onHold={() => {}}
             now={FIXTURE_NOW}
             decidedByOther={fixture.decidedByOther}
             pollMs={600}

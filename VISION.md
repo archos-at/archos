@@ -10,8 +10,7 @@ question-answering tool about building law, it is out of date, and fixing it is
 part of the change that noticed it.
 
 It is written in English concepts that hold in any country. A German word
-appears only as the copy a German-speaking office reads, in „…“. The domain
-words are in [`CONTEXT.md`](CONTEXT.md).
+appears only as the copy a German-speaking office reads, in „…“.
 
 ## Why it exists
 
@@ -36,8 +35,7 @@ nobody chose for that. ARCHOS is the place for everything else, connected to
 the drawing and the model.
 
 That is the destination, years out. The scenes below are the star, written
-before the landing
-([working style](docs/contributing/working-style.md#aim-at-the-north-star-land-on-the-clouds)).
+before the landing.
 
 | Who | When the office lives in ARCHOS | How they meet it until then |
 |---|---|---|
@@ -47,7 +45,7 @@ before the landing
 | A partner | Sees across projects where attention is needed, derived from issues and due dates, never reported by staff. Reads no one's private questions | A demonstration, a contract, the first upload, the cost |
 | Office management and IT | Have nothing to file and nothing to tidy. Their work is rights, retention and the connection to the office's own storage | The same, plus what still has to be uploaded |
 | A guest: a consultant, the client, an authority | Answers an issue without a seat | Mail |
-| An agent, the office's own or ours | Works on the same issues through the same door, with the rights of the person who sent it | The MCP server ([`agent-surface.md`](docs/architecture/agent-surface.md)) |
+| An agent, the office's own or ours | Works on the same issues through the same door, with the rights of the person who sent it | The MCP server |
 
 Read the last column as the path and the middle one as the destination. A fact
 about today is where we start, never a boundary of the product.
@@ -57,7 +55,7 @@ about today is where we start, never a boundary of the product.
 | Staff spend the day in CAD and mail | A person designs, decides and signs |
 | Mail is the main way in | Every claim is a place a person can open, and what was not checked is listed |
 | Files are uploaded | A person's own questions are private from the office's management |
-| Almost every change waits for a yes; the exceptions are on the [trust ladder](docs/architecture/agent-capabilities.md#the-trust-ladder) | The office's data stays the office's |
+| Almost every change waits for a yes; the exceptions are on the trust ladder | The office's data stays the office's |
 | The conversation is the centre | The agent does not design |
 | Our own team keeps its record elsewhere | A quiet voice that promises only what the product does |
 | One country's building law is released | The office's finances and client relations stay in the tools built for them |
@@ -89,13 +87,12 @@ notice the agent raises about a new revision. The meeting walks through the
 open issues and its minutes are derived from them. A closed project's issues
 are the office's memory of what was decided and why.
 
-Three things are not issues, and each keeps its own word ([`CONTEXT.md`](CONTEXT.md)):
+Three things are not issues, and each keeps its own word:
 a **proposal** is a change to the record waiting for a yes, a **task** is a
 procedure the agent runs, and the **inbox** is where a person's notifications
 wait. An issue the agent or a guest raised waits in **triage** until someone in
-the office accepts it. Today an issue exists only on a page of a document, under
-the code name `annotation`; the names to move are in
-[`naming.md`](docs/contributing/naming.md#terms-under-review).
+the office accepts it. Today an issue stands on a document (a page, a passage
+or a model view, `annotation` in code) or on an answer from a project's chat (`project_issues`).
 
 ## The stands
 
@@ -138,33 +135,7 @@ places, not the frame around them.
 | Writing | ARCHOS drafts file notes, minutes, checklists, area schedules and reports into the project. A person approves them, ARCHOS revises them from a reviewer's comment, and an approved document counts as office knowledge. ARCHOS proposes moves, renames and folders, and nothing changes until someone accepts. |
 | Working as a team | Shared conversations, mentions, an inbox, issues with an assignee, live presence, custom roles and folder access per role, a download log. |
 | What the office knows | Project memory, the office's standing instructions, similar closed projects, what an authority asked for before, and the experience a closed project leaves behind. Closing a project proposes what to clear out and records what the office learned. |
-| Building law and standards | The regulations, laws and standards released for one country so far, read from that country's records, and standards an office uploads itself, cited at the passage. Each further country is a set of records, not a new product ([`country-extensibility.md`](docs/architecture/country-extensibility.md)). One capability among the others, and a deep one. |
-
-Every capability, with where it lives in the app and whether a person confirms
-it: [`docs/product/capabilities.md`](docs/product/capabilities.md).
-
-## Where it is going next
-
-These are directions with a document behind them, not promises:
-
-- **The office's own agents.** The workspace is open to them. Anything a person
-  can do in ARCHOS, their agent can do through ARCHOS's MCP server, with the
-  person saying yes or no
-  ([`docs/architecture/agent-surface.md`](docs/architecture/agent-surface.md)).
-- **The office's past as knowledge.** An importer that reads an office's
-  archive for facts and decisions, and reference sheets for tenders
-  ([`docs/roadmap/office-experience.md`](docs/roadmap/office-experience.md)).
-- **Reading drawings, not only text.** Measuring from 2D drawings
-  ([`docs/roadmap/plan-measurement-from-drawings.md`](docs/roadmap/plan-measurement-from-drawings.md)).
-- **Requirements that follow the project.** The model check against the
-  requirements works today
-  ([`docs/roadmap/ifc-compliance-ledger.md`](docs/roadmap/ifc-compliance-ledger.md)).
-  The direction is one record of what applies and what is shown, across the
-  drawings and documents as well as the model, carried across revisions
-  ([`docs/roadmap/compliance-derivation-graph.md`](docs/roadmap/compliance-derivation-graph.md)).
-- **An agent that holds work.** Longer tasks with a goal, a plan, a review and
-  a decision that comes back
-  ([`docs/roadmap/agentic-workspace-architecture.md`](docs/roadmap/agentic-workspace-architecture.md)).
+| Building law and standards | The regulations, laws and standards released for one country so far, read from that country's records, and standards an office uploads itself, cited at the passage. Each further country is a set of records, not a new product. One capability among the others, and a deep one. |
 
 ## What ARCHOS is not
 
@@ -178,8 +149,7 @@ These are directions with a document behind them, not promises:
 - **Not the design author or the authority.** ARCHOS prepares, checks and
   suggests. People decide and sign.
 - **Not one country's product.** A country's law, institutions and vocabulary
-  are records
-  ([`country-extensibility.md`](docs/architecture/country-extensibility.md)).
+  are records.
   No concept, name or rule of the product belongs to one country.
 - **Not the office's practice-management system.** Hours, fees and clients
   stay in the tools built for them, connected where it helps.
@@ -193,7 +163,7 @@ These are directions with a document behind them, not promises:
    Copy is in the office's language and uses the words of its trade. The
    concept behind a word has one English name, in code, in docs and in what an
    agent reads. Nothing knows a file is a drawing until its document type says
-   so, so copy and code say document, file or revision (`CONTEXT.md`).
+   so, so copy and code say document, file or revision.
 3. **Grounded and traceable.** A claim resolves to a passage a person can open.
    An action leaves a trace a person can follow. What ARCHOS cannot ground, it
    does not present as fact.
@@ -205,9 +175,8 @@ These are directions with a document behind them, not promises:
    - *do, then show*: an action done and shown, undoable where the ladder says so;
    - *a person, always*: a one-way door for the office, such as approving a
      revision, sending anything outside the office, or deleting.
-
-   Where each kind of action stands:
-   [`agent-capabilities.md`](docs/architecture/agent-capabilities.md#the-trust-ladder).
+     For a service a person connected themselves, "Always allow" on one of its
+     tools is that yes, given in advance.
 5. **The office's own knowledge first.** The project's documents, the office's
    library, past projects and the office's conventions come before general
    knowledge. The base corpus serves the office, never the reverse.
@@ -219,7 +188,7 @@ These are directions with a document behind them, not promises:
 8. **Use what exists.** Before a concept, a workflow or a word is designed,
    find the product or the standard that already settled it, and take its shape
    and its name. Ours is only what nobody has built: the office's record read
-   and cited. How: [`naming.md`](docs/contributing/naming.md#the-concept-before-the-name).
+   and cited.
 
 ## Staying necessary
 
@@ -257,8 +226,7 @@ evidence. These are the axioms we take from it.
    Around 40% "very disappointed" is the usual bar. The team will tell you the
    truth before churn does, but only if you ask.
 6. **Usage overrules vibes, including the owner's.** Vibes decide what to try,
-   not what to keep building. Session replay and its summaries
-   ([`posthog-migration.md`](docs/observability/posthog-migration.md)) and the
+   not what to keep building. Session replay and its summaries and the
    Langfuse traces are the record. Existing offices judge against their old
    workflow, and new ones show what the product invites. Read both and do not
    average them. The number that says whether an office lives here: its people
@@ -273,7 +241,7 @@ evidence. These are the axioms we take from it.
    comparisons, renaming things and killing a bet two weeks after it shipped
    are what self-disruption looks like. A **staple** is what every office
    relies on, and it reaches an office only when it is
-   [finished](docs/contributing/definition-of-done.md#finished-for-a-staple).
+   finished.
    The staples, a first draft for the product owner to correct: documents and
    mail arriving, the current revision, the answer with its sources, the
    cross-check of documents before a submission, the document that leaves the
@@ -291,6 +259,3 @@ evidence. These are the axioms we take from it.
   corpus where it is the topic, and describe it as the capability it is.
 - **Disagreeing with this document:** change it in a pull request. A vision
   nobody may edit is one everybody ignores.
-
-The engineering detail behind the agent's direction is in
-[`docs/roadmap/agentic-workspace-architecture.md`](docs/roadmap/agentic-workspace-architecture.md).

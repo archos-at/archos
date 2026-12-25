@@ -4,6 +4,8 @@ import { useMemo, useState, type JSX, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, Download, Printer } from 'lucide-react'
+import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
@@ -83,6 +85,7 @@ export function MinutesPage(props: MinutesPageProps): JSX.Element {
     () => (props.draft ? { ...office, distribution: candidates.filter((person) => distribution.has(person.personId)) } : office),
     [props.draft, office, candidates, distribution]
   )
+  const reachesColleague = candidates.some((person) => !person.external && distribution.has(person.personId))
   const counts = countsOf(office)
   const hidden = leftOutCount(office, contents)
   const day = (value: string) => formatShortDay(value, locale)
@@ -91,6 +94,7 @@ export function MinutesPage(props: MinutesPageProps): JSX.Element {
     setState('saving')
     try {
       const saved = await saveMinutes(documentId, { contents, distribution: [...distribution], send })
+      if (send && !saved.minutes.sentAt) toast.error(t('minutes.side.notSent'))
       if (output === 'bcf') window.location.assign(minutesBcfHref(documentId, saved.minutes.id))
       router.replace(minutesPageHref(documentId, { minutesId: saved.minutes.id, back: backHref }))
     } catch {
@@ -254,15 +258,23 @@ export function MinutesPage(props: MinutesPageProps): JSX.Element {
                   ))}
                 </SideGroup>
 
-                {state === 'failed' && (
-                  <p role="alert" className="text-destructive text-sm">
-                    {t('minutes.side.failed')}
+                {candidates.length > 0 && (
+                  <p className="text-muted-foreground text-xs" data-testid="minutes-send-hint">
+                    {t('minutes.side.sendHint')} {candidates.some((person) => person.external) && t('minutes.side.sendHintOutside')}
                   </p>
                 )}
+
+                <Arrival>
+                  {state === 'failed' && (
+                    <p role="alert" className="text-destructive text-sm">
+                      {t('minutes.side.failed')}
+                    </p>
+                  )}
+                </Arrival>
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
-                    disabled={!canWrite || state === 'saving' || distribution.size === 0}
+                    disabled={!canWrite || state === 'saving' || !reachesColleague}
                     onClick={() => void save(true)}
                     data-attr="minutes-send"
                     data-testid="minutes-send"

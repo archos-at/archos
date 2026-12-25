@@ -25,8 +25,12 @@ _SHELF_WORDS = {
 }
 
 
+def place_words(shelves: Iterable[object]) -> list[str]:
+    return list(dict.fromkeys(words for shelf in shelves if (words := _SHELF_WORDS.get(str(shelf or "")))))
+
+
 def searched_places(shelves: Iterable[object]) -> str:
-    places = dict.fromkeys(words for shelf in shelves if (words := _SHELF_WORDS.get(str(shelf or ""))))
+    places = place_words(shelves)
     return f" Searched: {', '.join(places)}." if places else ""
 
 
@@ -85,8 +89,6 @@ def format_results(
     query: str,
     notice: str = "",
     trailer: str = "",
-    preamble_note: str = "",
-    opened_files: frozenset[str] = frozenset(),
     coverage_gap: str | None = None,
     reading_of: str | None = None,
     searched: str = "",
@@ -117,10 +119,10 @@ def format_results(
         preamble = f"{found_passages(hits)}, best first.{searched}"
     return render_grounding_block(
         GroundingBlock(
-            preamble=f"{preamble}\n{preamble_note}" if preamble_note else preamble,
+            preamble=preamble,
             degraded_banner=degraded_banner,
             hits=hits,
-            lanes=trace_lanes_for_hits(hits, opened_files),
+            lanes=trace_lanes_for_hits(hits),
             tool=current_lane_tool() or KNOWLEDGE_SEARCH_TOOL,
             trailer=trailer,
             coverage_gap=coverage_gap,

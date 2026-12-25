@@ -7,35 +7,23 @@ import { AvatarStack, type AvatarStackPerson } from '@/components/ui/avatar-stac
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
-import { isAgentMentionId } from '@/lib/mentions/types'
 import { cn } from '@/lib/utils'
-import type { DraftMention } from '@/lib/mentions/mention-text'
+import type { Addressee } from '../lib/composer-routing'
 
 export interface AddresseeIndicatorProps {
-  mentions: readonly DraftMention[]
-  awaitingHuman: boolean
+  addressee: Pick<Addressee, 'mode' | 'humans' | 'agentTagged'>
   onMentionSomeone?: () => void
   className?: string
 }
 
-export type AddresseeMode = 'agent' | 'people' | 'thread'
-
 export function AddresseeIndicator({
-  mentions,
-  awaitingHuman,
+  addressee: { mode, humans, agentTagged },
   onMentionSomeone,
   className,
 }: AddresseeIndicatorProps): JSX.Element {
   const t = useTranslations(collaborationCopy)
 
-  const humans = mentions.filter((mention) => !isAgentMentionId(mention.targetId))
-  const agentTagged = mentions.some((mention) => isAgentMentionId(mention.targetId))
-  const agentName = t('mentions.picker.agentName')
-
-  const mode: AddresseeMode =
-    humans.length > 0 ? 'people' : agentTagged || !awaitingHuman ? 'agent' : 'thread'
-
-  const names = [...humans.map((mention) => mention.display), ...(agentTagged ? [agentName] : [])]
+  const names = [...humans.map((mention) => mention.display), ...(agentTagged ? [t('mentions.picker.agentName')] : [])]
 
   const label =
     mode === 'agent'
@@ -65,9 +53,6 @@ export function AddresseeIndicator({
     >
       {people.length > 0 && <AvatarStack people={people} size="sm" max={3} />}
       {mode === 'thread' && <Users className="size-3.5 shrink-0 opacity-70" aria-hidden />}
-      {/* No agent glyph. The spark used to lead the agent — alone, and then at
-          the end of a list of people — and the composer no longer carries it
-          anywhere: the names say who is addressed, and the agent is one of them. */}
       {label && <span className="min-w-0 truncate">{label}</span>}
 
       {/* A quiet press like „Aufwand“ beside it: the dotted underline is a reference's in the text. */}
@@ -80,7 +65,7 @@ export function AddresseeIndicator({
           data-attr="mention-someone-open"
           title={t('mentions.addressee.mentionSomeone')}
           onClick={onMentionSomeone}
-          className="text-muted-foreground -ml-2 shrink-0 gap-1 rounded-control px-2 text-xs font-medium"
+          className="arrives text-muted-foreground -ml-2 shrink-0 gap-1 rounded-control px-2 text-xs font-medium"
         >
           <AtSign className="size-3.5 shrink-0" aria-hidden />
           {/* Folds to the `@` where the composer card is under 28rem (a phone), so

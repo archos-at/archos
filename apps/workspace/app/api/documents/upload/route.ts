@@ -6,6 +6,7 @@ import { readNameConflictResolution } from '@/lib/documents/name-conflict'
 import { readOlderRevisionChoice } from '@/lib/documents/older-revision'
 import { uploadDocument, type UploadConflictPolicy } from '@/lib/documents/shelf-upload'
 import { SHELF_SCOPES, shelfOf } from '@/lib/documents/shelf-scope'
+import { uploadKeyIn } from '@/lib/documents/upload-key'
 import { uploadToOfficeShelf } from '@/lib/base-knowledge/office/norm-intake'
 import { uploadToPersonalShelf } from '@/lib/personal-shelf/service'
 import { announceNormReadingAtUpload } from '@/lib/base-knowledge/office/upload-reading-event'
@@ -15,6 +16,7 @@ import { getLocale } from '@/i18n/server'
 import { requireMayFileFrom } from '@/lib/conversations/restricted-egress'
 import { shelfCollectionName } from '@/lib/documents/shelf-collection'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
+import { joinOfficePages } from '@/lib/office-shelf/office-pages'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { forgetLinkedUpload, linkedUploadFile, releaseLinkedUpload } from '@/lib/documents/upload-links'
 
@@ -55,10 +57,12 @@ export const POST = apiRoute(
       originConversationId: text(formData.get('originConversationId')) ?? null,
       onConflict,
       olderRevision: readOlderRevisionChoice(formData.get('olderRevision')),
+      uploadKey: uploadKeyIn(request),
     }
     const { originConversationId } = input
     if (originConversationId) {
-      await requireShelfWrite(session, shelf)
+      const arriving = source instanceof File ? source : { name: source.name, type: '' }
+      await requireShelfWrite(session, shelf, () => joinOfficePages(session.organizationId, [arriving], input.folderId))
       await requireResourceAccess(session, 'conversation', originConversationId, 'viewer')
       await requireMayFileFrom(
         { conversationId: originConversationId, locale: await getLocale() },
@@ -97,7 +101,7 @@ export const POST = apiRoute(
   {
     authz: {
       enforcedBy:
-        'uploadDocument (requireProjectAccess project:documents:write) | uploadToOfficeShelf → uploadOfficeShelfDocument (canManageOfficeShelf) | uploadToPersonalShelf (the caller’s own shelf only: shelfOf names session.userId)',
+        'uploadDocument (requireProjectAccess project:documents:write) | uploadToOfficeShelf → uploadOfficeShelfDocument (canManageOfficeShelf, or any member for a new page or a picture for one) | uploadToPersonalShelf (the caller’s own shelf only: shelfOf names session.userId)',
     },
     limits: { rule: DOCUMENT_UPLOAD_LIMIT },
   }

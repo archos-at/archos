@@ -97,6 +97,7 @@ const CHANGES: RevisionChangesResponse = {
   status: 'compared',
   askAgainInSeconds: null,
   unlisted: 0,
+  pagesCut: false,
   comparisons: [COMPARISON],
   changes: [],
   answers: [

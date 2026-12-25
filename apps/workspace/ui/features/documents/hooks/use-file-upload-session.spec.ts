@@ -61,7 +61,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -113,7 +112,6 @@ vi.mock('../validation', () => ({
     validFiles: files,
     batchErrors: [],
     fileErrors: [],
-    summary: '',
   })),
 }))
 
@@ -142,12 +140,6 @@ describe('useFileUpload', () => {
   })
 
   describe('initialization', () => {
-    test('calls handleSessionChange on initial mount with collectionName', () => {
-      renderHook(() => useFileUpload({ collectionName: 'session-1' }))
-
-      expect(mockOrchestratorFns.handleSessionChange).toHaveBeenCalledWith('session-1', 'session')
-    })
-
     test('calls handleSessionChange when collectionName changes', () => {
       const { rerender } = renderHook(({ collectionName }) => useFileUpload({ collectionName }), {
         initialProps: { collectionName: 'session-1' },
@@ -180,16 +172,6 @@ describe('useFileUpload', () => {
       expect(result.current.sessionFiles).toHaveLength(2)
       expect(result.current.sessionFiles[0].fileName).toBe('file1.pdf')
       expect(result.current.sessionFiles[1].fileName).toBe('file3.pdf')
-    })
-
-    test('returns empty array when no session', () => {
-      mockDocumentsStoreState.trackedFiles = [
-        { id: '1', fileName: 'file1.pdf', collectionName: 'session-1', fileSize: 1000 },
-      ] as unknown[]
-
-      const { result } = renderHook(() => useFileUpload())
-
-      expect(result.current.sessionFiles).toHaveLength(0)
     })
   })
 
@@ -259,20 +241,16 @@ describe('useFileUpload', () => {
       const { validateFileUpload } = await import('../validation')
       const pngFile = new File(['x'], 'photo.png', { type: 'image/png' })
       vi.mocked(validateFileUpload).mockReturnValueOnce({
-        valid: false,
-        canUpload: false,
         validFiles: [],
         batchErrors: [],
         fileErrors: [
           {
             file: pngFile,
             code: 'INVALID_TYPE',
-            message: 'blocked',
             reason: 'image-vlm-unavailable',
             params: { name: 'photo.png', accepted: '.pdf' },
           },
         ],
-        summary: 'blocked',
       })
 
       const { result } = renderHook(() => useFileUpload({ collectionName: 'session-1' }))

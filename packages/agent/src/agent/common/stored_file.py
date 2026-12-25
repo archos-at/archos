@@ -9,6 +9,7 @@ from typing import Literal
 from agent.common import bff_http
 from agent.common import file_service
 from agent.common.files_contract import RefusalCode
+from agent.common.pinned_versions import pinned_version
 from agent.common.version_ref import ServedVersion
 from agent.common.version_ref import VersionSelector
 from agent.common.version_ref import served_version
@@ -33,6 +34,7 @@ Reason = Literal[
     "no_pdf_form",
     "no_such_version",
     "version_held",
+    "licensed_copy",
 ]
 
 VERSION_REFUSALS: frozenset[str] = frozenset({"no_such_version", "version_held"})
@@ -94,6 +96,7 @@ def document_file_query(
     query = {"collection": collection, "filename": file_name}
     if document_id:
         query["documentId"] = document_id
+    version = version or pinned_version(document_id)
     if version is not None:
         query["version"] = version.query
     return query
@@ -116,7 +119,12 @@ def names_several_documents(refusal: bff_http.BffRefusedError) -> bool:
     return refusal.status == 409 and _refusal_reason(refusal) == AMBIGUOUS_NAME
 
 
+_LICENSED_COPY_CODES = frozenset({"LICENSED_COPY_NOT_SENT", "BASE_COPY_HELD"})
+
+
 def _reason_of(refusal: bff_http.BffRefusedError) -> Reason:
+    if refusal.code in _LICENSED_COPY_CODES:
+        return "licensed_copy"
     if names_several_documents(refusal):
         return "ambiguous"
     reason = _refusal_reason(refusal)
@@ -140,6 +148,26 @@ def _organization(organization_id: str | None) -> str:
     return found
 
 
+def _kept_text(collection: str, file_name: str, document_id: str | None) -> str | None:
+    """The id of a text this chat kept by itself: the app has no document of it, only the file service."""
+    from agent.knowledge import session_texts
+
+    kept = session_texts.document_id(collection, file_name)
+    return kept if document_id == kept and collection == session_texts.session_scope() else None
+
+
+def _locate_kept_text(organization_id: str, document_id: str, version: VersionSelector | None) -> StoredFile:
+    if version is not None:
+        raise StoredFileUnavailable("no_such_version")
+    try:
+        kept = file_service.document(organization_id, document_id)
+    except file_service.FileServiceError as exc:
+        raise unavailable(exc) from exc
+    if kept is None:
+        raise StoredFileUnavailable("missing")
+    return StoredFile(organization_id, kept.file, {"documentId": document_id})
+
+
 def locate_stored_file(
     collection: str,
     file_name: str,
@@ -150,10 +178,15 @@ def locate_stored_file(
     calibrations_page: int | None = None,
     version: VersionSelector | None = None,
     history: bool = False,
+    for_script: bool = False,
 ) -> StoredFile:
+    if kept := _kept_text(collection, file_name, document_id):
+        return _locate_kept_text(_organization(organization_id), kept, version)
     query: dict[str, Any] = document_file_query(collection, file_name, document_id, version)
     if history:
         query["history"] = "1"
+    if for_script:
+        query["forScript"] = "1"
     if organization_id:
         query["organizationId"] = organization_id
     if calibrations_page is not None:

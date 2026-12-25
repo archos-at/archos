@@ -54,13 +54,6 @@ class RisSearchResult:
     page_size: int = 20
 
 
-@dataclass
-class RisDocument:
-    url: str
-    title: str
-    text: str
-
-
 def _as_list(node: Any) -> list[Any]:
     if node is None:
         return []

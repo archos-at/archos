@@ -23,7 +23,7 @@ import { fileURLToPath } from 'node:url'
 
 const UI_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const GLOBALS_CSS = 'app/globals.css'
-const SCAN_ROOTS = ['app', 'bff', 'ui', 'i18n', 'shared', 'types', 'utils']
+const SCAN_ROOTS = ['app', 'bff', 'ui', 'i18n', 'shared', 'types']
 const SCAN_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.css'])
 
 /**

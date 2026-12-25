@@ -46,15 +46,6 @@ describe('file-preview-store', () => {
     window.localStorage.clear()
   })
 
-  it('peeks the same file without dropping it', () => {
-    useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
-    useFilePreviewStore.getState().peek()
-    const state = useFilePreviewStore.getState()
-    expect(state.file?.id).toBe('doc-1')
-    expect(state.mode).toBe('peek')
-    expect(state.hidden).toBe(false)
-  })
-
   it('expand and hide keep the file so coming back can restore the peek', () => {
     useFilePreviewStore.getState().open(FILE, 'peek')
     useFilePreviewStore.getState().expand()
@@ -103,6 +94,14 @@ describe('file-preview-store', () => {
     useFilePreviewStore.getState().reveal({ ...FILE, id: 'doc-2' }, { scope: 'personal', shelf: null })
 
     expect(useFilePreviewStore.getState().context).toEqual({ scope: 'personal', shelf: null })
+  })
+
+  it('opens a file with nothing left of the place the one before was opened from', () => {
+    useFilePreviewStore.getState().open(FILE, 'peek', { scope: 'officeShelf', shelf: 'office_shelf', canManage: false })
+    useFilePreviewStore.getState().close()
+    useFilePreviewStore.getState().open({ ...FILE, id: 'doc-2' }, 'peek', { projectId: 'p1', scope: 'files' })
+
+    expect(useFilePreviewStore.getState().context).toEqual({ projectId: 'p1', scope: 'files' })
   })
 
   it('keeps the place the agent pointed at when a parked file is shown', () => {

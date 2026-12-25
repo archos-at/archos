@@ -1,8 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   // The rule set is the one `next/core-web-vitals` + `next/typescript` + our own
-  // blocks enforced under ESLint, rule for rule; docs/contributing/lint-evaluation.md
-  // maps each one. The categories are switched off so that list is the WHOLE
+  // blocks enforced under ESLint, rule for rule. The categories are switched off so that list is the WHOLE
   // list: a category would quietly add every rule oxlint later files under it.
   "plugins": ["typescript", "react", "nextjs", "jsx-a11y", "import"],
   "jsPlugins": ["./eslint-rules/index.mjs"],
@@ -131,7 +130,6 @@
         "i18n/**/*.{ts,tsx}",
         "shared/**/*.{ts,tsx}",
         "types/**/*.{ts,tsx}",
-        "utils/**/*.{ts,tsx}",
         "tests/test-utils/**/*.{ts,tsx}",
         "tests/mocks/**/*.{ts,tsx}",
         "proxy.ts",
@@ -160,10 +158,18 @@
         // unrelated runs red. See eslint-rules/motion-vocabulary.mjs.
         "grid/motion-vocabulary": "warn",
 
+        // What comes and goes under a condition has a place that plays it in and out.
+        // See eslint-rules/arrival-place.mjs.
+        "grid/arrival-place": "error",
+
         // A text field's focus stays inside its box: an outward ring on a
         // field in a scroll box is cut (the rail's rename field, 2026-11-24).
         // See eslint-rules/field-focus-inside.mjs.
         "grid/field-focus-inside": "error",
+
+        // A class that compiles and does nothing where it stands.
+        // See eslint-rules/dead-class.mjs.
+        "grid/dead-class": "error",
 
         // A control a finger presses is 44px on a touch screen.
         // See eslint-rules/touch-target.mjs.
@@ -182,13 +188,16 @@
         // The other half of the tenant boundary, and the half row-level
         // security cannot backstop: `getCached` answers from the store BEFORE
         // the loader runs, so an unpartitioned key never reaches a tenant scope
-        // at all. It has already happened once (gotchas.md, "Cached project
-        // context comes back belonging to another tenant") and the keys were
+        // at all. One office was once served another's cached project context,
+        // and the keys were
         // ad-hoc template strings at 28 call sites when the caching audit
         // counted them. ERROR, with a reasoned allowlist in
         // eslint-rules/global-cache-keys.mjs for the keys that really are one
         // per deployment. See eslint-rules/require-tenant-cache-key.mjs.
         "grid/require-tenant-cache-key": "error",
+
+        // Parameters Postgres binds as a row or a pattern. See eslint-rules/sql-parameters.mjs.
+        "grid/sql-parameters": "error",
 
         // ESLint's `no-restricted-syntax`, which oxlint does not implement
         // natively; eslint-rules/no-restricted-syntax.mjs runs the same
@@ -214,6 +223,26 @@
             "message": "drizzle wraps the driver error: `error.code` is undefined and the SQLSTATE is on `cause`. Use isUniqueViolation(error, '<constraint>') from @/lib/db/errors."
           },
           {
+            // Only a selected column is decoded; a fragment typed `Date` arrives as text.
+            "selector": "TaggedTemplateExpression[tag.name='sql'] > TSTypeParameterInstantiation TSTypeReference[typeName.name='Date']",
+            "message": "sql<Date> is a type only: the driver returns text. Use max(column) / min(column) from drizzle-orm, or sql`…`.mapWith(column)."
+          },
+          {
+            // `NOT NULL` is NULL, which a WHERE drops: a row with a NULL column vanished from the negation.
+            "selector": "ImportDeclaration[source.value='drizzle-orm'] ImportSpecifier[imported.name='not']",
+            "message": "drizzle's not() leaves out every row for which the condition is NULL. Use isNotTrue(condition) from @/lib/db/predicates."
+          },
+          {
+            // `found_at` is a place in a list, not a time.
+            "selector": "CallExpression[callee.name='eq'][arguments.0.type='MemberExpression'][arguments.0.property.name=/At$/]:not([arguments.0.property.name='foundAt'])",
+            "message": "timestamptz holds microseconds and a Date milliseconds, so eq() never matches a time the database wrote. Use atInstant(column, date) from @/lib/db/predicates."
+          },
+          {
+            // A hand-written savepoint left the drizzle transaction failed after the refused insert was caught.
+            "selector": "TemplateElement[value.raw=/\\bSAVEPOINT\\b/i]",
+            "message": "Take a savepoint with drizzle's nested tx.transaction(async (savepoint) => …): a hand-written SAVEPOINT leaves the outer transaction failed."
+          },
+          {
             // pdf.js drains its text stream with `for await`, and Safari before
             // 27 cannot iterate a ReadableStream: every cited passage went
             // unmarked there while the page rendered fine.
@@ -221,13 +250,35 @@
             "message": "page.getTextContent() iterates a ReadableStream with for-await, which Safari before 27 cannot do. Use readPageTextItems(page) from features/knowledge/lib/pdfjs-runtime."
           },
           {
+            // Node's ICU puts thin spaces round the range dash where Chromium
+            // puts plain ones, so a server-rendered range never hydrates.
+            "selector": "CallExpression[callee.property.name=/^formatRange(ToParts)?$/]",
+            "message": "Intl's formatRange writes other spaces on the server than in the browser, and React fails hydration (#418). Use formatDayRange from @/lib/format."
+          },
+          {
             // Seven modules each built their own ioredis client: four refused
             // their first command on a cold connection ("Stream isn't
             // writeable"), the event bus opened one per open stream, and every
             // one logged each reconnect attempt, so a ninety-second Dragonfly
             // restart was three thousand warn lines.
+            "selector": "ImportDeclaration[source.value='fflate'] > ImportSpecifier[imported.name=/^unzip(Sync)?$/]",
+            "message": "fflate reads a member name the archive does not mark as UTF-8 as Latin-1, so a zip a Mac packed loses its umlauts. Use unzipNamed from @/shared/utils/unzip-named."
+          },
+          {
             "selector": "CallExpression[callee.name='require'][arguments.0.value='ioredis']",
             "message": "Open Dragonfly connections through createRedisClient from @/lib/redis/connect.js: it queues a cold client's first command and logs an outage once, not every reconnect attempt."
+          },
+          {
+            // The open conversation is a new object with every flush of a
+            // streaming answer, so whoever holds it renders with each one.
+            "selector": "CallExpression[callee.name='useChatStore'] > ArrowFunctionExpression.arguments > MemberExpression.body[property.name=/^(currentConversation|conversations)$/]",
+            "message": "This component would render with every flush of a streaming answer. Select the field you show (s.currentConversation?.id), or a list through useShallow."
+          },
+          {
+            // Chips and lists remember what a document was called and whether
+            // it is still there until they are told that it changed.
+            "selector": "CallExpression[callee.name='fetch']:matches([arguments.0.value=/^.api.(session.)?documents./], [arguments.0.quasis.0.value.raw=/^.api.(session.)?documents./]):not([arguments.0.quasis.1.value.raw=/(revision-compare|request-release)$/]) > ObjectExpression > Property[key.name='method'][value.value=/^(POST|PUT|PATCH|DELETE)$/]",
+            "message": "Send a request that changes a document through changeDocuments from @/lib/documents/document-changes, so every surface that remembers the document reads it again."
           }
         ]
       }
@@ -241,10 +292,22 @@
       "rules": { "grid/require-tenant-scope": "error" }
     },
     {
+      "files": ["app/**/*.{ts,tsx}", "ui/**/*.{ts,tsx}", "shared/**/*.{ts,tsx}"],
+      "rules": {
+        "grid/no-restricted-browser-syntax": [
+          "error",
+          {
+            "selector": ":matches(ImportExpression, ImportDeclaration[importKind='value'])[source.value=/^pdfjs-dist/]",
+            "message": "Open a PDF through loadPdfjs() from features/knowledge/lib/pdfjs-runtime: a bare pdf.js throws in getPage once Back shows a route whose document its cleanup destroyed, and finds no wasm decoder."
+          }
+        ]
+      }
+    },
+    {
       // A module imports the table it uses (`@/lib/db/schema/projects`), never
       // the schema barrel: the barrel puts all 60-odd table files below every
       // spec that reaches the importer, so a change to one table re-ran ~770
-      // specs (docs/audit/blast-radius-2026-10.md §7.2). Only the drizzle
+      // specs. Only the drizzle
       // client (`lib/db/index.ts`, which imports it as `./schema` for the
       // relational query API) needs the whole object. Specs are exempt below.
       // The route override after this one replaces it for `app`, where no
@@ -256,7 +319,6 @@
         "i18n/**/*.{ts,tsx}",
         "shared/**/*.{ts,tsx}",
         "types/**/*.{ts,tsx}",
-        "utils/**/*.{ts,tsx}",
         "tests/test-utils/**/*.{ts,tsx}",
         "tests/mocks/**/*.{ts,tsx}",
         "proxy.ts",
@@ -270,6 +332,10 @@
               {
                 "name": "@/lib/db/schema",
                 "message": "Import the table's own module, e.g. `@/lib/db/schema/projects`: the barrel makes every spec that reaches this file re-run on any table change."
+              },
+              {
+                "name": "katex",
+                "message": "Draw a formula with MarkdownRenderer: it bounds how large and how long a formula someone else wrote may get."
               }
             ]
           }
@@ -329,7 +395,7 @@
         "i18n/**/*.spec.{ts,tsx}",
         "shared/**/*.spec.{ts,tsx}",
         "types/**/*.spec.{ts,tsx}",
-        "utils/**/*.spec.{ts,tsx}",
+        "{purger,workers,scripts,observability,config}/**/*.spec.{ts,mjs}",
         "tests/*.spec.ts",
         "proxy.spec.ts",
         "instrumentation.spec.ts"
@@ -337,8 +403,34 @@
       "rules": {
         "grid/require-tenant-scope": "off",
         "grid/require-tenant-cache-key": "off",
-        "grid/no-restricted-syntax": "off",
+        "grid/sql-parameters": "off",
+        "grid/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "CallExpression[callee.name=/^before(Each|All)$/] > ArrowFunctionExpression > CallExpression.body[callee.property.name=/^(mock|spyOn$)/]",
+            "message": "A function returned from a hook is its teardown, so this mock is called once more after the test. Give the hook a block body: beforeEach(() => { mock.mockReset() })."
+          }
+        ],
+        "grid/no-restricted-browser-syntax": "off",
         "typescript/no-restricted-imports": "off"
+      }
+    },
+    {
+      // On a shared runner a clock counts the wait for a core, so a time limit fails
+      // on whoever merges next (`Expected: < 40`, `Received: 41.53`, 2026-12-07).
+      "files": ["**/*.{spec,test}.{ts,tsx,mjs}"],
+      "rules": {
+        "grid/no-restricted-syntax": [
+          "error",
+          {
+            "selector": "CallExpression[callee.property.name=/^toBeLessThan/][callee.object.arguments.0.operator='-'][callee.object.arguments.0.left.callee.property.name=/^(now|threadCpuUsage|cpuUsage)$/]",
+            "message": "A time limit fails on a busy runner. Count the work, await the event, or use an input so large that only a linear reader ever finishes."
+          },
+          {
+            "selector": "VariableDeclarator[init.operator='-'][init.left.callee.property.name=/^(now|threadCpuUsage|cpuUsage)$/][init.left.callee.object.name=/^(performance|process|Date)$/][init.right.type='Identifier']",
+            "message": "A measured duration in a spec becomes a time limit, which fails on a busy runner. Count the work, await the event, or use an input so large that only a linear reader ever finishes."
+          }
+        ]
       }
     },
     {

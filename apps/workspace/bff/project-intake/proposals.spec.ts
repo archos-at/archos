@@ -1,3 +1,4 @@
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 /**
  * @vitest-environment node
  */
@@ -9,7 +10,6 @@ import { AT_SETUP_RECORDS } from './at-setup.fixtures'
 import { buildingsOf } from './buildings'
 import {
   buildingRelativeKey,
-  dismissedProposal,
   planProposal,
   planProposalConfirmation,
   proposalValueRefusal,
@@ -111,14 +111,6 @@ describe('a proposed building', () => {
     expect(again.proposals[0].values.map((value) => value.key)).toEqual(['escape_level_m', 'storeys_above_ground'])
   })
 
-  it('is refused once a person dismissed that name, by this reading or any later one', () => {
-    const dismissed = [dismissedProposal({ name: 'Haus B – Hofhaus' })]
-    const plan = propose('HAUS B – HOFHAUS', [held('escape_level_m', 7)], [], emptyProjectProfile(), dismissed)
-
-    expect(plan.result).toEqual({ outcome: 'refused', reason: 'dismissed', proposalId: null, buildingId: null, values: [] })
-    expect(plan.proposals).toEqual([])
-  })
-
   it('is refused for a building the project has, naming it so the values go on its key', () => {
     const plan = propose('Haus B', [], [], profileWith({ 'building_name@bldg2': 'Haus B', 'building_type@bldg1': 'building' }))
 
@@ -211,16 +203,5 @@ describe('confirming a proposed building', () => {
     expect(planned.profile.assumptions['storeys_above_ground@bldg1']?.value).toBe(9)
     expect(planned.results).toContainEqual({ key: 'escape_level_m@bldg1', outcome: 'refused', reason: 'dismissed' })
     expect(planned.changedKeys).not.toContain('escape_level_m@bldg1')
-  })
-
-  it('leaves out a value whose file is no longer readable when the person confirms', () => {
-    const planned = confirm(emptyProjectProfile(), proposal('Haus B – Hofhaus', [held('escape_level_m', 7)]), {
-      ...confirmation,
-      readableFiles: new Set<string>(),
-    })
-
-    expect(buildingsOf(planned.profile, definition)).toEqual([{ id: 'bldg1', name: 'Haus B – Hofhaus' }])
-    expect(planned.profile.assumptions['escape_level_m@bldg1']).toBeUndefined()
-    expect(planned.results).toEqual([{ key: 'escape_level_m@bldg1', outcome: 'refused', reason: 'unreadable-file' }])
   })
 })

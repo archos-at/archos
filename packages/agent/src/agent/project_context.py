@@ -10,21 +10,18 @@ from functools import cache
 from typing import Any
 from typing import Literal
 
+from agent.common.bff_http import SignedEnvelope
 from agent.common.tool_declaration import Needs
 from agent.common.tool_declaration import declared_tools
 from agent.profile_names import normalize_profile_token
 
-PROJECT_CONTEXT_HEADER = "x-project-context"
-PROJECT_MEMORY_HEADER = "x-project-memory"
 MEMORY_HEADER_MAX_CHARS = 3000
-ORG_INSTRUCTIONS_HEADER = "x-org-instructions"
 
 ORG_INSTRUCTIONS_MAX_CHARS = 1500
 
 ORG_INSTRUCTIONS_TRUNCATED_MARKER = f"[Cut off at {ORG_INSTRUCTIONS_MAX_CHARS} characters — the rest was not sent.]"
 
 PROJECT_ID_HEADER = "x-project-id"
-MEMORY_REFLECTION_FEATURE_HEADER = "x-feature-memory-reflection"
 ORGANIZATION_ID_HEADER = "x-organization-id"
 USER_ID_HEADER = "x-user-id"
 
@@ -54,10 +51,6 @@ def tool_context_requirements() -> dict[str, tuple[str, ...]]:
     }
 
 
-MODEL_OVERRIDES_HEADER = "x-model-overrides"
-BUDGET_HEADER = "x-budget"
-DISABLED_SOURCES_HEADER = "x-disabled-sources"
-
 _FEDERAL_STATE_TOKENS = frozenset(
     {
         "vienna",
@@ -79,11 +72,11 @@ logger = logging.getLogger(__name__)
 def _normalize_federal_state(value: Any) -> str | None:
     if not isinstance(value, str):
         return None
-    token = normalize_profile_token("federal_state", value.strip().lower())
-    if token in _FEDERAL_STATE_TOKENS:
-        return token
-    if token:
-        logger.debug("RequestContext: unknown federal_state token %r — treating as absent", token)
+    state = normalize_profile_token("federal_state", value.strip().lower())
+    if state in _FEDERAL_STATE_TOKENS:
+        return state
+    if state:
+        logger.debug("RequestContext: unknown federal_state token %r — treating as absent", state)
     return None
 
 
@@ -196,6 +189,10 @@ def _as_epoch_millis(value: Any) -> int | None:
     return int(value)
 
 
+def _signed(header: str | None, signature: str | None) -> SignedEnvelope | None:
+    return SignedEnvelope(header=header, signature=signature) if header and signature else None
+
+
 @dataclass(frozen=True)
 class RequestContext:
     organization_id: str | None = None
@@ -217,6 +214,10 @@ class RequestContext:
     envelope_signature: str | None = None
     context_transport: Literal["bff"] | None = None
     requester: dict[str, str | None] | None = None
+
+    @property
+    def signed_envelope(self) -> SignedEnvelope | None:
+        return _signed(self.envelope_header, self.envelope_signature)
 
     @classmethod
     def from_context(cls) -> RequestContext:
@@ -324,14 +325,6 @@ def bind_worker_identity(
     )
 
 
-def get_profile_context_from_context() -> str | None:
-    return RequestContext.from_context().project_context
-
-
-def get_memory_digest_from_context() -> str | None:
-    return RequestContext.from_context().project_memory
-
-
 def compose_project_context(context: str | None, memory: str | None) -> str | None:
     if context and memory:
         return f"{context}\n\n{memory}"
@@ -343,20 +336,12 @@ def get_project_context_from_context() -> str | None:
     return compose_project_context(ctx.project_context, ctx.project_memory)
 
 
-def get_org_instructions_from_context() -> str | None:
-    return RequestContext.from_context().org_instructions
-
-
 def get_project_id_from_context() -> str | None:
     return RequestContext.from_context().project_id
 
 
 def get_organization_id_from_context() -> str | None:
     return RequestContext.from_context().organization_id
-
-
-def get_memory_reflection_enabled_from_context() -> bool:
-    return RequestContext.from_context().memory_reflection_enabled
 
 
 def get_user_message_id_from_context() -> str | None:
@@ -386,6 +371,10 @@ def get_signed_request_context() -> RequestContext | None:
 def get_request_envelope_from_context() -> tuple[str | None, str | None]:
     ctx = RequestContext.from_context()
     return ctx.envelope_header, ctx.envelope_signature
+
+
+def get_signed_envelope_from_context() -> SignedEnvelope | None:
+    return _signed(*get_request_envelope_from_context())
 
 
 def get_conversation_id_from_context() -> str | None:

@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "ci" / "dependabot_merge.py"
@@ -90,3 +91,17 @@ def test_the_rules_cli_prints_shell_assignments_the_workflow_sources():
     rules = json.dumps([status_rule({"context": "CI OK", "integration_id": ACTIONS})])
     assert run_cli("rules", stdin=rules).splitlines() == ["ci_ok_required=true", "reviews=0"]
     assert run_cli("rules", stdin="[]").splitlines() == ["ci_ok_required=false", "reviews=0"]
+
+
+@pytest.mark.parametrize("dependencies", ["deepagents", "langgraph, deepagents"])
+def test_an_exactly_pinned_agent_runtime_waits_for_a_person_even_on_a_patch(mod, dependencies):
+    merge, reason = mod.decide("version-update:semver-patch", "/", dependencies)
+    assert merge is False
+    assert "person" in reason
+
+
+def test_dependabot_proposes_the_agent_runtime_as_its_own_pull_request():
+    config = yaml.safe_load((ROOT / ".github" / "dependabot.yml").read_text(encoding="utf-8"))
+    uv = next(update for update in config["updates"] if update["package-ecosystem"] == "uv")
+    assert "deepagents" not in [rule["dependency-name"] for rule in uv["ignore"]]
+    assert "deepagents" in uv["groups"]["python-minor-patch"]["exclude-patterns"]

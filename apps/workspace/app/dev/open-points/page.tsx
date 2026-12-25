@@ -42,6 +42,8 @@ const mark = (document: (typeof DOCUMENTS)[number], overrides: Partial<ProjectMa
     id: `dev-mark-${serial}`,
     documentId: document.id,
     documentName: document.name,
+    projectId: PROJECT,
+    projectName: 'Wohnhaus Lend',
     number: serial,
     page: 1,
     shape: 'point',
@@ -185,7 +187,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
           },
         })
       }
-      if (url.pathname === `/api/projects/${PROJECT}/annotations`) {
+      if (url.pathname === '/api/issues') {
         await pause()
         if (Date.now() < failUntil) {
           return Response.json({ error: 'Unavailable', code: 'UNAVAILABLE' }, { status: 503 })

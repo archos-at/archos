@@ -79,6 +79,14 @@ describe.skipIf(!url)('setting a finding aside, against Postgres', () => {
     expect(await setAside(id)).toBeNull()
   })
 
+  it('sets aside an open finding somebody has already marked done', async () => {
+    const id = await insertMark('deviation')
+    await as(ORG, () =>
+      db.execute(sql`UPDATE document_annotations SET status = 'open', accepted_by = ${ANNA}, accepted_at = now(), done_by = ${ANNA}, done_at = now(), done_how = 'changed' WHERE id = ${id}::uuid`)
+    )
+    expect(await setAside(id, 'open')).toMatchObject({ status: 'dismissed', setAsideReason: 'intended', doneBy: null, doneAt: null, doneHow: null })
+  })
+
   it('sets nothing aside that is no finding', async () => {
     const id = await insertMark(null)
     expect(await setAside(id)).toBeNull()

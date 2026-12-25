@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -87,7 +88,9 @@ export function PlatformSkillCreateDialog({
             />
             <FieldDescription>{t('skills.create.descriptionHint')}</FieldDescription>
           </Field>
-          {error ? <FieldError>{error}</FieldError> : null}
+          <Arrival>
+            {error ? <FieldError>{error}</FieldError> : null}
+          </Arrival>
           <DialogFooter>
             <Button type="button" variant="secondary" onClick={() => onOpenChange(false)} data-testid="platform-skill-create-cancel">
               {t('skills.cancel')}

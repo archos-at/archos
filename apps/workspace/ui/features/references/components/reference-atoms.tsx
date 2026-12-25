@@ -6,7 +6,7 @@ import { Chip } from '@/components/ui/chip'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useLocale, useTranslations } from '@/i18n'
 import { referencesCopy } from '@/i18n/namespaces/references'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import type {
   ReferenceDecision,
@@ -21,7 +21,7 @@ export function ReferenceProjectLink({ project }: { project: { id: string; name:
     <Link
       href={`/app/projects/${project.id}`}
       className={cn(
-        'after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring/60',
+        'after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring/60',
       )}
     >
       {project.name}
@@ -117,7 +117,7 @@ export function ReferenceDecisionItem({ decision }: { decision: ReferenceDecisio
 export function ReferencePermitItem({ permit }: { permit: ReferencePermit }): JSX.Element {
   const t = useTranslations(referencesCopy)
   const { locale } = useLocale()
-  const issuer = [permit.authority, permit.issuedOn ? t('permits.issuedOn', { date: formatCalendarDate(permit.issuedOn, locale) }) : null]
+  const issuer = [permit.authority, permit.issuedOn ? t('permits.issuedOn', { date: formatDate(permit.issuedOn, locale) }) : null]
     .filter(Boolean)
     .join(' · ')
   return (

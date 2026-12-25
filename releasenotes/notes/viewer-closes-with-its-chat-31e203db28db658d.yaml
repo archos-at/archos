@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-22
+fixes:
+  - >
+    A file open beside a chat now closes when you switch to another chat,
+    instead of staying next to a conversation it has nothing to do with.

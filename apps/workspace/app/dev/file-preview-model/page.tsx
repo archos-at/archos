@@ -77,7 +77,7 @@ const MODEL: BimModelHeaderView = {
   elementCount: SUMMARY.totals.elements,
   errorMessage: null,
   summary: SUMMARY,
-  updatedAt: '2026-08-04T08:34:00Z',
+  arrivedAt: '2026-08-04T08:34:00Z',
 }
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {

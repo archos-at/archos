@@ -7,6 +7,7 @@ export const FILE_RUN_SLOT = 'file-run:'
 export const LONG_RUN_MS = 10_000
 
 const OFFICE_SKILLS: Readonly<Record<string, readonly DraftFileFormat[] | 'any'>> = {
+  'making-files': 'any',
   'execute': 'any',
   'docx': ['word'],
   'xlsx': ['excel', 'csv'],
@@ -243,6 +244,17 @@ interface Group {
   members: Member[]
 }
 
+/** A result worth reading holds a figure and is whole. */
+export const hasFigure = (result: string | undefined): boolean =>
+  Boolean(result && /\d/.test(result) && !result.endsWith('…'))
+
+const isHelper = (group: Group, groups: readonly Group[], live: boolean): boolean => {
+  if (group.file || !groups.some((other) => other.file)) return false
+  const last = group.members.at(-1)!.run
+  if (last.status === 'ok') return !group.members.some(({ run }) => run.status === 'ok' && hasFigure(run.result))
+  return live || groups.some((other) => other.members.some(({ run }) => run.index > last.index && run.status === 'ok'))
+}
+
 export function fileWork(steps: readonly StoredThinkingStep[], live: boolean): FileWork[] {
   const groups: Group[] = []
   const byFile = new Map<string, Group>()
@@ -269,7 +281,7 @@ export function fileWork(steps: readonly StoredThinkingStep[], live: boolean): F
       group.members.push({ run, kind: kindOf(run, file), ...(reason ? { reason } : {}) })
     }
   }
-  return groups.map((group) => {
+  return groups.filter((group) => !isHelper(group, groups, live)).map((group) => {
     const runs = group.members.map((member) => member.run)
     const first = runs[0]!
     const work = phasesOf(group.members, live)
@@ -278,7 +290,8 @@ export function fileWork(steps: readonly StoredThinkingStep[], live: boolean): F
         ? [{ kind: 'prepare', state: 'done', attempts: 1 }, ...work]
         : work
     const elapsedMs = sumElapsed(runs)
-    const result = [...runs].reverse().find((run) => run.status === 'ok' && run.result)?.result
+    const latest = runs.findLast((run) => run.status === 'ok' && run.result)?.result
+    const result = group.file || hasFigure(latest) ? latest : undefined
     return {
       key: group.key,
       ...(group.file ? { file: group.file, format: formatOfFile(group.file) } : {}),
@@ -298,8 +311,6 @@ export const fileWorkHeading = (works: readonly FileWork[]): 'both' | 'files' | 
   const calculations = works.some((work) => !work.file)
   return files && calculations ? 'both' : files ? 'files' : 'calculations'
 }
-
-export const hasFileWork = (steps: readonly StoredThinkingStep[]): boolean => steps.some(isFileRun)
 
 export const fileDisplayName = (file: string): string => file.slice(file.lastIndexOf('/') + 1)
 

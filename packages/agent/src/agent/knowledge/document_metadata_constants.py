@@ -1,12 +1,8 @@
 from __future__ import annotations
 
 import logging
-from typing import TYPE_CHECKING
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
-
-if TYPE_CHECKING:
-    pass
 
 logger = logging.getLogger(__name__)
 
@@ -102,3 +98,5 @@ _RETAINED_COLUMNS = (*_LEGACY_RETAINED_COLUMNS, "superseded_by_id")
 
 
 REFUSAL_REASON = "Von einer Person abgelehnt."
+REOPENED_REASON = "Eine Person hat ihre Entscheidung zurückgenommen."
+REOPENED_CONFIDENCE = 0.5

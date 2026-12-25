@@ -1,5 +1,5 @@
 import type { ProjectPrimitiveValue, ProjectProfile } from './types'
-import { type BuildingInstance, answerKeyFor, modeKeyFor } from './intake-building-keys'
+import { BUILDING_ID_IN_KEY, type BuildingInstance, answerKeyFor, modeKeyFor } from './intake-building-keys'
 import { isIntakeAnswerProvided } from './intake-conditions'
 
 const LEGACY_TECHNOLOGY_KEYS = ['pv', 'ventilation', 'cooling', 'infiltration'] as const
@@ -205,4 +205,31 @@ export function applyLegacyAnswerBridges(
   }
   appendText('G1', 'context_plot')
   appendText('G4', 'context_other')
+}
+
+const LEGACY_SOURCES: ReadonlyArray<{ question: string; writes: string; from: readonly string[] }> = [
+  { question: 'B4', writes: 'hazard_zones', from: ['contaminated_land', 'tree_stock', 'protected_area'] },
+  { question: 'B7', writes: 'district_heating_status', from: ['district_heating_zone', 'district_heating'] },
+  { question: 'E2', writes: 'further_technology', from: LEGACY_TECHNOLOGY_KEYS },
+  { question: 'F4', writes: 'funding', from: ['certification'] },
+  { question: 'G1', writes: 'context_description', from: ['context_plot'] },
+  { question: 'G4', writes: 'context_special_solutions', from: ['context_other'] },
+]
+
+/** The older facts a saved question was opened with: its new answer holds them, or somebody took them out. */
+export function legacyFactsAnsweredAgain(stored: ProjectProfile, saved: ProjectProfile): Set<string> {
+  const buildings = [...new Set(Object.keys(stored.facts).flatMap((key) => BUILDING_ID_IN_KEY.exec(key)?.[1] ?? []))]
+  const opened: Record<string, ProjectPrimitiveValue> = {}
+  applyLegacyAnswerBridges({ ...stored, unknowns: [], assumptions: {} }, opened, buildings.map((id) => ({ id, name: id })))
+
+  const answered = new Set<string>()
+  for (const buildingId of [undefined, ...buildings]) {
+    for (const { question, writes, from } of LEGACY_SOURCES) {
+      if (opened[answerKeyFor(question, buildingId)] === undefined) continue
+      const written = answerKeyFor(writes, buildingId)
+      if (!(written in saved.facts) && !saved.unknowns.includes(written)) continue
+      for (const key of from) answered.add(answerKeyFor(key, buildingId))
+    }
+  }
+  return answered
 }

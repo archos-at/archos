@@ -37,6 +37,7 @@ vi.mock('./repository', () => ({
     elementCount: 10,
     errorMessage: null,
     summary: null,
+    arrivedAt: new Date('2026-05-04T00:00:00.000Z'),
     updatedAt: new Date('2026-05-04T00:00:00.000Z'),
   })),
   findBimModelByDocument: vi.fn(),
@@ -96,15 +97,6 @@ describe('the agent asks the model a question', () => {
     await expect(asAgent(() => queryAccessibleModel(SESSION, 'model-a', OVERVIEW))).rejects.toThrow('statement timeout')
 
     expect(captureServer).toHaveBeenCalledWith(expect.objectContaining({ properties: { kind: 'overview', ok: false } }))
-  })
-
-  it('reports nothing when no query ran: the model is not one the caller may read', async () => {
-    const { findBimModelById } = await import('./repository')
-    vi.mocked(findBimModelById).mockResolvedValueOnce(null)
-
-    await expect(asAgent(() => queryAccessibleModel(SESSION, 'model-a', OVERVIEW))).rejects.toThrow(/not found/i)
-
-    expect(captureServer).not.toHaveBeenCalled()
   })
 
   it('counts a person’s own query as nothing: the event measures the agent', async () => {

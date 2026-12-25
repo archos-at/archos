@@ -62,12 +62,25 @@ def is_safe_zip_member(member_name: str, base_dir: Path) -> bool:
     return target == base_resolved or base_resolved in target.parents
 
 
+_NAME_IS_UTF8 = 0x800
+
+
+def _member_name(member: zipfile.ZipInfo) -> str:
+    if member.flag_bits & _NAME_IS_UTF8:
+        return member.orig_filename
+    raw = member.orig_filename.encode("cp437")
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return raw.decode("cp850")
+
+
 def _open_archive(content: bytes) -> zipfile.ZipFile:
     try:
         archive = zipfile.ZipFile(io.BytesIO(content))
     except zipfile.BadZipFile as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=f"Invalid ZIP archive: {exc}") from exc
-    paths = [normalised_name(member.orig_filename) for member in archive.infolist() if not member.is_dir()]
+    paths = [normalised_name(_member_name(member)) for member in archive.infolist() if not member.is_dir()]
     if len(set(paths)) != len(paths):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST, detail="The ZIP holds one member path twice; remove the duplicate"
@@ -84,10 +97,10 @@ def extract_zip_pdfs(content: bytes) -> tuple[list[tuple[str, bytes]], list[tupl
 
     archive = _open_archive(content)
     for member in archive.infolist():
-        member_name = member.orig_filename
+        member_name = _member_name(member)
         if member.is_dir() or member_name.endswith("/"):
             continue
-        display = Path(member.filename).name or member.filename
+        display = Path(member_name).name or member_name
         if not is_safe_zip_member(member_name, base_dir):
             rejected.append((display, "unsafe name (a NUL, a backslash, absolute or one that leaves the archive)"))
             continue

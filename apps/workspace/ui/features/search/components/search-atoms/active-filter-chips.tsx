@@ -1,6 +1,6 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import type { JSX, ReactNode, Ref } from 'react'
 import { X } from 'lucide-react'
 
 import { Chip, ChipLabel } from '@/components/ui/chip'
@@ -13,9 +13,9 @@ export function ActiveFilters({ children }: { children: ReactNode }): JSX.Elemen
   )
 }
 
-export function RemovableChip({ label, removeLabel, onRemove }: { label: string; removeLabel: string; onRemove: () => void }): JSX.Element {
+export function RemovableChip({ ref, label, removeLabel, onRemove }: { ref?: Ref<HTMLSpanElement>; label: string; removeLabel: string; onRemove: () => void }): JSX.Element {
   return (
-    <Chip asChild variant="secondary" interactive size="md">
+    <Chip ref={ref} asChild variant="secondary" interactive size="md">
       <button type="button" onClick={onRemove} aria-label={removeLabel} title={label} data-attr="search-filter-remove">
         <ChipLabel>{label}</ChipLabel>
         <X aria-hidden />

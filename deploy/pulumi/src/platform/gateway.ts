@@ -10,7 +10,7 @@ import { EDGE_SHUTDOWN, SURGE_ONLY_STRATEGY } from "./rollout";
 import { EDGE_RATE_LIMIT, EDGE_TIMEOUT, LANGFUSE, PLATFORM_RESOURCES, QDRANT, HELM_RELEASE_TIMEOUT_SECONDS } from "../constants";
 import { MCP_GATEWAY } from "./mcp-gateway-config";
 import { logicalName, objectName } from "../names";
-import { formerDomainListener, formerDomainRedirects, formerMcpGatewayHost } from "../app/former-domain";
+import { formerDomainListener, httpsListener, formerDomainRedirects, formerMcpGatewayHost } from "../app/former-domain";
 import { CMS } from "../config/cms";
 import { scaledCpuRequest } from "../config/cpu-requests";
 
@@ -46,13 +46,19 @@ export const EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY: Record<string, string> = {
   route_name: "%ROUTE_NAME%",
 };
 
+const GUEST_LINK = "request.url_path.startsWith('/g/') || request.url_path.startsWith('/api/guest/enter/')";
+
+const stdoutLog = (json: Record<string, string>, matches: string) => ({
+  format: { type: "JSON" as const, json },
+  matches: [matches],
+  sinks: [{ type: "File" as const, file: { path: "/dev/stdout" } }],
+});
+
 export const EDGE_TELEMETRY: NonNullable<IEnvoyProxySpec["telemetry"]> = {
   accessLog: {
     settings: [
-      {
-        format: { type: "JSON", json: EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY },
-        sinks: [{ type: "File", file: { path: "/dev/stdout" } }],
-      },
+      stdoutLog(EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY, `!(${GUEST_LINK})`),
+      stdoutLog({ ...EDGE_ACCESS_LOG_FIELDS_WITHOUT_QUERY, "x-envoy-origin-path": "[guest link]" }, GUEST_LINK),
     ],
   },
 };
@@ -140,6 +146,7 @@ export function installGatewayResources(
   namespace: pulumi.Input<string>,
   issuerName: pulumi.Input<string>,
   dependsOn: pulumi.Resource[],
+  routedServices: pulumi.Resource[],
 ): { gatewayClass: k8s.apiextensions.CustomResource; gateway: k8s.apiextensions.CustomResource } {
   const gatewayClassSpec: IGatewayClassSpec = {
     controllerName: "gateway.envoyproxy.io/gatewayclass-controller",
@@ -202,58 +209,25 @@ export function installGatewayResources(
     { provider, dependsOn },
   );
 
-  const langfuseListeners: IGatewaySpec["listeners"] = cfg.langfuse.enabled
+  const langfuseListeners = cfg.langfuse.enabled
+    ? [httpsListener(LANGFUSE.listenerName, cfg.langfuse.domain, objectName("langfuseTls"))]
+    : [];
+
+  const qdrantListeners = cfg.qdrant.dashboard.enabled
+    ? [httpsListener(QDRANT.dashboard.listenerName, cfg.qdrant.dashboard.domain, QDRANT.dashboard.tlsSecret)]
+    : [];
+
+  const cmsListeners = cfg.cms.enabled
     ? [
-        {
-          name: LANGFUSE.listenerName,
-          port: 443,
-          protocol: "HTTPS",
-          hostname: cfg.langfuse.domain,
-          tls: { mode: "Terminate", certificateRefs: [{ name: objectName("langfuseTls") }] },
-          allowedRoutes: { namespaces: { from: "Same" } },
-        },
+        httpsListener(CMS.listenerName, cfg.cms.domain, CMS.tlsSecret, {
+          from: "Selector",
+          selector: { matchLabels: { "kubernetes.io/metadata.name": CMS.namespace } },
+        }),
       ]
     : [];
 
-  const qdrantListeners: IGatewaySpec["listeners"] = cfg.qdrant.dashboard.enabled
-    ? [
-        {
-          name: QDRANT.dashboard.listenerName,
-          port: 443,
-          protocol: "HTTPS",
-          hostname: cfg.qdrant.dashboard.domain,
-          tls: { mode: "Terminate", certificateRefs: [{ name: QDRANT.dashboard.tlsSecret }] },
-          allowedRoutes: { namespaces: { from: "Same" } },
-        },
-      ]
-    : [];
-
-  const cmsListeners: IGatewaySpec["listeners"] = cfg.cms.enabled
-    ? [
-        {
-          name: CMS.listenerName,
-          port: 443,
-          protocol: "HTTPS",
-          hostname: cfg.cms.domain,
-          tls: { mode: "Terminate", certificateRefs: [{ name: CMS.tlsSecret }] },
-          allowedRoutes: {
-            namespaces: { from: "Selector", selector: { matchLabels: { "kubernetes.io/metadata.name": CMS.namespace } } },
-          },
-        },
-      ]
-    : [];
-
-  const mcpGatewayListeners: IGatewaySpec["listeners"] = cfg.mcpGateway.enabled
-    ? [
-        {
-          name: MCP_GATEWAY.listenerName,
-          port: 443,
-          protocol: "HTTPS",
-          hostname: cfg.mcpGateway.domain,
-          tls: { mode: "Terminate", certificateRefs: [{ name: MCP_GATEWAY.tlsSecret }] },
-          allowedRoutes: { namespaces: { from: "Same" } },
-        },
-      ]
+  const mcpGatewayListeners = cfg.mcpGateway.enabled
+    ? [httpsListener(MCP_GATEWAY.listenerName, cfg.mcpGateway.domain, MCP_GATEWAY.tlsSecret)]
     : [];
 
   const gatewaySpec: IGatewaySpec = {
@@ -268,30 +242,9 @@ export function installGatewayResources(
         protocol: "HTTP",
         allowedRoutes: { namespaces: { from: "Same" } },
       },
-      {
-        name: "https-app",
-        port: 443,
-        protocol: "HTTPS",
-        hostname: cfg.ingress.appDomain,
-        tls: { mode: "Terminate", certificateRefs: [{ name: objectName("appTls") }] },
-        allowedRoutes: { namespaces: { from: "Same" } },
-      },
-      {
-        name: "https-s3",
-        port: 443,
-        protocol: "HTTPS",
-        hostname: cfg.ingress.s3Domain,
-        tls: { mode: "Terminate", certificateRefs: [{ name: objectName("s3Tls") }] },
-        allowedRoutes: { namespaces: { from: "Same" } },
-      },
-      {
-        name: "https-web",
-        port: 443,
-        protocol: "HTTPS",
-        hostname: cfg.ingress.webDomain,
-        tls: { mode: "Terminate", certificateRefs: [{ name: objectName("webTls") }] },
-        allowedRoutes: { namespaces: { from: "Same" } },
-      },
+      httpsListener("https-app", cfg.ingress.appDomain, objectName("appTls")),
+      httpsListener("https-s3", cfg.ingress.s3Domain, objectName("s3Tls")),
+      httpsListener("https-web", cfg.ingress.webDomain, objectName("webTls")),
       ...langfuseListeners,
       ...qdrantListeners,
       ...cmsListeners,
@@ -313,7 +266,7 @@ export function installGatewayResources(
       },
       spec: gatewaySpec,
     },
-    { provider, dependsOn: [gatewayClass, envoyProxyConfig] },
+    { provider, dependsOn: [gatewayClass, envoyProxyConfig, ...routedServices] },
   );
 
   const clientTrafficPolicySpec: IClientTrafficPolicySpec = {

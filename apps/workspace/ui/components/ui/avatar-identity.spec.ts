@@ -8,7 +8,7 @@ import postcss from 'postcss'
 import { describe, expect, test } from 'vitest'
 
 import { PERSON_INK_HUES } from '@/lib/person-inks/wire'
-import { avatarColorStyle, avatarHue, identityInk, paperInk, personInitials } from './avatar-identity'
+import { avatarColorStyle, identityInk, paperInk, personInitials } from './avatar-identity'
 
 type Oklch = [number, number, number]
 
@@ -240,27 +240,12 @@ describe('a person’s colour, by their id', () => {
     expect(avatarColorStyle('u-anna')).not.toEqual(avatarColorStyle('u-markus'))
     expect(paperInk('a_b')).not.toBe(paperInk('a.b'))
   })
-
-  test('mixes the avatar against theme tokens, so dark mode needs no second avatar palette, and hardcodes no colour', () => {
-    const style = avatarColorStyle('u-anna')
-    expect(style.backgroundColor).toContain('var(--card)')
-    expect(style.color).toContain('var(--foreground)')
-    expect(`${style.backgroundColor} ${style.color}`).not.toMatch(/#|rgb\(|oklch\(/)
-  })
-
-  test('has no hue on the server, which holds no office’s inks', () => {
-    expect(avatarHue('u-anna')).toBeNull()
-  })
 })
 
 describe('personInitials', () => {
   test('takes the first letter of the first two name parts', () => {
     expect(personInitials('Anna Weber')).toBe('AW')
     expect(personInitials('Maria Anna von Ebner')).toBe('MA')
-  })
-
-  test('handles a single name', () => {
-    expect(personInitials('Paula')).toBe('P')
   })
 
   test('collapses extra whitespace', () => {

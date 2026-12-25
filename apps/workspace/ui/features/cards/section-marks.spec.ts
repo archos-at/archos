@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 import { describe, expect, it } from 'vitest'
 import { exportedNames, nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'

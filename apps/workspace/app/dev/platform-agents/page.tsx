@@ -21,7 +21,7 @@ export default function PlatformAgentsDevPage(): JSX.Element {
   if (process.env.NODE_ENV !== 'development') notFound()
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main data-testid="platform-agents-preview" className="mx-auto flex max-w-3xl flex-col gap-10 p-4 text-foreground sm:p-8">
         <Section title="Konsole und Gateway eingerichtet">
           <PlatformConnect state={PLATFORM_CONNECT_FIXTURES.both} runbookHref={PLATFORM_MCP_RUNBOOK_URL} />

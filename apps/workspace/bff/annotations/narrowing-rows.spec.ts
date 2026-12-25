@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { foundTheItem, measuredText, movedChange, regionOf, type ChangeRow } from './narrowing-rows'
 import type { KeptReading } from './measure-shapes'

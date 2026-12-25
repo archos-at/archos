@@ -11,6 +11,8 @@ from knowledge_layer.vector_store import reads
 from knowledge_layer.vector_store import retrieval
 from knowledge_layer.vector_store import schema
 from knowledge_layer.vector_store import scope_filter
+from knowledge_layer_testing.vector_store import chunk_texts
+from knowledge_layer_testing.vector_store import folder_cards
 from knowledge_layer_testing.vector_store import record
 from knowledge_layer_testing.vector_store import vector
 from knowledge_layer_testing.vector_store import write
@@ -110,11 +112,12 @@ class TestNoChunkReadSeesAFolder:
     def test_counts_and_facets(self, placed):
         assert placed.count(PROJECT) == 2
         assert placed.file_counts(PROJECT) == {"BS.pdf": 1, "Statik.pdf": 1}
-        assert placed.facet_counts(PROJECT, "folder_path") == {"Gutachten/Brandschutz": 1, "Gutachten": 1}
+        assert placed.facet_counts(PROJECT, "folder_ancestors") == {"gutachten/brandschutz": 1, "gutachten": 2}
         assert placed.scope_counts(schema.Physical.OFFICE) == {PROJECT: 2, RESTRICTED: 1}
 
     def test_the_chunk_id_listings(self, placed):
-        ids = set(placed.chunk_ids(PROJECT))
+        _no_folder(point.payload for point in placed.scroll(PROJECT))
+        ids = {point.payload["chunk_id"] for point in placed.scroll(PROJECT, fields=["chunk_id"])}
 
         assert len(ids) == 2
 
@@ -163,7 +166,7 @@ class TestTheFolderReads:
         assert folders.search_folders(placed, ["base_corpus"], vector(CARD_TEXT), query=CARD_TEXT) == []
 
     def test_the_folder_scroll_and_a_kind_read(self, placed):
-        [card] = folders.folder_cards(placed, [PROJECT])
+        [card] = folder_cards(placed, PROJECT)
 
         assert card["folder_ancestors"] == ["gutachten", "gutachten/brandschutz"]
         assert card["key_facts"] == CARD["key_facts"]
@@ -178,7 +181,7 @@ class TestTheCardsLifecycle:
             placed, PROJECT, {**CARD, "folder_path": "gutachten/brandschutz/", "abstract": "Neu."}, vector("x")
         )
 
-        [card] = folders.folder_cards(placed, [PROJECT])
+        [card] = folder_cards(placed, PROJECT)
         assert card["abstract"] == "Neu."
 
     def test_a_status_change_keeps_the_vector(self, placed):
@@ -190,17 +193,17 @@ class TestTheCardsLifecycle:
     def test_a_deleted_card_leaves_the_chunks(self, placed):
         folders.delete_folder_card(placed, PROJECT, "Gutachten/Brandschutz")
 
-        assert folders.folder_cards(placed, [PROJECT]) == []
+        assert folder_cards(placed, PROJECT) == []
         assert placed.count(PROJECT) == 2
         folders.delete_folder_card(placed, PROJECT, "Gutachten/Brandschutz")
 
     def test_deleting_a_file_leaves_the_card_and_deleting_the_scope_takes_it(self, placed):
-        placed.delete_file(PROJECT, "BS.pdf")
-        assert len(folders.folder_cards(placed, [PROJECT])) == 1
+        placed.delete_chunks(PROJECT, list(chunk_texts(PROJECT, {"file_name": "BS.pdf"})))
+        assert len(folder_cards(placed, PROJECT)) == 1
 
         placed.delete_scope(PROJECT)
-        assert folders.folder_cards(placed, [PROJECT]) == []
-        assert len(folders.folder_cards(placed, [RESTRICTED])) == 1
+        assert folder_cards(placed, PROJECT) == []
+        assert len(folder_cards(placed, RESTRICTED)) == 1
 
     def test_the_corpus_takes_no_card(self, placed):
         with pytest.raises(ValueError, match="office scope"):
@@ -236,6 +239,6 @@ class TestThroughTheCallers:
         assert qdrant_store.count(PROJECT) == 1
 
         worker._restamp_point(PROJECT, "Gutachten/Brandschutz", "failed")
-        assert folders.folder_cards(qdrant_store, [PROJECT])[0]["status"] == "failed"
+        assert folder_cards(qdrant_store, PROJECT)[0]["status"] == "failed"
         worker._drop_point(PROJECT, "Gutachten/Brandschutz")
-        assert folders.folder_cards(qdrant_store, [PROJECT]) == []
+        assert folder_cards(qdrant_store, PROJECT) == []

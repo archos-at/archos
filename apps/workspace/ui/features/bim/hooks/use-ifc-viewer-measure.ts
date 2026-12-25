@@ -13,8 +13,6 @@ export function useIfcViewerMeasure(viewer: IfcViewerState & IfcViewerFrame) {
     canvasRef,
     chainRef,
     cursorRef,
-    hiddenPickOption,
-    isolatedRef,
     locale,
     measurements,
     measuring,
@@ -24,6 +22,7 @@ export function useIfcViewerMeasure(viewer: IfcViewerState & IfcViewerFrame) {
     overlayRef,
     overlaySvgRef,
     planarRef,
+    raycastAt,
     rendererRef,
     requestFrame,
     t,
@@ -52,25 +51,16 @@ export function useIfcViewerMeasure(viewer: IfcViewerState & IfcViewerFrame) {
   const measureAt = useCallback((clientX: number, clientY: number): MeasureAnchor | null => {
     const renderer = rendererRef.current
     const canvas = canvasRef.current
-    if (!renderer?.raycastScene || !canvas) return null
+    const hit = raycastAt(clientX, clientY, { snapOptions: MEASURE_SNAP_OPTIONS })
+    if (!renderer || !canvas || !hit) return null
     const rect = canvas.getBoundingClientRect()
-    try {
-      const hit = renderer.raycastScene(clientX - rect.left, clientY - rect.top, {
-        isolatedIds: isolatedRef.current,
-        ...hiddenPickOption(),
-        snapOptions: MEASURE_SNAP_OPTIONS,
-      })
-      if (!hit) return null
-      const lands = hit.snap && renderer.getCamera().projectToScreen(hit.snap.position, canvas.clientWidth, canvas.clientHeight)
-      const near = lands && Math.hypot(lands.x - (clientX - rect.left), lands.y - (clientY - rect.top)) <= (MEASURE_SNAP_OPTIONS.screenSnapRadius ?? 20)
-      const snapped = near ? hit.snap : null
-      const point = snapped ? snapped.position : hit.intersection.point
-      const level = planarRef.current ? chainRef.current?.[0]?.point.y : undefined
-      return { point: level === undefined ? point : { ...point, y: level }, snap: snapped ? (snapped.type as MeasureSnapKind) : 'none' }
-    } catch {
-      return null
-    }
-  }, [hiddenPickOption])
+    const lands = hit.snap && renderer.getCamera().projectToScreen(hit.snap.position, canvas.clientWidth, canvas.clientHeight)
+    const near = lands && Math.hypot(lands.x - (clientX - rect.left), lands.y - (clientY - rect.top)) <= (MEASURE_SNAP_OPTIONS.screenSnapRadius ?? 20)
+    const snapped = near ? hit.snap : null
+    const point = snapped ? snapped.position : hit.intersection.point
+    const level = planarRef.current ? chainRef.current?.[0]?.point.y : undefined
+    return { point: level === undefined ? point : { ...point, y: level }, snap: snapped ? (snapped.type as MeasureSnapKind) : 'none' }
+  }, [raycastAt])
 
   const seedMeasureCursor = useCallback((): MeasureAnchor | null => {
     const canvas = canvasRef.current

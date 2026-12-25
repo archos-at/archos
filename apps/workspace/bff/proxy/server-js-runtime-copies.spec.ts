@@ -1,4 +1,4 @@
-// @disk-inputs: deploy/Dockerfile, observability/http-metrics.js, observability/otel-metrics.js, server.js, bff/boot-line.js, bff/limits/factory.js, bff/limits/rules.js, bff/limits/ws-frames.js, bff/proxy/backend-target.js, bff/proxy/ws-teardown.js, bff/proxy/ws-upgrade-headers.js, bff/redis/connect.js, bff/turns/turn-headers.js
+// @disk-inputs: bff/boot-line.js, bff/limits/client-address.js, bff/limits/factory.js, bff/limits/rules.js, bff/limits/ws-frames.js, bff/proxy/backend-target.js, bff/proxy/ws-teardown.js, bff/proxy/ws-upgrade-headers.js, bff/redis/connect.js, bff/turns/turn-headers.js, deploy/Dockerfile, observability/http-metrics.js, observability/otel-metrics.js, server.js
 /**
  * @vitest-environment node
  */
@@ -68,11 +68,24 @@ function stage(instructions: Instruction[], name: string): Instruction[] {
 describe('runtime image layers', () => {
   const instructions = instructionsOf()
 
-  it('installs the production dependencies from the lockfile inputs alone', () => {
-    const sources = stage(instructions, 'prod-deps')
+  function copySourcesOf(name: string): string[] {
+    return stage(instructions, name)
       .filter((instruction) => instruction.getKeyword() === 'COPY')
-      .flatMap((instruction) => argumentsOf(instruction).slice(0, -1))
-    expect(sources.sort()).toEqual(['bun.lock', 'package.json', 'patches'])
+      .flatMap((instruction) => {
+        const from = flagOf(instruction, 'from')
+        return argumentsOf(instruction)
+          .slice(0, -1)
+          .map((source) => (from ? `${from}:${source}` : source))
+      })
+      .sort()
+  }
+
+  it('installs the production dependencies from the lockfile inputs alone', () => {
+    expect(copySourcesOf('prod-deps')).toEqual(['bun.lock', 'manifest:/manifest/package.json', 'patches'])
+  })
+
+  it('takes nothing but package.json into the manifest both installs read', () => {
+    expect(copySourcesOf('manifest')).toEqual(['package.json'])
   })
 
   it('ships node_modules from prod-deps, before the build output', () => {

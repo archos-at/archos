@@ -64,7 +64,6 @@ class FinalAnswer:
     unverified_quote_count: int = 0
     source_lookup_attempted: bool = False
     answer_meta: dict[str, Any] | None = None
-    skills_applied: tuple[str, ...] = ()
     cited: tuple[CitedSource, ...] = ()
     removed_citations: tuple[dict[str, Any], ...] = ()
     quote_stamps: tuple[dict[str, Any], ...] = ()
@@ -228,7 +227,7 @@ def settle_streamed_citations(
         return None
     verified = _verify(prose.rstrip() + "\n\n" + sources_text.strip(), registry)
     grounding = _ground(verified, registry)
-    sanitized = sanitize_report(validate_dialect(grounding.content, kind).text)
+    sanitized = sanitize_report(validate_dialect(grounding.content, kind).text, registry.handed_links)
     content, _ = drop_restated_mindmaps(sanitized.sanitized_report)
     cited = _renumbered(grounding.cited, sanitized.renumber_map)
     return SettledStream(

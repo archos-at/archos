@@ -22,8 +22,8 @@ from agent.cards.registry import CardRegistry
 from agent.cards.registry import reset_card_registry
 from agent.cards.registry import set_card_registry
 from agent.common import bff_http
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
+from agent.knowledge.turn_inventory import set_turn_documents
 from agent.tools import proposals_client as client
 from agent.tools.files.cards import propose_file_operation
 from agent.tools.files.register import ProposeFileChangeConfig

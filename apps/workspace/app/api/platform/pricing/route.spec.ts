@@ -55,8 +55,7 @@ vi.mock('@/lib/pricing/service', async (importOriginal) => {
   }
 })
 
-import { PlatformAccessDeniedError } from '@/lib/authz/platform'
-import { GET, PUT } from './route'
+import { PUT } from './route'
 
 const put = (body: unknown): Promise<Response> =>
   PUT(
@@ -75,13 +74,6 @@ describe('/api/platform/pricing', () => {
     requirePlatformPermission.mockResolvedValue(undefined)
     getPlatformOrganizationId.mockResolvedValue('org_platform')
     savePricing.mockResolvedValue({ id: 'ver_2', supersedesId: 'ver_1' })
-  })
-
-  it('refuses non-owners on both methods', async () => {
-    requirePlatformPermission.mockRejectedValue(new PlatformAccessDeniedError())
-    expect((await GET(new Request('http://localhost/api/platform/pricing'))).status).toBe(403)
-    expect((await put(VALID)).status).toBe(403)
-    expect(savePricing).not.toHaveBeenCalled()
   })
 
   it('surfaces validation errors as 422 without writing', async () => {

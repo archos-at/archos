@@ -29,9 +29,6 @@ export const jobs = {
     },
   },
 
-  card: {
-    openAria: 'Open task “{name}”',
-  },
 
   actions: {
     edit: 'Edit',
@@ -39,22 +36,6 @@ export const jobs = {
     delete: 'Delete',
   },
 
-  timetable: {
-    title: 'The week',
-    legend: 'Tasks on this grid',
-    thisWeek: 'This week',
-    today: 'Today',
-    previousWeek: 'Previous week',
-    nextWeek: 'Next week',
-    showFullDay: 'Show all 24 hours',
-    showActiveHours: 'Show active hours only',
-    nothing: 'Nothing',
-    gap: '{hours} h',
-    unplaceable: 'Not shown on the grid: {names}',
-    emptyNoSchedules: 'Nothing scheduled yet',
-    emptyNoSchedulesHint: 'Create a task with a rhythm and this week fills in.',
-    emptyThisWeek: 'Nothing fires this week',
-  },
 
   schedule: {
     frequency: {
@@ -63,12 +44,12 @@ export const jobs = {
       weekly: 'Weekly',
       monthly: 'Monthly',
     },
-    summaryHourly: 'Hourly at :{minute}',
+    summaryHourly: 'Every hour at :{minute}',
     summaryDaily: 'Daily at {time}',
     summaryWeekly: 'Every {weekday} at {time}',
-    summaryWeekdays: 'Weekdays at {time}',
-    summaryMonthly: 'Monthly on the {day}. at {time}',
-    summaryCustom: 'Custom ({cron})',
+    summaryWeekdays: 'Monday to Friday at {time}',
+    summaryMonthly: 'Monthly on day {day} at {time}',
+    summaryCustom: 'On a custom schedule ({cron})',
     inTimezone: '{summary} · {timezone}',
   },
 
@@ -97,12 +78,11 @@ export const jobs = {
       review: 'Review',
       taskTitle: 'What should {productName} do?',
       taskHint:
-        'Write it exactly as you would type it into a new chat. {productName} starts with no other context.',
-      scheduleTitle: 'When should it run?',
-      scheduleHint:
-        'Once, recurring or on request — the next times are shown underneath, to check before you commit.',
-      reviewTitle: 'Ready',
-      reviewHint: 'This is what will happen. Nothing has been saved yet.',
+        'Write the request like a message in the chat. Say everything it needs, because {productName} does not read your other chats for it.',
+      scheduleTitle: 'When should the task run?',
+      scheduleHint: 'Once, regularly, or only when you start it yourself.',
+      reviewTitle: 'Does this look right?',
+      reviewHint: 'Nothing has been saved yet.',
     },
     next: 'Continue',
     back: 'Back',
@@ -113,22 +93,22 @@ export const jobs = {
 
     nameLabel: 'Name',
     namePlaceholder: 'e.g. Weekly OIB fire-safety scan',
-    nameHint: 'What this is called in the list. Left empty, the first line above is used.',
+    nameHint: 'What the task is called in the list. If you leave it empty, the first line of the request becomes the name.',
     nameRequired: 'A name is required.',
     nameTooLong: 'The name is too long (max 200 characters).',
 
     promptLabel: 'The request',
     promptPlaceholder:
       'Check the current project documents for open fire-safety points and list every deviation with its OIB clause.',
-    promptHint: 'This is what fires, word for word, every time.',
+    promptHint: '{productName} gets this request on every run.',
     promptRequired: 'A request is required.',
     promptTooLong: 'The request is too long (max 8000 characters).',
 
     advancedSources: 'Data sources',
-    advancedSchedule: 'Timezone and cron',
+    advancedSchedule: 'Time zone and custom schedule',
 
     sourcesSection: 'Data sources',
-    sourcesSummary: '{count} extra sources',
+    sourcesSummary: '{count, plural, one {# extra source} other {# extra sources}}',
     knowledgeAlways:
       'Project documents, the OIB knowledge base and Austrian law (RIS) — always included in every run',
     additionalSourcesLabel: 'Additional sources',
@@ -144,39 +124,40 @@ export const jobs = {
       once: 'Once',
       onceHint: 'On a date you choose. After that it is done.',
       recurring: 'Recurring',
-      recurringHint: 'On a rhythm, again and again.',
+      recurringHint: 'For example every Monday, until you pause it.',
       manual: 'Manual only',
       manualHint: 'Runs only when you press “Run now”.',
     },
-    dueAtLabel: 'Due date',
+    dueAtLabel: 'Date and time',
     dueAtHint: 'In your local time. The task runs exactly once.',
+    dueAtRequired: 'Choose a date and time',
     presetLabel: 'How often',
-    timeLabel: 'At',
-    minuteLabel: 'At minute',
-    minutePast: '{minute} past the hour',
-    weekdayLabel: 'On',
-    weekdayHint: 'Pick as many days as you need — Mon to Fri reads as “weekdays”.',
-    monthDayLabel: 'On the',
-    monthDayValue: '{day}.',
+    timeLabel: 'Time',
+    minuteLabel: 'Minute',
+    minutePast: '{minute} minutes past the hour',
+    weekdayLabel: 'Days',
+    weekdayHint: 'Choose one or more days.',
+    monthDayLabel: 'Day of the month',
+    monthDayValue: '{day}',
     upcomingLabel: 'Next times',
-    upcomingNone: 'This never fires — it only runs when started by hand.',
+    upcomingNone: 'With these settings the task never starts by itself.',
 
-    customCronLabel: 'Write a cron expression',
+    customCronLabel: 'Write a custom schedule as a cron expression',
     customCronHint: 'For rhythms the four options above cannot express.',
     cronLabel: 'Cron expression',
     cronPlaceholder: '0 6 * * 1',
     cronHint: 'Five fields: minute hour day-of-month month day-of-week.',
     cronInvalid: 'Enter a valid 5-field cron expression.',
-    timezoneLabel: 'Timezone',
-    timezoneHint: 'The task fires by the clock in this zone, daylight saving included.',
+    timezoneLabel: 'Time zone',
+    timezoneHint: 'The task starts by the clock in this time zone, also after daylight saving changes.',
 
     enabledLabel: 'Active',
-    enabledHint: 'A paused task never fires and cannot be run by hand.',
+    enabledHint: 'A paused task does not start, not even by hand.',
 
-    reviewSentence: '{productName} researches a report {cadence} and files it in the project.',
-    reviewSentenceOnce: '{productName} researches a report and files it in the project — once, on {dueAt}.',
-    reviewSentenceManual:
-      '{productName} researches a report and files it in the project, each time you start it by hand.',
+    reviewSentence: '{cadence}, {productName} writes a report. You then find it on this task.',
+    reviewSentenceOnce: 'Once, on {dueAt}, {productName} writes a report. You then find it on this task.',
+    reviewSentenceManual: 'Each time you press “Run now”, {productName} writes a report. You then find it on this task.',
+    reviewSentenceSkill: '{productName} works with {skill}.',
 
     createAndRun: 'Create and run now',
     saveAndRun: 'Save and run now',
@@ -187,24 +168,9 @@ export const jobs = {
     saveError: 'The task could not be saved.',
 
     preview: {
-      title: 'What the agent receives',
+      title: 'Show the request',
       subtitle:
-        'The exact text submitted. The server builds this same prompt at fire time.',
-    },
-  },
-
-  history: {
-    title: 'Task history',
-    loading: 'Loading tasks…',
-    loadError: 'The history could not be loaded.',
-    empty: 'This task has not run yet.',
-    openChat: 'Open chat',
-    viewProgress: 'View progress',
-    scheduler: 'Scheduler',
-    trigger: {
-      manual: 'Manual',
-      schedule: 'Scheduled',
-      delegated: 'From chat',
+        '{productName} gets this text on every run, together with the basis and your decisions on earlier runs.',
     },
   },
 }

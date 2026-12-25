@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 
@@ -61,8 +62,8 @@ def test_the_runner_image_toolchains_are_the_ones_the_setup_steps_pin():
     assert runner_arg("TASK_VERSION") == action_default("setup-task")
     python = one(r'^\s+default: "(3\.\d+)"$', ".github/actions/setup-python-env/action.yml")
     assert runner_arg("PYTHON_VERSION").startswith(f"{python}.")
-    playwright = set(re.findall(r"playwright@([0-9.]+) install-deps", read(".github/workflows/ci.yml")))
-    assert {runner_arg("PLAYWRIGHT_VERSION")} == playwright
+    playwright = json.loads(read("apps/website/package.json"))["devDependencies"]["playwright"]
+    assert runner_arg("PLAYWRIGHT_VERSION") == playwright
 
 
 def test_every_base_image_in_the_runner_image_is_pinned_by_digest():
@@ -71,11 +72,19 @@ def test_every_base_image_in_the_runner_image_is_pinned_by_digest():
             assert re.search(r"@sha256:[a-f0-9]{64}( AS \w+)?$", line), f"unpinned base image: {line}"
 
 
+def test_the_file_service_image_is_built_on_the_debian_it_runs_on():
+    built = one(r"^FROM rust:[0-9.]+-slim-([a-z]+)@sha256:[a-f0-9]{64} AS builder$", "apps/files/Dockerfile")
+    runs_on = one(
+        r"^FROM gcr\.io/distroless/cc-debian(\d+):nonroot@sha256:[a-f0-9]{64} AS runner$", "apps/files/Dockerfile"
+    )
+    assert {"bookworm": "12", "trixie": "13"}[built] == runs_on
+
+
 def test_the_file_service_image_builds_on_the_toolchain_the_service_pins():
     pinned = one(r'^channel = "([0-9.]+)"$', "apps/files/rust-toolchain.toml")
 
     assert (
-        one(r"^FROM rust:([0-9.]+)-slim-bookworm@sha256:[a-f0-9]{64} AS builder$", "apps/files/Dockerfile") == pinned
+        one(r"^FROM rust:([0-9.]+)-slim-trixie@sha256:[a-f0-9]{64} AS builder$", "apps/files/Dockerfile") == pinned
     ), "move channel in apps/files/rust-toolchain.toml and the rust image in apps/files/Dockerfile together"
 
 
@@ -92,3 +101,13 @@ def test_the_file_service_index_is_tested_against_productions_vector_store_and_c
 
     assert one(r"^    image: qdrant/qdrant:v([0-9.]+)$", stores) == qdrant
     assert one(r"^    image: (\S+dragonfly\S+)$", stores) == dragonfly
+
+
+def test_a_fresh_checkout_names_the_toolchains_ci_installs():
+    pins = dict(line.split() for line in read(".tool-versions").splitlines() if line.strip())
+
+    assert pins == {
+        "bun": action_default("setup-bun"),
+        "nodejs": read(".node-version").strip(),
+        "task": action_default("setup-task"),
+    }, "mise and asdf read .tool-versions in every checkout: bump it with the setup action or .node-version"

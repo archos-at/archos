@@ -2,7 +2,7 @@
 
 # Documents unique per folder: two deploys and the gate between them
 
-[ADR-0200](../adr/0200-a-document-is-its-id-and-its-name-is-unique-within-its-folder.md)
+ADR-0200
 makes a document's name unique within its folder and addresses every user
 document by `documents.id`. It ships as two pull requests, one deploy each, in
 this order:
@@ -24,8 +24,7 @@ namesake: the re-key refuses to guess (it counts the name as `unmatched`), and a
 re-ingest or delete of either one takes the chunks of its name that carry no id.
 So every record must carry its id before the first namesake exists.
 
-Nothing in CI enforces this order for this change. Merging PR B and promoting it
-are the two decisions this runbook gates.
+CI and the promotion enforce this order (`ci/expand_switch.py`).
 
 ## Deploy 1 (PR A): id-aware readers, and the backfills
 
@@ -35,20 +34,18 @@ What it ships:
   (`tags`, `display-title`, `folder-path`, `visual-details`, `file-name`), and
   document ids on `revision`, `revision-compare`, `revision-pages`,
   `knowledge-mark` and ingest (`revision_of_id`); the `{file_name}` routes stay
-  for this release ([python-endpoints.md](../api/python-endpoints.md));
+  for this release;
 - in the BFF, `GET /api/internal/document-ids` (the backfills' source),
   `POST /api/documents/by-id` (the source preview), and `documentId` on
   `GET /api/internal/document-file`, whose name lookup answers `409`
   `ambiguous_name` when two live documents of the collection hold the name
-  ([bff-routes.md](../api/bff-routes.md));
+  ([`apps/workspace/app/api/`](../../apps/workspace/app/api));
 - citations keyed by `stored_document_id`, the index read and filtered by
   `document_id` (a chunk without one by its name), and `document_metadata` and
   `document_revision_retained` keyed by `document_id` (a row without one by its
-  name) ([migrations.md](../database/migrations.md), the `document_metadata`
-  section);
+  name);
 - two backfills in `apps/workspace/backfills/`, kind `backend`, phase
-  `after-switch`, because they ask the BFF route this same release ships
-  ([backfills.md](backfills.md)):
+  `after-switch`, because they ask the BFF route this same release ships:
 
 | Backfill | Writes | Its stores in `backfill.count` |
 |---|---|---|
@@ -59,8 +56,7 @@ The deploy runs each as dry run, `--apply`, `--check`, and the Job fails while
 `--check` finds anything left, so a deploy 1 that went green has already
 reported `after` 0. The primary key goes last, in the backfill and not in the
 schema code, because a pod one release old upserts `ON CONFLICT (collection,
-filename)` until the rollout is over (the gotcha under „ON CONFLICT
-specification“ in [gotchas.md](../contributing/gotchas.md)).
+filename)` until the rollout is over.
 
 **Unmatched rows and chunks.** A row or a chunk without an id takes the id of
 the live document that holds its name. Each backfill tries the stored name, then the name without an upload's
@@ -82,10 +78,10 @@ line per scope and reason, after its `backfill.count` lines. It names the scope
 | `reason` | What it means | What to do |
 |---|---|---|
 | `no_documents_in_collection` | The BFF lists no document of the scope at all: a project, conversation or shelf that was removed, whose chunks or rows the purge left behind. | Nothing for the gate. The scheduled reconcile (`vector-reconcile`) no longer purges them: it declares every document to the file service again from its rows and deletes nothing, so chunks of a scope with no document row stay until that scope is forgotten. The metadata rows stay until the contract removes the name-keyed shapes. |
-| `no_holder` | The scope has documents, and none holds the name by any spelling or by its match key: the leftover of a document deleted earlier. | Nothing. The sweep deletes such a chunk; the row is harmless. |
-| `near_name` | No document holds the name, but one holds it once case, punctuation, whitespace and compatibility forms are ignored (`Plan_EG.pdf` beside `Plan EG.pdf`). Never matched, because that is a guess. | Usually a leftover too. If the office misses search hits on the document, re-ingest it; the sweep deletes the old chunks. |
-| `ambiguous` | Two live documents hold the name. If they hold its exact spelling, a chunk of it is also counted as `unmatched_held` and the stamp's `--check` fails: neither namesake can claim it, and the next replace of either would take it over. If they hold only its match key (their names differ by case or whitespace from the chunk's and from each other), the chunk stays without an id and nothing fails, because a key match is a guess. | Exact: ask the office which document it belongs to, resolve the pair as under „If 0271's guard fires“, then re-run the deploy; never by SQL. Key only: nothing for the gate. The sweep spares such a chunk; a re-ingest of the document it belongs to serves the office from chunks with an id. |
-| `id_taken` | The name points at one document by its match key, but it does not get that document's id, for one of two causes. Claimed: the document already has a row or chunks of its exact spelling, or chunks that carry its id, so this is a stale copy. Competing: two or more drifted spellings point at the same document and nothing chooses between them, and the document may have no identified copy at all. | Claimed: nothing; the document is served from what carries its id. Competing: check whether the document has an identified copy: ask the office whether it turns up in search and opens from a citation. If it does not, re-ingest it so its chunks and its row carry its id. The sweep spares the drifted copies either way. |
+| `no_holder` | The scope has documents, and none holds the name by any spelling or by its match key: the leftover of a document deleted earlier. | Nothing. The chunk and the row stay; both are harmless. |
+| `near_name` | No document holds the name, but one holds it once case, punctuation, whitespace and compatibility forms are ignored (`Plan_EG.pdf` beside `Plan EG.pdf`). Never matched, because that is a guess. | Usually a leftover too. If the office misses search hits on the document, re-ingest it. |
+| `ambiguous` | Two live documents hold the name. If they hold its exact spelling, a chunk of it is also counted as `unmatched_held` and the stamp's `--check` fails: neither namesake can claim it, and the next replace of either would take it over. If they hold only its match key (their names differ by case or whitespace from the chunk's and from each other), the chunk stays without an id and nothing fails, because a key match is a guess. | Exact: ask the office which document it belongs to, resolve the pair as under „If 0271's guard fires“, then re-run the deploy; never by SQL. Key only: nothing for the gate. A re-ingest of the document it belongs to serves the office from chunks with an id. |
+| `id_taken` | The name points at one document by its match key, but it does not get that document's id, for one of two causes. Claimed: the document already has a row or chunks of its exact spelling, or chunks that carry its id, so this is a stale copy. Competing: two or more drifted spellings point at the same document and nothing chooses between them, and the document may have no identified copy at all. | Claimed: nothing; the document is served from what carries its id. Competing: check whether the document has an identified copy: ask the office whether it turns up in search and opens from a citation. If it does not, re-ingest it so its chunks and its row carry its id.  |
 
 `after` 0 and `unmatched_held` 0 are the gate; nothing else fails a run, and a
 metadata row is never held. Before deploy 2 no exact name can be held twice

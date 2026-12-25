@@ -116,7 +116,7 @@ export const settings: typeof en.settings = {
       uploadsTitle: 'Upload-Verlauf',
       indexTitle: 'Wissensindex',
       indexDescription:
-        'Den indexierten Inhalt aller Dokumente dieses Projekts neu aufbauen. Hochgeladene Dateien werden nicht gelöscht, nur die daraus abgeleiteten Abschnitte, auf die sich Antworten stützen. Sinnvoll nach einer Änderung daran, wie Dokumente indexiert werden.',
+        'Den indexierten Inhalt aller Dokumente dieses Projekts neu aufbauen. Ihre Dateien bleiben, wie sie sind.',
       reindexAction: 'Projekt neu indizieren',
       reindexConfirmTitle: 'Alle Dokumente dieses Projekts neu indizieren?',
       reindexBusy: 'Wird neu indiziert…',
@@ -124,7 +124,7 @@ export const settings: typeof en.settings = {
         'Die Neuindizierung läuft im Hintergrund und setzt sich nach einem Neustart fort. Der Status jedes Dokuments aktualisiert sich, sobald es fertig ist.',
       reindexFailed: 'Neuindizierung konnte nicht gestartet werden',
       knowledgeTitle: 'Wissensbasis',
-      knowledgeDescription: 'Was die Wissensbasis des Projekts enthält, Abschnitt für Abschnitt.',
+      knowledgeDescription: 'Was {productName} aus den Dokumenten dieses Projekts gelesen hat.',
       knowledgeLink: 'Wissensbasis öffnen',
       inboundMailTitle: 'E-Mail-Adresse des Projekts',
     },

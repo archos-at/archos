@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import { initialTurnView, type TurnView } from '@/lib/turns/turn-fold'
 import type { TurnDriver } from './turn-driver'

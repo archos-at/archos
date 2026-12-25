@@ -4,7 +4,7 @@ import { AGENT_OPERATIONS } from './catalog'
 import { type OperationInput, callOperation } from './dispatch'
 import { isRecord } from './json-record'
 import type { AgentOperation } from './operation'
-import { ownShelfReadable } from './own-shelf'
+import { reachOf } from './own-shelf'
 import { callDecision, canSee } from './policy'
 import { recordHolding } from './print'
 import { readGateFor } from './read-gate'
@@ -51,7 +51,7 @@ export async function valuesBefore(ctx: McpCallContext, op: AgentOperation, inpu
   const asked: OperationInput = Object.keys(params).length > 0 ? { params } : {}
   try {
     if (await readGateFor(ctx.principal).beforeRead(reading.op, asked)) return undefined
-    const result = await callOperation(reading.op, asked, ctx.principal.session, 'agent', { ownShelfReadable: ownShelfReadable(ctx) })
+    const result = await callOperation(reading.op, asked, ctx.principal.session, 'agent', reachOf(ctx))
     if (!result.ok || (await readGateFor(ctx.principal).afterRead(reading.op, asked))) return undefined
     return valuesIn(result.body, reading, input.body)
   } catch {

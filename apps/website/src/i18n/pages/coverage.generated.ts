@@ -1,6 +1,6 @@
 /**
  * The building-law page's country lines, generated from the coverage the country packs state
- * (configs/knowledge-packs/, ADR-0173) by scripts/check_coverage_copy.py --write. Do not edit:
+ * (configs/knowledge-packs/, ADR-0173) by scripts/generate/coverage_copy.py. Do not edit:
  * the check fails copy that claims a country's law before its pack states a coverage.
  */
 
@@ -19,5 +19,5 @@ export const coverageCopy = {
   },
 }
 
-// A dictionary like every page module, so scripts/check_brand_rules.mjs reads these lines too.
+// A dictionary like every page module, so ci/checks/check_brand_rules.mjs reads these lines too.
 export default coverageCopy

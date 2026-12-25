@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { addActRecords, actKeyOf, relationKey } from './law-map-add'
 import { citationProblems } from './validate'
@@ -21,6 +22,12 @@ describe('addActRecords', () => {
     const input = { ...base, act: { workKey: 'to-n' }, editions: [{ workId: 'work:mc-2', editionId: 'edition:mc-2-2023' }] }
     expect(actKeyOf(input)).toBe('to-n')
     expect(addActRecords(input).map((record) => record.type)).toEqual(['relation'])
+  })
+
+  it('keeps two acts apart whose long titles differ only at the end', () => {
+    const title = 'Ordinance of the Minister for Building on the Technical Requirements for the Construction of Dwellings'
+    const act = (year: string) => ({ ...base, act: { title: `${title} ${year}`, designation: null, kind: 'ordinance' as const, namedBy: title }, editions: [] })
+    expect(actKeyOf(act('2019'))).not.toBe(actKeyOf(act('2023')))
   })
 
   it('passes the citation check on the page it quotes: the act named, the clause found', () => {

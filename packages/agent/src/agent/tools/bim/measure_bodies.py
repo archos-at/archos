@@ -79,9 +79,9 @@ def _element_lines(payload: dict[str, Any]) -> list[str]:
 
 def _shopping_list_lines(payload: dict[str, Any]) -> list[str]:
     lines = [str(payload.get("summary") or "")]
-    if payload.get("path"):
+    if payload.get("file"):
         lines.append(
-            f"IDS file written: {payload['path']} "
+            f"IDS file written: {payload['file']['name']} "
             f"({payload.get('specifications')} specifications, {payload.get('bytes')} bytes)."
         )
     lines += [f"- included: {entry}" for entry in payload.get("exported") or []]
@@ -95,9 +95,8 @@ def _shopping_list_lines(payload: dict[str, Any]) -> list[str]:
 
 def _draw_lines(payload: dict[str, Any]) -> list[str]:
     return [
-        f"Drawing created: {payload.get('path')} ({payload.get('bytes')} bytes, {payload.get('seconds')} s).",
-        "The drawing is a file on the server. Do NOT read dimensions off the image — use "
-        "operation='measure' or 'distance' for that.",
+        f"Drawing created: {payload['file']['name']} ({payload.get('bytes')} bytes, {payload.get('seconds')} s).",
+        "Do NOT read dimensions off the image — use operation='measure' or 'distance' for that.",
     ]
 
 

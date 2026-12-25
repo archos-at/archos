@@ -1,11 +1,3 @@
-import { getBackendUrl } from '@/lib/backend-url'
-
-interface ApiConfig {
-  baseUrl: string
-  healthUrl: string
-  timeout: number
-}
-
 const isServer = typeof window === 'undefined'
 
 export const getWebSocketUrl = async (): Promise<string> => {
@@ -19,16 +11,9 @@ export const getWebSocketUrl = async (): Promise<string> => {
   return `${protocol}//${window.location.host}/websocket`
 }
 
-export const apiConfig: ApiConfig = {
-  baseUrl: getBackendUrl(),
-  healthUrl: `${getBackendUrl()}/health`,
-  timeout: 30000,
-}
-
 export const checkBackendHealth = async (): Promise<boolean> => {
   try {
-    const url = isServer ? apiConfig.healthUrl : '/api/health'
-    const response = await fetch(url, {
+    const response = await fetch('/api/health', {
       method: 'GET',
       signal: AbortSignal.timeout(5000),
     })

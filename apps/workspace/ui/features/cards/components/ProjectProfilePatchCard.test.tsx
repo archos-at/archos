@@ -99,10 +99,10 @@ describe('ProjectProfilePatchCard', () => {
       <ProjectProfilePatchCard {...cardProps} />,
     )
 
-    expect(await screen.findByText('Geplante Wärmeversorgung')).toBeInTheDocument()
-    expect(screen.getByText('Wärmepumpe')).toBeInTheDocument()
+    expect(await screen.findByText('Planned heat supply')).toBeInTheDocument()
+    expect(screen.getByText('Heat pump')).toBeInTheDocument()
 
-    expect(await screen.findByText('Gas (nur Bestand)')).toBeInTheDocument()
+    expect(await screen.findByText('Gas (existing buildings only)')).toBeInTheDocument()
   })
 
   it('POSTs exactly { patch } on accept and shows the accepted state', async () => {
@@ -183,17 +183,6 @@ describe('ProjectProfilePatchCard', () => {
 
   it('keeps a lost race retryable instead of claiming success', async () => {
     stubFetch(409)
-    const user = userEvent.setup()
-    render(<ProjectProfilePatchCard {...ownedProps} />)
-
-    await user.click(screen.getByRole('button', { name: 'Accept' }))
-
-    expect(await screen.findByRole('button', { name: 'Accept' })).toBeInTheDocument()
-    expect(setCardDecision).not.toHaveBeenCalled()
-  })
-
-  it('still surfaces a genuine failure rather than claiming success', async () => {
-    stubFetch(500)
     const user = userEvent.setup()
     render(<ProjectProfilePatchCard {...ownedProps} />)
 

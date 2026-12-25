@@ -118,40 +118,6 @@ async def test_generate_summary_english_locale(app):
 
 
 @pytest.mark.asyncio
-async def test_generate_summary_null_choices_returns_malformed_not_500(app):
-    null_choices = MagicMock(spec=httpx.Response)
-    null_choices.status_code = 200
-    null_choices.raise_for_status = MagicMock()
-    null_choices.json.return_value = {"choices": None}
-    mock_post = AsyncMock(return_value=null_choices)
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post(
-                "/v1/generate-summary",
-                json={"profile_text": "Project type: office renovation."},
-            )
-
-    assert response.status_code == 200
-    assert response.json() == {"summary": "", "error": "llm_response_malformed"}
-
-
-@pytest.mark.asyncio
-async def test_generate_summary_llm_failure_returns_empty_summary(app):
-    mock_post = AsyncMock(side_effect=httpx.RequestError("Connection refused"))
-
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        with patch("httpx.AsyncClient", _fake_async_client(mock_post)):
-            response = await client.post(
-                "/v1/generate-summary",
-                json={"profile_text": "Project type: office renovation."},
-            )
-
-    assert response.status_code == 200
-    assert response.json() == {"summary": "", "error": "llm_request_failed"}
-
-
-@pytest.mark.asyncio
 async def test_generate_summary_upstream_error_returns_empty_summary(app):
     error_response = MagicMock(spec=httpx.Response)
     error_response.status_code = 500
@@ -258,14 +224,14 @@ async def test_generate_summary_no_api_key_returns_not_configured(app, monkeypat
 
 
 def test_placeholder_openrouter_key_does_not_select_the_openrouter_endpoint(monkeypatch):
-    from agent_host.routes.generate_summary import _llm_settings
+    from agent_host.routes._llm_call import llm_settings
 
     monkeypatch.setenv("OPENROUTER_API_KEY", "${OPENROUTER_API_KEY}")
     monkeypatch.setenv("LLM_API_KEY", "sk-some-other-provider")
     for name in ("SUMMARY_LLM_MODEL", "SUMMARY_LLM_BASE_URL", "SUMMARY_LLM_API_KEY", "LLM_MODEL", "LLM_BASE_URL"):
         monkeypatch.delenv(name, raising=False)
 
-    cred = _llm_settings()
+    cred = llm_settings()
 
     assert "openrouter.ai" not in cred.base_url
     assert cred.base_url == "https://api.openai.com/v1"

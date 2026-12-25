@@ -12,7 +12,6 @@ from agent.common.source_kinds import canonical_shelf_value
 from agent.common.status_keys import KEY_CITATIONS
 from agent.common.status_keys import KEY_DOCUMENTS_PREFIX
 from agent.common.status_keys import KEY_DOCUMENTS_WAITING
-from agent.common.status_keys import KEY_ESCALATION
 from agent.common.status_keys import KEY_REPAIR
 from agent.common.status_keys import KEY_RETRIEVAL_PLAIN
 from agent.common.status_keys import KEY_RETRIEVAL_REQUERY
@@ -34,9 +33,9 @@ from agent.common.turn_status import STATUS_STEP_PREFIX
 from agent.common.turn_status import clip
 from agent.common.turn_status import current_retrieval_round
 from agent.common.turn_status import status_step
-from agent.common.wire_v2 import LookStep
-from agent.common.wire_v2 import RetrievalStep
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import LookStep
+from agent.common.wire_steps import RetrievalStep
+from agent.common.wire_steps import StatusStep
 
 logger = logging.getLogger(__name__)
 
@@ -78,6 +77,7 @@ SUBJECT_NOT_STORED = "not_stored"
 
 
 SUBJECT_ABSENT = "absent"
+SUBJECT_EDITED = "edited"
 
 
 def subject_document_step(
@@ -156,7 +156,7 @@ def record_round_announcement(
     if not batch:
         return None
     described = _describe_calls(batch)
-    if not described["corpora"]:
+    if described["key"] is None:
         return None
     reason_text, _conclusion_source = resolve_conclusion(batch, conclusion)
     announcement: dict[str, Any] = {
@@ -171,6 +171,9 @@ def record_round_announcement(
     if reason is not None:
         announcement["reason"] = reason
     return announcement
+
+
+ACTION_SLOT_PREFIX = "action:"
 
 
 def emit_retrieval(
@@ -194,8 +197,8 @@ def emit_retrieval(
 
     reason_text, conclusion_source = resolve_conclusion(calls, conclusion)
     reason = clip(reason_text, MAX_REASON_CHARS) or None
+    turn_status.stamp_retrieval_round(round_index)
     if corpora:
-        turn_status.stamp_retrieval_round(round_index)
         turn_status.emit_step(
             RetrievalStep(
                 id=f"{STATUS_STEP_PREFIX}retrieval:{round_index}",
@@ -209,9 +212,10 @@ def emit_retrieval(
         )
         emit_checkpoint(round_index=round_index, has_conclusion=reason is not None, source=conclusion_source)
         return True
-    slot = f"action:{key.rsplit('.', 1)[-1]}"
-    turn_status.emit_status(slot, key, values=values, tools=tools, reason=reason)
-    return False
+    turn_status.emit_status(
+        f"{ACTION_SLOT_PREFIX}{round_index}", key, values=values, tools=tools, reason=reason, round=round_index
+    )
+    return True
 
 
 LOOK_STEP_PREFIX = "look:"
@@ -273,11 +277,6 @@ def emit_citation_check(*, source_count: int | None = None) -> None:
 
 def emit_answer_repair(*, quotes: int) -> None:
     turn_status.emit_status("repair", KEY_REPAIR, quotesFailed=quotes)
-
-
-def emit_escalation(reason: str | None = None) -> None:
-    reason_text = " ".join(str(reason).split()) if reason else ""
-    turn_status.emit_status("escalation", KEY_ESCALATION, reason=clip(reason_text, MAX_REASON_CHARS) or None)
 
 
 def emit_synthesis() -> None:

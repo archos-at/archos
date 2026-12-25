@@ -2,6 +2,7 @@ import type { Applicability } from '../rulesets/applicability'
 import type { AppliesWhenTable } from '../wire/applies-when'
 import type { SourceRef } from './source-refs'
 import type { TerritoryParent } from './territory-chain'
+import type { RelationAnchor } from '@/lib/db/schema/knowledge-platform'
 import type { BindingMode, ConnectingFactor, CoverageLevel, EditionRole, KnowledgeWorkKind, RelationEndType, RelationTransition, RelationType, TerritoryKind, TextStatus } from '../wire/vocab'
 
 export type GraphOwner = 'platform' | 'office'
@@ -47,11 +48,6 @@ export interface GraphEdition {
   text?: { language: string; status: TextStatus } | null
 }
 
-export interface RelationAnchorPair {
-  from?: string
-  to?: string
-}
-
 export interface GraphRelation {
   id: string
   owner: GraphOwner
@@ -61,7 +57,7 @@ export interface GraphRelation {
   fromType: RelationEndType
   toId: string
   toType: RelationEndType
-  anchors: readonly RelationAnchorPair[]
+  anchors: readonly RelationAnchor[]
   provision: string | null
   sourceUrl: string | null
   validFrom: string | null

@@ -17,7 +17,7 @@ INIT = '_LAZY: dict[str, str] = {"RankedSearch": ".ranked_search"}\n'
 @pytest.fixture(scope="module")
 def checker():
     spec = importlib.util.spec_from_file_location(
-        "check_package_surfaces", ROOT / "scripts" / "check_package_surfaces.py"
+        "check_package_surfaces", ROOT / "ci" / "checks" / "check_package_surfaces.py"
     )
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
@@ -145,14 +145,6 @@ def test_code_inside_the_package_imports_its_siblings(checker, repo):
     assert checker.main([]) == 0
 
 
-def test_the_real_tree_names_no_submodule_from_outside():
-    done = subprocess.run(
-        [sys.executable, "scripts/check_package_surfaces.py"], cwd=ROOT, capture_output=True, text=True, check=False
-    )
-
-    assert done.returncode == 0, done.stderr
-
-
 @pytest.mark.parametrize("package", ["browse", "catalog", "estate", "read_passage", "search", "vector_store"])
 def test_every_export_resolves_and_is_listed(checker, package):
     assert f"knowledge_layer.{package}" in checker.PACKAGES
@@ -161,3 +153,12 @@ def test_every_export_resolves_and_is_listed(checker, package):
     assert module.__all__ == sorted(module._LAZY)
     for name in module.__all__:
         getattr(module, name)
+
+
+def test_a_named_file_is_judged_alone_and_naming_a_package_module_judges_the_tree(checker, repo):
+    add(repo, "tests/test_x.py", "from knowledge_layer.search import ranked_search\n")
+    add(repo, "tests/test_y.py", "from knowledge_layer.search import RankedSearch\n")
+
+    assert checker.main(["tests/test_y.py"]) == 0
+    assert checker.main(["tests/test_x.py"]) == 1
+    assert checker.main(["tests/test_y.py", f"{SEARCH}/fusion.py"]) == 1

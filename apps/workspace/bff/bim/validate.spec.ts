@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { extractIfcModel } from './extract'
+import { ERROR_FREE_MINIMUM_SCORE, healthScore } from './health-score'
 import { healthCaveat, validateModel, type BimIssueRule } from './validate'
 import type { BimElement, BimModelIndex } from './types'
 
@@ -217,29 +218,95 @@ describe('stage 5 — completeness', () => {
 })
 
 describe('score', () => {
-  it('is 100 for a model with nothing to report', () => {
-    expect(validateModel(index([element()])).score).toBe(100)
+  const MODEL_SIZE = 20
+
+  function modelWith(affected: number, defect: Partial<BimElement>): BimModelIndex {
+    return index(
+      Array.from({ length: MODEL_SIZE }, (_, i) =>
+        element({
+          expressId: 100 + i,
+          globalId: `0GridFixtureWall00${String(i).padStart(4, '0')}`,
+          ...(i < affected ? defect : {}),
+        })
+      )
+    )
+  }
+
+  const scoresAsMoreAreAffected = (defect: Partial<BimElement>): number[] =>
+    Array.from({ length: MODEL_SIZE + 1 }, (_, affected) => validateModel(modelWith(affected, defect)).score)
+
+  const UNPLACED = { containerKind: null, storeyGlobalId: null } as const
+  const ABOVE_STOREY = { containerKind: 'building' } as const
+
+  it('is 100 for a model with nothing to report, and only for that', () => {
+    expect(validateModel(modelWith(0, {})).score).toBe(100)
+    expect(validateModel(modelWith(1, { name: null })).score).toBeLessThan(100)
   })
 
-  it('scales with how much of the model a rule affects, not merely that it fired', () => {
-    const many = Array.from({ length: 10 }, (_, i) =>
-      element({ expressId: 100 + i, globalId: `0GridFixtureWall00${String(i).padStart(2, '0')}` })
+  it('never reaches the error-free range with one error on a single element', () => {
+    const health = validateModel(modelWith(1, UNPLACED))
+    expect(health.totals).toEqual({ error: 1, warning: 0, info: 0 })
+    expect(health.score).toBeLessThan(ERROR_FREE_MINIMUM_SCORE)
+  })
+
+  it('separates an error on every element from the same error on a few', () => {
+    const [, onOne] = scoresAsMoreAreAffected(UNPLACED)
+    const onAll = validateModel(modelWith(MODEL_SIZE, UNPLACED)).score
+    expect(onOne - onAll).toBeGreaterThanOrEqual(20)
+  })
+
+  it('stays in the error-free range with warnings alone, however many there are', () => {
+    const health = validateModel(
+      index(
+        [
+          element({
+            ifcType: 'IfcSpace',
+            globalId: 'not-a-guid',
+            containerKind: 'building',
+            storeyGlobalId: null,
+            quantities: {},
+          }),
+        ],
+        {
+          schema: null,
+          unreadableEntities: 4,
+          storeys: [
+            { globalId: 'a', expressId: 1, name: 'EG', elevation: null, elementCount: 0 },
+            { globalId: 'b', expressId: 2, name: 'OG', elevation: 3, elementCount: 0 },
+            { globalId: 'c', expressId: 3, name: 'OG alt', elevation: 3, elementCount: 0 },
+          ],
+        }
+      )
     )
-    const oneOrphan = validateModel(
-      index([...many, element({ expressId: 200, globalId: '0GridFixtureWall0200', containerKind: null, storeyGlobalId: null })])
-    ).score
-    const allOrphans = validateModel(
-      index(many.map((entry) => ({ ...entry, containerKind: null, storeyGlobalId: null })))
-    ).score
-    expect(allOrphans).toBeLessThan(oneOrphan)
+    expect(health.totals.error).toBe(0)
+    expect(health.totals.warning).toBeGreaterThan(6)
+    expect(health.score).toBe(ERROR_FREE_MINIMUM_SCORE)
+  })
+
+  it.each([
+    ['error', UNPLACED],
+    ['warning', ABOVE_STOREY],
+    ['info', { name: null }],
+    ['warning that turns into an error', { properties: {} }],
+  ])('never rises as more elements are affected: %s', (_, defect) => {
+    const scores = scoresAsMoreAreAffected(defect)
+    expect(scores).toEqual([...scores].sort((a, b) => b - a))
+    expect(scores[MODEL_SIZE]).toBeLessThan(scores[0])
+  })
+
+  it('counts a finding about the whole file as one that affects every element', () => {
+    expect(healthScore([{ severity: 'error', count: 1, total: null }])).toBe(
+      healthScore([{ severity: 'error', count: 8, total: 8 }])
+    )
+  })
+
+  it('never falls below zero', () => {
+    const everywhere = { severity: 'error', count: 1, total: 1 } as const
+    expect(healthScore(Array.from({ length: 5 }, () => everywhere))).toBe(0)
   })
 })
 
 describe('healthCaveat', () => {
-  it('is null when there is nothing an answer needs to qualify', () => {
-    expect(healthCaveat(validateModel(index([element()])))).toBeNull()
-  })
-
   it('states how many elements a per-storey answer leaves out', () => {
     const health = validateModel(
       index([element(), element({ expressId: 22, globalId: '0GridFixture00Wall0002', containerKind: null, storeyGlobalId: null })])

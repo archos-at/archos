@@ -461,6 +461,16 @@ describe('a list change against levels read before or while it ran', () => {
     expect(await heldFolderLevels(ORG, 'om_a', PROJECT)).toEqual({})
   })
 
+  it('holds nothing when WorkOS could not be asked, or throws for a caller that asks strictly', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    assign('F', 'om_a', 'folder-editor')
+    workos.listResourcesForMembership.mockRejectedValueOnce(serverError())
+    expect(await heldFolderLevels(ORG, 'om_a', PROJECT)).toEqual({})
+
+    workos.listResourcesForMembership.mockRejectedValueOnce(serverError())
+    await expect(heldFolderLevels(ORG, 'om_a', PROJECT, { strict: true })).rejects.toThrow('Internal Server Error')
+  })
+
   it('starts a new generation when the resource could not be removed, too', async () => {
     assign('F', 'om_a', 'folder-editor')
     expect(await heldFolderLevels(ORG, 'om_a', PROJECT)).toEqual({ F: 'write' })

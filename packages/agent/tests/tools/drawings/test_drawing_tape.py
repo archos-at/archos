@@ -3,6 +3,7 @@ from __future__ import annotations
 import io
 import re
 from typing import Any
+from typing import get_args
 
 import pytest
 from agent_testing.file_service import FILE_ID
@@ -10,6 +11,7 @@ from agent_testing.file_service import stand_in_file_service
 from knowledge_layer_testing.drawing_sheets import FloorSheet
 from knowledge_layer_testing.sheet_fixtures import build_sheet_pdf
 
+from agent.common import bff_http
 from agent.common import turn_file_kinds
 from agent.tools.drawings import measure_register
 from agent.tools.drawings import sheet_source
@@ -38,7 +40,7 @@ def looked_up(monkeypatch: pytest.MonkeyPatch) -> list[dict[str, Any]]:
 
     monkeypatch.setattr(sheet_source, "licence_of", no_licence)
     monkeypatch.setattr(sheet_source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
-    monkeypatch.setattr(sheet_source.bff_http, "get_json", get_json)
+    monkeypatch.setattr(bff_http, "get_json", get_json)
     stand_in_file_service(monkeypatch).hold(data=PDF)
     yield calls
     sheet_source.clear_cache()
@@ -65,7 +67,7 @@ async def test_the_data_and_the_text_of_one_call_carry_the_same_value_and_proven
     request = _request(operation, points)
 
     data = tape.measured(loaded, request)["measurement"]
-    text, answered, _, _ = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, *_ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert answered
     value, low, high = re.search(rf"{operation}: {_NUMBER}²? \(interval {_NUMBER}²? to {_NUMBER}²?\)", text).groups()
@@ -93,7 +95,7 @@ async def test_points_placed_off_any_linework_are_measured_as_placed_while_the_a
     request = _request("distance", [FLOOR.share(1.3, 1.1), FLOOR.share(2.7, 1.1)])
 
     data = tape.measured(loaded, request)["measurement"]
-    text, answered, _, _ = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, *_ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert data["value"] > 0 and data["low"] <= data["value"] <= data["high"]
     assert not answered and "none_in_reach" not in text
@@ -142,7 +144,7 @@ def test_the_code_is_the_engines_cause_and_a_page_without_linework_reads_as_a_sc
 def test_every_refusal_of_the_engine_states_a_known_cause() -> None:
     from agent.drawings import sheet_answers
 
-    assert set(sheet_answers.CAUSE_OF_UNSNAPPED.values()) <= set(sheet_answers.CAUSES)
+    assert set(sheet_answers.CAUSE_OF_UNSNAPPED.values()) <= set(get_args(sheet_answers.Cause))
     assert sheet_answers.NoNumber("r", "m", 1).cause == "other"
 
 
@@ -201,7 +203,7 @@ async def test_a_picture_is_known_by_its_stored_type_before_its_name(looked_up, 
     def picture_named_as_a_pdf(path: str, **kwargs: Any) -> dict[str, Any]:
         return {"fileId": FILE_ID, "documentId": "doc-1", "versionId": "ver-1", "contentType": "image/png"}
 
-    monkeypatch.setattr(sheet_source.bff_http, "get_json", picture_named_as_a_pdf)
+    monkeypatch.setattr(bff_http, "get_json", picture_named_as_a_pdf)
     held = stand_in_file_service(monkeypatch)
     held.hold(data=_photo(400, 300, format="PNG"), media="image/png")
 
@@ -275,7 +277,7 @@ async def test_a_calibrated_picture_measures_a_length_on_the_persons_scale(monke
     monkeypatch.setattr(sheet_source, "licence_of", no_licence)
     monkeypatch.setattr(sheet_source.project_context, "get_request_envelope_from_context", lambda: ("ctx", "sig"))
     monkeypatch.setattr(
-        sheet_source.bff_http,
+        bff_http,
         "get_json",
         lambda _path, **_kwargs: {"fileId": FILE_ID, "documentId": "doc-1", "calibrations": [calibration]},
     )
@@ -323,7 +325,7 @@ async def test_a_room_is_one_point_and_answers_its_outline_as_the_points_a_kept_
     request = _request("room", [FLOOR.share(2.0, 1.0)])
 
     data = tape.measured(loaded, request)["measurement"]
-    text, answered, measured, _ = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, measured, *_ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert answered and f"area: {data['value']:.3f} m²" in text
     assert data["value"] == pytest.approx(12.0, abs=1e-3) and data["unit"] == "m2"
@@ -385,7 +387,7 @@ async def test_rooms_detected_takes_no_point_and_answers_every_room_as_the_text_
     request = _request("rooms_detected", [])
 
     data = tape.measured(loaded, request)["rooms"]
-    text, answered, measured, _ = measure_register.answer(loaded, tape.arguments_of(request))
+    text, answered, measured, *_ = measure_register.answer(loaded, tape.arguments_of(request))
 
     assert answered and measured is None
     assert len(data["rooms"]) == 4 and f"rooms_detected: {len(data['rooms'])} room(s) on page 1" in text

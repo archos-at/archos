@@ -8,7 +8,7 @@ import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import type { InboundMailPartView } from '@/lib/inbound-mail/inbound-mail-wire'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { QuietPanel } from './inbound-mail-atoms'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
@@ -52,7 +52,7 @@ export function DetailNotices({ notices }: { notices: Notice[] }): JSX.Element |
         type="button"
         aria-expanded={false}
         onClick={() => setOpen(true)}
-        className="bg-card hover:bg-sheet-hover flex min-h-10 w-full items-center gap-2.5 rounded-surface border px-3 py-2 text-left text-sm outline-none transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none pointer-coarse:min-h-11"
+        className="bg-card hover:bg-sheet-hover flex min-h-10 w-full items-center gap-2.5 rounded-surface border px-3 py-2 text-left text-sm transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none pointer-coarse:min-h-11"
         data-testid="detail-notices-unfold"
       >
         <Icon className={cn('size-4 shrink-0', first.iconClass)} aria-hidden />
@@ -76,7 +76,7 @@ export function RestorablePanel({ parts, restoring, onRestore }: { parts: readon
   const until = parts.map((part) => part.restorableUntil).find((date): date is string => !!date)
   if (ended.length === 0 || !until) return null
   const expired = ended.some((part) => part.state === 'expired')
-  const date = formatCalendarDate(until, locale)
+  const date = formatDate(until, locale)
   return (
     <QuietPanel className="sm:flex-row sm:items-center sm:justify-between" data-testid="detail-restorable">
       <p className="text-sm">

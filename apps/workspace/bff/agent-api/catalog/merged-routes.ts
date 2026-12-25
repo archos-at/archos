@@ -1,6 +1,8 @@
 import { type VariantOfRoute, variantKey } from '../variants'
 import { MAIL_ROUTES } from './mail-routes'
+import { PREFERENCE_ROUTES } from './preference-routes'
 import { SENSITIVE_ROUTES } from './sensitive-routes'
+import { TASK_ROUTES } from './task-routes'
 
 type ShelfRouteNames = { readonly project: string; readonly office: string; readonly personal?: string }
 
@@ -23,6 +25,7 @@ export const MERGED_ROUTES = {
     sheets: 'project-sheet-list',
     uploads: 'project-upload-list',
     'upload-batch': 'upload-batch-get',
+    arriving: 'upload-arriving-get',
     quarantine: 'quarantine-list',
     deletions: 'deletion-list',
   },
@@ -32,12 +35,16 @@ export const MERGED_ROUTES = {
     download: 'document-download',
     preview: 'document-preview-get',
     file: 'document-file-get',
+    'page-picture': 'document-page-picture-get',
+    'page-rendition': 'wiki-rendition-get',
     thumbnail: 'document-thumbnail-get',
     quarantine: 'document-quarantine-get',
     'run-file': 'run-file-rendition-get',
   },
   'document-read': {
     text: 'document-text-get',
+    page: 'wiki-read',
+    'page-sources': 'wiki-sources-get',
     visual: 'document-visual-details-get',
     model: 'document-model-get',
     rooms: 'document-rooms-list',
@@ -50,11 +57,14 @@ export const MERGED_ROUTES = {
     'name-match': 'document-name-match',
     'revision-candidates': 'document-revision-candidates',
     'similar-passage': 'passage-similar-search',
+    quotes: 'passage-check',
     suggest: 'workspace-search-suggest',
     export: 'workspace-search-export',
   },
   'document-upload': {
     file: 'document-upload',
+    page: 'wiki-add',
+    'page-copy': 'wiki-duplicate',
     conversation: 'session-document-upload',
     revision: 'document-revision-upload',
     draft: 'document-version-file-replace',
@@ -70,6 +80,7 @@ export const MERGED_ROUTES = {
   'document-update': {
     rename: 'document-rename',
     move: 'document-move',
+    'arrange-page': 'wiki-arrange',
     tags: 'document-tags-update',
     archive: 'document-archive',
     unarchive: 'document-unarchive',
@@ -97,6 +108,7 @@ export const MERGED_ROUTES = {
     fork: 'document-version-fork',
     restore: 'document-version-restore',
     edit: 'document-version-content-replace',
+    'edit-page': 'wiki-edit',
     submit: 'document-version-submit',
     withdraw: 'document-version-withdraw',
     publish: 'document-version-publish',
@@ -118,6 +130,7 @@ export const MERGED_ROUTES = {
     link: 'document-revision-link-set',
     answer: 'document-revision-question-answer',
     align: 'revision-change-align',
+    'compare-again': 'revision-compare-again',
     seen: 'revision-change-note',
   },
   'issue-get': {
@@ -128,6 +141,8 @@ export const MERGED_ROUTES = {
     'site-photo-check': 'site-photo-check-get',
     'answer-draft': 'answer-annotation-draft',
     'unread-anchors': 'inbox-unread-anchor-list',
+    'project-one': 'project-issue-get',
+    'project-chat': 'project-issue-chat-list',
   },
   'issue-file-get': {
     photo: 'annotation-photo-get',
@@ -146,11 +161,13 @@ export const MERGED_ROUTES = {
     'send-done': 'annotation-send-done',
     'site-photo-check': 'site-photo-check',
     'site-photo-decide': 'site-photo-proposal-decide',
+    'project-update': 'project-issue-update',
   },
   'issue-import': {
     list: 'annotation-batch-create',
     bcf: 'model-marks-bcf-import',
     answer: 'answer-annotation-create',
+    'answer-to-project': 'project-issue-create',
   },
   'issue-comment-change': {
     add: 'annotation-reply-create',
@@ -158,6 +175,7 @@ export const MERGED_ROUTES = {
     'take-back': 'annotation-reply-delete',
     'photo-add': 'annotation-photo-upload',
     'photo-remove': 'annotation-photo-delete',
+    'project-add': 'project-issue-reply-create',
   },
   'review-get': {
     queue: 'document-review-list',
@@ -333,21 +351,27 @@ export const MERGED_ROUTES = {
     'assignee-candidates': 'assignment-candidate-list',
     'mention-candidates': 'conversation-mention-candidate-list',
     organization: 'organization-member-list',
+    invitations: 'organization-invitation-list',
     roles: 'organization-role-list',
     reviewers: 'document-version-reviewer-list',
     'review-guests': 'review-guest-link-list',
+    'issue-assignees': 'project-issue-assignee-list',
   },
   'assignment-change': {
     add: 'assignment-add',
     remove: 'assignment-remove',
+    remind: 'inbox-waiting-on-remind',
   },
   'inbox-get': {
     list: 'inbox-list',
     summary: 'inbox-summary-get',
+    'waiting-on': 'inbox-waiting-on-get',
   },
   'inbox-change': {
     archive: 'inbox-item-archive',
     restore: 'inbox-item-restore',
+    snooze: 'inbox-item-snooze',
+    unsnooze: 'inbox-item-unsnooze',
     'archive-all': 'inbox-archive-all',
     'restore-all': 'inbox-restore-all',
     'mark-read': 'inbox-item-mark-read',
@@ -375,44 +399,12 @@ export const MERGED_ROUTES = {
     'topic-delete': 'personal-memory-topic-delete',
     clear: 'personal-memory-clear',
   },
-  'task-get': {
-    list: 'task-list',
-    one: 'task-get',
-    runs: 'project-task-run-list',
-    run: 'task-run-get',
-  },
-  'task-change': {
-    delegate: 'task-delegate',
-    create: 'task-create',
-    update: 'task-update',
-    delete: 'task-delete',
-    run: 'task-run-start',
-    'run-cancel': 'task-run-cancel',
-    'run-add-document': 'task-run-document-add',
-    'run-write-now': 'task-run-write-now',
-    'run-review': 'task-run-review',
-  },
-  'skill-get': {
-    list: 'skill-list',
-    invocable: 'skill-invocable-list',
-    search: 'skill-search',
-    one: 'skill-get',
-    categories: 'skill-category-list',
-    review: 'skill-review',
-  },
-  'skill-change': {
-    create: 'skill-create',
-    update: 'skill-update',
-    delete: 'skill-delete',
-    'category-create': 'skill-category-create',
-    'category-update': 'skill-category-update',
-    'category-delete': 'skill-category-delete',
-    'curated-enable': 'skill-curated-set-enabled',
-  },
+  ...TASK_ROUTES,
   'bim-model-get': {
     list: 'bim-model-list',
     one: 'bim-model-get',
     source: 'bim-model-source-get',
+    shape: 'bim-model-shape-get',
   },
   'knowledge-get': {
     corpus: 'knowledge-base-get',
@@ -472,6 +464,7 @@ export const MERGED_ROUTES = {
     'upload-screening': 'organization-upload-screening-get',
     'project-upload-screening': 'project-upload-screening-get',
     'confidential-release': 'organization-confidential-release-get',
+    'member-connectors': 'organization-member-connectors-get',
     'deleted-folder-content': 'organization-deleted-folder-content-get',
     'widget-token': 'widget-token-get',
   },
@@ -491,6 +484,7 @@ export const MERGED_ROUTES = {
     one: 'design-system-get',
     check: 'design-system-check',
     preview: 'design-system-preview',
+    'draft-preview': 'design-system-draft-preview',
     import: 'design-system-import',
   },
   'design-system-change': {
@@ -501,26 +495,8 @@ export const MERGED_ROUTES = {
     delete: 'design-system-delete',
     'use-for-project': 'project-design-system-set',
   },
-  'preference-get': {
-    'saved-searches': 'saved-search-list',
-    'release-notes': 'release-note-list',
-    user: 'user-preference-get',
-    push: 'push-preference-get',
-    'push-devices': 'push-device-list',
-    'release-notice': 'release-summary-notice-get',
-    'release-unseen': 'release-summary-unseen-get',
-  },
-  'preference-change': {
-    'saved-search-create': 'saved-search-create',
-    'saved-search-update': 'saved-search-update',
-    'saved-search-delete': 'saved-search-delete',
-    user: 'user-preference-update',
-    push: 'push-preference-update',
-    'push-device-remove': 'push-device-remove',
-    'release-notice': 'release-summary-notice-set',
-    'release-seen': 'release-summary-seen-mark',
-  },
   ...MAIL_ROUTES,
+  ...PREFERENCE_ROUTES,
   ...SENSITIVE_ROUTES,
 } as const satisfies Readonly<Record<string, Readonly<Record<string, string | ShelfRouteNames>>>>
 
@@ -553,9 +529,10 @@ export function variantOfRoute(name: string): VariantOfRoute | undefined {
   return OF_ROUTE.get(name)
 }
 
+const KEY_OF_ROUTE: ReadonlyMap<string, string> = new Map([...OF_ROUTE].map(([route, of]) => [route, variantKey(of.operation, of.variant)]))
+
 export function variantKeyOfRoute(name: string): string | undefined {
-  const of = OF_ROUTE.get(name)
-  return of && variantKey(of.operation, of.variant)
+  return KEY_OF_ROUTE.get(name)
 }
 
 export function routeNamesOf(merged: string): readonly string[] | undefined {

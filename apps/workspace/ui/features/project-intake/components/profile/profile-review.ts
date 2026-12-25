@@ -1,12 +1,15 @@
 import type { Locale, Translator } from '@/i18n'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
 import { baseKeyOf, displayValue, questionForKey } from '../../lib/display'
-import type { DerivationReview, IntakeDecision, IntakeView, Suggestion, SuggestionGroup } from '@/lib/project-intake/types'
+import type { DerivationReview, IntakeDecision, Suggestion, SuggestionGroup } from '@/lib/project-intake/types'
 
 export const TOP_FINDINGS = 5
 
-export function findings(groups: readonly SuggestionGroup[]): Suggestion[] {
-  return groups.flatMap((group) => group.items).filter((item) => item.state !== 'contested')
+const NONE: ReadonlySet<string> = new Set()
+
+/** `marked` names the contradictions that stay in the list as a mark on their row. */
+export function findings(groups: readonly SuggestionGroup[], marked = NONE): Suggestion[] {
+  return groups.flatMap((group) => group.items).filter((item) => item.state !== 'contested' || marked.has(item.key))
 }
 
 function classInputKeys(derivations: readonly DerivationReview[]): Set<string> {
@@ -14,7 +17,7 @@ function classInputKeys(derivations: readonly DerivationReview[]): Set<string> {
 }
 
 function rank(item: Suggestion, inputs: Set<string>): number {
-  if (item.decisive && item.state === 'suggested') return 0
+  if (item.state === 'contested' || (item.decisive && item.state === 'suggested')) return 0
   if (inputs.has(item.key)) return 1
   if (item.evidence.some((entry) => entry.kind === 'document')) return 2
   return 3
@@ -23,27 +26,31 @@ function rank(item: Suggestion, inputs: Set<string>): number {
 export function topFindings(
   groups: readonly SuggestionGroup[],
   derivations: readonly DerivationReview[],
-  limit: number = TOP_FINDINGS
+  limit: number = TOP_FINDINGS,
+  marked = NONE
 ): Suggestion[] {
   const inputs = classInputKeys(derivations)
-  return findings(groups)
+  return findings(groups, marked)
     .map((item, index) => ({ item, index, rank: rank(item, inputs) }))
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .slice(0, limit)
     .map(({ item }) => item)
 }
 
-export function restByTopic(groups: readonly SuggestionGroup[], shown: readonly Suggestion[]): SuggestionGroup[] {
+export function restByTopic(groups: readonly SuggestionGroup[], shown: readonly Suggestion[], marked = NONE): SuggestionGroup[] {
   const apart = new Set(shown.map((item) => item.key))
   return groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.state !== 'contested' && !apart.has(item.key)),
+      items: group.items.filter((item) => (item.state !== 'contested' || marked.has(item.key)) && !apart.has(item.key)),
     }))
     .filter((group) => group.items.length > 0)
 }
 
-export function finishDecisions(view: Pick<IntakeView, 'groups' | 'derivations'>): IntakeDecision[] {
+export function finishDecisions(view: {
+  groups: readonly SuggestionGroup[]
+  derivations: readonly DerivationReview[]
+}): IntakeDecision[] {
   const classes = view.derivations.flatMap(({ suggestion }): IntakeDecision[] =>
     suggestion?.state === 'suggested' ? [{ key: suggestion.key, action: 'confirm' }] : []
   )
@@ -54,6 +61,10 @@ export function takeAllDecisions(groups: readonly SuggestionGroup[]): IntakeDeci
   return findings(groups)
     .filter((item) => item.state === 'suggested')
     .map((item): IntakeDecision => ({ key: item.key, action: 'confirm' }))
+}
+
+export function wasEntered(item: Pick<Suggestion, 'evidence'>): boolean {
+  return item.evidence.length > 0 && item.evidence.every((entry) => entry.kind === 'person')
 }
 
 export function shortLabel(label: string): string {
@@ -114,8 +125,8 @@ export function yesNo(value: ProjectPrimitiveValue): boolean | null {
 
 export function classInputValue(t: Translator, locale: Locale, key: string, value: ProjectPrimitiveValue): string {
   const id = CLASS_INPUT_IDS[baseKeyOf(key)]
-  const question = questionForKey(key)
-  if (!id || !question) return displayValue(key, value)
+  const question = questionForKey(key, locale)
+  if (!id || !question) return displayValue(key, value, locale)
   const token = (raw: string): string => t(`class.value.${id}.${raw}`)
   const answer = question.type === 'boolean' ? yesNo(value) : null
   if (answer !== null) return t(answer ? 'class.value.yes' : 'class.value.no')
@@ -125,7 +136,7 @@ export function classInputValue(t: Translator, locale: Locale, key: string, valu
     const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value)
     return question.unit ? `${number} ${question.unit}` : number
   }
-  return displayValue(key, value)
+  return displayValue(key, value, locale)
 }
 
 export function reasonInputs(
@@ -137,10 +148,4 @@ export function reasonInputs(
     const input = byBase.get(base)
     return input ? [{ base, key: input.key, value: input.value }] : []
   }).slice(0, limit)
-}
-
-export function confirmedCount(view: Pick<IntakeView, 'groups' | 'derivations'>): number {
-  const values = view.groups.flatMap((group) => group.items).filter((item) => item.state === 'confirmed').length
-  const classes = view.derivations.filter((derivation) => derivation.suggestion?.state === 'confirmed').length
-  return values + classes
 }

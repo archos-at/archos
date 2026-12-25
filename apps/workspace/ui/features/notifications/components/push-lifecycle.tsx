@@ -9,10 +9,9 @@ export function PushLifecycle({ enabled }: { enabled: boolean }): JSX.Element | 
   const router = useRouter()
 
   useEffect(() => {
-    if (!enabled) return
     let cancelled = false
     void registerWorker().then(async (registration) => {
-      if (!registration || cancelled) return
+      if (!registration || cancelled || !enabled) return
       try {
         await refreshRegisteredDevice()
       } catch {

@@ -3,6 +3,7 @@ import { fireEvent, render, waitFor } from '@testing-library/react'
 import { capturePosthogException } from '@/lib/analytics/posthog'
 import { IfcViewerCanvas } from './ifc-viewer-canvas'
 import type { BimViewerElement } from '../lib/model-index'
+import type { ViewerBridge } from '../lib/viewpoint-bridge'
 import { isArea, type AreaMeasurement, type Measured, type Measurement } from '../lib/viewer-measure'
 import { pageInk, SELECTION_INK } from '../lib/viewer-scene'
 
@@ -93,6 +94,8 @@ const camera = {
   setPosition: vi.fn(),
   setTarget: vi.fn(),
   getLensShift: vi.fn(() => ({ x: -0.2, y: 0 })),
+  getProjectionMode: vi.fn(() => 'perspective' as const),
+  getOrthoSize: vi.fn(() => 10),
   projectToScreen: vi.fn((point: { x: number; y: number }) => ({
     x: point.x * 10,
     y: point.y * 10,
@@ -157,6 +160,7 @@ vi.mock('@ifc-lite/renderer', () => ({
     clearSection2DOverlay(): void {
       caps.clears += 1
     }
+    setLineOverlay(): void {}
     getScene() {
       return {
         setColorOverrides: vi.fn(),
@@ -205,6 +209,9 @@ vi.mock('@ifc-lite/geometry', () => ({
         throw kernel.failWith
       }
       yield { type: 'batch', meshes: [{}, {}] }
+    }
+    parseGridAxes() {
+      return [{ tag: 'A', start: [5, 5, 0], end: [10, 5, 0] }]
     }
     dispose(): void {
       if (kernel.wedged) {
@@ -343,6 +350,36 @@ describe('the cut face', () => {
 
     await waitFor(() => expect(caps.uploads.at(-1)?.[3]).toBeCloseTo(((5 + 3) / 12) * 100))
     expect(caps.uploads.length).toBeLessThan(4)
+  })
+
+  it('saves the plan of what the person isolated, with what lies below the storey', async () => {
+    const at = (expressId: number, x: number, y: number) => ({
+      ...wall,
+      expressId,
+      positions: wall.positions.map((value, index) => value + (index % 3 === 0 ? x : index % 3 === 1 ? y : 0)),
+    })
+    sceneMeshes.push(wall, at(22, 100, 0), at(23, 50, -5))
+    const saved = Promise.withResolvers<Blob | null>()
+    const plan = {
+      planar: true,
+      section: { atMetres: 3, flipped: false },
+      isolatedExpressIds: new Set([21]),
+      isolatedByPersonExpressIds: new Set([21, 23]),
+    }
+    const { rerender } = await mountLoaded(plan)
+    rerender(
+      <IfcViewerCanvas
+        sourceUrl="https://example.test/model.ifc"
+        elements={ELEMENTS}
+        {...plan}
+        planExport={{ nonce: 1, format: 'dxf', title: 'Haus', onPlan: saved.resolve }}
+      />
+    )
+
+    const text = await (await saved.promise)!.text()
+    expect(text).toContain('5.000000')
+    expect(text).toContain('55.000000')
+    expect(text).not.toContain('105.000000')
   })
 
   it('goes when the cut does', async () => {
@@ -583,9 +620,7 @@ describe('two fingers on a tablet', () => {
 })
 
 function turnWheel(canvas: Element, init: { deltaY: number; clientX: number; clientY: number; ctrlKey?: boolean }): void {
-  const event = new WheelEvent('wheel', { deltaY: init.deltaY, cancelable: true })
-  for (const [key, value] of Object.entries({ ctrlKey: false, ...init })) Object.defineProperty(event, key, { value })
-  canvas.dispatchEvent(event)
+  canvas.dispatchEvent(new WheelEvent('wheel', { ...init, cancelable: true }))
 }
 
 describe('the mouse on the model', () => {
@@ -747,6 +782,33 @@ describe('a box around one element', () => {
   })
 })
 
+describe('a mark set on a boxed view', () => {
+  const bridge = (captureNonce: number, onViewpoint: ViewerBridge['onViewpoint']): ViewerBridge => ({
+    captureNonce,
+    onViewpoint,
+    restore: null,
+    onRestored: () => {},
+    pins: [],
+    pinNodes: null,
+  })
+
+  it.each([
+    [21, true],
+    [null, false],
+  ])('with the box around %s says that the box is not kept: %s', async (boxedExpressId, boxDropped) => {
+    entityBoxes.set(21, { min: { x: 0, y: 0, z: 0 }, max: { x: 1, y: 2, z: 0.1 } })
+    const { Renderer } = await import('@ifc-lite/renderer')
+    const screenshot = vi.spyOn(Renderer.prototype, 'captureScreenshot').mockResolvedValue(null)
+    const onViewpoint = vi.fn()
+    const { rerender } = await mountLoaded({ boxedExpressId, bridge: bridge(0, onViewpoint) })
+    rerender(
+      <IfcViewerCanvas sourceUrl="https://example.test/model.ifc" elements={ELEMENTS} boxedExpressId={boxedExpressId} bridge={bridge(1, onViewpoint)} />
+    )
+    await waitFor(() => expect(onViewpoint).toHaveBeenCalledWith(expect.objectContaining({ notices: expect.objectContaining({ boxDropped }) })))
+    screenshot.mockRestore()
+  })
+})
+
 describe('taking elements out of the way', () => {
   it('keeps hiding separate from isolating', async () => {
     await mountLoaded({
@@ -772,12 +834,6 @@ describe('surviving a real building', () => {
     expect(firstMesh).toBeGreaterThan(quantized)
     expect(firstMesh).toBeGreaterThan(lod)
   })
-
-  it('culls sub-pixel batches on the interactive frame', async () => {
-    await mountLoaded()
-    expect(lastRender().contributionCull?.pixelRadius).toBeGreaterThan(0)
-    expect(lastRender().lod?.screenPx).toBeGreaterThan(0)
-  })
 })
 
 describe('capturing the view', () => {
@@ -801,12 +857,6 @@ describe('capturing the view', () => {
     expect(captured.lod).toBeUndefined()
     expect(captured.restoreEvictedForCapture).toBe(true)
     expect(captured.isStreaming).toBe(false)
-  })
-
-  it('does not capture itself on mount', async () => {
-    const onCapture = vi.fn()
-    await mountLoaded({ onCapture })
-    expect(onCapture).not.toHaveBeenCalled()
   })
 
   it('reports a failed capture rather than doing nothing', async () => {
@@ -1024,11 +1074,23 @@ describe('what the pointer rests on', () => {
   })
 })
 
-describe('the selected element', () => {
-  it('is drawn in neutral ink, never the renderer blue', async () => {
-    await mountLoaded()
-    expect(overlayThemes.at(-1)).toMatchObject({ selection: SELECTION_INK.light, overlayLine: [0, 0, 0, 1] })
+describe('the tags of the grid', () => {
+  it('fade only behind what is shown', async () => {
+    stubCanvasHost()
+    vi.stubGlobal('fetch', vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: { get: () => null },
+      body: null,
+      arrayBuffer: async () => new TextEncoder().encode('IFCGRID(').buffer,
+    })))
+    await mountLoaded({ hiddenExpressIds: new Set([21]) })
+
+    await waitFor(() => expect(raycastHidden).toEqual([[21], [21]]))
   })
+})
+
+describe('the selected element', () => {
 
   it('gets its fill and outline again in the new theme when the page switches to dark', async () => {
     const pageWatchers: (() => void)[] = []
@@ -1195,6 +1257,31 @@ describe('walking the building', () => {
     expect(camera.setFOV).toHaveBeenLastCalledWith(Math.PI / 4)
     expect(camera.setLensShift).toHaveBeenLastCalledWith(-0.2, 0)
     expect(camera.animateTo.mock.calls.at(-1)?.slice(0, 2)).toEqual([{ x: 0, y: 20, z: 20 }, { x: 0, y: 0, z: 0 }])
+  })
+
+  it('steps along the floor for a pinch and for plus and minus, never zooming the eye off it', async () => {
+    const onWalkStand = vi.fn()
+    const { container } = await mountLoaded({ walking: true, onWalkStand })
+    const canvas = container.querySelector('canvas')!
+    raycasts.push({ point: { x: 2, y: 0, z: 4 }, normal: { x: 0, y: 1, z: 0 } })
+    clickCanvas(canvas, { clientX: 400, clientY: 300 })
+    await waitFor(() => expect(onWalkStand).toHaveBeenCalledWith(true))
+    camera.zoom.mockClear()
+    camera.pan.mockClear()
+    camera.setPosition.mockClear()
+
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 100, clientY: 100 })
+    fireEvent.pointerDown(canvas, { pointerId: 2, button: 0, clientX: 200, clientY: 100 })
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 300, clientY: 100 })
+    fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 300, clientY: 100 })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 100, clientY: 100 })
+    const steppedByPinch = camera.setPosition.mock.calls.length
+    fireEvent.keyDown(canvas, { key: '+' })
+
+    expect(steppedByPinch).toBeGreaterThan(0)
+    expect(camera.setPosition.mock.calls.length).toBeGreaterThan(steppedByPinch)
+    expect(camera.zoom).not.toHaveBeenCalled()
+    expect(camera.pan).not.toHaveBeenCalled()
   })
 
   it('does not stand on a wall', async () => {

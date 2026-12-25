@@ -71,7 +71,7 @@ export function ParticipantStrip({
         role="img"
         aria-label={t('thread.participantsAria')}
         data-testid="participant-strip"
-        className={cn('inline-flex shrink-0 items-center', className)}
+        className={cn('arrives inline-flex shrink-0 items-center', className)}
       >
         {stack}
       </span>
@@ -86,7 +86,7 @@ export function ParticipantStrip({
       title={t('sharing.overview.openLabel')}
       data-testid="participant-strip"
       className={cn(
-        'inline-flex shrink-0 items-center rounded-full p-0.5 outline-none touch-target',
+        'arrives inline-flex shrink-0 items-center rounded-full p-0.5 touch-target',
         'transition-colors duration-quick ease-out',
         'hover:bg-hover focus-visible:ring-2 focus-visible:ring-ring/50',
         className,

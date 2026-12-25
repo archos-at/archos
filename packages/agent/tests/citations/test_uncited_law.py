@@ -8,7 +8,6 @@ from agent.citations.session import begin_turn_capture
 from agent.citations.session import end_turn_capture
 from agent.citations.session import record_turn_capture
 from agent.citations.uncited_law import law_named_but_uncited
-from agent.common.data_sources import source_id_for_call
 from agent.core.deep.middleware.cite import CITE_ASKED
 from agent.core.deep.middleware.cite import CiteWhatWasReadMiddleware
 
@@ -22,7 +21,7 @@ def _read(*loci: str):
         for n, locus in enumerate(loci, 1)
     )
     text = f"Found {len(loci)} passages in 1 document, best first:\n\n{hits}"
-    return extract_sources_from_tool_result("law_lookup", text, source_id=source_id_for_call("law_lookup"))
+    return extract_sources_from_tool_result("law_lookup", text)
 
 
 UNCITED = (

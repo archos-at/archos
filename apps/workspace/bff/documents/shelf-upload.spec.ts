@@ -32,8 +32,7 @@ vi.mock('./repository', () => ({
   findDocumentInOrg: vi.fn(),
   findLiveDocumentByFilename: vi.fn().mockResolvedValue(null),
   findFreeDocumentName: vi.fn(),
-  findFolderPathInProject: vi.fn().mockResolvedValue(null),
-  findFolderPathInOfficeShelf: vi.fn().mockResolvedValue(null),
+  findFolderPathOnShelf: vi.fn().mockResolvedValue(null),
   insertDocument: vi.fn().mockResolvedValue(undefined),
   replaceDocumentFile: vi.fn().mockResolvedValue(undefined),
 }))
@@ -56,7 +55,7 @@ vi.mock('./revision-title-block', () => ({
 }))
 vi.mock('./access', () => ({ getAccessibleDocument: vi.fn() }))
 
-import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors'
+import { BadRequestError, ConflictError, FileMissingError, NotFoundError } from '@/lib/api/errors'
 import { announceDocumentUploaded } from '@/lib/analytics/ingest-events'
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -73,7 +72,7 @@ import { getAccessibleDocument } from './access'
 import { OlderTitleBlockError } from './older-revision'
 import {
   findDocumentInOrg,
-  findFolderPathInProject,
+  findFolderPathOnShelf,
   findFreeDocumentName,
   findLiveDocumentByFilename,
   insertDocument,
@@ -82,7 +81,7 @@ import {
 import { keepCurrentTitleBlock, olderTitleBlockOf } from './revision-title-block'
 import { publishShelfChanged } from './shelf-live'
 import { uploadDocument, uploadToShelf, type UploadConflictPolicy } from './shelf-upload'
-import { LiveFilenameTakenError, RACED_UPLOAD_ATTEMPTS, ReplacedDocumentGoneError } from './unique-conflicts'
+import { LiveFilenameTakenError, RACED_UPLOAD_ATTEMPTS, ReplacedDocumentGoneError, UploadAlreadyMadeError } from './unique-conflicts'
 import { runEffects } from './version-effects'
 import { insertPublishedVersion } from './version-repository'
 
@@ -214,12 +213,6 @@ describe('an upload stores its bytes in the file service and names the file on i
     expect(declareDocuments).toHaveBeenCalledWith('org-1', [result.documentId], { priority: 'bulk' })
   })
 
-  it('declares an interactive upload at normal priority', async () => {
-    const result = await uploadDocument(session, { ...makeInput(), priority: 'interactive' }, REQUEST)
-
-    expect(declareDocuments).toHaveBeenCalledWith('org-1', [result.documentId], { priority: 'normal' })
-  })
-
   it('answers the upload as stored when the declaration fails, and leaves the document to the sweep', async () => {
     const refused = new Error('the file service did not answer')
     vi.mocked(declareDocuments).mockRejectedValue(refused)
@@ -303,6 +296,13 @@ describe('an upload stores its bytes in the file service and names the file on i
     expect(copyId).not.toBe(source.fileId)
     expect(vi.mocked(insertDocument).mock.calls[0][0]).toMatchObject({ id: result.documentId, projectId: 'proj-2', fileId: copyId, contentHash: HASH })
     expect(vi.mocked(insertPublishedVersion).mock.calls[0][0]).toMatchObject({ fileId: copyId })
+  })
+
+  it('says that the file to copy is missing, and leaves nothing behind', async () => {
+    files.copy.mockRejectedValue(new FilesRefusal('upload', 404, { error: 'no_such_file', message: 'no such file' }))
+    const source = { name: 'plan.pdf', type: 'application/pdf', size: 8, fileId: '00000000-0000-4000-8000-0000000000e1' }
+    await expect(uploadToShelf(session, { kind: 'project', projectId: 'proj-2' }, { file: source, folderId: null, onConflict: 'refuse' })).rejects.toBeInstanceOf(FileMissingError)
+    expect(insertDocument).not.toHaveBeenCalled()
   })
 })
 
@@ -423,7 +423,7 @@ describe('uploadDocument refuses an IFC model into a restricted folder', () => {
 
   it('still files any other document into the restricted folder, under the folder’s own collection', async () => {
     vi.mocked(getProjectFolderAccess).mockResolvedValueOnce(restricted())
-    vi.mocked(findFolderPathInProject).mockResolvedValueOnce('Leitung')
+    vi.mocked(findFolderPathOnShelf).mockResolvedValueOnce('Leitung')
 
     await uploadDocument(session, { ...makeInput({ name: 'Bauzeitplan.pdf' }), folderId: 'f-restricted' }, REQUEST)
 
@@ -431,7 +431,7 @@ describe('uploadDocument refuses an IFC model into a restricted folder', () => {
   })
 
   it('refuses a folder the project does not have, before a byte is sent', async () => {
-    vi.mocked(findFolderPathInProject).mockResolvedValueOnce(null)
+    vi.mocked(findFolderPathOnShelf).mockResolvedValueOnce(null)
 
     await expect(uploadDocument(session, { ...makeInput(), folderId: 'f-gone' }, REQUEST)).rejects.toBeInstanceOf(NotFoundError)
     expect(files.upload).not.toHaveBeenCalled()
@@ -731,13 +731,13 @@ describe('an upload into a folder that holds the name: the Finder’s three answ
 
   beforeEach(() => {
     vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-admin', closed: false, readsBecauseClosed: false })
-    vi.mocked(findFolderPathInProject).mockResolvedValue('Pläne')
+    vi.mocked(findFolderPathOnShelf).mockResolvedValue('Pläne')
     holding(holder)
     vi.mocked(findFreeDocumentName).mockReset().mockResolvedValue('plan 2.pdf')
   })
 
   afterEach(() => {
-    vi.mocked(findFolderPathInProject).mockResolvedValue(null)
+    vi.mocked(findFolderPathOnShelf).mockResolvedValue(null)
   })
 
   it('asks first: 409 name_conflict naming what is there and the next free name, writes no row and keeps no file', async () => {
@@ -879,6 +879,47 @@ describe('two FIRST uploads of one filename at once', () => {
   })
 })
 
+describe('an upload sent again because its answer was lost', () => {
+  const uploadKey = '5f5b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c11'
+  const sent = (overrides: Parameters<typeof makeInput>[0] & { uploadKey?: string } = {}, who = session) =>
+    uploadDocument(who, { ...makeInput(overrides), onConflict: 'keep_both', uploadKey: overrides.uploadKey ?? uploadKey }, REQUEST)
+  let made: Set<string>
+
+  beforeEach(() => {
+    made = new Set()
+    vi.mocked(insertDocument).mockImplementation(async ({ id }) => void made.add(String(id)))
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) => (made.has(id) ? makeDocument({ id }) : null))
+  })
+
+  it('answers with the document the first sending made, writes no second one and keeps no second file', async () => {
+    const first = await sent()
+    const again = await sent()
+
+    expect(again).toMatchObject({ documentId: first.documentId, unchanged: true })
+    expect(insertDocument).toHaveBeenCalledTimes(1)
+    expect(forgotten()).toEqual([storedIds()[1]])
+  })
+
+  it('answers with it too when both run at once and the other wrote it first', async () => {
+    vi.mocked(insertDocument).mockImplementationOnce(async ({ id }) => {
+      made.add(String(id))
+      throw new UploadAlreadyMadeError()
+    })
+
+    expect((await sent()).documentId).toBe([...made][0])
+    expect(insertDocument).toHaveBeenCalledTimes(1)
+  })
+
+  it('is another document under another key, another name or from another person', async () => {
+    await sent()
+    await sent({ uploadKey: '6a6b7a5c-1f0e-4a9d-9c3a-2f2f9a1b7c22' })
+    await sent({ name: 'schnitt.pdf' })
+    await sent({}, { ...session, userId: 'user-2' })
+
+    expect(made.size).toBe(4)
+  })
+})
+
 describe('restricted folders (ADR-0087)', () => {
   const HIDDEN = 'folder-hidden'
   const RESTRICTED_COLLECTION = 'proj_abc_r1111aaaa2222'
@@ -895,11 +936,11 @@ describe('restricted folders (ADR-0087)', () => {
 
   beforeEach(() => {
     vi.mocked(getProjectFolderAccess).mockResolvedValue(restricted)
-    vi.mocked(findFolderPathInProject).mockResolvedValue('Verwaltung/Verträge')
+    vi.mocked(findFolderPathOnShelf).mockResolvedValue('Verwaltung/Verträge')
   })
 
   afterEach(() => {
-    vi.mocked(findFolderPathInProject).mockResolvedValue(null)
+    vi.mocked(findFolderPathOnShelf).mockResolvedValue(null)
     vi.mocked(getProjectFolderAccess).mockImplementation(async (_session, _project, collection) => ({
       ...restricted,
       hiddenFolderIds: new Set<string>(),

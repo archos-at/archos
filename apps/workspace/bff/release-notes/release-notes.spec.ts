@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { whatsNew as de } from '@/i18n/dictionaries/de/whats-new'
 import { whatsNew as en } from '@/i18n/dictionaries/en/whats-new'
@@ -14,8 +15,6 @@ const note = (area: (typeof RELEASE_NOTE_AREAS)[number], text: string) =>
 
 const week = (id: string, notes: ReturnType<typeof note>[]) => ({
   id,
-  kind: 'week' as const,
-  version: null,
   date: '2026-10-26',
   dateEnd: '2026-11-01',
   summary: { en: 'The week.', de: 'Die Woche.' },

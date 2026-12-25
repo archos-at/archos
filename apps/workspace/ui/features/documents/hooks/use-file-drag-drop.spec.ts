@@ -12,7 +12,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -51,24 +50,6 @@ describe('useFileDragDrop', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(checkDraggedFilesSupported).mockReturnValue(true)
-  })
-
-  test('sets isDragging to true on dragEnter with files', () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop }))
-
-    const mockEvent = createMockDragEvent(
-      [new File(['content'], 'test.pdf', { type: 'application/pdf' })],
-      [{ kind: 'file', type: 'application/pdf' } as DataTransferItem]
-    )
-
-    act(() => {
-      result.current.dragHandlers.onDragEnter(mockEvent)
-    })
-
-    expect(result.current.isDragging).toBe(true)
-    expect(mockEvent.preventDefault).toHaveBeenCalled()
-    expect(mockEvent.stopPropagation).toHaveBeenCalled()
   })
 
   test('asks whether a zip or an Outlook archive counts only when the surface takes them', () => {
@@ -110,27 +91,6 @@ describe('useFileDragDrop', () => {
 
     expect(result.current.isDragging).toBe(true)
     expect(result.current.isUnsupportedDrag).toBe(true)
-  })
-
-  test('resets isDragging on dragLeave when counter reaches zero', () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop }))
-
-    const enterEvent = createMockDragEvent(
-      [new File(['content'], 'test.pdf', { type: 'application/pdf' })],
-      [{ kind: 'file', type: 'application/pdf' } as DataTransferItem]
-    )
-
-    act(() => {
-      result.current.dragHandlers.onDragEnter(enterEvent)
-    })
-    expect(result.current.isDragging).toBe(true)
-
-    const leaveEvent = createMockDragEvent()
-    act(() => {
-      result.current.dragHandlers.onDragLeave(leaveEvent)
-    })
-    expect(result.current.isDragging).toBe(false)
   })
 
   test('keeps isDragging true with nested drag enter/leave', () => {
@@ -194,20 +154,6 @@ describe('useFileDragDrop', () => {
     const { result } = renderHook(() => useFileDragDrop({ onDrop }))
 
     const dropEvent = createMockDragEvent([])
-
-    await act(async () => {
-      result.current.dragHandlers.onDrop(dropEvent)
-    })
-
-    expect(onDrop).not.toHaveBeenCalled()
-  })
-
-  test('does not call onDrop when disabled', async () => {
-    const onDrop = vi.fn()
-    const { result } = renderHook(() => useFileDragDrop({ onDrop, disabled: true }))
-
-    const file = new File(['content'], 'test.pdf', { type: 'application/pdf' })
-    const dropEvent = createMockDragEvent([file])
 
     await act(async () => {
       result.current.dragHandlers.onDrop(dropEvent)

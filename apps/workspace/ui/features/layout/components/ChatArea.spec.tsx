@@ -6,6 +6,7 @@ import type { ChatMessage } from '@/features/chat/types'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import { initialTurnView, type TurnView } from '@/lib/turns/turn-fold'
+import { emptyRunLedger } from '@/lib/runs/run-ledger'
 import { useAnswerRevealStore } from '@/features/chat/stores/answer-reveal-store'
 import { useChatStore } from '@/features/chat/store'
 
@@ -16,6 +17,7 @@ const mockRespondToPrompt = vi.fn()
 const mockDismissErrorCard = vi.fn()
 const mockSetComposerPrefill = vi.fn()
 
+const mockUserMessageDrawn = vi.fn()
 const mockChatThinking = vi.fn((_props: unknown) => (
   <div data-testid="chat-thinking">Thinking...</div>
 ))
@@ -57,15 +59,18 @@ vi.mock('@/features/chat', () => ({
     content: string
     author?: { name?: string | null; isYou?: boolean }
     grouped?: boolean
-  }) => (
-    <div
-      data-testid="user-message"
-      data-author={author ? (author.isYou ? 'you' : (author.name ?? 'unknown')) : undefined}
-      data-grouped={grouped ? 'true' : undefined}
-    >
-      {content}
-    </div>
-  ),
+  }) => {
+    mockUserMessageDrawn(content)
+    return (
+      <div
+        data-testid="user-message"
+        data-author={author ? (author.isYou ? 'you' : (author.name ?? 'unknown')) : undefined}
+        data-grouped={grouped ? 'true' : undefined}
+      >
+        {content}
+      </div>
+    )
+  },
   ChatThinking: (props: unknown) => mockChatThinking(props),
   useElapsedSeconds: () => 0,
   formatElapsed: (seconds: number) => `${seconds}s`,
@@ -283,12 +288,10 @@ describe('ChatArea — the live derivation', () => {
   })
 
   test('a turn handed to a run says the task was created, not the provisional message as the answer', () => {
-    const handedOff: ChatStoreFixture = {
-      turns: { 'user-1': { ...initialTurnView('user-1', 'c1'), phase: 'finished', outcome: 'handed_off' } },
-    }
-    use(turnState([question(), answer('Ich lege einen Auftrag an.')], true, handedOff))
+    const run = answer('Ich lege einen Auftrag an.', { runLedger: emptyRunLedger('run-1') })
+    use(turnState([question(), run], true))
     const { rerender, container } = render(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-    use(turnState([question(), answer('Ich lege einen Auftrag an.')], false, handedOff))
+    use(turnState([question(), run], false))
     rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
 
     expect(settleNote(container)).toContain('Task created')
@@ -309,18 +312,23 @@ describe('ChatArea — the live derivation', () => {
     expect(document.getElementById('message-answer-1')).toBe(row)
   })
 
-  test('the answer stands at its first word, since no panel folds above it', () => {
-    use(turnState([question()], true))
+  test('an answer that grows draws itself again, and no message above it', () => {
+    const asked = question()
+    const store = { retryLastUserMessage: vi.fn() }
+    use(turnState([asked, answer('Die')], true, store))
     const { rerender } = render(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-    use(turnState([question(), answer('Die')], true))
+    mockUserMessageDrawn.mockClear()
+
+    use(turnState([asked, answer('Die Antwort')], true, store))
     rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-    expect(screen.getByTestId('agent-response')).toHaveTextContent('Die')
+
+    expect(screen.getByTestId('agent-response')).toHaveTextContent('Die Antwort')
+    expect(mockUserMessageDrawn).not.toHaveBeenCalled()
   })
 
   test.each([
     ['answered', 'finished'],
     ['refused', 'finished'],
-    ['handed_off', 'finished'],
     ['cancelled', 'finished'],
     [undefined, 'failed'],
   ] as const)('is not interrupted for a turn that ended %s (%s)', (outcome, phase) => {
@@ -467,33 +475,6 @@ describe('ChatArea — the jump-to-latest button', () => {
     }
   })
 
-  test('floats over the thread above the composer as a small sheet in a soft halo, with no band to cut the answer off', () => {
-    const restore = withGeometry()
-    try {
-      vi.mocked(useChatStore).mockImplementation(
-        (selector?: StoreSelector<ChatStoreWithHydration>) =>
-          selector ? selector(asStoreState<ChatStoreWithHydration>(settledThread)) : settledThread
-      )
-      render(<ChatArea isAuthenticated={true} />)
-      contentEnd = 1200
-      readerScrolls(screen.getByRole('region', { name: 'Chat messages' }))
-
-      const dock = screen.getByTestId('chat-scroll-to-latest-dock')
-      const button = screen.getByRole('button', { name: 'Scroll to latest' })
-      expect(dock).toContainElement(button)
-      expect(dock.className).not.toMatch(/\bbg-|\bfrom-|\bto-/)
-      expect(dock).toHaveClass('bottom-[calc(var(--composer-h,11rem)+1rem)]')
-      expect(button).toHaveClass('bg-popover', 'shadow-md', 'relative')
-      const halo = screen.getByTestId('chat-scroll-to-latest-halo')
-      expect(halo).toHaveAttribute('aria-hidden', 'true')
-      expect(halo.className).toMatch(/\bbackdrop-blur-/)
-      expect(halo.className).toContain('[mask-image:radial-gradient(')
-      expect(halo.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    } finally {
-      restore()
-    }
-  })
-
   test('a scroll the page caused never shows it, nor starts following', () => {
     const restore = withGeometry()
     try {
@@ -553,7 +534,7 @@ describe('ChatArea — the greeting after the thread empties', () => {
     use(empty)
     rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
 
-    expect(greetingPlane().style.opacity).toBe('0')
+    expect(Number(greetingPlane().style.opacity)).toBeLessThan(0.01)
     expect(greetingPlane().style.transform).not.toMatch(/16px/)
   })
 

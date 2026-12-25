@@ -7,6 +7,7 @@ from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
+from agent_testing.passages import passages
 from knowledge_layer import register as register_module
 from knowledge_layer.browse import group_matches
 from knowledge_layer.browse import match_snippets
@@ -18,14 +19,14 @@ from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.vector_store import retrieval
 
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import fixture_files  # noqa: E402
 
@@ -314,6 +315,19 @@ def _bestand(document_id: str, page: int = 1) -> Chunk:
         content_type=ContentType.TEXT,
         metadata={"page_label": str(page), "collection": COLLECTION, "document_id": document_id, "chunk_ordinal": 0},
     )
+
+
+class TestALimitOnALiteralSearch:
+    @pytest.mark.parametrize(("limit", "shown"), [(None, 8), (3, 3), (12, 12), (50, 20)])
+    @pytest.mark.parametrize("match", ["exact", "regex"])
+    async def test_it_caps_the_passages_shown_and_leaves_the_count_and_the_files_whole(
+        self, search_with, match, limit, shown
+    ):
+        search_with(_Store([_bestand(f"doc-{n % 5}", page=n) for n in range(1, 21)]))
+        text = await _search(query=r"\bBestand\b" if match == "regex" else "Bestand", match=match, limit=limit)
+        assert len(passages(text)) == shown
+        assert "20 occurrence(s) in 5 file(s)" in text
+        assert text.count("\n- Bestand.md") == 5
 
 
 class TestDocumentsOfOneNameInDifferentFolders:

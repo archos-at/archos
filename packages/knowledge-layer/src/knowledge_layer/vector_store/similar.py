@@ -11,7 +11,6 @@ from qdrant_client import models
 
 from agent.knowledge.base import reading_order
 
-from . import name_scope
 from .schema import CHUNK_ID_FIELD
 from .schema import DENSE
 from .schema import DOCUMENT_ID_FIELD
@@ -21,7 +20,6 @@ from .schema import TEXT_FIELD
 from .schema import Physical
 from .schema import physical_for_scope
 from .scope import ScopeRead
-from .scope import scope_condition
 from .scope import scope_filter
 from .selectors import document_chunks
 from .store import QdrantStore
@@ -76,10 +74,6 @@ def normalized(text: str) -> str:
     return _SPACE.sub(" ", _TRAILING_ELLIPSIS.sub("", text or "")).strip().casefold()
 
 
-def _named(source: PassageSource) -> models.FieldCondition:
-    return models.FieldCondition(key="file_name", match=models.MatchValue(value=source.file_name))
-
-
 def _file_condition(source: PassageSource) -> models.Filter:
     return scope_filter([source.scope], document_chunks(source.file_name, source.document_id))
 
@@ -121,10 +115,7 @@ def locate_source(store: QdrantStore, source: PassageSource, *, office_id: str |
 
 
 def _excluded(source: PassageSource) -> models.Filter:
-    exclusions: list[Any] = [_file_condition(source)]
-    if source.document_id and not name_scope.NAMES_SKIP_IDENTIFIED_POINTS:
-        exclusions.append(models.Filter(must=[scope_condition([source.scope]), _named(source)]))
-    return models.Filter(must_not=exclusions)
+    return models.Filter(must_not=[_file_condition(source)])
 
 
 CURRENT_REVISIONS: dict[str, Any] = {"superseded": {"$ne": True}}
@@ -191,14 +182,13 @@ def find_similar(
     else:
         raise LookupError("the passage is no stored chunk and carries no text to embed")
     candidates = min(MAX_CANDIDATES, max(documents * per_document * 4, documents))
-    result = store.client.query_points(
+    points = store.query(
         store.alias(scopes[0]),
-        query=query,
+        query,
         using=DENSE,
         lookup_from=lookup,
         query_filter=read.filter(CURRENT_REVISIONS, _excluded(source)),
         search_params=models.SearchParams(quantization=models.QuantizationSearchParams(rescore=True)),
         limit=candidates,
-        with_payload=True,
     )
-    return SimilarResult(group_by_document(result.points, documents, per_document), origin, len(result.points))
+    return SimilarResult(group_by_document(points, documents, per_document), origin, len(points))

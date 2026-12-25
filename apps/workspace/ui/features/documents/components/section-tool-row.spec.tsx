@@ -26,14 +26,14 @@ function renderRow({ width, filterCount = 0 }: { width: number; filterCount?: nu
           onViewChange={onViewChange}
           binHref="/app/projects/p1/files?bin=1"
           filterCount={filterCount}
-          renderFilter={(_compact, anchored) => (
+          renderFilter={(anchored) => (
             <>
               {anchored?.anchor}
               {anchored?.open && <div data-testid="filter-open" />}
             </>
           )}
           search={{ value: '', onChange: vi.fn(), onSubmit: vi.fn(), onClear: vi.fn() }}
-          upload={<ProjectUppyUpload onUpload={vi.fn()} isUploading={false} allowFolders onSendByMail={vi.fn()} onImportMailArchive={vi.fn()} />}
+          add={<ProjectUppyUpload onUpload={vi.fn()} isUploading={false} allowFolders newPage={{ creating: false, create: vi.fn() }} onNewFolder={vi.fn()} />}
         />
       </ProjectSectionActions>
       <FolderBreadcrumbRow folders={FOLDERS} currentFolderId={null} onNavigate={vi.fn()} onCreateFolder={onCreateFolder}>
@@ -52,5 +52,11 @@ describe('the Ablage’s tool row', () => {
   it('says on the ⋯ that filters are on, since the filter has no press of its own', () => {
     const { row } = renderRow({ width: 1100, filterCount: 2 })
     expect(within(row).getByRole('button', { name: 'More, 2 filters active' })).toBeInTheDocument()
+  })
+
+  it.each([1100, 700])('has one press that adds, named even where the row is %i px wide', (width) => {
+    const { row } = renderRow({ width })
+    expect(within(row).getByRole('button', { name: 'New' })).toHaveTextContent('New')
+    expect(within(row).queryByRole('button', { name: /upload|page/i })).not.toBeInTheDocument()
   })
 })

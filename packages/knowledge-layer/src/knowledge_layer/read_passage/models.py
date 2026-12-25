@@ -15,12 +15,18 @@ from pydantic import model_validator
 class ReadPassageInput(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
-    document: str = ""
-    citation: str | None = None
-    clause: str | int | None = Field(default=None, validation_alias=AliasChoices("clause", "punkt"))
+    document: str = Field(
+        default="", description="Id, file name or title, exactly as a listing or a hit printed it; alone, its outline."
+    )
+    citation: str | None = Field(default=None, description="A source's citation, instead of `document` and `page`.")
+    clause: str | int | None = Field(
+        default=None,
+        validation_alias=AliasChoices("clause", "punkt"),
+        description="A number (`3.5` brings 3.5.1 and the rest) or a table's caption.",
+    )
     page: int | str | None = None
-    pages: str | int | None = None
-    cursor: str | None = None
+    pages: str | int | None = Field(default=None, description="A range (`4-6`), at most 30 pages.")
+    cursor: str | None = Field(default=None, description="From a read that stopped early, to go on.")
     shelf: str | None = None
     jurisdiction: str | None = Field(
         default=None,
@@ -46,7 +52,7 @@ class ReadPassageInput(BaseModel):
             "Requires `clause` or `page`."
         ),
     )
-    changes: bool = False
+    changes: bool = Field(default=False, description="Of a change list: only the changes it marks.")
     conclusion: str = ""
 
     @model_validator(mode="after")
@@ -72,6 +78,7 @@ class PassageTarget:
     document_id: str | None = None
     folder_path: str = field(default="", compare=False)
     title: str | None = field(default=None, compare=False)
+    newer_read: Any = field(default=None, compare=False)
 
     @property
     def selector(self) -> dict[str, Any]:

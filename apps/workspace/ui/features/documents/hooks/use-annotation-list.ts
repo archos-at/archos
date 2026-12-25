@@ -7,7 +7,7 @@ import type { ReviewDraft } from '../lib/review-types'
 import type { DocumentRoom } from './use-document-room'
 import { useReadOnReturn } from './use-read-on-return'
 
-export const HINT_READ_ONE_BY_ONE = 8
+const HINT_READ_ONE_BY_ONE = 8
 const NOTHING_LISTED: readonly AnnotationView[] = []
 
 export function useAnnotationList({
@@ -20,7 +20,7 @@ export function useAnnotationList({
   enabled: boolean
   documentId: string
   room: DocumentRoom
-  setDraft: Dispatch<SetStateAction<ReviewDraft | null>>
+  setDraft: (draft: ReviewDraft | null) => void
   setSelectedId: Dispatch<SetStateAction<string | null>>
 }) {
   const [readLoad, setLoad] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -65,8 +65,14 @@ export function useAnnotationList({
     setLoad('loading')
     setDraft(null)
     setSelectedId(null)
-    fetchList().catch(() => setLoad('error'))
-  }, [enabled, fetchList, attempt])
+    let current = true
+    fetchList().catch(() => {
+      if (current) setLoad('error')
+    })
+    return () => {
+      current = false
+    }
+  }, [enabled, fetchList, attempt, setDraft, setSelectedId])
 
   const replace = useCallback((next: AnnotationView | readonly AnnotationView[], on: string): boolean => {
     if (reads.current.documentId !== on || reads.current.listedFor !== on) return false

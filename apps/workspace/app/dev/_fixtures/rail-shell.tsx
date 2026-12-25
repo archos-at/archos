@@ -45,8 +45,6 @@ export function DevRailShell({
         user={USER}
         organizationName={ORGANIZATION}
         authRequired={false}
-        canViewOrganization
-        canManageOrganization={false}
         canManagePlatform={false}
         canAccessOfficeShelf
         canAccessOfficeStandards

@@ -160,7 +160,6 @@ export async function getMailThread(session: AuthorizedSession, projectId: strin
     counterpart: counterpart ? partyLabelView(counterpart) : null,
     partyName: threadPartyName({ mails, matter: thread.name, locale: thread.locale, timeZone }, book),
     participantDomains: thread.participantDomains,
-    continuesThreadId: thread.continuesThreadId,
     entries: entries.map((row) =>
       entryView(
         row,

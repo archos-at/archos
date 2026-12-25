@@ -1,3 +1,4 @@
+import { nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import {
   NAME_CONFLICT_RESOLUTIONS,
   REPLACE_UNAVAILABLE_REASON,
@@ -54,14 +55,14 @@ export function conflictListText(paths: readonly string[]): string {
   return paths.join('\n')
 }
 
-export function movePatchBody(folderId: string | null, onConflict?: SentConflictChoice): string {
-  return JSON.stringify(onConflict ? { folderId, onConflict } : { folderId })
+export function movePatchBody(folderId: string | null, onConflict?: SentConflictChoice, expectedFolderId?: string | null): string {
+  return JSON.stringify({ folderId, onConflict, expectedFolderId })
 }
 
 export function uploadConflictRow(file: { key: string; path: string; name: string }, conflict: NameConflict): ConflictRow {
   return {
     ...file,
-    existingName: conflict.existingName,
+    existingName: nameWithoutMarkdownEnding(conflict.existingName),
     within: 'folder',
     choice: 'keep_both',
     keepBothAs: conflict.suggestedName,
@@ -77,10 +78,10 @@ export function moveConflictRow(
     key: document.id,
     path: document.path,
     name: document.name,
-    existingName: conflict.existingName,
+    existingName: nameWithoutMarkdownEnding(conflict.existingName),
     within: 'folder',
     choice: 'keep_both',
-    keepBothAs: conflict.suggestedName,
+    keepBothAs: nameWithoutMarkdownEnding(conflict.suggestedName),
     ...(conflict.choices ? { choices: conflict.choices } : {}),
   }
 }

@@ -22,8 +22,7 @@ IN_APP_MODULES = ["agent", "agent_host"]
 ServerEvent = Literal["answer_failed", "answer_finished", "skill_activated"]
 """Every product event a Python process sends: the closed union, as ``ServerEvent`` is in the BFF.
 
-Each has a row in ``docs/observability/posthog-events.md``; ``tests/test_posthog_boundaries.py``
-holds every ``capture`` call to this list and this list to the catalogue.
+``tests/test_posthog_boundaries.py`` holds every ``capture`` call to this list.
 """
 
 _client: Posthog | None = None

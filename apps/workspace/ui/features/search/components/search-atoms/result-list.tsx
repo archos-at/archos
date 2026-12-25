@@ -31,7 +31,7 @@ export function ResultSection({
         <SectionLabel as="h2">{title}</SectionLabel>
         <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
       </header>
-      <ul id={listId} role="listbox" aria-label={title} className="flex min-w-0 flex-col divide-y divide-border/70 border-y border-border/70">
+      <ul id={listId} role="grid" aria-label={title} className="flex min-w-0 flex-col divide-y divide-border/70 border-y border-border/70">
         {children}
       </ul>
       {footer}
@@ -46,6 +46,7 @@ export const ACTIVE_ROW = 'aria-selected:bg-accent/60 aria-selected:shadow-[inse
 export function ResultRow({
   href,
   icon: Icon,
+  ownIcon,
   title,
   meta,
   aside,
@@ -57,6 +58,7 @@ export function ResultRow({
 }: {
   href: string
   icon: LucideIcon
+  ownIcon?: string
   title: ReactNode
   meta?: ReactNode
   aside?: ReactNode
@@ -75,17 +77,23 @@ export function ResultRow({
   const content = (
     <>
       <ItemMedia className="size-5 pt-0.5 text-muted-foreground">
-        <Icon className="size-4" aria-hidden />
+        {ownIcon ? (
+          <span aria-hidden className="text-foreground grid size-4 place-items-center text-sm leading-none">
+            {ownIcon}
+          </span>
+        ) : (
+          <Icon className="size-4" aria-hidden />
+        )}
       </ItemMedia>
       <ItemContent className="flex min-w-0 flex-col gap-0.5">
         <span className="flex min-w-0 items-start gap-2">
-          <span className={cn('min-w-0 flex-1 text-sm font-medium text-foreground', compact ? 'truncate' : 'max-sm:line-clamp-2 sm:truncate')}>{title}</span>
+          <span className={cn('min-w-0 flex-1 text-sm font-medium text-foreground', compact ? 'truncate' : 'max-sm:line-clamp-2 max-sm:wrap-break-word sm:truncate')}>{title}</span>
           {aside ? <span className="flex shrink-0 items-center gap-1.5">{aside}</span> : null}
         </span>
         {meta ? (
           <span
             className={cn(
-              'block min-w-0 text-xs leading-5 text-muted-foreground',
+              'block min-w-0 text-xs leading-5 text-muted-foreground has-[[data-meta-empty]]:hidden',
               compact && 'h-5 overflow-hidden'
             )}
           >
@@ -104,12 +112,14 @@ export function ResultRow({
     )
   }
   return (
-    <li role="none" className="relative list-none">
-      <Item asChild className={cn(RESULT_ROW_LAYOUT, ACTIVE_ROW, actions && ROW_ACTIONS_ROOM)}>
-        <Link ref={ref} id={id} href={href} role="option" aria-selected={active} data-testid={testId}>
-          {content}
-        </Link>
-      </Item>
+    <li id={id} role="row" aria-selected={active} className={cn('relative list-none', ACTIVE_ROW)}>
+      <div role="gridcell" className="min-w-0">
+        <Item asChild className={cn(RESULT_ROW_LAYOUT, actions && ROW_ACTIONS_ROOM)}>
+          <Link ref={ref} href={href} data-testid={testId}>
+            {content}
+          </Link>
+        </Item>
+      </div>
       {actions ? <RowActions>{actions}</RowActions> : null}
     </li>
   )
@@ -118,5 +128,9 @@ export function ResultRow({
 export const ROW_ACTIONS_ROOM = 'pr-11'
 
 export function RowActions({ children }: { children: ReactNode }): JSX.Element {
-  return <span className="absolute right-1 top-1.5 flex items-center">{children}</span>
+  return (
+    <span role="gridcell" className="absolute right-1 top-1.5 flex items-center">
+      {children}
+    </span>
+  )
 }

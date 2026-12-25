@@ -104,7 +104,7 @@ export function installClamAV(
             annotations: secretChecksumAnnotations(secretChecksum(files)),
           },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             automountServiceAccountToken: false,
             terminationGracePeriodSeconds: shutdown.terminationGracePeriodSeconds,
             securityContext: { runAsNonRoot: true, runAsUser: CLAMAV.uid, runAsGroup: CLAMAV.gid, fsGroup: CLAMAV.gid },

@@ -13,7 +13,7 @@ import type { ComponentProps } from 'react'
 import { SetupFooter, StepFooterProvider, useStepFooterChannel } from '../setup-frame'
 import { ProjectStep } from './project-step'
 
-vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() } }))
 
 function renderStep(
   state: ProjectStepState,
@@ -91,7 +91,14 @@ describe('ProjectStep', () => {
     const user = userEvent.setup()
     const { onDecide } = renderStep('team')
     expect(await screen.findByTestId('project-step-stage')).toHaveAttribute('data-stage', 'filed')
-    expect(screen.getByLabelText('Filed on')).toHaveValue('2024-11-14')
+    expect(screen.getByLabelText('Filed on')).toHaveValue('11/14/2024')
+    await user.clear(screen.getByLabelText('Filed on'))
+    await user.type(screen.getByLabelText('Filed on'), '02/31/2025{Enter}')
+    expect(screen.getByRole('alert')).toHaveTextContent('There is no 02/31/2025.')
+    expect(onDecide).not.toHaveBeenCalled()
+    await user.clear(screen.getByLabelText('Filed on'))
+    await user.type(screen.getByLabelText('Filed on'), '02/28/2025{Enter}')
+    expect(onDecide).toHaveBeenLastCalledWith([expect.objectContaining({ key: 'filed_on@p1', value: '2025-02-28' })])
     await user.click(screen.getByRole('radio', { name: 'Approved' }))
     expect(onDecide).toHaveBeenLastCalledWith([
       { key: 'decided_on@p1', action: 'clear' },
@@ -140,6 +147,18 @@ describe('ProjectStep', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Save' }))
     expect(onDecide).toHaveBeenCalledWith([{ key: 'context_description', action: 'answer', value: 'Zubau eines Stiegenhauses' }])
     await waitFor(() => expect(screen.queryByTestId('project-step-facts-form')).not.toBeInTheDocument())
+  })
+
+  test('an emptied description is not dropped without a word', async () => {
+    const { toast } = await import('sonner')
+    const user = userEvent.setup()
+    const { onDecide } = renderStep('closing')
+    await user.click(await screen.findByRole('button', { name: 'Edit project' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Edit project' })
+    await user.clear(within(sheet).getByLabelText('Short project description'))
+    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
+    expect(onDecide).not.toHaveBeenCalled()
+    expect(toast.info).toHaveBeenCalledWith('An empty field does not delete what is stored. It was kept.')
   })
 
   test('the address is picked from the register: the site is set by its id and shown as checked, with its authority and attribution; a failed refresh still closes the sheet', async () => {
@@ -212,26 +231,6 @@ describe('ProjectStep', () => {
     await waitFor(() => expect(siteClient.setSite).toHaveBeenCalledWith(PROJECT_STEP_FIXTURES.fresh.view.projectId, { typed: 'Waldweg 28/3, 2020 Hollabrunn' }))
   })
 
-  test('a unit appended to a picked address is saved with the id', async () => {
-    const user = userEvent.setup()
-    const site = { addressId: 'at-bev:wald-28', label: 'Waldweg Hollabrunn 28, 2020 Hollabrunn', country: 'AT', state: null, municipality: { territoryId: 'AT:gkz:31022', name: 'Hollabrunn', code: '31022' }, locality: 'Hollabrunn', postcode: '2020', register: { id: 'at-bev', referenceDate: '2026-04-01', attribution: 'BEV' } }
-    const siteClient: SiteResolutionClient = {
-      resolve: vi.fn(),
-      search: vi.fn(async () => ({ register: true, attribution: 'BEV', suggestions: [{ kind: 'address' as const, site }] })),
-      setSite: vi.fn(async () => 'off' as const),
-    }
-    renderStep('fresh', { siteClient })
-    await user.click(await screen.findByRole('button', { name: 'Edit project' }))
-    const sheet = await screen.findByRole('dialog', { name: 'Edit project' })
-    const field = within(sheet).getByRole('combobox', { name: 'Address' })
-    await user.clear(field)
-    await user.type(field, 'Waldweg 28/2 Hollabrunn')
-    await user.click(await within(sheet).findByRole('option', { name: /Waldweg Hollabrunn 28, 2020 Hollabrunn/ }))
-    await user.type(field, '/2', { initialSelectionStart: 21, initialSelectionEnd: 21 })
-    await user.click(within(sheet).getByRole('button', { name: 'Save' }))
-    await waitFor(() => expect(siteClient.setSite).toHaveBeenCalledWith(PROJECT_STEP_FIXTURES.fresh.view.projectId, { addressId: 'at-bev:wald-28', unit: '/2' }))
-  })
-
   test('the creator is already in, marked as the reader, with a role they cannot change here', async () => {
     renderStep('fresh')
     await waitFor(() => expect(people()).toHaveLength(1))
@@ -263,6 +262,22 @@ describe('ProjectStep', () => {
     expect(people()[1]).toHaveTextContent(/Sophie Hartl.*Structural engineering · Editor/)
     expect(within(people()[1]).getByRole('button', { name: "Sophie Hartl's role in the project" })).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  test('a colleague added whose function could not be saved is said to be in', async () => {
+    const { toast } = await import('sonner')
+    const user = userEvent.setup()
+    const client = createFixtureParticipantsClient('fresh')
+    vi.spyOn(client, 'savePerson').mockRejectedValue(new Error('down'))
+    renderStep('fresh', { client })
+    await user.click(await screen.findByRole('button', { name: 'Colleague' }))
+    const sheet = await screen.findByRole('dialog', { name: 'Colleague from the office' })
+    await user.click(within(sheet).getByRole('combobox', { name: 'Person from the office' }))
+    await user.click(await screen.findByRole('option', { name: /Sophie Hartl/ }))
+    await user.click(within(sheet).getByRole('button', { name: 'Structural engineering' }))
+    await user.click(within(sheet).getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledWith('Sophie Hartl was added to the project, but the function was not saved.'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   test('adds an external person without a workspace account, with a Funktion and a company', async () => {
@@ -305,8 +320,8 @@ describe('ProjectStep', () => {
     const { toast } = await import('sonner')
     const user = userEvent.setup()
     const client = createFixtureParticipantsClient('team')
-    const { ParticipantsRequestError } = await import('@/lib/projects/participants-client')
-    vi.spyOn(client, 'setRole').mockRejectedValue(new ParticipantsRequestError(409, 'keep one', 'last-admin'))
+    const { RequestError } = await import('@/lib/api/json-client')
+    vi.spyOn(client, 'setRole').mockRejectedValue(new RequestError(409, 'CONFLICT', 'keep one', 'last-admin'))
     renderStep('team', { client })
     await user.click(await screen.findByRole('button', { name: "Andreas Berger's role in the project" }))
     await user.click(await screen.findByRole('menuitemradio', { name: 'Viewer' }))

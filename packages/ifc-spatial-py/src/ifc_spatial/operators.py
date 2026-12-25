@@ -9,7 +9,9 @@ from ifc_spatial.operators_adjacency import adjacent_spaces  # noqa: F401
 from ifc_spatial.operators_adjacency import container_of  # noqa: F401
 from ifc_spatial.operators_adjacency import contains  # noqa: F401
 from ifc_spatial.operators_adjacency import enclosed_by  # noqa: F401
+from ifc_spatial.operators_adjacency import named
 from ifc_spatial.operators_adjacency import opens_to  # noqa: F401
+from ifc_spatial.operators_adjacency import rooms_without_a_place
 from ifc_spatial.operators_bounds import _too_big_to_derive  # noqa: F401
 from ifc_spatial.operators_bounds import bounds  # noqa: F401
 from ifc_spatial.operators_bounds import filler_of  # noqa: F401
@@ -24,6 +26,7 @@ from ifc_spatial.operators_constants import COORDINATE_TOLERANCE  # noqa: F401
 from ifc_spatial.operators_constants import DIMENSION_TOLERANCE  # noqa: F401
 from ifc_spatial.operators_constants import FENESTRATION  # noqa: F401
 from ifc_spatial.operators_constants import FURNISHING  # noqa: F401
+from ifc_spatial.operators_constants import GLAZING
 from ifc_spatial.operators_constants import MIN_INTRUSION  # noqa: F401
 from ifc_spatial.operators_constants import SIDE_TOLERANCE  # noqa: F401
 from ifc_spatial.operators_facade import facade_plane_of  # noqa: F401
@@ -44,65 +47,30 @@ from ifc_spatial.operators_vertical import distance  # noqa: F401
 from ifc_spatial.operators_vertical import elevation  # noqa: F401
 from ifc_spatial.operators_vertical import sill_and_head  # noqa: F401
 
+from .clearance_shapes import _aperture_polygon
 from .envelope import Answer  # noqa: F401
 from .envelope import MissingFact  # noqa: F401
 from .envelope import computed  # noqa: F401
 from .envelope import undecidable  # noqa: F401
 from .geometry import dominant_plane  # noqa: F401
-from .geometry import dominant_vertical_plane  # noqa: F401
-from .geometry import triangle_normals_areas  # noqa: F401
 from .model import SpatialModel  # noqa: F401
 
 
 def _clear_opening_area(model: SpatialModel, opening: Any, z_band: tuple[float, float] | None = None) -> float | None:
     import shapely
-    import shapely.ops
 
-    global_id = getattr(opening, "GlobalId", None)
-    if not global_id:
+    aperture = _aperture_polygon(model, opening)
+    if aperture is None:
         return None
-    geo = model.geometry(global_id)
-    if geo is None or geo.triangles is None or len(geo.triangles) == 0:
-        return None
-    normal = dominant_vertical_plane(geo.triangles)
-    if normal is None:
-        return None
-
-    up = np.array([0.0, 0.0, 1.0])
-    up = up - normal * float(up @ normal)
-    if np.linalg.norm(up) < 1e-9:
-        return None
-    up = up / np.linalg.norm(up)
-    across = np.cross(normal, up)
-
-    normals, _ = triangle_normals_areas(geo.triangles)
-    facing = geo.triangles[np.abs(normals @ normal) > 0.9]
-    if len(facing) == 0:
-        return None
-
-    polygons = []
-    for tri in facing:
-        flat = [(float(p @ across), float(p @ up)) for p in tri]
-        polygon = shapely.Polygon(flat)
-        if polygon.is_valid and polygon.area > 0:
-            polygons.append(polygon)
-    if not polygons:
-        return None
-    try:
-        merged = shapely.ops.unary_union(polygons)
-    except Exception:
-        return None
-
+    shape, _ = aperture
     if z_band is not None:
-        low, high = z_band
-        minx, _, maxx, _ = merged.bounds
-        span = float(up[2]) or 1.0
-        band = sorted((low / span, high / span))
+        low, high = sorted(z_band)
+        min_x, _, max_x, _ = shape.bounds
         try:
-            merged = merged.intersection(shapely.box(minx - 1.0, band[0], maxx + 1.0, band[1]))
+            shape = shape.intersection(shapely.box(min_x - 1.0, low, max_x + 1.0, high))
         except Exception:
             return None
-    area = float(merged.area)
+    area = float(shape.area)
     return area if area > 0 else None
 
 
@@ -135,6 +103,15 @@ def _rooms_on_one_side(model: SpatialModel, element: Any, rooms: Sequence[Any]) 
     return len(sides) == 1
 
 
+def _outside_unless_hidden(
+    model: SpatialModel, element: Any, rooms: Answer[Any], reason: str
+) -> tuple[bool | None, str]:
+    unplaced = [] if rooms.provenance == "declared" else rooms_without_a_place(model, element)
+    if unplaced:
+        return None, f"ob ein Raum ohne Körper dahinter liegt, ist nicht messbar: {named(model, unplaced)}"
+    return True, reason
+
+
 def _faces_outside(model: SpatialModel, element: Any) -> tuple[bool | None, str]:
     own = model.declared_property(element, ("IsExternal",))
     if isinstance(own, bool):
@@ -154,7 +131,8 @@ def _faces_outside(model: SpatialModel, element: Any) -> tuple[bool | None, str]
                 continue
             one_side = _rooms_on_one_side(model, wall, walls_rooms.value)
             if one_side is True:
-                return True, "die tragende Wand hat Räume nur auf einer Seite (aus der Geometrie)"
+                reason = "die tragende Wand hat Räume nur auf einer Seite (aus der Geometrie)"
+                return _outside_unless_hidden(model, wall, walls_rooms, reason)
             if one_side is False:
                 return False, "die tragende Wand hat Räume auf beiden Seiten (aus der Geometrie)"
 
@@ -165,7 +143,8 @@ def _faces_outside(model: SpatialModel, element: Any) -> tuple[bool | None, str]
             if count >= 2:
                 return False, f"öffnet in {count} Räume (Innentür)"
             if count == 1:
-                return True, "berührt nur einen Raum — außen liegt kein IfcSpace"
+                reason = "berührt nur einen Raum — außen liegt kein IfcSpace"
+                return _outside_unless_hidden(model, element, touching, reason)
     return None, "weder IsExternal deklariert noch aus den Raumberührungen ableitbar"
 
 
@@ -202,8 +181,6 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
 
     openings: list[dict[str, Any]] = []
     without_geometry: list[str] = []
-    GLAZING = ("IfcWindow", "IfcDoor", "IfcPlate")
-
     space_geo = model.geometry(space_global_id)
     z_band = None
     if space_geo is not None and space_geo.triangles is not None and len(space_geo.triangles):
@@ -212,10 +189,10 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
 
     seen: set[str] = set()
     for ref in bounding.value or []:
-        if ref.ifc_type not in GLAZING or ref.global_id in seen:
+        element = model.file.by_guid(ref.global_id)
+        if ref.global_id in seen or not any(element.is_a(name) for name in GLAZING):
             continue
         seen.add(ref.global_id)
-        element = model.file.by_guid(ref.global_id)
         voids = [rel.RelatingOpeningElement for rel in (getattr(element, "FillsVoids", []) or [])]
         area = None
         via = "IfcOpeningElement"
@@ -227,7 +204,7 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
             area = _clear_opening_area(model, element, z_band)
             via = (
                 "Verglasungsfeld (Vorhangfassade, Rahmen enthalten)"
-                if ref.ifc_type == "IfcPlate"
+                if element.is_a("IfcPlate")
                 else "Bauteilkörper (Rahmen enthalten)"
             )
         if not area:
@@ -281,7 +258,7 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
     if unknown:
         caveat += (
             f" Bei {len(unknown)} Öffnung(en) ließ sich außen/innen nicht bestimmen — sie sind WEDER "
-            "eingerechnet noch verworfen und stehen unter „unbestimmt“. Abhilfe: IsExternal an der Wand "
+            "eingerechnet noch verworfen und stehen unter „undetermined“. Abhilfe: IsExternal an der Wand "
             "setzen. Solange das offen ist, ist der Anteil eine Untergrenze."
         )
     if not external:

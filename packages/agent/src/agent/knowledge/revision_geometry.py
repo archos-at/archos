@@ -4,9 +4,12 @@ import ctypes
 from dataclasses import dataclass
 from typing import Any
 
+from agent.common.pdfium import open_pdf
+from agent.common.pdfium import pdfium_raw
 from agent.drawings import sheet_diff
 from agent.drawings import sheet_openings
 from agent.drawings import sheet_scale
+from agent.drawings.sheet_parts import Part
 from agent.drawings.sheet_types import Box
 from agent.drawings.sheet_types import Sheet
 from agent.drawings.sheet_types import inert
@@ -49,6 +52,10 @@ class GeometricChanges:
     openings: tuple[dict[str, Any], ...] = ()
     moves: tuple[Moved, ...] = ()
 
+    @property
+    def shown(self) -> tuple[dict[str, Any], ...]:
+        return self.regions[:MAX_REGIONS]
+
 
 def read_page(pdf: bytes, page: int) -> Sheet:
     from knowledge_layer.sheet.figures import group_figures
@@ -71,7 +78,7 @@ def _figure_words(change: sheet_diff.FigureChange) -> str:
     return f"gone: {_quoted(change.before)}"
 
 
-def lines_of(change: sheet_diff.Change) -> str | None:
+def lines_of(change: sheet_diff.Change | Part) -> str | None:
     gone, new = change.removed_mm >= sheet_diff.MIN_CHANGE_MM, change.added_mm >= sheet_diff.MIN_CHANGE_MM
     if gone and new:
         return "changed"
@@ -108,17 +115,14 @@ def described(change: sheet_diff.Change, *, title_block: bool = False) -> dict[s
     }
 
 
-def _region(sheet: Sheet, box: Box, page: int, text: str) -> dict[str, Any]:
+def share_box(sheet: Sheet, box: Box) -> dict[str, float]:
     x0, y0 = max(0.0, box[0] / sheet.width_pt), max(0.0, box[1] / sheet.height_pt)
     x1, y1 = min(1.0, box[2] / sheet.width_pt), min(1.0, box[3] / sheet.height_pt)
-    return {
-        "page": page,
-        "x": round(x0, 5),
-        "y": round(y0, 5),
-        "w": round(x1 - x0, 5),
-        "h": round(y1 - y0, 5),
-        "label": text,
-    }
+    return {"x": round(x0, 5), "y": round(y0, 5), "w": round(max(0.0, x1 - x0), 5), "h": round(max(0.0, y1 - y0), 5)}
+
+
+def _region(sheet: Sheet, box: Box, page: int, text: str) -> dict[str, Any]:
+    return {"page": page, **share_box(sheet, box), "label": text}
 
 
 def _share(sheet: Sheet, box: Box) -> Share:
@@ -155,12 +159,12 @@ def _shifted(alignment: sheet_diff.Alignment) -> bool:
     return alignment.source == "figures" and max(abs(alignment.shift[0]), abs(alignment.shift[1])) > SHIFT_NOTICED_PT
 
 
-def _total(places: revision_head.Places, more: int) -> int:
-    return len(places.drawing) + (places.head is not None) + more
+def _total(places: revision_head.Places) -> int:
+    return len(places.drawing) + (places.head is not None)
 
 
-def _summary(places: revision_head.Places, more: int, alignment: sheet_diff.Alignment) -> list[str]:
-    total = _total(places, more)
+def _summary(places: revision_head.Places, alignment: sheet_diff.Alignment) -> list[str]:
+    total = _total(places)
     if total == 0:
         return [UNCHANGED]
     changed = [figure for change in places.drawing for figure in change.figures if figure.kind == "changed"]
@@ -239,8 +243,7 @@ def _named(regions: list[dict[str, Any]], openings: list[dict[str, Any]]) -> lis
 
 
 def _subtype_names() -> dict[int, str]:
-    from pypdfium2 import raw
-
+    raw = pdfium_raw()
     named = ((getattr(raw, f"FPDF_ANNOT_{key}", None), key.lower()) for key in MARK_SUBTYPES)
     return {subtype: name for subtype, name in named if subtype is not None}
 
@@ -262,11 +265,8 @@ def _mark(raw: Any, handle: Any, annot: Any, names: dict[int, str], size: tuple[
 
 
 def page_marks(pdf: bytes, page: int) -> list[Mark]:
-    import pypdfium2 as pdfium
-    from pypdfium2 import raw
-
-    document = pdfium.PdfDocument(pdf)
-    try:
+    raw = pdfium_raw()
+    with open_pdf(pdf) as document:
         handle = document[page - 1]
         width, height = handle.get_size()
         size = (round(width * DEVICE_SCALE), round(height * DEVICE_SCALE))
@@ -276,8 +276,6 @@ def page_marks(pdf: bytes, page: int) -> list[Mark]:
         for annot in annots:
             raw.FPDFPage_CloseAnnot(annot)
         return [mark for mark in marks if mark is not None]
-    finally:
-        document.close()
 
 
 def was_there(mark: Mark, before: list[tuple[str, tuple[float, float]]]) -> bool:
@@ -287,21 +285,34 @@ def was_there(mark: Mark, before: list[tuple[str, tuple[float, float]]]) -> bool
     )
 
 
-def new_marks(older_pdf: bytes, newer_pdf: bytes, page: int, matrix: list[float]) -> list[dict[str, Any]]:
+def _mark_box(mark: Mark) -> dict[str, float]:
+    _, (x, y, w, h) = mark
+    return {
+        "x": round(x, 5),
+        "y": round(y, 5),
+        "w": round(max(w, SMALLEST_MARK_SHARE), 5),
+        "h": round(max(h, SMALLEST_MARK_SHARE), 5),
+    }
+
+
+def added_marks(
+    older_pdf: bytes, newer_pdf: bytes, pages: tuple[int, int], matrix: list[float]
+) -> list[tuple[str, dict[str, float]]]:
     a, b, c, d, e, f = matrix
-    before = [(name, (a * x + c * y + e, b * x + d * y + f)) for name, (x, y, _, _) in page_marks(older_pdf, page)]
-    added = [mark for mark in page_marks(newer_pdf, page) if not was_there(mark, before)]
+    older = page_marks(older_pdf, pages[0])
+    before = [(name, (a * x + c * y + e, b * x + d * y + f)) for name, (x, y, _, _) in older]
+    return [(mark[0], _mark_box(mark)) for mark in page_marks(newer_pdf, pages[1]) if not was_there(mark, before)]
+
+
+def new_marks(older_pdf: bytes, newer_pdf: bytes, page: int, matrix: list[float]) -> list[dict[str, Any]]:
     return [
         {
             "page": page,
-            "x": round(x, 5),
-            "y": round(y, 5),
-            "w": round(max(w, SMALLEST_MARK_SHARE), 5),
-            "h": round(max(h, SMALLEST_MARK_SHARE), 5),
+            **box,
             "label": "Markup drawn over the PDF, not a change to the drawing",
             "change": {"figures": [], "more_figures": 0, "lines": None, "markup": name},
         }
-        for name, (x, y, w, h) in added
+        for name, box in added_marks(older_pdf, newer_pdf, (page, page), matrix)
     ]
 
 
@@ -364,11 +375,11 @@ def compare_pages(older_pdf: bytes, newer_pdf: bytes, page: int) -> GeometricCha
         drawn.append({**head, "change": described(places.head, title_block=True)})
     openings = [_opening_row(newer, page, match) for match in matches]
     drawn = _named(drawn, openings)
-    total = _total(places, result.more)
-    summary = _with_marks(_summary(places, result.more, alignment), bool(drawn), len(marks))
+    total = _total(places)
+    summary = _with_marks(_summary(places, alignment), bool(drawn), len(marks))
     summary = summary[:1] + opening_summary(matches) + _left_out(ours_only) + summary[1:]
     return GeometricChanges(
-        regions=tuple((marks + drawn)[:MAX_REGIONS]),
+        regions=tuple(marks + drawn),
         summary=tuple(summary[:MAX_SUMMARY]),
         matrix=matrix,
         anchors=alignment.agreeing,

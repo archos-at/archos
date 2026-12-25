@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-23
+fixes:
+  - >
+    When ARCHOS asks you something in the chat, the Herleitung now goes on
+    under your answer instead of standing still. If you reload the page in the
+    meantime, the work carries on and is no longer shown as interrupted.

@@ -24,7 +24,7 @@ vi.mock('./secret-store', () => ({
 
 vi.mock('@/lib/organizations/service', () => ({
   getOrgSettings: vi.fn().mockResolvedValue({ displayName: null, defaultLocale: 'en', homeCountry: null, settings: {} }),
-  updateOrgSettings: vi.fn(),
+  writeDedicatedOrgSetting: vi.fn(),
 }))
 
 vi.mock('@/lib/workos/feature-flags', () => ({

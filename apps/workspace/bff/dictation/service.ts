@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import {
   BadRequestError,
@@ -69,7 +70,7 @@ async function postToBackend(session: AuthorizedSession, body: object): Promise<
   const backendUrl = getBackendUrl()
   const serviceHeaders = internalServiceHeaders(backendUrl)
   try {
-    return await fetch(`${backendUrl}/v1/dictation`, {
+    return await agentHostFetch(`${backendUrl}/v1/dictation`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

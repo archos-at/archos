@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   calibrationRatio,
@@ -6,7 +7,6 @@ import {
   metresPerPoint,
   ratioDenominator,
   regionBetween,
-  regionHolding,
 } from './display-ratio'
 
 const A1 = { width: 2383.94, height: 1683.78 }
@@ -42,25 +42,6 @@ describe('the ratio a calibration gives', () => {
     expect(formatRatio(2.5)).toBe('1:2.5')
     expect(formatRatio(1)).toBe('1:1')
     expect(formatRatio(0.2)).toBe('5:1')
-  })
-})
-
-describe('the stored region both points lie in', () => {
-  const sheet = { x: 0.05, y: 0.05, w: 0.6, h: 0.9 }
-  const detail = { x: 0.1, y: 0.1, w: 0.2, h: 0.2 }
-  const section = { x: 0.7, y: 0.05, w: 0.25, h: 0.5 }
-
-  it('is the region holding both', () => {
-    expect(regionHolding([sheet, section], { x: 0.2, y: 0.5 }, { x: 0.5, y: 0.5 })).toEqual(sheet)
-  })
-
-  it('is the smallest where regions nest', () => {
-    expect(regionHolding([sheet, detail], { x: 0.15, y: 0.15 }, { x: 0.25, y: 0.2 })).toEqual(detail)
-  })
-
-  it('is none where the points lie in two regions, or in none', () => {
-    expect(regionHolding([sheet, section], { x: 0.2, y: 0.5 }, { x: 0.8, y: 0.3 })).toBeNull()
-    expect(regionHolding([], { x: 0.2, y: 0.5 }, { x: 0.5, y: 0.5 })).toBeNull()
   })
 })
 

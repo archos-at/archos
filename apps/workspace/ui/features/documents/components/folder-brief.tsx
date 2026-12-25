@@ -1,7 +1,9 @@
 'use client'
 
-import type { JSX, ReactNode } from 'react'
+import { useRef, type JSX, type ReactNode } from 'react'
 import { Camera, ChevronDown, CircleAlert, CircleDashed, Clock, CornerDownRight, RotateCcw, Sparkles } from 'lucide-react'
+import { MovingRows } from '@/components/motion/moving-rows'
+import { HeightExpand } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Chip, ChipCount, ChipLabel } from '@/components/ui/chip'
@@ -93,6 +95,7 @@ export function FolderBrief({
   const td = useTranslations(dossierCopy)
   const { locale } = useLocale()
   const { tally } = brief
+  const toggle = useRef<HTMLButtonElement>(null)
   const found = folderName === null && findings && findings.response.findings.length > 0 ? findings : null
   const foundCount = found?.response.findings.length ?? 0
   useOpenOnFindingsLink(foundCount > 0, collapsed, onCollapsedChange)
@@ -109,90 +112,98 @@ export function FolderBrief({
   const quietPages = allRead && !hasUnindexedAside(tally) && tally.pages > 0
   const pagesLine = t('brief.pagesCount', { count: tally.pages, formatted: tally.pages.toLocaleString(locale) })
   return (
-    <Card
-      className={cn(
-        'gap-0 border-0 bg-sheet py-0 shadow-sm transition-[background-color,border-color,box-shadow] duration-quick ease-out motion-reduce:transition-none',
-        collapsed ? 'bg-transparent shadow-none' : 'mb-4'
-      )}
-      data-testid="folder-brief"
-      data-state={open ? 'open' : 'closed'} data-surface={open ? 'sunken' : undefined}
-      aria-labelledby="folder-brief-title"
-      role="region"
-    >
-      <Collapsible open={open} onOpenChange={(next) => onCollapsedChange(!next)}>
-        {/* Folded, what it read is the quiet line and what asks the reader a chip of its own after it (`AsksYouChip`): at
-            the end of the grey sentence, 13px of ink had no weight (finding 12). */}
-        <h2 className={cn('m-0', !open && foundCount > 0 && 'flex flex-wrap items-center gap-x-2')}>
-          <CollapsibleTrigger asChild>
-            <button data-attr="folder-brief-toggle"
-              type="button"
-              id="folder-brief-title"
-              title={t(open ? 'brief.collapse' : 'brief.expand')}
-              className={cn(
-                'hover:text-foreground focus-visible:ring-ring flex min-w-0 items-center gap-2 rounded-surface py-2 text-left text-xs',
-                (open || foundCount === 0) && 'w-full',
-                'transition-colors duration-quick ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none pointer-coarse:min-h-11',
-                open ? 'text-foreground px-4' : 'text-muted-foreground px-0' /* folded, its glyph on the listing's edge */
-              )}
-              data-testid="folder-brief-toggle"
-            >
-              <Sparkles className="size-3.5 shrink-0" aria-hidden />
-              <span className="min-w-0" /* wraps, never cuts (a long project's line was cut at 768px); the chevron follows the last word */>
-                <span className={cn(open && 'font-medium')}>{headline}</span>{' '}
-                <span className="text-muted-foreground">{scope}</span>
-                {/* All read, the page count is the brief's one figure: on its line, not a row of its own. */}
-                {open && quietPages && <span className="text-muted-foreground tabular-nums">{CLAUSE_JOIN}{pagesLine}</span>}
-                {/* What it found is ink on the quiet line: one more clause, not a second strip (dev, 2026-11-10). */}
-                {open && foundCount > 0 && (
-                  <span className="text-foreground tabular-nums" data-testid="folder-brief-findings-count">
-                    {CLAUSE_JOIN}
-                    {td('findings.count', { count: foundCount })}
-                  </span>
+    <>
+      <Card
+        className={cn(
+          'gap-0 border-0 bg-sheet py-0 shadow-sm transition-[background-color,border-color,box-shadow] duration-quick ease-out motion-reduce:transition-none',
+          collapsed && 'bg-transparent shadow-none'
+        )}
+        data-testid="folder-brief"
+        data-state={open ? 'open' : 'closed'} data-surface={open ? 'sunken' : undefined}
+        aria-labelledby="folder-brief-title"
+        role="region"
+      >
+        <Collapsible open={open} onOpenChange={(next) => onCollapsedChange(!next)}>
+          {/* Folded, what it read is the quiet line and what asks the reader a chip of its own after it (`AsksYouChip`): at
+              the end of the grey sentence, 13px of ink had no weight (finding 12). */}
+          <h2 className={cn('m-0', !open && foundCount > 0 && 'flex flex-wrap items-center gap-x-2')}>
+            <CollapsibleTrigger asChild>
+              <button data-attr="folder-brief-toggle"
+                ref={toggle}
+                type="button"
+                id="folder-brief-title"
+                title={t(open ? 'brief.collapse' : 'brief.expand')}
+                className={cn(
+                  'hover:text-foreground focus-visible:ring-ring flex min-w-0 items-center gap-2 rounded-surface py-2 text-left text-xs',
+                  (open || foundCount === 0) && 'w-full',
+                  'transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-inset motion-reduce:transition-none pointer-coarse:min-h-11',
+                  open ? 'text-foreground px-4' : 'text-muted-foreground px-0' /* folded, its glyph on the listing's edge */
                 )}
-                <ChevronDown className={cn(BRIEF_CHEVRON, 'ml-1 inline align-[-2px]', open && 'rotate-180')} aria-hidden />
-              </span>
-            </button>
-          </CollapsibleTrigger>
-          {!open && foundCount > 0 && (
-            <AsksYouChip onPress={() => onCollapsedChange(false)} testId="folder-brief-findings-count">
-              {td('findings.count', { count: foundCount })}
-            </AsksYouChip>
-          )}
-        </h2>
-
-        <CollapsibleContent id="folder-brief-body">
-          {/* All read is the quiet case: no bar. While something is open, a hairline, never a band. */}
-          {(!allRead || hasUnindexedAside(tally)) && (
-            <div className="flex flex-col gap-2.5 px-4 pb-3 pt-0.5" data-testid="folder-brief-meter">
-              {!allRead && <SegmentMeter className="h-1" label={meterLabel} segments={meterSegments(tally)} />}
-              <ReadStateLegend tally={tally} onSelect={onSelect} />
-            </div>
-          )}
-
-          {/* Ordered by what the reader has to do: what needs them first, open; then what is missing, what the folder
-              is about and where the trouble sits, each folded to one line (open in full it was taller than a laptop). */}
-          {/* A measure for its sentences, and each action right after its own: across the page „Anzeigen“ stood 1300px
-              from the sentence it acts on (finding 12). */}
-          <div className="flex max-w-[720px] flex-col gap-1" data-testid="folder-brief-sections">
-            <NeedsYouSection
-              brief={brief}
-              onSelect={onSelect}
-              onReadAgain={onReadAgain}
-              readAgainProgress={readAgainProgress}
-            />
-            {found && <DocumentFindingsSection projectId={found.projectId} response={found.response} />}
-            {folderName === null && missing && missing.length > 0 && <MissingSection missing={missing} />}
-            {folderName === null && sheets && <SheetIndexSection projectId={sheets.projectId} response={sheets.response} />}
-            {brief.partial ? (
-              <DeferredAboutSection tally={tally} onLoadDetails={onLoadDetails} loading={detailsLoading} />
-            ) : (
-              <AboutSection brief={brief} onSelect={onSelect} />
+                data-testid="folder-brief-toggle"
+              >
+                <MovingRows listRef={toggle} order={String(open)}>
+                  <Sparkles className="size-3.5 shrink-0" aria-hidden />
+                  <span className="min-w-0" /* wraps, never cuts (a long project's line was cut at 768px); the chevron follows the last word */>
+                    <span className={cn(open && 'font-medium')}>{headline}</span>{' '}
+                    <span className="text-muted-foreground">{scope}</span>
+                    {/* All read, the page count is the brief's one figure: on its line, not a row of its own. */}
+                    {open && quietPages && <span className="arrives text-muted-foreground tabular-nums">{CLAUSE_JOIN}{pagesLine}</span>}
+                    {/* What it found is ink on the quiet line: one more clause, not a second strip (dev, 2026-11-10). */}
+                    {open && foundCount > 0 && (
+                      <span className="arrives text-foreground tabular-nums" data-testid="folder-brief-findings-count">
+                        {CLAUSE_JOIN}
+                        {td('findings.count', { count: foundCount })}
+                      </span>
+                    )}
+                    <ChevronDown className={cn(BRIEF_CHEVRON, 'ml-1 inline align-[-2px]', open && 'rotate-180')} aria-hidden />
+                  </span>
+                </MovingRows>
+              </button>
+            </CollapsibleTrigger>
+            {!open && foundCount > 0 && (
+              <AsksYouChip onPress={() => onCollapsedChange(false)} testId="folder-brief-findings-count">
+                {td('findings.count', { count: foundCount })}
+              </AsksYouChip>
             )}
-            <HotspotSection hotspots={brief.hotspots} onOpenFolder={onOpenFolder} />
-          </div>
-        </CollapsibleContent>
-      </Collapsible>
-    </Card>
+          </h2>
+
+          <CollapsibleContent id="folder-brief-body">
+            {/* All read is the quiet case: no bar. While something is open, a hairline, never a band. */}
+            {(!allRead || hasUnindexedAside(tally)) && (
+              <div className="flex flex-col gap-2.5 px-4 pb-3 pt-0.5" data-testid="folder-brief-meter">
+                {!allRead && <SegmentMeter className="h-1" label={meterLabel} segments={meterSegments(tally)} />}
+                <ReadStateLegend tally={tally} onSelect={onSelect} />
+              </div>
+            )}
+
+            {/* Ordered by what the reader has to do: what needs them first, open; then what is missing, what the folder
+                is about and where the trouble sits, each folded to one line (open in full it was taller than a laptop). */}
+            {/* A measure for its sentences, and each action right after its own: across the page „Anzeigen“ stood 1300px
+                from the sentence it acts on (finding 12). */}
+            <div className="page-slot flex max-w-[720px] flex-col gap-1" data-testid="folder-brief-sections">
+              <NeedsYouSection
+                brief={brief}
+                onSelect={onSelect}
+                onReadAgain={onReadAgain}
+                readAgainProgress={readAgainProgress}
+              />
+              {found && <DocumentFindingsSection projectId={found.projectId} response={found.response} />}
+              {folderName === null && missing && missing.length > 0 && <MissingSection missing={missing} />}
+              {folderName === null && sheets && <SheetIndexSection projectId={sheets.projectId} response={sheets.response} />}
+              {brief.partial ? (
+                <DeferredAboutSection tally={tally} onLoadDetails={onLoadDetails} loading={detailsLoading} />
+              ) : (
+                <AboutSection brief={brief} onSelect={onSelect} />
+              )}
+              <HotspotSection hotspots={brief.hotspots} onOpenFolder={onOpenFolder} />
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
+      </Card>
+      <HeightExpand open={open}>
+        <div className="h-4" aria-hidden />
+      </HeightExpand>
+    </>
   )
 }
 
@@ -231,7 +242,7 @@ function ReadStateLegend({ tally, onSelect }: { tally: KnowledgeTally; onSelect:
           key={state}
           type="button"
           onClick={() => onSelect({ kind: 'state', state })}
-          className="text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-ring touch-target inline-flex items-center gap-1.5 rounded-control px-1.5 py-0.5 text-xs transition-colors duration-quick ease-out focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none"
+          className="text-muted-foreground hover:bg-hover hover:text-foreground focus-visible:ring-ring touch-target inline-flex items-center gap-1.5 rounded-control px-1.5 py-0.5 text-xs transition-colors duration-quick ease-out focus-visible:ring-2 motion-reduce:transition-none"
           title={t('brief.showState', { state: t(`brief.slice.${state}`) })}
           data-testid={`folder-brief-state-${state}`}
         >
@@ -244,7 +255,7 @@ function ReadStateLegend({ tally, onSelect }: { tally: KnowledgeTally; onSelect:
         </button>
       ))}
       {tally.pages > 0 && (
-        <span className="text-muted-foreground ml-auto px-1.5 text-xs tabular-nums">
+        <span className="arrives text-muted-foreground ml-auto px-1.5 text-xs tabular-nums">
           {t('brief.pages', { count: tally.pages, formatted: tally.pages.toLocaleString(locale) })}
         </span>
       )}
@@ -307,7 +318,7 @@ function AboutSection({ brief, onSelect }: { brief: FolderBriefData; onSelect: (
         <button data-attr="folder-brief-photos"
           type="button"
           onClick={() => onSelect({ kind: 'photos' })}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring touch-target inline-flex items-center gap-1.5 self-start rounded-control text-left text-xs underline underline-offset-2 decoration-muted-foreground/40 transition-colors duration-quick ease-out hover:decoration-current focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring touch-target inline-flex items-center gap-1.5 self-start rounded-control text-left text-xs underline underline-offset-2 decoration-muted-foreground/40 transition-colors duration-quick ease-out hover:decoration-current focus-visible:ring-2 motion-reduce:transition-none"
           data-testid="folder-brief-photos"
         >
           <Camera className="size-3.5 shrink-0" aria-hidden />
@@ -528,7 +539,7 @@ function HotspotSection({
             <button data-attr="files-open-folder"
               type="button"
               onClick={() => onOpenFolder(folder.id)}
-              className="hover:bg-hover focus-visible:ring-ring touch-target group flex w-full min-w-0 items-center gap-2 rounded-control px-1.5 py-1 text-left transition-colors duration-quick ease-out focus-visible:outline-none focus-visible:ring-2 motion-reduce:transition-none"
+              className="hover:bg-hover focus-visible:ring-ring touch-target group flex w-full min-w-0 items-center gap-2 rounded-control px-1.5 py-1 text-left transition-colors duration-quick ease-out focus-visible:ring-2 motion-reduce:transition-none"
               data-testid={`folder-brief-hotspot-${folder.id}`}
             >
               <CornerDownRight className="text-muted-foreground size-3.5 shrink-0" aria-hidden />

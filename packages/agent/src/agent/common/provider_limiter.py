@@ -124,10 +124,6 @@ def checked_class(cls: str) -> str:
     return cls
 
 
-def class_for_priority(priority: object) -> str:
-    return BULK if priority == "bulk" else INTERACTIVE
-
-
 @contextmanager
 def provider_class(cls: str) -> Iterator[str]:
     token = _CLASS.set(checked_class(cls))
@@ -138,15 +134,6 @@ def provider_class(cls: str) -> Iterator[str]:
             _CLASS.reset(token)
         except ValueError:
             _CLASS.set(DEFAULT_CLASS)
-
-
-@contextmanager
-def priority_scope(priority: object) -> Iterator[str]:
-    if priority is None:
-        yield current_class()
-        return
-    with provider_class(class_for_priority(priority)) as cls:
-        yield cls
 
 
 def with_provider_class(cls: str) -> Callable[[Callable[P, Awaitable[R]]], Callable[P, Awaitable[R]]]:
@@ -236,7 +223,6 @@ class Lease:
     member: str
     cls: str
     held: bool = False
-    waited_seconds: float = 0.0
     model: str | None = None
     pool: str = POOL
     _released: bool = False
@@ -327,7 +313,7 @@ def _granted(member: str, cls: str, model: str | None, attempt: _Attempt, starte
     _remember_limits(attempt, model)
     _record(0, "add", 1, {})
     _record(1, "record", waited, {"class": cls})
-    return Lease(member=member, cls=cls, held=True, waited_seconds=waited, model=model)
+    return Lease(member=member, cls=cls, held=True, model=model)
 
 
 def _check_wait(member: str, cls: str, started: float, max_wait_seconds: float | None, warned: list[float]) -> None:

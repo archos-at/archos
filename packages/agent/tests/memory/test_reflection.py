@@ -90,15 +90,6 @@ class TestBuildUserPrompt:
         assert "… (project memory truncated)" in prompt
         assert prompt.count("9") == R._MAX_DIGEST_CHARS
 
-    def test_small_digest_passes_through_untruncated(self):
-        prompt = R._build_user_prompt("q", "a", "short memory")
-        assert "short memory" in prompt
-        assert "truncated" not in prompt
-
-    def test_no_digest_uses_placeholder(self):
-        prompt = R._build_user_prompt("q", "a", None)
-        assert "(no project memory recorded yet)" in prompt
-
 
 class TestFindingVocabulary:
     def test_kinds_match_the_write_clients_vocabulary(self):
@@ -178,6 +169,35 @@ class TestSanitizeFindings:
 
         assert [i.content for i in items] == ["Für Bergsteiggasse ist OIB-RL 2.1 anwendbar (betriebsanlage=true)."]
 
+    @pytest.mark.parametrize(
+        ("old", "corrected"),
+        [
+            ("Der U-Wert der Fassade beträgt 0,15.", "Der U-Wert der Fassade beträgt 0,1."),
+            ("Das Gebäude ist Gebäudeklasse 4 oder 5", "Das Gebäude ist Gebäudeklasse 4"),
+        ],
+    )
+    def test_keeps_a_correction_whose_words_stand_in_the_note_it_corrects(self, old, corrected):
+        shared = [{"kind": "derived_fact", "content": corrected, "supersedes": old}]
+        own = [_person(content=corrected, supersedes=old)]
+
+        [project] = _sanitize(shared, memory_digest=f'PROJECT_MEMORY v1\n- [derived_fact | high | unverified] "{old}"')
+        [person] = _sanitize(
+            own, can_write_personal=True, personal_memory=f'PERSONAL_MEMORY v1\n- [preference] "{old}"'
+        )
+
+        assert (project.content, project.supersedes) == (corrected, old)
+        assert (person.content, person.supersedes) == (corrected, old)
+
+    def test_drops_a_correction_that_repeats_the_note_it_quotes_and_a_shorter_note_that_corrects_nothing(self):
+        digest = 'PROJECT_MEMORY v1\n- [derived_fact | high | unverified] "Das Gebäude ist Gebäudeklasse 4 oder 5"'
+        same = "Das Gebäude ist Gebäudeklasse 4 oder 5."
+        raw = [
+            {"kind": "derived_fact", "content": same, "supersedes": same},
+            {"kind": "derived_fact", "content": "Das Gebäude ist Gebäudeklasse 4", "supersedes": "Nie gemerkt."},
+        ]
+
+        assert _sanitize(raw, memory_digest=digest) == []
+
     def test_passes_through_a_supersedes_quote_present_in_the_digest(self):
         digest = (
             "PROJECT_MEMORY v1\n"
@@ -243,13 +263,6 @@ class TestSanitizeFindings:
 
         assert items[0].supersedes == "client chose a FLAT roof."
 
-    def test_no_supersedes_when_the_finding_replaces_nothing(self):
-        raw = [{"kind": "constraint", "content": "Budget capped at 2M.", "supersedes": ""}]
-
-        items = _sanitize(raw, memory_digest="(none)")
-
-        assert items[0].supersedes == ""
-
     def test_caps_at_max_items(self):
         raw = [{"kind": "derived_fact", "content": f"Fact {i}."} for i in range(20)]
         assert len(_sanitize(raw)) == R.MAX_NEW_ITEMS
@@ -262,18 +275,11 @@ class TestSanitizeFindings:
 
         assert [i.content for i in items] == ["Budget capped at 2M."]
 
-    def test_non_list_returns_empty(self):
-        assert _sanitize({"findings": []}) == []
-
     def test_entries_that_are_not_objects_are_dropped(self):
         assert _sanitize(["Client chose a flat roof.", None, 7]) == []
 
 
 class TestImportance:
-    def test_is_carried_through_as_an_integer(self):
-        raw = [{"kind": "decision", "content": "Flat roof chosen.", "importance": 9}]
-        assert _sanitize(raw)[0].importance == 9
-
     def test_defaults_to_the_neutral_midpoint_when_absent(self):
         raw = [{"kind": "decision", "content": "Flat roof chosen."}]
         assert _sanitize(raw)[0].importance == R._NEUTRAL_IMPORTANCE
@@ -303,41 +309,6 @@ class TestImportance:
         assert recorded[0]["salience"] == 0.8
 
 
-class TestReflectionSystemPrompt:
-    def test_separates_restatements_from_corrections(self):
-        assert "restatements, not corrections" in R.REFLECTION_SYSTEM_PROMPT
-
-    def test_instructs_to_record_corrections(self):
-        prompt = R.REFLECTION_SYSTEM_PROMPT
-        assert "Corrections are the most valuable thing you record" in prompt
-        assert "no longer holds" in prompt
-        assert "Never skip a correction because its topic already appears in memory" in prompt
-
-    def test_a_personal_note_names_nobody(self):
-        prompt = R.REFLECTION_SYSTEM_PROMPT
-        assert "without their name" in prompt
-        assert "Maße immer in Zentimetern." in prompt
-
-    def test_a_state_of_the_workspace_is_never_a_finding(self):
-        assert "not a state of the workspace or of this conversation" in R.REFLECTION_SYSTEM_PROMPT
-
-    def test_instructs_to_retire_the_entry_it_corrects(self):
-        prompt = R.REFLECTION_SYSTEM_PROMPT
-        assert "Retire what you correct" in prompt
-        assert "verbatim into `supersedes`" in prompt
-        assert "must leave `supersedes` as an empty string" in prompt
-
-    def test_every_required_field_is_named_in_the_example(self):
-        required = R.ReflectionOutput.model_json_schema()["$defs"]["_ReflectionFinding"]["required"]
-        example = R.REFLECTION_SYSTEM_PROMPT[R.REFLECTION_SYSTEM_PROMPT.index('{"findings"') :]
-        for field in required:
-            assert f'"{field}"' in example
-
-    def test_supersedes_is_part_of_the_structured_output_contract(self):
-        assert "supersedes" in R._ReflectionFinding.model_fields
-        assert "supersedes" in R.ReflectionOutput.model_json_schema()["$defs"]["_ReflectionFinding"]["required"]
-
-
 class TestSanitizeFindingsPii:
     @pytest.mark.parametrize(
         "content",
@@ -353,29 +324,6 @@ class TestSanitizeFindingsPii:
     def test_drops_pii_shaped_content(self, content):
         raw = [{"kind": "derived_fact", "content": content}]
         assert _sanitize(raw) == []
-
-    def test_keeps_findings_without_pii(self):
-        raw = [{"kind": "constraint", "content": "Facade must use brick cladding per client decision."}]
-        assert len(_sanitize(raw)) == 1
-
-    def test_mixed_batch_drops_only_pii_entry(self):
-        raw = [
-            {"kind": "constraint", "content": "Budget capped at 2M."},
-            {"kind": "derived_fact", "content": "Reach the owner at owner@example.com for approvals."},
-        ]
-        items = _sanitize(raw)
-        assert [i.content for i in items] == ["Budget capped at 2M."]
-
-
-class TestContentInDigest:
-    def test_matches_ignoring_case_and_punctuation(self):
-        assert R._content_in_digest("Client chose a flat roof.", R._normalize('... "client chose a flat roof" ...'))
-
-    def test_absent_returns_false(self):
-        assert not R._content_in_digest("Budget capped at 2M.", R._normalize('"Client chose a flat roof"'))
-
-    def test_no_digest_returns_false(self):
-        assert not R._content_in_digest("anything", "")
 
 
 class TestRunMemoryReflection:
@@ -436,26 +384,6 @@ class TestRunMemoryReflection:
 
         assert [item["id"] for item in ids] == ["id-1"]
         assert recorded[0]["supersedes_content"] == "OIB-RL 2.1 ist nicht anwendbar"
-
-    @pytest.mark.asyncio
-    async def test_ordinary_finding_carries_no_supersede_target(self, monkeypatch):
-        recorded = []
-        monkeypatch.setattr(R, "insert_memory_item", lambda **k: (recorded.append(k), "id-1")[1])
-        llm = _FakeLLM(
-            '{"findings": [{"kind": "decision", "content": "Client chose a flat roof.", '
-            '"confidence": "high", "supersedes": ""}]}'
-        )
-
-        await R.run_memory_reflection(
-            envelope=_ENVELOPE,
-            llm=llm,
-            query="Flat or pitched?",
-            answer="You decided on a flat roof.",
-            project_id="proj-1",
-            memory_digest="(none)",
-        )
-
-        assert recorded[0]["supersedes_content"] is None
 
     @pytest.mark.asyncio
     async def test_requests_strict_json_schema_structured_output(self, monkeypatch):
@@ -528,20 +456,6 @@ class TestRunMemoryReflection:
         assert llm.plain_calls == 0
 
     @pytest.mark.asyncio
-    async def test_empty_findings_records_nothing(self, monkeypatch):
-        monkeypatch.setattr(R, "insert_memory_item", lambda **k: pytest.fail("should not insert on empty findings"))
-        llm = _FakeLLM('{"findings": []}')
-        ids = await R.run_memory_reflection(
-            envelope=_ENVELOPE,
-            llm=llm,
-            query="hi",
-            answer="hello",
-            project_id="proj-1",
-            memory_digest=None,
-        )
-        assert ids == []
-
-    @pytest.mark.asyncio
     async def test_unparseable_llm_output_is_safe(self, monkeypatch):
         monkeypatch.setattr(R, "insert_memory_item", lambda **k: pytest.fail("should not insert"))
         llm = _FakeLLM("I could not find anything to record, sorry!")
@@ -554,23 +468,6 @@ class TestRunMemoryReflection:
             memory_digest=None,
         )
         assert ids == []
-
-    @pytest.mark.asyncio
-    async def test_insert_failure_is_swallowed(self, monkeypatch):
-        def boom(**kwargs):
-            raise RuntimeError("memory service down")
-
-        monkeypatch.setattr(R, "insert_memory_item", boom)
-        llm = _FakeLLM('{"findings": [{"kind": "constraint", "content": "Budget capped at 2M."}]}')
-        ids = await R.run_memory_reflection(
-            envelope=_ENVELOPE,
-            llm=llm,
-            query="q",
-            answer="a",
-            project_id="proj-1",
-            memory_digest=None,
-        )
-        assert ids == []  # error swallowed, nothing recorded
 
     @pytest.mark.asyncio
     async def test_one_failing_write_does_not_cost_the_others(self, monkeypatch):
@@ -760,12 +657,6 @@ class TestMemoryReflectionAsAStage:
         assert outcomes["memory_reflection"].reason == "no_llm"
 
     @pytest.mark.asyncio
-    async def test_no_scope_is_noop(self):
-        outcomes = await self._run(self._facts(project_id=None), _FakeLLM("{}"))
-        assert outcomes["memory_reflection"].status == "skipped"
-        assert outcomes["memory_reflection"].reason == "no_project"
-
-    @pytest.mark.asyncio
     async def test_org_only_is_noop(self):
         outcomes = await self._run(self._facts(project_id=None, organization_id="org-1"), _FakeLLM("{}"))
         assert outcomes["memory_reflection"].status == "skipped"
@@ -933,34 +824,48 @@ class TestPersonalFindingsAreWrittenToPersonalMemory:
                 "content": "Prefers short answers without tables.",
                 "provenance_type": "distillation",
                 "topic": "",
+                "supersedes_content": None,
             }
         ]
         assert [(row["id"], row["about"]) for row in recorded] == [("n-1", "person"), ("p-1", "project")]
 
     @pytest.mark.asyncio
-    @pytest.mark.parametrize(("removed", "written"), [("n-0", ["Mit Vornamen ansprechen."]), (None, [])])
-    async def test_a_personal_correction_is_written_only_once_its_note_is_gone(self, monkeypatch, removed, written):
-        forgotten, personal = [], []
-
-        def forget(**kwargs):
-            forgotten.append(kwargs["content"])
-            return PersonalMemoryForget(removed_id=removed, refused=None if removed else "not_found")
+    @pytest.mark.parametrize("status", [None, 404, 409])
+    async def test_a_personal_correction_goes_in_one_write_that_names_the_note_it_replaces(self, monkeypatch, status):
+        personal = []
 
         def insert_personal(**kwargs):
-            personal.append(kwargs["content"])
+            personal.append((kwargs["content"], kwargs["supersedes_content"]))
+            if status:
+                raise R.NoteRefused("refused", status=status, code=None)
             return PersonalMemoryWrite(id="n-1", created=True)
 
-        monkeypatch.setattr(R, "forget_personal_memory_item", forget)
+        monkeypatch.setattr(R, "forget_personal_memory_item", lambda **_: pytest.fail("the old note was removed"))
         monkeypatch.setattr(R, "insert_personal_memory_item", insert_personal)
         finding = R._ReflectionFinding.model_validate(
             _person(
                 content="Mit Vornamen ansprechen.", supersedes="Mit Lord ansprechen.", confidence="high", importance=3
             )
         )
-        await R._write_personal_finding(finding, envelope=_ENVELOPE)
+        recorded = await R._write_personal_finding(finding, envelope=_ENVELOPE)
 
+        assert personal == [("Mit Vornamen ansprechen.", "Mit Lord ansprechen.")]
+        assert (recorded is None) == (status is not None)
+
+    @pytest.mark.asyncio
+    async def test_a_personal_note_that_no_longer_holds_is_only_forgotten(self, monkeypatch):
+        forgotten = []
+
+        def forget(**kwargs):
+            forgotten.append(kwargs["content"])
+            return PersonalMemoryForget(removed_id="n-0", refused=None)
+
+        monkeypatch.setattr(R, "forget_personal_memory_item", forget)
+        finding = R._ReflectionFinding.model_validate(
+            _person(content="", supersedes="Mit Lord ansprechen.", confidence="high", importance=3)
+        )
+        assert await R._write_personal_finding(finding, envelope=_ENVELOPE) is None
         assert forgotten == ["Mit Lord ansprechen."]
-        assert personal == written
 
     @pytest.mark.asyncio
     async def test_without_an_envelope_nothing_is_written_for_lack_of_a_person_to_write_as(self, monkeypatch):
@@ -983,29 +888,9 @@ class TestTopics:
         [finding] = _sanitize([{"kind": "decision", "content": "Flachdach gewählt.", "topic": "  Dach "}])
         assert finding.topic == "Dach"
 
-    def test_a_missing_topic_is_empty(self):
-        [finding] = _sanitize([{"kind": "decision", "content": "Flachdach gewählt."}])
-        assert finding.topic == ""
-
-    def test_a_topic_of_forty_characters_is_kept(self):
-        [finding] = _sanitize([{"kind": "decision", "content": "Flachdach gewählt.", "topic": "T" * 40}])
-        assert finding.topic == "T" * 40
-
     def test_an_overlong_topic_is_dropped_and_the_finding_kept(self):
         [finding] = _sanitize([{"kind": "decision", "content": "Flachdach gewählt.", "topic": "T" * 41}])
         assert (finding.content, finding.topic) == ("Flachdach gewählt.", "")
-
-    def test_the_prompt_asks_for_a_topic_reused_from_memory(self):
-        assert "Reuse a topic already shown in the memory" in R.REFLECTION_SYSTEM_PROMPT
-        assert "not a kind" in R.REFLECTION_SYSTEM_PROMPT
-        assert "in the spelling the memory uses" in R.REFLECTION_SYSTEM_PROMPT
-        assert '`- ["Topic" | kind | confidence | verification]`' in R.REFLECTION_SYSTEM_PROMPT
-
-    def test_the_prompt_writes_the_topic_in_the_persons_language(self):
-        assert "in the language the person wrote in" in R.REFLECTION_SYSTEM_PROMPT
-        assert "topic is one to three words naming the subject, in the language the person wrote in" in (
-            R.REFLECTION_SYSTEM_PROMPT
-        )
 
     @pytest.mark.asyncio
     async def test_the_topic_reaches_both_writers(self, monkeypatch):

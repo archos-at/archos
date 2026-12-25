@@ -1,11 +1,12 @@
 'use client'
 import { type FC, memo } from 'react'
-import { ArrowDown, Check, WifiOff } from 'lucide-react'
+import { ArrowDown, Check, CloudOff, WifiOff } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { THREAD_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
 import { PRESSABLE } from '@/components/ui/press'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useConnectionRestoring } from '@/features/chat/connection-restoring'
+import { useUnsavedNote } from '@/features/chat/unsaved-chat'
 import { ViewAskProvider } from '@/features/chat/view-ask'
 import { MentionPeopleProvider } from '@/features/collaboration/context/mention-people'
 import { TypingPresence } from '@/features/collaboration/components/TypingPresence'
@@ -28,7 +29,9 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
   const controller = useChatAreaController(props)
   const tChat = useTranslations(chatCopy)
   const restoring = useConnectionRestoring(controller.currentConversation?.id)
-  const connectionNote = restoring && controller.connectionNote !== 'lost' ? 'restoring' : controller.connectionNote
+  const unsaved = useUnsavedNote(controller.currentConversation?.id)
+  const connectionNote =
+    restoring && controller.connectionNote !== 'lost' ? 'restoring' : (controller.connectionNote ?? unsaved)
   const connectionText =
     connectionNote === 'restored'
       ? controller.t('chatArea.connection.restored')
@@ -36,7 +39,9 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
         ? tChat('connection.restoring')
         : connectionNote === 'lost'
           ? controller.t('chatArea.connection.lost')
-          : ''
+          : connectionNote === 'waiting' || connectionNote === 'lost-message'
+            ? tChat(connectionNote === 'waiting' ? 'connection.unsaved' : 'connection.messageLost')
+            : ''
 
   return (
     <MentionPeopleProvider
@@ -75,10 +80,9 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
               conversation is materialised empty and the server history lands a
               moment later.
 
-              It leaves as the list arrives, the two overlapping (`popLayout`):
-              the skeleton fades on the exit easing while the list fades in over
+              It leaves as the list arrives, the two overlapping: the skeleton fades on the exit easing while the list fades in over
               it, so the swap is a cross-fade, not a cut. */}
-          <AnimatePresence initial={false} mode="popLayout">
+          <AnimatePresence initial={false}>
             {controller.showSkeleton && (
               <motion.div
                 key="skeleton"
@@ -95,13 +99,8 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
           </ViewAskProvider>
         </div>
 
-        {/* The status dock: one quiet line just above the composer, in the gap
-            the list always keeps there (its bottom padding is the composer's
-            height plus 1.5rem). Out of the thread's flow, so nothing in it moves
-            the thread: a colleague at a keyboard (the line used to sit at the
-            end of the list and bobbed it by its height every time someone
-            started or stopped typing) and the connection's state (the card it
-            replaces collapsed out of the thread on reconnect). */}
+        {/* The status dock stands in the gap the list always keeps above the composer,
+            out of the thread's flow, so nothing in it moves the thread. */}
         <div
           className={cn(THREAD_COLUMN, THREAD_GUTTER, 'pointer-events-none absolute inset-x-0 z-10 flex items-end')}
           style={{ bottom: 'calc(var(--composer-h, 11rem) + 0.125rem)' }}
@@ -111,6 +110,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
             {connectionNote ? (
               <motion.div
                 key={connectionNote}
+                data-slot={unsaved && connectionNote === unsaved ? 'unsaved-note' : undefined}
                 className="bg-background/85 text-muted-foreground flex h-6 items-center gap-1.5 rounded-control px-2 text-xs"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1, transition: controller.rowEnter }}
@@ -118,6 +118,8 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
               >
                 {connectionNote === 'restored' ? (
                   <Check className="text-success size-3.5" aria-hidden="true" />
+                ) : unsaved && connectionNote === unsaved ? (
+                  <CloudOff className="text-warning size-3.5" aria-hidden="true" />
                 ) : (
                   <WifiOff className="size-3.5" aria-hidden="true" />
                 )}
@@ -150,9 +152,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
           </span>
         </div>
 
-        {/* The jump-to-latest button floats over the thread as a small sheet in a soft halo that blurs the
-            text under it; a band of the page's colour cut the answer off in a hard bar. Above the status
-            dock while it speaks; on a phone at the trailing edge, where a right thumb rests. */}
+        {/* Above the status dock while it speaks; on a phone at the trailing edge, where a right thumb rests. */}
         <AnimatePresence>
           {controller.showScrollButton && (
             <motion.div
@@ -185,7 +185,7 @@ export const ChatArea: FC<ChatAreaProps> = memo(function ChatArea(props) {
                   className={cn(
                     PRESSABLE,
                     FOCUS_RING,
-                    'bg-popover text-muted-foreground hover:text-foreground touch-target pointer-events-auto relative flex size-9 items-center justify-center rounded-control outline-none shadow-md'
+                    'bg-popover text-muted-foreground hover:text-foreground touch-target pointer-events-auto relative flex size-9 items-center justify-center rounded-control shadow-md'
                   )}
                 >
                   <ArrowDown className="size-4" aria-hidden="true" />

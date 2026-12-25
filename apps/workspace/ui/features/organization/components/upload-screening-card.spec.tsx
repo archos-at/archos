@@ -38,6 +38,13 @@ describe('UploadScreeningCard', () => {
   beforeEach(() => vi.clearAllMocks())
   afterEach(() => vi.unstubAllGlobals())
 
+  it('stands with the rules the server read, and asks nothing', () => {
+    stubApi({ policy: OWN, suggested: false })
+    render(<UploadScreeningCard canEdit initial={{ policy: OWN, suggested: false, suggestion: SUGGESTED_SCREENING_POLICY }} />)
+    expect(screen.getByRole('textbox', { name: 'Name terms' })).toBeInTheDocument()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
   it('says the suggestion is in force until the office saves its own', async () => {
     stubApi({ policy: SUGGESTED_SCREENING_POLICY, suggested: true })
     render(<UploadScreeningCard canEdit />)

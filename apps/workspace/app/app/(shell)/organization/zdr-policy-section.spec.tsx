@@ -51,13 +51,6 @@ describe('ZdrPolicySection', () => {
     expect(JSON.parse(String(vi.mocked(fetch).mock.calls[0][1]?.body))).toEqual({ enabled: false })
   })
 
-  it('turning it back on needs no confirmation', async () => {
-    const { onChanged } = section({ zdrOnly: false, coverage: null })
-    fireEvent.click(screen.getByRole('switch'))
-    await waitFor(() => expect(onChanged).toHaveBeenCalled())
-    expect(screen.queryByTestId('zdr-disable-confirm')).not.toBeInTheDocument()
-  })
-
   it('shows a persistent banner while ZDR is off', () => {
     section({ zdrOnly: false, coverage: null })
     expect(screen.getByTestId('zdr-off-banner')).toHaveTextContent(/may store/i)
@@ -79,20 +72,19 @@ describe('ZdrPolicySection', () => {
     expect(screen.queryByTestId('zdr-off-banner')).not.toBeInTheDocument()
   })
 
+  it('says in one sentence what the switch does and keeps the full scope behind “What exactly?”', async () => {
+    section()
+    expect(screen.getByText(/go only to providers that keep none of it/)).toBeInTheDocument()
+    expect(screen.queryByText(/Tavily/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'What exactly?' }))
+    const details = await screen.findByRole('dialog')
+    expect(details).toHaveTextContent(/zero data retention/)
+    expect(details).toHaveTextContent(/web searches go to the search provider Tavily/)
+  })
+
   it('says the coverage is unknown when the ZDR list could not be read', () => {
     section({ coverage: { status: 'unknown', blockedGroups: [], unresolvedGroups: [] } })
     expect(screen.getByTestId('zdr-coverage-unknown')).toBeInTheDocument()
-  })
-
-  it('summarises blocked tasks', () => {
-    section({
-      coverage: {
-        status: 'checked',
-        blockedGroups: [{ group: 'small', modelId: 'vendor/x', source: 'platform', reason: 'not_zdr' }],
-        unresolvedGroups: [],
-      },
-    })
-    expect(screen.getByTestId('zdr-blocked-summary')).toHaveTextContent('1 task cannot')
   })
 })
 
@@ -109,12 +101,7 @@ describe('ZdrGroupNotice', () => {
       />
     )
     expect(screen.getByTestId('zdr-notice-small')).toHaveTextContent(
-      'vendor/x (platform default) has no zero-data-retention endpoint'
+      'vendor/x (platform default) is offered by no provider that keeps nothing'
     )
-  })
-
-  it('renders nothing for an unaffected task', () => {
-    const { container } = render(<ZdrGroupNotice groupId="vision" coverage={CHECKED} />)
-    expect(container).toBeEmptyDOMElement()
   })
 })

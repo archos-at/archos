@@ -7,7 +7,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { makeProject } from '@/test-utils/db-fixtures'
 import { toOverviewProject } from '@/lib/projects/overview-project'
-import { AppShellChrome } from './app-shell-chrome'
+import { AppShellChrome, type AppShellChromeProps } from './app-shell-chrome'
+import { FIRST_PLACE } from './landing'
 import { openProjectOverview, overviewLinkClick, useProjectOverview } from './project-overview-entry'
 
 let pathname = '/app/projects/p1/files'
@@ -44,21 +45,21 @@ function PageUnderneath(): JSX.Element {
   )
 }
 
-const shell = (): JSX.Element => (
+const shell = (over: Partial<AppShellChromeProps> = {}): JSX.Element => (
   <AppShellChrome
     projects={PROJECTS}
     projectActivity={{}}
     projectOverviewAfter={<div data-testid="recently-deleted" />}
     authRequired={false}
     canManageOrganization={false}
-    canViewOrganization={false}
     canManagePlatform={false}
     canAccessOfficeShelf={false}
     canAccessInbox={false}
     showAutomation={false}
-    showModels={false}
+
     tours={{ welcome: false, project: false }}
     overlay={null}
+    {...over}
   >
     <PageUnderneath />
   </AppShellChrome>
@@ -70,6 +71,7 @@ beforeEach(() => {
   mounts = 0
   push.mockClear()
   replace.mockClear()
+  document.cookie = 'last_place=; path=/app; max-age=0'
   window.history.replaceState(null, '', '/app/projects/p1/files')
 })
 
@@ -91,6 +93,12 @@ describe('the project overview is a window of the shell, as search is', () => {
     expect(push).not.toHaveBeenCalled()
     expect(replace).not.toHaveBeenCalled()
     expect(mounts).toBe(1)
+  })
+
+  test('it says when the shell could not read the projects', async () => {
+    render(shell({ projects: [], projectsFailed: true }))
+    act(() => openProjectOverview())
+    expect(await screen.findByTestId('load-error-retry')).toBeInTheDocument()
   })
 
   test('a modified click on the link is left to the browser, for a new tab', () => {
@@ -153,6 +161,25 @@ describe('the project overview is a window of the shell, as search is', () => {
     render(shell())
     await screen.findByTestId('project-overview')
     await userEvent.keyboard('{Escape}')
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/app'))
+    await waitFor(() => expect(push).toHaveBeenCalledWith(FIRST_PLACE))
   })
+
+  test('closing it on its own page goes back to the project last worked in', async () => {
+    document.cookie = `last_place=${encodeURIComponent('/app/projects/p1/files')}; path=/app`
+    pathname = '/app/projects'
+    render(shell())
+    await screen.findByTestId('project-overview')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(push).toHaveBeenCalledWith('/app/projects/p1/chat?new=1'))
+  })
+
+  test('closing it after the last project is gone opens the first place, not that project’s 404', async () => {
+    document.cookie = `last_place=${encodeURIComponent('/app/projects/deleted/settings')}; path=/app`
+    pathname = '/app/projects'
+    render(shell())
+    await screen.findByTestId('project-overview')
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(push).toHaveBeenCalledWith(FIRST_PLACE))
+  })
+
 })

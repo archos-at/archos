@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import uuid
-from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -12,21 +11,19 @@ from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.search import LlamaIndexRetriever
 from knowledge_layer.search import _folder_matches
-from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import Pushdown
-from knowledge_layer.vector_store import build_payload
-from knowledge_layer.vector_store import document_facts
 from knowledge_layer.vector_store import prefilter
 from knowledge_layer.vector_store import schema
 from knowledge_layer.vector_store import store as store_module
-from knowledge_layer.vector_store import writes
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import upsert
 from knowledge_layer_testing.vector_store import vector as _vector
 
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 pytestmark = pytest.mark.usefixtures("reads_as_an_office")
 
@@ -72,19 +69,6 @@ def test_the_folder_pre_filter_agrees_with_the_post_filter(stored, requested):
     assert (key in prefilter.folder_ancestors(stored)) is _folder_matches(stored, requested)
 
 
-def test_facts_state_a_root_folder_so_a_move_to_the_root_clears_the_old_one():
-    facts = document_facts(SimpleNamespace(tags=[], topics=[], superseded_by=None, doc_class=None, folder_path=None))
-    assert facts["folder_path"] is None and facts["folder_ancestors"] == []
-    assert "doc_class" not in facts  # the chunk's own class stands, as for the post-filter
-
-
-def test_payload_derives_ancestors_from_the_folder_that_won():
-    record = ChunkRecord("c1", "Text", [0.1], {"file_name": "a.pdf"})
-    payload = build_payload(PROJECT, record, {"folder_path": "Brandschutz/EG", "folder_ancestors": ["bogus"]})
-    assert payload["folder_ancestors"] == ["brandschutz", "brandschutz/eg"]
-    assert schema.INDEXED_FIELDS >= {"folder_ancestors", "doc_class", "superseded"}
-
-
 @pytest.fixture
 def qdrant_env(qdrant_store):
     return qdrant_store
@@ -123,7 +107,7 @@ DOCS = [
 CHUNK_CLASS = {"Plan.pdf": PERMIT}
 
 
-def _ingest(retriever: LlamaIndexRetriever, monkeypatch, docs=DOCS, skip_facts: frozenset[str] = frozenset()) -> None:
+def _ingest(docs=DOCS, skip_facts: frozenset[str] = frozenset()) -> None:
     def rows(doc: AvailableDocument) -> list[ChunkRecord]:
         metadata: dict[str, Any] = {"file_name": doc.file_name}
         if CHUNK_CLASS.get(doc.file_name):
@@ -138,14 +122,9 @@ def _ingest(retriever: LlamaIndexRetriever, monkeypatch, docs=DOCS, skip_facts: 
             for page in (1, 2)
         ]
 
-    facts = {doc.file_name: document_facts(doc) for doc in docs if doc.file_name not in skip_facts}
-    monkeypatch.setattr(
-        writes,
-        "facts_by_file",
-        lambda scope, names=None, *, document_ids=None: {n: facts[n] for n in names or facts if n in facts},
-    )
     for doc in docs:
-        writes.write_chunks(PROJECT, doc.file_name, rows(doc), identity=retriever._identity())
+        document = {"folder_path": doc.folder_path, "doc_class": doc.doc_class, "superseded": bool(doc.superseded_by)}
+        upsert(store_module.get_store(), PROJECT, rows(doc), None if doc.file_name in skip_facts else document)
 
 
 async def _files(retriever, filters) -> set[str]:
@@ -154,39 +133,27 @@ async def _files(retriever, filters) -> set[str]:
     return {chunk.file_name for chunk in result.chunks}
 
 
-async def test_doc_class_narrows_and_the_stored_class_beats_the_chunks_guess(retriever, monkeypatch):
-    _ingest(retriever, monkeypatch)
+async def test_doc_class_narrows_and_the_stored_class_beats_the_chunks_guess(retriever):
+    _ingest()
     found = await _files(retriever, Pushdown(doc_class=PERMIT, hide_superseded=False).narrow(None, user_shelf=True))
     assert found == {"Bescheid.pdf", "Altbescheid.pdf"}
 
 
-async def test_folder_reads_the_subtree_and_nothing_beside_it(retriever, monkeypatch):
-    _ingest(retriever, monkeypatch)
+async def test_folder_reads_the_subtree_and_nothing_beside_it(retriever):
+    _ingest()
     narrowing = Pushdown(folder=prefilter.folder_key("/brandschutz/"), hide_superseded=False)
     assert await _files(retriever, narrowing.narrow(None, user_shelf=True)) == {"Brandschutz.pdf", "Fluchtwege.pdf"}
     deeper = Pushdown(folder=prefilter.folder_key("Brandschutz/Fluchtwege"), hide_superseded=False)
     assert await _files(retriever, deeper.narrow(None, user_shelf=True)) == {"Fluchtwege.pdf"}
 
 
-async def test_superseded_is_hidden_on_user_shelves_unless_a_file_is_named(retriever, monkeypatch):
-    _ingest(retriever, monkeypatch, skip_facts=frozenset({"Root.pdf"}))
+async def test_superseded_is_hidden_on_user_shelves_unless_a_file_is_named(retriever):
+    _ingest(skip_facts=frozenset({"Root.pdf"}))
     everything = {doc.file_name for doc in DOCS}
     hidden = await _files(retriever, Pushdown().narrow(None, user_shelf=True))
     assert hidden == everything - {"Altbescheid.pdf"}
     assert await _files(retriever, Pushdown(hide_superseded=False).narrow(None, user_shelf=True)) == everything
     assert await _files(retriever, Pushdown().narrow(None, user_shelf=False)) == everything
-
-
-def test_ingest_keeps_the_jobs_folder_until_the_store_has_one(retriever, monkeypatch):
-    doc = _doc("Neu.pdf", folder=None)
-    monkeypatch.setattr(
-        writes, "facts_by_file", lambda scope, names=None, *, document_ids=None: {"Neu.pdf": document_facts(doc)}
-    )
-    row = ChunkRecord(str(uuid.uuid4()), "Text", _vector("neu"), {"file_name": "Neu.pdf"})
-    config = {"folder_path": "Brandschutz/EG"}
-    writes.write_chunks(PROJECT, "Neu.pdf", [row], identity=retriever._identity(), config=config)
-    store = store_module.get_store()
-    assert store.count(PROJECT, {"folder_ancestors": "brandschutz"}) == 1
 
 
 def test_a_collection_made_before_the_field_gets_its_index_on_first_read(fresh_qdrant_store, monkeypatch):
@@ -196,7 +163,7 @@ def test_a_collection_made_before_the_field_gets_its_index_on_first_read(fresh_q
     current_fields = schema.INDEXED_FIELDS
     old_fields = current_fields - {"folder_ancestors"}
     monkeypatch.setattr(schema, "INDEXED_FIELDS", old_fields)
-    store.upsert(PROJECT, [ChunkRecord(str(uuid.uuid4()), "Text", _vector("x"), {"file_name": "a.pdf"})])
+    upsert(store, PROJECT, [ChunkRecord(str(uuid.uuid4()), "Text", _vector("x"), {"file_name": "a.pdf"})])
     alias = store.alias(PROJECT)
     assert "folder_ancestors" not in store.client.get_collection(alias).payload_schema
     folder = models.Filter(must=[models.FieldCondition(key="folder_ancestors", match=models.MatchValue(value="a"))])
@@ -271,7 +238,7 @@ def _harness(monkeypatch, inner: Any):
 @pytest.fixture
 def search(retriever, monkeypatch):
     run = _harness(monkeypatch, retriever)
-    run.ingest = lambda **kw: _ingest(retriever, monkeypatch, **kw)
+    run.ingest = lambda **kw: _ingest(**kw)
     yield run
     set_turn_documents(None)
 

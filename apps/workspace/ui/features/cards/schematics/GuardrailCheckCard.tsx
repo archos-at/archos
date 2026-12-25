@@ -13,6 +13,7 @@ import {
   worstStatus,
 } from './kit'
 import { sketchLine, sketchRect } from './rough'
+import { toCentimetres } from '../lib/diagram-dimensions'
 import { useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { DimensionCheckData, NormReferenceData } from '@/shared/cards/schemas'
@@ -60,9 +61,9 @@ export const GuardrailCheckCard: FC<GuardrailCheckCardProps> = ({
   note,
 }) => {
   const t = useTranslations(chatCopy)
-  const railH = rail_height.value ?? FALLBACK_RAIL_CM
-  const opening = Math.max(max_opening.value ?? FALLBACK_OPENING_CM, 2)
-  const gap = bottom_gap ? (bottom_gap.value ?? FALLBACK_GAP_CM) : 0
+  const railH = toCentimetres(rail_height) ?? FALLBACK_RAIL_CM
+  const opening = Math.max(toCentimetres(max_opening) ?? FALLBACK_OPENING_CM, 2)
+  const gap = bottom_gap ? (toCentimetres(bottom_gap) ?? FALLBACK_GAP_CM) : 0
 
   const runW = 190 // cm of railing run drawn
   const dropCm = Math.max(railH * 0.42, 36) // symbolic drop below the deck
@@ -132,7 +133,7 @@ export const GuardrailCheckCard: FC<GuardrailCheckCardProps> = ({
     <SchematicCard
       icon={Fence}
       title={title}
-      verdict={worstStatus(checks.map((c) => c.status))}
+      verdict={worstStatus([...checks.map((c) => c.status), ...(climbables ? (['fail'] as const) : [])])}
       note={note}
       reference={reference}
     >

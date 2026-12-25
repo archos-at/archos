@@ -10,6 +10,11 @@ export const profile = {
     description: 'What {productName} keeps about you and how you want to work. Only you see these notes.',
     open: 'Open',
   },
+  connectors: {
+    title: 'My connectors',
+    description: 'Services {productName} may use for you, and what it may do there without asking.',
+    open: 'Open',
+  },
   account: {
     title: 'Account',
     description: 'Your identity within {productName}.',
@@ -18,7 +23,6 @@ export const profile = {
     organization: 'Organization',
     role: 'Role',
     noName: 'Not set',
-    noOrganization: 'No organization',
     roles: {
       'org-platform-owner': 'Platform owner',
       admin: 'Administrator',

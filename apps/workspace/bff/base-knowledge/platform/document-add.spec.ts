@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { ApiError } from '@/lib/api/errors'
 import type { UserSession } from '@/lib/auth/types'
@@ -85,6 +86,30 @@ describe('addPlatformDocument', () => {
     expect(added).toMatchObject({ changeRequestId: 'cr-open', changeRequestTitle: 'Open draft', opened: false })
     const [, , batch] = calls.propose.mock.calls[0] as [unknown, string, { records: { type: string }[] }]
     expect(batch.records.map((record) => record.type)).toEqual(['edition', 'manifestation'])
+  })
+
+  describe('a title longer than a key', () => {
+    const LONG = 'Ordinance of the Minister for Building on the Technical Requirements for the Construction of Dwellings'
+    const CUT = 'xx-ordinance-of-the-minister-for-building-on-the-technical-requ'
+    const proposed = () => (calls.propose.mock.calls[0] as [unknown, string, { records: { type: string; key: string }[] }])[2].records
+    const add = (year: string) => {
+      captures(`${LONG} ${year}, edition April 2019 issued by the institute`)
+      return addPlatformDocument(session, 'XX', { ...URL_BODY, work: { title: `${LONG} ${year}`, designation: null, kind: 'ordinance' } })
+    }
+
+    test('is a work of its own beside one that differs only at the end', async () => {
+      db.works = [{ id: `work:${CUT}`, title: `${LONG} 2019`, kind: 'ordinance', identifiers: {} }]
+      const added = await add('2023')
+      expect(added.workKey).not.toBe(CUT)
+      expect(added.workKey).toMatch(/^xx-ordinance-of-the-minister-.*-[0-9a-f]{8}$/)
+      expect(proposed()[0]).toMatchObject({ type: 'work', key: added.workKey })
+    })
+
+    test('is found again under the key it was released with before', async () => {
+      db.works = [{ id: `work:${CUT}`, title: `${LONG} 2019`, kind: 'ordinance', identifiers: {} }]
+      expect((await add('2019')).workKey).toBe(CUT)
+      expect(proposed().map((record) => record.type)).toEqual(['edition', 'manifestation'])
+    })
   })
 
   test('EDITION_EXISTS when the work already has that edition: nothing is captured or written', async () => {

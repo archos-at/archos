@@ -5,13 +5,12 @@
 import { webcrypto } from 'node:crypto'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { AGENT_OPERATIONS, findDoorOperation } from './catalog'
-import { MCP_INSTRUCTIONS, buildMcpServer, createAgentDoorHandler, listedAnnotations } from './mcp-server'
-import { BACKEND_OPERATIONS } from './backend-operations'
+import { findDoorOperation } from './catalog'
+import { CODE_MODE_FIRST, MCP_INSTRUCTIONS, buildMcpServer, createAgentDoorHandler, listedAnnotations } from './mcp-server'
 import { capabilityLines } from './door/capability-list'
 import { annotationsOf } from './operation'
 import type { AgentPrincipal } from './principal'
-import { APP_TOOLS } from './catalog/app-views'
+import { APP_TOOLS, APP_VIEWS } from './catalog/app-views'
 import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
 
 const principal: AgentPrincipal = {
@@ -76,30 +75,38 @@ describe('the tools a client lists', () => {
   })
 })
 
-describe('backend read operations', () => {
-  it('are reads, open-world only for the law lookup', () => {
-    for (const op of BACKEND_OPERATIONS) {
-      expect(op.annotations.readOnlyHint, op.name).toBe(true)
-      expect(op.annotations.openWorldHint, op.name).toBe(op.name === 'law-lookup')
-    }
-  })
-
-  it('never reuse a catalog name', () => {
-    const catalog = new Set(AGENT_OPERATIONS.map((op) => op.name))
-    for (const op of BACKEND_OPERATIONS) expect(catalog.has(op.name)).toBe(false)
-  })
-})
-
 describe('search mode', () => {
-  it('stays four meta-tools however large the catalog grows, beside the proposal card’s read and buttons', async () => {
-    expect((await listTools()).map((tool) => tool.name)).toEqual([
+  it('stays four meta-tools however large the catalog grows, beside what the views draw and their buttons', async () => {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    expect((await listTools(everyFlag)).map((tool) => tool.name)).toEqual([
       'search-operations',
       'describe-operation',
       'call-operation',
       'report-missing-operation',
-      'proposal-get',
+      'ask-person',
+      ...APP_VIEWS.flatMap((view) => view.drawsResultOf),
       ...APP_TOOLS.map((tool) => tool.name),
     ])
+  })
+})
+
+describe('work of more than one call', () => {
+  const search = async () => {
+    const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'search-operations', arguments: { query: 'list projects' } } }
+    const response = await createAgentDoorHandler(() => undefined).fetch(legacyRequest(call, 'application/json'), { authInfo })
+    return JSON.stringify(await response.json())
+  }
+
+  it('is sent to a script, which a client that loads tools on demand holds from the start', async () => {
+    vi.stubEnv('CODE_RUNNER_URL', 'https://runner.example.test')
+    const scriptRun = (await listTools()).find((tool) => tool.name === 'script-run')
+    expect(scriptRun?._meta).toMatchObject({ 'anthropic/alwaysLoad': true })
+    expect(await search()).toContain('put them all in one script-run script')
+  })
+
+  it('is not sent to a script where none can run', async () => {
+    vi.stubEnv('CODE_RUNNER_URL', '')
+    expect(await search()).not.toContain('script-run')
   })
 })
 
@@ -111,7 +118,12 @@ describe('the office door’s instructions', () => {
     expect(lines.length).toBeGreaterThan(5)
     for (const line of lines) expect(MCP_INSTRUCTIONS).toContain(line)
     expect(lines.map((line) => line.slice(2, line.indexOf(':')))).toContain('documents')
-    expect(MCP_INSTRUCTIONS.length).toBeLessThan(MAX_INSTRUCTION_CHARS)
+    expect(`${CODE_MODE_FIRST}\n\n${MCP_INSTRUCTIONS}`.length).toBeLessThan(MAX_INSTRUCTION_CHARS)
+  })
+
+  it('say before anything about files that a Notion page moves over as a page', () => {
+    expect(MCP_INSTRUCTIONS).toMatch(/A Notion page moves over as a page, never a file: .*`as: page`/)
+    expect(MCP_INSTRUCTIONS.indexOf('Notion')).toBeLessThan(MCP_INSTRUCTIONS.indexOf('Word'))
   })
 
   it('name no domain of the platform door', () => {

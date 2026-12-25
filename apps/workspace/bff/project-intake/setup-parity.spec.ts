@@ -1,3 +1,5 @@
+// @vitest-environment node
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json, tests/fixtures/setup-parity.json
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'

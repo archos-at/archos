@@ -10,6 +10,7 @@ export const createComposerActions = (
   MessagesSlice,
   | 'setComposerPrefill'
   | 'replaceComposerText'
+  | 'askThroughComposer'
   | 'setComposerSubject'
   | 'setComposerTemporary'
   | 'setComposerExcerpt'
@@ -17,6 +18,7 @@ export const createComposerActions = (
   | 'setChatSendFn'
   | 'setComposerDraft'
   | 'getComposerDraft'
+  | 'setComposerMentions'
   | 'clearComposerDraft'
 > => {
   return {
@@ -33,8 +35,13 @@ export const createComposerActions = (
       )
     },
 
-    replaceComposerText: (text: string) => {
-      set({ composerPrefill: { text, replace: true } }, false, 'replaceComposerText')
+    replaceComposerText: (text: string, mentions?: DraftMention[]) => {
+      set({ composerPrefill: { text, mentions, replace: true } }, false, 'replaceComposerText')
+    },
+
+    askThroughComposer: (text: string, files: readonly File[] = []) => {
+      const prefill = { text, send: true, ...(files.length > 0 ? { aboutFiles: true } : {}) }
+      set({ composerPrefill: prefill, ...(files.length > 0 ? { filesToAttach: files } : {}) }, false, 'askThroughComposer')
     },
 
     setComposerSubject: (subject: ComposerSubject | null) => {
@@ -85,12 +92,18 @@ export const createComposerActions = (
       return get().composerDrafts[conversationId] ?? ''
     },
 
+    setComposerMentions: (conversationId: string, mentions: DraftMention[]) => {
+      const { [conversationId]: current, ...others } = get().composerMentions
+      if (mentions.length === 0 && current === undefined) return
+      const composerMentions = mentions.length > 0 ? { ...others, [conversationId]: mentions } : others
+      set({ composerMentions }, false, 'setComposerMentions')
+    },
+
     clearComposerDraft: (conversationId: string) => {
-      const { composerDrafts } = get()
-      if (!(conversationId in composerDrafts)) return
-      const next = { ...composerDrafts }
-      delete next[conversationId]
-      set({ composerDrafts: next }, false, 'clearComposerDraft')
+      const { [conversationId]: draft, ...composerDrafts } = get().composerDrafts
+      const { [conversationId]: mentions, ...composerMentions } = get().composerMentions
+      if (draft === undefined && mentions === undefined) return
+      set({ composerDrafts, composerMentions }, false, 'clearComposerDraft')
     },
   }
 }

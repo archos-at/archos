@@ -1,5 +1,18 @@
 import type { en } from '../en'
 
+const RESPONSES = {
+  no_comments: { body: 'Ohne Anmerkungen einverstanden.' },
+  comments_proceed: { body: 'Einverstanden, mit Anmerkungen.' },
+  comments_revise: { body: 'Bitte überarbeiten.' },
+}
+
+const ROLE_IN_PROJECT = {
+  viewer: { body: 'Sie können dort alles lesen, aber {productName} nicht fragen. Dafür brauchen Sie die Rolle Mitwirkender.' },
+  contributor: { body: 'Sie können dort lesen und {productName} fragen.' },
+  editor: { body: 'Sie können dort {productName} fragen und Dokumente bearbeiten.' },
+  admin: { body: 'Sie können dort alles, auch Mitglieder und Einstellungen verwalten.' },
+}
+
 export const collaboration: typeof en.collaboration = {
   rightsLost: {
     neutralTitle: 'Geteilter Chat',
@@ -18,7 +31,7 @@ export const collaboration: typeof en.collaboration = {
       copy: 'Link kopieren',
       copied: 'Link kopiert',
       failed: 'Der Link konnte nicht kopiert werden.',
-      hint: 'Der Link öffnet den Chat nur für Personen, die Zugriff haben. Wer noch keinen hat, wird oben eingeladen.',
+      hint: 'Der Link öffnet den Chat nur für Personen, die Zugriff haben. Alle anderen müssen zuerst eingeladen werden.',
       shareTitle: 'Chat in {productName}',
     },
     visibilityHeading: 'Wer diesen Chat sehen kann',
@@ -68,6 +81,8 @@ export const collaboration: typeof en.collaboration = {
       empty: 'Es gibt niemanden mehr, den Sie einladen könnten.',
       noResults: 'Keine Treffer für „{query}“',
       submit: 'Einladen',
+      done: 'Eingeladen',
+      announced: '{name} ist eingeladen.',
       needsProjectAccess: 'Noch nicht im Projekt',
       needsProjectAccessHint:
         'Fügen Sie die Person zuerst dem Projekt hinzu. Das Teilen eines Chats gewährt niemals Zugriff auf das Projekt selbst.',
@@ -110,6 +125,14 @@ export const collaboration: typeof en.collaboration = {
         'Dieser Chat hat aus „Meine Ablage“ gelesen. Wer ihn sieht, sieht seine Antworten, nie die Dateien. Danach liest er nicht mehr aus Ihrer Ablage.',
       personalShelfContentNotOwner:
         'Dieser Chat hat aus der persönlichen Ablage der Person gelesen, die ihn begonnen hat. Nur sie kann ihn weiter teilen.',
+      connectorContent:
+        'Dieser Chat hat aus einem Konnektor gelesen, mit Ihrem Konto dort. Wer ihn sieht, sieht seine Antworten und was darin aus diesem Dienst stammt. Danach verwendet er keine Konnektoren mehr.',
+      connectorContentNotOwner:
+        'Dieser Chat hat mit dem Konto der Person, die ihn begonnen hat, aus einem Konnektor gelesen. Nur sie kann ihn weiter teilen.',
+      personalShelfAndConnectorContent:
+        'Dieser Chat hat aus „Meine Ablage“ und mit Ihrem Konto aus einem Konnektor gelesen. Wer ihn sieht, sieht seine Antworten, nie die Dateien. Danach liest er nicht mehr aus Ihrer Ablage und verwendet keine Konnektoren mehr.',
+      personalShelfAndConnectorContentNotOwner:
+        'Dieser Chat hat aus „Meine Ablage“ und aus einem Konnektor der Person gelesen, die ihn begonnen hat. Nur sie kann ihn weiter teilen.',
       personalShelfConfirm: 'Trotzdem teilen',
       restrictedContentProject:
         'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff und kann deshalb nicht für das ganze Projekt sichtbar gemacht werden. Teilen Sie ihn mit einzelnen Personen, die den Ordner lesen dürfen.',
@@ -144,7 +167,6 @@ export const collaboration: typeof en.collaboration = {
         'Alle in Ihrer Organisation können ebenfalls mitlesen und mitschreiben.',
       viaVisibilityPrivate: 'Nur die hier aufgeführten Personen.',
       namedHeading: 'Namentlich eingeladen',
-      derivedMore: 'und {count, plural, one {eine weitere} other {# weitere}}',
     },
   },
 
@@ -225,14 +247,88 @@ export const collaboration: typeof en.collaboration = {
   },
 
   inbox: {
+    head: {
+      nobody: 'Niemand wartet auf Sie',
+      one: '{name} wartet auf Sie',
+      many: '{count} warten auf Sie',
+      numbers: { 2: 'Zwei', 3: 'Drei', 4: 'Vier', 5: 'Fünf', 6: 'Sechs', 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', 11: 'Elf', 12: 'Zwölf' },
+    },
+    askers: {
+      nobody: 'Wenn jemand ohne Sie nicht weiterkommt, steht es hier.',
+      yourself: 'Sie selbst',
+    },
+    arriving: {
+      sending: '{count, plural, one {# Datei wird hochgeladen} other {# Dateien werden hochgeladen}}',
+      reading: '{count, plural, one {# Datei wird gelesen} other {# Dateien werden gelesen}}',
+      of: '{read} von {expected}',
+      failed: '{count} nicht lesbar',
+      read: '{read} von {documents} gelesen',
+      findings: '{count, plural, one {# Hinweis} other {# Hinweise}}',
+      place: { project: 'Projekt', office_shelf: 'Bürobibliothek', session: 'Chat', personal: 'Persönlich' },
+    },
+    passOn: {
+      label: 'Weitergeben',
+      done: '{name} hat es jetzt.',
+      nobody: 'Hier kann sonst niemand antworten.',
+      failed: 'Die Personen konnten nicht geladen werden.',
+    },
+    shelf: {
+      label: 'Weggelegtes',
+      later: 'Später',
+      done: 'Erledigt',
+    },
+    showArrived: '{count, plural, one {# neuen Eintrag zeigen} other {# neue Einträge zeigen}}',
+    news: {
+      title: 'Neu für Sie',
+      empty: 'Nichts Neues.',
+      count: '{count, plural, one {# Neuigkeit} other {# Neuigkeiten}}',
+      seenAll: 'Alles gesehen',
+      more: '{count, plural, one {# weitere Änderung} other {# weitere Änderungen}}',
+    },
+    waitingOn: {
+      title: 'Sie warten auf',
+      empty: 'Wenn Sie jemanden um eine Antwort, eine Aufgabe oder eine Freigabe bitten, sehen Sie hier, was noch offen ist.',
+      failed: 'Das konnte nicht geladen werden.',
+      for: {
+        answer: 'Antwort',
+        task: 'Aufgabe',
+        approval: 'Freigabe',
+        review: 'Prüfung',
+      },
+      promised: 'meldet sich bis {day}',
+      lateSince: 'überfällig seit {day}',
+      remind: 'Erinnern',
+      remindLabel: '{who} erinnern',
+      reminded: '{who} erinnert.',
+      remindedToday: 'Heute erinnert',
+      remindFailed: 'Die Erinnerung ist nicht angekommen.',
+      guest: 'Gast',
+    },
+    proposal: {
+      apply: 'Übernehmen',
+      dismiss: 'Verwerfen',
+      applied: 'Übernommen.',
+      dismissed: 'Verworfen.',
+      stale: 'Darüber ist schon entschieden.',
+      failed: 'Das hat nicht geklappt. Öffnen Sie den Vorschlag, um zu sehen, warum.',
+    },
+    steps: {
+      position: '{at} von {of}',
+      previous: 'Vorige',
+      next: 'Nächste',
+    },
+    entryMore: '+ {count} weitere',
     bell: {
       late: '{count} überfällig',
-      news: '{count, plural, one {# Neuigkeit} other {# Neuigkeiten}}',
+      news: '{count, plural, one {# ungelesene Neuigkeit} other {# ungelesene Neuigkeiten}}',
       open: 'Postfach öffnen',
       back: 'Postfach verlassen',
     },
     page: {
-      done: 'Als erledigt markieren',
+      nothingOpen: 'Alles gesehen. Was als Nächstes hereinkommt, öffnet sich hier.',
+      changes: 'Änderungen',
+      moreChanges: '{count, plural, one {und # weitere} other {und # weitere}}',
+      happened: 'Was dazu passiert ist',
       review: 'Im Dokument öffnen',
       personal: 'Persönlich',
       back: 'Zurück',
@@ -244,31 +340,16 @@ export const collaboration: typeof en.collaboration = {
       earlierRevision: 'Diese Anmerkung steht auf einer früheren Fassung.',
       thread: 'Verlauf der Anmerkung',
       markFailed: 'Die Anmerkung konnte nicht geladen werden. Öffnen Sie sie im Dokument.',
-      archiveKey: 'Archivieren (E)',
       nextHere: '{count, plural, one {Noch # in diesem Dokument} other {Noch # in diesem Dokument}}',
     },
     title: 'Postfach',
     navLabel: 'Postfach',
-    badgeAria:
-      '{count, plural, one {# Eintrag braucht} other {# Einträge brauchen}} Ihre Aufmerksamkeit',
-    badgeAriaOne: '1 Eintrag braucht Ihre Aufmerksamkeit',
-    subtitle: 'Anfragen und Neuigkeiten aus Ihrem Team.',
+    badgeAria: '{count, plural, one {# Person wartet} other {# Personen warten}} auf Sie',
+    badgeAriaOne: 'Eine Person wartet auf Sie',
     filters: {
-      needsMe: 'Für mich',
-      all: 'Alle',
-      archived: 'Archiviert',
       ariaLabel: 'Postfach filtern',
     },
-    archiveAll: 'Alle archivieren',
-    archive: 'Archivieren',
     undo: 'Rückgängig',
-    archivedAll: 'Postfach geleert',
-    archived: 'Archiviert',
-    unarchive: 'Wiederherstellen',
-    unarchived: 'Wiederhergestellt',
-    markRead: 'Als gelesen markieren',
-    markUnread: 'Als ungelesen markieren',
-    moreActions: 'Weitere Aktionen',
     loadMore: 'Ältere Einträge laden',
     loadingMore: 'Ältere Einträge werden geladen …',
     loadMoreFailed: 'Ältere Einträge konnten nicht geladen werden.',
@@ -277,26 +358,67 @@ export const collaboration: typeof en.collaboration = {
       soon: 'Bald fällig',
       on: 'Frist {due}',
     },
-    groups: {
+    sections: {
       today: 'Heute',
       yesterday: 'Gestern',
       week: 'Diese Woche',
       older: 'Früher',
+      tomorrow: 'Morgen',
+      nextWeek: 'In den nächsten Tagen',
+      further: 'Danach',
     },
+    move: {
+      done: 'Erledigt',
+      sayWhen: 'Sagen, bis wann',
+      later: 'Später',
+      back: 'Zurückholen',
+    },
+    moved: {
+      done: 'Erledigt.',
+      closed: 'Anmerkung erledigt.',
+      staysOpen: 'Die Anfrage selbst bleibt offen, bis sie beantwortet ist.',
+      later: 'Kommt wieder: {when}.',
+      backToDo: 'Steht wieder unter „Zu erledigen“.',
+      backToNews: 'Steht wieder unter „Neuigkeiten“.',
+      allNews: 'Alle Neuigkeiten erledigt.',
+    },
+    later: {
+      toldTo: '{name} sieht den Tag, den Sie wählen.',
+      hours: 'In 3 Stunden',
+      tomorrow: 'Morgen früh',
+      monday: 'Nächsten Montag',
+      month: 'In einem Monat',
+      day: 'Datum wählen …',
+      dayTitle: 'Wann soll es wiederkommen?',
+      dayHint: 'Um 8 Uhr an diesem Tag steht es wieder oben, als wäre es neu.',
+      confirm: 'Später',
+    },
+    outcome: {
+      back: 'Wieder da {when}',
+      settled: 'Geklärt',
+      stillOpen: 'Noch offen',
+    },
+    why: {
+      answer: 'Bleibt hier, bis Sie geantwortet haben.',
+      completion: 'Bleibt hier, bis die Aufgabe erledigt ist.',
+      decision: 'Bleibt hier, bis jemand entschieden hat.',
+      remedy: 'Bleibt hier, bis es behoben ist.',
+      finish: 'Bleibt hier, bis Sie „Erledigt“ wählen.',
+      news: 'Nur zur Information, niemand wartet auf Sie.',
+      change: 'Ändern, was hier landet',
+    },
+    finishNews: 'Alle erledigen',
     keys: {
       move: 'auswählen',
-      open: 'öffnen',
-      archive: 'archivieren',
-      read: 'gelesen/ungelesen',
+      done: 'erledigt',
+      later: 'später',
     },
-    openMarks: '{count, plural, one {# offene Anmerkung} other {# offene Anmerkungen}}',
     queue: {
-      waiting: 'Wartet auf Sie',
+      waiting: 'Zu erledigen',
       news: 'Neuigkeiten',
-      late: '{count} überfällig',
-      nothingWaiting: 'Keine offenen Anfragen.',
-      newsRead: 'Als gelesen markieren',
-      chat: 'Chat',
+      later: 'Später',
+      done: 'Erledigt',
+      unread: 'ungelesen',
     },
     reason: {
       assigned: 'Von {actor} zugewiesen',
@@ -307,42 +429,61 @@ export const collaboration: typeof en.collaboration = {
       input: '{actor} bittet um Ihre Einschätzung',
       inputNoActor: 'Um Ihre Einschätzung gebeten',
       approval: '{actor} bittet um Ihre Freigabe',
+      review: '{actor} bittet um Ihre Prüfung',
+      reviewNoActor: 'Um Ihre Prüfung gebeten',
       approvalNoActor: 'Wartet auf Ihre Freigabe',
       mark: 'Anmerkung {number}',
     },
     mark: {
       answerInReview: 'Im Dokument beantworten',
-      reply: 'Antworten',
+      replyTo: '{name} antworten',
       replyLabel: 'Ihre Antwort auf Anmerkung {related}',
-      replyLabelNoNumber: 'Ihre Antwort auf die Anmerkung',
       send: 'Senden',
       cancel: 'Abbrechen',
       sent: 'Antwort gesendet.',
       sentAgentNotAsked: 'Antwort gesendet. {productName} liest sie erst, wenn Sie es im Dokument mit @{productName} fragen.',
-      resolve: 'Erledigen',
-      resolved: 'Als erledigt markiert.',
-      conflict: 'Jemand hat die Anmerkung zuerst geändert. Öffnen Sie sie, um den aktuellen Stand zu sehen.',
       failed: 'Das hat nicht geklappt. Es hat sich nichts geändert.',
     },
-    resolved: 'Beantwortet',
     inert: 'Nicht mehr verfügbar',
     bodyUnavailable: 'Das ist für Sie nicht mehr verfügbar.',
-    compareRevisions: 'Fassungen vergleichen',
-    compareRevisionsLabel: 'Neue und ältere Fassung von „{subject}“ vergleichen',
     empty: {
-      needsMeTitle: 'Alles erledigt',
-      needsMeDescription:
-        'Neues erscheint hier, sobald es da ist.',
-      allTitle: 'Ihr Postfach ist leer',
-      allDescription: 'Neuigkeiten aus Ihrem Team und von {productName} erscheinen hier.',
-      archivedTitle: 'Nichts archiviert',
-      archivedDescription: 'Was Sie archivieren, finden Sie hier wieder.',
+      waitingTitle: 'Nichts zu erledigen',
+      waitingDescription: 'Hier steht, wofür jemand Sie braucht: Fragen, Aufgaben und Freigaben. Es bleibt, bis es geklärt ist.',
+      newsTitle: 'Keine Neuigkeiten',
+      newsDescription: 'Hier steht, was Sie wissen sollten, ohne dass jemand auf Sie wartet: Ergebnisse, Antworten, geteilte Chats.',
+      laterTitle: 'Nichts auf später gelegt',
+      laterDescription: 'Was gerade nicht passt, legen Sie auf später. Zum gewählten Zeitpunkt steht es wieder oben.',
+      doneTitle: 'Noch nichts erledigt',
+      doneDescription: 'Hier steht, was Sie erledigt haben, was sich geklärt hat und was Sie nicht im Postfach haben wollen.',
+      showNews: '{count, plural, one {# Neuigkeit zeigen} other {# Neuigkeiten zeigen}}',
     },
     errors: {
       loadFailed: 'Ihr Postfach konnte nicht geladen werden.',
       actionFailed: 'Die Aktion konnte nicht ausgeführt werden. Ihr Postfach ist unverändert.',
     },
     types: {
+      drawingReviewRequested: {
+        title: '{actor} bittet Sie, {subject} zu prüfen',
+        titleNoActor: 'Sie sind gebeten, {subject} zu prüfen',
+        body: 'Öffnen Sie das Dokument und geben Sie Ihre Rückmeldung ab.',
+      },
+      drawingReviewResponded: {
+        title: '{actor} hat {subject} geprüft',
+        titleNoActor: '{subject} wurde geprüft',
+        variants: RESPONSES,
+      },
+      drawingReviewMinutesSent: {
+        title: '{actor} hat Ihnen das Protokoll zu {subject} geschickt',
+        titleNoActor: 'Das Protokoll zu {subject} liegt für Sie bereit',
+      },
+      documentReviewDecided: {
+        title: '{actor} hat über {subject} entschieden',
+        variants: {
+          approved: { title: '{actor} hat {subject} freigegeben' },
+          changes_requested: { title: '{actor} möchte Änderungen an {subject}' },
+          rejected: { title: '{actor} hat {subject} abgelehnt' },
+        },
+      },
       mentionRequested: {
         title: '{actor} hat um Ihre Einschätzung gebeten',
         titleResolved: 'Die Frage von {actor} ist beantwortet',
@@ -381,9 +522,11 @@ export const collaboration: typeof en.collaboration = {
       baseKnowledgeNewEdition: {
         title: '{subject} ist nicht mehr die verbindliche Ausgabe',
         body: 'Verbindlich ist die Ausgabe {related}. Betrifft: {excerpt}',
+        bodyNoExcerpt: 'Verbindlich ist die Ausgabe {related}.',
         variants: {
           via: {
             body: 'Verbindlich ist die Ausgabe {related}, laut {via}. Betrifft: {excerpt}',
+            bodyNoExcerpt: 'Verbindlich ist die Ausgabe {related}, laut {via}.',
           },
         },
       },
@@ -394,6 +537,16 @@ export const collaboration: typeof en.collaboration = {
       documentAssigned: {
         title: '{actor} hat Ihnen {subject} zugewiesen',
         body: 'Sie sind für diese Datei zuständig.',
+      },
+      projectMemberAdded: {
+        title: '{actor} hat Sie zum Projekt „{subject}“ hinzugefügt',
+        titleRedacted: '{actor} hat Sie zu einem Projekt hinzugefügt',
+        variants: ROLE_IN_PROJECT,
+      },
+      projectRoleChanged: {
+        title: '{actor} hat Ihre Rolle im Projekt „{subject}“ geändert',
+        titleRedacted: '{actor} hat Ihre Rolle in einem Projekt geändert',
+        variants: ROLE_IN_PROJECT,
       },
       ownershipTaken: {
         title: '{actor} hat die Eigentümerschaft von „{subject}“ übernommen',
@@ -458,6 +611,9 @@ export const collaboration: typeof en.collaboration = {
       taskRunCompleted: {
         title: '{productName} hat „{subject}“ erledigt',
         body: 'Öffnen Sie den Eintrag, um das Ergebnis zu sehen.',
+        variants: {
+          not_filed: { body: 'Das Ergebnis konnte nicht als Dokument abgelegt werden. Sie finden es im Verlauf der Aufgabe.' },
+        },
       },
       mailImportCompleted: {
         title: '„{subject}“ ist importiert',
@@ -568,7 +724,10 @@ export const collaboration: typeof en.collaboration = {
           assign: { title: '{productName} schlägt eine Zuweisung vor' },
           memory: { title: '{productName} möchte sich eine Notiz merken' },
           project_profile: { title: '{productName} schlägt eine Änderung am Projektkontext vor' },
-          operation: { title: '{productName} schlägt eine Aktion vor' },
+          operation: {
+            title: '{productName} schlägt eine Aktion vor',
+            body: 'Sie entscheiden, ob sie ausgeführt wird. Bis dahin ändert sich nichts.',
+          },
           office_shelf_norm: { title: '{productName} schlägt eine Norm für die Bürobibliothek vor' },
         },
       },
@@ -602,6 +761,34 @@ export const collaboration: typeof en.collaboration = {
         body: 'Sie sind dafür zuständig. Antworten Sie im Verlauf oder erledigen Sie die Anmerkung.',
         bodyDue: 'Sie sind dafür zuständig, bis {due}. Antworten Sie im Verlauf oder erledigen Sie die Anmerkung.',
         variants: {
+          issue: {
+            title: '{actor} hat Ihnen einen offenen Punkt übergeben',
+            body: 'Sie sind dafür zuständig. Die Antwort aus dem Chat ist dabei.',
+            bodyDue: 'Sie sind dafür zuständig, bis {due}. Die Antwort aus dem Chat ist dabei.',
+          },
+          issue_agent: {
+            title: '{productName} hat Ihnen für {actor} einen offenen Punkt übergeben',
+            body: 'Sie sind dafür zuständig. Die Antwort aus dem Chat ist dabei.',
+            bodyDue: 'Sie sind dafür zuständig, bis {due}. Die Antwort aus dem Chat ist dabei.',
+          },
+          issue_redated: {
+            title: '{actor} hat die Frist eines offenen Punkts geändert',
+            body: 'Er hat keine Frist mehr.',
+            bodyDue: 'Er ist jetzt am {due} fällig.',
+          },
+          issue_redated_agent: {
+            title: '{productName} hat für {actor} die Frist eines offenen Punkts geändert',
+            body: 'Er hat keine Frist mehr.',
+            bodyDue: 'Er ist jetzt am {due} fällig.',
+          },
+          issue_due_soon: {
+            title: 'Ein offener Punkt ist am {due} fällig',
+            bodyDue: 'Sie sind dafür zuständig, bis {due}.',
+          },
+          issue_overdue: {
+            title: 'Ein offener Punkt war am {due} fällig',
+            bodyDue: 'Sie sind dafür zuständig, und die Frist ist abgelaufen. Erledigen Sie ihn oder vereinbaren Sie eine neue Frist.',
+          },
           piloti: {
             title: '{productName} hat Ihnen für {actor} eine Anmerkung zugewiesen',
             titleRelated: '{productName} hat Ihnen für {actor} Anmerkung {related} in „{subject}“ zugewiesen',
@@ -676,6 +863,21 @@ export const collaboration: typeof en.collaboration = {
         titleRelatedNoSubjectManyNoActor: '{count} neue Antworten zu Anmerkung {related}',
         titleRelatedNoSubjectNone: 'Antworten zu Anmerkung {related}',
         variants: {
+          issue_reply: {
+            title: '{actor} hat zu einem offenen Punkt geantwortet',
+          },
+          issue_reply_agent: {
+            title: '{productName} hat für {actor} zu einem offenen Punkt geantwortet',
+          },
+          issue_closed: {
+            title: '{actor} hat einen offenen Punkt geschlossen, den Sie übergeben haben',
+          },
+          issue_resolved: {
+            title: '{actor} hat einen offenen Punkt erledigt, den Sie übergeben haben',
+          },
+          issue_dismissed: {
+            title: '{actor} hat einen offenen Punkt verworfen, den Sie übergeben haben',
+          },
           resolved: {
             title: '{actor} hat eine Anmerkung erledigt',
             titleRelated: '{actor} hat Anmerkung {related} in „{subject}“ erledigt',
@@ -746,6 +948,12 @@ export const collaboration: typeof en.collaboration = {
         titleRelated: '{actor} hat Sie in Anmerkung {related} in „{subject}“ erwähnt',
         titleRelatedNoSubject: '{actor} hat Sie in Anmerkung {related} erwähnt',
         body: 'Antworten Sie im Verlauf der Anmerkung.',
+      },
+      documentMentioned: {
+        title: '{actor} hat Sie auf der Seite „{subject}“ erwähnt',
+        titleNoActor: 'Sie wurden auf der Seite „{subject}“ erwähnt',
+        body: '{excerpt}',
+        bodyNoExcerpt: 'Öffnen Sie die Seite, um die Stelle zu lesen.',
       },
       rootSortReady: {
         titleOne: 'Die Sortierung von „{subject}“ ist bereit zur Durchsicht: 1 Datei',
@@ -980,9 +1188,12 @@ export const collaboration: typeof en.collaboration = {
     typingNameSeparator: ', ',
     typingNamePair: '{first} und {second}',
     spectatorPrompt: '{productName} hat eine Rückfrage gestellt und wartet auf eine Antwort: „{question}“',
+    spectatorApproval: '{productName} wartet auf die Erlaubnis für „{call}“.',
     spectatorFailed: 'Diese Antwort endete mit einem Fehler.',
     composerBusy:
       '{productName} beantwortet gerade die Frage von {name} – Sie können senden, sobald das erledigt ist.',
+    composerBusyUnnamed:
+      '{productName} beantwortet gerade die Frage einer anderen Person – Sie können senden, sobald das erledigt ist.',
     accessLost:
       'Dieser Chat ist für Sie nicht mehr verfügbar. Was Sie hier sehen, ist eine lokale Kopie und wird nicht mehr aktualisiert.',
     viewerNotice:

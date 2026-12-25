@@ -14,6 +14,7 @@ import {
 import type { AgentOperation } from './operation'
 import type { TargetInput } from './operation-targets'
 import type { AgentPrincipal } from './principal'
+import { admitPersonalShelfForTurn } from '@/lib/documents/personal-shelf-door'
 import { admitPersonalShelfRead } from './personal-shelf-read'
 
 export const AUDIENCE_READS: Readonly<Record<string, { carries: ReadCarries; reason: string }>> = {
@@ -23,13 +24,6 @@ export const AUDIENCE_READS: Readonly<Record<string, { carries: ReadCarries; rea
   'project-get': { carries: 'projectFacts', reason: 'the project row, gated by project:view alone' },
   'project-profile-get': { carries: 'projectFacts', reason: 'the project’s profile, gated by project:view alone' },
 }
-
-export const LINK_BEARING_OPERATIONS: ReadonlySet<string> = new Set([
-  'document-download',
-  'document-preview-get',
-  'document-thumbnail-get',
-  'bim-model-source-get',
-])
 
 export function sharedConversationReadRefusal(): string {
   return READ_REFUSALS.shared
@@ -71,7 +65,11 @@ function buildGate(principal: AgentPrincipal): ReadGate {
     async beforeRead(op, input = {}) {
       if (op.selfJudged) return null
       if (principal.credential === 'turn' && !principal.conversationId) {
-        return op.path ? judgeTurnWithoutConversation(principal, { path: op.path, spansProjects: op.spansProjects }, input) : null
+        if (!op.path) return null
+        const judged = await judgeTurnWithoutConversation(principal, { path: op.path, spansProjects: op.spansProjects }, input)
+        if ('refusal' in judged) return judged.refusal
+        if (judged.ownShelf) admitPersonalShelfForTurn(principal.session)
+        return null
       }
       const now = await audienceOnce()
       if (!now) return null

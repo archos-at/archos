@@ -16,7 +16,7 @@ vi.mock('@/lib/agent-api/exposure.config', async (importOriginal) =>
     await importOriginal<typeof import('@/lib/agent-api/exposure.config')>(),
   ),
 )
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))
 vi.mock('@/lib/agent-api/telemetry', () => ({
   recordOperationCalled: vi.fn(),
@@ -37,8 +37,8 @@ vi.mock('@/lib/agent-api/dispatch', async (importOriginal) => ({
 import { conversationAudienceOf, recordWorkspaceHandOut } from '@/lib/agent-api/conversation-audience'
 import { callOperation } from '@/lib/agent-api/dispatch'
 import { proposeOperation } from '@/lib/agent-api/operation-proposals'
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
-import { signRequestContextEnvelope } from '@/lib/request-context'
+import { resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
+import { hmacHex } from '@/lib/turns/turn-headers.js'
 import { POST } from './route'
 
 const SECRET = 'internal-token-for-tests' // pragma: allowlist secret
@@ -82,7 +82,7 @@ function envelopeSignedWith(secret: string): { header: string; signature: string
   const json = JSON.stringify({ ...fixture.envelopePayload, issuedAt: Date.now() })
   return {
     header: Buffer.from(json, 'utf8').toString('base64url'),
-    signature: signRequestContextEnvelope(json, secret),
+    signature: hmacHex(json, secret),
   }
 }
 
@@ -150,7 +150,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
   vi.stubEnv('MCP_RESOURCE_URL', 'https://app.example.test/api/mcp')
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(session)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session)
   vi.mocked(callOperation).mockResolvedValue({
     ok: true,
     status: 200,
@@ -239,7 +239,7 @@ describe('what client.py sends, replayed against the real route', () => {
       userId: 'user_1',
       organizationId: 'org_1',
     })
-    expect(vi.mocked(resolvePinnedRequesterSession)).toHaveBeenCalledWith({
+    expect(vi.mocked(resolvePinnedRequesterSessionStrict)).toHaveBeenCalledWith({
       userId: 'user_1',
       email: null,
       organizationId: 'org_1',
@@ -306,7 +306,7 @@ describe('what the route says to a request the client cannot make valid', () => 
       )
     )
     expectRefusal('refused_no_envelope', answer, 401)
-    expect(vi.mocked(resolvePinnedRequesterSession)).not.toHaveBeenCalled()
+    expect(vi.mocked(resolvePinnedRequesterSessionStrict)).not.toHaveBeenCalled()
   })
 
   it('refuses an envelope signed with another key', async () => {

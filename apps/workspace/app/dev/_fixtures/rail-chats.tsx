@@ -1,5 +1,6 @@
 'use client'
 
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX, ReactNode } from 'react'
 import { useEffect, useState } from 'react'
 
@@ -8,7 +9,7 @@ import { useChatStore } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
 import { RailChatsProvider } from '@/features/layout/components/rail-chats-provider'
 
-const USER_ID = 'dev-user'
+const USER_ID = NO_SIGN_IN_USER_ID
 const hoursAgo = (h: number): Date => new Date(Date.now() - h * 3_600_000)
 
 const TITLES = [

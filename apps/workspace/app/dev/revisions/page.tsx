@@ -392,7 +392,7 @@ function RevisionsPreview(): JSX.Element {
   const locale = params?.get('locale') === 'en' ? 'en' : 'de'
 
   return (
-    <I18nProvider key={locale} initialLocale={locale} fixedLocale>
+    <I18nProvider key={locale} initialLocale={locale}>
       <OpenShut enabled={params?.get('open') === '1'} />
       <main className="bg-background min-h-dvh">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6">

@@ -27,6 +27,7 @@ export const DOCUMENT_VERSION_EFFECTS = [
   'audit',
   'openReviewInbox',
   'resolveReviewInbox',
+  'tellSubmitter',
   'eventHint',
   'ingestPublished',
   'openRevisionTask',
@@ -172,7 +173,7 @@ export const DOCUMENT_VERSION_TRANSITIONS = [
     auditAction: 'document.version.approved',
     promotes: true,
     roundWrite: 'approved',
-    effects: ['resolveReviewInbox', 'ingestPublished', 'audit', 'eventHint', 'announceNewRevision'],
+    effects: ['resolveReviewInbox', 'tellSubmitter', 'ingestPublished', 'audit', 'eventHint', 'announceNewRevision'],
   },
   {
     from: 'draft',
@@ -184,7 +185,7 @@ export const DOCUMENT_VERSION_TRANSITIONS = [
     requires: { comment: true, ifMatch: true },
     auditAction: 'document.version.changes_requested',
     roundWrite: 'changes_requested',
-    effects: ['resolveReviewInbox', 'openRevisionTask', 'audit', 'eventHint'],
+    effects: ['resolveReviewInbox', 'tellSubmitter', 'openRevisionTask', 'audit', 'eventHint'],
   },
   {
     from: 'draft',
@@ -196,7 +197,7 @@ export const DOCUMENT_VERSION_TRANSITIONS = [
     requires: { comment: true, ifMatch: true },
     auditAction: 'document.version.rejected',
     roundWrite: 'rejected',
-    effects: ['resolveReviewInbox', 'audit', 'eventHint'],
+    effects: ['resolveReviewInbox', 'tellSubmitter', 'audit', 'eventHint'],
   },
   {
     from: 'draft',

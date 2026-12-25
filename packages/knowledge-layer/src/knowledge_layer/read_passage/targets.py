@@ -5,7 +5,13 @@ import logging
 from types import SimpleNamespace
 from typing import Any
 
+from agent.common.estate_paths import estate_path
+from agent.common.norm_registry import guess_display_title
+from agent.common.norm_registry import oib_families
 from agent.common.quoted_lines import one_line
+from knowledge_layer.revision_suggestions import NewerRead
+from knowledge_layer.revision_suggestions import newer_reads
+from knowledge_layer.revision_suggestions import row_key
 
 from .designation import asked_title
 from .designation import binding_edition
@@ -19,11 +25,6 @@ logger = logging.getLogger("knowledge_layer.read_passage.tool")
 
 
 def _derived_names(file_name: str, stored_title: str) -> tuple[str | None, str | None]:
-    try:
-        from agent.common.norm_registry import guess_display_title
-        from agent.common.norm_registry import oib_families
-    except Exception:  # noqa: BLE001 — a missing title helper must not hide the file name
-        return None, None
     stored = SimpleNamespace(file_name=file_name, display_title=stored_title)
     families = oib_families([stored])
     member = families[0].members[0] if families else None
@@ -54,17 +55,15 @@ def _document_names(document: Any) -> list[str]:
     return unique
 
 
-def _matches(document: Any, wanted: str) -> bool:
-    return any(name.strip().casefold() == wanted for name in _document_names(document))
-
-
-async def _documents_in(collection: str) -> list[Any]:
+async def _documents_in(entry: Any) -> list[Any]:
     from agent.knowledge.factory import get_available_documents_async
+    from agent.knowledge.unread_shelves import note_unread
 
     try:
-        return await get_available_documents_async(collection)
+        return await get_available_documents_async(entry.collection)
     except Exception:  # noqa: BLE001 — one unreachable collection must not refuse the rest
-        logger.warning("read_passage: document listing failed for %s", collection, exc_info=True)
+        logger.warning("read_passage: document listing failed for %s", entry.collection, exc_info=True)
+        note_unread(entry)
         return []
 
 
@@ -73,7 +72,7 @@ async def _resolve_targets(entries: list[Any], document: str) -> list[PassageTar
 
     if not document.strip():
         return []
-    listings = await asyncio.gather(*(_documents_in(entry.collection) for entry in entries))
+    listings = await asyncio.gather(*(_documents_in(entry) for entry in entries))
     listed = [
         (entry, docs, candidate, _document_names(candidate))
         for entry, docs in zip(entries, listings, strict=True)
@@ -87,13 +86,18 @@ async def _resolve_targets(entries: list[Any], document: str) -> list[PassageTar
             document,
             names=lambda row: row[3],
             folder=lambda row: getattr(row[2], "folder_path", None),
+            shown_path=lambda row: estate_path(
+                getattr(row[0], "shelf", None),
+                getattr(row[2], "folder_path", None),
+                str(getattr(row[2], "file_name", "") or ""),
+            ),
             document_id=lambda row: _document_id(row[2]),
         )
         or designated(works, document).matches
     )
-    for entry, docs, candidate, _names in binding_edition(
-        works, named, document, lambda row: getattr(row[2], "file_name", "")
-    ):
+    chosen = list(binding_edition(works, named, document, lambda row: getattr(row[2], "file_name", "")))
+    newer = await _newer_by_collection(chosen)
+    for entry, docs, candidate, _names in chosen:
         shelf = getattr(entry, "shelf", None)
         targets.append(
             PassageTarget(
@@ -101,6 +105,7 @@ async def _resolve_targets(entries: list[Any], document: str) -> list[PassageTar
                 file_name=str(getattr(candidate, "file_name", "")),
                 shelf=str(shelf) if shelf is not None else None,
                 current=_current_revision(candidate, docs),
+                newer_read=newer[entry.collection].get(row_key(candidate)),
                 mail_origin=getattr(candidate, "mail_origin", None),
                 document_id=_document_id(candidate),
                 folder_path=str(getattr(candidate, "folder_path", None) or "").strip().strip("/"),
@@ -108,6 +113,12 @@ async def _resolve_targets(entries: list[Any], document: str) -> list[PassageTar
             )
         )
     return targets
+
+
+async def _newer_by_collection(chosen: list[Any]) -> dict[str, dict[str, NewerRead]]:
+    held = {entry.collection: docs for entry, docs, *_ in chosen}
+    read = await asyncio.gather(*(asyncio.to_thread(newer_reads, docs) for docs in held.values()))
+    return dict(zip(held, read, strict=True))
 
 
 def _document_id(document: Any) -> str | None:

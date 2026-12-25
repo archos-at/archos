@@ -20,6 +20,7 @@ from agent.tools.documents.draft_store import run_file_value
 from agent.tools.look import draft
 from agent.tools.look import register
 from agent.tools.look.register import run_look
+from agent.tools.named_document import names_draft
 
 CONVERSATION = "s_conv_1"
 
@@ -125,9 +126,9 @@ class TestWhichDraft:
         assert isinstance(result, list) and result[0]["text"].startswith(f"Page 1 of 2 of your draft '{path}'")
 
     async def test_an_inventory_name_is_not_taken_for_a_draft(self) -> None:
-        assert not draft.names_draft("Bericht.pdf")
-        assert not draft.names_draft("11111111-0000-4000-8000-000000000001")
-        assert draft.names_draft("/drafts/Bericht.pdf")
+        assert not names_draft("Bericht.pdf")
+        assert not names_draft("11111111-0000-4000-8000-000000000001")
+        assert names_draft("/drafts/Bericht.pdf")
 
     async def test_a_draft_that_is_not_there_is_named_without_spending_a_look(self, drafts, budget) -> None:
         result = await run_look("/drafts/Fehlt.pdf")
@@ -249,6 +250,20 @@ class TestContactSheet:
         result = await run_look("/drafts/Deck.pdf", contact_sheet=True)
 
         assert "3 to a row" in result[0]["text"] and "each about 6" in result[0]["text"]
+
+    async def test_the_row_names_the_draft_from_the_start_and_every_slide_seen(self, drafts, emitted) -> None:
+        _keep(drafts, "/drafts/Deck.pdf", _pdf(8, SLIDE))
+
+        await run_look("/drafts/Deck.pdf", contact_sheet=True)
+        await run_look("/workspace/Deck.pdf", page=3)
+
+        rows = [step for step in emitted.steps if step.kind == "action"]
+        assert [(row.status, row.target, row.pages) for row in rows] == [
+            ("running", "/drafts/Deck.pdf", None),
+            ("ok", "/drafts/Deck.pdf", "1-8"),
+            ("running", "/drafts/Deck.pdf", "3"),
+            ("ok", "/drafts/Deck.pdf", "3"),
+        ]
 
     async def test_a_longer_deck_says_where_the_next_sheet_starts(self, drafts) -> None:
         _keep(drafts, "/drafts/Deck.pdf", _pdf(20, SLIDE))

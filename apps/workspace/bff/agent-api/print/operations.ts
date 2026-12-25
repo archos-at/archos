@@ -16,6 +16,7 @@ const OPERATION_COLUMNS = [
   column('name', (op) => op.name),
   column('effect', effectOf),
   column('what it does', (op) => op.summary),
+  column('input', (op) => op.input),
   column('area', (op) => op.domain),
   column('runs', codeOf),
 ]
@@ -34,7 +35,7 @@ export function foundText({ total, operations, match, next }: Found): string {
   return [
     head,
     ...(operations.length > 0 ? [[section.lead, ...section.blocks].join('\n')] : []),
-    ...(match ? [`Clear match.\n${describedText(match)}`] : []),
+    ...(match ? [`Clear match: ${String(match.name)}${typeof match.variant === 'string' ? `, ${match.variant}` : ''}.`, describedBody(match)] : []),
     next,
   ].join('\n\n')
 }
@@ -49,11 +50,14 @@ function effectLine({ annotations, destructiveWhen, domain }: Row): string {
 
 export function describedText(op: Row): string {
   const variant = typeof op.variant === 'string' ? `, variant ${op.variant}` : ''
+  return `${String(op.name)}${variant}: ${String(op.summary).replace(/\.$/, '')}. ${effectLine(op)}\n\n${describedBody(op)}`
+}
+
+function describedBody(op: Row): string {
   const variants = isRecord(op.variants) ? Object.entries(op.variants).map(([value, line]) => `${value}: ${oneLine(String(line))}`) : []
   const rest = Object.entries(op).flatMap(([key, value]) => (DESCRIBED_IN_HEAD.has(key) || isEmpty(value) ? [] : [`${key}: ${Array.isArray(value) ? value.join(', ') : String(value)}`]))
   const schema = `${op.layered ? 'Outline of the input' : 'Input'}${typeof op.field === 'string' ? ` at ${op.field}` : ''}, JSON Schema:\n${JSON.stringify(op.inputSchema)}`
   return [
-    `${String(op.name)}${variant}: ${String(op.summary).replace(/\.$/, '')}. ${effectLine(op)}`,
     String(op.description),
     ...(variants.length > 0 ? [`Values of ${String(op.discriminator)}:\n${variants.join('\n')}`] : []),
     ...(rest.length > 0 ? [rest.join('\n')] : []),

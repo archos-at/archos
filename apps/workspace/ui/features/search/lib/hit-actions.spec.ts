@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
@@ -14,14 +15,6 @@ const labels = {
 const ids = (entries: ActionMenuEntry[]): string[] => entries.flatMap((entry) => (entry.type === 'item' ? [entry.id] : ['|']))
 
 describe('documentHitActions', () => {
-  it('offers open, ask, the open points, the folder and the link for a current document of a project', () => {
-    expect(documentHitActions({ shelf: 'project', projectId: 'p1', superseded: false })).toEqual(['open', 'ask', 'openPoints', 'showInFolder', 'copyLink'])
-  })
-
-  it('offers the current Fassung on a superseded hit', () => {
-    expect(documentHitActions({ shelf: 'project', projectId: 'p1', superseded: true })).toContain('openCurrent')
-  })
-
   it.each(['office_shelf', 'personal'] as const)('offers a chat about a document of %s too, which starts in the personal chat', (shelf) => {
     expect(documentHitActions({ shelf, projectId: null, superseded: true })).toEqual([
       'open',

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { fileInboundMailsBodySchema } from '@/lib/inbound-mail/inbound-mail-wire'
 import { validateDocumentName } from '@/lib/documents/display-name'
@@ -41,7 +42,7 @@ describe('initialDraft', () => {
       name: 'Bescheid.pdf',
       documentType: 'Bescheid',
       folder: { kind: 'existing', path: 'Behörde/Bescheide' },
-      suggested: { folder: true, name: false, documentType: true },
+      suggested: { folder: true, documentType: true },
     })
   })
 
@@ -81,7 +82,7 @@ describe('edits', () => {
     const view = mail({ parts: [message, permitDecision] })
     const draft = initialDraft(view, FOLDERS, copy)
     const same = updateAttachment(draft, permitDecision.id, { name: 'Bescheid.pdf', documentType: 'Bescheid' })
-    expect(same.attachments[0].suggested).toEqual({ folder: true, name: false, documentType: true })
+    expect(same.attachments[0].suggested).toEqual({ folder: true, documentType: true })
     const edited = updateAttachment(draft, permitDecision.id, { documentType: 'Gutachten' })
     expect(edited.attachments[0].suggested.documentType).toBe(false)
   })

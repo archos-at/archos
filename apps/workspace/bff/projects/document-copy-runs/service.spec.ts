@@ -18,6 +18,7 @@ vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn().mockResolvedVal
 vi.mock('@/lib/documents/shelf-authz', () => ({ requireShelfWrite: vi.fn(), requireShelfRead: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', () => ({ requireFolderWrite: vi.fn() }))
 vi.mock('@/lib/office-shelf/service', () => ({ isUnderStandards: vi.fn() }))
+vi.mock('@/lib/office-shelf/office-pages', () => ({ joinOfficePages: vi.fn(async () => true) }))
 vi.mock('@/lib/documents/shelf-folders', () => ({ findShelfFolder: vi.fn() }))
 vi.mock('./folders', async (actual) => ({ ...(await actual<typeof import('./folders')>()), readableFolders: vi.fn() }))
 vi.mock('@/i18n/server', async () => {
@@ -29,6 +30,7 @@ import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { requireFolderWrite } from '@/lib/authz/folder-access'
 import { folderReadOnlyError } from '@/lib/authz/folder-access-rule'
 import { requireShelfRead, requireShelfWrite } from '@/lib/documents/shelf-authz'
+import { joinOfficePages } from '@/lib/office-shelf/office-pages'
 import { isUnderStandards } from '@/lib/office-shelf/service'
 import { findShelfFolder } from '@/lib/documents/shelf-folders'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
@@ -40,8 +42,9 @@ import {
   findFolderCandidates,
   insertDocumentCopyRun,
   updateDocumentCopyRun,
+  type CopyCandidate,
 } from './repository'
-import { removeDocumentCopyRun, resolveDocumentCopyRun, startDocumentCopyRun } from './service'
+import { documentCopyRunView, removeDocumentCopyRun, resolveDocumentCopyRun, startDocumentCopyRun } from './service'
 
 const session = {
   userId: 'user_1',
@@ -90,15 +93,20 @@ function runRow(patch: Partial<DocumentCopyRun> = {}): DocumentCopyRun {
   }
 }
 
-const projectDoc = (id: string, folderId: string | null, filename: string, displayName: string | null = null) => ({
+const projectDoc = (id: string, folderId: string | null, filename: string, displayName: string | null = null): CopyCandidate => ({
   id,
+  organizationId: 'org_1',
   scope: 'project',
   projectId: PROJECT,
   ownerUserId: null,
   folderId,
   filename,
   displayName,
+  contentType: null,
+  authoredBy: 'user',
 })
+
+const shelvesAskedToWrite = () => vi.mocked(requireShelfWrite).mock.calls.map(([, shelf]) => shelf)
 
 describe('startDocumentCopyRun', () => {
   beforeEach(() => {
@@ -115,7 +123,7 @@ describe('startDocumentCopyRun', () => {
     const view = await startDocumentCopyRun(session, { folderId: SITE, documentIds: [A, B, HIDDEN] })
 
     expect(findCopyCandidates).toHaveBeenCalledWith('org_1', 'user_1', [A, B, HIDDEN])
-    expect(requireShelfWrite).toHaveBeenCalledWith(session, { kind: 'project', projectId: PROJECT })
+    expect(shelvesAskedToWrite()).toEqual([{ kind: 'project', projectId: PROJECT }])
     expect(insertDocumentCopyRun).toHaveBeenCalledWith(
       expect.objectContaining({
         scope: 'project',
@@ -155,6 +163,16 @@ describe('startDocumentCopyRun', () => {
     vi.mocked(enqueueJob).mockRejectedValueOnce(new Error('queue down'))
     await expect(startDocumentCopyRun(session, { folderId: null, documentIds: [A] })).rejects.toThrow('queue down')
     expect(updateDocumentCopyRun).toHaveBeenCalledWith('org_1', 'run_1', ['copying'], expect.objectContaining({ status: 'failed' }))
+  })
+})
+
+describe('documentCopyRunView', () => {
+  it('says which of the copies are folders', () => {
+    const copied = [
+      { kind: 'folder' as const, id: PLANS, copyId: 'copy_plans', filename: 'Pläne' },
+      { id: A, copyId: 'copy_a', filename: 'a.pdf' },
+    ]
+    expect(documentCopyRunView(runRow({ copied })).copied).toEqual(copied)
   })
 })
 
@@ -326,6 +344,28 @@ describe('resolveDocumentCopyRun and removeDocumentCopyRun', () => {
     })
   })
 
+  it('keeps an answered file of a copied folder inside the copy of that folder', async () => {
+    const items = [
+      { kind: 'folder' as const, id: PLANS, name: 'Pläne' },
+      { id: A, name: 'a.pdf', into: PLANS },
+      { id: B, name: 'b.pdf', into: PLANS },
+    ]
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(
+      runRow({ status: 'copied', cursor: 3, items, conflicts: [{ documentId: A, conflict }, { documentId: B, conflict: { ...conflict, name: 'b.pdf' } }] })
+    )
+    vi.mocked(updateDocumentCopyRun).mockImplementation(async (_org, _id, _from, patch) => runRow({ ...patch }))
+    await resolveDocumentCopyRun(session, 'run_1', {
+      choices: [
+        { documentId: A, choice: 'replace' },
+        { documentId: B, choice: 'keep_both' },
+      ],
+    })
+    expect(vi.mocked(updateDocumentCopyRun).mock.calls[0][3].items?.slice(items.length)).toEqual([
+      { id: A, name: 'a.pdf', into: PLANS, choice: 'replace', replaces: 'holder' },
+      { id: B, name: 'b.pdf', into: PLANS, choice: 'keep_both' },
+    ])
+  })
+
   it('answers only the requester, and only a run that waits', async () => {
     vi.mocked(findDocumentCopyRun).mockResolvedValueOnce(runRow({ requestedBy: 'someone_else' }))
     await expect(resolveDocumentCopyRun(session, 'run_1', { choices: [{ documentId: A, choice: 'skip' }] })).rejects.toMatchObject({
@@ -376,8 +416,7 @@ describe('startDocumentCopyRun into another shelf', () => {
     const view = await startDocumentCopyRun(session, { folderId: OTHER_PLANS, documentIds: [A], target })
 
     expect(requireShelfRead).toHaveBeenCalledWith(session, { kind: 'project', projectId: PROJECT })
-    expect(requireShelfWrite).toHaveBeenCalledWith(session, { kind: 'project', projectId: OTHER })
-    expect(requireShelfWrite).not.toHaveBeenCalledWith(session, { kind: 'project', projectId: PROJECT })
+    expect(shelvesAskedToWrite()).toEqual([{ kind: 'project', projectId: OTHER }])
     expect(requireFolderWrite).toHaveBeenCalledWith(session, OTHER, [OTHER_PLANS])
     expect(findShelfFolder).toHaveBeenCalledWith({ kind: 'project', projectId: OTHER }, 'org_1', OTHER_PLANS)
     expect(insertDocumentCopyRun).toHaveBeenCalledWith(
@@ -394,7 +433,7 @@ describe('startDocumentCopyRun into another shelf', () => {
 
   it('copies to the top of another shelf without the „(Kopie)“ name a copy beside itself gets', async () => {
     await startDocumentCopyRun(session, { folderId: null, documentIds: [A], target: { scope: 'personal' } })
-    expect(requireShelfWrite).toHaveBeenCalledWith(session, { kind: 'personal', userId: 'user_1' })
+    expect(shelvesAskedToWrite()).toEqual([{ kind: 'personal', userId: 'user_1' }])
     expect(insertDocumentCopyRun).toHaveBeenCalledWith(
       expect.objectContaining({ targetScope: 'personal', targetProjectId: null, items: [{ id: A, name: 'a.pdf' }] })
     )
@@ -421,12 +460,26 @@ describe('startDocumentCopyRun into another shelf', () => {
     expect(insertDocumentCopyRun).not.toHaveBeenCalled()
   })
 
+  it('copies pages only where every file is one and no folder goes along', async () => {
+    const concernsPagesOnly = async (folderIds: string[] = []) => {
+      await startDocumentCopyRun(session, { folderId: null, documentIds: [A], folderIds, target: { scope: 'office_shelf' } })
+      return vi.mocked(requireShelfWrite).mock.lastCall?.[2]?.()
+    }
+    vi.mocked(findCopyCandidates).mockResolvedValue([{ ...projectDoc(A, null, 'Handbuch.md'), contentType: 'text/markdown' }])
+    expect(await concernsPagesOnly()).toBe(true)
+    expect(joinOfficePages).toHaveBeenCalledWith('org_1', [{ name: 'Handbuch.md', type: 'text/markdown' }], null)
+    vi.mocked(joinOfficePages).mockResolvedValueOnce(false)
+    expect(await concernsPagesOnly()).toBe(false)
+    vi.mocked(findFolderCandidates).mockResolvedValue([folderCandidate(PLANS, null, 'Pläne')])
+    expect(await concernsPagesOnly([PLANS])).toBe(false)
+  })
+
   it('refuses a copy into the office’s standards, which take a file only as a norm', async () => {
     vi.mocked(isUnderStandards).mockResolvedValue(true)
     await expect(
       startDocumentCopyRun(session, { folderId: OTHER_PLANS, documentIds: [A], target: { scope: 'office_shelf' } })
     ).rejects.toMatchObject({ status: 422 })
-    expect(requireShelfWrite).toHaveBeenCalledWith(session, { kind: 'office_shelf' })
+    expect(shelvesAskedToWrite()).toEqual([{ kind: 'office_shelf' }])
     expect(insertDocumentCopyRun).not.toHaveBeenCalled()
   })
 

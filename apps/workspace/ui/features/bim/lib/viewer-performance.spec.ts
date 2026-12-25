@@ -4,26 +4,8 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  captureFrameOptions,
   screenshotFilename,
 } from './viewer-performance'
-
-describe('the frame behind a screenshot', () => {
-  it('turns every shortcut off', () => {
-    const options = captureFrameOptions()
-    expect(options.contributionCull).toBeUndefined()
-    expect(options.lod).toBeUndefined()
-  })
-
-  it('rebuilds evicted geometry first', () => {
-    expect(captureFrameOptions().restoreEvictedForCapture).toBe(true)
-  })
-
-  it('tells the renderer this frame is neither mid-gesture nor mid-load', () => {
-    expect(captureFrameOptions().isInteracting).toBe(false)
-    expect(captureFrameOptions().isStreaming).toBe(false)
-  })
-})
 
 describe('what a captured view is called', () => {
   const when = new Date(2026, 7, 11, 9, 5, 3)

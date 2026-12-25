@@ -8,13 +8,12 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
 from typing import Any
-from typing import Literal
 
 from agent.common.estate_paths import MOUNT_ROOTS
 from agent.common.estate_paths import SHELF_MOUNTS
 from agent.common.estate_paths import EstatePath
-from agent.common.estate_paths import Mount
 from agent.common.estate_paths import PathRefused
+from agent.common.estate_paths import mount_of_path
 from agent.common.estate_paths import parse_estate_path
 from agent.common.licensed_text import licensed_body
 from agent.common.quoted_lines import one_line
@@ -24,7 +23,6 @@ from knowledge_layer import stored_pages
 from knowledge_layer.browse import MAX_CONTEXT_LINES
 from knowledge_layer.browse import MAX_MATCH_CHUNKS
 from knowledge_layer.browse import MAX_MATCH_PASSAGES
-from knowledge_layer.browse import fold
 from knowledge_layer.browse import group_matches
 from knowledge_layer.browse import phrase_pattern
 from knowledge_layer.browse import stemmed_pattern
@@ -36,13 +34,15 @@ from .backend import ToolOutput
 from .backend import _page_hit
 from .backend import _render
 from .backend import estate_file
-from .backend import glob_files
 from .backend import pages_label
-from .render import file_licence
+from .glob import limited_to
+from .narrowing import FilesByDocument
+from .narrowing import Narrowing
+from .narrowing import narrowing
+from .narrowing import searched_files_of
 
 logger = logging.getLogger(__name__)
 
-OutputMode = Literal["files_with_matches", "content", "count"]
 OUTPUT_MODES: tuple[str, ...] = ("files_with_matches", "content", "count")
 
 MAX_STORED_VERIFY = 20
@@ -65,7 +65,6 @@ class DocumentMatches:
     shelf: str | None
     file: EstateFile | None
     pages: dict[int | None, int] = field(default_factory=dict)
-    verified_on: str = "chunks"
     texts: dict[int | None, str] = field(default_factory=dict)
     version: SourceVersion | None = None
 
@@ -97,6 +96,13 @@ class Query:
 
 
 class GrepRefused(ValueError): ...
+
+
+_TOO_COSTLY = (
+    "`pattern` is too costly: the regex backtracks on a passage (nested repetition such as `(a+)+`), "
+    "and the search was stopped. This is NOT a result, neither a hit nor a no. Rewrite it without "
+    'nested repetition, or use mode="exact".'
+)
 
 
 def compile_query(pattern: str, mode: str, stemmed: bool) -> Query:
@@ -159,12 +165,26 @@ async def search(
             result = await _search(
                 backend, pattern, path, glob, output_mode, max_count, mode, stemmed, context, retriever, outcome
             )
+    except GrepRefused as refusal:
+        result = ToolOutput(str(refusal), status="error")
     except BaseException:
         row.finish("error")
         raise
     outcome.failed = outcome.failed or result.status == "error"
     outcome.settle(row, default="ok")
     return result
+
+
+def _asked_query(pattern: str, path: str | None, mode: str, stemmed: bool, context: int) -> tuple[Query, int] | str:
+    try:
+        lines = max(0, min(int(context or 0), MAX_CONTEXT_LINES))
+        query = compile_query(pattern, mode, stemmed)
+        parse_estate_path(path, directory=True)
+    except (GrepRefused, PathRefused) as refusal:
+        return str(refusal)
+    except TypeError, ValueError:
+        return f"`context` is a number of lines from 0 to {MAX_CONTEXT_LINES}."
+    return query, lines
 
 
 async def _search(
@@ -182,33 +202,31 @@ async def _search(
 ) -> ToolOutput:
     if output_mode not in OUTPUT_MODES:
         return ToolOutput('`output_mode` is "files_with_matches", "content" or "count".', status="error")
-    try:
-        context_lines = max(0, min(int(context or 0), MAX_CONTEXT_LINES))
-        query = compile_query(pattern, mode, stemmed)
-        parsed = parse_estate_path(path, directory=True) if path and path.strip() not in ("", "/") else None
-    except (GrepRefused, PathRefused) as refusal:
-        return ToolOutput(str(refusal), status="error")
-    except TypeError, ValueError:
-        return ToolOutput(f"`context` is a number of lines from 0 to {MAX_CONTEXT_LINES}.", status="error")
+    asked = _asked_query(pattern, path, mode, stemmed, context)
+    if isinstance(asked, str):
+        return ToolOutput(asked, status="error")
+    query, context_lines = asked
+    listable = await backend.listable_files(mount_of_path(path))
+    parsed = limited_to(listable, path) if path and path.strip() not in ("", "/") else None
     if parsed is not None and parsed.mount is None:
         return ToolOutput(f'No place "{parsed.path}". `ls("/")` lists the places there are.', status="error")
-    listable = await backend.listable_files()
-    searchable = listable + [file for file in await _restricted_files(backend) if file not in listable]
-    versioned = await _versioned_search(backend, searchable, parsed, query, output_mode, max_count, context_lines)
+    held = {file.row.key for file in listable}
+    searchable = listable + [file for file in await _restricted_files(backend) if file.row.key not in held]
+    versioned = await _versioned_search(backend, listable, parsed, query, output_mode, max_count, context_lines)
     if versioned is not None:
         return versioned
-    narrowed, refusal = _narrowing(searchable, listable, parsed, glob)
+    narrowed, refusal = narrowing(searchable, listable, parsed, glob)
     if refusal:
         return ToolOutput(refusal, status="error")
     entries = scope_entries(backend.entries(), parsed)
     if narrowed is not None:
-        entries = [entry for entry in entries if entry.collection in narrowed]
+        entries = [entry for entry in entries if entry.collection in narrowed.files]
     where = parsed.path.rstrip("/") if parsed is not None else "every place"
-    searched_files = _searched(listable, parsed, narrowed)
+    searched_files = searched_files_of(listable, parsed, narrowed)
     outcome.searched = len(searched_files)
     if not entries:
         return ToolOutput(_no_match(query, where, len(searched_files), []), status="ok")
-    chunks, gaps = await _candidates(retriever, entries, query, backend.search_config, parsed, narrowed)
+    chunks, gaps = await _candidates(retriever, entries, query, backend.search_config, narrowed)
     if isinstance(chunks, ToolOutput):
         return chunks
     unsearched = {gap.mount for gap in gaps if gap.reason in ("failed", "unavailable")}
@@ -225,13 +243,13 @@ async def _search(
     note_collections_read(doc.collection for doc in matches)
     head = _summary(query, where, matches, len(searched_files), gaps)
     if output_mode == "content":
-        return _content(head, matches, query, context_lines, max_count, gaps)
+        return await asyncio.to_thread(_content, head, matches, query, context_lines, max_count, gaps)
     return ToolOutput("\n".join([*head, *_file_lines(matches, output_mode, max_count), *_gap_lines(gaps), _next()]))
 
 
 async def _versioned_search(
     backend: Any,
-    searchable: list[EstateFile],
+    listable: list[EstateFile],
     parsed: Any,
     query: Any,
     output_mode: str,
@@ -242,7 +260,7 @@ async def _versioned_search(
         return None
     from .glob import resolve_versioned
 
-    resolution, version = resolve_versioned(searchable, parsed)
+    resolution, version = resolve_versioned(listable, parsed)
     if version is None:
         return None
     if resolution.file is None:
@@ -272,7 +290,7 @@ async def _search_version(
         text = None
     if text is None:
         return ToolOutput(f"{file.path}@{version.shown()} could not be read right now; try again.", status="error")
-    doc = DocumentMatches(file.row.collection, file.row.file_name, file.row.shelf, file, verified_on="stored")
+    doc = DocumentMatches(file.row.collection, file.row.file_name, file.row.shelf, file)
     doc.version = SourceVersion.of(text.served)
     for page in text.pages:
         found = _count(query, page.text)
@@ -289,7 +307,7 @@ async def _search_version(
         return ToolOutput("\n".join(line for line in (_no_match(query, where, 1, []), served) if line), status="ok")
     head = [*_summary(query, where, [doc], 1, []), *([served] if served else [])]
     if output_mode == "content":
-        return _content(head, [doc], query, context_lines, max_count, [])
+        return await asyncio.to_thread(_content, head, [doc], query, context_lines, max_count, [])
     return ToolOutput("\n".join([*head, *_file_lines([doc], output_mode, max_count), _next()]))
 
 
@@ -305,60 +323,12 @@ async def _restricted_files(backend: Any) -> list[EstateFile]:
     return [file for file in files if file is not None]
 
 
-def _narrowing(
-    searchable: Sequence[EstateFile], listable: Sequence[EstateFile], parsed: EstatePath | None, glob: str | None
-) -> tuple[dict[str, list[str]] | None, str]:
-    if parsed is None and not glob:
-        return None, ""
-    files = list(searchable)
-    if parsed is not None and parsed.leaf is not None and parsed.mount is not None:
-        from .backend import resolve_in
-
-        resolution = resolve_in(files, parsed)
-        if resolution.file is None:
-            from .backend import no_such_file
-
-            return None, resolution.question or no_such_file(parsed.path)
-        files = [resolution.file]
-    elif parsed is not None and parsed.mount is not None and parsed.folder:
-        folder = fold(parsed.folder)
-        files = [
-            file
-            for file in files
-            if file.mount == parsed.mount
-            and (fold(file.row.folder) == folder or fold(file.row.folder).startswith(folder + "/"))
-        ]
-        if not any(not file.restricted for file in files):
-            return None, f'No folder "{parsed.path}". `ls("{MOUNT_ROOTS[parsed.mount]}")` lists what is there.'
-    elif parsed is not None and parsed.mount is not None:
-        if parsed.mount and not glob:
-            return None, ""
-    if glob:
-        files = glob_files(files, glob, None)
-    narrowed: dict[str, list[str]] = {}
-    for file in files:
-        narrowed.setdefault(file.row.collection, []).append(file.row.file_name)
-    return narrowed, ""
-
-
-def _searched(listable: Sequence[EstateFile], parsed: EstatePath | None, narrowed: dict[str, list[str]] | None) -> list:
-    out = []
-    for file in listable:
-        if parsed is not None and parsed.mount is not None and file.mount != parsed.mount:
-            continue
-        if narrowed is not None and file.row.file_name not in narrowed.get(file.row.collection, ()):
-            continue
-        out.append(file)
-    return out
-
-
 async def _candidates(
     retriever: Any,
     entries: Sequence[Any],
     query: Query,
     search_config: Any,
-    parsed: EstatePath | None,
-    narrowed: dict[str, list[str]] | None,
+    narrowed: Narrowing | None,
 ) -> tuple[list[Any] | ToolOutput, list[Gap]]:
     from knowledge_layer.browse import _collection_filter
     from knowledge_layer.browse import _entry_shelf
@@ -379,7 +349,8 @@ async def _candidates(
             entry.collection,
             base=base,
             caller_filters=None,
-            files=None if narrowed is None else narrowed.get(entry.collection, []),
+            files=None if narrowed is None else narrowed.names(entry.collection),
+            left_out=() if narrowed is None else narrowed.left_out,
         )
         found = await retriever.find_text(
             entry.collection, query.store_pattern, filters=filters, limit=MAX_MATCH_CHUNKS, **options
@@ -398,12 +369,7 @@ async def _candidates(
         mount = _mount_of_entry(entry)
         if isinstance(result, PatternTooCostly):
             if not result.scan:
-                return ToolOutput(
-                    "`pattern` is too costly: the regex backtracks on a passage (nested repetition such as `(a+)+`), "
-                    "and the search was stopped. This is NOT a result, neither a hit nor a no. Rewrite it without "
-                    'nested repetition, or use mode="exact".',
-                    status="error",
-                ), []
+                raise GrepRefused(_TOO_COSTLY)
             gaps.append(Gap(mount, "deadline"))
             continue
         if isinstance(result, BaseException):
@@ -436,7 +402,15 @@ def _merged(gaps: list[Gap]) -> list[Gap]:
 async def _verify(
     chunks: list[Any], query: Query, searchable: Sequence[EstateFile], backend: Any
 ) -> list[DocumentMatches]:
-    by_key = {(file.row.collection, file.row.file_name): file for file in searchable}
+    try:
+        docs = _matched_documents(chunks, query, searchable)
+    except TimeoutError:
+        raise GrepRefused(_TOO_COSTLY) from None
+    return docs if query.stemmed else await _verify_on_stored(docs, query, backend)
+
+
+def _matched_documents(chunks: list[Any], query: Query, searchable: Sequence[EstateFile]) -> list[DocumentMatches]:
+    files = FilesByDocument(searchable)
     groups = group_matches(
         chunks, query.compiled, timeout=query.timeout, store_decides=query.stemmed, collect_strings=False
     )
@@ -446,7 +420,7 @@ async def _verify(
             collection=group.collection,
             file_name=group.file_name,
             shelf=group.shelf,
-            file=by_key.get((group.collection, group.file_name)),
+            file=files.of(group.collection, group.document_id, group.file_name),
             version=_indexed_version(group.chunks, group.shelf),
         )
         for chunk in group.chunks:
@@ -460,8 +434,6 @@ async def _verify(
         doc.pages = {page: n for page, n in doc.pages.items() if n}
         if doc.pages:
             docs.append(doc)
-    if not query.stemmed:
-        docs = await _verify_on_stored(docs, query, backend)
     return docs
 
 
@@ -480,7 +452,8 @@ async def _verify_on_stored(docs: list[DocumentMatches], query: Query, backend: 
         if remaining <= 0:
             return
         try:
-            text = await asyncio.wait_for(reader(doc.collection, doc.file_name), remaining)
+            document_id = doc.file.row.document_id if doc.file is not None else None
+            text = await asyncio.wait_for(reader(doc.collection, doc.file_name, document_id=document_id), remaining)
         except Exception:  # noqa: BLE001 - verification on the chunks stands
             return
         if text is None or not text.pages:
@@ -488,11 +461,14 @@ async def _verify_on_stored(docs: list[DocumentMatches], query: Query, backend: 
         pages: dict[int | None, int] = {}
         texts: dict[int | None, str] = {}
         for page in text.pages:
-            found = _count(query, page.text)
+            try:
+                found = _count(query, page.text)
+            except GrepRefused:
+                return
             if found:
                 pages[page.number] = found
                 texts[page.number] = page.text
-        doc.pages, doc.texts, doc.verified_on = pages, texts, "stored"
+        doc.pages, doc.texts = pages, texts
         doc.version = SourceVersion.of(getattr(text, "served", None))
 
     await asyncio.gather(*(recount(doc) for doc in candidates))
@@ -505,7 +481,7 @@ def _count(query: Query, text: str) -> int:
     try:
         return sum(1 for match in query.compiled.finditer(text, timeout=query.timeout) if match.end() > match.start())
     except TimeoutError:
-        return 0
+        raise GrepRefused(_TOO_COSTLY) from None
 
 
 def _display_path(doc: DocumentMatches) -> str:
@@ -623,12 +599,19 @@ def _content(
     return _render(tuple(hits), preamble="\n".join(lines), notices=[], trailer=trailer, tool="grep")
 
 
+def _on_line(query: Query, line: str) -> bool:
+    try:
+        return _count(query, line) > 0
+    except GrepRefused:
+        return False
+
+
 def _around(doc: DocumentMatches, page: int | None, query: Query, context: int) -> list[str]:
     lines = doc.texts.get(page, "").split("\n")
     return [
         "\n".join(lines[max(0, number - context) : number + context + 1])
         for number, line in enumerate(lines)
-        if _count(query, line)
+        if _on_line(query, line)
     ]
 
 
@@ -636,7 +619,7 @@ def _quoted_around(doc: DocumentMatches, page: int | None, query: Query, context
     found = _around(doc, page, query, context) if doc.texts.get(page) else []
     if not found:
         return []
-    licence = file_licence(doc.file.row) if doc.file is not None else None
+    licence = doc.file.licence if doc.file is not None else None
     if licence is not None and licence.licensed:
         found = [licensed_body("\n".join(found), licence)]
     where = f"{_display_path(doc)}#page={page}:" if page is not None else f"{_display_path(doc)}:"
@@ -653,7 +636,3 @@ def _context_index(picked: Sequence[tuple[DocumentMatches, int | None]], query: 
         return ""
     shown = "\n".join(out[:MAX_CONTEXT_INDEX_LINES])
     return f"Lines around the matches:\n{shown}\nCite the passages above, not these lines."
-
-
-def mount_label(mount: Mount | None) -> str:
-    return MOUNT_ROOTS[mount].rstrip("/") if mount else "every place"

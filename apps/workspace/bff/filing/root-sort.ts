@@ -2,7 +2,6 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { BadRequestError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { getBackendUrl } from '@/lib/backend-proxy'
 import type { Document } from '@/lib/db/schema/documents'
 import { hasPassedScreening, memberReader, SCREENED_ONLY } from '@/lib/documents/document-reader'
 import { reconcileDocumentStatuses } from '@/lib/documents/reconcile-status'
@@ -13,7 +12,8 @@ import { folderPathKey, pathSegments, validateFolderName } from '@/lib/projects/
 import { isProjectClosed } from '@/lib/projects/project-status'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { z } from 'zod'
-import { judgeFiling } from './judge'
+import { askAgent } from './ask-agent'
+import { folderBody, judgeFiling } from './judge'
 import { findRootDocuments, listRootDocuments, listShelfFolderPaths } from './repository'
 import {
   MAX_NEW_FOLDERS,
@@ -27,12 +27,13 @@ import {
 import {
   conventionsFor,
   documentInput,
+  folderInputs,
+  openFoldersOf,
   REASON_LOCALE,
-  shelfDocTypes,
   shelfFolders,
   type ShelfFolders,
 } from './service'
-import { MAX_JUDGED_FOLDERS, type FilingConventionInput, type FilingFolderInput, type FilingMove } from './types'
+import type { FilingConventionInput, FilingFolderInput, FilingMove } from './types'
 
 const NEW_FOLDERS_TIMEOUT_MS = 240_000
 const NEW_FOLDER_SUMMARY_CHARS = 300
@@ -48,8 +49,6 @@ export async function requireSortable(session: AuthorizedSession, shelf: SharedS
   if (!project) throw new BadRequestError('Project not found.')
   if (isProjectClosed(project)) throw new BadRequestError('A closed project is not sorted.')
 }
-
-const openFoldersOf = (folders: ShelfFolders) => folders.rows.filter((row) => !folders.isRestricted(row.id))
 
 async function folderSpace(session: AuthorizedSession, shelf: SharedShelf, folders: ShelfFolders): Promise<FolderSpace> {
   const paths = await listShelfFolderPaths(session.organizationId, shelf)
@@ -83,19 +82,6 @@ async function judgeableRootDocuments(
   const rows = await findRootDocuments(session.organizationId, shelf, SCREENED_ONLY, documentIds)
   const enriched = await reconcileDocumentStatuses(rows, session.organizationId, 'read')
   return enriched.filter(isJudgeable)
-}
-
-async function folderInputs(session: AuthorizedSession, shelf: SharedShelf, folders: ShelfFolders) {
-  const docTypes = await shelfDocTypes(session.organizationId, shelf, folders)
-  return openFoldersOf(folders)
-    .slice(0, MAX_JUDGED_FOLDERS)
-    .map(
-      (row): FilingFolderInput => ({
-        path: row.path,
-        description: row.description,
-        docTypes: docTypes.get(folderPathKey(row.path)) ?? [],
-      })
-    )
 }
 
 export interface FolderSpace {
@@ -146,7 +132,7 @@ export async function sortContextFor(session: AuthorizedSession, shelf: SharedSh
   await requireSortable(session, shelf)
   const folders = await shelfFolders(session, shelf)
   const [inputs, space, conventions] = await Promise.all([
-    folderInputs(session, shelf, folders),
+    folderInputs(session.organizationId, shelf, folders),
     folderSpace(session, shelf, folders),
     shelf.kind === 'project'
       ? conventionsFor(session, shelf.projectId, folders.rows.map((row) => row.path), true)
@@ -237,10 +223,10 @@ export async function proposeRootFolders(
     judgeableRootDocuments(session, shelf, documentIds),
   ])
   if (documents.length < 2) return { proposals: [], error: null, traceId: null }
-  const [inputs, space] = await Promise.all([folderInputs(session, shelf, folders), folderSpace(session, shelf, folders)])
+  const [inputs, space] = await Promise.all([folderInputs(session.organizationId, shelf, folders), folderSpace(session, shelf, folders)])
   const body = {
     locale: REASON_LOCALE,
-    folders: inputs.map((folder) => ({ path: folder.path, description: folder.description, doc_types: folder.docTypes })),
+    folders: inputs.map(folderBody),
     documents: documents.map((row) => {
       const input = documentInput(row, folders, 'content')
       return {
@@ -257,25 +243,12 @@ export async function proposeRootFolders(
       shelf: shelf.kind,
     },
   }
-  try {
-    const response = await fetch(`${getBackendUrl()}/v1/folder-proposals`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-organization-id': session.organizationId },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(NEW_FOLDERS_TIMEOUT_MS),
-    })
-    if (!response.ok) return { proposals: [], error: `backend_${response.status}`, traceId: null }
-    const parsed = folderProposalsResponseSchema.safeParse(await response.json())
-    if (!parsed.success) return { proposals: [], error: 'response_malformed', traceId: null }
-    const { proposals, error, trace_id: traceId } = parsed.data
-    if (error) return { proposals: [], error, traceId: traceId ?? null }
-    const kept = keepNewFolders(
-      proposals,
-      space,
-      documents.map((row) => row.id)
-    )
-    return { proposals: kept, error: null, traceId: traceId ?? null }
-  } catch {
-    return { proposals: [], error: 'backend_unreachable', traceId: null }
-  }
+  const answered = await askAgent(session.organizationId, '/v1/folder-proposals', body, folderProposalsResponseSchema, NEW_FOLDERS_TIMEOUT_MS)
+  if (answered.error !== null) return { proposals: [], error: answered.error, traceId: answered.traceId }
+  const proposals = keepNewFolders(
+    answered.data.proposals,
+    space,
+    documents.map((row) => row.id)
+  )
+  return { proposals, error: null, traceId: answered.traceId }
 }

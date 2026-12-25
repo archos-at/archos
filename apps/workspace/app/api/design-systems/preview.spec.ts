@@ -34,6 +34,10 @@ vi.mock('@/lib/document-design/repository', () => ({
 }))
 vi.mock('@/lib/organizations/repository', () => ({ findOrganization: vi.fn() }))
 
+vi.mock('@/lib/agent-api/script-run-link', () => ({ linkRunFile: vi.fn() }))
+
+import { linkRunFile } from '@/lib/agent-api/script-run-link'
+import brandDesign from '@/shared/document-design/default/design.json'
 import { ServiceUnavailableError } from '@/lib/api/errors'
 import { findOperation } from '@/lib/agent-api/catalog'
 import { OperationInputError, callOperation, type BinaryBody } from '@/lib/agent-api/dispatch'
@@ -120,5 +124,46 @@ describe('design-system-preview through the door', () => {
     expect((await preview(randomUUID(), 'pdf')).status).toBe(404)
     await expect(preview('platform-default', 'odt')).rejects.toThrow(OperationInputError)
     expect(vi.mocked(makeDesignSample)).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('design-system-draft-preview through the door', () => {
+  const LINKED = { url: 'https://files.test/x', expiresAt: '2026-12-22T12:00:00.000Z', stagedFileId: randomUUID() }
+
+  async function draftPreview(accent: string, text = brandDesign.color.text.value) {
+    const op = findOperation('design-system-draft-preview')
+    if (!op) throw new Error('design-system-draft-preview is not in the catalog')
+    const design = structuredClone(brandDesign)
+    design.color.accent.value = accent
+    design.color.text.value = text
+    return callOperation(op, { idempotencyKey: randomUUID(), body: { format: 'pdf', design } }, member)
+  }
+
+  beforeEach(() => vi.mocked(linkRunFile).mockReset().mockResolvedValue({ linked: LINKED }))
+
+  it('sets the sample in the look proposed and answers a handle document-look takes', async () => {
+    const result = await draftPreview('#1d4ed8')
+    expect(result.status).toBe(200)
+    expect(result.body).toEqual({
+      sample: { format: 'pdf', name: SAMPLES.pdf.name, mediaType: 'application/pdf', bytes: SAMPLES.pdf.bytes.byteLength, ...LINKED },
+    })
+    const mounted = vi.mocked(makeDesignSample).mock.calls[0][0].design.files
+    const read = (path: string) => Buffer.from(mounted.find((file) => file.path === path)?.base64 ?? '', 'base64').toString()
+    expect(JSON.parse(read('design.json')).color.accent.value).toBe('#1d4ed8')
+    expect(read('build/print.css')).toContain('#1d4ed8')
+    expect(vi.mocked(linkRunFile).mock.calls[0][0]).toEqual({ session: expect.objectContaining({ userId: member.userId, organizationId: member.organizationId }) })
+  })
+
+  it('refuses a draft a save would refuse, before anything is made', async () => {
+    const result = await draftPreview('#1d4ed8', '#bbbbbb')
+    expect(result.status).toBe(422)
+    expect(JSON.stringify(result.body)).toContain('color.text #bbbbbb')
+    expect(makeDesignSample).not.toHaveBeenCalled()
+    expect(linkRunFile).not.toHaveBeenCalled()
+  })
+
+  it('says when the sample cannot be kept to look at', async () => {
+    vi.mocked(linkRunFile).mockResolvedValue({ refused: 'the file store could not be reached' })
+    expect((await draftPreview('#1d4ed8')).status).toBe(503)
   })
 })

@@ -1,0 +1,24 @@
+---
+# area: search
+# date: 2026-12-25
+fixes:
+  - >
+    A saved search opens where you saved it, with its view, columns and
+    filters. Before, one kept for the office library ran across the whole
+    office, and a register saved with words came back as a list of results.
+  - >
+    The menu shows all your saved searches, not only the newest 50. A name you
+    already use is said at the field instead of a save that only fails.
+  - >
+    On the search page, ticking a municipality narrows the results and the
+    browser's back button returns to the search before. The filters above the
+    results show a colleague's name instead of an internal id.
+  - >
+    The register goes on past its first 100 rows when you scroll while a new
+    search still loads.
+  - >
+    A number in a search filter that can be read two ways, such as 1.200, is no
+    longer taken for 1.2. The filter says what is unclear and how to write it.
+  - >
+    A diagram from a chat that could not be filed in the project can be filed
+    again with one click.

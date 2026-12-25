@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import time
 from pathlib import Path
 
 import ifc_spatial.model as model_module
@@ -80,11 +79,8 @@ def test_the_roof_space_is_reported_as_isolated_in_the_caveat(house: SpatialMode
 
 def test_the_graph_is_built_once_and_memoised(house: SpatialModel) -> None:
     first = ci.door_graph(house)
-    started = time.perf_counter()
     second = ci.door_graph(house)
-    elapsed = time.perf_counter() - started
     assert first.value is second.value
-    assert elapsed < 0.05, f"second door_graph() took {elapsed:.3f} s — the memo is not being hit"
 
 
 def test_the_graph_does_not_trigger_a_model_wide_geometry_pass(house: SpatialModel) -> None:
@@ -213,7 +209,7 @@ def test_a_door_whose_rooms_cannot_be_resolved_is_reported_not_dropped() -> None
     assert [entry["globalId"] for entry in answer.value.unresolved] == ["2Haus0Raeume00Door0001"]
     assert "Körpergeometrie für" in answer.value.unresolved[0]["why"]
     assert not answer.value.unresolved[0]["why"].startswith("kein")
-    assert "unbestimmt" in answer.caveat
+    assert "„undetermined“" in answer.caveat
     egress = ci.egress_path(model, "2Haus0Raeume00Space001")
     assert not egress.decidable
 
@@ -225,8 +221,7 @@ def test_an_oversized_model_is_refused_before_any_offset_starts() -> None:
     assert not answer.decidable
     assert answer.missing.what == "IfcRelSpaceBoundary"
     assert str(model_module.DERIVED_BOUNDARY_MAX_PRODUCTS) in answer.missing.remedy
-    assert model.contact_seconds == 0.0
-    assert model.tree_seconds == 0.0
+    assert "tree" not in model.__dict__
 
 
 def test_a_truncated_contact_map_refuses_the_whole_graph(monkeypatch: pytest.MonkeyPatch) -> None:

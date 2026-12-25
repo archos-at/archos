@@ -41,13 +41,28 @@ describe('enqueueJobIfAbsent', () => {
     expect(triggerBffJob).not.toHaveBeenCalled()
   })
 
+  it('lets a stopping server wait for the starts it has asked for', async () => {
+    let answer = () => {}
+    triggerBffJob.mockImplementationOnce(() => new Promise<void>((resolve) => (answer = resolve)))
+    await enqueueJobIfAbsent(job)
+
+    const hooks = (globalThis as Record<string, unknown>).__appShutdownHooks as (() => Promise<void>)[]
+    let stopped = false
+    const stopping = Promise.all(hooks.map((hook) => hook())).then(() => (stopped = true))
+    await new Promise((resolve) => setTimeout(resolve, 5))
+    expect(stopped).toBe(false)
+    answer()
+    await stopping
+    expect(hooks).toHaveLength(1)
+  })
+
   it('keeps the stored job when its run cannot start: the dispatch sweep starts it', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     triggerBffJob.mockRejectedValueOnce(new Error('engine away'))
 
     expect(await enqueueJobIfAbsent({ ...job, priority: BFF_JOB_PRIORITY.interactive, notBefore: new Date(Date.now() + 60_000) })).toBe(true)
     expect(triggerBffJob).toHaveBeenCalledWith(expect.objectContaining({ priority: 'interactive' }), { notBefore: expect.any(Date) })
-    expect(warn).toHaveBeenCalled()
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled())
     warn.mockRestore()
   })
 })

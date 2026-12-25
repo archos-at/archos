@@ -1,3 +1,5 @@
+// @vitest-environment node
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { describe, test, expect } from 'vitest'
 import { buildGraph } from './build-graph'
 import { planFan } from './flow-layout'
@@ -12,7 +14,7 @@ describe('a turn that was CUT OFF says so where the fan converges', () => {
 
   const findings = (g: ReturnType<typeof buildGraph>) =>
     g.nodes.find((n) => n.id === 'findings')?.data as
-      | { truncation?: { before: string; step?: string; after: string; mono: boolean } }
+      | { truncation?: { before: string; step?: string; after: string } }
       | undefined
 
   test('a truncated turn with nothing found still gets an assessment node', () => {
@@ -28,12 +30,11 @@ describe('a turn that was CUT OFF says so where the fan converges', () => {
     expect(findings(g)?.truncation).toEqual({
       before: 'thinking.node.findingsTruncated',
       after: '',
-      mono: false,
     })
   })
 
   test('a turn that finished its research carries no truncation line', () => {
-    const props: ReasoningFlowProps = { ...base, answerConfidence: 'high' }
+    const props: ReasoningFlowProps = { ...base }
     const g = buildGraph(props, t, planFan(DESKTOP_W, 0), [])
     expect(findings(g)?.truncation).toBeUndefined()
   })
@@ -109,7 +110,7 @@ describe('a deep run that was cut off or degraded says so under the assessment',
   })
 
   test('a clean turn carries no limits block — there is no "all clear" row', () => {
-    const g = buildGraph({ ...base, answerConfidence: 'high' }, t, planFan(DESKTOP_W, 0), [])
+    const g = buildGraph({ ...base }, t, planFan(DESKTOP_W, 0), [])
     expect(limits(g)).toBeUndefined()
   })
 
@@ -140,18 +141,6 @@ describe('a deep run that was cut off or degraded says so under the assessment',
         expect(line.text).not.toContain('{')
         expect(line.text.trim().length).toBeGreaterThan(0)
       }
-    }
-  })
-
-  test('the singular and the plural are both spelled, in both locales', () => {
-    for (const dictionary of [de, en]) {
-      const translator = createTranslator(dictionary, 'chat') as Translator
-      const line = (count: number) =>
-        limits(build([cutoffStep({ reason: 'wall_clock', salvaged: true, source_count: count })], translator))!
-          .lines[1]!.text
-      expect(line(1)).not.toEqual(line(4))
-      expect(line(1)).toContain('1')
-      expect(line(4)).toContain('4')
     }
   })
 

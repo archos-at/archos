@@ -1,8 +1,9 @@
 import { useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { useChatStore } from '@/features/chat/store'
+import { useChatStore, type ChatStoreWithHydration } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
 import { hasFinishedRun } from '@/features/chat/lib/session-activity'
+import { waitsForYesOf } from '@/features/chat/turn-rows'
 import { conversationActivity, type ConversationActivity } from '@/lib/turns/conversation-activity'
 import { isHiddenJobConversation } from '@/features/chat/lib/project-scope'
 
@@ -16,6 +17,7 @@ export interface SessionRow {
   hasCompletedReport: boolean
   contentLocked: boolean
   temporary: boolean
+  startedByAgent: boolean
   projectId: string | null
   shared: boolean
   activity: ConversationActivity | null
@@ -35,6 +37,7 @@ const sameRow = (a: SessionRow, b: SessionRow): boolean =>
   a.hasCompletedReport === b.hasCompletedReport &&
   a.contentLocked === b.contentLocked &&
   a.temporary === b.temporary &&
+  a.startedByAgent === b.startedByAgent &&
   a.projectId === b.projectId &&
   a.shared === b.shared &&
   a.activity === b.activity
@@ -52,6 +55,7 @@ const rowFor = (conversation: Conversation, activity: ConversationActivity | nul
     hasCompletedReport: hasFinishedRun(conversation.messages),
     contentLocked: conversation.contentLocked === true,
     temporary: conversation.temporary === true,
+    startedByAgent: conversation.startedByAgent === true,
     projectId: conversation.projectId ?? null,
     shared: conversation.shared === true,
     activity,
@@ -61,6 +65,14 @@ const rowFor = (conversation: Conversation, activity: ConversationActivity | nul
   cache.byConversation.set(conversation, row)
   cache.byId.set(conversation.id, row)
   return row
+}
+
+const activityOf = (
+  conversation: Conversation,
+  { turns, unseenAnswers, currentUserId }: ChatStoreWithHydration
+): ConversationActivity | null => {
+  const activity = conversationActivity(turns, unseenAnswers, conversation.id)
+  return activity !== 'working' && waitsForYesOf(conversation.messages, currentUserId) ? 'waiting' : activity
 }
 
 export function useSessionRows(projectId?: string | null): SessionRow[] {
@@ -78,7 +90,7 @@ export function useSessionRows(projectId?: string | null): SessionRow[] {
               !isHiddenJobConversation(c)
           )
           .sort((a, b) => +new Date(b.updatedAt) - +new Date(a.updatedAt))
-          .map((c) => rowFor(c, conversationActivity(s.turns, s.unseenAnswers, c.id), cache.current))
+          .map((c) => rowFor(c, activityOf(c, s), cache.current))
       )
     })
   )

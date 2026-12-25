@@ -1,4 +1,4 @@
-import { relations, sql } from 'drizzle-orm'
+import { sql } from 'drizzle-orm'
 import {
   boolean,
   check,
@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import type { PlanDocuments } from '@/lib/runs/plan-documents'
 import type { SkillSnapshot } from '@/lib/skills/types'
+import type { GroundingSnapshot, TaskGrounding } from '@/lib/tasks/grounding'
 import {
   DEFINITION_TRIGGERS,
   DELEGATABLE_TASK_KINDS,
@@ -21,13 +22,11 @@ import {
   TASK_REVIEWS,
   TASK_RUN_STATUSES,
   TASK_RUN_TRIGGERS,
-  TASK_STATUSES,
   type DefinitionTrigger,
   type TaskKind,
   type TaskReview,
   type TaskRunStatus,
   type TaskRunTrigger,
-  type TaskStatus,
 } from '@/lib/tasks/task-vocabulary'
 import { projects } from './projects'
 
@@ -36,7 +35,7 @@ export { TASK_KINDS, type TaskKind }
 export { DELEGATABLE_TASK_KINDS }
 export type DelegatableTaskKind = (typeof DELEGATABLE_TASK_KINDS)[number]
 
-export { TASK_STATUSES, type TaskStatus, TASK_REVIEWS, type TaskReview }
+export { TASK_REVIEWS, type TaskReview }
 
 export const TASK_FILING_STATUSES = ['queued', 'filed', 'refused', 'failed'] as const
 export type TaskFilingStatus = (typeof TASK_FILING_STATUSES)[number]
@@ -45,9 +44,12 @@ export interface TaskPlan {
   prompt: string
   skill: SkillSnapshot
   dataSources: string[] | null
-  context?: string | null
   documents?: PlanDocuments | null
   goal?: string | null
+  grounding?: TaskGrounding | null
+  groundingSnapshot?: GroundingSnapshot | null
+  templateId?: string | null
+  customized?: boolean
   subject?: {
     documentId: string
     versionId: string
@@ -77,6 +79,7 @@ export const taskDefinitions = pgTable(
     dueAt: timestamp('due_at', { withTimezone: true }),
     budgetUsd: numeric('budget_usd', { precision: 12, scale: 4 }),
     lastRunAt: timestamp('last_run_at', { withTimezone: true }),
+    pinnedAt: timestamp('pinned_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -86,6 +89,9 @@ export const taskDefinitions = pgTable(
       table.createdAt
     ),
     orgIdx: index('idx_task_definitions_organization_id').on(table.organizationId),
+    projectPinnedIdx: index('idx_task_definitions_project_pinned')
+      .on(table.projectId, table.pinnedAt)
+      .where(sql`${table.pinnedAt} IS NOT NULL`),
     idOrganizationProjectKey: unique('task_definitions_id_organization_id_project_id_key').on(
       table.id,
       table.organizationId,
@@ -182,19 +188,6 @@ export const taskRuns = pgTable(
     ),
   })
 )
-
-export const taskDefinitionsRelations = relations(taskDefinitions, ({ one, many }) => ({
-  project: one(projects, { fields: [taskDefinitions.projectId], references: [projects.id] }),
-  runs: many(taskRuns),
-}))
-
-export const taskRunsRelations = relations(taskRuns, ({ one }) => ({
-  project: one(projects, { fields: [taskRuns.projectId], references: [projects.id] }),
-  definition: one(taskDefinitions, {
-    fields: [taskRuns.definitionId],
-    references: [taskDefinitions.id],
-  }),
-}))
 
 export type TaskDefinition = typeof taskDefinitions.$inferSelect
 export type NewTaskDefinition = typeof taskDefinitions.$inferInsert

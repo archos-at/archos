@@ -75,8 +75,9 @@ const sameText = (a: string, b: string): boolean => a.trim().toLowerCase() === b
 export function groupByPage(
   regions: readonly NumberedRegion[],
   sentences: ReadonlyMap<number, readonly string[]> = new Map(),
+  pageFacts: ReadonlyMap<number, readonly string[]> = new Map(),
 ): ChangeGroup[] {
-  const pages = new Set<number>([...regions.map((entry) => entry.region.page), ...sentences.keys()])
+  const pages = new Set<number>([...regions.map((entry) => entry.region.page), ...sentences.keys(), ...pageFacts.keys()])
   return [...pages]
     .sort((a, b) => a - b)
     .map((page) => {
@@ -92,23 +93,16 @@ export function groupByPage(
             const line = sentenceOf.get(entry.number) ?? ''
             return sameText(line, entry.region.label) ? { ...entry } : { ...entry, sentence: line }
           }),
-          notes: [],
+          notes: [...(pageFacts.get(page) ?? [])],
         }
       }
-      return { page, rows: onPage.map((entry) => ({ ...entry })), notes: lines.filter((line) => !repeats(line)) }
+      return { page, rows: onPage.map((entry) => ({ ...entry })), notes: [...(pageFacts.get(page) ?? []), ...lines.filter((line) => !repeats(line))] }
     })
 }
 
-interface Rect {
-  left: number
-  top: number
-  width: number
-  height: number
-}
-
 export function centeredScroll(
-  frame: Rect & { scrollLeft: number; scrollTop: number; scrollWidth: number; scrollHeight: number },
-  box: Rect,
+  frame: PixelBox & { scrollLeft: number; scrollTop: number; scrollWidth: number; scrollHeight: number },
+  box: PixelBox,
 ): { left: number; top: number } {
   const clamp = (value: number, max: number): number => Math.min(Math.max(value, 0), Math.max(max, 0))
   const left = frame.scrollLeft + (box.left - frame.left) - (frame.width - box.width) / 2

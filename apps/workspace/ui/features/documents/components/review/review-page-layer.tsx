@@ -15,12 +15,14 @@ import { COMMENT_PIN_ON_POINT, CommentPin } from '@/components/ui/comment-pin'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { regionAround } from '@/lib/annotations/region'
 import { cn } from '@/lib/utils'
-import { askRegionOf, type CanvasAsk, type CanvasAskRegion } from '../../hooks/use-canvas-ask'
+import type { CanvasAsk, CanvasAskRegion } from '../../hooks/use-canvas-ask'
 import type { DocumentReview, ReviewDraft, ReviewTool } from '../../hooks/use-document-review'
 import { sameItems, useStoreSelector } from '@/features/realtime/use-channel'
 import type { ShownHighlight } from '../../hooks/use-document-room'
 import type { TagLayout } from '../../lib/plan-tag-layout'
+import { useElementSize } from '../../hooks/use-element-size'
 import { usePeerSelections } from '../../hooks/use-peer-selections'
 import { at, box, placeCard, pointIn, tagFitsAbove, type CardAnchor } from '../../lib/review-overlay-geometry'
 import { PageCompany } from './review-page-layer/page-company'
@@ -35,24 +37,6 @@ import { touchedIds } from '../../lib/revision-changes'
 
 const LABEL_CLEARANCE_PX = 48
 
-export {
-  AGENT_REST_MS,
-  agentCursorLabel,
-  agentForShort,
-  agentResting,
-  CURSOR_IDLE_MS,
-  isAgentPeer,
-  peerSelections,
-} from '../../lib/review-peer-state'
-export { useRestedFor } from '../../hooks/use-rested-for'
-export {
-  CARD_SPAN,
-  CARD_WIDTH,
-  draftTagPlace,
-  placeCard,
-  SELECTION_TAG_NEAR,
-  selectionTagged,
-} from '../../lib/review-overlay-geometry'
 export type { CardAnchor, CardSide } from '../../lib/review-overlay-geometry'
 export { markInk } from './review-page-layer/page-marks'
 export { pinLabel } from '../../lib/review-pin-label'
@@ -60,6 +44,9 @@ export { pinLabel } from '../../lib/review-pin-label'
 const POINT_SLOP = 8
 
 const roomTool = (tool: ReviewTool) => (tool === 'ask' ? 'region' : tool === 'measure' ? 'point' : tool)
+
+const withoutMouseEventsAfterTap = (tapped: HTMLElement): void =>
+  tapped.addEventListener('touchend', (event) => event.preventDefault(), { once: true, passive: false })
 
 export function ReviewPageLayer({
   page,
@@ -101,14 +88,14 @@ export function ReviewPageLayer({
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const layerRef = useRef<HTMLDivElement | null>(null)
-  const [size, setSize] = useState({ width: 0, height: 0 })
+  const size = useElementSize(layerRef)
   const [drag, setDrag] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
   const pressRef = useRef<{ pointers: Set<number>; start: { x: number; y: number; clientX: number; clientY: number } | null; cancelled: boolean }>({
     pointers: new Set(),
     start: null,
     cancelled: false,
   })
-  const { annotations, tool, draft, selectedId, hoveredId, room, focus, listed, findingFilter, piloti: agent, select, setDraft, hover, unread } = review
+  const { annotations, tool, draft, selectedId, hoveredId, room, focus, listed, findingFilter, agent, select, setDraft, hover, unread } = review
   const { sendCursor, sendDraft } = room
   const selfUserId = room.self?.userId ?? null
   const highlights = useStoreSelector(
@@ -118,20 +105,6 @@ export function ReviewPageLayer({
   )
   const selections = usePeerSelections(room, selfUserId)
   const menuSpot = useMenuSpot(layerRef, page, review, menu !== null && focused && !blocked && !dimmed)
-
-  useEffect(() => {
-    const node = layerRef.current
-    if (!node || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(([entry]) =>
-      setSize((current) =>
-        current.width === entry.contentRect.width && current.height === entry.contentRect.height
-          ? current
-          : { width: entry.contentRect.width, height: entry.contentRect.height }
-      )
-    )
-    observer.observe(node)
-    return () => observer.disconnect()
-  }, [])
 
   useEffect(() => {
     const sheet = layerRef.current?.parentElement?.parentElement
@@ -221,9 +194,9 @@ export function ReviewPageLayer({
   const place = (next: ReviewDraft) => {
     if (tool !== 'ask') {
       review.setDraft(next)
-      if (next.shape === 'region') onRegionDrawn?.(askRegionOf(next))
-    } else if (onAsk) onAsk(askRegionOf(next))
-    else agent.compose(askRegionOf(next))
+      if (next.shape === 'region') onRegionDrawn?.(regionAround(next))
+    } else if (onAsk) onAsk(regionAround(next))
+    else agent.compose(regionAround(next))
   }
   const onPointerEnd = (event: ReactPointerEvent<HTMLDivElement>) => {
     const press = pressRef.current
@@ -239,6 +212,7 @@ export function ReviewPageLayer({
     if (tool === 'point' && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) <= POINT_SLOP) {
       setDrag(null)
       sendDraft(null)
+      if (event.pointerType === 'touch') withoutMouseEventsAfterTap(event.currentTarget)
       review.setDraft({ page, shape: 'point', x: start.x, y: start.y, w: null, h: null })
       backToNavigate(event.pointerType)
       return
@@ -397,7 +371,7 @@ export function ReviewPageLayer({
                 aria-label={t('review.piloti.reopen')}
                 title={t('review.piloti.reopen')}
                 onClick={() => agent.open(ask.id)}
-                className="pointer-events-auto absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                className="pointer-events-auto absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:ring-2 focus-visible:ring-ring/60"
                 style={at(ask.region.x + ask.region.w, ask.region.y)}
               >
                 {/* On the page: paper ink, which the theme does not flip. */}

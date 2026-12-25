@@ -7,7 +7,7 @@ import { problemFailure, problemOf } from './door-problem'
 import { NOT_SAVED } from './first-words'
 import { doorInputOf, flatFieldsGiven } from './flat-call'
 import { placeOfRoute } from './place-of-route'
-import { isObject } from './input-fields'
+import { isRecord } from './json-record'
 import { sendLine } from './input-refusal'
 import { givenWords } from './input-words'
 import type { AgentOperation } from './operation'
@@ -21,6 +21,7 @@ interface Current {
 }
 
 interface VersionGuard {
+  readonly paged?: true
   readonly field: string
   readonly noun: string
   readonly read: string
@@ -31,7 +32,7 @@ const MOST_CHANGES = 8
 
 const at = (value: unknown): string => (typeof value === 'string' && value.length >= 16 ? `, ${value.slice(0, 10)} ${value.slice(11, 16)} UTC` : '')
 
-const recordIn = (value: unknown): Held => (isObject(value) ? value : {})
+const recordIn = (value: unknown): Held => (isRecord(value) ? value : {})
 
 const listed = (changes: readonly string[]): string =>
   changes.length > MOST_CHANGES ? `${changes.slice(0, MOST_CHANGES).join('; ')}; and ${changes.length - MOST_CHANGES} more` : changes.join('; ')
@@ -42,7 +43,7 @@ const PROFILE_PARTS = {
   goals: { noun: 'a goal', who: ', a goal' },
 } as const
 
-const valueOf = (held: unknown): unknown => (isObject(held) ? held.value : held)
+const valueOf = (held: unknown): unknown => (isRecord(held) ? held.value : held)
 
 const same = (one: unknown, other: unknown): boolean => JSON.stringify(one) === JSON.stringify(other)
 
@@ -74,7 +75,7 @@ function currentVersion(body: Held): Current | null {
 }
 
 function currentIssue(body: Held): Current | null {
-  const issue = recordIn(body.annotation)
+  const issue = recordIn(body.annotation ?? body.issue)
   if (typeof issue.status !== 'string') return null
   const closer = typeof issue.closedByName === 'string' ? `, by ${issue.closedByName}` : ''
   return { version: issue.status, changed: `status${closer}${at(issue.closedAt ?? issue.updatedAt)}, now ${issue.status}` }
@@ -90,17 +91,13 @@ function currentRoom(body: Held, input: OperationInput): Current | null {
   return { version: room.revision, changed: `the outline${who}${at(correction.at)}` }
 }
 
-function currentRegistry(body: Held): Current | null {
-  return typeof body.version === 'number' || typeof body.version === 'string' ? { version: body.version, changed: 'the registry' } : null
-}
-
 function currentSkill(body: Held): Current | null {
-  const skill = isObject(body.skill) ? body.skill : body
+  const skill = isRecord(body.skill) ? body.skill : body
   return typeof skill.revision === 'string' ? { version: skill.revision, changed: `the skill${at(skill.updatedAt)}` } : null
 }
 
 const VERSION: VersionGuard = { field: 'ifMatch', noun: 'the version', read: 'document-version-state-get', current: currentVersion }
-const ROOM: VersionGuard = { field: 'expectedRevision', noun: 'the room', read: 'document-rooms-list', current: currentRoom }
+const ROOM: VersionGuard = { paged: true, field: 'expectedRevision', noun: 'the room', read: 'document-rooms-list', current: currentRoom }
 const SKILL: VersionGuard = { field: 'revision', noun: 'the skill', read: 'platform-skill-get', current: currentSkill }
 
 export const VERSION_GUARDS: Readonly<Record<string, VersionGuard>> = {
@@ -112,17 +109,42 @@ export const VERSION_GUARDS: Readonly<Record<string, VersionGuard>> = {
   'document-version-reject': VERSION,
   'document-version-request-changes': VERSION,
   'annotation-update': { field: 'expectedStatus', noun: 'the issue', read: 'annotation-get', current: currentIssue },
+  'project-issue-update': { field: 'expectedStatus', noun: 'the issue', read: 'project-issue-get', current: currentIssue },
   'document-room-update': ROOM,
   'document-room-correction-revert': ROOM,
   'platform-skill-update': SKILL,
   'platform-skill-files-put': SKILL,
-  'platform-norm-registry-update': { field: 'version', noun: 'the registry', read: 'platform-norm-registry-get', current: currentRegistry },
 }
 
 export type ReadBody = (ctx: McpCallContext, name: string, given: OperationInput & Held) => Promise<{ body: unknown } | { refusal: string }>
 
 const isVersionConflict = ({ status, body }: OperationResult): boolean =>
   status === 412 || (status === 409 && recordIn(recordIn(body).details).reason !== 'stale_draft')
+
+const MOST_PAGES_READ = 25
+const PAGES_PER_READ = 20
+
+function readInputOf(guard: VersionGuard, input: OperationInput, cursor: string | null): OperationInput {
+  if (!guard.paged) return { params: input.params }
+  return { params: { id: String(input.params?.id) }, query: { limit: PAGES_PER_READ, ...(cursor === null ? {} : { cursor }) } }
+}
+
+async function currentOf(
+  guard: VersionGuard,
+  input: OperationInput,
+  read: (cursor: string | null) => Promise<{ body: unknown } | { refusal: string }>,
+): Promise<Current | null> {
+  let cursor: string | null = null
+  for (let asked = 0; asked < MOST_PAGES_READ; asked += 1) {
+    const answer = await read(cursor)
+    if (!('body' in answer)) return null
+    const body = recordIn(answer.body)
+    const now = guard.current(body, input)
+    if (now || !guard.paged || typeof body.nextCursor !== 'string') return now
+    cursor = body.nextCursor
+  }
+  return null
+}
 
 export async function versionConflict(
   ctx: McpCallContext,
@@ -137,8 +159,7 @@ export async function versionConflict(
   const sent = given?.fields[guard?.field ?? '']
   if (!guard || !given || sent === undefined) return null
   const { name, input: chosen } = doorCallOf(guard.read)
-  const read = await readBody(ctx, name, { ...chosen, params: input.params })
-  const now = 'body' in read ? guard.current(recordIn(read.body), input) : null
+  const now = await currentOf(guard, input, (query) => readBody(ctx, name, { ...chosen, ...readInputOf(guard, input, query) }))
   if (!now || String(now.version) === String(sent).replace(/^"(.*)"$/, '$1')) return null
   const call = sendLine(place.op.name, doorInputOf(place, { ...given, fields: { ...given.fields, [guard.field]: now.version } }))
   const again = call ? `To save yours all the same:\n${call}` : `To save yours all the same, send the call again with "${guard.field}": ${JSON.stringify(now.version)}.`

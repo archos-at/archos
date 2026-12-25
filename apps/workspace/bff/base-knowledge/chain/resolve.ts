@@ -1,4 +1,4 @@
-import { applicabilityOf, type BuildingScope } from '../rulesets/applicability'
+import { APPLICABILITY_STRENGTH, type Applicability, applicabilityOf, type BuildingScope } from '../rulesets/applicability'
 import type { DatedEdition } from '../wire/time'
 import type { EditionRole, KnowledgeWorkKind } from '../wire/vocab'
 import { editionInForce, newestInForce, type EditionOnDay } from '../time/editions'
@@ -54,7 +54,7 @@ function editionsOf(graph: KnowledgeGraph, workId: string): readonly GraphEditio
   return index.get(workId) ?? []
 }
 
-export type EditionFor = (workId: string) => EditionOnDay
+type EditionFor = (workId: string) => EditionOnDay
 
 function datedEdition(edition: GraphEdition, work: GraphWork | undefined): DatedEdition {
   const countsFromIssue = !work || !LAW_KINDS.has(work.kind) || edition.owner === 'office'
@@ -67,7 +67,7 @@ function datedEdition(edition: GraphEdition, work: GraphWork | undefined): Dated
   }
 }
 
-export function editionsInForceAt(graph: KnowledgeGraph, date: string): EditionFor {
+function editionsInForceAt(graph: KnowledgeGraph, date: string): EditionFor {
   return (workId) => {
     const work = graph.works.get(workId)
     const editions = editionsOf(graph, workId).map((edition) => datedEdition(edition, work))
@@ -114,12 +114,12 @@ function targetEdition(graph: KnowledgeGraph, relation: GraphRelation, editionFo
   return determined(graph, editionFor(relation.toId))
 }
 
-function supersededWorks(graph: KnowledgeGraph, relations: readonly GraphRelation[]): Set<string> {
+function supersededByAnotherWork(graph: KnowledgeGraph, relations: readonly GraphRelation[]): Set<string> {
   return new Set(
     relations
       .filter((relation) => relation.relationType === 'supersedes')
-      .map((relation) => endWork(graph, relation.toId, relation.toType))
-      .filter((id): id is string => id !== null),
+      .filter((relation) => endWork(graph, relation.fromId, relation.fromType) !== endWork(graph, relation.toId, relation.toType))
+      .map((relation) => relation.toId),
   )
 }
 
@@ -140,8 +140,9 @@ function lawSeeds(
       continue
     }
     const found = editionFor(work.id)
-    if (found.status === 'determined') seeds.push({ workId: work.id, editionId: found.edition.id, route })
-    else if (found.reason !== 'no_edition_in_force') undetermined.push({ workId: work.id, reason: found.reason })
+    if (found.status === 'determined') {
+      if (!superseded.has(found.edition.id)) seeds.push({ workId: work.id, editionId: found.edition.id, route })
+    } else if (found.reason !== 'no_edition_in_force') undetermined.push({ workId: work.id, reason: found.reason })
   }
   return { seeds, undetermined }
 }
@@ -221,18 +222,27 @@ function inScope(work: GraphWork, chain: readonly string[], interpretsInScope: b
   return work.territoryIds.some((id) => chain.includes(id)) || interpretsInScope
 }
 
-function interpreted(
-  graph: KnowledgeGraph,
-  work: GraphWork,
-  relations: readonly GraphRelation[],
-  editionFor: EditionFor,
-): { works: GraphWork[]; editionId: string | null } {
+type ScopeOf = (editionId: string | null) => Applicability | null
+
+const scopeIn = (graph: KnowledgeGraph, building: BuildingScope | null): ScopeOf => (editionId) => {
+  const table = building && editionId ? graph.editions.get(editionId)?.appliesWhen : null
+  return building && table ? applicabilityOf(table, building) : null
+}
+
+function mostApplicable<T extends { interprets: string | null }>(candidates: readonly T[], scopeOf: ScopeOf): T | null {
+  const strength = ({ interprets }: T) => APPLICABILITY_STRENGTH[scopeOf(interprets)?.verdict ?? 'applies']
+  return candidates.toSorted((a, b) => strength(b) - strength(a))[0] ?? null
+}
+
+function interpreted(graph: KnowledgeGraph, work: GraphWork, context: UnroutedContext): { works: GraphWork[]; editionId: string | null } {
+  const { relations, editionFor, scopeOf } = context
   const own = new Set([work.id, ...editionsOf(graph, work.id).map((edition) => edition.id)])
   const found = relations.filter((candidate) => candidate.relationType === 'interprets' && own.has(candidate.fromId))
   const works = found
     .map((relation) => endWork(graph, relation.toId, relation.toType))
     .flatMap((id) => (id && graph.works.get(id) ? [graph.works.get(id) as GraphWork] : []))
-  return { works, editionId: found[0] ? (targetEdition(graph, found[0], editionFor)?.id ?? null) : null }
+  const targets = found.map((relation) => ({ interprets: targetEdition(graph, relation, editionFor)?.id ?? null }))
+  return { works, editionId: mostApplicable(targets, scopeOf)?.interprets ?? null }
 }
 
 function editionCurrentOn(graph: KnowledgeGraph, workId: string, day: string): GraphEdition | null {
@@ -244,18 +254,18 @@ function commentaryOfBoundEdition(
   graph: KnowledgeGraph,
   commentaryEditions: readonly GraphEdition[],
   interpretedWorks: readonly GraphWork[],
-  context: { date: string; boundEditions: ReadonlySet<string> },
+  context: { date: string; boundEditions: ReadonlySet<string>; scopeOf: ScopeOf },
 ): { commentary: GraphEdition; interprets: string } | null {
-  for (const interpretedWork of interpretedWorks) {
+  const found = interpretedWorks.flatMap((interpretedWork) => {
     const bound = editionsOf(graph, interpretedWork.id).find((edition) => context.boundEditions.has(edition.id))
-    if (!bound) continue
+    if (!bound) return []
     const written = commentaryEditions.filter(
       (commentary) => editionCurrentOn(graph, interpretedWork.id, editionDate(commentary))?.id === bound.id,
     )
     const commentary = newestEdition(written, context.date)
-    if (commentary) return { commentary, interprets: bound.id }
-  }
-  return null
+    return commentary ? [{ commentary, interprets: bound.id }] : []
+  })
+  return mostApplicable(found, context.scopeOf)
 }
 
 interface UnroutedContext {
@@ -265,6 +275,7 @@ interface UnroutedContext {
   relations: readonly GraphRelation[]
   boundEditions: ReadonlySet<string>
   boundWorks: ReadonlySet<string>
+  scopeOf: ScopeOf
 }
 
 function newestAs(work: GraphWork, role: EditionRole, editions: readonly GraphEdition[], date: string): EditionUse[] {
@@ -284,7 +295,7 @@ function editionsBesideTheBound(work: GraphWork, editions: readonly GraphEdition
 }
 
 function commentaryUses(graph: KnowledgeGraph, work: GraphWork, editions: readonly GraphEdition[], context: UnroutedContext): EditionUse[] {
-  const target = interpreted(graph, work, context.relations, context.editionFor)
+  const target = interpreted(graph, work, context)
   const interpretsHere = target.works.some(
     (interpretedWork) => inScope(interpretedWork, context.chain, false) || context.boundWorks.has(interpretedWork.id),
   )
@@ -308,11 +319,10 @@ function unroutedUses(graph: KnowledgeGraph, work: GraphWork, context: UnroutedC
 
 export const roleRank = (role: EditionRole) => ROLE_ORDER.indexOf(role)
 
-function narrowed(graph: KnowledgeGraph, uses: readonly EditionUse[], scope: BuildingScope): EditionUse[] {
+function narrowed(uses: readonly EditionUse[], scopeOf: ScopeOf): EditionUse[] {
   return uses.flatMap((use) => {
-    const table = use.editionId ? graph.editions.get(use.editionId)?.appliesWhen : null
-    if (!table) return [use]
-    const applicability = applicabilityOf(table, scope)
+    const applicability = scopeOf(use.editionId) ?? (use.role === 'interpretation' ? scopeOf(use.relatedEditionId) : null)
+    if (!applicability) return [use]
     return applicability.verdict === 'not_applicable' ? [] : [{ ...use, applicability }]
   })
 }
@@ -322,11 +332,11 @@ export function resolveChain(
   leafId: string,
   date: string,
   building: BuildingScope | null = null,
-  editionFor: EditionFor = editionsInForceAt(graph, date),
 ): ResolvedChain {
+  const editionFor = editionsInForceAt(graph, date)
   const chain = chainAt(leafId, date, graph)
   const relations = effectiveRelations(graph, date)
-  const superseded = supersededWorks(graph, relations)
+  const superseded = supersededByAnotherWork(graph, relations)
   const { seeds, undetermined } = lawSeeds(graph, chain, superseded, editionFor)
   const bindings = followRoutes(graph, seeds, relations, editionFor)
   const displaced = displacements(graph, bindings, relations)
@@ -338,13 +348,14 @@ export function resolveChain(
   )
   const boundEditions = new Set(bindings.flatMap((binding) => (binding.editionId ? [binding.editionId] : [])))
   const boundWorks = new Set(bindings.map((binding) => binding.workId))
-  const unrouted = { chain, date, editionFor, relations, boundEditions, boundWorks }
+  const scopeOf = scopeIn(graph, building)
+  const unrouted = { chain, date, editionFor, relations, boundEditions, boundWorks, scopeOf }
   for (const work of graph.works.values()) {
     if (LAW_KINDS.has(work.kind) && boundWorks.has(work.id)) continue
     uses.push(...unroutedUses(graph, work, unrouted))
   }
   const titles = new Map([...graph.works.values()].map((work) => [work.id, work.title]))
-  const named = building ? narrowed(graph, uses, building) : uses
+  const named = narrowed(uses, scopeOf)
   named.sort(
     (a, b) =>
       roleRank(a.role) - roleRank(b.role) ||

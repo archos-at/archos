@@ -18,7 +18,7 @@ function candidate(id: string, filename: string): BimModelHeaderView {
     elementCount: 100,
     errorMessage: null,
     summary: null,
-    updatedAt: '2026-01-01T00:00:00.000Z',
+    arrivedAt: '2026-01-01T00:00:00.000Z',
   }
 }
 
@@ -64,15 +64,6 @@ describe('IfcModelCompare', () => {
   it('runs on demand, not on mount — it reads both revisions in full', () => {
     render(<IfcModelCompare modelId="m-v3" candidates={CANDIDATES} />)
     expect(fetchMock).not.toHaveBeenCalled()
-  })
-
-  it('names the revision the numbers are the difference to', async () => {
-    fetchMock.mockResolvedValue(ok(comparison(17)))
-    const user = userEvent.setup()
-    render(<IfcModelCompare modelId="m-v3" candidates={CANDIDATES} />)
-
-    await user.click(screen.getByRole('button', { name: /compare/i }))
-    await waitFor(() => expect(screen.getByText(/Compared against Haus-A_v2.ifc/)).toBeInTheDocument())
   })
 
   it('keeps naming the revision it actually ran against after the select moves', async () => {

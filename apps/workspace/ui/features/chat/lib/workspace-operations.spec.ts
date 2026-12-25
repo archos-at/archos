@@ -11,7 +11,8 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { getByPath } from '@/i18n/translate'
 import type { StoredAction, StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { liveLine } from './turn-events'
-import { foldRows, operationStep, type WorkRound, type WorkRow } from './work-list'
+import { derivationOverview, openPoints } from './derivation-basis'
+import { foldRows, operationStep, recoveredFailures, roundGist, type WorkRound, type WorkRow } from './work-list'
 import { settledHead, workParts, workPartsText } from './work-sentence'
 import { OPERATION_WORDING } from '@/shared/operation-wording'
 import { workspaceReadName } from './workspace-operations'
@@ -50,6 +51,87 @@ describe('the wording of a workspace operation', () => {
         typeof getByPath(chat, `thinking.work.operation.${phrase}.name`) !== 'string'
     )
     expect(missing.map(([name]) => name)).toEqual([])
+  })
+})
+
+describe('what a workspace call came to', () => {
+  const remove = (fields: Partial<StoredAction>): StoredAction => ({ ...call('conversation-delete'), ...fields })
+
+  test('a proposal is named as one and never as done', () => {
+    const proposed = remove({ proposed: true })
+    expect(settledHead(tDe, proposed)).toBe('Vorgeschlagen: Chat löschen')
+    expect(workPartsText(workParts(tDe, proposed))).toBe('Chat löschen: vorgeschlagen')
+    expect(settledHead(tDe, remove({}))).not.toContain('Vorgeschlagen')
+  })
+
+  test('a proposed and a finished call of one operation stay two rows', () => {
+    expect(foldRows([row(remove({ proposed: true })), row(remove({}))])).toHaveLength(2)
+  })
+
+  test.each([
+    ['unavailable', 'nicht vorhanden oder kein Zugriff'],
+    ['busy', 'zu viele Abrufe auf einmal'],
+    ['unclear', 'bitte prüfen'],
+  ] as const)('a failed change says why: %s', (failure, words) => {
+    expect(workParts(tDe, remove({ status: 'error', failure })).note).toContain(words)
+  })
+
+  test('a change whose answer was lost is not called failed', () => {
+    expect(workParts(tDe, remove({ status: 'error', failure: 'unclear' })).result).toBe('ohne Rückmeldung')
+  })
+
+  test('a read whose answer was lost was only not reached', () => {
+    const read: StoredAction = { ...call('project-list', 'error'), failure: 'unclear' }
+    expect(workParts(tDe, read).note).toContain('nicht erreichbar')
+  })
+
+  test('nothing makes good a change whose answer was lost, and a proposal makes good no failure', () => {
+    const recovered = (failure: StoredAction['failure'], proposed: boolean) =>
+      recoveredFailures([
+        { id: 'bad', isComplete: true, action: remove({ status: 'error', failure }) },
+        { id: 'good', isComplete: true, action: remove(proposed ? { proposed } : {}) },
+      ] as StoredThinkingStep[]).has('bad')
+    expect(recovered('unclear', false)).toBe(false)
+    expect(recovered('busy', true)).toBe(false)
+    expect(recovered('busy', false)).toBe(true)
+  })
+
+  test.each([
+    ['another search', { verb: 'search', shelf: 'project', query: 'Fluchtweg' }, { verb: 'search', shelf: 'project', query: 'Schallschutz' }],
+    ['another page', { verb: 'read', target: 'Plan.pdf', pages: '5' }, { verb: 'read', target: 'Plan.pdf', pages: '2' }],
+  ] as const)('%s that came back does not hide a failed call', (_name, failed, other) => {
+    const ids = (second: object) =>
+      [...recoveredFailures([
+        { id: 'bad', isComplete: true, action: { ...failed, status: 'error', failure: 'busy' } },
+        { id: 'next', isComplete: true, action: { ...second, status: 'ok' } },
+      ] as StoredThinkingStep[])]
+    expect(ids(other)).toEqual([])
+    expect(ids(failed)).toEqual(['bad'])
+  })
+
+  test('a call that failed after an earlier one worked stays failed', () => {
+    const steps = [
+      { id: 'good', isComplete: true, action: remove({}) },
+      { id: 'bad', isComplete: true, action: remove({ status: 'error', failure: 'busy' }) },
+    ] as StoredThinkingStep[]
+    expect(recoveredFailures(steps).size).toBe(0)
+  })
+
+  test('asking the person back is not research', () => {
+    const asked = (tool: string) => derivationOverview([{ id: 't', kind: 'tool', tool, isComplete: true }] as StoredThinkingStep[], []).researched
+    expect(asked('ask_user')).toBe(false)
+    expect(asked('knowledge_search')).toBe(true)
+  })
+
+  test('a folded step tells failed calls from those without a result', () => {
+    const gist = roundGist(
+      round(remove({ status: 'error', failure: 'busy' }), remove({ status: 'error', failure: 'unclear' }), call('project-list', 'empty'))
+    )
+    expect(gist).toMatchObject({ calls: 3, failed: 1, misses: 2 })
+  })
+
+  test('a read says how much it found', () => {
+    expect(workParts(tDe, { ...call('project-list'), counts: { items: 3 } }).result).toBe('3\u00A0Einträge')
   })
 })
 
@@ -147,6 +229,74 @@ describe('a workspace step says what it does', () => {
     expect(operationStep(round(call('task-delegate'), call('memory-note-create')))).toBeNull()
     expect(operationStep(round(call('project-member-list')))).toBe('people')
     expect(operationStep(round(call('no-such-route')))).toBeNull()
+  })
+})
+
+describe('a step that used a connector', () => {
+  const DRIVE = '3c2b1a0f-9e8d-4c7b-a6f5-4e3d2c1b0a9f'
+  const NOTION = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d'
+  const used = (connectorId: string, title: string, fields: Partial<StoredAction> = {}): StoredAction => ({
+    ...call('connector-call'),
+    connectorId,
+    title,
+    ...fields,
+  })
+
+  test('names the connector where it is one, and says the plain sentence where it is several', () => {
+    const drive = used(DRIVE, 'Google Drive')
+    expect(workPartsText(workParts(tDe, drive))).toBe('Verwendet Google Drive')
+    expect(settledHead(tDe, drive)).toBe('Google Drive verwendet')
+    expect(settledHead(tEn, { ...drive, target: 'connector-tool-find' })).toBe('Looked for a tool of Google Drive')
+    expect(settledHead(tDe, { ...drive, proposed: true })).toBe('Vorgeschlagen: Google Drive verwenden')
+    expect(workPartsText(workParts(tDe, call('connector-tool-find')))).toBe('Sucht ein Werkzeug in den Konnektoren')
+  })
+
+  test('names the tool it used there, running, done, proposed and failed', () => {
+    const made = used(NOTION, 'Notion', { connectorTool: 'Create Notion pages' })
+    expect(workPartsText(workParts(tDe, made))).toBe('Verwendet „Create Notion pages“ in Notion')
+    expect(settledHead(tDe, made)).toBe('„Create Notion pages“ in Notion verwendet')
+    expect(settledHead(tEn, { ...made, proposed: true })).toBe('Proposed: Use “Create Notion pages” in Notion')
+    expect(openPoints(tDe, [round({ ...made, status: 'error', failure: 'unreachable' })])).toEqual([
+      'Nicht beurteilbar, weil die Anfrage „Create Notion pages“ an Notion fehlgeschlagen ist.',
+    ])
+  })
+
+  test('three tools of one connector stay three lines, and one is not made good by another', () => {
+    const tools = ['Search Notion', 'Fetch Notion content', 'Create Notion pages'].map((connectorTool) => used(NOTION, 'Notion', { connectorTool }))
+    expect(foldRows(tools.map((action, index) => ({ ...row(action), id: `r${index}` })))).toHaveLength(3)
+    const steps = [
+      { id: 'bad', isComplete: true, action: { ...tools[0], status: 'error', failure: 'busy' } },
+      { id: 'good', isComplete: true, action: tools[1] },
+    ] as StoredThinkingStep[]
+    expect(recoveredFailures(steps).has('bad')).toBe(false)
+  })
+
+  test('folds with calls to the same connector only, and keeps its name', () => {
+    const drives = Array.from({ length: 3 }, () => used(DRIVE, 'Google Drive'))
+    const folded = foldRows([...drives, used(NOTION, 'Notion')].map((action, index) => ({ ...row(action), id: `r${index}` })))
+    expect(folded).toHaveLength(2)
+    const [first] = folded
+    expect(workParts(tDe, first!.action, { fold: first!.fold }).object).toBe('Verwendet Google Drive')
+  })
+
+  test('is not made good by another connector', () => {
+    const recovered = (connectorId: string) =>
+      recoveredFailures([
+        { id: 'bad', isComplete: true, action: used(DRIVE, 'Google Drive', { status: 'error', failure: 'busy' }) },
+        { id: 'good', isComplete: true, action: used(connectorId, 'Service') },
+      ] as StoredThinkingStep[]).has('bad')
+    expect(recovered(DRIVE)).toBe(true)
+    expect(recovered(NOTION)).toBe(false)
+  })
+
+  test('is one mark for each connector in the folded step', () => {
+    const gist = roundGist(round(used(DRIVE, 'Google Drive'), used(DRIVE, 'Google Drive'), used(NOTION, 'Notion'), call('project-list')))
+    expect(gist.marks.map(({ target, connectorId }) => connectorId ?? target)).toEqual([DRIVE, NOTION, 'project-list'])
+  })
+
+  test('that failed is named by its connector among the open points', () => {
+    const failed = used(DRIVE, 'Google Drive', { status: 'error', failure: 'unreachable' })
+    expect(openPoints(tDe, [round(failed)])).toEqual(['Nicht beurteilbar, weil die Anfrage an Google Drive fehlgeschlagen ist.'])
   })
 })
 

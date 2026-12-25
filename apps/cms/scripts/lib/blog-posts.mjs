@@ -10,6 +10,7 @@ import { withoutIds } from './lexical.mjs';
 import { parseMdxPost } from './mdx-post.mjs';
 
 export const LOCALES = ['de', 'en'];
+export const CONTENT = path.resolve(import.meta.dirname, '../../../website/src/content/blog');
 
 /** Every post file under `contentDir/<locale>/*.mdx`, parsed. */
 export function readPosts(contentDir) {
@@ -116,4 +117,10 @@ export function stableJson(value) {
 /** What the import owns of a record, as one hash: ids an editor's save renumbers are left out. */
 export function contentHash(record) {
   return createHash('sha256').update(stableJson(withoutIds(record))).digest('hex');
+}
+
+export function importedRecords(contentDir) {
+  return pairPosts(readPosts(contentDir))
+    .map(toRecord)
+    .map((record) => ({ importHash: contentHash(record), ...record }));
 }

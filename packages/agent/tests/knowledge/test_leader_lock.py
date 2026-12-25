@@ -8,7 +8,7 @@ from agent.knowledge import leader_lock as lock_module
 from agent.knowledge.leader_lock import keyed_lock
 from agent.knowledge.leader_lock import leader_lock
 from agent.knowledge.leader_lock import leader_lock_async
-from agent.knowledge.leader_lock import require_direct_dsns
+from agent.knowledge.leader_lock import require_direct_dsn
 
 DIRECT = "postgresql://agent:pw@grid-pg-rw:5432/jobs"  # pragma: allowlist secret
 POOLED = "postgresql+psycopg://agent:pw@grid-pg-pooler-rw:5432/jobs"  # pragma: allowlist secret
@@ -16,7 +16,7 @@ POOLED = "postgresql+psycopg://agent:pw@grid-pg-pooler-rw:5432/jobs"  # pragma: 
 
 @pytest.fixture(autouse=True)
 def _no_database(monkeypatch):
-    for name in ("LOCK_DB_URL", "LISTEN_DB_URL", "SUMMARY_DB", "NAT_JOB_STORE_DB_URL"):
+    for name in ("LOCK_DB_URL", "SUMMARY_DB", "NAT_JOB_STORE_DB_URL"):
         monkeypatch.delenv(name, raising=False)
 
 
@@ -245,72 +245,28 @@ def test_a_keyed_lock_that_times_out_ends_its_session_and_does_not_run_the_body(
 SQLITE = "sqlite+aiosqlite:///./summaries.db"
 
 
-def test_without_a_postgres_database_nothing_is_required():
-    require_direct_dsns(listen=True)
-    require_direct_dsns(listen=False)
+def test_without_a_postgres_database_nothing_is_required(monkeypatch):
+    require_direct_dsn()
 
-
-def test_a_sqlite_process_needs_no_direct_dsn(monkeypatch):
     monkeypatch.setenv("SUMMARY_DB", SQLITE)
     monkeypatch.setenv("NAT_JOB_STORE_DB_URL", "sqlite+aiosqlite:///./jobs.db")
-
-    require_direct_dsns(listen=True)
+    require_direct_dsn()
 
 
 @pytest.mark.parametrize("name", ["SUMMARY_DB", "NAT_JOB_STORE_DB_URL"])
-def test_a_postgres_web_process_without_the_lock_dsn_cannot_start(monkeypatch, name):
+def test_a_postgres_process_without_the_lock_dsn_cannot_start(monkeypatch, name):
     monkeypatch.setenv(name, POOLED)
-    monkeypatch.setenv("LISTEN_DB_URL", DIRECT)
-
-    with pytest.raises(RuntimeError, match="LOCK_DB_URL is not set") as raised:
-        require_direct_dsns(listen=True)
-
-    assert "LISTEN_DB_URL" not in str(raised.value)
-
-
-def test_a_postgres_web_process_without_the_listen_dsn_cannot_start(monkeypatch):
-    monkeypatch.setenv("SUMMARY_DB", POOLED)
-    monkeypatch.setenv("LOCK_DB_URL", DIRECT)
-
-    with pytest.raises(RuntimeError, match="LISTEN_DB_URL is not set") as raised:
-        require_direct_dsns(listen=True)
-
-    assert "LOCK_DB_URL" not in str(raised.value)
-
-
-def test_the_message_names_every_missing_variable(monkeypatch):
-    monkeypatch.setenv("SUMMARY_DB", POOLED)
-
-    with pytest.raises(RuntimeError, match="LOCK_DB_URL is not set; LISTEN_DB_URL is not set"):
-        require_direct_dsns(listen=True)
-
-
-def test_a_worker_needs_the_lock_dsn_but_not_the_listen_dsn(monkeypatch):
-    monkeypatch.setenv("SUMMARY_DB", POOLED)
 
     with pytest.raises(RuntimeError, match="LOCK_DB_URL is not set"):
-        require_direct_dsns(listen=False)
+        require_direct_dsn()
 
     monkeypatch.setenv("LOCK_DB_URL", DIRECT)
-    require_direct_dsns(listen=False)  # no LISTEN here: it never serves a stream
+    require_direct_dsn()
 
 
-def test_the_check_passes_when_both_are_set(monkeypatch):
+def test_a_direct_dsn_that_is_not_postgres_is_refused_on_a_postgres_process(monkeypatch):
     monkeypatch.setenv("SUMMARY_DB", POOLED)
-    monkeypatch.setenv("NAT_JOB_STORE_DB_URL", POOLED)
-    monkeypatch.setenv("LOCK_DB_URL", DIRECT)
-    monkeypatch.setenv("LISTEN_DB_URL", DIRECT)
+    monkeypatch.setenv("LOCK_DB_URL", SQLITE)
 
-    require_direct_dsns(listen=True)
-    require_direct_dsns(listen=False)
-
-
-@pytest.mark.parametrize("name", ["LOCK_DB_URL", "LISTEN_DB_URL"])
-def test_a_direct_dsn_that_is_not_postgres_is_refused_on_a_postgres_process(monkeypatch, name):
-    monkeypatch.setenv("SUMMARY_DB", POOLED)
-    monkeypatch.setenv("LOCK_DB_URL", DIRECT)
-    monkeypatch.setenv("LISTEN_DB_URL", DIRECT)
-    monkeypatch.setenv(name, SQLITE)
-
-    with pytest.raises(RuntimeError, match=f"{name} is not a PostgreSQL URL"):
-        require_direct_dsns(listen=True)
+    with pytest.raises(RuntimeError, match="LOCK_DB_URL is not a PostgreSQL URL"):
+        require_direct_dsn()

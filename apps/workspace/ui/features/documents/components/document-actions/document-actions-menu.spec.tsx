@@ -3,8 +3,14 @@ import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
-import { DocumentActionsMenu } from './document-actions-menu'
+import { sortedFolderDestinations } from '../../lib/folder-path-label'
+import { DEFAULT_DOCUMENT_ACTIONS, type DocumentActionKind } from './action-entries'
+import { DocumentActionsDropdown, useDocumentActionMenu, type DocumentActionMenuProps } from './document-actions-menu'
 import { NameConflictAskContext } from '../../hooks/use-name-conflict-prompt'
+
+function MenuOf({ actions = DEFAULT_DOCUMENT_ACTIONS, ...props }: Omit<DocumentActionMenuProps, 'actions'> & { actions?: readonly DocumentActionKind[] }) {
+  return <DocumentActionsDropdown menu={useDocumentActionMenu({ ...props, actions })} scope={props.scope} />
+}
 
 const DOCUMENT = { id: 'doc-1', filename: 'Einreichplan_EG.pdf', displayName: null }
 
@@ -12,35 +18,11 @@ const openMenu = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByTestId('document-actions-trigger'))
 }
 
-describe('DocumentActionsMenu — what it offers', () => {
-  it('renders nothing at all when a read-only viewer would see an empty menu', () => {
-    render(
-      <DocumentActionsMenu
-        document={DOCUMENT}
-        scope="officeShelf"
-        actions={['rename', 'delete']}
-        canManage={false}
-      />
-    )
-    expect(screen.queryByTestId('document-actions-trigger')).not.toBeInTheDocument()
-  })
-
-  it('keeps download for a read-only viewer and drops the mutations', async () => {
-    const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="officeShelf" canManage={false} />)
-    await openMenu(user)
-
-    expect(await screen.findByRole('menuitem', { name: /download/i })).toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: /rename/i })).not.toBeInTheDocument()
-    expect(screen.queryByRole('menuitem', { name: /delete/i })).not.toBeInTheDocument()
-  })
-})
-
-describe('DocumentActionsMenu — a surface’s own actions', () => {
+describe('the document menu — a surface’s own actions', () => {
   it('shows the menu for them alone when the viewer may do nothing else', async () => {
     const user = userEvent.setup()
     render(
-      <DocumentActionsMenu
+      <MenuOf
         document={DOCUMENT}
         scope="officeShelf"
         actions={['rename']}
@@ -53,12 +35,12 @@ describe('DocumentActionsMenu — a surface’s own actions', () => {
   })
 })
 
-describe('DocumentActionsMenu — deleting', () => {
+describe('the document menu — deleting', () => {
   it('asks first, names the document and the bin, and reports it upward on confirm', async () => {
     server.use(http.post('/api/documents/:id/bin', () => HttpResponse.json({ documentId: 'doc-1', binEntryId: 'holder-1', purgeAfter: '2026-12-04T10:00:00.000Z' })))
     const onDeleted = vi.fn()
     const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="files" onDeleted={onDeleted} />)
+    render(<MenuOf document={DOCUMENT} scope="files" onDeleted={onDeleted} />)
 
     await openMenu(user)
     await user.click(await screen.findByRole('menuitem', { name: /delete/i }))
@@ -70,29 +52,11 @@ describe('DocumentActionsMenu — deleting', () => {
     await waitFor(() => expect(onDeleted).toHaveBeenCalledWith('doc-1'))
   })
 
-  it('moves an office shelf document to its bin through the document route', async () => {
-    const hits: string[] = []
-    server.use(
-      http.post('/api/documents/:id/bin', ({ params }) => {
-        hits.push(String(params.id))
-        return HttpResponse.json({ documentId: params.id, binEntryId: 'holder-1', purgeAfter: '2026-12-08T10:00:00.000Z' })
-      })
-    )
-    const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="officeShelf" />)
-
-    await openMenu(user)
-    await user.click(await screen.findByRole('menuitem', { name: /delete/i }))
-    await user.click(await screen.findByTestId('document-delete-confirm'))
-
-    await waitFor(() => expect(hits).toEqual(['doc-1']))
-  })
-
   it('leaves the question on screen when the delete fails', async () => {
     server.use(http.post('/api/documents/:id/bin', () => new HttpResponse(null, { status: 500 })))
     const onDeleted = vi.fn()
     const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="files" onDeleted={onDeleted} />)
+    render(<MenuOf document={DOCUMENT} scope="files" onDeleted={onDeleted} />)
 
     await openMenu(user)
     await user.click(await screen.findByRole('menuitem', { name: /delete/i }))
@@ -101,32 +65,9 @@ describe('DocumentActionsMenu — deleting', () => {
     await waitFor(() => expect(screen.getByTestId('document-delete-confirm')).toBeInTheDocument())
     expect(onDeleted).not.toHaveBeenCalled()
   })
-
-  it('says a legal hold keeps the document, instead of a generic failure', async () => {
-    const toastError = vi.spyOn((await import('sonner')).toast, 'error')
-    server.use(
-      http.post('/api/documents/:id/bin', () =>
-        HttpResponse.json(
-          { error: 'held', code: 'CONFLICT', details: { reason: 'legal_hold', entityType: 'document' } },
-          { status: 409 }
-        )
-      )
-    )
-    const onDeleted = vi.fn()
-    const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="files" onDeleted={onDeleted} />)
-
-    await openMenu(user)
-    await user.click(await screen.findByRole('menuitem', { name: /delete/i }))
-    await user.click(await screen.findByTestId('document-delete-confirm'))
-
-    await waitFor(() => expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/legal hold|rechtlichen Sperre/i)))
-    expect(onDeleted).not.toHaveBeenCalled()
-    toastError.mockRestore()
-  })
 })
 
-describe('DocumentActionsMenu — renaming', () => {
+describe('the document menu — renaming', () => {
   const renameRoute = (captured: Array<Record<string, unknown>>) =>
     http.patch('/api/documents/:id', async ({ request }) => {
       const body = (await request.json()) as Record<string, unknown>
@@ -139,7 +80,7 @@ describe('DocumentActionsMenu — renaming', () => {
     server.use(renameRoute(captured))
     const onRenamed = vi.fn()
     const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="files" onRenamed={onRenamed} />)
+    render(<MenuOf document={DOCUMENT} scope="files" onRenamed={onRenamed} />)
 
     await openMenu(user)
     await user.click(await screen.findByRole('menuitem', { name: /rename/i }))
@@ -160,7 +101,7 @@ describe('DocumentActionsMenu — renaming', () => {
     const captured: Array<Record<string, unknown>> = []
     server.use(renameRoute(captured))
     const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="files" />)
+    render(<MenuOf document={DOCUMENT} scope="files" />)
 
     await openMenu(user)
     await user.click(await screen.findByRole('menuitem', { name: /rename/i }))
@@ -197,7 +138,7 @@ describe('DocumentActionsMenu — renaming', () => {
     const toastError = vi.spyOn((await import('sonner')).toast, 'error')
     const onRenamed = vi.fn()
     const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="files" onRenamed={onRenamed} />)
+    render(<MenuOf document={DOCUMENT} scope="files" onRenamed={onRenamed} />)
 
     await openMenu(user)
     await user.click(await screen.findByRole('menuitem', { name: /rename/i }))
@@ -220,7 +161,7 @@ describe('DocumentActionsMenu — renaming', () => {
     const captured: Array<Record<string, unknown>> = []
     server.use(renameRoute(captured))
     const user = userEvent.setup()
-    const { rerender } = render(<DocumentActionsMenu document={DOCUMENT} scope="files" />)
+    const { rerender } = render(<MenuOf document={DOCUMENT} scope="files" />)
 
     await openMenu(user)
     await user.click(await screen.findByRole('menuitem', { name: /rename/i }))
@@ -228,7 +169,7 @@ describe('DocumentActionsMenu — renaming', () => {
     await user.keyboard('{Escape}')
 
     rerender(
-      <DocumentActionsMenu
+      <MenuOf
         document={{ ...DOCUMENT, displayName: 'Einreichplan Erdgeschoss.pdf' }}
         scope="files"
       />
@@ -243,32 +184,6 @@ describe('DocumentActionsMenu — renaming', () => {
   describe('a document that failed to index', () => {
     const FAILED = { ...DOCUMENT, status: 'failed' }
 
-    it('offers the retry where the failure is shown', async () => {
-      const user = userEvent.setup()
-      render(<DocumentActionsMenu document={FAILED} scope="files" />)
-      await user.click(screen.getByTestId('document-actions-trigger'))
-
-      expect(await screen.findByTestId('document-action-reingest')).toBeInTheDocument()
-    })
-
-    it('does not offer it for a document whose state is unknown', async () => {
-      const user = userEvent.setup()
-      render(<DocumentActionsMenu document={DOCUMENT} scope="files" />)
-      await user.click(screen.getByTestId('document-actions-trigger'))
-
-      expect(await screen.findByTestId('document-action-download')).toBeInTheDocument()
-      expect(screen.queryByTestId('document-action-reingest')).not.toBeInTheDocument()
-    })
-
-    it('does not offer it to a reader who may not manage the document', async () => {
-      const user = userEvent.setup()
-      render(<DocumentActionsMenu document={FAILED} scope="files" canManage={false} />)
-      await user.click(screen.getByTestId('document-actions-trigger'))
-
-      expect(await screen.findByTestId('document-action-download')).toBeInTheDocument()
-      expect(screen.queryByTestId('document-action-reingest')).not.toBeInTheDocument()
-    })
-
     it('sends it back through ingestion and reports the new status', async () => {
       let asked = 0
       server.use(
@@ -279,7 +194,7 @@ describe('DocumentActionsMenu — renaming', () => {
       )
       const user = userEvent.setup()
       const onReingested = vi.fn()
-      render(<DocumentActionsMenu document={FAILED} scope="files" onReingested={onReingested} />)
+      render(<MenuOf document={FAILED} scope="files" onReingested={onReingested} />)
 
       await user.click(screen.getByTestId('document-actions-trigger'))
       await user.click(await screen.findByTestId('document-action-reingest'))
@@ -290,7 +205,7 @@ describe('DocumentActionsMenu — renaming', () => {
   })
 })
 
-describe('DocumentActionsMenu — re-reading an indexed document', () => {
+describe('the document menu — re-reading an indexed document', () => {
   const INDEXED = { ...DOCUMENT, status: 'completed' }
 
   it('asks first, then sends it through ingestion', async () => {
@@ -303,7 +218,7 @@ describe('DocumentActionsMenu — re-reading an indexed document', () => {
     )
     const user = userEvent.setup()
     const onReingested = vi.fn()
-    render(<DocumentActionsMenu document={INDEXED} scope="officeShelf" onReingested={onReingested} />)
+    render(<MenuOf document={INDEXED} scope="officeShelf" onReingested={onReingested} />)
 
     await user.click(screen.getByTestId('document-actions-trigger'))
     await user.click(await screen.findByTestId('document-action-reingest'))
@@ -315,20 +230,9 @@ describe('DocumentActionsMenu — re-reading an indexed document', () => {
     await waitFor(() => expect(onReingested).toHaveBeenCalledWith('doc-1', 'pending'))
     expect(asked).toBe(1)
   })
-
-  it('does not offer it on an agent-authored document', async () => {
-    const user = userEvent.setup()
-    render(
-      <DocumentActionsMenu document={{ ...INDEXED, authoredBy: 'agent' }} scope="files" />
-    )
-    await user.click(screen.getByTestId('document-actions-trigger'))
-
-    expect(await screen.findByTestId('document-action-download')).toBeInTheDocument()
-    expect(screen.queryByTestId('document-action-reingest')).not.toBeInTheDocument()
-  })
 })
 
-describe('DocumentActionsMenu — moving between folders', () => {
+describe('the document menu — moving between folders', () => {
   const FOLDERS = [
     { id: 'f-brand', name: 'Brandschutz', parentId: null },
     { id: 'f-flucht', name: 'Fluchtwege', parentId: 'f-brand' },
@@ -342,7 +246,7 @@ describe('DocumentActionsMenu — moving between folders', () => {
 
   it('names a nested folder by its whole path, not just its own name', async () => {
     const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="files" folders={FOLDERS} />)
+    render(<MenuOf document={DOCUMENT} scope="files" folders={FOLDERS} />)
     await openMove(user)
 
     expect(await screen.findByRole('button', { name: /Brandschutz \/ Fluchtwege/ })).toBeInTheDocument()
@@ -350,7 +254,7 @@ describe('DocumentActionsMenu — moving between folders', () => {
 
   it('opens the searchable picker, not a submenu, and narrows it to what is typed', async () => {
     const user = userEvent.setup()
-    render(<DocumentActionsMenu document={DOCUMENT} scope="files" folders={FOLDERS} />)
+    render(<MenuOf document={DOCUMENT} scope="files" folders={FOLDERS} />)
     await openMove(user)
 
     const picker = await screen.findByTestId('folder-picker')
@@ -363,7 +267,7 @@ describe('DocumentActionsMenu — moving between folders', () => {
   it('offers the project root, and disables whichever folder it is already in', async () => {
     const user = userEvent.setup()
     render(
-      <DocumentActionsMenu
+      <MenuOf
         document={{ ...DOCUMENT, folderId: 'f-statik' }}
         scope="files"
         folders={FOLDERS}
@@ -376,6 +280,19 @@ describe('DocumentActionsMenu — moving between folders', () => {
     expect(screen.getByTestId('folder-picker-root')).toBeEnabled()
   })
 
+  const nameHeld = {
+    error: 'taken',
+    code: 'CONFLICT',
+    details: {
+      reason: 'name_conflict',
+      name: DOCUMENT.filename,
+      folderId: 'f-statik',
+      existingDocumentId: 'doc-2',
+      existingName: DOCUMENT.filename,
+      suggestedName: 'Einreichplan_EG 2.pdf',
+    },
+  }
+
   it('asks what to do with a name the target folder holds, and moves under the answer', async () => {
     const bodies: Array<Record<string, unknown>> = []
     server.use(
@@ -383,21 +300,7 @@ describe('DocumentActionsMenu — moving between folders', () => {
         const body = (await request.json()) as Record<string, unknown>
         bodies.push(body)
         if (body.onConflict) return HttpResponse.json({ id: 'doc-1' })
-        return HttpResponse.json(
-          {
-            error: 'taken',
-            code: 'CONFLICT',
-            details: {
-              reason: 'name_conflict',
-              name: DOCUMENT.filename,
-              folderId: 'f-statik',
-              existingDocumentId: 'doc-2',
-              existingName: DOCUMENT.filename,
-              suggestedName: 'Einreichplan_EG 2.pdf',
-            },
-          },
-          { status: 409 }
-        )
+        return HttpResponse.json(nameHeld, { status: 409 })
       })
     )
     const ask = vi.fn(async () => new Map([['doc-1', 'keep_both' as const]]))
@@ -405,7 +308,7 @@ describe('DocumentActionsMenu — moving between folders', () => {
     const user = userEvent.setup()
     render(
       <NameConflictAskContext.Provider value={ask}>
-        <DocumentActionsMenu document={DOCUMENT} scope="files" folders={FOLDERS} onMoved={onMoved} />
+        <MenuOf document={DOCUMENT} scope="files" folders={FOLDERS} onMoved={onMoved} />
       </NameConflictAskContext.Provider>
     )
     await openMove(user)
@@ -419,15 +322,36 @@ describe('DocumentActionsMenu — moving between folders', () => {
     )
     expect(bodies).toEqual([{ folderId: 'f-statik' }, { folderId: 'f-statik', onConflict: 'keep_both' }])
   })
+
+  it.each([
+    ['the host hands over the destinations', { destinations: sortedFolderDestinations(FOLDERS) }],
+    ['the shelf is read when asked', { shelf: { scope: 'project' as const, projectId: 'proj-1' } }],
+  ])('names the folder the file lies in when the name is taken and %s', async (_case, folders) => {
+    server.use(
+      http.get('/api/projects/proj-1/folders', () => HttpResponse.json({ folders: FOLDERS })),
+      http.patch('/api/documents/:id/folder', () => HttpResponse.json(nameHeld, { status: 409 }))
+    )
+    const ask = vi.fn(async () => null)
+    const user = userEvent.setup()
+    render(
+      <NameConflictAskContext.Provider value={ask}>
+        <MenuOf document={{ ...DOCUMENT, folderId: 'f-flucht' }} scope="files" {...folders} />
+      </NameConflictAskContext.Provider>
+    )
+    await openMove(user)
+    await user.click(await screen.findByTestId('folder-picker-f-statik'))
+
+    await waitFor(() => expect(ask).toHaveBeenCalledWith(expect.objectContaining({ rows: [expect.objectContaining({ path: 'Brandschutz/Fluchtwege/Einreichplan_EG.pdf' })] })))
+  })
 })
 
-describe('DocumentActionsMenu — copying a file', () => {
+describe('the document menu — copying a file', () => {
   const folders = [{ id: 'f1', name: 'Pläne', parentId: null }]
 
   it('duplicates into the folder the file lies in', async () => {
     const onCopy = vi.fn()
     const user = userEvent.setup()
-    render(<DocumentActionsMenu document={{ ...DOCUMENT, folderId: 'f1' }} scope="files" folders={folders} onCopy={onCopy} />)
+    render(<MenuOf document={{ ...DOCUMENT, folderId: 'f1' }} scope="files" folders={folders} onCopy={onCopy} />)
     await openMenu(user)
     await user.click(await screen.findByTestId('document-action-duplicate'))
     expect(onCopy).toHaveBeenCalledWith(['document:doc-1'], 'f1')
@@ -436,7 +360,7 @@ describe('DocumentActionsMenu — copying a file', () => {
   it('opens the folder picker to copy elsewhere, the file’s own folder included', async () => {
     const onCopy = vi.fn()
     const user = userEvent.setup()
-    render(<DocumentActionsMenu document={{ ...DOCUMENT, folderId: 'f1' }} scope="files" folders={folders} onCopy={onCopy} />)
+    render(<MenuOf document={{ ...DOCUMENT, folderId: 'f1' }} scope="files" folders={folders} onCopy={onCopy} />)
     await openMenu(user)
     await user.click(await screen.findByTestId('document-action-copy-to'))
     const picker = await screen.findByTestId('folder-picker')

@@ -5,6 +5,7 @@ import json
 from typing import Any
 
 import pytest
+from agent_testing.code_run import run_report
 from langchain_core.tools import StructuredTool
 from pydantic import BaseModel
 
@@ -21,6 +22,7 @@ from agent.tools.execute.turn_scope import bind_to_code
 from agent.tools.execute.turn_scope import bound_to_code
 from agent.tools.execute.turn_scope import in_turn_scope
 from agent.tools.workspace.client import CODE_RUN_META_KEY
+from agent.tools.workspace.client import RUN_ID_HEADER
 from agent.tools.workspace.client import RUN_PROPOSALS_LEFT_HEADER
 from agent.tools.workspace.client import request_headers
 from agent.tools.workspace.client import tools_call_body
@@ -140,14 +142,17 @@ class TestCodeTools:
             "- Confirm OG (call_operation)",
         ]
 
-    async def test_each_call_tells_the_door_how_many_proposals_the_run_has_left(self) -> None:
+    async def test_each_call_names_its_run_and_what_it_has_filed_and_a_read_in_flight_costs_nothing(self) -> None:
         proposal = "6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
         envelope = SignedEnvelope(header="c", signature="s")
         sent: list[str | None] = []
+        runs: set[str | None] = set()
         release = asyncio.Event()
 
         async def call(**kwargs: Any) -> str:
-            sent.append(request_headers(envelope).get(RUN_PROPOSALS_LEFT_HEADER))
+            headers = request_headers(envelope)
+            sent.append(headers.get(RUN_PROPOSALS_LEFT_HEADER))
+            runs.add(headers.get(RUN_ID_HEADER))
             if kwargs["storey"] == "held":
                 await release.wait()
                 return "read"
@@ -164,7 +169,9 @@ class TestCodeTools:
         await held
 
         cap = code_tools.RUN_PROPOSAL_CAP
-        assert sent == [str(cap), str(cap - 1), str(cap - 2)]
+        assert sent == [str(cap), str(cap - 1), str(cap - 1)]
+        assert runs == {tools.run_id}
+        assert RUN_ID_HEADER not in request_headers(envelope)
         assert RUN_PROPOSALS_LEFT_HEADER not in request_headers(envelope)
 
     def test_execute_and_the_interactive_tools_are_never_callable_from_a_run(self) -> None:
@@ -207,7 +214,7 @@ class TestExecuteHandsTheToolsToTheRunner:
         monkeypatch.setattr(run, "run_code", run_code)
         monkeypatch.setattr(run, "in_turn_scope", lambda tools: tools)
 
-        report = await run.execute(
+        report = await run_report(
             "http://code-runner:8080",
             "export default () => 3",
             tools={
@@ -290,6 +297,40 @@ class TestRunnerSocket:
 
         assert attempts == runner_client.BUSY_RETRIES + 1
 
+    async def test_a_run_whose_tool_call_took_place_is_never_started_again(self, monkeypatch) -> None:
+        from websockets.asyncio.server import serve
+
+        monkeypatch.setattr(runner_client, "BUSY_BACKOFF_S", 0)
+        runs = 0
+        called: list[str] = []
+
+        async def handler(ws: Any) -> None:
+            nonlocal runs
+            runs += 1
+            await ws.recv()
+            await ws.send(json.dumps({"type": "tool_call", "id": 1, "name": "ifc_query", "args": {}}))
+            await ws.recv()
+            await ws.send(json.dumps({"type": "result", "status": 503, "body": {"error": "busy"}}))
+
+        async def on_tool_call(name: str, args: Any) -> dict[str, Any]:
+            called.append(name)
+            return {"ok": True, "value": {"text": "written", "data": None}}
+
+        async with serve(handler, "127.0.0.1", 0) as server:
+            port = server.sockets[0].getsockname()[1]
+            with pytest.raises(runner_client.RunnerUnavailable, match="busy"):
+                await runner_client.run_code(
+                    f"http://127.0.0.1:{port}",
+                    "export default () => 1",
+                    language="ts",
+                    files={},
+                    timeout_ms=5_000,
+                    tools=["ifc_query"],
+                    on_tool_call=on_tool_call,
+                )
+
+        assert (runs, called) == (1, ["ifc_query"])
+
 
 class TestTheTurnDecidesWhatARunMayCall:
     def test_execute_is_bound_to_every_other_chat_tool_and_names_them(self) -> None:
@@ -341,8 +382,8 @@ class TestTheTurnDecidesWhatARunMayCall:
             return runner_client.RunResult(status="ok")
 
         monkeypatch.setattr(run, "run_code", run_code)
-        await run.execute("http://code-runner:8080", "export default () => 1")
-        await run.execute(
+        await run_report("http://code-runner:8080", "export default () => 1")
+        await run_report(
             "http://code-runner:8080", "export default () => 1", tools={"ifc_query": _tool("ifc_query", "")}
         )
 
@@ -371,7 +412,7 @@ class TestARunThatBreaksOff:
             raise runner_client.RunnerUnavailable("the code runner could not be reached", "unreachable")
 
         monkeypatch.setattr(run, "run_code", run_code)
-        report = await run.execute(
+        report = await run_report(
             "http://code-runner:8080",
             "export default () => 1",
             tools={"call_operation": _tool("call_operation", _renames)},

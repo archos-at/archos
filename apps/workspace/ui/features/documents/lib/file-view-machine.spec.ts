@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { back, fileViewOf, holds, looking, take, type FileTool, type FileViewFacts, type FileViewState, type PlanLayer } from './file-view-machine'
 

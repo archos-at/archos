@@ -3,21 +3,67 @@ from __future__ import annotations
 import ast
 import difflib
 import json
+from concurrent.futures import ThreadPoolExecutor
+from typing import Any
+from typing import NamedTuple
 
 import pytest
-from agent_testing.generated import assert_generated
-from agent_testing.model_facing_text import SCHEMA_ARGUMENT
-from agent_testing.model_facing_text import SNAPSHOT
-from agent_testing.model_facing_text import SOURCE_ROOTS
-from agent_testing.model_facing_text import live
-from agent_testing.model_facing_text import render
+from agent_testing.measured_child import measured_once
+from agent_testing.measured_child import run_python
 
+from scripts.generate.model_facing_text import ROOT
+from scripts.generate.model_facing_text import SNAPSHOT
+from scripts.generate.model_facing_text import render
+
+SCHEMA_ARGUMENT = {
+    "strict_json_response_format": 0,
+    "strict_response_format": 0,
+    "with_structured_output": 0,
+    "DeferredStructuredOutputMiddleware": 0,
+    "ProviderStrategy": 0,
+    "type_to_response_format_param": 0,
+    "invoke_structured": 1,
+    "structured_reply": 2,
+    "structured_response": 2,
+    "_ask": 3,
+}
+SOURCE_ROOTS = tuple(
+    ROOT / "packages" / package / "src" for package in ("agent", "tavily-web-search", "knowledge-layer")
+)
 FORWARDED_SCHEMA_PARAMETERS = frozenset({"schema", "reply_model"})
 
+_COLLECT = (
+    "import asyncio, json\n"
+    "from scripts.generate.model_facing_text import collect\n"
+    "print('@@' + json.dumps(asyncio.run(collect()), ensure_ascii=False))\n"
+)
 
-@pytest.fixture(scope="module")
-def entries() -> dict:
-    return live()
+
+@measured_once
+def live(*, without_docstrings: bool = False) -> dict[str, dict[str, Any]]:
+    optimize = ["-OO"] if without_docstrings else []
+    done = run_python([*optimize, "-c", _COLLECT], cwd=ROOT, capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr[-4000:]
+    line = next(row for row in done.stdout.splitlines() if row.startswith("@@"))
+    return json.loads(line[2:])
+
+
+class Live(NamedTuple):
+    as_shipped: dict
+    without_docstrings: dict
+
+
+@pytest.fixture
+def both() -> Live:
+    with ThreadPoolExecutor() as pool:
+        as_shipped = pool.submit(live)
+        without_docstrings = pool.submit(live, without_docstrings=True)
+        return Live(as_shipped.result(), without_docstrings.result())
+
+
+@pytest.fixture
+def entries(both: Live) -> dict:
+    return both.as_shipped
 
 
 def _lines(value: object) -> list[str]:
@@ -48,9 +94,12 @@ def _diff(stored: dict, current: dict) -> str:
 
 
 def test_what_the_model_reads_matches_the_snapshot(entries: dict) -> None:
-    stored = json.loads(SNAPSHOT.read_text(encoding="utf-8")) if SNAPSHOT.exists() else {}
-    changed = f"The text the model is sent changed.\n\n{_diff(stored, entries)}"
-    assert_generated(SNAPSHOT, render(entries), detail=changed)
+    stored = SNAPSHOT.read_text(encoding="utf-8") if SNAPSHOT.exists() else "{}"
+    assert stored == render(entries), (
+        f"The text the model is sent changed.\n\n{_diff(json.loads(stored), entries)}\n\n"
+        f"{SNAPSHOT.relative_to(ROOT)} is generated from code and no longer matches it. "
+        "Run `task generate` and commit what it rewrites in this change."
+    )
 
 
 EXPLICIT_FIELDS = (
@@ -61,10 +110,9 @@ EXPLICIT_FIELDS = (
 )
 
 
-def test_no_model_facing_text_comes_from_a_docstring() -> None:
-    stored = json.loads(SNAPSHOT.read_text(encoding="utf-8"))
-    stripped = live(without_docstrings=True)
-    assert stored == stripped, f"{EXPLICIT_FIELDS}\n\n{_diff(stored, stripped)}"
+def test_no_model_facing_text_comes_from_a_docstring(both: Live) -> None:
+    entries, stripped = both
+    assert entries == stripped, f"{EXPLICIT_FIELDS}\n\n{_diff(entries, stripped)}"
 
 
 def test_every_mechanism_is_enumerated(entries: dict) -> None:

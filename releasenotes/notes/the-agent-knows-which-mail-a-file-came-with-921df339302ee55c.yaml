@@ -1,0 +1,20 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    The agent knows again which mail a file came with, who sent it and whether the sender's domain is confirmed. Until
+    now this was missing for newly filed files.
+  - >
+    The agent also knows again on which day a site photo was taken, not only when it was uploaded.
+  - >
+    If it cannot be stored that a document no longer replaces another, you are told so. Until now it looked done, and
+    the search went on leaving the older one out.
+  - >
+    Checking open notes against a new version now looks at every change on the page. Until now, a note on a page with
+    many changes could count as still there although that place had been redrawn.
+  - >
+    Code in an answer keeps its square brackets and its tags. Until now some of them were taken for source numbers and
+    left out.
+  - >
+    When you delete a chat or a project, the law texts, drafts and tool results the agent kept for it go with it.

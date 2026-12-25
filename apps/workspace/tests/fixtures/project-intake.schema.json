@@ -1658,6 +1658,30 @@
               },
               "decisive": {
                 "type": "boolean"
+              },
+              "confirmedBy": {
+                "type": "object",
+                "properties": {
+                  "you": {
+                    "type": "boolean"
+                  },
+                  "name": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "you",
+                  "name"
+                ]
               }
             },
             "required": [
@@ -2523,6 +2547,30 @@
                     },
                     "decisive": {
                       "type": "boolean"
+                    },
+                    "confirmedBy": {
+                      "type": "object",
+                      "properties": {
+                        "you": {
+                          "type": "boolean"
+                        },
+                        "name": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "you",
+                        "name"
+                      ]
                     }
                   },
                   "required": [
@@ -3202,6 +3250,30 @@
                       },
                       "decisive": {
                         "type": "boolean"
+                      },
+                      "confirmedBy": {
+                        "type": "object",
+                        "properties": {
+                          "you": {
+                            "type": "boolean"
+                          },
+                          "name": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 200
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "required": [
+                          "you",
+                          "name"
+                        ]
                       }
                     },
                     "required": [
@@ -4087,6 +4159,49 @@
             "reading",
             "questions",
             "profile"
+          ]
+        },
+        "start": {
+          "type": "object",
+          "properties": {
+            "starters": {
+              "maxItems": 3,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "decisions",
+                      "conditions",
+                      "requirements",
+                      "agreed",
+                      "shown",
+                      "summary"
+                    ]
+                  },
+                  "documentName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "kind",
+                  "documentName"
+                ]
+              },
+              "description": "First questions the read files can answer."
+            },
+            "unreadableDocuments": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "starters",
+            "unreadableDocuments"
           ]
         },
         "readingProgress": {

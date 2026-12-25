@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, type KeyboardEvent, type RefObject } from 'react'
 import { useChatStore } from '@/features/chat/store'
 import { canvasStepBack } from '@/shared/canvas-beside'
+import { pickerKeyDown } from '@/shared/utils/picker-key-down'
 import { applyEdit, entersNewlineByDefault, newlineEdit } from '../lib/composer-newline'
 import type { MentionPickerHandle } from '@/features/collaboration/components/MentionPicker'
 import type { useDocumentReference } from '@/features/search'
@@ -42,32 +43,11 @@ export function useComposerKeyboard({
       if (slash.handleKeyDown(e, submit)) return
       if (reference.handleKeyDown(e, submit)) return
 
-      if (mentionPickerOpen) {
-        if (e.key === 'ArrowDown') {
-          e.preventDefault()
-          mentionPickerRef.current?.move(1)
-          return
-        }
-        if (e.key === 'ArrowUp') {
-          e.preventDefault()
-          mentionPickerRef.current?.move(-1)
-          return
-        }
-        if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
-          e.preventDefault()
-          if (mentionPickerRef.current?.selectActive()) return
-          setMentionDismissed(true)
-          if (e.key === 'Enter') submit()
-          return
-        }
-        if (e.key === 'Escape') {
-          e.preventDefault()
-          e.stopPropagation()
-          setMentionDismissed(true)
-          textareaRef.current?.focus()
-          return
-        }
+      const dismiss = (): void => {
+        setMentionDismissed(true)
+        textareaRef.current?.focus()
       }
+      if (mentionPickerOpen && pickerKeyDown(e, mentionPickerRef.current, { dismiss, submit })) return
 
       if (e.key === 'Escape') {
         const stopsTheAnswer = showStop && !cannotContribute

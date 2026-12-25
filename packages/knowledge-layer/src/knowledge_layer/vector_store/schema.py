@@ -23,6 +23,7 @@ LEXICAL = "lexical"
 
 BM25_MODEL = "qdrant/bm25"
 BM25_OPTIONS: dict[str, Any] = {"language": "german", "ascii_folding": True}
+BM25_FOLDED_STOPWORDS = frozenset({"daß", "für", "können", "könnte", "über", "während", "würde", "würden"})
 
 BM25_LENGTH_KEY = "bm25_length"
 BM25_DEFAULT_LENGTH: dict[str, float] = {"k": 1.2, "b": 0.75, "avg_len": 256.0}
@@ -75,12 +76,9 @@ SCOPE_FIELD = "scope"
 OFFICE_FIELD = "office_id"
 DOCUMENT_ID_FIELD = "document_id"
 LICENCE_CLASS_FIELD = "licence_class"
-LICENCE_CLASSES = ("public_open", "public_restricted", "licensed")
 KNOWLEDGE_EDITION_FIELD = "knowledge_edition_id"
 COUNTRY_FIELD = "country_id"
 RELEASED_FIELD = "released"
-AI_PROCESSING_FIELD = "ai_processing_attested"
-QUOTE_MAX_CHARS_FIELD = "quote_max_chars"
 TEXT_FIELD = "text"
 CHUNK_ID_FIELD = "chunk_id"
 PARAGRAPH_FIELD = "paragraph_refs"
@@ -150,13 +148,11 @@ KEYWORD_FIELDS: tuple[str, ...] = (
     "doc_class",
     "guideline",
     OFFICE_FIELD,
-    "project_id",
     LEGACY_DOCUMENT_ID_FIELD,
     DOCUMENT_ID_FIELD,
     LICENCE_CLASS_FIELD,
     KNOWLEDGE_EDITION_FIELD,
     COUNTRY_FIELD,
-    "folder_path",
     "folder_ancestors",
     "tags",
     "topics",
@@ -171,16 +167,12 @@ KEYWORD_FIELDS: tuple[str, ...] = (
     "page_end",
     "drawing_type",
     "drawing_scale",
-    "image_format",
-    "image_key",
     "authored_by",
     "approved_by",
     "producer",
     "source_format",
     "document_type",
     "references",
-    "dossier_facts",
-    "parties",
 )
 READING_ORDER_FIELD = READING_ORDER
 INDEXED_AT_FIELD = "indexed_at"
@@ -198,19 +190,13 @@ INTEGER_FIELDS: tuple[str, ...] = (
     "section_part",
     "table_index",
     "table_part",
-    "image_index",
-    "stored_image_index",
     "segment_index",
-    "pages_not_read",
 )
-DOCUMENT_DATE_FIELD = "document_date"
-ADDED_AT_FIELD = "added_at"
-DATETIME_FIELDS: tuple[str, ...] = (DOCUMENT_DATE_FIELD, ADDED_AT_FIELD)
 BOOL_FIELDS: tuple[str, ...] = ("superseded", RELEASED_FIELD)
 
 TEXT_FIELDS: tuple[str, ...] = (TEXT_FIELD, TEXT_STEM_FIELD)
 
-INDEXED_FIELDS = frozenset(KEYWORD_FIELDS + INTEGER_FIELDS + DATETIME_FIELDS + BOOL_FIELDS + TEXT_FIELDS)
+INDEXED_FIELDS = frozenset(KEYWORD_FIELDS + INTEGER_FIELDS + BOOL_FIELDS + TEXT_FIELDS)
 
 TENANT_PREFIXES = (*OFFICE_SHELF_COLLECTION_PREFIXES, PERSONAL_SHELF_COLLECTION_PREFIX, "proj_", "s_")
 
@@ -245,8 +231,6 @@ def _field_schema(field: str) -> Any:
         return models.PayloadSchemaType.INTEGER
     if field in BOOL_FIELDS:
         return models.PayloadSchemaType.BOOL
-    if field in DATETIME_FIELDS:
-        return models.PayloadSchemaType.DATETIME
     return models.PayloadSchemaType.KEYWORD
 
 
@@ -311,7 +295,7 @@ def ensure_payload_indexes(client: QdrantClient, collection: str) -> list[str]:
         logger.error(
             "Qdrant collection %s: the %r full-text index was built differently (%s). Phrase and exact-term "
             "matching on numbers (§ 3, 5.1.1) is wrong until it is rebuilt: copy into a new _vN collection and "
-            "switch the alias (scripts/qdrant_rebuild.py, docs/deployment/qdrant-runbook.md)",
+            "switch the alias (scripts/maintenance/qdrant_rebuild.py, docs/deployment/qdrant-runbook.md)",
             collection,
             TEXT_FIELD,
             drift,
@@ -349,7 +333,8 @@ def identity_mismatch(stored: dict[str, Any] | None, identity: dict[str, str]) -
         return None
     return (
         f"embedding mismatch: Qdrant collection was written with {stored.get(EMBED_IDENTITY_KEYS[1])!r}, "
-        f"this process embeds with {identity.get(EMBED_IDENTITY_KEYS[1])!r}"
+        f"this process embeds with {identity.get(EMBED_IDENTITY_KEYS[1])!r}. Set EMBED_MODEL and EMBED_BASE_URL to the "
+        "embedder that wrote it, or on a dev stack drop the Qdrant volume and let the corpus sync ingest again"
     )
 
 

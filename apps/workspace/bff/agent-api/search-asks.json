@@ -49,6 +49,14 @@
         "Zuweisung entfernen"
       ]
     },
+    "assignment-change#remind": {
+      "en": [
+        "remind someone who still owes me an answer"
+      ],
+      "de": [
+        "jemanden an eine offene Zuweisung erinnern"
+      ]
+    },
     "base-knowledge-change#bulk": {
       "en": [
         "check or move many base knowledge entries at once"
@@ -216,6 +224,14 @@
       ],
       "de": [
         "Zusammenfassung eines Modells lesen"
+      ]
+    },
+    "bim-model-get#shape": {
+      "en": [
+        "triangles of a building model to draw it"
+      ],
+      "de": [
+        "Geometrie eines Modells zum Zeichnen"
       ]
     },
     "bim-model-get#source": {
@@ -522,6 +538,14 @@
         "Gestaltungssystem lesen"
       ]
     },
+    "design-system-get#draft-preview": {
+      "en": [
+        "make a sample file in a proposed design system"
+      ],
+      "de": [
+        "Muster in einem vorgeschlagenen Gestaltungssystem erstellen"
+      ]
+    },
     "design-system-get#preview": {
       "en": [
         "preview a design system"
@@ -565,6 +589,14 @@
         "welche Dateinamen hat die Ablage schon"
       ]
     },
+    "document-find#quotes": {
+      "en": [
+        "check a quote against its document"
+      ],
+      "de": [
+        "Zitat im Dokument prüfen"
+      ]
+    },
     "document-find#revision-candidates": {
       "en": [
         "which document does a new file replace"
@@ -603,6 +635,22 @@
       ],
       "de": [
         "Datei einer älteren Version holen"
+      ]
+    },
+    "document-get#page-picture": {
+      "en": [
+        "picture of one page of a plan"
+      ],
+      "de": [
+        "Seite eines Plans als Bild"
+      ]
+    },
+    "document-get#page-rendition": {
+      "en": [
+        "draw a page as people see it, as PDF"
+      ],
+      "de": [
+        "Seite so zeichnen, wie man sie sieht, als PDF"
       ]
     },
     "document-get#preview": {
@@ -647,10 +695,12 @@
     },
     "document-list#documents": {
       "en": [
-        "list the documents of a project"
+        "list the documents of a project",
+        "documents added since a date"
       ],
       "de": [
-        "Dokumente eines Projekts auflisten"
+        "Dokumente eines Projekts auflisten",
+        "Dokumente seit einem Datum"
       ]
     },
     "document-list#quarantine": {
@@ -685,12 +735,22 @@
         "was war in diesem Upload"
       ]
     },
-    "document-list#uploads": {
+    "document-list#arriving": {
       "en": [
-        "upload history of a project"
+        "uploads still being read"
       ],
       "de": [
-        "hochgeladene Dateien eines Projekts auflisten"
+        "welche Uploads werden noch gelesen"
+      ]
+    },
+    "document-list#uploads": {
+      "en": [
+        "upload history of a project",
+        "which files came in lately"
+      ],
+      "de": [
+        "hochgeladene Dateien eines Projekts auflisten",
+        "welche Dateien sind zuletzt dazugekommen"
       ]
     },
     "document-look": {
@@ -723,6 +783,23 @@
       ],
       "de": [
         "Gebäudemodell eines IFC-Dokuments lesen"
+      ]
+    },
+    "document-read#page": {
+      "en": [
+        "read a page of the office wiki with its links",
+        "which pages link here"
+      ],
+      "de": [
+        "Seite mit ihren Verweisen lesen"
+      ]
+    },
+    "document-read#page-sources": {
+      "en": [
+        "which sources does this wiki page cite and do the quotes still stand"
+      ],
+      "de": [
+        "Quellen einer Seite prüfen, ob die Zitate noch stimmen"
       ]
     },
     "document-read#rooms": {
@@ -790,6 +867,14 @@
         "Frage zur Fassung beantworten"
       ]
     },
+    "document-revision-change#compare-again": {
+      "en": [
+        "compare a drawing with its earlier revision again"
+      ],
+      "de": [
+        "Fassungen erneut vergleichen"
+      ]
+    },
     "document-revision-change#link": {
       "en": [
         "link a document as the next revision"
@@ -852,6 +937,17 @@
       ],
       "de": [
         "Dokument archivieren"
+      ]
+    },
+    "document-update#arrange-page": {
+      "en": [
+        "move a page into another page",
+        "nest a wiki page under another",
+        "set the emoji of a page"
+      ],
+      "de": [
+        "Seite in eine andere Seite verschieben",
+        "Emoji für eine Seite setzen"
       ]
     },
     "document-update#bin": {
@@ -999,6 +1095,30 @@
         "Link zum Hochladen einer großen Datei"
       ]
     },
+    "document-upload#page": {
+      "en": [
+        "create a new page",
+        "create a page",
+        "write a page with the meeting notes",
+        "copy a page from Notion",
+        "take a Notion document over into the project"
+      ],
+      "de": [
+        "neue Seite anlegen",
+        "Seite anlegen",
+        "Kopier die Seite aus Notion hier herüber",
+        "Notion-Dokument ins Projekt übernehmen"
+      ]
+    },
+    "document-upload#page-copy": {
+      "en": [
+        "duplicate a page",
+        "make a copy of a wiki page"
+      ],
+      "de": [
+        "Seite duplizieren"
+      ]
+    },
     "document-upload#revision": {
       "en": [
         "upload the next revision of a sheet"
@@ -1038,6 +1158,16 @@
       ],
       "de": [
         "Text des Entwurfs einer Version bearbeiten"
+      ]
+    },
+    "document-version-change#edit-page": {
+      "en": [
+        "add a paragraph to a page",
+        "edit a page"
+      ],
+      "de": [
+        "Text einer Seite ergänzen",
+        "Seite ergänzen"
       ]
     },
     "document-version-change#fork": {
@@ -1571,10 +1701,12 @@
     },
     "inbox-get#list": {
       "en": [
-        "inbox unread"
+        "inbox unread",
+        "what came into my inbox since yesterday"
       ],
       "de": [
-        "ungelesene Nachrichten im Eingang"
+        "ungelesene Nachrichten im Eingang",
+        "was kam seit gestern in meinen Posteingang"
       ]
     },
     "inbox-get#summary": {
@@ -1585,12 +1717,28 @@
         "Anzahl im Posteingang"
       ]
     },
+    "inbox-get#waiting-on": {
+      "en": [
+        "what am I waiting for from others"
+      ],
+      "de": [
+        "worauf warte ich im Posteingang"
+      ]
+    },
     "issue-change#delete": {
       "en": [
         "delete an annotation"
       ],
       "de": [
         "Anmerkung löschen"
+      ]
+    },
+    "issue-change#project-update": {
+      "en": [
+        "resolve an open point handed over from an answer"
+      ],
+      "de": [
+        "übergebenen offenen Punkt erledigen"
       ]
     },
     "issue-change#remind": {
@@ -1663,6 +1811,14 @@
       ],
       "de": [
         "Foto zur Anmerkung hinzufügen"
+      ]
+    },
+    "issue-comment-change#project-add": {
+      "en": [
+        "reply on an open point handed over from an answer"
+      ],
+      "de": [
+        "auf übergebenen offenen Punkt antworten"
       ]
     },
     "issue-comment-change#photo-remove": {
@@ -1763,10 +1919,28 @@
     },
     "issue-get#project-list": {
       "en": [
-        "open points of the project"
+        "open points of the project",
+        "what is open for me"
       ],
       "de": [
-        "offene Punkte des Projekts"
+        "offene Punkte des Projekts",
+        "meine offenen Mängel überall"
+      ]
+    },
+    "issue-get#project-chat": {
+      "en": [
+        "was this answer already handed over"
+      ],
+      "de": [
+        "welche Punkte aus diesem Chat übergeben wurden"
+      ]
+    },
+    "issue-get#project-one": {
+      "en": [
+        "open point with the answer it came from"
+      ],
+      "de": [
+        "übergebenen offenen Punkt lesen"
       ]
     },
     "issue-get#recheck": {
@@ -1791,6 +1965,14 @@
       ],
       "de": [
         "Antwort auf dem Dokument als Anmerkung setzen"
+      ]
+    },
+    "issue-import#answer-to-project": {
+      "en": [
+        "hand an answer over as an open point"
+      ],
+      "de": [
+        "Antwort als offenen Punkt übergeben"
       ]
     },
     "issue-import#bcf": {
@@ -1850,14 +2032,6 @@
         "welche Fassung der Bauordnung galt bei der Einreichung"
       ]
     },
-    "knowledge-get#works": {
-      "en": [
-        "list work ids for edition as of"
-      ],
-      "de": [
-        "Werke mit ihren IDs auflisten"
-      ]
-    },
     "knowledge-get#norm-register": {
       "en": [
         "list of norms"
@@ -1874,6 +2048,14 @@
         "Adresse eines Grundstücks auflösen"
       ]
     },
+    "knowledge-get#works": {
+      "en": [
+        "list work ids for edition as of"
+      ],
+      "de": [
+        "Werke mit ihren IDs auflisten"
+      ]
+    },
     "knowledge-search": {
       "en": [
         "which OIB guidelines apply to project",
@@ -1886,7 +2068,8 @@
     },
     "law-lookup": {
       "en": [
-        "Austrian law paragraph Bauordnung"
+        "Austrian law paragraph Bauordnung",
+        "look up a paragraph of the building code"
       ],
       "de": [
         "Paragraph der Bauordnung nachschlagen"
@@ -2201,6 +2384,14 @@
         "Zugriff auf einen Ordner anzeigen"
       ]
     },
+    "people-list#issue-assignees": {
+      "en": [
+        "who can settle an open point"
+      ],
+      "de": [
+        "Zuständige für einen offenen Punkt"
+      ]
+    },
     "people-list#mention-candidates": {
       "en": [
         "who can be mentioned in a conversation"
@@ -2239,6 +2430,14 @@
       ],
       "de": [
         "wen kann ich um Freigabe bitten"
+      ]
+    },
+    "people-list#invitations": {
+      "en": [
+        "who is invited to the office but has not joined"
+      ],
+      "de": [
+        "offene Einladungen ins Büro"
       ]
     },
     "people-list#roles": {
@@ -2497,20 +2696,20 @@
         "Vorschläge der Aufnahme bestätigen"
       ]
     },
-    "project-intake-change#reading-record": {
-      "en": [
-        "record intake reading values"
-      ],
-      "de": [
-        "Werte aus den Unterlagen in die Projektaufnahme eintragen"
-      ]
-    },
     "project-intake-change#reading-propose": {
       "en": [
         "propose a building found in the documents"
       ],
       "de": [
         "ein in den Unterlagen gefundenes Bauwerk vorschlagen"
+      ]
+    },
+    "project-intake-change#reading-record": {
+      "en": [
+        "record intake reading values"
+      ],
+      "de": [
+        "Werte aus den Unterlagen in die Projektaufnahme eintragen"
       ]
     },
     "project-intake-change#reading-withdraw": {
@@ -2942,14 +3141,6 @@
         "Aufgabe jetzt ausführen"
       ]
     },
-    "task-change#run-add-document": {
-      "en": [
-        "add a document to a running task run"
-      ],
-      "de": [
-        "Dokument zum Lauf hinzufügen"
-      ]
-    },
     "task-change#run-cancel": {
       "en": [
         "stop a running task run"
@@ -2966,12 +3157,28 @@
         "Lauf ablehnen"
       ]
     },
-    "task-change#run-write-now": {
+    "task-change#template-delete": {
       "en": [
-        "tell a task run to write its report now"
+        "delete a task template"
       ],
       "de": [
-        "Bericht jetzt schreiben"
+        "Aufgabenvorlage löschen"
+      ]
+    },
+    "task-change#template-save": {
+      "en": [
+        "save a task as a template"
+      ],
+      "de": [
+        "Aufgabe als Vorlage speichern"
+      ]
+    },
+    "task-change#template-update": {
+      "en": [
+        "change a task template"
+      ],
+      "de": [
+        "Aufgabenvorlage ändern"
       ]
     },
     "task-change#update": {
@@ -3008,10 +3215,20 @@
     },
     "task-get#runs": {
       "en": [
-        "list the task runs of a project"
+        "list the task runs of a project",
+        "which runs started since yesterday"
       ],
       "de": [
-        "Läufe einer Aufgabe anzeigen"
+        "Läufe einer Aufgabe anzeigen",
+        "welche Läufe sind seit gestern gestartet"
+      ]
+    },
+    "task-get#templates": {
+      "en": [
+        "task templates"
+      ],
+      "de": [
+        "Aufgabenvorlagen lesen"
       ]
     },
     "workspace-search": {
@@ -3068,6 +3285,78 @@
       ],
       "de": [
         "Adressregel einer Partei entfernen"
+      ]
+    },
+    "preference-get#connectors": {
+      "en": [
+        "which outside services have I connected"
+      ],
+      "de": [
+        "welche Konnektoren habe ich verbunden"
+      ]
+    },
+    "preference-get#connector": {
+      "en": [
+        "the tools of one connector and what each may do"
+      ],
+      "de": [
+        "Werkzeuge eines Konnektors ansehen"
+      ]
+    },
+    "preference-get#connector-chat": {
+      "en": [
+        "which connectors may this chat use"
+      ],
+      "de": [
+        "welche Konnektoren sind in diesem Chat eingeschaltet"
+      ]
+    },
+    "preference-get#connector-tools": {
+      "en": [
+        "find a tool of a connected service"
+      ],
+      "de": [
+        "Werkzeug eines verbundenen Dienstes finden"
+      ]
+    },
+    "preference-get#connector-directory": {
+      "en": [
+        "which services could I still connect"
+      ],
+      "de": [
+        "welche Dienste kann ich noch verbinden"
+      ]
+    },
+    "preference-change#connector-call": {
+      "en": [
+        "use a tool of a connected service"
+      ],
+      "de": [
+        "Werkzeug eines Konnektors ausführen"
+      ]
+    },
+    "preference-change#connector-tools-refresh": {
+      "en": [
+        "read the tools of a connector from the service again"
+      ],
+      "de": [
+        "Werkzeuge des Konnektors neu einlesen"
+      ]
+    },
+    "preference-change#connector-sign-out": {
+      "en": [
+        "sign out of a connected service"
+      ],
+      "de": [
+        "vom verbundenen Dienst abmelden"
+      ]
+    },
+    "preference-change#connector-remove": {
+      "en": [
+        "remove a connector"
+      ],
+      "de": [
+        "Konnektor entfernen"
       ]
     }
   },
@@ -3126,6 +3415,14 @@
       ],
       "de": [
         "Zugriff auf den Ordner festlegen"
+      ]
+    },
+    "access-change#invite": {
+      "en": [
+        "invite a colleague to the office by mail"
+      ],
+      "de": [
+        "Kollegin ins Büro einladen"
       ]
     },
     "access-change#role-create": {

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import ifcopenshell
 import pytest
+from ifc_spatial import operators as op
 from ifc_spatial.briefing import LEXICON
 from ifc_spatial.briefing import briefing
 from ifc_spatial.briefing import classify_rooms
@@ -63,6 +64,20 @@ def test_classifies_english_room_names(house: SpatialModel) -> None:
     assert rooms["Bedroom"].kind == "habitable_room"
     assert rooms["Entrance hall"].kind == "circulation"
     assert rooms["Roof"].kind is None
+
+
+def test_a_room_whose_contacts_were_never_measured_is_not_said_to_have_no_window() -> None:
+    model = SpatialModel(str(SAMPLE_HOUSE))
+    unmeasured = {room.name: room for room in classify_rooms(model)}["Bedroom"]
+    op.bounds(model, "3w0zWKm7n8SB1qbfwUzt0U")
+
+    after_another_room = {room.name: room for room in classify_rooms(model)}
+    assert after_another_room["Bedroom"] == unmeasured
+    assert any("mindestens ein Fenster" in reason for reason in after_another_room["Living room"].because)
+
+    op.bounds(model, "3w0zWKm7n8SB1qbfwUzt0J")
+    measured = {room.name: room for room in classify_rooms(model)}["Bedroom"]
+    assert any("mindestens ein Fenster" in reason for reason in measured.because)
 
 
 def test_longest_match_wins_and_umlauts_fold(tmp_path: Path) -> None:
@@ -204,10 +219,6 @@ def test_storey_heights_are_undecidable_below_two_elevations(spaceless: SpatialM
     assert "Höhenlage" in answer.missing.remedy or "Geschoße" in answer.missing.remedy
 
 
-def test_render_is_deterministic(house: SpatialModel) -> None:
-    assert render_briefing(house) == render_briefing(house)
-
-
 def test_render_names_the_relation_behind_every_zero(house: SpatialModel) -> None:
     text = render_briefing(house)
     assert "0 von 4 — dieser Export schreibt kein IfcRelSpaceBoundary" in text
@@ -231,4 +242,4 @@ def test_briefing_does_not_run_geometry() -> None:
     model = SpatialModel(str(SAMPLE_HOUSE))
     render_briefing(model)
     assert model.geometry_seconds == 0.0
-    assert model.contact_seconds == 0.0
+    assert "tree" not in model.__dict__

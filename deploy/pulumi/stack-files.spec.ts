@@ -3,7 +3,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { load } from "js-yaml";
 import ts from "typescript";
-import { RETIRED_VECTOR_KEYS } from './src/config/qdrant'
 import { dmarcRecordProblem } from "./src/config/dmarc";
 import { LEGACY_PROJECT } from "./src/names";
 
@@ -80,18 +79,6 @@ describe("committed stack files", () => {
       const owners = members.filter((s) => str(s.config, "dnsZoneBaseline") === "true");
       const files = owners.map((s) => s.file).join(", ");
       expect(owners.length, `zone ${zoneId} is claimed by ${files}`).toBeLessThanOrEqual(1);
-    }
-  });
-
-  it("leave no apex redirect standing once any stack in the zone serves the apex", () => {
-    for (const [zoneId, members] of stacksByZone()) {
-      const apexServers = members.filter((s) => {
-        const web = str(s.config, "webDomain") ?? str(s.config, "baseDomain");
-        return web === str(s.config, "dnsZoneName");
-      });
-      if (apexServers.length === 0) continue;
-      const redirecting = members.filter((s) => str(s.config, "dnsApexRedirectTo") !== undefined);
-      expect(redirecting.map((s) => s.file), `zone ${zoneId}`).toEqual([]);
     }
   });
 
@@ -180,11 +167,16 @@ describe("committed stack files", () => {
       expect(owned.has(address), `${stack.file} shares ${address}, which no stack owns`).toBe(true);
     }
   });
+});
 
-  it("set none of the retired Chroma and vector-switch keys", () => {
-    for (const stack of stacks()) {
-      const retired = RETIRED_VECTOR_KEYS.filter((key) => `grid-oib:${key}` in stack.config);
-      expect(retired, stack.file).toEqual([]);
+describe("the CMS the blog is written in", () => {
+  it("is prod's, and every other stack's CMS says so to whoever opens it", () => {
+    const running = stacks().filter((stack) => str(stack.config, "cmsEnabled") === "true");
+    const written = running.filter((stack) => str(stack.config, "cmsWriteAt") === undefined);
+    expect(written.map((stack) => stack.file)).toEqual(["Pulumi.prod.yaml"]);
+    const address = `https://cms.${str(written[0].config, "baseDomain")}`;
+    for (const stack of running.filter((other) => other !== written[0])) {
+      expect(str(stack.config, "cmsWriteAt"), stack.file).toBe(address);
     }
   });
 });

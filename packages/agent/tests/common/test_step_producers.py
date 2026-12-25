@@ -17,15 +17,15 @@ from agent.common import turn_status
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import render_grounding_block
-from agent.common.wire_v2 import RetrievalStep
-from agent.common.wire_v2 import SkillStep
-from agent.common.wire_v2 import SourcesStep
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import RetrievalStep
+from agent.common.wire_steps import SkillStep
+from agent.common.wire_steps import SourcesStep
+from agent.common.wire_steps import StatusStep
+from agent.common.wire_steps import ToolStep
+from agent.common.wire_steps import TraceLane
+from agent.common.wire_steps import TraceLaneSource
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import StepStartedBody
-from agent.common.wire_v2 import ToolStep
-from agent.common.wire_v2 import TraceLane
-from agent.common.wire_v2 import TraceLaneSource
 from agent.skills.events import emit_skill_activated
 from agent.skills.models import Skill
 from tests.conftest import stream_custom
@@ -242,15 +242,6 @@ async def test_a_files_browse_call_is_stepped_as_the_verb_it_runs_on_its_mount()
 
     started = {(body.step.tool, body.step.mount) for body in bodies if isinstance(body, StepStartedBody)}
     assert started == {("ls", "office"), ("call_operation", None)}
-
-
-async def test_a_step_emitted_inside_deep_research_carries_its_scope() -> None:
-    async def work() -> None:
-        with turn_status.step_scope("deep"):
-            retrieval_status.emit_synthesis()
-        retrieval_status.emit_citation_check()
-
-    assert [body.step.scope for body in await stream_custom(work)] == ["deep", "chat"]
 
 
 async def test_the_setup_phase_returns_its_steps_and_emits_nothing() -> None:

@@ -229,11 +229,6 @@ class TestWhatItAsks:
 
         assert await _lookup("brief", projectId=OTHER) == presenter.NOT_FOUND
 
-    async def test_an_invalid_body_comes_back_as_the_door_worded_it(self, door, turn) -> None:
-        door.refuses("`scope: named` needs `projectIds`", 400, "VALIDATION_FAILED")
-
-        assert "needs `projectIds`" in await _lookup("search", query="x", scope="named")
-
 
 class TestTheSearchAnswer:
     async def test_a_hit_cites_like_any_source_and_names_its_project(self, door, turn) -> None:

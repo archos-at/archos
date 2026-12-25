@@ -11,7 +11,7 @@
 # a pod. Zones default to the brand's domain (packages/brand/identity.json), the
 # zone prod serves (Pulumi.prod.yaml `dnsZoneName`), and the checked stack's own
 # `dnsZoneName` and `formerDnsZoneName`, each once: the zones a domain move needs
-# one token to edit (docs/deployment/domain-cutover.md).
+# one token to edit.
 #
 # The write check adds a TXT record `_token-check-<random>.<zone>` and deletes it
 # again at once; --read-only skips it. Needs curl and jq. Exit 1 when any zone

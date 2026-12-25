@@ -22,8 +22,10 @@ PROTOCOL_VERSION = "2025-11-25"
 ANSWER_MESSAGE_HEADER = "X-Answer-Message-Id"
 
 RUN_PROPOSALS_LEFT_HEADER = "X-Run-Proposals-Left"
+RUN_ID_HEADER = "X-Run-Id"
 
 run_proposals_left: ContextVar[int | None] = ContextVar("run_proposals_left", default=None)
+current_run_id: ContextVar[str | None] = ContextVar("current_run_id", default=None)
 
 BACKEND_READ_TIMEOUT_SECONDS = 120
 
@@ -67,6 +69,11 @@ class ToolResult:
     def reason(self) -> str:
         return self.text.removeprefix(ERROR_PREFIX)
 
+    @property
+    def failed_on_server(self) -> bool:
+        status = (self.problem or {}).get("status")
+        return self.is_error and isinstance(status, int) and status >= 500
+
     def model_content(self, text: str) -> ModelContent:
         if not self.images:
             return text
@@ -79,8 +86,9 @@ def image_block(image: Attached) -> dict[str, Any]:
 
 
 class WorkspaceError(bff_http.BffError):
-    def __init__(self, message: str, *, status: int | None = None) -> None:
+    def __init__(self, message: str, *, status: int | None = None, answer_lost: bool = False) -> None:
         super().__init__(message, status=status)
+        self.outcome_unknown = answer_lost or (status is not None and status >= 500)
 
 
 def request_headers(envelope: SignedEnvelope, answer_message_id: str | None = None) -> dict[str, str]:
@@ -94,6 +102,8 @@ def request_headers(envelope: SignedEnvelope, answer_message_id: str | None = No
     left = run_proposals_left.get()
     if left is not None:
         headers[RUN_PROPOSALS_LEFT_HEADER] = str(max(left, 0))
+    if run_id := current_run_id.get():
+        headers[RUN_ID_HEADER] = run_id
     return headers
 
 
@@ -187,12 +197,6 @@ def _result_text(message: dict[str, Any]) -> str:
     return f"{ERROR_PREFIX}{text}" if result.get("isError") else text
 
 
-def call_tool(
-    name: str, arguments: dict[str, Any], envelope: SignedEnvelope, *, answer_message_id: str | None = None
-) -> str:
-    return call_tool_result(name, arguments, envelope, answer_message_id=answer_message_id).text
-
-
 def ask_as_program(
     operation: str, given: dict[str, Any], envelope: SignedEnvelope, *, answer_message_id: str | None = None
 ) -> ToolResult:
@@ -237,4 +241,4 @@ def call_tool_result(
         raise
     except Exception as exc:  # noqa: BLE001 - transport or parse; the tool words it for the model
         logger.warning("Workspace MCP could not be reached or read", exc_info=True)
-        raise WorkspaceError("the workspace server could not be reached") from exc
+        raise WorkspaceError("the workspace server could not be reached", answer_lost=True) from exc

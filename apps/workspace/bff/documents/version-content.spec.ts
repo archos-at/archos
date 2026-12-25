@@ -3,9 +3,8 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { makeDocument } from '@/test-utils/db-fixtures'
 import { archiveDocument } from './version-content'
-import { agentDocument, document, session } from './version-content.fixtures'
+import { document, session } from './version-content.fixtures'
 import { getAccessibleDocument } from './access'
 import { declareDocuments } from '@/lib/files/declaration'
 import { markDocumentNotIndexed } from './repository'
@@ -22,7 +21,6 @@ vi.mock('./version-ingest', () => ({
   ingestPublishedUpload: vi.fn(),
   purgeSupersededChunks: vi.fn(),
   agentProvenance: vi.fn(),
-  redispatchPublishedVersion: vi.fn(),
 }))
 vi.mock('./repository', () => ({ findDocumentInOrg: vi.fn(), markDocumentNotIndexed: vi.fn() }))
 vi.mock('./version-repository', () => ({
@@ -73,23 +71,24 @@ describe('archiveDocument', () => {
   it('declares the document again after the row says archived, so the service only keeps it and it stops answering', async () => {
     await archiveDocument(session, 'doc_1')
 
-    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'])
+    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'], {})
     expect(vi.mocked(setDocumentLifecycle).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(declareDocuments).mock.invocationCallOrder[0],
     )
   })
 
+  it('archives while the file service is away, and still audits it', async () => {
+    vi.mocked(declareDocuments).mockRejectedValueOnce(new Error('file service unreachable'))
+
+    await expect(archiveDocument(session, 'doc_1')).resolves.toEqual({ documentId: 'doc_1', lifecycle: 'archived' })
+
+    expect(markDocumentNotIndexed).toHaveBeenCalledWith('doc_1', 'org_1')
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'document.archived' }))
+  })
+
   it('stops saying the document was read, so it no longer shows as citable', async () => {
     await archiveDocument(session, 'doc_1')
     expect(markDocumentNotIndexed).toHaveBeenCalledWith('doc_1', 'org_1')
-  })
-
-  it('declares an agent draft too: the rows decide what the service does with it', async () => {
-    vi.mocked(getAccessibleDocument).mockResolvedValue(makeDocument({ ...agentDocument, publishedVersionId: null }))
-
-    await archiveDocument(session, 'doc_1')
-
-    expect(declareDocuments).toHaveBeenCalledWith('org_1', ['doc_1'])
   })
 
   it('asks for the right to write the project before it changes a row', async () => {

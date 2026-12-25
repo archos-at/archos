@@ -3,18 +3,11 @@
 import { Children, createContext, useContext, useState, type FC, type ReactNode } from 'react'
 import type { Element } from 'hast'
 import type { ExtraProps } from 'react-markdown'
-import { Chip } from '@/components/ui/chip'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Quote } from '@/components/ui/quote'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import {
-  CompareStackFrame,
-  CompareVariantCard,
-  CompareVariantLabel,
-  CompareVariantRow,
-  CompareVariantTitle,
-  CompareVariantValue,
   DetailsFrame,
   DetailsSummary,
   DisclosurePanel,
@@ -24,7 +17,6 @@ import {
   FigureTile,
   InlineDetailsLabel,
   PRINT_OPEN_CONTENT,
-  cellChipClass,
   MarkChip,
   NotFoundFrame,
   NotFoundPane,
@@ -115,9 +107,7 @@ export function AnswerBlock({ node, children }: NodeProps) {
   const name = prop(node, 'dataBlock') ?? ''
   if (name === 'details') return <DetailsBlock node={node}>{children}</DetailsBlock>
   return (
-    <div data-block={name} className={name === 'compare' ? '@container/compare' : undefined}>
-      {children}
-    </div>
+    <div data-block={name}>{children}</div>
   )
 }
 
@@ -188,7 +178,7 @@ export function AnswerMarker({ node }: NodeProps) {
   const t = useTranslations(commonCopy)
   const cases = useCasesDecision()
   const marker = prop(node, 'dataMarker')
-  if (marker === 'applies' && cases) return null
+  if (marker === 'applies' && cases?.known) return null
   if (marker === 'current') return <MarkChip>{t('markdown.stepCurrent')}</MarkChip>
   if (marker === 'applies') return <MarkChip>{t('markdown.caseApplies')}</MarkChip>
   if (marker === 'recommended') return <MarkChip>{t('markdown.recommended')}</MarkChip>
@@ -218,14 +208,13 @@ export function AnswerBlockquote({ node, children }: React.ComponentPropsWithout
   const href = prop(element, 'dataExcerptHref') ?? null
   const stamp = element ? stampForQuote(quoteStamps, textOf(element), Number(number)) : null
   const checked = stamp && stamp.status !== 'unchecked' ? stamp : null
-  const locus = checked?.status === 'verbatim' && !renderSource ? stampLocus(checked) : undefined
   return (
     <ExcerptFigure
       number={number}
       paraphrase={checked?.status === 'not_found'}
       stamp={
         checked ? (
-          <QuoteStampLine verbatim={checked.status === 'verbatim'} number={checked.number ?? Number(number)} locus={locus} />
+          <QuoteStampLine verbatim={checked.status === 'verbatim'} number={checked.number ?? Number(number)} />
         ) : undefined
       }
       source={renderSource?.({ number: Number(number), href, stamp: checked })}
@@ -233,11 +222,6 @@ export function AnswerBlockquote({ node, children }: React.ComponentPropsWithout
       {children}
     </ExcerptFigure>
   )
-}
-
-function stampLocus(stamp: { page?: number; clause?: string }): string | undefined {
-  const parts = [stamp.clause ? `Pkt. ${stamp.clause}` : null, stamp.page ? `S. ${stamp.page}` : null].filter(Boolean)
-  return parts.length > 0 ? parts.join(' · ') : undefined
 }
 
 export function TaskCellContent({ node }: NodeProps) {
@@ -321,43 +305,5 @@ export function Subsumption({ node, children }: NodeProps) {
         )
       })}
     </SubsumptionFrame>
-  )
-}
-
-export function CompareStack({ children }: NodeProps) {
-  return <CompareStackFrame>{children}</CompareStackFrame>
-}
-
-export function CompareVariant({ node, children }: NodeProps) {
-  const recommended = prop(node, 'dataRecommended') === 'true'
-  const parts = Children.toArray(children)
-  return (
-    <CompareVariantCard recommended={recommended}>
-      <CompareVariantTitle recommended={recommended}>{parts[0]}</CompareVariantTitle>
-      {parts.slice(1)}
-    </CompareVariantCard>
-  )
-}
-
-export function CompareRow({ children }: NodeProps) {
-  return <CompareVariantRow>{children}</CompareVariantRow>
-}
-
-export function CompareLabel({ children }: NodeProps) {
-  return <CompareVariantLabel>{children}</CompareVariantLabel>
-}
-
-export function CompareValue({ node, children }: NodeProps) {
-  const tone = prop(node, 'dataStatus')
-  return (
-    <CompareVariantValue>
-      {isStatusTone(tone) ? (
-        <Chip size="sm" variant={tone} data-testid="status-mark" data-tone={tone} className={cellChipClass}>
-          {children}
-        </Chip>
-      ) : (
-        children
-      )}
-    </CompareVariantValue>
   )
 }

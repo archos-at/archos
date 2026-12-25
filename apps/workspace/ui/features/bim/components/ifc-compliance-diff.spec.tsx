@@ -15,7 +15,7 @@ const BASE: BimModelHeaderView = {
   elementCount: 120,
   errorMessage: null,
   summary: null,
-  updatedAt: '2026-02-11T09:00:00.000Z',
+  arrivedAt: '2026-02-11T09:00:00.000Z',
 }
 
 const CHANGES: BimComplianceChange[] = [
@@ -68,7 +68,7 @@ describe('IfcComplianceDiff', () => {
 
   it('calls out a requirement that stopped being checkable', () => {
     diff()
-    expect(screen.getByText('no longer decidable (the value is gone from the model)')).toBeInTheDocument()
+    expect(screen.getByText('now not decidable')).toBeInTheDocument()
   })
 
   it('shows both sides so a trend is evidence rather than a claim', () => {

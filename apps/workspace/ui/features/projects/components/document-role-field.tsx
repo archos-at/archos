@@ -1,5 +1,6 @@
 'use client'
 
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { Camera, CheckCircle2, FileText, Loader2, Paperclip, Upload, X } from 'lucide-react'
 import { toast } from 'sonner'
@@ -14,9 +15,11 @@ import {
 } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
+import { LoadError } from '@/components/ui/load-error'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { loadUploadScreeningPolicy } from '@/adapters/api/upload-screening-policy'
+import { documentTitle } from '@/lib/documents/display-name'
 import { screenUploadName, type NameMatch } from '@/lib/upload-screening/name-screen'
 import { describeScreenedOut } from '@/lib/upload-screening/quarantine'
 import { nameStopMatchesOf } from '@/lib/upload-screening/name-stop'
@@ -54,10 +57,6 @@ interface DocumentRoleFieldProps {
   }
 }
 
-function documentLabel(binding: { displayName?: string | null; filename: string }): string {
-  return binding.displayName?.trim() || binding.filename
-}
-
 export function DocumentRoleField({
   projectId,
   role,
@@ -68,7 +67,7 @@ export function DocumentRoleField({
   const definition = documentRoleDefinition(role)
   const tFiles = useTranslations(filesCopy)
   const tRole = useTranslations(projectsCopy, 'intake.documentRole')
-  const { bindings, documents, refresh } = useDocumentRoles(projectId)
+  const { bindings, documents, failed, refresh } = useDocumentRoles(projectId)
   const [busy, setBusy] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
   const cameraRef = useRef<HTMLInputElement>(null)
@@ -90,38 +89,46 @@ export function DocumentRoleField({
     [tRole]
   )
 
-  const bind = useCallback(
+  const attach = useCallback(
     async (documentId: string, filename?: string) => {
       if (deferred) {
         const known = documents.find((document) => document.id === documentId)
         deferred.onDefer(
           documentId,
-          filename ?? (known ? documentLabel({ displayName: known.displayName ?? null, filename: known.filename }) : documentId)
+          filename ?? (known ? documentTitle({ displayName: known.displayName ?? null, filename: known.filename }) : documentId)
         )
         await refresh({ afterWrite: true })
         return
       }
+      let replaced: RoleBinding[]
+      try {
+        ;({ replaced } = await bindDocumentRole(projectId, { documentId, role, scopeInstanceId }))
+      } catch (error) {
+        if (!(error instanceof DocumentRoleRequestError)) throw error
+        console.warn('[document-role] binding refused:', error.status, error.body)
+        toast.error(tRole('bindFailed'))
+        await refresh({ afterWrite: true })
+        return
+      }
+      for (const previous of replaced) {
+        toast.info(tRole('replaced', { name: documentTitle(previous), role: definition.label }))
+      }
+      await refresh({ afterWrite: true })
+    },
+    [definition.label, deferred, documents, projectId, refresh, role, scopeInstanceId, tRole]
+  )
+
+  const pick = useCallback(
+    async (documentId: string) => {
+      if (deferred) return attach(documentId)
       setBusy(true)
       try {
-        let replaced: RoleBinding[]
-        try {
-          ;({ replaced } = await bindDocumentRole(projectId, { documentId, role, scopeInstanceId }))
-        } catch (error) {
-          if (!(error instanceof DocumentRoleRequestError)) throw error
-          console.warn('[document-role] binding refused:', error.status, error.body)
-          toast.error(tRole('bindFailed'))
-          await refresh({ afterWrite: true })
-          return
-        }
-        for (const previous of replaced) {
-          toast.info(tRole('replaced', { name: documentLabel(previous), role: definition.label }))
-        }
-        await refresh({ afterWrite: true })
+        await attach(documentId)
       } finally {
         setBusy(false)
       }
     },
-    [definition.label, deferred, documents, projectId, refresh, role, scopeInstanceId, tRole]
+    [attach, deferred]
   )
 
   const unbind = useCallback(
@@ -151,7 +158,7 @@ export function DocumentRoleField({
       try {
         let policy: UploadScreeningPolicy
         try {
-          policy = await loadUploadScreeningPolicy()
+          policy = await loadUploadScreeningPolicy(projectId)
         } catch {
           toast.error(tFiles('errors.screeningPolicyUnavailable'))
           return
@@ -185,7 +192,7 @@ export function DocumentRoleField({
               form.append('projectId', projectId)
               if (onConflict) form.append('onConflict', onConflict)
               if (batchId) form.append('uploadBatchId', batchId)
-              return fetch('/api/documents/upload', { method: 'POST', body: form })
+              return changeDocuments('/api/documents/upload', { method: 'POST', body: form })
             }
             let response = await send()
             const conflict = await nameConflictOfResponse(response)
@@ -221,7 +228,7 @@ export function DocumentRoleField({
               toast.error(tRole('uploadedUnbound', { name: file.name }))
               continue
             }
-            await bind(documentId, file.name)
+            await attach(documentId, file.name)
           }
         } finally {
           const excluded = exclusionsByTerm(serverStopped.map(({ matches }) => matches))
@@ -239,7 +246,7 @@ export function DocumentRoleField({
         setBusy(false)
       }
     },
-    [ask, bind, projectId, tFiles, tRole]
+    [ask, attach, projectId, tFiles, tRole]
   )
 
   const upload = useCallback(
@@ -278,6 +285,10 @@ export function DocumentRoleField({
   const selectable = documents.filter((document) => !alreadyBound.has(document.id))
   const full = definition.cardinality === 'one' && mine.length + held.length > 0
 
+  if (failed) {
+    return <LoadError title={tRole('loadFailed')} onRetry={() => void refresh()} />
+  }
+
   return (
     <div className="flex flex-col gap-2">
       <NameConflictDialog prompt={conflictPrompt} />
@@ -298,12 +309,7 @@ export function DocumentRoleField({
             >
               <CheckCircle2 className="text-primary size-4 shrink-0" aria-hidden />
               <FileText className="text-muted-foreground size-4 shrink-0" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{documentLabel(binding)}</span>
-              {binding.confidence === 'suggested' && (
-                <span className="text-muted-foreground shrink-0 rounded border border-dashed px-1.5 py-0.5 font-mono text-[10px]">
-                  {tRole('suggested')}
-                </span>
-              )}
+              <span className="min-w-0 flex-1 truncate">{documentTitle(binding)}</span>
               <Button
                 type="button"
                 variant="ghost"
@@ -311,7 +317,7 @@ export function DocumentRoleField({
                 className="size-7 shrink-0"
                 disabled={busy}
                 onClick={() => run(unbind(binding.id))}
-                aria-label={tRole('unbindAria', { name: documentLabel(binding), role: definition.label })}
+                aria-label={tRole('unbindAria', { name: documentTitle(binding), role: definition.label })}
               >
                 <X className="size-3.5" aria-hidden />
               </Button>
@@ -343,7 +349,7 @@ export function DocumentRoleField({
 
       <div className="flex flex-wrap items-center gap-2">
         {selectable.length > 0 && (
-          <Select disabled={busy} value="" onValueChange={(value) => run(bind(value))}>
+          <Select disabled={busy} value="" onValueChange={(value) => run(pick(value))}>
             <SelectTrigger className="h-9 max-w-xs pointer-coarse:h-11">
               <SelectValue
                 placeholder={full ? tRole('pickOther') : tRole('pickExisting')}
@@ -352,7 +358,7 @@ export function DocumentRoleField({
             <SelectContent>
               {selectable.map((document) => (
                 <SelectItem key={document.id} value={document.id}>
-                  {documentLabel({
+                  {documentTitle({
                     displayName: document.displayName ?? null,
                     filename: document.filename,
                   })}
@@ -418,9 +424,6 @@ export function DocumentRoleField({
         </Button>
       </div>
 
-      {/* Drag and drop is a pointer gesture; on a touch screen the line would
-          promise something the reader cannot do, and it took the place of the
-          two buttons above. */}
       <div
         {...dragHandlers}
         aria-label={tRole('dropAria', { role: definition.label })}

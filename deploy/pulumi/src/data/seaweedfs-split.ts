@@ -12,6 +12,7 @@ import {
 import { installPdb, onNodeGroup, spreadAcrossNodes } from "../platform/scheduling";
 import { DATA_RESOURCES, PORT, SEAWEED } from "../constants";
 import { scrapeAnnotations } from "../platform/scrape";
+import { S3_CONFIG_SECRET } from "./seaweedfs-identities";
 import type { SeaweedTopology } from "./seaweedfs-types";
 import { scaledCpuRequest } from "../config/cpu-requests";
 
@@ -20,6 +21,8 @@ const METRICS_PORT = { containerPort: PORT.seaweedMetrics, name: "metrics" };
 const FILER_GROUP = "grid";
 
 const CONFIG_DIR = "/etc/seaweedfs";
+
+const FILER_CONFIG_SECRET = "seaweedfs-filer-config"; // pragma: allowlist secret
 
 export function filerToml(cfg: DeployConfig, host: string): pulumi.Output<string> {
   const q = (value: string): string => JSON.stringify(value);
@@ -160,7 +163,7 @@ export function installSplitSeaweedFS(
         template: {
           metadata: { labels: masterLabels, annotations: scrapeAnnotations(PORT.seaweedMetrics) },
           spec: {
-            enableServiceLinks: false, // see platform/security.ts — service-link env collisions
+            enableServiceLinks: false,
             securityContext: { fsGroup: 1000 },
             topologySpreadConstraints: spreadAcrossNodes(masterLabels),
             ...onNodeGroup(cfg.nodeGroups.data),
@@ -312,9 +315,9 @@ export function installSplitSeaweedFS(
   const usePostgres = cfg.seaweedfs.filerStore === "postgres";
 
   const filerConfigSecret = new k8s.core.v1.Secret(
-    "seaweedfs-filer-config",
+    FILER_CONFIG_SECRET,
     {
-      metadata: { name: "seaweedfs-filer-config", namespace },
+      metadata: { name: FILER_CONFIG_SECRET, namespace },
       stringData: {
         "filer.toml": usePostgres
           ? filerToml(cfg, postgresHost)
@@ -392,8 +395,8 @@ export function installSplitSeaweedFS(
                 name: "config",
                 projected: {
                   sources: [
-                    { secret: { name: filerConfigSecret.metadata.name } },
-                    { secret: { name: s3Secret.metadata.name } },
+                    { secret: { name: FILER_CONFIG_SECRET } },
+                    { secret: { name: S3_CONFIG_SECRET } },
                   ],
                 },
               },

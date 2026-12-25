@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { BROWSER_RENDERER } from "./src/app/browser-renderer";
 import { commonLabels } from "./src/platform/namespaces";
-import { type PlannedResource, mockDevStack, planDevStack } from "./src/test-support/dev-stack";
+import { planDevStack } from "./src/test-support/dev-stack";
+import { type Rendered, captureResources } from "./src/test-support/render-stack";
 import { type PodSecurityLevel, podSecurityLevel, podSecurityViolations } from "./src/test-support/pod-security";
 
-const RESOURCES: PlannedResource[] = mockDevStack();
+const RESOURCES: Rendered[] = captureResources("dev");
 
 type Manifest = { kind: string; metadata?: Record<string, any>; spec?: Record<string, any> };
 type PlannedPod = { workload: string; namespace: string | undefined; template: Record<string, any> };

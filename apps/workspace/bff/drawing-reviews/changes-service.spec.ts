@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/annotations/annotation-access', () => ({ requireWritableDocument: vi.fn() }))
@@ -6,7 +7,16 @@ vi.mock('@/lib/documents/version-repository', () => ({ latestRoundOf: vi.fn().mo
 vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map()) }))
 vi.mock('@/lib/jobs-queue/repository', () => ({ findOpenJobId: vi.fn(async () => null), insertJobIfAbsent: vi.fn(async () => true) }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: (_tenant: unknown, run: () => unknown) => run() }))
-vi.mock('./comparisons-repository', () => ({ listComparisons: vi.fn(), pickComparisonPoints: vi.fn(), releasePickedPages: vi.fn() }))
+vi.mock('./comparisons-repository', () => ({
+  findComparison: vi.fn(),
+  findCurrentPair: vi.fn(),
+  listPairComparisons: vi.fn(),
+  listShownPages: vi.fn(),
+  pickComparisonPoints: vi.fn(),
+  releasePickedPages: vi.fn(),
+}))
+vi.mock('@/lib/documents/revision-links-loader', () => ({ loadRevisionLinks: vi.fn(async () => new Map()) }))
+vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ shelfReaderFor: vi.fn(async () => ({})) }))
 vi.mock('./repository', () => ({ listBulkNotes: vi.fn(async () => []) }))
 vi.mock('./revision-changes-repository', () => ({ listChanges: vi.fn(async () => []) }))
 vi.mock('./service', () => ({ bulkNoteView: vi.fn() }))
@@ -24,11 +34,13 @@ import type { RevisionComparisonRow } from '@/lib/db/schema/revision-comparisons
 import type { ChangeView } from './changes-wire'
 import { queueRevisionChanges, revisionChangesJobId } from './changes-queue'
 import { getAccessibleDocument } from '@/lib/documents/access'
+import { FILING_CHOICE_METADATA_KEY } from '@/lib/documents/filing-choice'
+import { loadRevisionLinks } from '@/lib/documents/revision-links-loader'
 import { findDocumentVersion } from '@/lib/documents/version-repository'
 import { findOpenJobId } from '@/lib/jobs-queue/repository'
-import { alignByPoints, answersOf, changesOf, comparisonStatus, readRevisionChanges, unlistedOf } from './changes-service'
-import { currentComparisons } from './current-comparisons'
-import { listComparisons, pickComparisonPoints, releasePickedPages } from './comparisons-repository'
+import { BFF_JOB_PRIORITY } from '@/lib/jobs-queue/types'
+import { alignByPoints, answersOf, changesOf, compareAgain, comparisonStatus, readRevisionChanges, unlistedOf } from './changes-service'
+import { findComparison, findCurrentPair, listPairComparisons, listShownPages, pickComparisonPoints, releasePickedPages } from './comparisons-repository'
 import { listChanges } from './revision-changes-repository'
 
 const SESSION = { userId: 'anna', organizationId: 'org-1', email: 'anna@office.test' } as AuthorizedSession
@@ -48,21 +60,14 @@ const row = (overrides: Partial<RevisionComparisonRow>): RevisionComparisonRow =
     ...overrides,
   }) as RevisionComparisonRow
 
-describe('currentComparisons', () => {
-  it('is every page of the newest pair laid on the sheet as it is now', () => {
-    const rows = [
-      row({ id: 'old', versionId: 'v3', olderVersionId: 'v2', createdAt: new Date('2026-12-01T00:00:00Z') }),
-      row({ id: 'p2', page: 2 }),
-      row({ id: 'p1', page: 1 }),
-      row({ id: 'other', olderDocumentId: 'doc-x', olderVersionId: null, createdAt: new Date('2026-12-14T00:00:00Z') }),
-    ]
-    expect(currentComparisons(rows, 'v4').map((one) => one.id)).toEqual(['p1', 'p2'])
-  })
+const PAIR = { organizationId: 'org-1', documentId: 'doc-a', versionId: 'v4', olderDocumentId: 'doc-a', olderVersionId: 'v3' }
 
-  it('is nothing before the sheet was compared at all', () => {
-    expect(currentComparisons([row({ versionId: 'v3' })], 'v4')).toEqual([])
-  })
-})
+function kept(...rows: RevisionComparisonRow[]): void {
+  vi.mocked(findCurrentPair).mockResolvedValue(rows.length > 0 ? PAIR : null)
+  vi.mocked(listPairComparisons).mockResolvedValue(rows)
+  vi.mocked(listShownPages).mockResolvedValue({ pages: rows, cut: false })
+  vi.mocked(findComparison).mockImplementation(async (_pair, page) => rows.find((one) => one.page === page) ?? null)
+}
 
 describe('answersOf', () => {
   it('says nothing for a page that did not align: its annotations stay "not checked"', () => {
@@ -117,7 +122,7 @@ describe('readRevisionChanges: whether the answer is still coming', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(listComparisons).mockResolvedValue([])
+    kept()
     vi.mocked(findDocumentVersion).mockResolvedValue({ id: 'v4', versionNumber: 2, createdAt: new Date('2026-12-15T09:00:00Z') } as never)
   })
 
@@ -144,9 +149,24 @@ describe('readRevisionChanges: whether the answer is still coming', () => {
     await expect(readRevisionChanges(SESSION, 'doc-a')).resolves.toMatchObject({ status: 'none', askAgainInSeconds: null })
   })
 
+  it('says a drawing filed as a new revision of another document is being read for its comparison', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue(sheet({ status: 'processing', contentHash: 'h', metadata: { ingestContentHash: 'h', [FILING_CHOICE_METADATA_KEY]: { revisionOfId: '5f3bd2f9-246f-425b-aa20-cb1176a6cd28' } } }))
+    vi.mocked(findDocumentVersion).mockResolvedValue({ id: 'v4', versionNumber: 1 } as never)
+
+    await expect(readRevisionChanges(SESSION, 'doc-a')).resolves.toMatchObject({ status: 'reading' })
+  })
+
+  it('says so when it lists fewer pages than were compared', async () => {
+    vi.mocked(getAccessibleDocument).mockResolvedValue(sheet())
+    kept(row({ page: 1, differences: 0, leftOut: 0 }))
+    await expect(readRevisionChanges(SESSION, 'doc-a')).resolves.toMatchObject({ pagesCut: false })
+    vi.mocked(listShownPages).mockResolvedValue({ pages: [row({ page: 1, differences: 0, leftOut: 0 })], cut: true })
+    await expect(readRevisionChanges(SESSION, 'doc-a')).resolves.toMatchObject({ pagesCut: true })
+  })
+
   it('says compared once the comparison is kept', async () => {
     vi.mocked(getAccessibleDocument).mockResolvedValue(sheet())
-    vi.mocked(listComparisons).mockResolvedValue([row({ id: 'p1', differences: 0, leftOut: 0 })])
+    kept(row({ id: 'p1', differences: 0, leftOut: 0 }))
 
     await expect(readRevisionChanges(SESSION, 'doc-a')).resolves.toMatchObject({ status: 'compared', askAgainInSeconds: null, unlisted: 0 })
   })
@@ -183,7 +203,7 @@ describe('alignByPoints', () => {
   })
 
   it('keeps the points and runs the comparison again, as a new run', async () => {
-    vi.mocked(listComparisons).mockResolvedValue([row({ id: 'cmp-1', state: 'failed' })])
+    kept(row({ id: 'cmp-1', state: 'failed' }))
     vi.mocked(pickComparisonPoints).mockResolvedValue(row({ id: 'cmp-1', state: 'pending' }))
 
     expect(await alignByPoints(SESSION, 'doc-a', points)).toEqual({ queued: true })
@@ -202,18 +222,17 @@ describe('alignByPoints', () => {
   })
 
   it('hands the page back for points when the same points were tried on it already', async () => {
-    vi.mocked(listComparisons).mockResolvedValue([row({ id: 'cmp-1', state: 'failed' })])
+    kept(row({ id: 'cmp-1', state: 'failed' }))
     vi.mocked(pickComparisonPoints).mockResolvedValue(row({ id: 'cmp-1', state: 'pending' }))
     vi.mocked(queueRevisionChanges).mockResolvedValueOnce(false)
 
     await expect(alignByPoints(SESSION, 'doc-a', points)).rejects.toBeInstanceOf(ConflictError)
 
-    const pair = { organizationId: 'org-1', documentId: 'doc-a', versionId: 'v4', olderDocumentId: 'doc-a', olderVersionId: 'v3' }
-    expect(releasePickedPages).toHaveBeenCalledWith(pair, [1])
+    expect(releasePickedPages).toHaveBeenCalledWith(PAIR, [1])
   })
 
   it('hands the page back for points when the run could not be queued', async () => {
-    vi.mocked(listComparisons).mockResolvedValue([row({ id: 'cmp-1', state: 'failed' })])
+    kept(row({ id: 'cmp-1', state: 'failed' }))
     vi.mocked(pickComparisonPoints).mockResolvedValue(row({ id: 'cmp-1', state: 'pending' }))
     vi.mocked(queueRevisionChanges).mockRejectedValueOnce(new Error('the queue is down'))
 
@@ -222,7 +241,7 @@ describe('alignByPoints', () => {
   })
 
   it('refuses a page that aligned: points never move a comparison that holds', async () => {
-    vi.mocked(listComparisons).mockResolvedValue([row({ id: 'cmp-1', state: 'aligned' })])
+    kept(row({ id: 'cmp-1', state: 'aligned' }))
 
     await expect(alignByPoints(SESSION, 'doc-a', points)).rejects.toBeInstanceOf(ConflictError)
     expect(pickComparisonPoints).not.toHaveBeenCalled()
@@ -230,5 +249,39 @@ describe('alignByPoints', () => {
 
   it('refuses a point outside the page', async () => {
     await expect(alignByPoints(SESSION, 'doc-a', { ...points, newer: [[2, 0.1], [0.92, 0.8]] })).rejects.toThrow()
+  })
+})
+
+describe('compareAgain', () => {
+  const broke = row({ state: 'failed', reasons: [{ reason: 'interrupted', side: null, count: null }] })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(requireWritableDocument).mockResolvedValue({ id: 'doc-a', publishedVersionId: 'v4' } as Document)
+    vi.mocked(findDocumentVersion).mockResolvedValue({ id: 'v4', versionNumber: 1 } as never)
+  })
+
+  it('runs a comparison that broke off again, on the same pair and before the uploads', async () => {
+    kept(broke)
+    expect(await compareAgain(SESSION, 'doc-a')).toEqual({ queued: true })
+    const job = vi.mocked(queueRevisionChanges).mock.calls[0]![0]
+    expect(job.payload).toMatchObject({ documentId: 'doc-a', versionId: 'v4', olderDocumentId: 'doc-a', olderVersionId: 'v3' })
+    expect(job.priority).toBe(BFF_JOB_PRIORITY.interactive)
+  })
+
+  it('finds the earlier revision itself when no comparison ever came', async () => {
+    kept()
+    vi.mocked(loadRevisionLinks).mockResolvedValue(new Map([['doc-a', { supersedes: [{ id: 'doc-x', filename: 'x.pdf' }] }]]) as never)
+    await compareAgain(SESSION, 'doc-a')
+    expect(vi.mocked(queueRevisionChanges).mock.calls[0]![0].payload).toMatchObject({ olderDocumentId: 'doc-x' })
+  })
+
+  it('refuses a comparison that ended with an answer, and a drawing with nothing before it', async () => {
+    kept(row({}))
+    await expect(compareAgain(SESSION, 'doc-a')).rejects.toBeInstanceOf(ConflictError)
+    kept()
+    vi.mocked(loadRevisionLinks).mockResolvedValue(new Map())
+    await expect(compareAgain(SESSION, 'doc-a')).rejects.toBeInstanceOf(ConflictError)
+    expect(queueRevisionChanges).not.toHaveBeenCalled()
   })
 })

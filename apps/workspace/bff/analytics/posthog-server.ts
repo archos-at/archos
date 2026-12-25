@@ -19,6 +19,12 @@ export type ServerEvent =
   | 'mention_released'
   | 'job_run_started'
   | 'job_run_finished'
+  | 'task_pinned'
+  | 'task_template_saved'
+  | 'task_template_edited'
+  | 'task_template_deleted'
+  | 'task_template_customized'
+  | 'task_template_followed'
   | 'document_ingest_started'
   | 'document_ingest_finished'
   | 'document_uploaded'
@@ -32,6 +38,9 @@ export type ServerEvent =
   | 'push_notification_sent'
   | 'annotation_due_reminders_sent'
   | 'annotation_created'
+  | 'project_issue_created'
+  | 'project_issue_closed'
+  | 'project_issue_replied'
   | 'annotation_closed'
   | 'annotation_reopened'
   | 'annotation_carried'
@@ -172,7 +181,7 @@ export const captureServer = ({ event, distinctId, organizationId, properties }:
 }
 
 export interface PosthogBatch {
-  capture(event: ServerCapture & { timestamp: Date }): void
+  capture(event: ServerCapture & { timestamp: Date; uuid: string }): void
   flush(): Promise<void>
   close(): Promise<void>
 }
@@ -192,7 +201,7 @@ export const createPosthogBatch = (): PosthogBatch | null => {
   })
   void posthog.register(serverSuperProperties())
   return {
-    capture: ({ event, distinctId, organizationId, properties, timestamp }) => {
+    capture: ({ event, distinctId, organizationId, properties, timestamp, uuid }) => {
       const identity = serverEventIdentity(distinctId, organizationId)
       posthog.capture({
         event,
@@ -200,6 +209,7 @@ export const createPosthogBatch = (): PosthogBatch | null => {
         properties: { ...properties, ...identity.properties },
         options: identity.options,
         timestamp,
+        uuid,
       })
     },
     flush: () => posthog.flush(),

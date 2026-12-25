@@ -74,3 +74,25 @@ async def test_an_unknown_jurisdiction_is_refused_with_the_names_it_accepts():
     assert output.startswith("Error: jurisdiction 'Nowhere' is not a province")
     assert "Northmark" in output and "Southmark" in output
     assert portal.requested == []
+
+
+@pytest.mark.parametrize("jurisdiction", ["XA", "Southmark"])
+async def test_national_law_is_read_for_the_country_and_for_a_province_alike(jurisdiction: str):
+    national = f"https://{xa.DOCS}/documents/national/XAN80000001.html"
+    portal = xa.Portal.with_codes()
+    hit = xa.hit("XAN80000001", "Civil Code", url=national, since="2004-07-01", provision="§ 364")
+    portal.answer = lambda params: xa.search_answer(*([hit] if params.get("collection") == "National" else []))
+    portal.set_text(national, "Civil Code", "§ 364. (1) Neighbours consider each other.")
+
+    async with xa.session(portal) as lookup:
+        output = await lookup.call(instrument="Civil Code", provisions=["§ 364"], jurisdiction=jurisdiction)
+
+    assert "Neighbours consider each other." in output
+    assert "[1] § 364, version of 2004-07-01" in output
+    assert portal.documents_requested == [national]
+
+
+async def test_a_refused_jurisdiction_names_the_country_among_the_choices():
+    output, _ = await _ask(instrument="Building Code", provisions=["§ 60"], jurisdiction="Nowhere")
+
+    assert "or XA for national law" in output

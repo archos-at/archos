@@ -20,25 +20,22 @@ import { ProjectOverview } from '@/features/projects/components/overview/project
 import { InboundMailAddressTile } from '@/features/inbound-mail/components/inbound-mail-address'
 import { MembersSettings } from '@/features/projects/components/settings/members-settings'
 import { MemorySettings } from '@/features/projects/components/settings/memory-settings'
-import {
-  UsageSettings,
-  type ProjectUsageView,
-} from '@/features/projects/components/settings/usage-settings'
+import { UsageSettings } from '@/features/projects/components/settings/usage-settings'
 import {
   visibleSettingsSections,
   type ProjectSettingsSectionKey,
 } from '@/features/projects/lib/settings-sections'
 import type { ProjectProfile } from '@/lib/project-profile/types'
+import type { ProjectUsage } from '@/lib/budgets/project-usage'
 import { FIXTURE_PROJECT_ID, FIXTURE_USER_ID, HISTORY } from '../../_fixtures/upload-batches'
 import { SIMILAR_PAGE } from '../../_fixtures/similar-projects'
 import { SimilarProjects } from '@/features/references/components/similar-projects'
 import { SimilarProjectsTile } from '@/features/projects/components/overview/similar-projects-tile'
 import { answerProjectRecord, useDevProjectRecord } from '../../_fixtures/project-record'
-import { ADDRESS_VARIANTS, fixtureAddressClient } from '../../inbound-mail/fixtures'
 import { answerDesignSystem } from '../../_fixtures/design-system'
 import { DesignSystemEditor } from '@/features/design-systems'
 
-const ADDRESS_CLIENT = fixtureAddressClient(ADDRESS_VARIANTS.manager)
+const MAIL_ADDRESS = 'project+wohnbau-mariahilf.k3x7q2m5p4ab@inbox.example.org'
 
 const PROJECT_ID = FIXTURE_PROJECT_ID
 
@@ -80,7 +77,7 @@ const PROFILE_DATA = {
   },
 }
 
-const usage = (blocked: string | null): ProjectUsageView => ({
+const usage = (blocked: string | null): ProjectUsage => ({
   unit: 'credit',
   day: { amount: blocked ? 40 : 12.4, events: 18 },
   month: { amount: 286.5, events: 412 },
@@ -89,11 +86,13 @@ const usage = (blocked: string | null): ProjectUsageView => ({
     { model: 'openai/text-embedding-3-large', month: { amount: 51.8, events: 96 } },
     { model: 'anthropic/claude-haiku-5-5', month: { amount: 20.5, events: 36 } },
   ],
-  projectLimit: { dailyLimit: 40, monthlyLimit: 600 },
-  orgLimit: { dailyLimit: 200, monthlyLimit: 4000 },
+  projectLimit: { unit: 'credit', dailyLimit: 40, monthlyLimit: 600 },
+  orgLimit: { unit: 'credit', dailyLimit: 200, monthlyLimit: 4000 },
   blockedScope:
     blocked === 'project' ? 'project' : blocked === 'organization' ? 'organization' : null,
 })
+
+const MEMORY = { count: 1, toReview: 0, shown: [{ id: 'mem1', content: 'Bauherr bevorzugt Sichtbeton an der Nordfassade.', pinned: true }] }
 
 const ACTIVITY = {
   questionsThisMonth: 84,
@@ -270,7 +269,7 @@ export default function SettingsDevPage({
             pillId="dev-settings-pill"
             orientation="tabs"
             track
-            compactOnPhone
+            wordsOnPhone
           />
         </ProjectSectionTabs>
         <div className="min-w-0">
@@ -279,6 +278,7 @@ export default function SettingsDevPage({
               data={OVERVIEW_DATA}
               activity={ACTIVITY}
               usage={admin ? usage(search.get('blocked')) : null}
+              memory={MEMORY}
               access={{
                 manage: admin,
                 changeStatus: admin,
@@ -288,7 +288,7 @@ export default function SettingsDevPage({
               }}
               projectRecord={{ ...projectRecord, canEdit: admin, canErase: admin }}
               inboundMailAddress={
-                admin ? <InboundMailAddressTile projectId={OVERVIEW_DATA.id} projectName="Wohnbau Mariahilf" client={ADDRESS_CLIENT} /> : undefined
+                admin ? <InboundMailAddressTile projectId={OVERVIEW_DATA.id} projectName="Wohnbau Mariahilf" address={MAIL_ADDRESS} /> : undefined
               }
               similar={
                 <SimilarProjectsTile
@@ -309,7 +309,7 @@ export default function SettingsDevPage({
               canEditLimit={admin}
             />
           )}
-          {current === 'design' && <DesignSystemEditor projectId={PROJECT_ID} canManage={admin} />}
+          {current === 'design' && <DesignSystemEditor projectId={PROJECT_ID} canManage={admin} designsInChat />}
           {current === 'references' && <SimilarProjects projectId={PROJECT_ID} page={SIMILAR_PAGE} />}
           {current === 'documents' && (
             <DocumentsSettings

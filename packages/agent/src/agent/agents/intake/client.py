@@ -35,6 +35,7 @@ MAX_BUILDING_NAME_CHARS = 80
 
 STALE_READING = "stale-reading"
 NO_PROJECT = "no-project"
+NOT_CONFIGURED = "not-configured"
 
 IntakeOp = Literal["progress", "finish"]
 
@@ -56,6 +57,12 @@ class IntakeReply:
     @property
     def stale(self) -> bool:
         return self.status == 409 or self.reason == STALE_READING
+
+    @property
+    def transient(self) -> bool:
+        if self.ok or self.reason in ("no_envelope", NOT_CONFIGURED):
+            return False
+        return self.status is None or self.status >= 500 or self.status in (408, 429)
 
 
 def progress_request(job_id: str, files_opened: list[str]) -> dict[str, Any]:
@@ -86,7 +93,7 @@ def post_intake(payload: dict[str, Any], envelope: SignedEnvelope) -> dict[str, 
     try:
         body = bff_http.post_json(INTAKE_PATH, payload, timeout=REQUEST_TIMEOUT_SECONDS, headers=envelope.headers())
     except bff_http.BffNotConfiguredError as exc:
-        raise IntakeRequestError(str(exc)) from exc
+        raise IntakeRequestError(str(exc), reason=NOT_CONFIGURED) from exc
     except bff_http.BffRefusedError as exc:
         raise IntakeRequestError(
             f"the intake route refused ({exc.status})", status=exc.status, reason=_error_reason(exc)
@@ -134,8 +141,8 @@ def _refusal_text(exc: IntakeRequestError) -> str:
 
 
 async def _send(op: str, observed: dict[str, Any], send: Callable[[SignedEnvelope], dict[str, Any]]) -> IntakeReply:
-    header, signature = project_context.get_request_envelope_from_context()
-    if not header or not signature:
+    signed = project_context.get_signed_envelope_from_context()
+    if signed is None:
         emit_step_span(f"project_intake.{op}", observed, {"outcome": "refused", "reason": "no_envelope"})
         return IntakeReply(
             ok=False,
@@ -146,7 +153,7 @@ async def _send(op: str, observed: dict[str, Any], send: Callable[[SignedEnvelop
             reason="no_envelope",
         )
     try:
-        body = await asyncio.to_thread(send, SignedEnvelope(header=header, signature=signature))
+        body = await asyncio.to_thread(send, signed)
     except IntakeRequestError as exc:
         logger.warning("Project intake %s refused: %s (%s)", op, exc, exc.reason)
         emit_step_span(
@@ -169,7 +176,7 @@ def _reading_send(operation: str, fields: dict[str, Any]) -> Callable[[SignedEnv
         project_id = project_context.get_project_id_from_context()
         if not project_id:
             raise IntakeRequestError("this reading is not in a project", status=422, reason=NO_PROJECT)
-        return operation_body(operation, {"id": project_id, **fields}, envelope)
+        return operation_body(operation, {"projectId": project_id, **fields}, envelope)
 
     return send
 

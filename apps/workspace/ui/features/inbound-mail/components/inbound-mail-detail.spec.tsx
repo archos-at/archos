@@ -15,10 +15,10 @@ import { ApiRequestError } from '@/adapters/api/api-error'
 import { DETAIL_VARIANTS, FIXTURE_NOW, FOLDERS, PROJECT_ID, fixtureClient, mail, messagePart, part, text } from '@/app/dev/inbound-mail/fixtures'
 import type { InboundMailClient } from '../lib/client'
 import { decisionOf, initialDraft, type DraftCopy } from '../lib/draft'
-import { InboundMailDetail, type DetailActions } from './inbound-mail-detail'
+import { InboundMailDetail, type DetailActions, type InboundMailDetailProps } from './inbound-mail-detail'
 
 function renderDetail(name: string, client: InboundMailClient = fixtureClient({ detail: DETAIL_VARIANTS[name] }), onChanged = vi.fn(), actionsRef?: { current: DetailActions | null }) {
-  const onFiled = vi.fn()
+  const onHold = vi.fn<InboundMailDetailProps['onHold']>()
   const fixture = DETAIL_VARIANTS[name]
   render(
     <InboundMailDetail
@@ -29,14 +29,14 @@ function renderDetail(name: string, client: InboundMailClient = fixtureClient({ 
       folders={FOLDERS}
       client={client}
       onChanged={onChanged}
-      onFiled={onFiled}
+      onHold={onHold}
       now={FIXTURE_NOW}
       pollMs={1}
       decidedByOther={fixture.decidedByOther}
       actionsRef={actionsRef}
     />
   )
-  return { client, onChanged, onFiled }
+  return { client, onChanged, onHold }
 }
 
 const copy: DraftCopy = { unnamedAttachment: (part) => `Attachment ${part.position}`, untitledThread: '(no subject)' }
@@ -119,14 +119,9 @@ describe('the mail pane', () => {
     const base = DETAIL_VARIANTS['member-verified']
     const failed = { ...base.view, rawScan: 'failed' as const }
     render(
-      <InboundMailDetail projectId={PROJECT_ID} mailId={failed.id} initial={failed} initialText={base.text} folders={FOLDERS} client={fixtureClient({ detail: { ...base, view: failed } })} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} pollMs={1} />
+      <InboundMailDetail projectId={PROJECT_ID} mailId={failed.id} initial={failed} initialText={base.text} folders={FOLDERS} client={fixtureClient({ detail: { ...base, view: failed } })} onChanged={vi.fn()} onHold={vi.fn()} now={FIXTURE_NOW} pollMs={1} />
     )
     expect(screen.getByTestId('message-scan-failed')).toHaveTextContent('The mail’s malware check failed and is being repeated. Its text can be filed once the check passes.')
-  })
-
-  it('gives no scan reason beside a text whose mail scanned clean', () => {
-    renderDetail('member-verified')
-    expect(screen.queryByTestId(/^message-scan-/)).toBeNull()
   })
 
   it('says where each filed part went and which Fassung it became, with the way to it', () => {
@@ -142,7 +137,7 @@ describe('the mail pane', () => {
     const fixture = DETAIL_VARIANTS['filed-outcome']
     const hidden = { ...fixture.view, parts: fixture.view.parts.map((part) => ({ ...part, filedAs: null, documentId: null })) }
     render(
-      <InboundMailDetail projectId={PROJECT_ID} mailId={hidden.id} initial={hidden} initialText={fixture.text} folders={FOLDERS} client={fixtureClient({ detail: { ...fixture, view: hidden } })} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} />
+      <InboundMailDetail projectId={PROJECT_ID} mailId={hidden.id} initial={hidden} initialText={fixture.text} folders={FOLDERS} client={fixtureClient({ detail: { ...fixture, view: hidden } })} onChanged={vi.fn()} onHold={vi.fn()} now={FIXTURE_NOW} />
     )
     expect(screen.getByTestId('status-filed')).toHaveTextContent('Filed in Documents')
     expect(screen.getByTestId('status-filed')).not.toHaveTextContent('Behörde')
@@ -188,7 +183,7 @@ describe('the mail pane', () => {
     renderDetail('error', fixtureClient({ detail: DETAIL_VARIANTS.error }))
     expect(screen.getByTestId('inbound-mail-detail')).toBeInTheDocument()
     const fixture = DETAIL_VARIANTS.error
-    render(<InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={null} folders={FOLDERS} client={fixtureClient({ detail: fixture })} onChanged={vi.fn()} onFiled={vi.fn()} />)
+    render(<InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={null} folders={FOLDERS} client={fixtureClient({ detail: fixture })} onChanged={vi.fn()} onHold={vi.fn()} />)
     expect(await screen.findByText('This mail could not be loaded.')).toBeInTheDocument()
   })
 
@@ -209,9 +204,7 @@ describe('the mail pane', () => {
 describe('„Einordnen“', () => {
   it('opens straight on „Übersicht“ when nothing needs a decision, and files exactly the decision of today’s draft', async () => {
     const fixture = DETAIL_VARIANTS['member-verified']
-    const client = fixtureClient({ detail: fixture })
-    const file = vi.spyOn(client, 'file')
-    const { onChanged, onFiled } = renderDetail('member-verified', client)
+    const { onChanged, onHold } = renderDetail('member-verified')
     await openFiling()
     expect(stepOf()).toBe('overview')
     expect(within(dialog()).queryByTestId('filing-progress')).toBeNull()
@@ -226,15 +219,12 @@ describe('„Einordnen“', () => {
     expect(primary).toHaveTextContent('File')
     expect(primary).toHaveFocus()
     await userEvent.click(primary)
-    await waitFor(() => expect(file).toHaveBeenCalledTimes(1))
-    const body = file.mock.calls[0][1]
-    expect(body.mails).toEqual([decisionOf(fixture.view, initialDraft(fixture.view, FOLDERS, copy))])
-    expect(body.mails[0]).toMatchObject({ message: { text: 'full', thread: { action: 'append' } }, parts: [{ folderId: FOLDERS[1].id, newFolderPath: null, documentType: 'Bescheid' }] })
-    expect(body.mails[0]).not.toHaveProperty('acknowledgeSender')
-    await waitFor(() => expect(onFiled).toHaveBeenCalledTimes(1))
-    const [sent, decision] = onFiled.mock.calls[0]
-    expect(sent.id).toBe(fixture.view.id)
-    expect(decision).toEqual(body.mails[0])
+    expect(onHold).toHaveBeenCalledTimes(1)
+    const [held, decision] = onHold.mock.calls[0]
+    expect(held.id).toBe(fixture.view.id)
+    expect(decision).toEqual(decisionOf(fixture.view, initialDraft(fixture.view, FOLDERS, copy)))
+    expect(decision).toMatchObject({ message: { text: 'full', thread: { action: 'append' } }, parts: [{ folderId: FOLDERS[1].id, newFolderPath: null, documentType: 'Bescheid' }] })
+    expect(decision).not.toHaveProperty('acknowledgeSender')
     expect(screen.queryByTestId('filing-dialog')).toBeNull()
     expect(onChanged).not.toHaveBeenCalled()
     expect(toast.success).not.toHaveBeenCalled()
@@ -337,18 +327,15 @@ describe('„Einordnen“', () => {
   it('files with „E“ in „Übersicht“, and opens with „E“ from the mail', async () => {
     const actionsRef = { current: null as DetailActions | null }
     const client = fixtureClient({ detail: DETAIL_VARIANTS['member-verified'] })
-    const file = vi.spyOn(client, 'file')
-    renderDetail('member-verified', client, vi.fn(), actionsRef)
+    const { onHold } = renderDetail('member-verified', client, vi.fn(), actionsRef)
     act(() => actionsRef.current?.file())
     expect(await screen.findByTestId('filing-dialog')).toHaveAttribute('data-step', 'overview')
     await userEvent.keyboard('e')
-    await waitFor(() => expect(file).toHaveBeenCalledTimes(1))
+    expect(onHold).toHaveBeenCalledTimes(1)
   })
 
   it('says why „E“ files nothing in „Übersicht“, in a live region, and files nothing', async () => {
-    const client = fixtureClient({ detail: DETAIL_VARIANTS['name-stop'] })
-    const file = vi.spyOn(client, 'file')
-    renderDetail('name-stop', client)
+    const { onHold } = renderDetail('name-stop')
     await openFiling()
     await userEvent.click(within(dialog()).getByTestId('attachment-checkbox'))
     await next()
@@ -357,7 +344,7 @@ describe('„Einordnen“', () => {
     within(dialog()).getByTestId('filing-back').focus()
     await userEvent.keyboard('e')
     await waitFor(() => expect(within(dialog()).getByTestId('filing-announcement')).toHaveTextContent('Confirm the name check for 1 attachment.'))
-    expect(file).not.toHaveBeenCalled()
+    expect(onHold).not.toHaveBeenCalled()
   })
 
   it('says what a tick means, and holds „Weiter“ until every kept file has a folder, saying why', async () => {
@@ -394,9 +381,7 @@ describe('„Einordnen“', () => {
   })
 
   it('sends a plan set from an unknown sender to one folder with one pick', async () => {
-    const client = fixtureClient({ detail: DETAIL_VARIANTS['unknown-plan-set'] })
-    const file = vi.spyOn(client, 'file')
-    renderDetail('unknown-plan-set', client)
+    const { onHold } = renderDetail('unknown-plan-set')
     await openFiling()
     expect(stepOf()).toBe('attachments')
     const choice = within(dialog()).getByTestId('filing-folder-choice')
@@ -416,8 +401,8 @@ describe('„Einordnen“', () => {
     expect(within(dialog()).getByTestId('filing-announcement')).toBeInTheDocument()
     await next()
     await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    await waitFor(() => expect(file).toHaveBeenCalled())
-    expect(file.mock.calls[0][1].mails[0].parts.map((part) => part.folderId)).toEqual([FASSADE.id, FASSADE.id, FASSADE.id])
+    expect(onHold).toHaveBeenCalledTimes(1)
+    expect(onHold.mock.calls[0][1].parts.map((part) => part.folderId)).toEqual([FASSADE.id, FASSADE.id, FASSADE.id])
   })
 
   it('says in the pane what the dialog will preselect: a folder from the sender’s earlier mails is no open question in either', async () => {
@@ -425,7 +410,7 @@ describe('„Einordnen“', () => {
     const base = DETAIL_VARIANTS['unknown-plan-set']
     const view = { ...base.view, parts: base.view.parts.map((part) => (part.kind === 'attachment' ? { ...part, suggestion: remembered } : part)) }
     render(
-      <InboundMailDetail projectId={PROJECT_ID} mailId={view.id} initial={view} initialText={base.text} folders={FOLDERS} client={fixtureClient({ detail: { ...base, view } })} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} pollMs={1} />
+      <InboundMailDetail projectId={PROJECT_ID} mailId={view.id} initial={view} initialText={base.text} folders={FOLDERS} client={fixtureClient({ detail: { ...base, view } })} onChanged={vi.fn()} onHold={vi.fn()} now={FIXTURE_NOW} pollMs={1} />
     )
     const phrases = screen.getAllByTestId('attachment-plan').map((phrase) => phrase.textContent)
     expect(phrases).toEqual(['Folder Pläne/Fassade', 'Folder Pläne/Fassade', 'Folder Pläne/Fassade'])
@@ -453,9 +438,7 @@ describe('„Einordnen“', () => {
 
   it('takes the Verlauf of the same subject as the default when it is the only one that fits, says why, and needs no acknowledgement for it', async () => {
     const fixture = DETAIL_VARIANTS['unverified-thread']
-    const client = fixtureClient({ detail: fixture })
-    const file = vi.spyOn(client, 'file')
-    renderDetail('unverified-thread', client)
+    const { onHold } = renderDetail('unverified-thread')
     await openFiling()
     expect(stepOf()).toBe('text')
     expect(within(dialog()).getByRole('radio', { name: /Tiefgarage Lüftung/ })).toBeChecked()
@@ -465,16 +448,14 @@ describe('„Einordnen“', () => {
     await toOverview()
     expect(overviewLines()[0]).toBe('Mail text → Mail thread “Tiefgarage Lüftung”')
     await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    await waitFor(() => expect(file).toHaveBeenCalled())
-    const sent = file.mock.calls[0][1].mails[0]
+    expect(onHold).toHaveBeenCalledTimes(1)
+    const sent = onHold.mock.calls[0][1]
     expect(sent.message).toMatchObject({ thread: { action: 'append', mailThreadId: fixture.view.threadCandidates[0]!.threadId } })
     expect(sent.acknowledgeRisk ?? []).not.toContain(sent.message!.partId)
   })
 
   it('sends one file of a set to its own folder, or to a new one, and the others with one pick', async () => {
-    const client = fixtureClient({ detail: DETAIL_VARIANTS['unknown-plan-set'] })
-    const file = vi.spyOn(client, 'file')
-    renderDetail('unknown-plan-set', client)
+    const { onHold } = renderDetail('unknown-plan-set')
     await openFiling()
     const rows = within(dialog()).getAllByRole('listitem').filter((item) => item.dataset.testid?.startsWith('attachment-'))
     await userEvent.click(within(rows[0]!).getByTestId('attachment-folder-choose'))
@@ -491,8 +472,8 @@ describe('„Einordnen“', () => {
     expect(within(rows[2]!).getByTestId('attachment-folder')).toHaveTextContent('Folder: Pläne/Fassade/Detailsnew folder')
     await next()
     await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    await waitFor(() => expect(file).toHaveBeenCalled())
-    expect(file.mock.calls[0][1].mails[0].parts.map((part) => [part.folderId, part.newFolderPath])).toEqual([
+    expect(onHold).toHaveBeenCalledTimes(1)
+    expect(onHold.mock.calls[0][1].parts.map((part) => [part.folderId, part.newFolderPath])).toEqual([
       [FASSADE.id, null],
       [FASSADE.id, null],
       [null, 'Pläne/Fassade/Details'],
@@ -514,9 +495,7 @@ describe('„Einordnen“', () => {
   })
 
   it('files a text with findings masked by default, whole when chosen, its hint naming the thread it would hold back', async () => {
-    const client = fixtureClient({ detail: DETAIL_VARIANTS['content-finding'] })
-    const file = vi.spyOn(client, 'file')
-    renderDetail('content-finding', client)
+    const { onHold } = renderDetail('content-finding')
     await openFiling()
     expect(stepOf()).toBe('text')
     const choice = within(dialog()).getByTestId('content-finding-choice')
@@ -534,14 +513,12 @@ describe('„Einordnen“', () => {
     await userEvent.click(within(dialog()).getByTestId('finding-full'))
     await next()
     await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    await waitFor(() => expect(file).toHaveBeenCalled())
-    expect(file.mock.calls[0][1].mails[0].message?.text).toBe('full')
+    expect(onHold).toHaveBeenCalledTimes(1)
+    expect(onHold.mock.calls[0][1].message?.text).toBe('full')
   })
 
   it('asks the text as one question, „Do not file the text“ among its answers, and offers it back in „Übersicht“', async () => {
-    const client = fixtureClient({ detail: DETAIL_VARIANTS['mixed-attachments'] })
-    const file = vi.spyOn(client, 'file')
-    renderDetail('mixed-attachments', client)
+    const { onHold } = renderDetail('mixed-attachments')
     await openFiling()
     await userEvent.click(changeOf('Mail text'))
     expect(stepOf()).toBe('text')
@@ -554,14 +531,12 @@ describe('„Einordnen“', () => {
     await userEvent.click(within(within(dialog()).getByTestId('filing-left')).getByTestId('filing-include'))
     expect(overviewLines()[0]).toBe('Mail text → Mail thread “Stellplatznachweis”')
     await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    await waitFor(() => expect(file).toHaveBeenCalled())
-    expect(file.mock.calls[0][1].mails[0].message).toMatchObject({ thread: { action: 'append' } })
+    expect(onHold).toHaveBeenCalledTimes(1)
+    expect(onHold.mock.calls[0][1].message).toMatchObject({ thread: { action: 'append' } })
   })
 
   it('shows the name and folder of a new E-Mail-Verlauf only under that answer, and takes an unconfirmed match as the person’s yes', async () => {
-    const client = fixtureClient({ detail: DETAIL_VARIANTS['unconfirmed-reference'] })
-    const file = vi.spyOn(client, 'file')
-    renderDetail('unconfirmed-reference', client)
+    const { onHold } = renderDetail('unconfirmed-reference')
     await openFiling()
     expect(within(dialog()).getByTestId('thread-new')).toBeChecked()
     expect(within(dialog()).getByTestId('thread-create')).toBeInTheDocument()
@@ -574,8 +549,8 @@ describe('„Einordnen“', () => {
     await next()
     await next()
     await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    await waitFor(() => expect(file).toHaveBeenCalled())
-    const sent = file.mock.calls[0][1].mails[0]
+    expect(onHold).toHaveBeenCalledTimes(1)
+    const sent = onHold.mock.calls[0][1]
     expect(sent.message).toMatchObject({ thread: { action: 'append', mailThreadId: DETAIL_VARIANTS['unconfirmed-reference'].view.threadCandidates[0]!.threadId } })
     expect(sent.acknowledgeRisk).toContain(sent.message!.partId)
   })
@@ -583,9 +558,7 @@ describe('„Einordnen“', () => {
   it('asks a plan’s next index as three answers, the next Fassung by default, and says the decision in „Übersicht“', async () => {
     const fixture = DETAIL_VARIANTS['unverified-thread']
     const plan = fixture.view.parts.find((part) => part.kind === 'attachment')!
-    const client = fixtureClient({ detail: fixture })
-    const file = vi.spyOn(client, 'file')
-    renderDetail('unverified-thread', client)
+    const { onHold } = renderDetail('unverified-thread')
     await openFiling()
     await next()
     expect(stepOf()).toBe('attachments')
@@ -599,7 +572,6 @@ describe('„Einordnen“', () => {
       'Do not fileThe file is dismissed with the mail.',
     ])
     expect(within(dialog()).getByTestId('revision-choice-revision')).toBeChecked()
-    expect(within(dialog()).queryByTestId('attachment-ack-revision')).toBeNull()
     await next()
     expect(overviewLines()).toContain('TG-L01_C.pdf → Pläne\u00A0· revision C replaces revision B (B is kept)')
     await userEvent.click(within(dialog()).getByTestId('filing-back'))
@@ -612,8 +584,8 @@ describe('„Einordnen“', () => {
     await userEvent.click(within(dialog()).getByTestId('revision-choice-revision'))
     await next()
     await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    await waitFor(() => expect(file).toHaveBeenCalled())
-    const sent = file.mock.calls[0][1].mails[0]
+    expect(onHold).toHaveBeenCalledTimes(1)
+    const sent = onHold.mock.calls[0][1]
     expect(sent.parts).toEqual([expect.objectContaining({ partId: plan.id, revisionOf: plan.revisionCandidate!.documentId })])
     expect(sent.acknowledgeRisk).toEqual([plan.id])
   })
@@ -630,16 +602,14 @@ describe('„Einordnen“', () => {
       },
     }
     render(
-      <InboundMailDetail projectId={PROJECT_ID} mailId={plain.view.id} initial={plain.view} initialText={plain.text} folders={FOLDERS} client={fixtureClient({ detail: plain })} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} pollMs={1} />
+      <InboundMailDetail projectId={PROJECT_ID} mailId={plain.view.id} initial={plain.view} initialText={plain.text} folders={FOLDERS} client={fixtureClient({ detail: plain })} onChanged={vi.fn()} onHold={vi.fn()} now={FIXTURE_NOW} pollMs={1} />
     )
     expect(screen.getByTestId('attachment-plan')).toHaveTextContent('Revision 4 of Statik_Tiefgarage.pdf (revision 3 is kept) · Folder Tragwerk')
     expect(screen.getByTestId('attachment-plan')).not.toHaveTextContent(/replaces/)
   })
 
   it('says loudly what stays out and why, and files it after all with one press', async () => {
-    const client = fixtureClient({ detail: DETAIL_VARIANTS['name-stop'] })
-    const file = vi.spyOn(client, 'file')
-    renderDetail('name-stop', client)
+    const { onHold } = renderDetail('name-stop')
     await openFiling()
     await toOverview()
     const left = within(dialog()).getByTestId('filing-left')
@@ -651,8 +621,8 @@ describe('„Einordnen“', () => {
     await next()
     expect(within(dialog()).queryByTestId('filing-left')).toBeNull()
     await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    await waitFor(() => expect(file).toHaveBeenCalled())
-    expect(file.mock.calls[0][1].mails[0].parts).toEqual([expect.objectContaining({ screeningRelease: 'name' })])
+    expect(onHold).toHaveBeenCalledTimes(1)
+    expect(onHold.mock.calls[0][1].parts).toEqual([expect.objectContaining({ screeningRelease: 'name' })])
   })
 
   it('lists the attachments with a proposal folded, and ticks a whole plan set and sends it to one folder', async () => {
@@ -678,7 +648,7 @@ describe('„Einordnen“', () => {
     const fixture = DETAIL_VARIANTS['mixed-attachments']
     const [message, statik, ...rest] = fixture.view.parts
     const view = { ...fixture.view, parts: [message, { ...statik, suggestion: null, revisionCandidate: null, preselected: true }, ...rest] }
-    render(<InboundMailDetail projectId={PROJECT_ID} mailId={view.id} initial={view} initialText={fixture.text} folders={FOLDERS} client={fixtureClient({ detail: { ...fixture, view } })} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} />)
+    render(<InboundMailDetail projectId={PROJECT_ID} mailId={view.id} initial={view} initialText={fixture.text} folders={FOLDERS} client={fixtureClient({ detail: { ...fixture, view } })} onChanged={vi.fn()} onHold={vi.fn()} now={FIXTURE_NOW} />)
     await openFiling()
     expect(stepOf()).toBe('attachments')
     expect(within(dialog()).getAllByRole('listitem').filter((item) => item.dataset.testid?.startsWith('attachment-'))).toHaveLength(1)
@@ -701,16 +671,22 @@ describe('„Einordnen“', () => {
     expect(screen.getByTestId('filing-dialog')).toBeInTheDocument()
   })
 
-  it('names the term the name check stopped a new thread’s name for, and goes back to the text', async () => {
-    const client = fixtureClient({ detail: DETAIL_VARIANTS['new-thread'] })
-    vi.spyOn(client, 'file').mockRejectedValue(new ApiRequestError('stopped', 409, 'name_stop', { reason: 'name_stop', terms: ['Honorar'] }))
-    renderDetail('new-thread', client)
+  it('asks about a new thread’s name the name check stopped, naming the term, and files it once released', async () => {
+    const fixture = DETAIL_VARIANTS['new-thread']
+    const onHold = vi.fn<InboundMailDetailProps['onHold']>()
+    const nameStop = { thread: { action: 'create' as const, folderId: TRAGWERK.id, newFolderPath: null, name: 'Honorarnote Statik' }, terms: ['Honorar'] }
+    render(
+      <InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={fixture.view} initialText={fixture.text} folders={FOLDERS} client={fixtureClient({ detail: fixture })} onChanged={vi.fn()} onHold={onHold} nameStop={nameStop} now={FIXTURE_NOW} pollMs={1} />
+    )
+    expect(screen.queryByTestId('decision-file')).toBeNull()
     await openFiling()
-    expect(stepOf()).toBe('overview')
-    await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    expect(await within(dialog()).findByTestId('thread-name-stop')).toHaveTextContent('Name check: “Honorar”')
     expect(stepOf()).toBe('text')
-    expect(within(dialog()).getByTestId('thread-release-name')).toBeInTheDocument()
+    expect(within(dialog()).getByTestId('thread-name')).toHaveValue('Honorarnote Statik')
+    expect(within(dialog()).getByTestId('thread-name-stop')).toHaveTextContent('Name check: “Honorar”')
+    await userEvent.click(within(dialog()).getByTestId('thread-release-name'))
+    await toOverview()
+    await userEvent.click(within(dialog()).getByTestId('decision-file'))
+    expect(onHold.mock.calls[0][1].message?.thread).toEqual({ ...nameStop.thread, screeningRelease: 'name' })
   })
 
   it('asks for no text of a filed mail, whose text lies in its Verlauf, and shows no load error', async () => {
@@ -718,7 +694,7 @@ describe('„Einordnen“', () => {
     const client = fixtureClient({ detail: fixture })
     const text = vi.spyOn(client, 'text')
     const handled = { ...mail({ key: 'member-verified', status: 'handled', parts: [messagePart({ id: 'x', state: 'filed' })] }), id: fixture.view.id }
-    render(<InboundMailDetail projectId={PROJECT_ID} mailId={handled.id} initial={handled} folders={FOLDERS} client={client} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} pollMs={1} />)
+    render(<InboundMailDetail projectId={PROJECT_ID} mailId={handled.id} initial={handled} folders={FOLDERS} client={client} onChanged={vi.fn()} onHold={vi.fn()} now={FIXTURE_NOW} pollMs={1} />)
     await screen.findByTestId('inbound-mail-detail')
     expect(text).not.toHaveBeenCalled()
     expect(screen.queryByText('The text could not be loaded.')).toBeNull()
@@ -740,7 +716,7 @@ describe('„Einordnen“', () => {
     const handled = { ...filed, senderClass: 'unverified_writer' as const, waitReason: 'signature' as const, incompleteReason: 'not_waiting' as const }
     const client = fixtureClient({ detail: { view: handled, text: text({ ownText: '', quoted: [] }) } })
     const textRead = vi.spyOn(client, 'text').mockRejectedValue(new ApiRequestError('The text of a handled mail is in its mail thread, if it was filed', 409, 'CONFLICT'))
-    render(<InboundMailDetail projectId={PROJECT_ID} mailId={handled.id} initial={handled} folders={FOLDERS} client={client} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} pollMs={1} />)
+    render(<InboundMailDetail projectId={PROJECT_ID} mailId={handled.id} initial={handled} folders={FOLDERS} client={client} onChanged={vi.fn()} onHold={vi.fn()} now={FIXTURE_NOW} pollMs={1} />)
     const detail = await screen.findByTestId('inbound-mail-detail')
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
@@ -751,37 +727,61 @@ describe('„Einordnen“', () => {
     expect(within(detail).queryByText('The text could not be loaded.')).toBeNull()
   })
 
-  it('reads the mail again when a colleague decided first, says so, and closes', async () => {
-    const client = fixtureClient({ detail: DETAIL_VARIANTS['member-verified'] })
-    vi.spyOn(client, 'file').mockRejectedValue(new ApiRequestError('stale', 409, 'stale'))
-    const handled = mail({ key: 'member-verified', status: 'handled', parts: [messagePart({ id: 'x', state: 'filed' })] })
-    vi.spyOn(client, 'get').mockResolvedValue({ ...handled, id: DETAIL_VARIANTS['member-verified'].view.id })
-    renderDetail('member-verified', client)
-    await openFiling()
-    await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    expect(await screen.findByTestId('detail-decided-by-other')).toBeInTheDocument()
-    expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('changed in the meantime'), expect.anything())
-    expect(screen.queryByTestId('decision-bar')).not.toBeInTheDocument()
-    expect(screen.queryByTestId('filing-dialog')).toBeNull()
-  })
-
-  it('keeps the person’s choices through a refusal’s reload when the mail kept its parts', async () => {
+  describe('while its filing is held or on its way', () => {
     const fixture = DETAIL_VARIANTS['member-verified']
-    const client = fixtureClient({ detail: fixture })
-    const file = vi.spyOn(client, 'file').mockRejectedValueOnce(new ApiRequestError('stale', 409, 'stale'))
-    vi.spyOn(client, 'get').mockResolvedValue({ ...fixture.view, ifMatch: 'after-the-refusal' })
-    renderDetail('member-verified', client)
-    await openFiling()
-    await userEvent.click(changeOf('Mail text'))
-    await userEvent.click(within(dialog()).getByTestId('thread-leave'))
-    await next()
-    await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
-    expect(screen.queryByTestId('detail-decided-by-other')).toBeNull()
-    expect(overviewLines()).toContain('Mail text stays out, with the originalFile after all')
-    await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    await waitFor(() => expect(file).toHaveBeenCalledTimes(2))
-    expect(file.mock.calls[1][1].mails[0]).toMatchObject({ ifMatch: 'after-the-refusal', message: null })
+    const renderHeld = (client: InboundMailClient) => {
+      const onHold = vi.fn<InboundMailDetailProps['onHold']>()
+      const actionsRef: { current: DetailActions | null } = { current: null }
+      const detail = (held: boolean) => (
+        <InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={fixture.view} initialText={fixture.text} folders={FOLDERS} client={client} onChanged={vi.fn()} onHold={onHold} held={held} actionsRef={actionsRef} now={FIXTURE_NOW} pollMs={1} />
+      )
+      const { rerender } = render(detail(false))
+      return { onHold, actionsRef, holdIt: () => rerender(detail(true)), letGo: () => rerender(detail(false)) }
+    }
+
+    it('says so and takes no second decision, neither by a press nor by a key', () => {
+      const client = fixtureClient({ detail: fixture })
+      const dismiss = vi.spyOn(client, 'dismiss')
+      const { actionsRef, holdIt } = renderHeld(client)
+      holdIt()
+      expect(screen.getByTestId('detail-filing')).toHaveTextContent('Being filed')
+      expect(screen.queryByTestId('decision-bar')).toBeNull()
+      act(() => {
+        actionsRef.current?.dismiss()
+        actionsRef.current?.file()
+      })
+      expect(dismiss).not.toHaveBeenCalled()
+      expect(screen.queryByTestId('filing-dialog')).toBeNull()
+    })
+
+    it('reads the mail again until its parts have landed', async () => {
+      const client = fixtureClient({ detail: fixture })
+      const { holdIt, letGo } = renderHeld(client)
+      holdIt()
+      await client.file(PROJECT_ID, { mails: [decisionOf(fixture.view, initialDraft(fixture.view, FOLDERS, copy))] })
+      letGo()
+      expect(await screen.findByTestId('message-filed')).toBeInTheDocument()
+      expect(screen.queryByTestId('detail-filing')).toBeNull()
+      expect(screen.queryByTestId('decision-bar')).toBeNull()
+    })
+
+    it('keeps the person’s choices when the filing was refused and the mail kept its parts', async () => {
+      const client = fixtureClient({ detail: fixture })
+      vi.spyOn(client, 'get').mockResolvedValue({ ...fixture.view, ifMatch: 'after-the-refusal' })
+      const { onHold, holdIt, letGo } = renderHeld(client)
+      await openFiling()
+      await userEvent.click(changeOf('Mail text'))
+      await userEvent.click(within(dialog()).getByTestId('thread-leave'))
+      await next()
+      await userEvent.click(within(dialog()).getByTestId('decision-file'))
+      holdIt()
+      letGo()
+      await waitFor(() => expect(client.get).toHaveBeenCalled())
+      await openFiling()
+      expect(overviewLines()).toContain('Mail text stays out, with the originalFile after all')
+      await userEvent.click(within(dialog()).getByTestId('decision-file'))
+      expect(onHold.mock.calls[1][1]).toMatchObject({ ifMatch: 'after-the-refusal', message: null })
+    })
   })
 
   it('reads a mail under scan again until its attachments are clean, keeping what the person chose', async () => {
@@ -814,14 +814,12 @@ describe('the sender’s confirmation', () => {
   })
 
   it('sends the confirmation with the decision', async () => {
-    const client = fixtureClient({ detail: DETAIL_VARIANTS['own-unverified'] })
-    const file = vi.spyOn(client, 'file')
-    renderDetail('own-unverified', client)
+    const { onHold } = renderDetail('own-unverified')
     await openFiling()
     await toOverview()
     await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    await waitFor(() => expect(file).toHaveBeenCalled())
-    expect(file.mock.calls[0][1].mails[0].acknowledgeSender).toBe(true)
+    expect(onHold).toHaveBeenCalledTimes(1)
+    expect(onHold.mock.calls[0][1].acknowledgeSender).toBe(true)
   })
 })
 
@@ -855,9 +853,7 @@ describe('an impersonation', () => {
   })
 
   it('offers nothing checked, asks the reader’s own phone-free yes first, and sends it', async () => {
-    const client = fixtureClient({ detail: DETAIL_VARIANTS.impersonation })
-    const file = vi.spyOn(client, 'file')
-    renderDetail('impersonation', client)
+    const { onHold } = renderDetail('impersonation')
     expect(screen.getByTestId('sender-trust')).toHaveTextContent('Your address, rejected by your domain')
     await userEvent.click(screen.getByTestId('impersonation-more-toggle'))
     await userEvent.click(screen.getByTestId('impersonation-file-anyway'))
@@ -876,8 +872,8 @@ describe('an impersonation', () => {
     const primary = within(dialog()).getByTestId('decision-file')
     expect(primary).toHaveTextContent('File')
     await userEvent.click(primary)
-    await waitFor(() => expect(file).toHaveBeenCalled())
-    expect(file.mock.calls[0][1].mails[0].acknowledgeSender).toBe(true)
+    expect(onHold).toHaveBeenCalledTimes(1)
+    expect(onHold.mock.calls[0][1].acknowledgeSender).toBe(true)
   })
 
   it('gives the forged mail’s yes its own words and verb', async () => {
@@ -907,7 +903,7 @@ describe('an impersonation', () => {
     const base = DETAIL_VARIANTS.impersonation
     const stale = { ...base.view, parts: base.view.parts.map((part) => ({ ...part, preselected: true, suggestion: part.kind === 'attachment' ? suggested : null })) }
     render(
-      <InboundMailDetail projectId={PROJECT_ID} mailId={stale.id} initial={stale} initialText={base.text} folders={FOLDERS} client={fixtureClient({ detail: { ...base, view: stale } })} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} pollMs={1} />
+      <InboundMailDetail projectId={PROJECT_ID} mailId={stale.id} initial={stale} initialText={base.text} folders={FOLDERS} client={fixtureClient({ detail: { ...base, view: stale } })} onChanged={vi.fn()} onHold={vi.fn()} now={FIXTURE_NOW} pollMs={1} />
     )
     await userEvent.click(screen.getByTestId('impersonation-more-toggle'))
     await userEvent.click(screen.getByTestId('impersonation-file-anyway'))
@@ -959,7 +955,7 @@ describe('the mail’s text and its follow', () => {
         folders={FOLDERS}
         client={fixtureClient({ detail: fixture })}
         onChanged={vi.fn()}
-        onFiled={vi.fn()}
+        onHold={vi.fn()}
       />
     )
     const own = screen.getByTestId('mail-text-own')
@@ -984,7 +980,7 @@ describe('the mail’s text and its follow', () => {
         folders={FOLDERS}
         client={fixtureClient({ detail: fixture })}
         onChanged={vi.fn()}
-        onFiled={vi.fn()}
+        onHold={vi.fn()}
         now={FIXTURE_NOW}
       />
     )
@@ -1001,7 +997,7 @@ describe('the mail’s text and its follow', () => {
     const fixture = DETAIL_VARIANTS['member-verified']
     const url = 'https://www.dropbox.com/s/abc/Plan.pdf?dl=0'
     render(
-      <InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={fixture.view} initialText={text({ ownText: `Die Pläne: ${url} danke`, quoted: [] })} folders={FOLDERS} client={fixtureClient({ detail: fixture })} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} />
+      <InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={fixture.view} initialText={text({ ownText: `Die Pläne: ${url} danke`, quoted: [] })} folders={FOLDERS} client={fixtureClient({ detail: fixture })} onChanged={vi.fn()} onHold={vi.fn()} now={FIXTURE_NOW} />
     )
     const link = screen.getByTestId('mail-text-link')
     expect(link.querySelector('a')).toBeNull()
@@ -1019,9 +1015,7 @@ describe('the mail’s text and its follow', () => {
   })
 
   it('says filing replies without a click in one quiet line that is on, explains it behind ⓘ, and switched off files without that follow', async () => {
-    const client = fixtureClient({ detail: DETAIL_VARIANTS['member-verified'] })
-    const file = vi.spyOn(client, 'file')
-    renderDetail('member-verified', client)
+    const { onHold } = renderDetail('member-verified')
     await openFiling()
     expect(within(dialog()).queryByRole('switch')).toBeNull()
     expect(within(dialog()).getByTestId('filing-follow-state')).toHaveTextContent(`${PRODUCT_NAME} files further replies in this mail thread without a click`)
@@ -1033,8 +1027,8 @@ describe('the mail’s text and its follow', () => {
     expect(within(dialog()).getByTestId('filing-follow-state')).toHaveTextContent('Further replies in this mail thread wait in Project mail')
     expect(within(dialog()).getByRole('button', { name: 'Switch on' })).toBeInTheDocument()
     await userEvent.click(within(dialog()).getByTestId('decision-file'))
-    await waitFor(() => expect(file).toHaveBeenCalled())
-    expect(file.mock.calls[0][1].mails[0].message).toMatchObject({ follow: false })
+    expect(onHold).toHaveBeenCalledTimes(1)
+    expect(onHold.mock.calls[0][1].message).toMatchObject({ follow: false })
   })
 
   it('offers the follow after the text was filed, for a sender who could qualify', async () => {
@@ -1052,7 +1046,7 @@ describe('the mail’s text and its follow', () => {
     const view = { ...fixture.view, sender: { ...fixture.view.sender!, trust: 'external_unverified' as const, reason: 'dkim_none' as const } }
     const client = fixtureClient({ detail: { ...fixture, view } })
     const lookup = vi.spyOn(client, 'threadOfDocument')
-    render(<InboundMailDetail projectId={PROJECT_ID} mailId={view.id} initial={view} initialText={fixture.text} folders={FOLDERS} client={client} onChanged={vi.fn()} onFiled={vi.fn()} />)
+    render(<InboundMailDetail projectId={PROJECT_ID} mailId={view.id} initial={view} initialText={fixture.text} folders={FOLDERS} client={client} onChanged={vi.fn()} onHold={vi.fn()} />)
     await screen.findByTestId('message-filed')
     expect(lookup).not.toHaveBeenCalled()
     expect(screen.queryByTestId('follow-offer')).not.toBeInTheDocument()
@@ -1070,6 +1064,19 @@ describe('the mail’s text and its follow', () => {
     await waitFor(() => expect(unfollow).toHaveBeenCalled())
     await waitFor(() => expect(control).not.toBeChecked())
   })
+
+  it('says that undoing a follow failed, and leaves the switch on', async () => {
+    const client = fixtureClient({ detail: DETAIL_VARIANTS['follow-offer'] })
+    vi.spyOn(client, 'unfollow').mockRejectedValue(new Error('offline'))
+    renderDetail('follow-offer', client)
+    const control = await screen.findByRole('switch', { name: 'File replies in this mail thread without a click' })
+    await userEvent.click(control)
+    await waitFor(() => expect(control).toBeChecked())
+    const [, options] = vi.mocked(toast.success).mock.calls.at(-1) as unknown as [string, { action: { onClick: () => void } }]
+    act(() => options.action.onClick())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('That did not work. Try again.', expect.anything()))
+    expect(control).toBeChecked()
+  })
 })
 
 const TEXT_LOADING = 'Loading the text …'
@@ -1081,7 +1088,7 @@ describe('the text of a mail someone else handled meanwhile', () => {
     vi.spyOn(client, 'text').mockRejectedValue(new Error('gone'))
     vi.spyOn(client, 'get').mockResolvedValue({ ...fixture.view, status: 'handled' })
     render(
-      <InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={fixture.view} folders={FOLDERS} client={client} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} />
+      <InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={fixture.view} folders={FOLDERS} client={client} onChanged={vi.fn()} onHold={vi.fn()} now={FIXTURE_NOW} />
     )
     expect(screen.getByRole('status', { name: TEXT_LOADING })).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByRole('status', { name: TEXT_LOADING })).not.toBeInTheDocument())
@@ -1094,7 +1101,7 @@ describe('the text of a mail someone else handled meanwhile', () => {
     const client = fixtureClient({ detail: fixture })
     vi.spyOn(client, 'text').mockRejectedValue(new Error('network'))
     render(
-      <InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={fixture.view} folders={FOLDERS} client={client} onChanged={vi.fn()} onFiled={vi.fn()} now={FIXTURE_NOW} />
+      <InboundMailDetail projectId={PROJECT_ID} mailId={fixture.view.id} initial={fixture.view} folders={FOLDERS} client={client} onChanged={vi.fn()} onHold={vi.fn()} now={FIXTURE_NOW} />
     )
     expect(await screen.findByText('The text could not be loaded.')).toBeInTheDocument()
   })

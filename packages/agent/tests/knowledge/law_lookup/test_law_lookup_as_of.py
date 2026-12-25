@@ -65,6 +65,37 @@ async def test_no_version_of_the_day_is_a_miss_that_does_not_substitute_today():
     assert "Today's text is not given in its place" in output
 
 
+@pytest.mark.parametrize("provisions", [[], ["§ 3"]], ids=["the-document", "a-provision"])
+@pytest.mark.parametrize("instrument", [OLD_URL, "XAN40000001"], ids=["url", "number"])
+@pytest.mark.asyncio
+async def test_a_past_day_of_one_document_searches_nothing_and_asks_for_the_law(instrument, provisions):
+    portal = _versions()
+    output = await _ask(portal, instrument=instrument, provisions=provisions, as_of="2019-06-01")
+
+    assert portal.requested == []
+    assert OLD_URL in output
+    assert "Statutes finds the text of a past day by the name of the law" in output
+    assert "instrument='§ 3 <law>'" in output if provisions else "instrument='§ 1 <law>'" in output
+    assert "was found" not in output and "not held" not in output
+    assert output.endswith("Retry once with the name of the law, its § and as_of='2019-06-01'.")
+
+
+@pytest.mark.asyncio
+async def test_a_past_day_of_a_gazette_link_reads_that_law_as_it_stood():
+    link = f"https://{xa.DOCS}/eli/bgbl/I/2015/7"
+    portal = _versions()
+    versions, named_in_the_link = (
+        portal.search,
+        xa.search_answer(xa.hit("XAN40000002", "Act (fixture)", url=f"{link}/P3/XAN40000002")),
+    )
+    portal.answer = lambda params: named_in_the_link if params.get("q") else versions
+    output = await _ask(portal, instrument=f"{link}/P3/XAN40000002", as_of="2019-06-01")
+
+    assert portal.documents_requested == [OLD_URL]
+    assert "old version" in output and "new version" not in output
+    assert portal.searches[-1]["title"] == "Act (fixture)"
+
+
 @pytest.mark.asyncio
 async def test_a_past_day_never_reads_the_catalog_or_the_whole_law():
     portal = _versions()
@@ -152,13 +183,6 @@ async def test_every_turn_is_offered_as_of_and_it_reaches_the_tool():
     described = [name for name in arguments if name == "conclusion" or f"`{name}`" in description]
     assert described == list(arguments), "the description says what each argument takes"
     assert "old version" in output and "new version" not in output
-
-
-def test_no_switch_decides_the_offer_any_more():
-    from agent.knowledge.law_lookup import as_of
-
-    for retired in ("ENV_OVERRIDE", "as_of_offered", "as_of_allowed", "AS_OF_REFUSED"):
-        assert not hasattr(as_of, retired), retired
 
 
 @pytest.mark.asyncio

@@ -2,22 +2,19 @@
 
 from __future__ import annotations
 
-import importlib.util
 import os
+import re
 import subprocess
 import sys
 import urllib.parse
 from collections.abc import Callable
-from pathlib import Path
-from typing import Any
 
-_spec = importlib.util.spec_from_file_location("reuse_green_run", Path(__file__).with_name("reuse_green_run.py"))
-assert _spec is not None and _spec.loader is not None
-reuse_green_run = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(reuse_green_run)
+from github_api import Get
+from github_api import github_get
+from github_api import workflow_path
 
-Get = Callable[[str], Any]
 IsAncestor = Callable[[str], bool]
+_SHA = re.compile(r"^[0-9a-f]{40}$")
 
 
 def find(get: Get, *, repo: str, path: str, branch: str, head: str, is_ancestor: IsAncestor) -> str | None:
@@ -26,7 +23,7 @@ def find(get: Get, *, repo: str, path: str, branch: str, head: str, is_ancestor:
     runs = get(f"/repos/{repo}/actions/workflows/{workflow}/runs?{query}").get("workflow_runs", [])
     for run in runs:
         sha = run.get("head_sha", "")
-        if not reuse_green_run._SHA.match(sha) or sha == head:
+        if not _SHA.match(sha) or sha == head:
             continue
         if run.get("event") != "push" or run.get("conclusion") != "success":
             continue
@@ -54,12 +51,9 @@ def main() -> int:
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     head = _git("rev-parse", "HEAD")
     root = _git("rev-list", "--max-parents=0", "HEAD").splitlines()[-1]
-    parents = _git("rev-list", "--parents", "-n", "1", "HEAD").split()[1:]
     try:
-        path = reuse_green_run.workflow_path(os.environ.get("GITHUB_WORKFLOW_REF", ""), repo)
-        get = reuse_green_run.github_get(
-            os.environ.get("GITHUB_API_URL", "https://api.github.com"), os.environ.get("GITHUB_TOKEN", "")
-        )
+        path = workflow_path(os.environ.get("GITHUB_WORKFLOW_REF", ""), repo)
+        get = github_get(os.environ.get("GITHUB_API_URL", "https://api.github.com"), os.environ.get("GITHUB_TOKEN", ""))
         green = find(
             get, repo=repo, path=path, branch=os.environ.get("GITHUB_REF_NAME", ""), head=head, is_ancestor=_is_ancestor
         )
@@ -74,7 +68,6 @@ def main() -> int:
         with open(output, "a", encoding="utf-8") as handle:
             handle.write(f"sha={base}\n")
             handle.write(f"found={'true' if green else 'false'}\n")
-            handle.write(f"parent-is-green={'true' if green and parents == [green] else 'false'}\n")
             handle.write("reason=" + " ".join(f"{reason}; {note}".split()) + "\n")
     return 0
 

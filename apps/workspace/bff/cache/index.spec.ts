@@ -7,13 +7,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const redis = vi.hoisted(() => ({ client: null as unknown }))
 vi.mock('@/lib/redis/connect.js', () => ({ createRedisClient: () => redis.client }))
 import {
+  changeCachedOrRefuse,
+  claimOrRefuse,
   getCached,
   incrementCounter,
+  InProcessStore,
   RedisStore,
+  releaseClaim,
   invalidateCached,
   invalidateCachedPrefix,
-  readCacheCounters,
-  resetCacheCounters,
   setCacheStore,
   setCached,
   type CacheStore,
@@ -76,7 +78,6 @@ let warn: ReturnType<typeof vi.spyOn>
 
 beforeEach(() => {
   warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-  resetCacheCounters()
 })
 
 afterEach(() => {
@@ -108,7 +109,7 @@ describe('fail-open: a store that throws on every operation', () => {
     await expect(getCached('orgname:org_1', 1000, loader)).resolves.toBe(7)
 
     expect(loader).toHaveBeenCalledTimes(2)
-    expect(readCacheCounters()).toEqual({ hits: 0, misses: 2, errors: 2 })
+    expect(warn).toHaveBeenCalledTimes(2)
   })
 
   it('setCached resolves and warns once', async () => {
@@ -131,22 +132,6 @@ describe('fail-open: a store that throws on every operation', () => {
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn.mock.calls[0]?.[0]).toContain('[cache] prefix invalidate failed for budgetlimits:')
   })
-
-  it('every public function survives one broken store, in one pass', async () => {
-    const results = await Promise.allSettled([
-      getCached('flags:org_1', 1000, async () => ['image-upload']),
-      setCached('flags:org_1', ['image-upload'], 1000),
-      invalidateCached('flags:org_1'),
-      invalidateCachedPrefix('flags:'),
-    ])
-
-    expect(results.map((result) => result.status)).toEqual([
-      'fulfilled',
-      'fulfilled',
-      'fulfilled',
-      'fulfilled',
-    ])
-  })
 })
 
 describe('fail-open: partial failures', () => {
@@ -157,7 +142,6 @@ describe('fail-open: partial failures', () => {
 
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn.mock.calls[0]?.[0]).toContain('[cache] write failed for zdronly:org_1')
-    expect(readCacheCounters()).toEqual({ hits: 0, misses: 1, errors: 1 })
   })
 
   it('an entry that is not JSON takes the same road as an outage', async () => {
@@ -166,7 +150,6 @@ describe('fail-open: partial failures', () => {
     await expect(getCached('directory:org_1', 1000, async () => ['ada'])).resolves.toEqual(['ada'])
 
     expect(warn).toHaveBeenCalledTimes(1)
-    expect(readCacheCounters()).toEqual({ hits: 0, misses: 1, errors: 1 })
   })
 
   it('a loader failure still propagates — the cache fails open, the loader does not', async () => {
@@ -180,22 +163,16 @@ describe('fail-open: partial failures', () => {
   })
 })
 
-describe('counters', () => {
-  let memory: MemoryStore
+describe('a value the store holds', () => {
+  beforeEach(() => setCacheStore(new MemoryStore()))
 
-  beforeEach(() => {
-    memory = new MemoryStore()
-    setCacheStore(memory)
-  })
-
-  it('counts a miss then a hit for the same key', async () => {
+  it('is loaded once and answers the next read', async () => {
     const loader = vi.fn(async () => ({ name: 'Büro Nord' }))
 
     await getCached('orgname:org_1', 60_000, loader)
-    await getCached('orgname:org_1', 60_000, loader)
+    await expect(getCached('orgname:org_1', 60_000, loader)).resolves.toEqual({ name: 'Büro Nord' })
 
     expect(loader).toHaveBeenCalledTimes(1)
-    expect(readCacheCounters()).toEqual({ hits: 1, misses: 1, errors: 0 })
   })
 
   it('a nullish value is cached, so the second read is a hit and not a second loader call', async () => {
@@ -205,18 +182,16 @@ describe('counters', () => {
     await expect(getCached('membership:org_1:user_1', 60_000, loader)).resolves.toBeNull()
 
     expect(loader).toHaveBeenCalledTimes(1)
-    expect(readCacheCounters()).toEqual({ hits: 1, misses: 1, errors: 0 })
   })
 })
 
 describe('incrementCounter', () => {
   it('answers null, never throws, for a store that has no counters or cannot be reached', async () => {
-    resetCacheCounters()
     setCacheStore(new ThrowingStore())
     expect(await incrementCounter('door-quote:k', 5, 1000)).toBeNull()
     setCacheStore(Object.assign(new ThrowingStore(), { increment: async () => Promise.reject(new Error('ECONNREFUSED')) }))
     expect(await incrementCounter('door-quote:k', 5, 1000)).toBeNull()
-    expect(readCacheCounters().errors).toBe(1)
+    expect(warn).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -246,5 +221,25 @@ describe('the shared store\'s counter', () => {
     expect(await new RedisStore('redis://cache').increment('door-quote:k', 7, 1000)).toBe(7)
     expect(accepting.pttl).not.toHaveBeenCalled()
     expect(accepting.pexpire).not.toHaveBeenCalled()
+  })
+})
+
+describe('a claim in one process', () => {
+  beforeEach(() => setCacheStore(new InProcessStore()))
+
+  it('is given to one of many callers that ask at once, and freed only by that one', async () => {
+    const owners = ['a', 'b', 'c']
+    const claimed = await Promise.all(owners.map((owner) => claimOrRefuse('k', owner, 1000)))
+    expect(claimed).toEqual([true, false, false])
+    await releaseClaim('k', 'b')
+    expect(await claimOrRefuse('k', 'd', 1000)).toBe(false)
+    await releaseClaim('k', 'a')
+    expect(await claimOrRefuse('k', 'd', 1000)).toBe(true)
+  })
+
+  it('loses no change when several callers change one value at once', async () => {
+    const add = () => changeCachedOrRefuse<number>('n', 1000, (held) => (held ?? 0) + 1)
+    await Promise.all([add(), add(), add()])
+    expect(await changeCachedOrRefuse<number>('n', 1000, () => null)).toBe(3)
   })
 })

@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { NextStep, NextStepProvider, useNextStep, type CardComponentProps } from 'nextstepjs'
 import { useReducedMotion } from 'motion/react'
 
@@ -19,7 +19,6 @@ import {
   NO_TOURS,
   TOURS,
   TOUR_HOME,
-  TOUR_PLACEMENT_ATTRIBUTE,
   TOUR_SEEN_KEYS,
   cardShiftY,
   isSetupPage,
@@ -35,10 +34,13 @@ import {
   type TourId,
 } from '@/lib/onboarding/product-tour'
 import type { JSX } from 'react'
+import { settleAddress } from '@/shared/utils/settle-address'
 
 const ARRIVAL_TIMEOUT_MS = 5000
 const ARRIVAL_POLL_MS = 100
 const ARRIVAL_SETTLE_MS = 400
+const OPEN_DIALOG = '[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]'
+const OPEN_LAYER = `${OPEN_DIALOG}, [role="menu"]`
 
 const StartTourContext = React.createContext<(() => void) | null>(null)
 const PlacedStopsContext = React.createContext<readonly PlacedTourStop[]>([])
@@ -75,6 +77,7 @@ function ProductTourRunner({
   const router = useRouter()
   const reduceMotion = useReducedMotion()
   const { startNextStep } = useNextStep()
+  const forgetPause = usePauseUnderDialogs(tourAt(pathname))
   const phone = useIsMobile()
   const t = useTranslations(onboardingCopy, 'tour')
   const [active, setActive] = React.useState<{ tour: TourId; stops: PlacedTourStop[] } | null>(null)
@@ -89,6 +92,7 @@ function ProductTourRunner({
         width: window.innerWidth,
         height: window.innerHeight,
       })
+      forgetPause()
       setActive({ tour, stops })
       startNextStep(tour)
       if (!startedRef.current.has(tour)) {
@@ -96,7 +100,7 @@ function ProductTourRunner({
         void patchUserPreferences({ [TOUR_SEEN_KEYS[tour]]: new Date().toISOString() })
       }
     },
-    [canAccessOfficeShelf, canAccessInbox, canManageOrganization, phone, startNextStep],
+    [canAccessOfficeShelf, canAccessInbox, canManageOrganization, phone, startNextStep, forgetPause],
   )
 
   const start = React.useCallback(() => {
@@ -108,7 +112,8 @@ function ProductTourRunner({
     router.push(TOUR_HOME)
   }, [here, router, startHere])
 
-  const autoStart = here !== null && eligible[here] && !isSetupPage(pathname)
+  const search = useSearchParams()?.toString() ?? ''
+  const autoStart = here !== null && eligible[here] && !isSetupPage(pathname, search)
   React.useEffect(() => {
     const replay = pendingReplayRef.current
     if (replay && replay === here) {
@@ -117,7 +122,7 @@ function ProductTourRunner({
     }
     const requested = requestedTour(window.location.search)
     const handover = requested !== null && requested === here
-    if (requested) router.replace(withoutTourRequest(pathname, window.location.search), { scroll: false })
+    if (requested) settleAddress(() => router.replace(withoutTourRequest(pathname, window.location.search), { scroll: false }))
     const tour = handover ? requested : autoStart ? here : null
     if (!tour || (!handover && startedRef.current.has(tour))) return
     return waitForArrival(tour, () => startHere(tour, handover))
@@ -174,30 +179,63 @@ function ProductTourRunner({
   )
 }
 
+function usePauseUnderDialogs(here: TourId | null): () => void {
+  const { currentTour, currentStep, isNextStepVisible, startNextStep, setCurrentStep, closeNextStep } = useNextStep()
+  const [paused, setPaused] = React.useState<{ tour: string; step: number } | null>(null)
+
+  React.useEffect(() => {
+    if (!isNextStepVisible || !currentTour) return
+    return pollUntil(
+      () => document.querySelector(OPEN_DIALOG) !== null,
+      () => {
+        setPaused({ tour: currentTour, step: currentStep })
+        closeNextStep()
+      },
+    )
+  }, [isNextStepVisible, currentTour, currentStep, closeNextStep])
+
+  React.useEffect(() => {
+    if (!paused) return
+    return pollUntil(
+      () => document.querySelector(OPEN_LAYER) === null,
+      () => {
+        setPaused(null)
+        if (paused.tour !== here) return
+        startNextStep(paused.tour)
+        setCurrentStep(paused.step)
+      },
+    )
+  }, [paused, here, startNextStep, setCurrentStep])
+
+  return React.useCallback(() => setPaused(null), [])
+}
+
+function pollUntil(reached: () => boolean, then: () => void): () => void {
+  const timer = window.setInterval(() => {
+    if (!reached()) return
+    window.clearInterval(timer)
+    then()
+  }, ARRIVAL_POLL_MS)
+  return () => window.clearInterval(timer)
+}
+
 function waitForArrival(tour: TourId, start: () => void): () => void {
   const anchors = ARRIVAL_ANCHOR[tour]
   const startedAt = Date.now()
-  const timer = window.setInterval(() => {
+  return pollUntil(() => {
     const elapsed = Date.now() - startedAt
     const ready =
       anchors.length > 0
         ? anchors.some((anchor) => locateAnchor(tourAnchorSelector(anchor)) !== null)
         : elapsed >= ARRIVAL_SETTLE_MS
-    if (!ready && elapsed < ARRIVAL_TIMEOUT_MS) return
-    window.clearInterval(timer)
-    start()
-  }, ARRIVAL_POLL_MS)
-  return () => window.clearInterval(timer)
+    return (ready || elapsed >= ARRIVAL_TIMEOUT_MS) && document.querySelector(OPEN_LAYER) === null
+  }, start)
 }
 
 function locateAnchor(selector: string): AnchorBox | null {
   for (const element of Array.from(document.querySelectorAll(selector))) {
     const { left, right, top, bottom } = element.getBoundingClientRect()
-    if (!(right > left && bottom > top)) continue
-    const placement = element.getAttribute(TOUR_PLACEMENT_ATTRIBUTE)
-    return placement === 'above' || placement === 'below' || placement === 'beside'
-      ? { left, right, top, bottom, placement }
-      : { left, right, top, bottom }
+    if (right > left && bottom > top) return { left, right, top, bottom }
   }
   return null
 }
@@ -214,7 +252,6 @@ function ProductTourCard({
 }: CardComponentProps): JSX.Element {
   const t = useTranslations(onboardingCopy, 'tour')
   const placed = React.useContext(PlacedStopsContext)[currentStep]
-  const shiftX = placed?.shiftX ?? 0
   const middleY = placed?.middleY
   const cardRef = React.useRef<HTMLDivElement>(null)
   const [shiftY, setShiftY] = React.useState(0)
@@ -222,9 +259,8 @@ function ProductTourCard({
     const height = cardRef.current?.offsetHeight
     setShiftY(middleY === undefined || !height ? 0 : cardShiftY(middleY, height, window.innerHeight))
   }, [middleY, currentStep])
-  const transform = shiftX || shiftY ? `translate(${shiftX}px, ${shiftY}px)` : undefined
   return (
-    <div ref={cardRef} style={transform ? { transform } : undefined}>
+    <div ref={cardRef} style={shiftY ? { transform: `translateY(${shiftY}px)` } : undefined}>
     <TourCard
       title={step.title}
       step={currentStep}

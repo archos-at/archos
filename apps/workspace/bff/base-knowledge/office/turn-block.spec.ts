@@ -1,3 +1,5 @@
+// @vitest-environment node
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BaseKnowledgeEntry } from '../wire'
 import { projectTerritory } from './authority'

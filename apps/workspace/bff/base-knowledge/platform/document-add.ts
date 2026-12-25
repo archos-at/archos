@@ -13,6 +13,7 @@ import {
   type CountryWorkView,
   keyPart,
   type ListWorksQuery,
+  nameKey,
   quoteNaming,
   type UploadDocumentFields,
 } from './document-add-wire'
@@ -80,15 +81,34 @@ export async function listCountryWorks(session: UserSession | null, countryId: s
 }
 
 async function resolveWork(countryId: string, work: DocumentInput['work']) {
-  const key = 'workKey' in work ? work.workKey : `${countryId.toLowerCase()}-${keyPart(work.designation ?? work.title)}`
-  const [known] = await platformTransaction((tx) => worksWith(tx, countryId, eq(knowledgeRecords.id, `work:${key}`), 1))
   if ('workKey' in work) {
-    if (!known) throw new NotFoundError(`No released work ${key} in ${countryId}; list them with platform-knowledge-work-list, or name a new work.`)
-    return { key, named: known.designation ?? known.title, editions: known.editions, record: null }
+    const [known] = await releasedWorks(countryId, [work.workKey])
+    if (!known) throw new NotFoundError(`No released work ${work.workKey} in ${countryId}; list them with platform-knowledge-work-list, or name a new work.`)
+    return { key: work.workKey, named: nameOf(known), editions: known.editions, record: null }
   }
-  const record = known ? null : { type: 'work', key, kind: work.kind, title: work.title, designation: work.designation, territoryIds: [countryId] }
-  return { key, named: work.designation ?? work.title, editions: known?.editions ?? [], record }
+  const named = nameOf(work)
+  const country = countryId.toLowerCase()
+  const key = `${country}-${nameKey(named)}`
+  const works = await releasedWorks(countryId, [key, `${country}-${keyPart(named)}`])
+  const known = works.find((one) => one.workKey === key) ?? works.find((one) => keyPart(nameOf(one), Infinity) === keyPart(named, Infinity))
+  if (known) return { key: known.workKey, named, editions: known.editions, record: null }
+  return { key, named, editions: [], record: { type: 'work', key, kind: work.kind, title: work.title, designation: work.designation, territoryIds: [countryId] } }
 }
+
+const nameOf = (work: { designation: string | null; title: string }) => work.designation ?? work.title
+
+const releasedWorks = (countryId: string, keys: readonly string[]) =>
+  platformTransaction((tx) =>
+    worksWith(
+      tx,
+      countryId,
+      inArray(
+        knowledgeRecords.id,
+        keys.map((key) => `work:${key}`)
+      ),
+      keys.length
+    )
+  )
 
 async function draftFor(session: UserSession, countryId: string, title: string): Promise<{ id: string; title: string; opened: boolean }> {
   const [open] = await listChangeRequests({ status: 'draft', countryId, origin: 'operator' }, { offset: 0, limit: 1 })
@@ -112,7 +132,7 @@ async function sourceForUrl(session: UserSession, countryId: string, url: string
 
 async function proposeDocument(session: UserSession, countryId: string, input: DocumentInput, body: CaptureBody, proposedBy: ProposedBy) {
   const work = await resolveWork(countryId, input.work)
-  const editionKey = `${work.key}-${keyPart(input.label, 30)}`
+  const editionKey = `${work.key}-${nameKey(input.label, 30)}`
   const manifestationKey = `${editionKey}-text`
   if (work.editions.some((edition) => edition.editionKey === editionKey || normalized(edition.label) === normalized(input.label))) {
     throw new ApiError(409, 'EDITION_EXISTS', `${work.named} already has the edition ${input.label}; nothing was written.`, {

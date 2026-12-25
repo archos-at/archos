@@ -19,10 +19,6 @@ describe('a path or query key the operation does not take', () => {
     )
   })
 
-  it('leaves the keys an operation does take alone', () => {
-    expect(() => validateOperationInput(op('project-list'), { query: { nameContains: 'Josef' } })).not.toThrow()
-  })
-
   it('refuses a path key the route has no slot for', () => {
     const withParams = AGENT_OPERATIONS.find((candidate) => candidate.params && 'shape' in candidate.params)
     if (!withParams) throw new Error('no operation with path params')

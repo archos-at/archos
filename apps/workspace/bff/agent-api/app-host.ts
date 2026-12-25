@@ -1,6 +1,7 @@
 import { RESOURCE_MIME_TYPE } from '@modelcontextprotocol/ext-apps/server'
 import { doorOfPrincipal } from './exposure'
 import type { McpCallContext } from './telemetry'
+import { isRecord } from './json-record'
 
 export const UI_EXTENSION = 'io.modelcontextprotocol/ui'
 
@@ -11,15 +12,17 @@ export function declaresMcpApps(capabilities: unknown): boolean {
   return Array.isArray(mimeTypes) && mimeTypes.includes(RESOURCE_MIME_TYPE)
 }
 
-export function appHostOf(era: 'modern' | 'legacy', clientCapabilities: unknown): McpCallContext['appHost'] {
+type AppHost = NonNullable<McpCallContext['appHost']>
+
+export function appHostOf(era: 'modern' | 'legacy', clientCapabilities: unknown): AppHost {
   if (era === 'legacy') return 'unknown'
-  return declaresMcpApps(clientCapabilities) ? 'declared' : undefined
+  return declaresMcpApps(clientCapabilities) ? 'declared' : 'undeclared'
 }
 
 export function offersAppViews(ctx: Pick<McpCallContext, 'principal' | 'appHost'>): boolean {
   return ctx.appHost !== undefined && doorOfPrincipal(ctx.principal) === 'office' && ctx.principal.credential === 'person'
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
+export function offersPresses(ctx: Pick<McpCallContext, 'principal' | 'appHost'>): boolean {
+  return offersAppViews(ctx) && ctx.appHost !== 'undeclared'
 }

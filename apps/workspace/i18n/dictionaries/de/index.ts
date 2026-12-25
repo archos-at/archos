@@ -15,10 +15,10 @@ import { lawMap } from './law-map'
 import { bim } from './bim'
 import { knowledge } from './knowledge'
 import { research } from './research'
+import { pages } from './pages'
 import { skills } from './skills'
 import { jobs } from './jobs'
 import { tasks } from './tasks'
-import { documentNotices } from './document-notices'
 import { runs } from './runs'
 import { members } from './members'
 import { onboarding } from './onboarding'
@@ -26,8 +26,10 @@ import { organization } from './organization'
 import { platform } from './platform'
 import { presence } from './presence'
 import { capture } from './capture'
+import { connectorChat } from './connector-chat'
 import { shortcuts } from './shortcuts'
 import { legal } from './legal'
+import { aiDisclosure } from './ai-disclosure'
 import { answerExport } from './answer-export'
 import { diagrams } from './diagrams'
 import { feedback } from './feedback'
@@ -42,6 +44,7 @@ import { projectIntake } from './project-intake'
 import { intakeProfileStep } from './intake-profile-step'
 import { intakeQuestionsStep } from './intake-questions-step'
 import { intakeReadingStep } from './intake-reading-step'
+import { intakeStart } from './intake-start'
 import { intakeFilingStep } from './intake-filing-step'
 import { intakeProjectStep } from './intake-project-step'
 import { intakeShell } from './intake-shell'
@@ -50,11 +53,13 @@ import { inboundMail } from './inbound-mail'
 import { mailThread } from './mail-thread'
 import { search } from './search'
 import { whatsNew } from './whats-new'
+import { mcpApps } from './mcp-apps'
 import { sheetReview } from './sheet-review'
 import { reviewMeetings } from './review-meetings'
 import { personalMemory } from './personal-memory'
 import { memoryNotes } from './memory-notes'
 import { memoryTopics } from './memory-topics'
+import { connectors } from './connectors'
 import type { Dictionary } from '../index'
 
 export const de: Dictionary = {
@@ -62,6 +67,7 @@ export const de: Dictionary = {
   nav,
   presence,
   capture,
+  connectorChat,
   profile,
   shortcuts,
   settings,
@@ -78,16 +84,17 @@ export const de: Dictionary = {
   bim,
   knowledge,
   research,
+  pages,
   skills,
   jobs,
   tasks,
-  documentNotices,
   runs,
   members,
   onboarding,
   organization,
   platform,
   legal,
+  aiDisclosure,
   answerExport,
   diagrams,
   feedback,
@@ -102,6 +109,7 @@ export const de: Dictionary = {
   intakeProfileStep,
   intakeQuestionsStep,
   intakeReadingStep,
+  intakeStart,
   intakeFilingStep,
   intakeProjectStep,
   intakeShell,
@@ -110,9 +118,11 @@ export const de: Dictionary = {
   mailThread,
   search,
   whatsNew,
+  mcpApps,
   sheetReview,
   reviewMeetings,
   personalMemory,
   memoryNotes,
   memoryTopics,
+  connectors,
 }

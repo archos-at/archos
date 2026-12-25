@@ -8,17 +8,12 @@ tasks:
       - bun install --frozen-lockfile
       - task: release:artifacts
 
-  workspace:bun:bump:
-    desc: 'Move the Bun canary `test:specs` runs and bun-types to one day, the newest both have on npm (`-- 20261213` for a given day); with no canary runner, set bun-types to the setup-bun pin. Dependabot never bumps bun-types'
-    cmds:
-      - '{{.PY}} scripts/bump_spec_bun.py {{.CLI_ARGS}}'
-
   workspace:e2e:
     desc: 'Browser tests of the UI in real Chromium (apps/workspace/e2e, playwright-core): each bundles the real component into a page it serves itself'
     dir: '{{.UI}}/e2e'
     cmds:
-      - ../node_modules/.bin/playwright-core install chromium
-      - bun test
+      - ../node_modules/.bin/playwright-core install chromium || node ../../../scripts/browser/chromium.mjs
+      - bun test --timeout=30000
 
   workspace:build:jobs:
     desc: Bundle the bff-jobs slice entry into dist-jobs/slice.mjs, what `BFF_JOBS_MODE=inprocess` imports
@@ -60,11 +55,6 @@ tasks:
   workspace:test:
     desc: Run the UI test suite
     dir: '{{.UI}}'
-    env:
-      UI_WORKERS: '{{.UI_WORKERS}}'
-    vars:
-      UI_WORKERS:
-        sh: echo "${PYTEST_XDIST_AUTO_NUM_WORKERS:-}"
     cmds:
       - bun run test
 
@@ -80,6 +70,11 @@ tasks:
       restricted runtime role (ADR-0041). Needs PostgreSQL server binaries.
     cmds:
       - bash scripts/rls-test-db.sh
+
+  db:test:rls:if-postgres:
+    desc: 'db:test:rls where PostgreSQL server binaries are installed, a notice where they are not (task verify runs this)'
+    cmds:
+      - 'if bash scripts/rls-test-db.sh --can-run; then "{{.TASK_EXE}}" db:test:rls; else echo "db:test:rls skipped; the Workspace job in CI runs it. Install postgresql, or set PGBIN, to run it here."; fi'
 
   workspace:search:latency:
     desc: >-
@@ -105,7 +100,7 @@ tasks:
       vars: [SHARD]
     vars:
       WORKERS:
-        sh: echo "${PYTEST_XDIST_AUTO_NUM_WORKERS:-$(nproc)}"
+        sh: node {{.UI}}/scripts/spec-workers.mjs
     cmds:
       - bun run test:specs --parallel={{.WORKERS}} --shard={{.SHARD}} --timings=tests/test-timings.json
       - cmd: bun run test:rules
@@ -119,25 +114,25 @@ tasks:
       - for: ['1', '2', '3', '4']
         cmd: >-
           echo '{"version":1,"files":{}}' > .timings/{{.ITEM}}.json &&
-          bun run test:specs --parallel --shard={{.ITEM}}/4
+          bun run test:specs --parallel="$(node scripts/spec-workers.mjs)" --shard={{.ITEM}}/4
           --timings=.timings/{{.ITEM}}.json --timings=tests/test-timings.json --update-timings
       - node scripts/merge-test-timings.mjs .timings tests/test-timings.json
       - rm -rf .timings
 
-  workspace:test:related:
-    desc: 'One shard of the UI specs that reach the given files (CI on a pull request: SHARD=1/4 FILES="...")'
+  workspace:test:changed:
+    desc: 'The UI specs a change since BASE reaches (`bun test --changed`), then the named SPECS that read the tree; CI runs one SHARD of each (SHARD=1/4)'
     dir: '{{.UI}}'
     requires:
-      vars: [SHARD, FILES]
+      vars: [BASE]
     vars:
       WORKERS:
-        sh: echo "${PYTEST_XDIST_AUTO_NUM_WORKERS:-$(nproc)}"
+        sh: node {{.UI}}/scripts/spec-workers.mjs
     cmds:
-      - |
-        specs=$(node scripts/related-specs.mjs {{range splitList " " .FILES}}{{shellQuote .}} {{end}})
-        [ -z "$specs" ] || bun run test:specs --parallel={{.WORKERS}} --shard={{.SHARD}} --timings=tests/test-timings.json $(printf './%s ' $specs)
+      - bun run test:specs --parallel={{.WORKERS}} --shard={{.SHARD | default "1/1"}} --changed={{shellQuote .BASE}} --pass-with-no-tests --timings=tests/test-timings.json
+      - cmd: bun run test:specs --parallel={{.WORKERS}} --shard={{.SHARD | default "1/1"}} --pass-with-no-tests --timings=tests/test-timings.json {{range splitList " " (.SPECS | default "")}}{{shellQuote (print "./" .)}} {{end}}
+        if: '[ -n "{{.SPECS}}" ]'
       - cmd: bun run test:rules
-        if: '[ "{{index (splitList "/" .SHARD) 0}}" = 1 ] && printf "%s\n" {{range splitList " " .FILES}}{{shellQuote .}} {{end}} | grep -q "^eslint-rules/"'
+        if: '[ "{{index (splitList "/" (.SHARD | default "1/1")) 0}}" = 1 ] && { ! git diff --quiet {{shellQuote .BASE}} -- eslint-rules || [ -n "$(git ls-files --others --exclude-standard -- eslint-rules)" ]; }'
 
   workspace:build:
     desc: Production build of the UI

@@ -60,7 +60,7 @@ export function ModelView({ model, narrow }: { model: ModelViewController; narro
       ref={model.stageRef}
       tabIndex={-1}
       data-testid="model-view"
-      className="group/stage bg-desk relative size-full min-h-0 outline-none"
+      className="bg-desk relative size-full min-h-0"
       onKeyDown={(event) => {
         if (!opensSearch(event) || model.viewport.status.phase !== 'ready') return
         event.preventDefault()
@@ -244,24 +244,28 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
             label={t('stage.selection.isolate')}
             data-attr="model-picks-isolate"
             onClick={() => {
-              viewport.visibility.isolate([...picks])
+              model.asOneStep(() => {
+                viewport.visibility.isolate([...picks])
+                model.handleSelect(null)
+              })
               viewport.fit()
-              model.handleSelect(null)
             }}
           />
           <PillWord
             label={t('stage.selection.hide')}
             data-attr="model-picks-hide"
-            onClick={() => {
-              viewport.visibility.hideAll(picks)
-              model.handleSelect(null)
-            }}
+            onClick={() =>
+              model.asOneStep(() => {
+                viewport.visibility.hideAll(picks)
+                model.handleSelect(null)
+              })
+            }
           />
           <button
             type="button"
             aria-label={t('stage.picks.clear')}
             data-attr="model-picks-clear"
-            className="hover:opacity-80 focus-visible:bg-background/15 border-background/25 grid place-items-center border-l px-2 outline-none"
+            className="hover:opacity-80 focus-visible:bg-background/15 border-background/25 grid place-items-center border-l px-2"
             onClick={() => model.handleSelect(null)}
           >
             <X className="size-3.5" aria-hidden />
@@ -290,7 +294,7 @@ function ModelPointLayer({ model, narrow }: { model: ModelViewController; narrow
             type="button"
             aria-label={t('stage.selection.close')}
             data-attr="model-element-close"
-            className="hover:opacity-80 focus-visible:bg-background/15 border-background/25 grid place-items-center border-l px-2 outline-none"
+            className="hover:opacity-80 focus-visible:bg-background/15 border-background/25 grid place-items-center border-l px-2"
             onClick={() => model.handleSelect(null)}
           >
             <X className="size-3.5" aria-hidden />
@@ -314,7 +318,7 @@ function PillWord({
     <button
       type="button"
       data-attr={attr}
-      className="hover:opacity-80 focus-visible:bg-background/15 border-background/25 shrink-0 border-l px-2.5 py-1.5 outline-none pointer-coarse:min-h-11"
+      className="hover:opacity-80 focus-visible:bg-background/15 border-background/25 shrink-0 border-l px-2.5 py-1.5 pointer-coarse:min-h-11"
       onClick={onClick}
     >
       {label}
@@ -465,7 +469,6 @@ function ModelPanels({ model, narrow }: { model: ModelViewController; narrow: bo
   if (toolTab && modelId && shown) {
     return (
       <ModelAdvancedSheet
-        open
         onClose={model.closeTool}
         projectId={model.projectId}
         model={shown}

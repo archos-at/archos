@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import type { SenderPartyView } from '@/lib/project-parties/project-parties-wire'
-import { DOCUMENT_TYPE_TAGS, type DocumentTypeTag } from '@/lib/documents/tag-vocabulary'
+import { DOCUMENT_TYPE_TAGS } from '@/lib/documents/tag-vocabulary'
 import type { PreselectionBlock } from '@/lib/mail-thread/mail-threading'
 import type { ThreadMatchStrength } from '@/lib/mail-thread/mail-thread-vocabulary'
 import type { NotStagedReason } from './inbound-mail-vocabulary'
@@ -365,7 +365,6 @@ const messageDecisionSchema = z
     message: 'Name either folderId or newFolderPath, not both',
     path: ['thread', 'newFolderPath'],
   })
-export type InboundMailMessageDecision = z.infer<typeof messageDecisionSchema>
 
 const mailDecisionSchema = z
   .object({
@@ -434,8 +433,6 @@ export interface InboundMailDecisionResultView {
   mails: InboundMailView[]
   filingJobId: string | null
 }
-
-export type InboundMailDocumentType = DocumentTypeTag
 
 export interface MailOriginView {
   threadId: string

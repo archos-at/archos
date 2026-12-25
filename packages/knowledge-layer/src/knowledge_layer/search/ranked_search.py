@@ -1,10 +1,13 @@
 import asyncio
 import logging
+from collections.abc import Mapping
+from collections.abc import Sequence
+from dataclasses import replace
 from typing import Any
 
+from agent.common.turn_status import current_retrieval_round
 from knowledge_layer.search import fusion
 from knowledge_layer.search import hit_metadata
-from knowledge_layer.search import hyde
 from knowledge_layer.search import results as search_results
 from knowledge_layer.search import scope as search_scope
 from knowledge_layer.search import span as search_span
@@ -13,17 +16,19 @@ from knowledge_layer.search import superseded as revisions
 from .base_channels import BaseChannels
 from .binding_edition import binding_editions_first
 from .chunk_noise import drawings_after_text
-from .chunk_noise import hollow_last
 from .chunk_noise import noise_notice
+from .chunk_noise import readable_and_hollow
 from .document_groups import GROUP_OVERFETCH
 from .document_groups import group_by_document
 from .document_groups import render_document_groups
 from .edition_changes import reads_changes
+from .explained_rules import with_explained_rules
 from .focus import turn_focus
 from .folder_channel import folder_lines
 from .page_furniture import page_furniture
 from .passage_pieces import in_reading_order
 from .table_parts import whole_tables
+from .unread import UnreadCollections
 
 logger = logging.getLogger(__name__)
 
@@ -31,7 +36,17 @@ AGENT_FILTER_OVERFETCH = 3
 
 
 class RankedSearch:
-    def __init__(self, engine: Any, outcome: Any, args: Any, targets: list, base_collection: str, budgets: tuple):
+    def __init__(
+        self,
+        engine: Any,
+        outcome: Any,
+        args: Any,
+        targets: list,
+        base_collection: str,
+        budgets: tuple,
+        *,
+        folder_keys: Mapping[str, Sequence[str]] | None = None,
+    ):
         from knowledge_layer.vector_store import plan as qdrant_plan
         from knowledge_layer.vector_store import post_filtered as qdrant_post_filtered
 
@@ -40,7 +55,9 @@ class RankedSearch:
         self.args = args
         self.targets = targets
         self.base_collection = base_collection
-        self.top_k, self.max_per_document = budgets
+        configured_top_k, self.max_per_document = budgets
+        self.answer_k = args.limit or configured_top_k
+        self.top_k = max(configured_top_k, self.answer_k)
         self.pushdown = qdrant_plan(
             doc_class=args.doc_class,
             folder=args.folder,
@@ -52,6 +69,8 @@ class RankedSearch:
             qdrant_post_filtered(title_contains=args.title_contains, file_name=args.file_name)
         )
         self.reads_changes = reads_changes(doc_class=args.doc_class, file_name=args.file_name)
+        self.folder_keys = folder_keys or {}
+        self.unread = UnreadCollections()
         self.base = BaseChannels(self)
         self.folder_task = None
         self.requery_skipped_reason: str | None = None
@@ -72,6 +91,21 @@ class RankedSearch:
         return candidate_k
 
     @property
+    def narrowed(self) -> bool:
+        args = self.args
+        return any(
+            (
+                args.doc_class,
+                args.title_contains,
+                args.file_name,
+                args.folder,
+                args.document_type,
+                args.refers_to,
+                args.filters,
+            )
+        )
+
+    @property
     def query(self) -> str:
         return self.args.query
 
@@ -88,21 +122,26 @@ class RankedSearch:
         try:
             return await self._ranked()
         except Exception as e:
-            from agent.common.tool_calls import FETCH_FAILED_MARKER
-
             logger.error(f"Knowledge search failed: {e}")
             self.outcome.failed = True
-            return (
-                f"{FETCH_FAILED_MARKER} Knowledge search failed for query={self.query!r}. "
-                "Retry once with the same query; if it fails again, say you "
-                "could not search the knowledge base and do not invent a citation. "
-                f"Technical detail: {e}"
-            )
+            return self._failed(e)
         finally:
             if self.folder_task is not None and not self.folder_task.done():
                 self.folder_task.cancel()
 
+    def _failed(self, detail: object) -> str:
+        from agent.common.tool_calls import FETCH_FAILED_MARKER
+
+        return (
+            f"{FETCH_FAILED_MARKER} Knowledge search failed for query={self.query!r}. "
+            "Retry once with the same query; if it fails again, say you "
+            "could not search the knowledge base and do not invent a citation. "
+            f"Technical detail: {detail}"
+        )
+
     async def _prepare(self) -> None:
+        from knowledge_layer.search.requery import reset_requery_slot_for_turn
+
         self.superseded = await revisions.superseded_files(self.user_collections)
         self.hidden_revisions = {} if self.args.file_name else self.superseded
         self.retrieval_query = _cross_lingual_query(self.query)
@@ -112,13 +151,8 @@ class RankedSearch:
             [(entry.collection, entry.shelf) for entry in self.targets],
         )
         self._start_side_reads()
-        self.span_round = search_span.current_span_round()
-        try:
-            from knowledge_layer.search.requery import reset_requery_slot_for_turn
-
-            reset_requery_slot_for_turn(self.span_round)
-        except Exception:
-            logger.debug("Requery slot reset skipped", exc_info=True)
+        self.span_round = current_retrieval_round()
+        reset_requery_slot_for_turn(self.span_round)
 
     def _start_side_reads(self) -> None:
         from .folder_channel import folder_matches
@@ -130,16 +164,18 @@ class RankedSearch:
             )
 
     async def _ranked(self) -> str:
-        results, hyde_results = await self._first_retrieval()
-        merged = self._fused([*results, *hyde_results])
+        results = await self._first_retrieval()
+        merged = self._fused(results)
         merged, self.noise_left_out = fusion.pool_without_noise(merged, enabled=self.engine.drop_noise)
         reranked, verdict = await asyncio.gather(self._reranked(merged.chunks), self._judged(merged.chunks))
         if verdict is not None and verdict.wants_requery:
             merged, reranked = await self._requery(verdict, results, merged, reranked)
+        merged = self.unread.said_in(merged)
         pool = list(merged.chunks)
-        reranked = binding_editions_first(reranked)
         furniture = await asyncio.to_thread(page_furniture, reranked, base_only=True)
-        merged = merged.model_copy(update={"chunks": hollow_last(drawings_after_text(reranked), furniture)})
+        readable, hollow = readable_and_hollow(reranked, furniture)
+        ordered = drawings_after_text(binding_editions_first(readable))
+        merged = merged.model_copy(update={"chunks": ordered + hollow})
         merged, groups_trailer = await self._answer(merged, pool)
         coverage = await search_results.coverage_gap(
             self.query, merged, verdict, self.engine.config, widened=self.requery_fired
@@ -147,32 +183,13 @@ class RankedSearch:
         search_span.emit(self, merged, coverage)
         return await self._rendered(merged, coverage, groups_trailer)
 
-    async def _first_retrieval(self) -> tuple[list, list]:
-        config = self.engine.config
-        gathered = await asyncio.gather(
-            *(self._retrieve_collection(entry) for entry in self.targets),
-            hyde.draft_hyde_text(
-                self.engine.rerank_llm,
-                self.query,
-                enabled=config.hyde_enabled,
-                timeout_seconds=config.hyde_timeout_seconds,
-            ),
-            return_exceptions=True,
-        )
-        *per_collection, hyde_text = gathered
-        results = _channels(per_collection)
-        if isinstance(hyde_text, Exception) or not hyde_text:
-            return results, []
-        try:
-            hyde_results = await asyncio.gather(
-                *(self._retrieve_collection(entry, hyde_text) for entry in self.targets),
+    async def _first_retrieval(self) -> list:
+        return _channels(
+            await asyncio.gather(
+                *(self._retrieve_collection(entry) for entry in self.targets),
                 return_exceptions=True,
             )
-            logger.info("HyDE channel widened the pool with a %d-char draft for %r", len(hyde_text), self.query[:60])
-            return results, _channels(hyde_results)
-        except Exception:  # noqa: BLE001 - the first ranking is always a valid answer
-            logger.warning("HyDE fan-out failed; keeping the first pool", exc_info=True)
-            return results, []
+        )
 
     async def _retrieve_collection(self, entry, search_query: str | None = None):
         coll = entry.collection
@@ -180,17 +197,21 @@ class RankedSearch:
         coll_filters = (
             search_scope.base_collection_filters(self.args.filters, changes=self.reads_changes)
             if coll == self.base_collection
-            else None
+            else self.args.filters
         )
         if coll == self.base_collection and self.args.file_name:
             name_filter = {"file_name": {"$eq": self.args.file_name}}
             coll_filters = {"$and": [coll_filters, name_filter]} if coll_filters else name_filter
-        coll_filters = self.pushdown.narrow(coll_filters, user_shelf=coll != self.base_collection)
-        result = await retriever.retrieve(
-            query=search_query or self.retrieval_query,
-            collection_name=coll,
-            top_k=self.candidate_k,
-            filters=coll_filters,
+        pushdown = self.pushdown.in_folders(self.folder_keys.get(coll, ()))
+        coll_filters = pushdown.narrow(coll_filters, user_shelf=coll != self.base_collection)
+        result = await self.unread.watching(
+            entry,
+            retriever.retrieve(
+                query=search_query or self.retrieval_query,
+                collection_name=coll,
+                top_k=self.candidate_k,
+                filters=coll_filters,
+            ),
         )
         result = self.without_hidden(coll, result)
         hit_metadata.tag_with_collection(result, entry)
@@ -210,9 +231,14 @@ class RankedSearch:
 
     def _named_selector(self) -> dict | None:
         if self.args.file_name:
-            return {"file_name": {"$eq": self.args.file_name}}
-        focus = turn_focus()
-        return focus.selector() if focus else None
+            selector = {"file_name": {"$eq": self.args.file_name}}
+        elif focus := turn_focus():
+            selector = focus.selector()
+        else:
+            return None
+        if self.args.filters:
+            selector = {"$and": [selector, self.args.filters]}
+        return replace(self.pushdown, doc_class=None, folder=None).narrow(selector, user_shelf=False)
 
     async def _named_file(self, entry):
         selector = self._named_selector()
@@ -296,7 +322,6 @@ class RankedSearch:
         skip, reason = should_skip_judge(
             self.query,
             chunks,
-            file_name=args.file_name,
             doc_class=args.doc_class,
             title_contains=args.title_contains,
             folder=args.folder,
@@ -348,6 +373,8 @@ class RankedSearch:
         merged, groups_trailer = self._answer_budget(merged, pool)
         merged = self._relevance_floor(merged)
         ordered = list(merged.chunks)
+        if not (self.narrowed or self.args.grouping):
+            ordered = (await with_explained_rules(self.engine.retriever, ordered))[: self.args.limit]
         tables = await whole_tables(self.engine.retriever, ordered, self.query)
         return merged.model_copy(update={"chunks": in_reading_order(tables)}), groups_trailer
 
@@ -357,11 +384,11 @@ class RankedSearch:
         ordered = fusion.open_file_first(merged.chunks, self.max_per_document, reserve=pool)
         if self.args.grouping:
             every_group = group_by_document(ordered, pool)
-            groups = every_group[: self.top_k]
+            groups = every_group[: self.answer_k]
             capped = [group.best for group in groups]
             groups_trailer = render_document_groups(groups, sum(group.passages for group in every_group))
         else:
-            capped = fusion.apply_diversity_cap(ordered, self.top_k, self.max_per_document)
+            capped = fusion.apply_diversity_cap(ordered, self.answer_k, self.max_per_document)
         self.dropped_by_cap = max(0, pre_cap_count - len(capped))
         return merged.model_copy(update={"chunks": capped}), groups_trailer
 
@@ -396,16 +423,18 @@ class RankedSearch:
         )
 
     async def _rendered(self, merged, coverage, groups_trailer: str) -> str:
-        from agent.common.passage_excerpts import places_only_unless_asked
+        from agent.common.passage_excerpts import places_only
         from agent.common.tool_calls import KNOWLEDGE_SEARCH_TOOL
         from agent.common.turn_status import lane_tool_scope
 
         notice = self._notice(merged)
         found = await self.folder_task if self.folder_task is not None else []
-        folders_trailer = await asyncio.to_thread(folder_lines, found, self.query, merged.chunks)
+        folders_trailer = await asyncio.to_thread(folder_lines, found, self.query)
         self.outcome.record_chunks(merged.chunks)
         degraded = not merged.success or bool(getattr(merged, "error_message", None))
         self.outcome.failed = not merged.chunks and degraded
+        if not merged.success and self.unread.entries:
+            return self._failed(merged.error_message)
         if not merged.chunks:
             if degraded:
                 with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL):
@@ -421,17 +450,15 @@ class RankedSearch:
             )
             return "\n\n".join(part for part in (notice + empty, folders_trailer) if part)
         trailer = "\n\n".join(part for part in (groups_trailer, folders_trailer) if part)
-        with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL), places_only_unless_asked(False):
+        with lane_tool_scope(KNOWLEDGE_SEARCH_TOOL), places_only(coverage is not None):
             formatted = await asyncio.to_thread(
                 search_results.format_results,
                 merged,
                 self.query,
                 notice,
                 trailer,
-                "",
-                frozenset(),
                 coverage_gap=coverage.reason() if coverage is not None else None,
-                searched=search_results.searched_places(entry.shelf for entry in self.targets),
+                searched=search_results.searched_places(entry.shelf for entry in self.unread.without(self.targets)),
             )
         logger.info(f"Knowledge search returned {len(merged.chunks)} chunks")
         logger.debug(f"Formatted result for LLM:\n{formatted[:500]}...")

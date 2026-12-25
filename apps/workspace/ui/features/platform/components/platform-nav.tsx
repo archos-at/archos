@@ -77,7 +77,7 @@ function isActive(pathname: string | null, href: string): boolean {
 }
 
 const LINK_BASE =
-  'flex items-center gap-2 rounded-md text-sm transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none'
+  'flex items-center gap-2 rounded-md text-sm transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60'
 
 export function PlatformNav(): JSX.Element {
   const pathname = usePathname()

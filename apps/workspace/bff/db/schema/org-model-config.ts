@@ -38,6 +38,4 @@ export const orgModelConfigVersions = pgTable(
   })
 )
 
-export type OrgModelConfig = typeof orgModelConfigs.$inferSelect
 export type OrgModelConfigVersion = typeof orgModelConfigVersions.$inferSelect
-export type NewOrgModelConfigVersion = typeof orgModelConfigVersions.$inferInsert

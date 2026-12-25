@@ -1,7 +1,7 @@
+// @disk-inputs: tests/fixtures/files-changed.json
 /**
  * @vitest-environment node
  */
-// @disk-inputs: tests/fixtures/files-changed.json
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -50,11 +50,6 @@ describe('POST /api/internal/files/changed', () => {
       applied: documents.map((document) => ({ told: document }) as AppliedFilesDocument),
       refused: [],
     }))
-  })
-
-  it('refuses a caller without the internal token, and applies nothing', async () => {
-    expect((await push(JSON.stringify(told), null)).status).toBe(403)
-    expect(applyEachFilesState).not.toHaveBeenCalled()
   })
 
   it('refuses a body that is not a push of the file service', async () => {

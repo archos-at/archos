@@ -134,6 +134,8 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
     }
     case 'clarification':
       return { detail: { max_turns: step.max_turns } }
+    case 'todos':
+      return { todos: step.todos.map(({ text, status }) => ({ text, status })) }
     case 'look': {
       const [x, y, w, h] = step.region ?? []
       return {
@@ -165,13 +167,18 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
           ...some('query', step.query),
           ...some('mode', step.mode),
           ...some('target', step.target),
+          ...some('operation', step.operation),
           ...some('title', step.title),
           ...some('documentId', step.document_id),
+          ...some('connectorId', step.connector_id),
+          ...some('connectorTool', step.connector_tool),
           ...some('pages', step.pages),
           ...some('shelf', step.shelf),
           ...some('mount', step.mount),
           ...(step.incomplete ? { incomplete: true } : {}),
           ...(step.missing ? { missing: true } : {}),
+          ...(step.proposed ? { proposed: true } : {}),
+          ...some('failure', step.failure),
           ...some('counts', actionCountsOf(step.counts)),
           ...measureOf(step.measure),
           ...(step.elapsed_ms === null ? {} : { elapsedMs: step.elapsed_ms }),
@@ -193,6 +200,7 @@ const actionCountsOf = (counts: StepOf<'action'>['counts']): StoredActionCounts 
   ...some('searched', counts?.searched),
   ...some('files', counts?.files),
   ...some('folders', counts?.folders),
+  ...some('items', counts?.items),
 })
 
 const startedAt = (event: Extract<WireEvent, { type: 'STEP_STARTED' | 'STEP_FINISHED' }>, previous?: StoredThinkingStep): string => {
@@ -212,52 +220,12 @@ const foldStep = (view: TurnView, event: Extract<WireEvent, { type: 'STEP_STARTE
     isComplete: event.type === 'STEP_FINISHED',
     kind: step.kind,
     ...(step.scope === 'deep' ? { scope: 'deep' } : {}),
-    ...some('subagentRunId', event.subagent_run_id),
     ...storedFields(step, previous),
   }
   return {
     ...view,
     steps: { ...view.steps, [step.id]: stored },
     stepOrder: previous ? view.stepOrder : [...view.stepOrder, step.id],
-  }
-}
-
-export const subagentStepId = (runId: string): string => `subagent:${runId}`
-
-export type SubagentStatus = 'running' | 'ok' | 'error'
-
-const foldSubagent = (
-  view: TurnView,
-  event: Extract<WireEvent, { type: 'SUBAGENT_STARTED' | 'SUBAGENT_FINISHED' | 'SUBAGENT_ERROR' }>
-): TurnView => {
-  const id = subagentStepId(event.subagent_run_id)
-  const previous = view.steps[id]
-  if (previous?.isComplete) return view
-  const started = event.type === 'SUBAGENT_STARTED' ? event : undefined
-  const name = started?.name ?? (typeof previous?.detail?.name === 'string' ? previous.detail.name : 'subagent')
-  const status: SubagentStatus =
-    event.type === 'SUBAGENT_STARTED' ? 'running' : event.type === 'SUBAGENT_ERROR' ? 'error' : 'ok'
-  const step: StoredThinkingStep = {
-    id,
-    userMessageId: view.turnId,
-    timestamp: previous?.timestamp ?? new Date(event.ts).toISOString(),
-    isComplete: status !== 'running',
-    kind: 'status',
-    slot: `subagent:${name}`,
-    ...(previous?.subagentRunId ? { subagentRunId: previous.subagentRunId } : {}),
-    ...some('subagentRunId', started?.parent_subagent_run_id),
-    detail: {
-      ...previous?.detail,
-      name,
-      status,
-      ...some('description', started?.description),
-      ...(event.type === 'SUBAGENT_ERROR' ? some('code', event.code) : {}),
-    },
-  }
-  return {
-    ...view,
-    steps: { ...view.steps, [id]: step },
-    stepOrder: previous ? view.stepOrder : [...view.stepOrder, id],
   }
 }
 
@@ -333,8 +301,7 @@ const stoppedLate = (view: TurnView, result: TurnResult): TurnView => {
 const afterLocalStop = (view: TurnView, event: WireEvent): TurnView | undefined => {
   if (event.type === 'RUN_FINISHED') {
     const closed = { ...view, result: event.result, steps: closeSteps(view.steps) }
-    const elsewhere = Boolean(event.result.run || event.result.job_admission_rejected)
-    return event.outcome === 'cancelled' || elsewhere ? closed : stoppedLate(closed, event.result)
+    return event.outcome === 'cancelled' ? closed : stoppedLate(closed, event.result)
   }
   if (event.type === 'RUN_ERROR') return { ...view, steps: closeSteps(view.steps) }
   return CONTENT_EVENTS.has(event.type === 'CUSTOM' ? event.name : event.type) ? view : undefined
@@ -363,10 +330,6 @@ const apply = (view: TurnView, event: WireEvent): TurnView => {
     case 'STEP_STARTED':
     case 'STEP_FINISHED':
       return foldStep(view, event)
-    case 'SUBAGENT_STARTED':
-    case 'SUBAGENT_FINISHED':
-    case 'SUBAGENT_ERROR':
-      return foldSubagent(view, event)
     case 'RUN_FINISHED':
       return {
         ...view,

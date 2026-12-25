@@ -6,13 +6,16 @@
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LOCALE_COOKIE } from '@/i18n/config'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { LAYOUT_STORE_KEY, THEME_COLOR } from '@/app/theme-boot'
 
 const SW_PATH = join(process.cwd(), 'public', 'sw.js')
 const sw = createRequire(import.meta.url)(SW_PATH) as {
   INBOX_TAG: string
   MESSAGE_CLOSE: string
   MESSAGE_NAVIGATE: string
+  UNREACHABLE_PAGE: string
   notificationOptions: (m: ReturnType<typeof parse>) => Record<string, unknown>
   notificationsToClose: <T extends { tag: string }>(n: T[], r: unknown) => T[]
   parseMessage: (text: string | null) => { title: string; body: string; url: string; tag: string; itemId: string }
@@ -126,8 +129,73 @@ function boot(options: { windows?: unknown[]; fetchImpl?: (url: string, init?: R
   return { listeners, scope, shown, opened, notifications, fetchCalls, fire }
 }
 
+type Listeners = ReturnType<typeof boot>['listeners']
+
+async function open(listeners: Listeners, url: string, request: Record<string, unknown> = {}): Promise<Response | 'the browser'> {
+  let answer: Promise<Response> | null = null
+  listeners.fetch?.({
+    request: { url, mode: 'navigate', method: 'GET', destination: 'document', ...request },
+    preloadResponse: Promise.resolve(undefined),
+    respondWith: (response: Promise<Response>) => (answer = response),
+  })
+  return answer ?? 'the browser'
+}
+
+describe('a page opened through the worker', () => {
+  const offline = () => boot({ fetchImpl: async () => Promise.reject(new TypeError('Failed to fetch')) }).listeners
+
+  it('is the server’s own answer while the server is reachable, its errors included', async () => {
+    const answer = new Response('no such page', { status: 404 })
+    const { listeners } = boot({ fetchImpl: async () => answer })
+    expect(await open(listeners, `${ORIGIN}/app/x`)).toBe(answer)
+  })
+
+  it('is a page of ours without a connection', async () => {
+    const answer = (await open(offline(), `${ORIGIN}/app`)) as Response
+    expect(answer.status).toBe(503)
+    expect(answer.headers.get('content-type')).toContain('text/html')
+    expect(await answer.text()).toBe(sw.UNREACHABLE_PAGE)
+  })
+
+  it.each([
+    ['sign-in and downloads', `${ORIGIN}/api/auth/signin`, {}],
+    ['a frame', `${ORIGIN}/app`, { destination: 'iframe' }],
+    ['a sent form', `${ORIGIN}/app`, { method: 'POST' }],
+    ['a request of the page', `${ORIGIN}/app`, { mode: 'cors', destination: '' }],
+  ])('leaves %s to the browser', async (_what, url, request) => {
+    expect(await open(offline(), url, request)).toBe('the browser')
+  })
+
+  it('reads the app’s own colours, language cookie and theme', () => {
+    for (const shared of [THEME_COLOR.light, THEME_COLOR.dark, `${LOCALE_COOKIE}=`, PRODUCT_NAME]) {
+      expect(sw.UNREACHABLE_PAGE).toContain(shared)
+    }
+    expect(sw.UNREACHABLE_PAGE).toMatch(new RegExp(`getItem\\(['"]${LAYOUT_STORE_KEY}['"]\\)`))
+  })
+})
+
+describe('a save sent while the page closes', () => {
+  it('goes past the worker, which would lose it with the page', async () => {
+    const addRoutes = vi.fn(async (_routes: { condition: { requestMethod: string }; source: string }[]) => undefined)
+    const { fire, scope } = boot()
+    await fire('install', { addRoutes })
+    const routes = addRoutes.mock.calls.flatMap(([given]) => given)
+    expect(routes.map(({ condition }) => condition.requestMethod).toSorted()).toEqual(['DELETE', 'PATCH', 'POST', 'PUT'])
+    expect(new Set(routes.map(({ source }) => source))).toEqual(new Set(['network']))
+    expect(scope.skipWaiting).toHaveBeenCalledOnce()
+  })
+
+  it('does not keep the worker from installing where the browser knows no routes or refuses them', async () => {
+    for (const event of [{}, { addRoutes: () => Promise.reject(new TypeError('unknown condition')) }]) {
+      const { fire, scope } = boot()
+      await fire('install', event)
+      expect(scope.skipWaiting).toHaveBeenCalledOnce()
+    }
+  })
+})
+
 describe('the registered worker', () => {
-  it('has no fetch handler and never touches a cache', async () => {
+  it('never touches a cache, whatever it handles', async () => {
     const touched: string[] = []
     vi.stubGlobal(
       'caches',
@@ -149,10 +217,10 @@ describe('the registered worker', () => {
     await fire('message', { data: { type: 'close-notifications', all: true } })
     await fire('notificationclick', { notification: { close: vi.fn(), data: { url: '/app/inbox', itemId: 'item-1' } } })
     await fire('pushsubscriptionchange', {})
+    await open(listeners, `${ORIGIN}/app`)
     expect(Object.keys(listeners).sort()).toEqual(
-      ['activate', 'install', 'message', 'notificationclick', 'push', 'pushsubscriptionchange'].sort()
+      ['activate', 'fetch', 'install', 'message', 'notificationclick', 'push', 'pushsubscriptionchange'].sort()
     )
-    expect(listeners.fetch).toBeUndefined()
     expect(touched).toEqual([])
   })
 

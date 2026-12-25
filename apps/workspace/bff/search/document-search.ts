@@ -1,13 +1,17 @@
 import 'server-only'
+import { documentTitle } from '@/lib/documents/display-name'
 import { BadRequestError, UnprocessableError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { newestRevisions } from '@/lib/documents/shown-revision-links'
 import { documentReadFamily } from '@/lib/documents/document-status'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticHits, type BackendSearchHit, type GroupedSearchFilters } from '@/lib/documents/semantic-search'
+import { wikiPagesAmong } from '@/lib/pages/wiki-pages'
 import { loadOrganizationDirectory, resolvePeople } from '@/lib/sharing/directory'
 import {
   contentKey,
-  countUnreadDocuments,
+  countDocumentsWithoutDetails,
   documentFacetCounts,
+  findsSupersededDocument,
   listCandidateDocuments,
   readReferenceSubject,
   searchDocumentPage,
@@ -16,13 +20,15 @@ import {
   type FacetKey,
   type ReferenceTargets,
 } from './document-repository'
-import { narrowReach, reachCollections, reachFor, reachShelves, resolveScope, type SearchReach } from './reach'
+import { filtersInReach } from './filter-values'
+import { narrowReach, reachCollections, reachFor, reachReader, reachShelves, resolveScope, type SearchReach } from './reach'
 import {
   SEARCH_KINDS,
   SEARCH_LIMIT_DEFAULT,
   SEARCH_OFFSET_MAX,
   SEARCH_SECTION_PREVIEW,
   setAsideKinds,
+  type DayRangeFilters,
   type DocumentFilters,
   type DocumentHit,
   type FacetCount,
@@ -38,6 +44,9 @@ import {
 import { searchAnnotations, searchConversations, searchFolders, searchProjects } from './providers'
 import { nameKey, needsDirectory, parseSearchText, resolveSearchText, type ResolvedSearchText, type SearchTextIntent } from './query-syntax'
 import { refreshStaleShelves } from './shelf-projection'
+import { newestStateFirst } from './newest-revisions'
+import { countDocumentsStillReading, listDocumentNameWords, reachesPlanNumbers } from './first-steps-repository'
+import { correctedText, initialsOf } from './spelling'
 
 const CONTENT_FILES_PER_COLLECTION = 20
 const CONTENT_CANDIDATES = 200
@@ -86,11 +95,14 @@ export function withUnderstoodFilters(filters: DocumentFilters | undefined, reso
 export interface UnderstoodSearch {
   body: SearchBody
   resolved: ResolvedSearchText | null
+  days: DayRangeFilters | null
 }
 
-export async function understandSearch(reach: SearchReach, body: SearchBody): Promise<UnderstoodSearch> {
+export async function understandSearch(reach: SearchReach, asked: SearchBody): Promise<UnderstoodSearch> {
+  const { filters, days } = filtersInReach(reach, asked.filters)
+  const body = filters ? { ...asked, filters } : asked
   const written = body.text?.trim()
-  if (!written) return { body, resolved: null }
+  if (!written) return { body, resolved: null, days }
   const parsed = parseSearchText(written)
   const people = needsDirectory(parsed)
     ? [...(await loadOrganizationDirectory(reach.organizationId)).values()].map((person) => ({ userId: person.userId, name: person.name }))
@@ -102,6 +114,7 @@ export async function understandSearch(reach: SearchReach, body: SearchBody): Pr
   return {
     body: { ...body, text: resolved.intent?.plain || undefined, filters: withUnderstoodFilters(body.filters, resolved) },
     resolved,
+    days,
   }
 }
 
@@ -183,10 +196,17 @@ export async function contentPrefilter(
 interface ContentResult {
   hits: BackendSearchHit[] | null
   partial: boolean
+  filesCut: boolean
   ms: number
 }
 
-const NO_CONTENT: ContentResult = { hits: [], partial: false, ms: 0 }
+const NO_CONTENT: ContentResult = { hits: [], partial: false, filesCut: false, ms: 0 }
+
+function reachesFileLimit(hits: readonly BackendSearchHit[]): boolean {
+  const files = new Map<string, number>()
+  for (const { collection } of hits) files.set(collection, (files.get(collection) ?? 0) + 1)
+  return hits.length >= CONTENT_CANDIDATES || [...files.values()].some((count) => count >= CONTENT_FILES_PER_COLLECTION)
+}
 
 async function contentHits(
   reach: SearchReach,
@@ -202,18 +222,18 @@ async function contentHits(
       ...(filters ? { filters } : {}),
       purpose: 'workspace_search',
     })
-    return { hits, partial: named.length < collections.length, ms: performance.now() - started }
+    return { hits, partial: named.length < collections.length, filesCut: reachesFileLimit(hits), ms: performance.now() - started }
   } catch (error) {
-    if (error instanceof UpstreamError) return { hits: null, partial: true, ms: performance.now() - started }
+    if (error instanceof UpstreamError) return { hits: null, partial: true, filesCut: false, ms: performance.now() - started }
     throw error
   }
 }
 
-function toDocumentHit(row: DocumentSearchRow, passage: BackendSearchHit | undefined, uploader: string | null): DocumentHit {
+function toDocumentHit(row: DocumentSearchRow, passage: BackendSearchHit | undefined, uploader: string | null, isPage: boolean): DocumentHit {
   return {
     kind: 'document',
     id: row.id,
-    name: row.displayName ?? row.filename,
+    name: documentTitle(row),
     filename: row.filename,
     shelf: searchShelfOf(row.scope),
     projectId: row.projectId,
@@ -244,6 +264,8 @@ function toDocumentHit(row: DocumentSearchRow, passage: BackendSearchHit | undef
       ...(passage ? ([passage.lexical === false ? 'meaning' : 'content'] as const) : []),
     ],
     passage: passage ? { text: passage.snippet, page: passage.page_number ?? null } : null,
+    isPage,
+    ...(row.pageIcon ? { pageIcon: row.pageIcon } : {}),
   }
 }
 
@@ -298,21 +320,39 @@ export async function structuredQuery(reach: SearchReach, filters: DocumentFilte
   return { filters, citedBy, citing }
 }
 
+async function hidesOlder(reach: SearchReach, query: DocumentQuery, nothingCurrent: boolean, intent: SearchTextIntent | null): Promise<boolean> {
+  if (await findsSupersededDocument(reach, query)) return true
+  const { text } = query
+  if (!nothingCurrent || !text || text.text.length < CONTENT_MIN_CHARS) return false
+  const everyRevision = { ...query, text: null, filters: { ...query.filters, currentOnly: undefined } }
+  const found = ((await rankedContent(reach, everyRevision, text.text)).hits ?? []).filter((hit) => keepsContent(hit, intent))
+  if (found.length === 0) return false
+  return findsSupersededDocument(reach, {
+    ...query,
+    text: {
+      ...text,
+      contentKeys: found.map((hit) => (hit.document_id ? '' : contentKey(hit.collection, hit.file_name))),
+      contentIds: found.map((hit) => hit.document_id ?? ''),
+    },
+  })
+}
+
 async function searchDocuments(
+  session: AuthorizedSession,
   reach: SearchReach,
   body: SearchBody,
   documents: Omit<DocumentQuery, 'text'> | null,
-  page: { limit: number; offset: number },
+  page: { limit: number; offset: number; nearProjectId?: string },
   withFacets: boolean,
   resolved: ResolvedSearchText | null = null
-): Promise<{ section: SearchSection<DocumentHit>; facets: SearchResponse['facets']; unread: number | null; contentPartial: boolean; contentMs: number }> {
-  const unreadCount = withFacets ? countUnreadDocuments(reach, body.filters?.includeArchived === true) : Promise.resolve(null)
-  unreadCount.catch(() => undefined)
+): Promise<{ section: SearchSection<DocumentHit>; facets: SearchResponse['facets']; withoutDetails: number | null; contentPartial: boolean; contentFailed?: boolean; contentMs: number }> {
+  const missingCount = withFacets ? countDocumentsWithoutDetails(reach, body.filters?.includeArchived === true) : Promise.resolve(null)
+  missingCount.catch(() => undefined)
   if (!documents) {
     return {
       section: { hits: [], total: 0, totalIsLowerBound: false, nextCursor: null },
       facets: withFacets ? {} : null,
-      unread: await unreadCount,
+      withoutDetails: await missingCount,
       contentPartial: false,
       contentMs: 0,
     }
@@ -366,43 +406,86 @@ async function searchDocuments(
     withFacets ? documentFacetCounts(reach, query, Object.values(FACET_KEYS)) : Promise.resolve(null),
   ])
   const uploaders = (counts?.uploader ?? []).map((entry) => entry.value)
-  const people = await resolvePeople(reach.organizationId, [...new Set([...result.rows.map((row) => row.createdBy), ...uploaders])])
-  const hits = result.rows.map((row) =>
-    toDocumentHit(
+  const [people, newest, pageIds] = await Promise.all([
+    resolvePeople(reach.organizationId, [...new Set([...result.rows.map((row) => row.createdBy), ...uploaders])]),
+    newestRevisions(session, result.rows, () => reachReader(reach)),
+    wikiPagesAmong(reach.organizationId, result.rows),
+  ])
+  const listed = result.rows.map((row) => {
+    const hit = toDocumentHit(
       row,
       passagesById.get(row.id) ??
         (row.matchedContentKey ? passagesByKey.get(contentKey(row.collectionName, row.filename)) : undefined),
-      people.get(row.createdBy)?.name ?? null
+      people.get(row.createdBy)?.name ?? null,
+      pageIds.has(row.id)
     )
-  )
+    const newer = newest.get(row.id)
+    return newer ? { ...hit, newest: newer } : hit
+  })
+  const hits = order.sort === 'relevance' ? newestStateFirst(listed) : listed
   const nextOffset = page.offset + hits.length
+  const olderHidden = page.offset === 0 && Boolean(query.filters.currentOnly) && (await hidesOlder(reach, query, result.total === 0, intent))
   return {
     section: {
       hits,
       total: result.total,
-      totalIsLowerBound: Boolean(text) && (content.partial || found.length >= CONTENT_CANDIDATES),
+      totalIsLowerBound: Boolean(text) && (content.partial || content.filesCut),
       nextCursor: nextOffset < result.total && nextOffset <= SEARCH_OFFSET_MAX ? encodeSearchCursor('document', nextOffset) : null,
       ...(text ? { similar: result.similar ?? 0 } : {}),
+      ...(olderHidden ? { olderHidden } : {}),
     },
     facets: counts ? labelFacets(reach, counts, Object.keys(FACET_KEYS) as SearchFacetDimension[], people) : null,
-    unread: await unreadCount,
+    withoutDetails: await missingCount,
     contentPartial: content.partial,
+    contentFailed: content.hits === null,
     contentMs: content.ms,
   }
 }
 
 function sectionOf<T extends SearchResponse['sections'][SearchKind]>(
   kind: SearchKind,
-  result: { hits: NonNullable<T>['hits']; total: number },
+  result: { hits: NonNullable<T>['hits']; total: number; totalIsLowerBound?: boolean; olderHidden?: boolean },
   offset: number
 ): NonNullable<T> {
   const next = offset + result.hits.length
   return {
     hits: result.hits,
     total: result.total,
-    totalIsLowerBound: false,
+    totalIsLowerBound: result.totalIsLowerBound === true,
     nextCursor: next < result.total && next <= SEARCH_OFFSET_MAX ? encodeSearchCursor(kind, next) : null,
+    ...(result.olderHidden ? { olderHidden: true } : {}),
   } as NonNullable<T>
+}
+
+async function stillReadingOrUnknown(reach: SearchReach, includeArchived: boolean): Promise<number | null> {
+  try {
+    return await countDocumentsStillReading(reach, includeArchived)
+  } catch (error) {
+    console.warn('[search] could not count the documents still being read', error)
+    return null
+  }
+}
+
+async function planNumbersKnown(reach: SearchReach, includeArchived: boolean): Promise<boolean> {
+  try {
+    return await reachesPlanNumbers(reach, includeArchived)
+  } catch (error) {
+    console.warn('[search] could not tell whether the documents carry plan numbers', error)
+    return false
+  }
+}
+
+async function suggestedText(reach: SearchReach, text: string, filters: DocumentFilters, kinds: readonly SearchKind[]): Promise<string | null> {
+  const initials = initialsOf(text)
+  if (initials.length === 0) return null
+  const names = [...(await listDocumentNameWords(reach, filters, initials)), ...reach.projects.flatMap(({ project }) => project.name.split(/\s+/))]
+  const suggestion = correctedText(text, names)
+  if (!suggestion) return null
+  if (kinds.includes('project') && searchProjects(reach, suggestion, { limit: 1, offset: 0 }).total > 0) return suggestion
+  if (!kinds.includes('document')) return null
+  const query: DocumentQuery = { filters, text: { text: suggestion, contentKeys: [] }, citedBy: null, citing: null }
+  const { total } = await searchDocumentPage(reach, query, { sort: 'relevance', dir: 'desc', limit: 1, offset: 0 })
+  return total > 0 ? suggestion : null
 }
 
 export interface SearchTiming {
@@ -423,33 +506,36 @@ export async function runTimedSearch(
   const started = performance.now()
   const scope = resolveScope(scopeQuery)
   const reached = await reachFor(session, scope)
-  const { body, resolved } = await understandSearch(reached, written)
+  const { body, resolved, days } = await understandSearch(reached, written)
   const reach = narrowedTo(reached, body)
   const kinds = SEARCH_KINDS.filter((kind) => !body.kinds || body.kinds.includes(kind))
   const single = kinds.length === 1
   if (body.cursor && !single) throw new BadRequestError('A cursor pages one kind: ask with kinds set to that kind alone')
   const offset = body.cursor ? decodeSearchCursor(body.cursor, kinds[0]) : 0
   const limit = body.limit ?? SEARCH_LIMIT_DEFAULT
-  const pageFor = (kind: SearchKind) => ({ limit: single || kind === 'document' ? limit : Math.min(limit, SEARCH_SECTION_PREVIEW), offset })
+  const pageFor = (kind: SearchKind) => ({ limit: single || kind === 'document' ? limit : Math.min(limit, SEARCH_SECTION_PREVIEW), offset, ...(body.nearProjectId ? { nearProjectId: body.nearProjectId } : {}) })
   const text = body.text?.trim() || null
   const setAside = setAsideKinds(body)
   const searched = kinds.filter((kind) => !setAside[kind])
   const documents = searched.includes('document') || searched.includes('annotation') ? await structuredQuery(reach, body.filters ?? {}) : null
 
+  const reading = offset === 0 && searched.includes('document') ? stillReadingOrUnknown(reach, body.filters?.includeArchived === true) : Promise.resolve(0)
   const freshness = refreshStaleShelves(reach.organizationId, reachShelves(reach))
   const sections: SearchResponse['sections'] = {}
   let facets: SearchResponse['facets'] = null
-  let unread: number | null = null
+  let withoutDetails: number | null = null
   let contentPartial = false
+  let contentFailed = false
   let contentMs = 0
   await Promise.all(
     searched.map(async (kind) => {
       if (kind === 'document') {
-        const found = await searchDocuments(reach, body, documents, pageFor(kind), body.facets !== false && offset === 0, resolved)
+        const found = await searchDocuments(session, reach, body, documents, pageFor(kind), body.facets !== false && offset === 0, resolved)
         sections.document = found.section
         facets = found.facets
-        unread = found.unread
+        withoutDetails = found.withoutDetails
         contentPartial = found.contentPartial
+        contentFailed = found.contentFailed === true
         contentMs = found.contentMs
         return
       }
@@ -468,15 +554,26 @@ export async function runTimedSearch(
       }
     })
   )
+  const nothing = Object.values(sections).every((section) => section.total === 0 && !section.olderHidden)
+  const emptyAnswer = text !== null && offset === 0 && nothing
+  const [suggestion, planNumbers] = await Promise.all([
+    emptyAnswer && !resolved?.parts.length ? suggestedText(reach, text, body.filters ?? {}, searched) : null,
+    emptyAnswer && searched.includes('document') ? planNumbersKnown(reach, body.filters?.includeArchived === true) : null,
+  ])
   const response: SearchResponse = {
     scope,
     setAside,
     sections,
     facets,
-    unread,
+    withoutDetails,
+    stillReading: await reading,
+    ...(suggestion ? { suggestion } : {}),
+    ...(planNumbers === null ? {} : { planNumbersKnown: planNumbers }),
     building: (await freshness).building,
     contentPartial,
+    ...(contentFailed ? { contentFailed } : {}),
     ...(resolved ? { understood: { parts: resolved.parts, terms: resolved.terms } } : {}),
+    ...(days ? { days } : {}),
   }
   const totalMs = performance.now() - started
   return { response, timing: { totalMs, contentMs, sqlMs: Math.max(0, totalMs - contentMs) } }
@@ -498,6 +595,7 @@ export async function listSearchDocumentsForExport(
   const reach = narrowedTo(reached, understood)
   const documents = await structuredQuery(reach, understood.filters ?? {})
   const { section } = await searchDocuments(
+    session,
     reach,
     { ...understood, cursor: undefined },
     documents,

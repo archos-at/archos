@@ -168,3 +168,13 @@ export function useRovingItem(key: string, name?: string): RovingItemProps | und
   if (!store) return undefined
   return { [ROVING_ITEM]: key, ...(name ? { [ROVING_NAME]: name } : {}), tabIndex: isStop ? 0 : -1, onFocus: () => store.set(key) }
 }
+
+export interface RovingStopProps {
+  tabIndex: number
+  onFocus: () => void
+}
+
+export function useRovingStop(key: string): RovingStopProps | undefined {
+  const item = useRovingItem(key)
+  return item && { tabIndex: item.tabIndex, onFocus: item.onFocus }
+}

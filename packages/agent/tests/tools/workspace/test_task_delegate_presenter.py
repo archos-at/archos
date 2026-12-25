@@ -108,10 +108,6 @@ async def delegate(arguments: dict[str, Any] | None = None) -> str:
     return await workspace.run_call("task-change", {"act": "delegate", **asked})
 
 
-def test_the_task_delegate_operation_has_its_own_presenter() -> None:
-    assert presenters.presenter_for(OP) is not presenters.DEFAULT
-
-
 class TestPrepare:
     async def test_it_fills_the_project_of_the_turn_when_the_call_names_none(self, monkeypatch) -> None:
         in_project(monkeypatch)
@@ -138,21 +134,24 @@ class TestPrepare:
         assert "no project" in answer
         assert sent == []
 
-    async def test_an_empty_goal_is_refused_and_nothing_is_posted(self, monkeypatch, sent) -> None:
+    async def test_an_empty_goal_is_refused_as_a_misfit_and_nothing_is_posted(self, monkeypatch, sent, emitted) -> None:
         in_project(monkeypatch)
         answer = await delegate({"params": {"id": PROJECT}, "body": {**BODY, "goal": "   "}})
         assert "description" in answer
         assert sent == []
+        assert [step.failure for step in emitted.steps if step.kind == "action"] == [None, "misfit"]
 
-    async def test_the_goal_is_collapsed_and_bounded(self, monkeypatch, sent, answers) -> None:
+    async def test_the_goal_is_collapsed_and_one_too_long_is_refused_whole(self, monkeypatch, sent, answers) -> None:
         in_project(monkeypatch)
         await delegate({"params": {"id": PROJECT}, "body": {**BODY, "goal": "  Schreib   den\n  Aktenvermerk  "}})
         assert sent_input(sent[-1])["body"]["goal"] == "Schreib den Aktenvermerk"
 
-        await delegate(
+        posted = len(sent)
+        answer = await delegate(
             {"params": {"id": PROJECT}, "body": {**BODY, "goal": "x" * (presenters.TASK_GOAL_MAX_CHARS + 50)}}
         )
-        assert len(sent_input(sent[-1])["body"]["goal"]) == presenters.TASK_GOAL_MAX_CHARS
+        assert "at most 500 characters; this one has 550" in answer
+        assert len(sent) == posted
 
     async def test_a_refusal_reaches_the_model_as_its_answer_not_as_an_error(self, monkeypatch) -> None:
         in_project(monkeypatch, project=None)

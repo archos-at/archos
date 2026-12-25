@@ -2,6 +2,7 @@
 
 import { useState, type JSX } from 'react'
 import { Check, Send, Undo2 } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { FieldError } from '@/components/ui/field'
 import { useTranslations } from '@/i18n'
@@ -11,18 +12,9 @@ import { isLive, isMeasurement, type AnnotationView } from '@/lib/annotations/ty
 import { isGuestId } from '@/lib/drawing-reviews/wire'
 import { FixedIn } from '../guests/fixed-in'
 import type { DocumentReview } from '../../../hooks/use-document-review'
-import { hasNoted, holderOf, isChange, raisedBy, raiserOf, type NextStep } from '../../../lib/review-balls'
+import { holderOf, raisedBy, raiserOf, type NextStep } from '../../../lib/review-balls'
 
-export function BallActions({
-  review,
-  annotation,
-  onAnnotate,
-}: {
-  review: DocumentReview
-  annotation: AnnotationView
-  /** "Annotate" on a change: start an item at the same spot. */
-  onAnnotate?: (annotation: AnnotationView) => void
-}): JSX.Element | null {
+export function BallActions({ review, annotation }: { review: DocumentReview; annotation: AnnotationView }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
@@ -43,23 +35,7 @@ export function BallActions({
   const raiser = raisedBy(annotation)
   const buttons: JSX.Element[] = []
 
-  if (isChange(annotation)) {
-    if (!hasNoted(annotation, me)) {
-      buttons.push(
-        <Button key="noted" type="button" size="sm" disabled={busy} onClick={() => void act(() => review.round.note([annotation.id]))} data-attr="thread-noted" data-testid="thread-noted">
-          <Check className="size-3.5" aria-hidden />
-          {t('review.ballActions.noted')}
-        </Button>
-      )
-      if (onAnnotate && review.canAnnotate) {
-        buttons.push(
-          <Button key="annotate" type="button" variant="secondary" size="sm" onClick={() => onAnnotate(annotation)} data-attr="thread-change-annotate">
-            {t('review.ballActions.annotate')}
-          </Button>
-        )
-      }
-    }
-  } else if (isLive(annotation) && annotation.status === 'open') {
+  if (isLive(annotation) && annotation.status === 'open') {
     const holder = holderOf(annotation)
     if (annotation.sentAt && raiserOf(annotation) === me) {
       const rest = agentLookedAfterDone(annotation)
@@ -115,7 +91,9 @@ export function BallActions({
   return (
     <div className="space-y-2 border-t px-3 py-2.5" data-testid="thread-ball-actions">
       <div className="flex flex-wrap items-center gap-2">{buttons}</div>
-      {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
+      <Arrival>
+        {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
+      </Arrival>
     </div>
   )
 }

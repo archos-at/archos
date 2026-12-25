@@ -31,9 +31,6 @@ export const jobs: typeof en.jobs = {
     },
   },
 
-  card: {
-    openAria: 'Aufgabe „{name}“ öffnen',
-  },
 
   actions: {
     edit: 'Bearbeiten',
@@ -41,22 +38,6 @@ export const jobs: typeof en.jobs = {
     delete: 'Löschen',
   },
 
-  timetable: {
-    title: 'Die Woche',
-    legend: 'Aufgaben in diesem Raster',
-    thisWeek: 'Diese Woche',
-    today: 'Heute',
-    previousWeek: 'Vorige Woche',
-    nextWeek: 'Nächste Woche',
-    showFullDay: 'Alle 24 Stunden zeigen',
-    showActiveHours: 'Nur aktive Stunden zeigen',
-    nothing: 'Nichts',
-    gap: '{hours} Std.',
-    unplaceable: 'Nicht im Raster: {names}',
-    emptyNoSchedules: 'Noch nichts geplant',
-    emptyNoSchedulesHint: 'Legen Sie eine Aufgabe mit Rhythmus an — dann füllt sich diese Woche.',
-    emptyThisWeek: 'Diese Woche läuft nichts',
-  },
 
   schedule: {
     frequency: {
@@ -65,12 +46,12 @@ export const jobs: typeof en.jobs = {
       weekly: 'Wöchentlich',
       monthly: 'Monatlich',
     },
-    summaryHourly: 'Stündlich um :{minute}',
-    summaryDaily: 'Täglich um {time}',
-    summaryWeekly: 'Jeden {weekday} um {time}',
-    summaryWeekdays: 'Werktags um {time}',
-    summaryMonthly: 'Monatlich am {day}. um {time}',
-    summaryCustom: 'Eigener Rhythmus ({cron})',
+    summaryHourly: 'Stündlich zur Minute {minute}',
+    summaryDaily: 'Täglich um {time} Uhr',
+    summaryWeekly: 'Jeden {weekday} um {time} Uhr',
+    summaryWeekdays: 'Montag bis Freitag um {time} Uhr',
+    summaryMonthly: 'Monatlich am {day}. um {time} Uhr',
+    summaryCustom: 'Nach eigenem Zeitplan ({cron})',
     inTimezone: '{summary} · {timezone}',
   },
 
@@ -99,12 +80,11 @@ export const jobs: typeof en.jobs = {
       review: 'Prüfen',
       taskTitle: 'Was soll {productName} tun?',
       taskHint:
-        'Schreiben Sie es genau so, wie Sie es in einen neuen Chat tippen würden. {productName} startet ohne weiteren Kontext.',
-      scheduleTitle: 'Wann soll es laufen?',
-      scheduleHint:
-        'Einmal, wiederkehrend oder nur auf Zuruf — die nächsten Termine stehen darunter, zum Prüfen vor der Festlegung.',
-      reviewTitle: 'Fertig',
-      reviewHint: 'Das wird passieren. Gespeichert ist noch nichts.',
+        'Schreiben Sie den Auftrag wie eine Nachricht im Chat. Nennen Sie alles Nötige, denn Ihre anderen Chats liest {productName} dabei nicht mit.',
+      scheduleTitle: 'Wann soll die Aufgabe laufen?',
+      scheduleHint: 'Einmal, regelmäßig oder nur, wenn Sie sie selbst starten.',
+      reviewTitle: 'Passt das so?',
+      reviewHint: 'Noch ist nichts gespeichert.',
     },
     next: 'Weiter',
     back: 'Zurück',
@@ -115,22 +95,22 @@ export const jobs: typeof en.jobs = {
 
     nameLabel: 'Name',
     namePlaceholder: 'z. B. Wöchentlicher OIB-Brandschutz-Scan',
-    nameHint: 'So heißt er in der Liste. Leer gelassen, wird die erste Zeile oben genommen.',
+    nameHint: 'So heißt die Aufgabe in der Liste. Bleibt das Feld leer, wird die erste Zeile des Auftrags zum Namen.',
     nameRequired: 'Ein Name ist erforderlich.',
     nameTooLong: 'Der Name ist zu lang (max. 200 Zeichen).',
 
-    promptLabel: 'Die Aufgabe',
+    promptLabel: 'Auftrag',
     promptPlaceholder:
       'Prüfe die aktuellen Projektunterlagen auf offene Brandschutzpunkte und nenne jede Abweichung mit der OIB-Fundstelle.',
-    promptHint: 'Das ist es, was jedes Mal wortwörtlich abgefeuert wird.',
-    promptRequired: 'Beschreiben Sie die Aufgabe.',
-    promptTooLong: 'Die Beschreibung der Aufgabe ist zu lang (max. 8000 Zeichen).',
+    promptHint: 'Diesen Auftrag bekommt {productName} bei jedem Lauf.',
+    promptRequired: 'Schreiben Sie einen Auftrag.',
+    promptTooLong: 'Der Auftrag ist zu lang (max. 8000 Zeichen).',
 
     advancedSources: 'Datenquellen',
-    advancedSchedule: 'Zeitzone und Cron',
+    advancedSchedule: 'Zeitzone und eigener Zeitplan',
 
     sourcesSection: 'Datenquellen',
-    sourcesSummary: '{count} zusätzliche Quellen',
+    sourcesSummary: '{count, plural, one {# zusätzliche Quelle} other {# zusätzliche Quellen}}',
     knowledgeAlways: 'Projektdokumente, OIB-Wissensbasis & RIS-Rechtstexte — jedes Mal dabei',
     additionalSourcesLabel: 'Zusätzliche Quellen',
     sourcesHint:
@@ -145,40 +125,41 @@ export const jobs: typeof en.jobs = {
       once: 'Einmal',
       onceHint: 'An einem Datum, das Sie festlegen. Danach ist sie erledigt.',
       recurring: 'Wiederkehrend',
-      recurringHint: 'Nach einem Rhythmus, immer wieder.',
+      recurringHint: 'Zum Beispiel jeden Montag, bis Sie sie pausieren.',
       manual: 'Nur manuell',
       manualHint: 'Läuft nur, wenn Sie „Jetzt ausführen“ drücken.',
     },
-    dueAtLabel: 'Fälligkeitstermin',
+    dueAtLabel: 'Datum und Uhrzeit',
     dueAtHint: 'Nach Ihrer Ortszeit. Die Aufgabe läuft genau einmal.',
+    dueAtRequired: 'Datum und Uhrzeit wählen',
     presetLabel: 'Wie oft',
-    timeLabel: 'Um',
-    minuteLabel: 'Zur Minute',
-    minutePast: '{minute} nach der vollen Stunde',
-    weekdayLabel: 'Am',
-    weekdayHint: 'So viele Tage wie nötig — Mo bis Fr liest sich als „werktags“.',
-    monthDayLabel: 'Am',
+    timeLabel: 'Uhrzeit',
+    minuteLabel: 'Minute',
+    minutePast: '{minute} Minuten nach der vollen Stunde',
+    weekdayLabel: 'Wochentage',
+    weekdayHint: 'Wählen Sie einen oder mehrere Tage.',
+    monthDayLabel: 'Tag im Monat',
     monthDayValue: '{day}.',
     upcomingLabel: 'Nächste Termine',
-    upcomingNone: 'Das feuert nie von selbst — es läuft nur, wenn Sie es starten.',
+    upcomingNone: 'Mit diesen Angaben startet die Aufgabe nie von selbst.',
 
-    customCronLabel: 'Cron-Ausdruck schreiben',
+    customCronLabel: 'Eigenen Zeitplan als Cron-Ausdruck schreiben',
     customCronHint: 'Für Rhythmen, die die vier Optionen oben nicht abbilden.',
     cronLabel: 'Cron-Ausdruck',
     cronPlaceholder: '0 6 * * 1',
     cronHint: 'Fünf Felder: Minute Stunde Tag-des-Monats Monat Wochentag.',
     cronInvalid: 'Bitte einen gültigen 5-Feld-Cron-Ausdruck eingeben.',
     timezoneLabel: 'Zeitzone',
-    timezoneHint: 'Der Zeitplan feuert nach der Uhr dieser Zone, Sommerzeit inklusive.',
+    timezoneHint: 'Die Aufgabe startet nach der Uhr dieser Zeitzone, auch nach der Zeitumstellung.',
 
     enabledLabel: 'Aktiv',
-    enabledHint: 'Eine pausierte Aufgabe feuert nie und lässt sich nicht von Hand starten.',
+    enabledHint: 'Eine pausierte Aufgabe startet nicht, auch nicht von Hand.',
 
-    reviewSentence: '{productName} recherchiert {cadence} einen Bericht und legt ihn im Projekt ab.',
-    reviewSentenceOnce:
-      '{productName} recherchiert einen Bericht und legt ihn im Projekt ab — einmal, am {dueAt}.',
+    reviewSentence: '{cadence} schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Aufgabe.',
+    reviewSentenceOnce: 'Einmal am {dueAt} schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Aufgabe.',
     reviewSentenceManual:
-      '{productName} recherchiert einen Bericht und legt ihn im Projekt ab, jedes Mal wenn Sie es von Hand starten.',
+      'Jedes Mal, wenn Sie „Jetzt ausführen“ drücken, schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Aufgabe.',
+    reviewSentenceSkill: 'Dabei arbeitet {productName} mit {skill}.',
 
     createAndRun: 'Anlegen und jetzt ausführen',
     saveAndRun: 'Speichern und jetzt ausführen',
@@ -189,24 +170,9 @@ export const jobs: typeof en.jobs = {
     saveError: 'Die Aufgabe konnte nicht gespeichert werden.',
 
     preview: {
-      title: 'Was der Agent erhält',
+      title: 'Auftrag ansehen',
       subtitle:
-        'Genau dieser Text wird übermittelt. Der Server baut beim Feuern denselben Prompt.',
-    },
-  },
-
-  history: {
-    title: 'Verlauf',
-    loading: 'Aufgaben werden geladen…',
-    loadError: 'Der Verlauf konnte nicht geladen werden.',
-    empty: 'Diese Aufgabe ist noch nie gelaufen.',
-    openChat: 'Chat öffnen',
-    viewProgress: 'Fortschritt ansehen',
-    scheduler: 'Zeitplaner',
-    trigger: {
-      manual: 'Manuell',
-      schedule: 'Geplant',
-      delegated: 'Aus dem Chat',
+        'Diesen Text bekommt {productName} bei jedem Lauf, dazu die Grundlage und Ihre Entscheidungen zu früheren Läufen.',
     },
   },
 }

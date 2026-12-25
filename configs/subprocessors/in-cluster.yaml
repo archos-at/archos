@@ -91,7 +91,6 @@ env:
   QDRANT__SERVICE__READ_ONLY_API_KEY: Qdrant's own server setting, the read-only key
   QDRANT__STORAGE__SNAPSHOTS_CONFIG__S3_CONFIG__ENDPOINT_URL: Qdrant snapshots into SeaweedFS in the cluster
   S3_ENDPOINT: SeaweedFS in the cluster
-  SEAWEED_ENDPOINT: SeaweedFS in the cluster
   FILES_S3_ENDPOINT: SeaweedFS in the cluster, for the file service
   FILES_S3_PUBLIC_ENDPOINT: the browser's address of our own SeaweedFS, which the file service signs links for
   FILES_S3_ACCESS_KEY: the file service's identity on SeaweedFS

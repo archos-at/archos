@@ -1,4 +1,5 @@
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
 import { NotFoundError } from '@/lib/api/errors'
 import { getBackendUrl } from '@/lib/backend-proxy'
 import { internalServiceHeaders } from '@/lib/internal-auth'
@@ -134,7 +135,7 @@ async function writeDecisions(projectId: string, decisions: ExperienceDecision[]
 async function askBackend(body: ExperienceRequest): Promise<ExperienceResponse | null> {
   let response: Response
   try {
-    response = await fetch(`${getBackendUrl()}/v1/internal/project-experience`, {
+    response = await agentHostFetch(`${getBackendUrl()}/v1/internal/project-experience`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',

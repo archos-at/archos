@@ -90,7 +90,7 @@ describe('session documents client', () => {
     fetchMock.mockResolvedValue({
       ok: false,
       status: 409,
-      json: async () => ({ error: { message: 'Legal hold' } }),
+      json: async () => ({ error: 'Legal hold' }),
     })
 
     await expect(deleteSessionDocument('doc-1')).rejects.toThrow('Legal hold')

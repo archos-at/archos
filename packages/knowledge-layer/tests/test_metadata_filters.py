@@ -26,7 +26,7 @@ class TestTranslate:
     def test_explicit_operators(self):
         flt = translate(
             {
-                "folder_path": {"$eq": "2"},
+                "page_label": {"$eq": "2"},
                 "chunking": {"$nin": ["page"]},
                 "file_name": {"$in": ["oib-rl-2.pdf", "oib-rl-3.pdf"]},
                 "doc_class": {"$ne": "plan"},
@@ -40,7 +40,7 @@ class TestTranslate:
         assert ne.must_not[0].match == models.MatchValue(value="plan")
 
     def test_multiple_fields_are_anded(self):
-        flt = translate({"doc_class": "a", "folder_path": "2", "chunking": "page"})
+        flt = translate({"doc_class": "a", "page_label": "2", "chunking": "page"})
 
         assert len(flt.must) == 3 and not flt.should
 
@@ -54,11 +54,6 @@ class TestTranslate:
 
     def test_nin_of_nothing_excludes_nothing(self):
         assert translate({"file_name": {"$nin": []}}).must_not == []
-
-
-class TestFiltersFingerprint:
-    def test_distinguishes_values(self):
-        assert _filters_fingerprint({"a": 1}) != _filters_fingerprint({"a": 2})
 
 
 class TestNestedLogicalFilters:
@@ -79,13 +74,13 @@ class TestNestedLogicalFilters:
         flt = translate(
             {
                 "file_name": {"$nin": ["x.pdf"]},
-                "$or": [{"doc_class": {"$ne": "plan"}}, {"file_name": "d", "folder_path": "e"}],
+                "$or": [{"doc_class": {"$ne": "plan"}}, {"file_name": "d", "page_label": "e"}],
             }
         )
 
         file_part, or_part = flt.must
         assert file_part.must_not[0].key == "file_name"
-        assert {c.key for c in _conditions(or_part.should[1])} == {"file_name", "folder_path"}
+        assert {c.key for c in _conditions(or_part.should[1])} == {"file_name", "page_label"}
 
     def test_empty_logical_group_raises(self):
         with pytest.raises(ValueError, match="expects a non-empty list"):

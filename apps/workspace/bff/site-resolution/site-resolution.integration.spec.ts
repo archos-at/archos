@@ -1,4 +1,4 @@
-// @disk-inputs: tests/fixtures/address-register/bev/*.csv
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json, tests/fixtures/address-register/bev/*.csv
 /**
  * @vitest-environment node
  *
@@ -6,8 +6,7 @@
  * importer writes the BEV fixture as a release, and the resolver reads it as
  * the restricted runtime role, under row-level security, as the route does.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/site-resolution/site-resolution.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/site-resolution/site-resolution.integration.spec.ts
  *
  * What S12 is measured by, each with its control:
  * - before any import, a typed address resolves `unverified: no_register`, and
@@ -26,6 +25,7 @@ import { join } from 'node:path'
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { insertOfficeRuleset } from '@/lib/base-knowledge/store/testing/office-ruleset'
 import { AT_FACT_DEFINITIONS_VALUES, BEV_ADDRESS_REGISTER } from '@/lib/project-intake/at-setup.fixtures'
 
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
@@ -135,8 +135,7 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
   }
 
   async function grazCompetence(): Promise<void> {
-    const rulesets = await import('@/lib/base-knowledge/store/rulesets')
-    await rulesets.insertOfficeRuleset(
+    await insertOfficeRuleset(
       ORG,
       {
         purpose: 'competence',
@@ -195,7 +194,6 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
       ),
     )
     projectId = String(created.id)
-    const { insertOfficeRuleset } = await import('@/lib/base-knowledge/store/rulesets')
     await insertOfficeRuleset(ORG, AT_FACT_DEFINITIONS_VALUES, { createdBy: USER, provenance: { proposedBy: 'person' }, inForce: true })
   })
 

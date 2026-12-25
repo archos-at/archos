@@ -23,8 +23,10 @@ vi.mock('@/lib/conversation-context', () => ({
 
 const loadProjectPromptView = vi.fn()
 const loadProjectFederalState = vi.fn()
-vi.mock('@/lib/project-profile/prompt-view', () => ({
+vi.mock('@/lib/project-profile/prompt-view-load', () => ({
   loadProjectPromptView: (...args: unknown[]) => loadProjectPromptView(...args),
+}))
+vi.mock('@/lib/project-profile/prompt-view', () => ({
   loadProjectFederalState: (...args: unknown[]) => loadProjectFederalState(...args),
 }))
 

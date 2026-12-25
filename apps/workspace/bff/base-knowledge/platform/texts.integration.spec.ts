@@ -5,8 +5,7 @@
  * request") against a REAL Postgres, through the services the routes and the
  * door call:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/platform/texts.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/platform/texts.integration.spec.ts
  *
  * The outcomes, each with its positive control:
  * - the ordering trap is gone: a manifestation naming a file the base corpus
@@ -312,6 +311,25 @@ describe.skipIf(!url)('texts attached in the change request (ADR-0165)', () => {
       expect((await indexing.readIndexStatus(id)).texts).toMatchObject([{ corpusFile: name, state: 'queued', failure: null }])
       expect(corpus.marks[name]).toMatchObject({ countryId: 'AT', editionId: `edition:${key('published-rl-1-2019')}` })
       expect(corpus.titles.get(name)).toBe('OIB-Richtlinie 1, April 2019')
+    })
+
+    it('takes a replaced text out of the corpus, and brings it back when the replacement is rolled back', async () => {
+      const first = await draft('replaced')
+      await service.proposePlatformRecords(AUTHOR, first.id, { records: [...first.records, first.manifestation], dryRun: false })
+      const upload = async (id: string, print: string) => (await texts.uploadPlatformText(AUTHOR, id, first.manifestationKey, pdf(`${print}.pdf`, print))).text.corpusFile
+      const old = await upload(first.id, 'first print')
+      expect((await publish(first.id)).unreleasedFiles).toEqual([])
+
+      const second = await redraft(first)
+      const next = await upload(second, 'second print')
+      expect((await publish(second)).unreleasedFiles).toEqual([old])
+
+      const back = await release.rollbackChangeRequest(second, 'the first print was right', { by: EXPERT.userId, decisionSource: 'app' })
+      expect(back.unreleasedFiles).toEqual([next])
+      expect(back.indexRuns).toHaveLength(1)
+      await indexing.runPlatformTextIndex(fixed.platformOrg, { runId: back.indexRuns[0] as string }, { last: true })
+      expect(corpus.reingested.at(-1)).toBe(old)
+      expect(corpus.reingested).not.toContain(next)
     })
 
     it('retries a run whose text the corpus keeps no row for yet, and titles it then', async () => {

@@ -1,22 +1,40 @@
 import {
+  ANSWER_DEGRADED_REASONS,
   LEGACY_DEGRADED_REASON,
+  type AnswerDegradedReason,
+  type StoredAction,
   type StoredThinkingStep,
 } from '@/lib/conversations/message-provenance'
 import { stepEventLiveText, type StepEventTranslator } from './turn-event-keys'
 import { workParts } from './work-sentence'
+import { isConnectorStep } from './workspace-operations'
 
-type LiveStep = Pick<StoredThinkingStep, 'turnEvent' | 'kind' | 'action' | 'scope'>
+type LiveStep = Pick<StoredThinkingStep, 'turnEvent' | 'kind' | 'action' | 'scope' | 'isComplete'>
+
+const isAction = (step: LiveStep): boolean => step.kind === 'action' && Boolean(step.action) && step.scope !== 'deep'
 
 const actionLine = (step: LiveStep, t: StepEventTranslator): string | null => {
-  if (step.kind !== 'action' || !step.action || step.scope === 'deep') return null
+  if (!step.action) return null
   const parts = workParts(t, step.action)
   const line = [parts.verb, parts.object].filter(Boolean).join(' ')
   return line ? `${line} …` : null
 }
 
+const runningStep = (steps: readonly LiveStep[]): LiveStep | undefined =>
+  steps.findLast((step) => isAction(step) && !step.isComplete)
+
+export const runningConnectorCall = (steps: readonly LiveStep[]): StoredAction | null => {
+  const action = runningStep(steps)?.action
+  return action && isConnectorStep(action) ? action : null
+}
+
 export const liveLine = (steps: readonly LiveStep[], t: StepEventTranslator, question: string | null): string | null => {
+  const running = runningStep(steps)
+  const line = running && actionLine(running, t)
+  if (line) return line
   for (let i = steps.length - 1; i >= 0; i -= 1) {
-    const text = actionLine(steps[i], t) ?? stepEventLiveText(steps[i], t, question)
+    if (isAction(steps[i])) return t('thinking.evaluating')
+    const text = stepEventLiveText(steps[i], t, question)
     if (text) return text
   }
   return null
@@ -76,21 +94,13 @@ export const deepResearchCutoff = (steps: readonly StatusRow[]): DeepResearchCut
   }
 }
 
-export const ANSWER_DEGRADATIONS = [
-  'no_report_file',
-  'no_valid_citations',
-  'cards_generation_failed',
-  'basis_unread',
-] as const
-export type AnswerDegradation = (typeof ANSWER_DEGRADATIONS)[number]
-
-export const answerDegradations = (steps: readonly StatusRow[]): AnswerDegradation[] => {
+export const answerDegradations = (steps: readonly StatusRow[]): AnswerDegradedReason[] => {
   const detail = lastStatusDetail(steps, ['degraded'])
   if (detail?.degraded !== true) return []
-  const out: AnswerDegradation[] = []
+  const out: AnswerDegradedReason[] = []
   for (const token of stringsOf(detail.reasons)) {
-    const reason = (LEGACY_DEGRADED_REASON[token] ?? token) as AnswerDegradation
-    if (ANSWER_DEGRADATIONS.includes(reason) && !out.includes(reason)) out.push(reason)
+    const reason = (LEGACY_DEGRADED_REASON[token] ?? token) as AnswerDegradedReason
+    if (ANSWER_DEGRADED_REASONS.includes(reason) && !out.includes(reason)) out.push(reason)
   }
   return out
 }

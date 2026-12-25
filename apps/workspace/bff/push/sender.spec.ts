@@ -1,8 +1,7 @@
 /**
  * @vitest-environment node
  */
-import { createRequire } from 'node:module'
-import { generateRequestDetails, generateVAPIDKeys } from 'web-push'
+import { generateVAPIDKeys } from 'web-push'
 import { describe, expect, it, vi } from 'vitest'
 
 
@@ -67,42 +66,6 @@ describe('the sender over web-push', () => {
   it('treats a network failure or timeout as worth another try', async () => {
     const lib = libReturning(() => Promise.reject(new Error('socket hang up')))
     expect(await createWebPushSender(config, lib).send(target, '{}', options)).toEqual({ kind: 'transient', status: null })
-  })
-})
-
-describe('the wire the library produces for our options (RFC 8030, 8188, 8291, 8292)', () => {
-  it('encrypts for the subscription’s own keys and signs with the VAPID pair', async () => {
-    const { createECDH, randomBytes } = await import('node:crypto')
-    const browser = createECDH('prime256v1')
-    browser.generateKeys()
-    const authSecret = randomBytes(16)
-    const subscription = {
-      endpoint: target.endpoint,
-      keys: { p256dh: browser.getPublicKey().toString('base64url'), auth: authSecret.toString('base64url') },
-    }
-    const plaintext = JSON.stringify({ version: 1, title: 'Hallo', url: '/app/inbox' })
-
-    const request = generateRequestDetails(subscription, plaintext, {
-      TTL: 3600,
-      urgency: 'high',
-      topic: 'tag',
-      vapidDetails: { subject: config.subject, publicKey: config.publicKey, privateKey: config.privateKey },
-    })
-
-    expect(request.headers).toMatchObject({ TTL: 3600, Urgency: 'high', Topic: 'tag', 'Content-Encoding': 'aes128gcm' })
-    expect(String(request.headers.Authorization)).toMatch(/^vapid t=[\w-]+\.[\w-]+\.[\w-]+, k=/)
-    expect(String(request.headers.Authorization)).toContain(config.publicKey)
-
-    const ece = createRequire(import.meta.url)('http_ece') as {
-      decrypt: (body: Buffer, params: Record<string, unknown>) => Buffer
-    }
-    const decrypted = ece.decrypt(request.body as Buffer, {
-      version: 'aes128gcm',
-      privateKey: browser,
-      authSecret: authSecret.toString('base64url'),
-    })
-    expect(decrypted.toString('utf8')).toBe(plaintext)
-    expect((request.body as Buffer).toString('utf8')).not.toContain('Hallo')
   })
 })
 

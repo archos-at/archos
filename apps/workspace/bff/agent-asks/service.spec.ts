@@ -41,7 +41,7 @@ vi.mock('@/lib/turns/turn-context', async () => {
   return { ...actual, resolveTurnContext: vi.fn() }
 })
 
-import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import {
@@ -184,7 +184,7 @@ describe('askAgent', () => {
     await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', projectId: PROJECT }, { waitMs: 0 })
     expect(requireProjectAccess).toHaveBeenCalledWith(SESSION, PROJECT, ['project:chat', 'project:edit'])
     const created = vi.mocked(insertConversation).mock.calls[0]?.[0]
-    expect(created).toMatchObject({ organizationId: ORG, createdBy: USER, projectId: PROJECT, title: 'Welche Fluchtweglänge gilt?' })
+    expect(created).toMatchObject({ organizationId: ORG, createdBy: USER, projectId: PROJECT, title: 'Welche Fluchtweglänge gilt?', startedByAgent: true })
     expect(created?.id).toMatch(/^s_[0-9a-f]{8}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{4}_[0-9a-f]{12}$/)
     expect(created?.visibility).toBeUndefined()
   })
@@ -258,6 +258,24 @@ describe('askAgent', () => {
     expect(view.pollAfterSeconds).toBeNull()
   })
 
+  it('answers with the ask’s id, stops the turn and shows no answer when the project closed to the asker meanwhile', async () => {
+    vi.mocked(findConversationInOrg).mockResolvedValue({ id: row.conversationId, projectId: PROJECT } as Conversation)
+    vi.mocked(requireProjectAccess).mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new NotFoundError('Project not found'))
+    vi.mocked(cancelHeadlessTurn).mockResolvedValue({ kind: 'stopped' } as never)
+    const view = await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', projectId: PROJECT }, { waitMs: 0 })
+    expect(view).toMatchObject({ id: row.id, state: 'working', answer: null, reason: expect.stringContaining('no longer see') })
+    expect(cancelHeadlessTurn).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets a started turn go on when the permissions could not be read', async () => {
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
+    vi.mocked(requireProjectAccess).mockResolvedValueOnce(undefined as never).mockRejectedValueOnce(new ServiceUnavailableError())
+    const view = await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', projectId: PROJECT }, { waitMs: 0 })
+    expect(view).toMatchObject({ id: row.id, state: 'working', answer: null, reason: expect.stringContaining('agent-ask-get') })
+    expect(requireProjectAccess).toHaveBeenLastCalledWith(SESSION, PROJECT, 'project:view', { unavailableWhenUnread: true })
+    expect(cancelHeadlessTurn).not.toHaveBeenCalled()
+  })
+
   it('adds the sources and confidence the answer stored, read from its message', async () => {
     row = askRow({ state: 'completed', endedAt: new Date() })
     vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
@@ -302,11 +320,6 @@ describe('askAgent', () => {
     expect(view.answer?.text).not.toContain(':project[')
     expect(view.answer?.text).toContain('| x | y |')
     expect(findProjectProfile).toHaveBeenCalledWith(PROJECT, ORG)
-  })
-
-  it('leaves the turn’s start to the chat path’s own time bound', async () => {
-    await askAgent(SESSION, { question: 'Welche Fluchtweglänge gilt?', waitSeconds: 0 })
-    expect(turnRequest().timeoutMs).toBeUndefined()
   })
 
   it('answers working past the wait, with when to poll', async () => {
@@ -460,6 +473,14 @@ describe('getAsk and cancelAsk', () => {
     expect(cancelHeadlessTurn).not.toHaveBeenCalled()
   })
 
+  it('keeps an answer from its asker once they may no longer see the project', async () => {
+    row = askRow({ state: 'completed', endedAt: new Date() })
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
+    vi.mocked(requireProjectAccess).mockRejectedValueOnce(new NotFoundError())
+    await expect(getAsk(SESSION, row.id)).rejects.toBeInstanceOf(NotFoundError)
+    expect(requireProjectAccess).toHaveBeenLastCalledWith(SESSION, PROJECT, 'project:view', { unavailableWhenUnread: true })
+  })
+
   it('refuses to stop an ask that has ended (A2A TaskNotCancelableError)', async () => {
     row = askRow({ state: 'completed', endedAt: new Date() })
     await expect(cancelAsk(SESSION, row.id)).rejects.toBeInstanceOf(ConflictError)
@@ -477,6 +498,14 @@ describe('getAsk and cancelAsk', () => {
     ).toMatchObject({ userId: USER, conversationId: THREAD, contextKind: 'headless' })
     expect(endAsk).toHaveBeenCalledWith(ORG, row.id, { state: 'canceled' })
     expect(view.state).toBe('canceled')
+  })
+
+  it('confirms the stop to an asker who may no longer see the project', async () => {
+    row = askRow({ state: 'working' })
+    vi.mocked(cancelHeadlessTurn).mockResolvedValue({ kind: 'not_running' })
+    vi.mocked(findConversationInOrg).mockResolvedValue(conversation({ projectId: PROJECT }))
+    vi.mocked(requireProjectAccess).mockRejectedValueOnce(new NotFoundError())
+    expect(await cancelAsk(SESSION, row.id)).toMatchObject({ state: 'canceled', answer: null, question: null })
   })
 
   it('ends a submitted ask before it sends the stop, so a start under way sends no turn', async () => {
@@ -578,12 +607,6 @@ describe('endLostAsks (the agent-ask-expiry sweep)', () => {
     vi.mocked(findAsksOpenBefore).mockResolvedValue([{ id: row.id, organizationId: ORG }])
     vi.mocked(endAsk).mockResolvedValue(null)
     expect(await endLostAsks()).toBe(0)
-  })
-
-  it('ends an ask by the rule a read applies', async () => {
-    row = askRow({ state: 'working', createdAt: new Date(Date.now() - (askMaxSeconds() + 60) * 1_000) })
-    const view = await getAsk(SESSION, row.id)
-    expect(view.reason).toBe((lostAskEnd() as { reason: string }).reason)
   })
 })
 

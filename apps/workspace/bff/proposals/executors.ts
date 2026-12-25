@@ -8,6 +8,7 @@ import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { renameDocument } from '@/lib/documents/document-edits'
 import { NameConflictError } from '@/lib/documents/name-conflict'
 import { nameConflictMessage } from '@/lib/documents/name-conflict-wire'
+import { documentNameMatchKey } from '@/lib/documents/name-match'
 import { resolveProjectDocumentsByName, type ListedDocument } from '@/lib/documents/document-listing'
 import { resolveShelfDocumentsById } from '@/lib/documents/resolve-by-id'
 import { OFFICE_SHELF, projectShelf, type DocumentShelf } from '@/lib/documents/shelf'
@@ -29,13 +30,12 @@ export interface ExecutionContext {
   projectId: string | null
   request: Request
   folders: (shelf: Shelf) => Promise<FolderRow[]>
+  forgetFolders: (shelf: Shelf) => void
   createTarget: ((shelf: Shelf) => Promise<string>) | null
   newFolder: NewFolder | null
 }
 
 type Executor = (item: FileOperationItem, context: ExecutionContext) => Promise<void>
-
-const nameKey = (name: string): string => name.normalize('NFC').trim().toLowerCase()
 
 const pathKey = folderPathKey
 
@@ -62,8 +62,8 @@ function resolveByName(session: AuthorizedSession, shelf: Shelf, projectId: stri
 type NameMatch = { kind: 'found'; id: string } | { kind: 'missing' } | { kind: 'ambiguous' }
 
 function onlyNamed(rows: readonly ListedDocument[], name: string): NameMatch {
-  const wanted = nameKey(name)
-  const matches = [...new Set(rows.filter((row) => nameKey(row.filename) === wanted).map((row) => row.id))]
+  const wanted = documentNameMatchKey(name)
+  const matches = [...new Set(rows.filter((row) => documentNameMatchKey(row.filename) === wanted).map((row) => row.id))]
   if (matches.length === 0) return { kind: 'missing' }
   return matches.length === 1 ? { kind: 'found', id: matches[0] } : { kind: 'ambiguous' }
 }
@@ -84,14 +84,20 @@ async function documentIdFor(item: FileOperationItem, { session, projectId }: Ex
   return match.id
 }
 
+export interface ItemDocument {
+  id: string
+  name: string
+  folderId: string | null
+}
+
 export async function resolveItemDocuments(
   session: AuthorizedSession,
   projectId: string | null,
   items: readonly FileOperationItem[]
-): Promise<Array<{ id: string; name: string }> | null> {
+): Promise<ItemDocument[] | null> {
   const named = items.filter((item) => item.document_id || (item.document ?? '').trim().length > 0)
   if (!projectId && named.some((item) => shelfOf(item) === 'project')) return null
-  const resolved = new Map<string, { id: string; name: string }>()
+  const resolved = new Map<string, ItemDocument>()
   for (const shelf of ['project', 'office'] as const) {
     const onShelf = named.filter((item) => shelfOf(item) === shelf)
     if (onShelf.length === 0) continue
@@ -101,17 +107,18 @@ export async function resolveItemDocuments(
       ids.length > 0 ? resolveShelfDocumentsById(session, shelfFor(shelf, projectId), ids) : Promise.resolve([]),
       names.length > 0 ? resolveByName(session, shelf, projectId, names) : Promise.resolve([]),
     ])
-    const visible = new Set(byId.map((row) => row.id))
+    const visible = new Map([...byId, ...byName].map((row) => [row.id, row.folderId ?? null]))
+    const found = (id: string, name: string) => resolved.set(id, { id, name, folderId: visible.get(id) ?? null })
     for (const item of onShelf) {
       const name = item.document ?? ''
       if (item.document_id) {
         if (!visible.has(item.document_id)) return null
-        resolved.set(item.document_id, { id: item.document_id, name })
+        found(item.document_id, name)
         continue
       }
       const match = onlyNamed(byName, name)
       if (match.kind === 'missing') return null
-      if (match.kind === 'found') resolved.set(match.id, { id: match.id, name })
+      if (match.kind === 'found') found(match.id, name)
     }
   }
   return [...resolved.values()]
@@ -200,6 +207,7 @@ const EXECUTORS: Record<FileOperationPayload['operation'], Executor> = {
       context.session
     )
     if (!outcome.ok) throw new Error(outcome.error)
+    context.forgetFolders('project')
   },
 
   assign: async (item, context) => {
@@ -249,6 +257,9 @@ export async function applyFileOperations(
         cache.set(shelf, pending)
       }
       return pending
+    },
+    forgetFolders: (shelf) => {
+      cache.delete(shelf)
     },
     createTarget: newFolder
       ? (shelf) => {

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { viewpointInputSchema } from '@/lib/annotations/viewpoint-wire'
 import type { CapturedViewpoint } from './viewpoint'
@@ -30,6 +31,7 @@ describe('finalizeCapture', () => {
       pin: { point: { x: 1, y: 2, z: 3 }, globalId: A },
       snapshot: picture,
       place: { x: 0.25, y: 0.75 },
+      boxed: false,
     })
     expect(capture.viewpoint).not.toHaveProperty('truncated')
     expect(viewpointInputSchema.safeParse(capture.viewpoint).success).toBe(true)
@@ -39,6 +41,7 @@ describe('finalizeCapture', () => {
     expect(capture.notices).toEqual({
       selectionCut: false,
       visibilityDropped: false,
+      boxDropped: false,
       noSnapshot: false,
     })
   })
@@ -48,6 +51,7 @@ describe('finalizeCapture', () => {
       pin: null,
       snapshot: null,
       place: MIDDLE,
+      boxed: false,
     })
     expect(capture.viewpoint).not.toHaveProperty('pin')
     expect(viewpointInputSchema.safeParse(capture.viewpoint).success).toBe(true)
@@ -57,14 +61,14 @@ describe('finalizeCapture', () => {
   it('shows the whole model rather than part of an isolation it could not list', () => {
     const { viewpoint, notices } = finalizeCapture(
       captured({ selection: true, exceptions: true }),
-      { pin: null, snapshot: null, place: MIDDLE }
+      { pin: null, snapshot: null, place: MIDDLE, boxed: false }
     )
     expect(viewpoint.components).toMatchObject({
       defaultVisibility: true,
       exceptions: [],
       selection: [A],
     })
-    expect(notices).toEqual({ selectionCut: true, visibilityDropped: true, noSnapshot: true })
+    expect(notices).toEqual({ selectionCut: true, visibilityDropped: true, boxDropped: false, noSnapshot: true })
   })
 })
 

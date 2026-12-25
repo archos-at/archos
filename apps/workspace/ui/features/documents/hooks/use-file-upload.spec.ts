@@ -60,7 +60,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf,.docx,.txt,.md',
       acceptedMimeTypes: ['application/pdf', 'text/plain', 'text/markdown'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -112,7 +111,6 @@ vi.mock('../validation', () => ({
     validFiles: files,
     batchErrors: [],
     fileErrors: [],
-    summary: '',
   })),
 }))
 
@@ -249,6 +247,47 @@ describe('useFileUpload — durable document uploads', () => {
     })
 
     expect(xhr.requests.every((request) => request.aborted)).toBe(true)
+  })
+
+  const statuses = () => mockDocumentsStoreState.trackedFiles.map((file) => (file as { status: string }).status)
+
+  test('cancelling everything also stops the files still waiting for their turn, and none counts as uploaded', async () => {
+    const { result } = renderUpload()
+
+    let pending!: Promise<number>
+    await act(async () => {
+      pending = result.current.uploadFiles(makeFiles(UPLOAD_CONCURRENCY + 3))
+      await Promise.resolve()
+    })
+    await vi.waitFor(() => expect(xhr.requests).toHaveLength(UPLOAD_CONCURRENCY))
+
+    act(() => result.current.cancelUpload())
+    await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+    expect(xhr.requests).toHaveLength(UPLOAD_CONCURRENCY)
+    expect(statuses()).toEqual(Array.from({ length: UPLOAD_CONCURRENCY + 3 }, () => 'canceled'))
+    await expect(pending).resolves.toBe(0)
+  })
+
+  test('a file cancelled while it waits is marked at once and never sent, and the others still arrive', async () => {
+    const { result } = renderUpload()
+
+    let pending!: Promise<number>
+    await act(async () => {
+      pending = result.current.uploadFiles(makeFiles(UPLOAD_CONCURRENCY + 1))
+      await Promise.resolve()
+    })
+    await vi.waitFor(() => expect(xhr.requests).toHaveLength(UPLOAD_CONCURRENCY))
+
+    act(() => result.current.cancelFile(`mock-uuid-${UPLOAD_CONCURRENCY}`))
+    expect(statuses()).toEqual([...Array.from({ length: UPLOAD_CONCURRENCY }, () => 'uploading'), 'canceled'])
+
+    await act(async () => {
+      xhr.requests.forEach((request, index) => request.respond(200, uploadOk(`doc-${index}`)))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(xhr.requests).toHaveLength(UPLOAD_CONCURRENCY)
+    await expect(pending).resolves.toBe(UPLOAD_CONCURRENCY)
   })
 })
 

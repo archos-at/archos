@@ -16,8 +16,6 @@ import {
 } from './collection-scope'
 import type { FolderCardView, FolderDescriptionView, PutFolderCardRequest } from './types'
 
-export { FOLDER_CARDS_LIMIT } from './collection-scope'
-
 export interface CardFolder {
   folderId: string
   scope: 'project' | 'office_shelf'

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type FC, type ReactNode } from 'react'
+import { WhileOpen } from '@/components/ui/while-open'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { cn } from '@/lib/utils'
 import type { PagePlace } from '../lib/page-place'
@@ -54,7 +55,6 @@ export const PagePlaceButton: FC<PagePlaceButtonProps> = ({
           'group/place flex min-w-0 flex-col gap-1.5 rounded-surface p-1 text-left transition-colors duration-quick ease-out',
           'hover:bg-hover disabled:cursor-default disabled:hover:bg-transparent',
           FOCUS_RING,
-          'outline-none',
           className
         )}
       >
@@ -73,18 +73,20 @@ export const PagePlaceButton: FC<PagePlaceButtonProps> = ({
         />
         {children}
       </button>
-      {dialogOpen && (
-        <PagePlaceDialog
-          place={place}
-          open={dialogOpen}
-          onOpenChange={setDialogOpen}
-          color={color}
-          imageUrl={imageUrl}
-          regions={marks}
-          zoomToRegion={zoomToRegion}
-          overlay={pageOverlay}
-        />
-      )}
+      <WhileOpen value={dialogOpen}>
+        {(_, open) => (
+          <PagePlaceDialog
+            place={place}
+            open={open}
+            onOpenChange={setDialogOpen}
+            color={color}
+            imageUrl={imageUrl}
+            regions={marks}
+            zoomToRegion={zoomToRegion}
+            overlay={pageOverlay}
+          />
+        )}
+      </WhileOpen>
     </>
   )
 }

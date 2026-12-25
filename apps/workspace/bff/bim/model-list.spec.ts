@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { bimModelListQuerySchema, listedModels } from './model-list'
+import { listedModels } from './model-list'
 import type { BimModelHeader } from './model-queries'
 import type { BimModelSummary } from './types'
 
@@ -39,6 +39,7 @@ const model: BimModelHeader = {
   errorMessage: null,
   summary,
   searchKeysIndexed: true,
+  arrivedAt: new Date('2026-12-01T00:00:00Z'),
   updatedAt: new Date('2026-12-01T00:00:00Z'),
 }
 
@@ -56,9 +57,5 @@ describe('the project’s model list', () => {
 
   it('carries the whole summary when asked for it', () => {
     expect(listedModels([model], 'full')[0]?.summary).toBe(summary)
-  })
-
-  it('pages with limit and cursor', () => {
-    expect(bimModelListQuerySchema.parse({ detail: 'full', limit: '10', cursor: '10' })).toEqual({ detail: 'full', limit: 10, cursor: '10' })
   })
 })

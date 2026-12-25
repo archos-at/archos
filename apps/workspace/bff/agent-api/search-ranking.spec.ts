@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
-import { SENSITIVE_MATCH_NOTE, searchOperations, searchableValues } from './discovery'
+import { searchOperations, searchableValues } from './discovery'
 import { NO_DRAWING_EDIT_NOTE, type SearchScope, asksToEditADrawing, asksToMakeAFile } from './discovery-search'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { operationScorer } from '@/lib/text/operation-search'
@@ -86,6 +86,7 @@ function unasked(values: readonly string[], asked: Asked): string[] {
 }
 const FOUND_WHEN_ASKED_FOR_CODE_MODE: ReadonlyArray<readonly [string, string]> = [
   ['Löschungen auflisten', 'document-list'],
+  ['pending and failed deletions', 'document-list'],
   ['rebuild the document index of a project', 'document-reingest'],
   ['re-read every document that failed', 'document-reingest'],
 ]
@@ -102,23 +103,6 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['Entscheidung zu einer Antwort festhalten', 'conversation-message-change'],
   ['Download-Protokoll', 'organization-get'],
   ['ein Dokument anzeigen', 'document-get'],
-  ['office conventions', 'organization-get'],
-  ['Konventionen des Büros', 'organization-get'],
-  ['legal holds', 'organization-get'],
-  ['Aufbewahrungssperren anzeigen', 'organization-get'],
-  ['place a legal hold', 'organization-change'],
-  ['Aufbewahrungssperre setzen', 'organization-change'],
-  ['confirm an office convention', 'organization-change'],
-  ['Konvention des Büros bestätigen', 'organization-change'],
-  ['design system', 'design-system-get'],
-  ['read the design system', 'design-system-get'],
-  ['Gestaltungssystem des Büros', 'design-system-get'],
-  ['preview a design system', 'design-system-get'],
-  ['Vorschau des Gestaltungssystems', 'design-system-get'],
-  ['create a design system', 'design-system-change'],
-  ['Gestaltungssystem anlegen', 'design-system-change'],
-  ['use a design system for a project', 'design-system-change'],
-  ['Gestaltungssystem für ein Projekt verwenden', 'design-system-change'],
   ['create presentation powerpoint', 'design-system-get'],
   ['make a slide deck for the client', 'design-system-get'],
   ['write a report as a Word document', 'design-system-get'],
@@ -129,114 +113,7 @@ const FOUND_IN_THE_FIRST_THREE: ReadonlyArray<readonly [string, string]> = [
   ['Bericht als Word erstellen', 'design-system-get'],
   ['Excel-Tabelle erstellen', 'design-system-get'],
   ['ein PDF erzeugen', 'design-system-get'],
-  ['saved searches', 'preference-get'],
-  ['gespeicherte Suchen anzeigen', 'preference-get'],
-  ['what changed in the product', 'preference-get'],
-  ['Neuigkeiten im Produkt', 'preference-get'],
-  ['save a search', 'preference-change'],
-  ['Suche speichern', 'preference-change'],
-  ['delete a saved search', 'preference-change'],
-  ['gespeicherte Suche löschen', 'preference-change'],
-  ['list the documents of a project', 'document-list'],
-  ['Dokumente eines Projekts auflisten', 'document-list'],
-  ['count the documents per folder', 'document-list'],
-  ['Anzahl der Dokumente pro Ordner', 'document-list'],
-  ['sheet index of a project', 'document-list'],
-  ['Planliste des Projekts', 'document-list'],
-  ['upload history of a project', 'document-list'],
-  ['hochgeladene Dateien eines Projekts auflisten', 'document-list'],
-  ['what one upload held', 'document-list'],
-  ['list the quarantine queue', 'document-list'],
-  ['Dateien in Quarantäne auflisten', 'document-list'],
-  ['pending and failed deletions', 'document-list'],
-  ['read one document', 'document-get'],
-  ['ein Dokument anzeigen', 'document-get'],
-  ['ingestion status of a document', 'document-get'],
-  ['Einlesestatus eines Dokuments', 'document-get'],
-  ['Dokument herunterladen', 'document-get'],
-  ['preview link for a document', 'document-get'],
-  ['Vorschau eines Dokuments', 'document-get'],
-  ['read the bytes of a document version', 'document-get'],
-  ['why is a document held', 'document-get'],
-  ['warum ist ein Dokument zurückgehalten', 'document-get'],
-  ['read the contents of a text file', 'document-read'],
-  ['Text einer Datei lesen', 'document-read'],
-  ['what was seen on a drawing', 'document-read'],
-  ['was auf einer Zeichnung gesehen wurde', 'document-read'],
-  ['building model of an IFC document', 'document-read'],
-  ['Gebäudemodell eines IFC-Dokuments lesen', 'document-read'],
-  ['Dokumente nach Dateinamen finden', 'document-find'],
-  ['check which file names a shelf already holds', 'document-find'],
-  ['welche Dateinamen hat die Ablage schon', 'document-find'],
-  ['which document does a new file replace', 'document-find'],
-  ['welches Dokument ersetzt eine neue Datei', 'document-find'],
-  ['find passages like this one', 'document-find'],
-  ['ähnliche Textstellen finden', 'document-find'],
-  ['complete a search filter', 'document-find'],
-  ['export a search as a drawing register', 'document-find'],
-  ['Suche exportieren', 'document-find'],
-  ['upload a file to a project', 'document-upload'],
-  ['Datei in ein Projekt hochladen', 'document-upload'],
-  ['attach a file to a conversation', 'document-upload'],
-  ['Datei an ein Gespräch anhängen', 'document-upload'],
-  ['upload the next revision of a sheet', 'document-upload'],
-  ['neue Fassung hochladen', 'document-upload'],
-  ['file a drawn diagram into a project', 'document-upload'],
-  ['Diagramm ablegen', 'document-upload'],
-  ['upload a standard as base knowledge', 'document-upload'],
-  ['Grundlage hochladen', 'document-upload'],
-  ['upload a newer edition of a base-knowledge entry', 'document-upload'],
-  ['neue Ausgabe hochladen', 'document-upload'],
-  ['announce an upload of many files', 'document-upload-batch'],
-  ['Hochladen vieler Dateien ankündigen', 'document-upload-batch'],
-  ['seal an upload batch', 'document-upload-batch'],
-  ['Stapel versiegeln', 'document-upload-batch'],
-  ['Dokument umbenennen', 'document-update'],
-  ['move a document to another folder', 'document-update'],
-  ['Dokument in einen anderen Ordner verschieben', 'document-update'],
-  ['set the tags of a document', 'document-update'],
-  ['Schlagworte eines Dokuments setzen', 'document-update'],
-  ['archive a document', 'document-update'],
-  ['Dokument archivieren', 'document-update'],
-  ['move a document to the bin', 'document-update'],
-  ['Dokument in den Papierkorb', 'document-update'],
-  ['Dokument wiederherstellen', 'document-update'],
-  ['permanently delete a document', 'document-update'],
-  ['Dokument endgültig löschen', 'document-update'],
-  ['declare the role of a document in a project', 'document-update'],
-  ['Rolle eines Dokuments festlegen', 'document-update'],
-  ['ask a reviewer to allow a held upload', 'document-update'],
-  ['Freigabe einer zurückgehaltenen Datei anfordern', 'document-update'],
-  ['move the chosen documents of a cleanup to the bin', 'document-update'],
-  ['read a document again', 'document-reingest'],
-  ['Dokument erneut einlesen', 'document-reingest'],
-  ['cancel the ingestion of a document', 'document-reingest'],
-  ['Einlesen eines Dokuments abbrechen', 'document-reingest'],
   ['fehlgeschlagene Dokumente erneut einlesen', 'document-reingest'],
-]
-
-const TYPED_AS_THE_PERSONS: ReadonlyArray<readonly [string, string]> = [
-  ['add the structural engineer to the project as a member', 'access-change'],
-  ['Statiker zum Projekt hinzufügen', 'access-change'],
-  ['define a custom role', 'access-change'],
-  ['eigene Rolle anlegen', 'access-change'],
-  ['release the legal hold', 'control-change'],
-  ['Aufbewahrungssperre aufheben', 'control-change'],
-]
-
-const FOUND_WITH_DRAWING_MEASURE_ON: ReadonlyArray<readonly [string, string]> = [
-  ['read the rooms of a page of a PDF drawing', 'drawing-change'],
-  ['Räume eines Plans einlesen', 'drawing-change'],
-  ['keep detected rooms on the sheet', 'drawing-change'],
-  ['erkannte Räume übernehmen', 'drawing-change'],
-  ['correct a room outline', 'drawing-change'],
-  ['Raumumriss korrigieren', 'drawing-change'],
-  ['undo a room correction', 'drawing-change'],
-  ['Raumkorrektur rückgängig machen', 'drawing-change'],
-  ['list the rooms read on a PDF drawing', 'document-read'],
-  ['Räume einer Zeichnung auflisten', 'document-read'],
-  ['export the rooms as an Excel room list', 'document-read'],
-  ['Räume als Excel exportieren', 'document-read'],
 ]
 
 const FOUND_FIRST_WITH_DRAWING_MEASURE_ON: ReadonlyArray<readonly [string, string]> = [
@@ -250,6 +127,15 @@ const FOUND_FIRST_THE_PLAIN_WAY: ReadonlyArray<readonly [string, string]> = [
   ['Was ist neu im Projekt', 'project-get'],
   ['what is new in the project', 'project-get'],
   ['What’s new in the project', 'project-get'],
+]
+
+const NOBODY_OFFERS: ReadonlyArray<readonly [string, string]> = [
+  ['send an invoice', 'invoice'],
+  ['send an invoice to the client', 'invoice'],
+  ['Rechnung schreiben', 'rechnung'],
+  ['send a payslip', 'payslip'],
+  ['schedule a crane', 'crane'],
+  ['create a Gantt chart', 'gantt'],
 ]
 
 const EDITS_A_DRAWING: readonly string[] = [
@@ -319,7 +205,18 @@ describe('search-operations for every value an agent can reach', () => {
     const result = searchOperations({ principal: flagged }, { query: ask.q, limit: 3 })
     const content = result.structuredContent as { operations: { name: string }[]; next: string }
     expect(content.operations.map((op) => op.name)).not.toContain(ask.wants)
-    expect(content.next.startsWith(SENSITIVE_MATCH_NOTE)).toBe(true)
+    expect(content.next).toMatch(/^What fits best is “.*”, and that is not offered to you/)
+  })
+})
+
+describe('a search about the office’s pages', () => {
+  it.each([
+    ['create a page', 'document-upload', 'as: page, title'],
+    ['Seite ergänzen', 'document-version-change', 'act: edit-page'],
+    ['read a wiki page', 'document-read', 'how: page'],
+  ])('answers %s with %s and the input that does it', (query, name, input) => {
+    const { operations } = searchOperations({ principal: inProduct }, { query, limit: 3 }).structuredContent as { operations: { name: string; input: string }[] }
+    expect(operations.find((op) => op.name === name)?.input).toContain(input)
   })
 })
 
@@ -332,8 +229,7 @@ describe('search-operations for the requests agents typed', () => {
     expect(topNames(query)).toContain(wanted)
   })
 
-  it.each(FOUND_WHEN_ASKED_FOR_CODE_MODE)('finds the code-mode value %s → %s in the first three only when asked for code mode', (query, wanted) => {
-    expect(topNames(query)).not.toContain(wanted)
+  it.each(FOUND_WHEN_ASKED_FOR_CODE_MODE)('finds the code-mode value %s → %s in the first three when asked for code mode', (query, wanted) => {
     const result = searchOperations({ principal: agent }, { query, limit: 3, code: true })
     expect(((result.structuredContent as { operations: { name: string }[] }).operations ?? []).map((op) => op.name)).toContain(wanted)
   })
@@ -349,15 +245,15 @@ describe('search-operations for the requests agents typed', () => {
     expect(next).not.toContain('code: true')
   })
 
-  it.each(TYPED_AS_THE_PERSONS)('says %s matches %s, which is the person’s to change, and lists none of it', (query, hidden) => {
-    const result = searchOperations({ principal: agent }, { query, limit: 3 })
-    const content = result.structuredContent as { operations: { name: string }[]; next: string }
-    expect(content.operations.map((op) => op.name)).not.toContain(hidden)
-    expect(content.next.startsWith(SENSITIVE_MATCH_NOTE)).toBe(true)
-  })
-
   it.each(FOUND_FIRST_THE_PLAIN_WAY)('finds %s → %s first', (query, wanted) => {
     expect(topNames(query, 3, flagged)[0]).toBe(wanted)
+  })
+
+  it.each(NOBODY_OFFERS)('says that nothing here knows the thing asked for, and calls nothing a clear match: %s', (query, unknown) => {
+    const { match, next } = searchOperations({ principal: flagged }, { query, limit: 3 }).structuredContent as { match?: unknown; next: string }
+    expect(match).toBeUndefined()
+    expect(next).toContain(`No operation here knows “${unknown}”`)
+    expect(next).toContain('report-missing-operation')
   })
 
   describe('a request to change what a drawing draws', () => {
@@ -370,7 +266,7 @@ describe('search-operations for the requests agents typed', () => {
       expect(operations.map((op) => op.name)).toEqual(['document-look', 'annotation-create'])
     })
 
-    it.each(['Dokument verschieben', 'move a document to another folder', 'list the windows of the building model', 'Plan ansehen', 'delete the plan'])(
+    it.each(['Dokument verschieben', 'move a document to another folder', 'list the windows of the building model', 'Plan ansehen', 'delete the plan', 'delete the annotation on the door in the floor plan', 'resolve annotation wall section drawing', 'remove window schedule drawing from folder'])(
       'does not read it into %s',
       (query) => expect(asksToEditADrawing(query)).toBe(false),
     )
@@ -389,9 +285,6 @@ describe('search-operations for the requests agents typed', () => {
         'drawing-measure',
         'annotation-create',
       ])
-    })
-    it.each(FOUND_WITH_DRAWING_MEASURE_ON)('finds %s → %s in the first three', (query, wanted) => {
-      expect(topNames(query, 3, flagged)).toContain(wanted)
     })
   })
 

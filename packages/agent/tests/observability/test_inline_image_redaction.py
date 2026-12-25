@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import base64
 import json
+import random
+import time
 
 from agent.common.image_redaction import redact_inline_images
 from agent.observability.langfuse_trace_attributes import InlineImageRedactionProcessor
@@ -128,6 +131,19 @@ class TestWhatThePatternMustAlsoCover:
         assert redact_inline_images(f'"{DATA_URL}", "next": "Das Mass ist 2,40 m."').endswith(
             '", "next": "Das Mass ist 2,40 m."'
         )
+
+
+class TestItRunsOnTheEventLoop:
+    def test_the_pictures_of_a_turn_are_redacted_without_holding_the_loop(self):
+        pixels = base64.b64encode(random.Random(1).randbytes(4_500_000)).decode()
+        span_value = json.dumps({"url": f"data:image/jpeg;base64,{pixels}"})
+
+        def seconds() -> float:
+            started = time.process_time()
+            assert len(redact_inline_images(span_value)) < 100
+            return time.process_time() - started
+
+        assert min(seconds() for _ in range(3)) < 0.15
 
 
 class TestSequenceAttributes:

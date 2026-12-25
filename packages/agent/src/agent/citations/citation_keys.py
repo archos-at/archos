@@ -1,18 +1,15 @@
 from __future__ import annotations
 
-import logging
 import re
 from dataclasses import dataclass
 
 from agent.citations.entries import SourceEntry
+from agent.common.estate_paths import OFFICE_ROOTS
 from agent.common.source_kinds import READABLE_QUALIFIERS
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import legacy_shelf_for_collection_name
 from agent.common.source_kinds import parse_shelf
 from agent.common.source_kinds import shelf_for_qualifier
-
-logger = logging.getLogger(__name__)
-
 
 PAGE_RE = re.compile(r"[,\s]\s*(?:p\.?|page)\s*(\d+)(?=\s*(?:[,)\]]|$))", re.IGNORECASE)
 
@@ -50,7 +47,7 @@ def key_file_names(key: str, filename: str) -> list[str]:
     return from_path[0] if from_path is not None else [filename]
 
 
-_ESTATE_PATH_START_RE = re.compile(r"/(?:project|office|chat|law/oib)/")
+_ESTATE_PATH_START_RE = re.compile("|".join(re.escape(root) for root in OFFICE_ROOTS))
 
 
 _ESTATE_PATH_LEAF_RE = re.compile(

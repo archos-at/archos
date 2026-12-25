@@ -4,6 +4,7 @@ import type { ProjectProfile } from '@/lib/project-profile/types'
 export interface OverviewDocument {
   id: string
   filename: string
+  displayName?: string | null
   fileSize: number | null
   contentType: string | null
   status: string | null

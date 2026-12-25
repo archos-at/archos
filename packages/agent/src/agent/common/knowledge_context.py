@@ -15,8 +15,11 @@ from agent.common.wire_values import day_of
 from agent.common.wire_values import public_url_of
 from agent.common.wire_values import strings_of
 from agent.common.wire_values import text_of
+from agent.common.wire_values import time_zone_of
 
 if TYPE_CHECKING:
+    from zoneinfo import ZoneInfo
+
     from agent.project_context import RequestContext
 
 
@@ -134,6 +137,7 @@ class KnowledgeContext:
     uses: tuple[EditionUse, ...] = ()
     text: str | None = None
     date: str | None = None
+    time_zone: ZoneInfo | None = None
     updated_since_last_answer: tuple[str, ...] = ()
     undetermined: tuple[str, ...] = ()
     sources: tuple[LawSource, ...] = ()
@@ -295,6 +299,7 @@ def parse_knowledge_context(raw: object) -> KnowledgeContext:
         uses=uses,
         text=text[:MAX_TEXT_CHARS] if text else None,
         date=raw.get("date") if isinstance(raw.get("date"), str) else None,
+        time_zone=time_zone_of(raw.get("timeZone")),
         updated_since_last_answer=strings_of(raw.get("updatedSinceLastAnswer"))[:MAX_PACKS],
         undetermined=_undetermined(raw.get("undetermined")),
         sources=_sources(raw.get("sources")),
@@ -355,24 +360,11 @@ class _Unscoped:
 
 UNSCOPED = _Unscoped()
 
-_unscoped_reads: contextvars.ContextVar[bool] = contextvars.ContextVar("_unscoped_reads", default=False)
-
-
-@contextlib.contextmanager
-def unscoped_corpus_reads() -> Iterator[None]:
-    token = _unscoped_reads.set(True)
-    try:
-        yield
-    finally:
-        _unscoped_reads.reset(token)
-
 
 def corpus_countries() -> frozenset[str] | _Unscoped:
     context = _turn_knowledge_context.get()
     if context is not None:
         return context.retrieval_countries
-    if _unscoped_reads.get():
-        return UNSCOPED
     from agent.knowledge.scoping import bound_scope_entries
 
     bound = bound_scope_entries()
@@ -439,10 +431,6 @@ def base_corpus_readable() -> bool | None:
 def law_tools_allowed(country: str) -> bool:
     context = turn_knowledge_context()
     return gate_policy(context.gate).reads_law and country.upper() in context.retrieval_countries
-
-
-def corpus_country_allowed(country: str) -> bool:
-    return country.upper() in turn_knowledge_context().retrieval_countries
 
 
 _GATE_NOTES: dict[str, str] = {

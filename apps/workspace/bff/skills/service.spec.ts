@@ -215,7 +215,7 @@ beforeEach(() => {
   vi.mocked(repository.findSkill).mockResolvedValue(null)
   vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([])
   vi.mocked(repository.findSkillByNameForHolder).mockResolvedValue(null)
-  vi.mocked(authorize).mockResolvedValue({ allowed: true, rule: 'resource-role', permission: 'project:view', tier: 'project' })
+  vi.mocked(authorize).mockResolvedValue()
   vi.mocked(can).mockResolvedValue(true)
   vi.mocked(categoryRepository.listCategoriesForOrg).mockResolvedValue([])
   vi.mocked(categoryRepository.listOrgCategories).mockResolvedValue([])
@@ -456,83 +456,6 @@ describe('a published platform row, after the standard tier was retired', () => 
     publishPlatformRows([HOUSE_ROW])
   })
 
-  it('does not run until the organization switches it on', async () => {
-    expect(await repository.listCuratedSkillActivations('org_1')).toEqual([])
-    const { skills } = await resolveSkills('org_1')
-    expect(skills.map((s) => s.name)).not.toContain('house-citation-style')
-  })
-
-  it('appears on the org Skills tab, where the decision lives', async () => {
-    vi.mocked(repository.listSkillsInReach).mockResolvedValue([makeSkill({ name: 'org-only' })])
-    const { skills } = await listSkills(session)
-    expect(skills.map((s) => s.name)).toContain('house-citation-style')
-  })
-
-  it('is switchable: the activation endpoint takes it and stores the decision', async () => {
-    vi.mocked(repository.upsertCuratedSkillActivation).mockResolvedValue(
-      activation('house-citation-style', true)
-    )
-    await expect(
-      setCuratedSkillEnabled(session, 'house-citation-style', true)
-    ).resolves.toBeTruthy()
-    expect(repository.upsertCuratedSkillActivation).toHaveBeenCalledWith(
-      expect.objectContaining({ skillName: 'house-citation-style', enabled: true })
-    )
-  })
-
-  it('runs once switched on, and carries no flag telling the backend to force it', async () => {
-    vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([
-      activation('house-citation-style', true),
-    ])
-    const { skills } = await resolveSkills('org_1')
-    const row = skills.find((s) => s.name === 'house-citation-style')
-    expect(row).toMatchObject({
-      origin: 'platform',
-      body: 'Cite every normative claim with its OIB paragraph.',
-    })
-    expect(Object.keys(row ?? {})).not.toContain('standard')
-  })
-
-  it('is shadowable: the org\'s own row of the same name wins', async () => {
-    vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([
-      activation('house-citation-style', true),
-    ])
-    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
-      makeSkill({ name: 'house-citation-style', body: 'Our own citation rule.' }),
-    ])
-    const { skills } = await resolveSkills('org_1')
-    expect(skills.find((s) => s.name === 'house-citation-style')).toMatchObject({
-      origin: 'org',
-      body: 'Our own citation rule.',
-    })
-  })
-
-  it('no longer reserves its name against a tenant authoring one', async () => {
-    vi.mocked(repository.findSkillByNameForHolder).mockResolvedValue(null)
-    vi.mocked(repository.insertSkill).mockImplementation(async (values) => makeSkill(values))
-    await expect(
-      createSkill(session, { name: 'house-citation-style', description: 'b', body: 'c' })
-    ).resolves.toBeTruthy()
-  })
-
-  it('no longer refuses an edit to a row wearing its name', async () => {
-    vi.mocked(repository.findSkill).mockResolvedValue(makeSkill({ name: 'house-citation-style' }))
-    vi.mocked(repository.updateSkill).mockResolvedValue(
-      makeSkill({ name: 'house-citation-style', body: 'NEW ORG BODY' })
-    )
-    await expect(
-      updateSkill(session, 'skill-1', { body: 'NEW ORG BODY' })
-    ).resolves.toBeTruthy()
-  })
-
-  it('is attachable to a job once the org has taken it up', async () => {
-    vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([
-      activation('house-citation-style', true),
-    ])
-    vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([])
-    expect((await resolveSkillSnapshot('house-citation-style', 'org_1')).origin).toBe('platform')
-  })
-
   it('is in the pickers a person reads, because it is theirs to pick now', async () => {
     vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([
       activation('house-citation-style', true),
@@ -578,14 +501,6 @@ describe('listInvocableSkills', () => {
       origin: 'org',
       description: 'org shadow',
     })
-  })
-
-  it('offers a skill alike whichever agent asks, whatever agents its stored metadata once named', async () => {
-    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
-      makeSkill({ name: 'sandbox-writer', metadata: { 'grid-agents': 'deep_researcher' } }),
-    ])
-    const { skills } = await listInvocableSkills(session)
-    expect(skills.map((s) => s.name)).toContain('sandbox-writer')
   })
 })
 
@@ -936,6 +851,22 @@ describe('a switched-off skill shadows nothing (ADR-0203)', () => {
     expect((await resolveSkillSnapshot('shared', 'org_1', reach)).body).toBe('office')
   })
 
+  it('pins no switched-off skill: a task asking for one by name is told it does not exist', async () => {
+    vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([makeSkill({ name: 'shared', enabled: false })])
+    await expect(resolveSkillSnapshot('shared', 'org_1')).rejects.toBeInstanceOf(NotFoundError)
+  })
+
+  it('lists the platform offer beside a switched-off office skill of the same name', async () => {
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
+      makeSkill({ id: 'o', name: 'oib-fire-check', scope: 'organization', enabled: false }),
+    ])
+    const { skills } = await listSkills(session)
+    expect(skills.filter((skill) => skill.name === 'oib-fire-check').map((skill) => skill.scope).sort()).toEqual([
+      'organization',
+      'platform',
+    ])
+  })
+
   it('keeps a platform offer switchable when only a person or a project shadows it', async () => {
     vi.mocked(repository.listSkillsInReach).mockResolvedValue([
       makeSkill({ id: 'u', name: 'oib-fire-check', scope: 'user', ownerUserId: 'user_1' }),
@@ -1004,11 +935,6 @@ describe('a platform skill every office has: delivery always (ADR-0206)', () => 
 
   it('cannot be switched off', async () => {
     await expect(setCuratedSkillEnabled(session, 'house-citation-style', false)).rejects.toBeInstanceOf(NotFoundError)
-  })
-
-  it('is not in the picker', async () => {
-    const { skills } = await listInvocableSkills(session)
-    expect(skills.map((s) => s.name)).not.toContain('house-citation-style')
   })
 
   it('is what a job pins under its name, ahead of the office row', async () => {

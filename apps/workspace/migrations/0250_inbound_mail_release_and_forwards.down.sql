@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0250. ORDER: roll the frontend back first; the newer build files a
 -- relaxed-aligned writer's mail directly, lets a colleague release a mail that
 -- claims a writer, and reads and writes `forwarded_from`.

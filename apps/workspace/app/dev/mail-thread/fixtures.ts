@@ -101,7 +101,6 @@ export function thread(overrides: Partial<MailThreadView> = {}): MailThreadView 
     counterpart: { id: fixtureId('party:statik'), name: 'Statik Weber', role: { key: 'structural' } },
     partyName: 'Statik – 02.10.2026 – Stellplatznachweis',
     participantDomains: ['ma37.wien.gv.at', 'statik-weber.at', 'huber-architektur.at'],
-    continuesThreadId: null,
     follows: [],
     managesFollows: false,
     waitingCount: 0,

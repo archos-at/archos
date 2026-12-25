@@ -2,16 +2,22 @@ from __future__ import annotations
 
 from agent_testing.deep_chat import ScriptedChatModel
 from agent_testing.deep_chat import deep_harness
+from agent_testing.grounding import grounding_hit
 from langchain_core.messages import AIMessage
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import tool
 
+from agent.citations.entries import SourceEntry
+from agent.citations.registry import SourceRegistry
 from agent.citations.session import get_session_registry
+from agent.citations.session import get_turn_captures
+from agent.citations.session import record_turn_capture
+from agent.citations.session import reset_session_registry
+from agent.citations.session import set_session_registry
 from agent.common import licensed_recall
 from agent.common import licensed_text
 from agent.common import prompt_caching
 from agent.common.grounding_block import GroundingBlock
-from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.grounding_block import render_grounding_block
@@ -31,23 +37,13 @@ COLLECTION = "office-org-a"
 
 
 def _licensed_block() -> str:
-    hit = GroundingHit(
-        citation_key="oenorm_b_1600.pdf, p.12",
+    hit = grounding_hit(
         file_name="oenorm_b_1600.pdf",
-        page=12,
         shelf="office_shelf",
         collection=COLLECTION,
-        doc_class=None,
         display_title="ÖNORM B 1600",
-        folder_path=None,
         clause="4.3",
-        score=0.9,
-        content_type="text",
-        provenance=None,
-        stored_image_index=None,
-        status_note=None,
         body=PASSAGE,
-        body_truncated=False,
         licence=TERMS,
     )
     token = begin_grounding_capture(licensed_text=True)
@@ -134,3 +130,46 @@ async def test_a_licensed_reference_from_an_earlier_turn_is_read_again_on_the_ne
 
     assert PASSAGE not in str(model.requests[2]), "the checkpoint holds the reference, never the passage"
     assert model.observed[2]["passage_recalled"], "the next turn reads the earlier passage again from its document"
+
+
+@tool(description="Search the shelf.")
+def knowledge_search(query: str) -> str:
+    entry = SourceEntry(citation_key=f"{query}.pdf, p.1", title=query, chunk_text=query, collection="c")
+    passage_id = get_session_registry().add_passage(entry)
+    record_turn_capture([entry])
+    return f"[{passage_id}] {query}"
+
+
+async def _asked_then(said: str):
+    ask = {"question": "Welche?", "options": ["Nord", "Süd"]}
+    model = ScriptedChatModel(
+        script=[
+            AIMessage(content="", tool_calls=[{"name": "knowledge_search", "args": {"query": "Konzept"}, "id": "k1"}]),
+            AIMessage(
+                content="",
+                tool_calls=[{"name": ASK_USER, "args": ask, "id": "a1"}],
+            ),
+            AIMessage(content="Nur eine Antwort."),
+        ],
+        observe=lambda: [entry.title for entry in get_turn_captures()],
+    )
+    chat = deep_harness(model, [knowledge_search, deep_ask_user_tool])
+    session = set_session_registry(SourceRegistry())
+    try:
+        asked = await chat.turn("Wie breit?", thread_id="conv-ledger")
+        interaction = asked.state.pending_interaction["interaction_id"]
+        token = bind_reply(Reply(interaction, said))
+        try:
+            return model, asked, await chat.turn(said, thread_id="conv-ledger")
+        finally:
+            reset_reply(token)
+    finally:
+        reset_session_registry(session)
+
+
+async def test_an_answer_after_a_question_counts_only_its_own_rounds_and_keeps_what_was_read():
+    model, asked, answered = await _asked_then("Nord")
+
+    assert asked.state.retrieval_ledger
+    assert not answered.state.retrieval_ledger
+    assert model.observed[-1] == ["Konzept"], "the passage read before the question still grounds the answer"

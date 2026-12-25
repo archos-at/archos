@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { createHmac } from 'node:crypto'
+import { createHmac, randomUUID } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import {
   CLIENT_CAPABILITIES_META_KEY,
@@ -24,12 +24,14 @@ import { describeTargets, targetsOf } from './operation-targets'
 import { findProjectName } from './operation-targets-repository'
 import { clip, summaryOfOperation } from './operation-proposals'
 import { callDecision, findVisibleOperation, visibleRoute } from './policy'
+import { PERSON_DECISION_REQUIRED } from './person-decision'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { ApiError } from '@/lib/api/errors'
 import { problemFailure, problemOf } from './door-problem'
 import { NOT_ALLOWED } from './first-words'
+import { isRecord } from './json-record'
 
 export const CONFIRM_INPUT = 'confirm'
 
@@ -38,6 +40,10 @@ export const CONFIRMATION_TTL_SECONDS = 300
 export interface PendingCall {
   readonly operation: string
   readonly input: OperationInput
+}
+
+interface PersonsYes extends PendingCall {
+  readonly key?: string
 }
 
 interface Judged {
@@ -52,7 +58,7 @@ function routedCall(principal: AgentPrincipal, call: PendingCall): Judged | null
 }
 
 export interface Confirmation {
-  readonly codec: RequestStateCodec<PendingCall>
+  readonly codec: RequestStateCodec<PersonsYes>
 }
 
 const confirmSchema = () => ({
@@ -77,16 +83,12 @@ function bindingOf(principal: AgentPrincipal): string {
 
 export function confirmationFor(principal: AgentPrincipal, key: Uint8Array | null = requestStateKey()): Confirmation | null {
   if (principal.credential !== 'person' || !key) return null
-  const codec = createRequestStateCodec<PendingCall>({
+  const codec = createRequestStateCodec<PersonsYes>({
     key,
     ttlSeconds: CONFIRMATION_TTL_SECONDS,
     bind: (ctx) => `${ctx.mcpReq.method}\0${bindingOf(principal)}`,
   })
   return { codec }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 export function declaresFormElicitation(req: ServerContext): boolean {
@@ -97,9 +99,20 @@ export function declaresFormElicitation(req: ServerContext): boolean {
   return elicitation.form !== undefined || elicitation.url === undefined
 }
 
-function operationToConfirm(principal: AgentPrincipal, call: PendingCall): Judged | null {
+function runnableCall(principal: AgentPrincipal, call: PendingCall): Judged | null {
   const routed = routedCall(principal, call)
-  if (!routed || callDecision(principal, routed.op) !== 'run') return null
+  return routed && callDecision(principal, routed.op) === 'run' ? routed : null
+}
+
+function whatThePersonDecides(result: CallToolResult): string | null {
+  const problem = isRecord(result.structuredContent) ? result.structuredContent.problem : undefined
+  if (!result.isError || !isRecord(problem) || problem.code !== PERSON_DECISION_REQUIRED) return null
+  return isRecord(problem.details) && typeof problem.details.decides === 'string' ? problem.details.decides : 'This change'
+}
+
+function operationToConfirm(principal: AgentPrincipal, call: PendingCall): Judged | null {
+  const routed = runnableCall(principal, call)
+  if (!routed) return null
   const { op, input } = routed
   if (op.requiresPersonConfirmation || op.personDecides || op.personDecidesWhen?.(input)) return routed
   const annotations = annotationsOf(op)
@@ -125,7 +138,7 @@ export function personRequiredResult(op: string, url: string | null): CallToolRe
       operation: op,
       changed: false,
       url,
-      problem: problemOf(403, { error: said, code: 'PERSON_DECISION_REQUIRED' }),
+      problem: problemOf(403, { error: said, code: PERSON_DECISION_REQUIRED }),
     },
   }
 }
@@ -294,11 +307,16 @@ export async function confirmThenRun(
     if (refused) return refused
   }
   if (!confirmation) return run(ctx)
-  const pending = req.mcpReq.requestState<PendingCall>()
-  if (isRecord(pending)) return answered(ctx, req, confirmation, call, pending as PendingCall, run)
+  const pending = req.mcpReq.requestState<PersonsYes>()
+  if (isRecord(pending)) return answered(ctx, req, confirmation, call, pending as PersonsYes, run)
   if (!call || !declaresFormElicitation(req)) return run(ctx)
   const judged = operationToConfirm(ctx.principal, call)
-  if (!judged) return run(ctx)
+  if (!judged) {
+    const result = await run(ctx)
+    const why = whatThePersonDecides(result)
+    const asked = why ? runnableCall(ctx.principal, call) : null
+    return why && asked ? ask(ctx, req, confirmation, asked, call, `${why} needs your yes. `) : result
+  }
   try {
     validateOperationInput(judged.op, judged.input)
   } catch (error) {
@@ -316,11 +334,12 @@ async function ask(
   confirmation: Confirmation,
   judged: Judged,
   call: PendingCall,
+  why = '',
 ): Promise<InputRequiredResult> {
   const startedAt = Date.now()
   const { op, input } = judged
-  const requestState = await confirmation.codec.mint({ operation: call.operation, input: call.input }, req)
-  const message = await confirmationMessage(ctx.principal, op, input)
+  const requestState = await confirmation.codec.mint({ operation: call.operation, input: call.input, key: `confirmed-${randomUUID()}` }, req)
+  const message = why + (await confirmationMessage(ctx.principal, op, input))
   recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'confirm', status: 202, startedAt })
   return inputRequired({
     inputRequests: { [CONFIRM_INPUT]: inputRequired.elicit({ message, requestedSchema: confirmSchema() }) },
@@ -333,13 +352,13 @@ async function answered(
   req: ServerContext,
   confirmation: Confirmation,
   call: PendingCall | null,
-  pending: PendingCall,
+  pending: PersonsYes,
   run: (ctx: McpCallContext) => Promise<CallToolResult>,
 ): Promise<CallToolResult | InputRequiredResult> {
   if (!call || call.operation !== pending.operation || !isDeepStrictEqual(call.input ?? {}, pending.input ?? {})) {
     return problemFailure(MISMATCH, 409, 'CONFIRMATION_MISMATCH')
   }
-  const judged = operationToConfirm(ctx.principal, call)
+  const judged = runnableCall(ctx.principal, call)
   if (!judged) return run(ctx)
   const { op, input } = judged
   const answer = inputResponse(req.mcpReq.inputResponses, CONFIRM_INPUT)
@@ -349,7 +368,7 @@ async function answered(
     auditDecision(ctx.principal, op, input, 'declined')
     return declinedResult(call.operation)
   }
-  const result = await run({ ...ctx, decisionSource: 'elicitation' })
+  const result = await run({ ...ctx, decisionSource: 'elicitation', ...(pending.key ? { confirmedKey: pending.key } : {}) })
   auditDecision(ctx.principal, op, input, result.isError ? 'failed' : 'applied')
   return result
 }

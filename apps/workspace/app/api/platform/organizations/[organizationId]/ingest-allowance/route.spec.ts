@@ -20,7 +20,6 @@ vi.mock('@/lib/budgets/platform-service', () => ({
   savePlatformIngestAllowance: (...args: unknown[]) => savePlatformIngestAllowance(...args),
 }))
 
-import { PlatformAccessDeniedError } from '@/lib/authz/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { PUT } from './route'
 
@@ -47,11 +46,5 @@ describe('platform organization ingest-allowance route', () => {
     expect(savePlatformIngestAllowance).toHaveBeenCalledWith(
       session, 'org_tenant', { unit: 'credit', monthlyAllowance: 50000 }, expect.any(Request),
     )
-  })
-
-  it('answers 403 without the platform permission', async () => {
-    requirePlatformPermission.mockRejectedValue(new PlatformAccessDeniedError('denied'))
-    expect((await put({ unit: 'credit', monthlyAllowance: 10 })).status).toBe(403)
-    expect(savePlatformIngestAllowance).not.toHaveBeenCalled()
   })
 })

@@ -26,7 +26,6 @@ vi.mock('next/link', () => ({
 }))
 const motion = vi.hoisted(() => ({ reduced: false }))
 vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => motion.reduced }))
-vi.mock('@/hooks/use-last-project-section', () => ({ useRecordProjectSection: () => {}, pruneProjectSections: () => {} }))
 vi.mock('./project-switcher', () => ({ ProjectSwitcher: () => <div data-testid="project-switcher" /> }))
 vi.mock('./connection-band', () => ({ ConnectionBand: () => <div /> }))
 vi.mock('./sidebar-user-menu', () => ({ SidebarUserMenu: () => <div /> }))
@@ -49,7 +48,7 @@ describe('the rail switches between Persönlich and Projekt (ADR-0193)', () => {
       </RailChatsSource>
     )
 
-    expect(screen.getByRole('radio', { name: 'Personal' })).toHaveAttribute('aria-checked', 'true')
+    expect(screen.getByRole('link', { name: 'Personal' })).toHaveAttribute('aria-current', 'true')
     expect(screen.getByRole('link', { name: 'New chat' })).toHaveAttribute('href', NEW_PERSONAL_CHAT_HREF)
     expect(screen.getByRole('link', { name: 'My files' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Anfrage Huber' })).toHaveAttribute('href', `${PERSONAL_CHAT_PATH}?session=c1`)
@@ -81,14 +80,14 @@ describe('the rail switches between Persönlich and Projekt (ADR-0193)', () => {
     const user = userEvent.setup()
     pathname = '/app/projects/p1/files'
     const { unmount } = render(<AppSidebar {...props} projectId="p1" />)
-    await user.click(screen.getByRole('radio', { name: 'Personal' }))
+    await user.click(screen.getByRole('link', { name: 'Personal' }))
     expect(push).toHaveBeenLastCalledWith(PERSONAL_CHAT_PATH)
     unmount()
 
     pathname = PERSONAL_SHELF_PATH
     window.localStorage.setItem('project.recent', JSON.stringify(['p1']))
     render(<AppSidebar {...props} projectId={null} />)
-    await user.click(screen.getByRole('radio', { name: 'Project' }))
+    await user.click(screen.getByRole('link', { name: 'Project' }))
     expect(push).toHaveBeenLastCalledWith('/app/projects/p1/chat')
   })
 

@@ -7,7 +7,7 @@ import { PageRegionThumbnail } from './page-region-thumbnail'
 const pdf = vi.hoisted(() => ({
   opened: [] as string[],
   viewports: [] as Array<{ scale: number; offsetX?: number; offsetY?: number }>,
-  status: null as number | null,
+  refusal: null as object | null,
 }))
 
 vi.mock('../lib/pdfjs-runtime', () => ({
@@ -17,8 +17,8 @@ vi.mock('../lib/pdfjs-runtime', () => ({
       pdf.opened.push(url)
       return {
         promise:
-          pdf.status !== null
-            ? Promise.reject(Object.assign(new Error('Unexpected server response'), { status: pdf.status }))
+          pdf.refusal !== null
+            ? Promise.reject(Object.assign(new Error('pdf.js cannot open it'), pdf.refusal))
             : Promise.resolve({
                 numPages: 3,
                 getPage: async () => ({
@@ -47,7 +47,7 @@ let restore: () => void = () => undefined
 beforeEach(() => {
   pdf.opened = []
   pdf.viewports = []
-  pdf.status = null
+  pdf.refusal = null
 })
 afterEach(() => {
   restore()
@@ -85,7 +85,7 @@ describe('PageRegionThumbnail', () => {
 
   test('a reader who may not open the document sees a tile, not the page', async () => {
     restore = installLayoutObservers()
-    pdf.status = 404
+    pdf.refusal = { status: 404 }
     const onDenied = vi.fn()
     render(<PageRegionThumbnail place={PLACE} onDenied={onDenied} />)
     await waitFor(() => expect(screen.getByText('Not available to you')).toBeInTheDocument())
@@ -100,13 +100,7 @@ describe('PageRegionThumbnail', () => {
     await waitFor(() => expect(pdf.opened).toEqual(['/api/knowledge-base/documents/OIB-RL%202.pdf']))
   })
 
-  test('an image upload is drawn from the signed picture of its preview', async () => {
-    restore = installLayoutObservers({ frameWidth: 300 })
-    pdf.status = 415
-    const fetchMock = vi.fn(async () =>
-      Response.json({ url: 'https://store/photo.jpg?sig', imageUrl: '/api/documents/doc-1/image?sig=1', contentType: 'image/jpeg' })
-    )
-    vi.stubGlobal('fetch', fetchMock)
+  const loadsPictures = (): void => {
     class LoadedImage {
       naturalWidth = 1600
       naturalHeight = 1200
@@ -117,11 +111,45 @@ describe('PageRegionThumbnail', () => {
       }
     }
     vi.stubGlobal('Image', LoadedImage)
+  }
+
+  test.each([
+    ['a PNG, whose bytes stream as its page (KAN-105)', { name: 'InvalidPDFException' }],
+    ['a TIFF, which the page stream refuses', { status: 415 }],
+  ])('an image upload is drawn from the signed picture of its preview: %s', async (_, refusal) => {
+    restore = installLayoutObservers({ frameWidth: 300 })
+    pdf.refusal = refusal
+    const fetchMock = vi.fn(async () =>
+      Response.json({ url: 'https://store/photo.jpg?sig', imageUrl: '/api/documents/doc-1/image?sig=1', contentType: 'image/jpeg' })
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    loadsPictures()
     const onDrawn = vi.fn()
     render(<PageRegionThumbnail place={PLACE} label="Foto" onDrawn={onDrawn} />)
     await waitFor(() => expect(screen.getByRole('img', { name: 'Foto' })).toHaveAttribute('src', '/api/documents/doc-1/image?sig=1'))
     expect(fetchMock).toHaveBeenCalledWith('/api/documents/doc-1/preview', expect.anything())
     expect(screen.getByTestId('region-mark')).toBeInTheDocument()
     expect(onDrawn).toHaveBeenCalledWith({ image: expect.objectContaining({ url: '/api/documents/doc-1/image?sig=1' }) })
+  })
+
+  test('an earlier Fassung of a picture is drawn from that Fassung, not from the current one', async () => {
+    restore = installLayoutObservers({ frameWidth: 300 })
+    pdf.refusal = { name: 'InvalidPDFException' }
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    loadsPictures()
+    render(<PageRegionThumbnail place={{ ...PLACE, revisionId: 'v1' }} label="Foto" />)
+    await waitFor(() =>
+      expect(screen.getByRole('img', { name: 'Foto' })).toHaveAttribute('src', '/api/documents/doc-1/file?versionId=v1')
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  test('a broken PDF has no picture to fall back to', async () => {
+    restore = installLayoutObservers({ frameWidth: 300 })
+    pdf.refusal = { name: 'InvalidPDFException' }
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ url: 'https://store/a.pdf', imageUrl: null, contentType: 'application/pdf' })))
+    render(<PageRegionThumbnail place={PLACE} />)
+    await waitFor(() => expect(document.querySelector('[data-place-thumbnail]')).toHaveAttribute('data-state', 'unavailable'))
   })
 })

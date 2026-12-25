@@ -5,7 +5,6 @@ import { use, useEffect, useRef } from 'react'
 import { notFound } from 'next/navigation'
 import { I18nProvider } from '@/i18n'
 import { DocumentRevisions } from '@/features/documents/components/document-revisions'
-import { DocumentLifecyclePosition } from '@/features/documents/components/document-lifecycle-position'
 import { DocumentVersionStateBadge } from '@/features/documents/components/document-version-badge'
 import type { DocumentLifecycleClient } from '@/lib/documents/lifecycle-client'
 import type {
@@ -136,16 +135,6 @@ const PUBLISHED = fixtureClient({
 
 const NAMES: Record<string, string> = { [AUTHOR]: 'Anna Berger', [REVIEWER]: 'Markus Feld' }
 
-const TRACK_STATES: readonly { state: DocumentVersionState }[] = [
-  { state: 'draft' },
-  { state: 'in_review' },
-  { state: 'changes_requested' },
-  { state: 'published' },
-  { state: 'rejected' },
-  { state: 'discarded' },
-  { state: 'superseded' },
-]
-
 function devFile(id: string, filename: string, authoredBy: FileItem['authoredBy']): FileItem {
   return {
     id,
@@ -183,7 +172,7 @@ export default function DocumentLifecycleDevPage({
   }
   const variant = use(searchParams).variant
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       {variant === 'archive' ? <ArchiveFixture /> : <DocumentLifecycleFixtures />}
     </I18nProvider>
   )
@@ -309,31 +298,6 @@ function DocumentLifecycleFixtures(): JSX.Element {
             <DocumentVersionStateBadge key={state} versionState={state} always />
           ))}
           <DocumentVersionStateBadge lifecycle="archived" versionState="published" always />
-        </div>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-muted-foreground text-sm font-medium">Strecke</h2>
-        <p className="text-muted-foreground max-w-prose text-xs">
-          Jeder Zustand auf derselben Strecke. Farbe bekommt sie erst, wenn etwas geschehen ist:
-          Ein Entwurf und eine laufende Prüfung bleiben Tinte, ab „Freigegeben“ wird die Strecke
-          grün, und die beiden, die anhalten — „Änderungen erbeten“ steht wieder beim Entwurf,
-          „Abgelehnt“ nach der Prüfung —, sind rot und zusätzlich gestrichelt.
-        </p>
-        <div className="grid gap-4 rounded-xl border p-4 sm:grid-cols-2">
-          {TRACK_STATES.map(({ state }) => (
-            <DocumentLifecyclePosition
-              key={state}
-              version={{ state }}
-              lifecycle="active"
-              live={state === 'in_review'}
-            />
-          ))}
-          {/* Item-level, so it is not a stage: the whole track reads as history. */}
-          <DocumentLifecyclePosition
-            version={{ state: 'published' }}
-            lifecycle="archived"
-          />
         </div>
       </section>
 

@@ -2,14 +2,14 @@ import type { Translator } from '@/i18n'
 import type { DimensionCheckData } from '@/shared/cards/schemas'
 import { DimensionArrow, ExtensionLine, fitScale, SvgLabel } from '../../schematics/kit'
 import { sketchRect } from '../../schematics/rough'
-import { label, pick } from '../../lib/diagram-dimensions'
+import { label, pick, toCentimetres } from '../../lib/diagram-dimensions'
 import type { Template } from './template'
 
 export const parkingTemplate = (dims: DimensionCheckData[], t: Translator): Template => {
   const widthDim = pick(dims, ['breite', 'width'])
   const lengthDim = pick(dims, ['länge', 'laenge', 'tiefe', 'length'])
-  const w = widthDim?.value ?? 350
-  const l = lengthDim?.value ?? 500
+  const w = toCentimetres(widthDim) ?? 350
+  const l = toCentimetres(lengthDim) ?? 500
   const k = fitScale(l, w, 280, 165)
   const x0 = 56
   const y0 = 18

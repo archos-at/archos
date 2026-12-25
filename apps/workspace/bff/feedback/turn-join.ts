@@ -25,17 +25,3 @@ export const VOTED_QUESTION_JOIN = sql`
 `
 
 export const VOTED_TURN_JOINS = sql`${VOTED_ANSWER_JOIN}${VOTED_QUESTION_JOIN}`
-
-export function votedConversationId(feedback: {
-  messageId: SQL
-  conversationId: SQL
-  organizationId: SQL
-}): SQL {
-  return sql`coalesce(
-    (select am.conversation_id from messages am
-      where am.id = ${answerIdOf(feedback.messageId)}
-        and am.role = 'assistant'
-        and am.organization_id = ${feedback.organizationId}),
-    ${feedback.conversationId}
-  )`
-}

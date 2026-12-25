@@ -3,7 +3,6 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import pytest
-from knowledge_layer.browse import _LIST_FILES_DESCRIPTION
 from knowledge_layer.browse import MAX_CHAIN_CHANGE_CHARS
 from knowledge_layer.browse import MAX_CHAIN_LINES
 from knowledge_layer.browse import ListFilesConfig
@@ -14,9 +13,9 @@ from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer_testing.vector_store import reads_as_an_office  # noqa: F401 - a read names its office
 
 from agent.common.source_kinds import Shelf
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.schema import AvailableDocument
 from agent.knowledge.scoping import ScopedCollection
+from agent.knowledge.turn_inventory import set_turn_documents
 
 pytestmark = pytest.mark.usefixtures("reads_as_an_office")
 
@@ -387,10 +386,6 @@ class TestTheTool:
 
         assert "2 file(s) on Projektwissen" in text
 
-    def test_the_description_says_when_to_call_it(self):
-        assert "revisions_of" in _LIST_FILES_DESCRIPTION
-        assert "Index B und C" in _LIST_FILES_DESCRIPTION
-
 
 def _page(file_name: str, n: int, text: str):
     from knowledge_layer_testing.vector_store import record
@@ -429,6 +424,15 @@ class TestComparing:
         assert "„Plan_Index_A.pdf“ (older) → „Plan_Index_B.pdf“ (newer)" in text
         assert "Page 2: Values: Fluchtweglänge 38 m → 42 m." in text
         assert "Wand neu" in text
+
+    async def test_a_comparison_settles_as_an_answer_and_a_refused_one_as_an_error(self, scope, stored, monkeypatch):
+        shown: list = []
+        monkeypatch.setattr("agent.common.turn_status.get_stream_writer", lambda: shown.append)
+
+        for other in ("vorige", "Schnitt.pdf"):
+            await self._call(revisions_of="Plan_Index_B.pdf", compare_to=other, shelf="project")
+
+        assert [body.step.status for body in shown] == ["running", "ok", "running", "error"]
 
     async def test_the_order_follows_the_chain_not_the_arguments(self, scope, stored):
         text = await self._call(revisions_of="Plan_Index_A.pdf", compare_to="Plan_Index_B.pdf", shelf="project")
@@ -570,6 +574,3 @@ class TestComparingTwoDifferentDocuments:
         assert "is a licensed copy" in text
         assert "Türbreite" not in text
         assert two_documents == []
-
-    def test_the_description_says_that_any_two_files_compare(self):
-        assert "any other file" in _LIST_FILES_DESCRIPTION

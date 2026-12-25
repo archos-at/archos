@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""How much of CI a run owes, 'light' or 'full': the rule and its reasons are in docs/contributing/ci.md, rule 4."""
+"""How much of CI a run owes, 'light' or 'full'."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import os
 import sys
 from collections.abc import Callable
 
-from reuse_green_run import github_get
+from github_api import github_get
 
 FULL_LABEL = "ci:full"
 
@@ -29,7 +29,7 @@ def decide(event: str, light_runs: str, base: str, author: str, labels: Callable
         return "full", f"could not read the labels ({error})"
     if FULL_LABEL in found:
         return "full", f"labelled {FULL_LABEL}"
-    return "light", f"a pull request into {base}: the full suite runs on the push after the merge"
+    return "light", f"a pull request into {base}: the image builds and the engine tests run on the push after the merge"
 
 
 def main() -> int:

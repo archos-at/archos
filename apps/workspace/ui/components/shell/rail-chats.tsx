@@ -1,10 +1,11 @@
 'use client'
 
 import type { JSX } from 'react'
-import { createContext, useCallback, useContext, useEffect, useId, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useId, useRef, useState } from 'react'
 import Link from 'next/link'
 import { ChevronDown, CircleAlert, Loader2, MessageCircleDashed, MessageCircleQuestion, MoreHorizontal, PencilLine, Trash2, Users } from 'lucide-react'
 
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { AnimatePresence, motion, motionSnap, springGlide, useIconSwapTransition, useMotionToken } from '@/components/motion'
 import { FIELD_FOCUS_RING } from '@/components/ui/focus-ring'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -33,6 +34,7 @@ export interface RailChats {
   items: RailChat[]
   chatOpen?: boolean
   allHref: string
+  onAllHref?: boolean
   onOpen?: (id: string) => void
   onOpenAll?: () => void
   onRename?: (id: string, title: string) => void
@@ -52,7 +54,7 @@ export function useRailChats(): RailChats | null {
 
 const ROW = 'relative flex h-8 min-w-0 items-center gap-2 rounded-control px-3 text-[13px] transition-colors duration-quick ease-out motion-reduce:transition-none pointer-coarse:h-11'
 
-const QUIET = 'text-subtle hover:text-foreground text-meta flex items-center gap-1 rounded-control px-3 font-medium transition-colors duration-quick ease-out motion-reduce:transition-none'
+const QUIET = 'text-muted-foreground hover:text-foreground text-meta flex items-center gap-1 rounded-control px-3 font-medium transition-colors duration-quick ease-out motion-reduce:transition-none'
 
 export const RECENT_CHATS_COLLAPSED_STORAGE_KEY = 'sidebar.recent-chats.collapsed'
 
@@ -147,19 +149,21 @@ function RailChatMenu({ chat, chats, onRename }: { chat: RailChat; chats: RailCh
   )
 }
 
-function RailChatRename({ chat, onDone }: { chat: RailChat; onDone: (title: string | null) => void }): JSX.Element {
+function RailChatRename({ chat, onDone }: { chat: RailChat; onDone: (title: string | null, by: 'keys' | 'leaving') => void }): JSX.Element {
   const t = useTranslations(navCopy)
-  const [title, setTitle] = useState(chat.title)
+  const [openedTitle] = useState(chat.title)
+  const [title, setTitle] = useState(openedTitle)
+  const typed = title === openedTitle ? null : title
   return (
     <input
       autoFocus
       value={title}
       onChange={(event) => setTitle(event.target.value)}
       onFocus={(event) => event.target.select()}
-      onBlur={() => onDone(title)}
+      onBlur={() => onDone(typed, 'leaving')}
       onKeyDown={(event) => {
-        if (event.key === 'Enter') onDone(title)
-        if (event.key === 'Escape') onDone(null)
+        if (event.key === 'Enter') onDone(typed, 'keys')
+        if (event.key === 'Escape') onDone(null, 'keys')
       }}
       aria-label={t('chatRenameInput')}
       data-testid="rail-chat-rename-input"
@@ -206,14 +210,24 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
   const glide = useMotionToken(springGlide)
   const fade = useMotionToken(motionSnap)
   const [firstIds] = useState(() => new Set(chats.items.map((chat) => chat.id)))
-  const finishRename = (chat: RailChat, title: string | null): void => {
+  const listRef = useRef<HTMLUListElement>(null)
+  useSwapFade(listRef, collapsed)
+  const renamedByKeys = useRef<string | null>(null)
+  useEffect(() => {
+    const id = renamedByKeys.current
+    if (renaming !== null || id === null) return
+    renamedByKeys.current = null
+    listRef.current?.querySelector<HTMLElement>(`[data-chat-id="${CSS.escape(id)}"] a`)?.focus()
+  }, [renaming])
+  const finishRename = (chat: RailChat, title: string | null, by: 'keys' | 'leaving'): void => {
+    if (by === 'keys') renamedByKeys.current = chat.id
     setRenaming(null)
     const next = title?.trim()
     if (next && next !== chat.title) chats.onRename?.(chat.id, next)
   }
   if (chats.items.length === 0 && !chats.loading) return null
   return (
-    <section aria-label={t('recentChats')} className={cn('mt-8 flex min-h-0 flex-col', !collapsed && 'flex-1')}>
+    <section aria-label={t('recentChats')} className={cn('arrives mt-8 max-md:mt-4 flex min-h-0 flex-col', !collapsed && 'flex-1')}>
       {/* The heading is the fold: the chevron points down while the list is open and right while it is folded. */}
       <h2 className="shrink-0">
         <button
@@ -237,10 +251,11 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
       </h2>
       {/* `p-px` (and `-mx-px`, so the rows keep their edge), because a scroll box clips on every side: with `py-px`
           alone the current row's 1px edge was cut at its left and right. The foot fades while more lies below. */}
-      <motion.ul layoutScroll id={listId} aria-label={t('recentChats')} hidden={collapsed} aria-busy={chats.loading || undefined} className="scroll-fade-bottom -mx-px flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-px" data-testid="rail-chats">
+      <motion.ul ref={listRef} layoutScroll id={listId} aria-label={t('recentChats')} hidden={collapsed} aria-busy={chats.loading || undefined} className="scroll-fade-bottom -mx-px flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto overscroll-contain p-px" data-testid="rail-chats">
         {chats.items.map((chat) => (
           <motion.li
             key={chat.id}
+            data-chat-id={chat.id}
             layout="position"
             initial={firstIds.has(chat.id) ? false : { opacity: 0 }}
             animate={{ opacity: 1, transition: fade }}
@@ -248,7 +263,7 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
             className="group/chat relative shrink-0"
           >
             {renaming === chat.id ? (
-              <RailChatRename chat={chat} onDone={(title) => finishRename(chat, title)} />
+              <RailChatRename chat={chat} onDone={(title, by) => finishRename(chat, title, by)} />
             ) : (
             <>
             <Link
@@ -297,7 +312,14 @@ export function RailChatList({ chats }: { chats: RailChats }): JSX.Element | nul
         {/* After the last chat, as a chat app's „more“, only while there are more: in the heading's face. */}
         {chats.more && (
           <motion.li layout="position" transition={glide} className="shrink-0">
-            <Link href={chats.allHref} onClick={chats.onOpenAll} data-focus-inset data-testid="rail-all-chats" className={cn(QUIET, 'h-7 pointer-coarse:h-11')}>
+            <Link
+              href={chats.allHref}
+              onClick={chats.onOpenAll}
+              onNavigate={(event) => chats.onAllHref && event.preventDefault()}
+              data-focus-inset
+              data-testid="rail-all-chats"
+              className={cn(QUIET, 'h-7 pointer-coarse:h-11')}
+            >
               {t('allChats')}
             </Link>
           </motion.li>

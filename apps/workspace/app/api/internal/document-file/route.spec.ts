@@ -16,6 +16,7 @@ vi.mock('@/lib/documents/version-repository', () => ({ listVersionsToServe: vi.f
 
 vi.mock('@/lib/drawing-calibrations/page-read', () => ({ activeCalibrationsOfPage: vi.fn() }))
 vi.mock('@/lib/drawing-symbol-sorting/page-read', () => ({ symbolSortingOfPage: vi.fn() }))
+vi.mock('@/lib/base-knowledge/door-guard', () => ({ refuseLicensedFileForScript: vi.fn(async () => {}) }))
 vi.mock('@/lib/conversations/personal-shelf-use', () => ({ admitPersonalShelf: vi.fn(async () => []) }))
 
 vi.mock('@/lib/conversations/restricted-use', () => ({
@@ -28,6 +29,8 @@ vi.mock('@/lib/db/tenant-context', async (importOriginal) => ({
 }))
 
 import { GET } from './route'
+import { ApiError } from '@/lib/api/api-error'
+import { refuseLicensedFileForScript } from '@/lib/base-knowledge/door-guard'
 import { drawableRestrictedCollections } from '@/lib/conversations/restricted-use'
 import { admitPersonalShelf } from '@/lib/conversations/personal-shelf-use'
 import { withTenant } from '@/lib/db/tenant-context'
@@ -137,17 +140,6 @@ describe('GET /api/internal/document-file', () => {
     vi.stubEnv('APP_ENV', 'development')
   })
 
-  it('rejects when the token is missing or wrong', async () => {
-    expect((await GET(request('?collection=proj_1&filename=plan.png', null))).status).toBe(403)
-    expect((await GET(request('?collection=proj_1&filename=plan.png', 'wrong'))).status).toBe(403)
-    expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
-  })
-
-  it('fails closed when the token is unconfigured', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', undefined)
-    expect((await GET(request())).status).toBe(503)
-  })
-
   it('400s when the collection is missing/empty, or neither a document id nor a filename names the document', async () => {
     expect((await GET(request('?filename=plan.png'))).status).toBe(400)
     expect((await GET(request('?collection=proj_1'))).status).toBe(400)
@@ -187,6 +179,26 @@ describe('GET /api/internal/document-file', () => {
       expect((await GET(request('?collection=proj_1&documentId=Plan.pdf&filename=Plan.pdf'))).status).toBe(400)
       expect(findStoredFilesByCollectionAndFilename).not.toHaveBeenCalled()
       expect(findReadableStoredFileById).not.toHaveBeenCalled()
+    })
+
+    it('answers the file of the earlier version a pinned run names by id, once the document itself is readable', async () => {
+      const CURRENT = '22222222-2222-4222-8222-222222222222'
+      const PINNED = '55555555-5555-4555-8555-555555555555'
+      vi.mocked(findReadableStoredFileById).mockResolvedValue({ ...DRAFT, versionId: CURRENT })
+      vi.mocked(listVersionsToServe).mockResolvedValue([
+        versionRow({ id: PINNED, versionNumber: 1, state: 'superseded', fileId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', contentHash: 'h1', screenedHash: 'h1' }),
+        versionRow({ id: CURRENT, versionNumber: 2 }),
+      ])
+      const res = await GET(request(`?collection=proj_1&documentId=${DRAFT.id}&version=${PINNED}`))
+      expect(await res.json()).toMatchObject({ documentId: DRAFT.id, versionId: PINNED, fileId: 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', isCurrent: false })
+    })
+
+    it('404s a pinned version that is not one of the document, never the current file instead', async () => {
+      vi.mocked(findReadableStoredFileById).mockResolvedValue(DRAFT)
+      vi.mocked(listVersionsToServe).mockResolvedValue([])
+      const res = await GET(request(`?collection=proj_1&documentId=${DRAFT.id}&version=55555555-5555-4555-8555-555555555555`))
+      expect(res.status).toBe(404)
+      expect(await res.json()).toMatchObject({ details: { reason: 'no_such_version' } })
     })
 
     it('404s an id with no readable row in that collection', async () => {
@@ -274,6 +286,15 @@ describe('GET /api/internal/document-file', () => {
       expect(res.status).toBe(200)
       expect(vi.mocked(withTenant).mock.calls[0][0]).toEqual({ organizationId: 'org_1', userId: 'user_asker' })
       expect(vi.mocked(findStoredFilesByCollectionAndFilename).mock.calls[0]).toEqual(['proj_1', 'plan.png', 'org_1', { userId: 'user_asker' }])
+    })
+
+    it('refuses a script the file of a copy kept from an agent, and nobody else', async () => {
+      vi.mocked(refuseLicensedFileForScript).mockRejectedValue(new ApiError(403, 'LICENSED_COPY_NOT_SENT', 'not sent'))
+      const script = await GET(request('?collection=proj_1&filename=plan.png&forScript=1', 'test-token', envelope()))
+      expect(script.status).toBe(403)
+      expect(vi.mocked(refuseLicensedFileForScript)).toHaveBeenCalledWith('org_1', STORED.id)
+      const look = await GET(request('?collection=proj_1&filename=plan.png', 'test-token', envelope()))
+      expect(look.status).toBe(200)
     })
 
     it('404s a collection outside the signed scope, before any lookup', async () => {

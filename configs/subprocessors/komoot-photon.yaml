@@ -1,5 +1,4 @@
 id: komoot-photon
-kind: processor
 status: conditional
 order: 80
 name: komoot GmbH
@@ -21,7 +20,7 @@ deletion:
 hosts: [photon.komoot.io]
 env: [GEOCODER_URL]
 evidence:
-  - docs/adr/0151-addresses-are-geocoded-by-komoots-public-photon.md
+  - docs/decisions.md
   - deploy/pulumi/src/config.ts
 agreement:
   entity: komoot GmbH, Kienberger Allee 4, 12529 Schönefeld, Germany (HRB 19363 CB, Amtsgericht Cottbus)

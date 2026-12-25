@@ -7,7 +7,7 @@ import { z } from 'zod'
 import type { JsonSchemaNode } from '@/lib/api/zod-json-schema'
 import { mimeTypeForFileName } from '@/shared/config/file-upload'
 import { needsThePerson } from './confirmation'
-import { callOperationTool } from './discovery-call'
+import { callOperationTool, catalogCallOf } from './discovery-call'
 import { isRecord } from './json-record'
 import { printValue, quoted } from './print'
 import { problemFailure } from './door-problem'
@@ -17,7 +17,7 @@ import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { RUN_PROPOSAL_CAP } from './proposal-budget'
 import { RUN_FILE_LINK_SECONDS, linkRunFile } from './script-run-link'
 import { SCRIPT_RUN, codeRunnerUrl, offersScriptRun } from './script-run-offer'
-import { type MountedDesign, NO_DESIGN, RUN_DESIGN_ROOT, designForRun } from './script-run-design'
+import { type MountedDesign, NO_DESIGN, RUN_DESIGN_ROOT, bytesOf, designForRun } from './script-run-design'
 import { type MountedSkills, RUN_SKILLS_ROOT, skillsForRun } from './script-run-skills'
 
 export { SCRIPT_RUN, codeRunnerUrl, offersScriptRun }
@@ -49,7 +49,7 @@ export const SCRIPT_RUN_TOOL: { title: string; description: string; inputSchema:
   title: 'Run a script',
   description:
     'Runs one JavaScript or TypeScript module in a sandbox with no network, as the signed-in person: many calls in one ' +
-    'step. Use it when you would make more than three calls of one kind (read ten documents, page through a list), when one ' +
+    'step. Use it for any work of more than one call (find a project and read from it, go through documents), when one ' +
     'result feeds the next call, or to filter, join and compute over large results: only what the script returns comes ' +
     'back to you. `tools` is in scope: `await tools.document_get({ view: "row", id })` (the operation name with _ for -; the ' +
     'argument is what call-operation takes as `input`), and `await Promise.all(ids.map((id) => tools.document_get({ … })))` ' +
@@ -112,6 +112,7 @@ type ScriptInput = z.infer<typeof scriptInput>
 export interface ScriptCall {
   operation: string
   ok: boolean
+  unfinished?: true
 }
 
 interface RunnerFile {
@@ -137,17 +138,23 @@ class RunnerUnavailable extends Error {}
 
 class RunCancelled extends Error {}
 
+const CANCELLED = 'the caller cancelled the run'
+
 function socketUrl(base: string): string {
   const trimmed = base.replace(/\/+$/, '')
   return `${trimmed.replace(/^http/, 'ws')}/run`
 }
 
-function valueOf(result: CallToolResult): unknown {
-  if (result.structuredContent !== undefined) return result.structuredContent
-  const text = result.content
+function textOf(result: CallToolResult): string | undefined {
+  return result.content
     ?.filter((part) => part.type === 'text')
     .map((part) => (part as { text: string }).text)
     .join('\n')
+}
+
+function valueOf(result: CallToolResult): unknown {
+  if (result.structuredContent !== undefined) return result.structuredContent
+  const text = textOf(result)
   if (text === undefined) return null
   try {
     return JSON.parse(text)
@@ -157,19 +164,18 @@ function valueOf(result: CallToolResult): unknown {
 }
 
 function refusalText(result: CallToolResult): string {
-  const text = result.content
-    ?.filter((part) => part.type === 'text')
-    .map((part) => (part as { text: string }).text)
-    .join('\n')
-  return text || 'The operation was refused.'
+  return textOf(result) || 'The operation was refused.'
 }
+
+const scriptCall = (name: string, args: unknown) => ({ name, input: isRecord(args) ? args : {} })
 
 export function scriptCallRefusal(principal: AgentPrincipal, operation: string, input: unknown): string | null {
   const catalog = findCallableOperation(principal, operation)
   if (!catalog && !findVisibleBackendOperation(principal, operation)) {
     return retiredNameRefusal(principal, operation) ?? `${operation} is not an operation this connection may run. Use search-operations to find the right name.`
   }
-  if (catalog && needsThePerson(principal, { operation, input: isRecord(input) ? input : {} })) {
+  const call = catalogCallOf(principal, scriptCall(operation, input))
+  if (call && needsThePerson(principal, call)) {
     return `${operation} is destructive or the person's decision, so it does not run inside a script. Call it on its own with call-operation.`
   }
   return null
@@ -184,10 +190,17 @@ function answerer(ctx: McpCallContext, declared: ReadonlyMap<string, string>, ca
       calls.push({ operation, ok: false })
       return { ok: false, error: refused }
     }
-    const result = await callOperationTool({ ...ctx, codeRun: true }, { name: operation, input: isRecord(args) ? args : {} })
-    calls.push({ operation, ok: !result.isError })
+    const call: ScriptCall = { operation, ok: false, unfinished: true }
+    calls.push(call)
+    const result = await callOperationTool({ ...ctx, codeRun: true }, scriptCall(operation, args)).finally(() => delete call.unfinished)
+    call.ok = !result.isError
     return result.isError ? { ok: false, error: refusalText(result) } : { ok: true, value: valueOf(result) }
   }
+}
+
+export function progressOf(calls: readonly ScriptCall[]): string {
+  const done = calls.filter((call) => !call.unfinished).length
+  return `The script is running; ${done} of ${calls.length} call${calls.length === 1 ? '' : 's'} so far finished.`
 }
 
 function toolResultMessage(id: unknown, reply: ToolReply): string {
@@ -204,6 +217,7 @@ function exchange(
   deadlineMs: number,
   signal: AbortSignal | undefined,
 ): Promise<{ status: number; body: unknown }> {
+  if (signal?.aborted) return Promise.reject(new RunCancelled(CANCELLED))
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(url, { handshakeTimeout: OPEN_TIMEOUT_MS, maxPayload: 128 * 1024 * 1024 })
     let settled = false
@@ -219,10 +233,9 @@ function exchange(
       ws.terminate()
     }, deadlineMs)
     const cancel = () => {
-      settle(() => reject(new RunCancelled('the caller cancelled the run')))
+      settle(() => reject(new RunCancelled(CANCELLED)))
       ws.terminate()
     }
-    if (signal?.aborted) return cancel()
     signal?.addEventListener('abort', cancel, { once: true })
     ws.on('open', () => ws.send(JSON.stringify({ type: 'run', ...payload })))
     ws.on('unexpected-response', (_req, res) => {
@@ -309,7 +322,7 @@ const WORKSPACE_PREFIX = /^\/?workspace\//
 
 function resourceUriOf(path: string): string {
   const segments = path.replace(WORKSPACE_PREFIX, '').split('/').filter(Boolean)
-  return `workspace://${SCRIPT_RUN}/${segments.map((segment) => segment.replace(/[^\w.-]+/g, '_')).join('/')}`
+  return `workspace://${SCRIPT_RUN}/${segments.map(encodeURIComponent).join('/')}`
 }
 
 export interface HandedFile {
@@ -386,7 +399,7 @@ const NOT_RETURNED_NOTE =
   '(`files: [{ name, mimeType, contentBase64 }]` and where it goes), then call document-get `view: download` for a link.'
 
 function callsText(calls: readonly ScriptCall[]): string {
-  return calls.map((call) => `${call.operation} ${call.ok ? 'ok' : 'refused'}`).join(', ')
+  return calls.map((call) => `${call.operation} ${call.unfinished ? 'unfinished' : call.ok ? 'ok' : 'refused'}`).join(', ')
 }
 
 function skillLines(mounted: MountedSkills): string[] {
@@ -401,6 +414,13 @@ function designLines(design: MountedDesign): string[] {
   if (design.name !== null) return [`design system in the run: ${design.name} (r ${design.revision?.slice(0, 8)}) at ${RUN_DESIGN_ROOT}`]
   if (design.leftOut !== null) return [`design system not in the run: ${design.leftOut}; the files take no look from it`]
   return []
+}
+
+const TOOL_NOT_HANDED_OVER = /\btools is not defined\b|\bThis run cannot call \\*"/
+
+function undeclaredLines({ value, stdout, stderr }: RunnerBody): string[] {
+  if (!TOOL_NOT_HANDED_OVER.test(JSON.stringify([value, stdout, stderr]))) return []
+  return ['A tool the script calls under a name it builds at run time was not handed to it: list its operation in `operations`, e.g. {"operations":["project-list"]}.']
 }
 
 const MOUNTED_ROOTS = [RUN_SKILLS_ROOT, RUN_DESIGN_ROOT]
@@ -425,13 +445,14 @@ export async function scriptResult(
     calls,
     durationMs: body.durationMs,
   }
-  const failed = calls.filter((call) => !call.ok).length
+  const failed = calls.filter((call) => !call.ok && !call.unfinished).length
   const head = `Run ${body.status} in ${body.durationMs} ms; ${calls.length} call${calls.length === 1 ? '' : 's'}${failed ? `, ${failed} refused` : ''}.`
   const lines = [
     head,
     printValue(body.value),
     ...(body.stdout ? [`stdout:\n${quoted(body.stdout)}`] : []),
     ...(body.stderr ? [`stderr:\n${quoted(body.stderr)}`] : []),
+    ...undeclaredLines(body),
     ...designLines(design),
     ...skillLines(mounted),
     ...(handed.length > 0 ? [`files: ${handed.map(fileLine).join('; ')}`] : []),
@@ -460,8 +481,22 @@ function declaredOperations(principal: AgentPrincipal, names: readonly string[])
 
 const TOOL_CALLED = /\btools\s*(?:\?\.|\.)\s*([a-z][a-z0-9_]*)/g
 
+const TOOL_BY_BUILT_NAME = /\btools\s*(?:\?\.)?\s*\[/
+
+const QUOTED_TOOL = /(["'`])([a-z][a-z0-9_]*)\1/g
+
+const toolNamesIn = (source: string, pattern: RegExp, group: number) =>
+  [...source.matchAll(pattern)].map((match) => match[group].replaceAll('_', '-'))
+
 export function operationsCalledIn(source: string): string[] {
-  return [...new Set([...source.matchAll(TOOL_CALLED)].map(([, tool]) => tool.replaceAll('_', '-')))]
+  return [...new Set(toolNamesIn(source, TOOL_CALLED, 1))]
+}
+
+function operationsQuotedIn(principal: AgentPrincipal, source: string): string[] {
+  if (!TOOL_BY_BUILT_NAME.test(source)) return []
+  return toolNamesIn(source, QUOTED_TOOL, 2).filter(
+    (name) => findCallableOperation(principal, name) || findVisibleBackendOperation(principal, name),
+  )
 }
 
 const RUN_STATUS: Readonly<Record<string, number>> = { ok: 200, timeout: 408 }
@@ -477,7 +512,7 @@ function personKey(principal: AgentPrincipal): string {
   return `${principal.session.organizationId}:${principal.session.userId}`
 }
 
-export async function runScript(ctx: McpCallContext, args: unknown, signal?: AbortSignal): Promise<CallToolResult> {
+export async function runScript(ctx: McpCallContext, args: unknown, signal?: AbortSignal, calls: ScriptCall[] = []): Promise<CallToolResult> {
   const startedAt = Date.now()
   const record = (status: number) => recordOperationCalled(ctx, { operation: SCRIPT_RUN, domain: null, decision: 'run', status, startedAt })
   const url = codeRunnerUrl()
@@ -495,7 +530,10 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
     record(400)
     return problemFailure(declared, 400, 'VALIDATION_ERROR')
   }
-  for (const operation of operationsCalledIn(parsed.data.source)) declared.set(scriptToolName(operation), operation)
+  const { source } = parsed.data
+  for (const operation of [...operationsCalledIn(source), ...operationsQuotedIn(ctx.principal, source)]) {
+    declared.set(scriptToolName(operation), operation)
+  }
   const key = personKey(ctx.principal)
   const running = runningFor.get(key) ?? 0
   if (running >= RUNS_PER_PERSON) {
@@ -503,10 +541,9 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
     return problemFailure(`${RUNS_PER_PERSON} scripts are already running for this person. Wait for one to finish.`, 429, 'RATE_LIMITED')
   }
   runningFor.set(key, running + 1)
-  const calls: ScriptCall[] = []
   try {
     const design = await designForRun(ctx.principal, runInputBudget(parsed.data))
-    const mounted = await skillsForRun(ctx.principal, parsed.data.source, runInputBudget(parsed.data) - bytesOfWire(design.files))
+    const mounted = await skillsForRun(ctx.principal, parsed.data.source, runInputBudget(parsed.data) - bytesOf(design.files))
     const answer = answerer({ ...ctx, proposals: { left: RUN_PROPOSAL_CAP } }, declared, calls)
     const answered = await run(url, parsed.data, [...design.files, ...mounted.files], declared, answer, signal, calls)
     if (answered.status === 400) {
@@ -538,10 +575,6 @@ export async function runScript(ctx: McpCallContext, args: unknown, signal?: Abo
     if (left > 0) runningFor.set(key, left)
     else runningFor.delete(key)
   }
-}
-
-function bytesOfWire(files: readonly { base64: string }[]): number {
-  return files.reduce((sum, { base64 }) => sum + Buffer.byteLength(base64, 'base64'), 0)
 }
 
 function runInputBudget(input: ScriptInput): number {

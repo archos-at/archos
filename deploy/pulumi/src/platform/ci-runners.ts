@@ -30,12 +30,7 @@ export const CLUSTER_PRIVATE_RANGES = [
   "127.0.0.0/8",
 ];
 
-export interface CiRunners {
-  controller: k8s.helm.v3.Release;
-  scaleSet: k8s.helm.v3.Release;
-}
-
-export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provider): CiRunners {
+export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provider): void {
   const systemNs = namespace(ARC_SYSTEM_NAMESPACE, provider);
   const runnersNs = namespace(ARC_RUNNERS_NAMESPACE, provider);
   installRunnerIsolation(provider, runnersNs);
@@ -69,7 +64,7 @@ export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provide
     { provider, dependsOn: [runnersNs] },
   );
 
-  const scaleSet = new k8s.helm.v3.Release(
+  new k8s.helm.v3.Release(
     "arc-scale-set",
     {
       name: runners.scaleSetName,
@@ -81,8 +76,6 @@ export function installCiRunners(runners: CiRunnersConfig, provider: k8s.Provide
     },
     { provider, dependsOn: [controller, githubApp, priorityClass] },
   );
-
-  return { controller, scaleSet };
 }
 
 export function scaleSetValues(runners: CiRunnersConfig, githubAppSecret: pulumi.Input<string>): Record<string, unknown> {

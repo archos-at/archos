@@ -53,7 +53,7 @@ export async function insertActiveCredential(
     if (current) {
       await tx
         .update(orgLlmCredentials)
-        .set({ status: 'revoked', revokedAt: new Date(), revokedBy: actorUserId })
+        .set({ status: 'revoked', revokedAt: new Date(), revokedBy: actorUserId, encryptedKey: null })
         .where(eq(orgLlmCredentials.id, current.id))
     }
 

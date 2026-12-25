@@ -4,12 +4,15 @@ import asyncio
 import logging
 from typing import Any
 
+import httpx
+import openai
 import pytest
 from agent_testing.intake import JOB
 from agent_testing.intake import NEEDS
 from agent_testing.intake import NEEDS_BODY
 from agent_testing.intake import recorded_all
 from agent_testing.intake import wire_errors
+from langchain.agents.middleware import model_retry as langchain_retry
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
@@ -17,6 +20,7 @@ from langchain_core.outputs import ChatGeneration
 from langchain_core.outputs import ChatResult
 from pydantic import PrivateAttr
 
+from agent.agents.intake import finishing
 from agent.agents.intake.agent import ProjectIntakeAgent
 from agent.agents.intake.models import IntakeAgentState
 from agent.agents.intake.read_log import current_read_log
@@ -95,18 +99,6 @@ def needs_covered_after_record():
     return answer
 
 
-class TestTheRunnerContract:
-    def test_the_config_defaults_are_the_agents(self):
-        from agent.agents.intake.agent import DEFAULT_MAX_RUN_SECONDS
-        from agent.agents.intake.agent import DEFAULT_MAX_TOOL_STEPS
-        from agent.agents.intake.register import ProjectIntakeAgentConfig
-
-        config = ProjectIntakeAgentConfig(llm="research_llm")
-        assert (config.max_tool_steps, config.max_run_seconds) == (DEFAULT_MAX_TOOL_STEPS, DEFAULT_MAX_RUN_SECONDS)
-        assert (DEFAULT_MAX_TOOL_STEPS, DEFAULT_MAX_RUN_SECONDS) == (80, 1200)
-        assert DEFAULT_MAX_RUN_SECONDS < 30 * 60, "a run ends before the BFF reconciles a reading (30 minutes)"
-
-
 class TestTheLoop:
     async def test_it_starts_from_the_needs_reads_records_and_finishes_once(
         self, signed_run, route, project, intake_schema, needs_covered_after_record
@@ -139,6 +131,26 @@ class TestTheLoop:
         (finish,) = fake.bodies("finish")
         assert finish["summary"] == "Ich habe drei Geschoße gefunden."
         assert result.outcome["ended"] == "model_without_finish" and result.outcome["finished"]
+
+    async def test_a_model_call_the_provider_refuses_is_asked_again(self, signed_run, route, project, monkeypatch):
+        async def at_once(_delay: float) -> None:
+            return None
+
+        class Recovering(ScriptedModel):
+            def _generate(self, messages, stop=None, run_manager=None, **kwargs) -> ChatResult:
+                if not self.seen:
+                    self.seen.append(list(messages))
+                    request = httpx.Request("POST", "https://models.example.test")
+                    raise openai.APIStatusError("overloaded", response=httpx.Response(503, request=request), body=None)
+                return super()._generate(messages, stop, run_manager, **kwargs)
+
+        monkeypatch.setattr(langchain_retry.asyncio, "sleep", at_once)
+        fake = route()
+
+        result = await _agent(Recovering([_call("finish_intake", summary="Fertig.")])).run(_state())
+
+        (finish,) = fake.bodies("finish")
+        assert finish["summary"] == "Fertig." and result.outcome["ended"] == "model"
 
     async def test_a_model_that_never_stops_is_finished_at_the_step_budget(self, signed_run, route, project):
         fake = route()
@@ -226,6 +238,65 @@ class TestTheFinishHold:
         (finish,) = fake.bodies("finish")
         assert finish["summary"] == "Ich höre hier auf."
         assert result.outcome["ended"] == "model_without_finish" and result.outcome["finished"]
+
+
+class TestAFinishTheWorkspaceDoesNotTake:
+    @pytest.fixture
+    def waited(self, monkeypatch) -> list[float]:
+        waited: list[float] = []
+
+        async def wait(seconds: float) -> None:
+            waited.append(seconds)
+
+        monkeypatch.setattr(finishing, "sleep", wait)
+        return waited
+
+    @staticmethod
+    def _down_for(tries: int) -> Any:
+        failures = iter(([TimeoutError("timed out"), 503] * tries)[:tries])
+        return lambda _body: next(failures, {"status": "ready"})
+
+    async def test_a_short_outage_is_waited_out_and_the_summary_arrives(self, signed_run, route, project, waited):
+        fake = route(record=recorded_all(), finish=self._down_for(2))
+        model = ScriptedModel([*READ_AND_RECORD, _call("finish_intake", summary="Drei Geschoße gefunden.")])
+
+        result = await _agent(model).run(_state())
+
+        sent = [(body["summary"], body["documentsRead"]) for body in fake.bodies("finish")]
+        assert sent == [("Drei Geschoße gefunden.", ["Baubeschreibung.pdf"])] * 3
+        assert waited == list(finishing.FINISH_RETRY_SECONDS[:2])
+        assert result.outcome["finished"] and result.outcome["finish_status"] == "ready"
+        assert len(model.seen) == 4, "held once, then finished: no model call after it"
+
+    async def test_after_a_longer_one_the_model_may_finish_again(self, signed_run, route, project, waited):
+        fake = route(record=recorded_all(), finish=self._down_for(1 + len(finishing.FINISH_RETRY_SECONDS)))
+        model = ScriptedModel([*READ_AND_RECORD, _call("finish_intake", summary="Drei Geschoße gefunden.")])
+
+        result = await _agent(model).run(_state())
+
+        assert model.seen[-1][-1].content.startswith("Not finished: ")
+        assert len(fake.bodies("finish")) == 2 + len(finishing.FINISH_RETRY_SECONDS)
+        assert result.outcome["ended"] == "model" and result.outcome["finished"]
+
+    async def test_the_models_own_summary_is_the_one_sent_in_the_end(self, signed_run, route, project, waited):
+        fake = route(record=recorded_all(), finish=503)
+        model = ScriptedModel(
+            [*READ_AND_RECORD, *[_call("finish_intake", summary="Drei Geschoße.")] * 2, AIMessage(content="Fertig.")]
+        )
+
+        result = await _agent(model).run(_state())
+
+        assert {body["summary"] for body in fake.bodies("finish")} == {"Drei Geschoße."}
+        assert not result.outcome["finished"]
+        assert result.messages[-1].content == "Drei Geschoße."
+
+    async def test_a_reading_that_is_no_longer_current_is_not_sent_again(self, signed_run, route, project, waited):
+        fake = route(record=recorded_all(), finish=409)
+        model = ScriptedModel([*READ_AND_RECORD, _call("finish_intake", summary="Drei Geschoße gefunden.")])
+
+        await _agent(model).run(_state())
+
+        assert len(fake.bodies("finish")) == 1 and waited == []
 
 
 class TestWhenNothingCanBeRecorded:

@@ -4,7 +4,6 @@ export const TECHNOLOGY_STAGE: ProjectIntakeStage = {
   id: 'E',
   title: 'Technik & Energie',
   scope: 'building',
-  repeatable: true,
   description: 'Wärmeversorgung, PV, Lüftung und anlagentechnischer Brandschutz je Bauwerk.',
   questions: [
     {
@@ -58,7 +57,6 @@ export const TECHNOLOGY_STAGE: ProjectIntakeStage = {
       id: 'E4',
       label: 'Aufzug geplant?',
       type: 'yes_no_open',
-      hint: 'Die Aufzugspflicht wird später aus Geschoßanzahl und Landesrecht abgeleitet und gegen diese Angabe geprüft.',
       conditions: [{ param: 'C1', op: 'equals', value: 'building' }],
       writesTo: '/facts/elevator/value',
     },

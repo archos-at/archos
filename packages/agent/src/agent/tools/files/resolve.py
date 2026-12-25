@@ -10,7 +10,7 @@ from agent.common.document_names import name_key
 from agent.common.document_names import nfc
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import parse_shelf
-from agent.knowledge.inventory import get_turn_documents
+from agent.knowledge.turn_inventory import get_turn_documents
 
 DocumentSource = Literal["project", "office"]
 
@@ -116,10 +116,10 @@ def documents_in(folder_path: str, source: DocumentSource) -> list[ResolvedDocum
     return [doc for doc in _rows() if doc.source == source and name_key(doc.folder_path) == wanted]
 
 
-def known_folders() -> list[str]:
+def known_folders(source: DocumentSource) -> list[str]:
     paths: set[str] = set()
     for doc in _rows():
-        if not doc.folder_path:
+        if doc.source != source or not doc.folder_path:
             continue
         segments = [segment for segment in doc.folder_path.split("/") if segment.strip()]
         for depth in range(1, len(segments) + 1):
@@ -140,7 +140,7 @@ def note_proposed_folder(path: str) -> None:
 
 def is_proposed(folder: str) -> bool:
     key = name_key(folder)
-    return key not in {name_key(path) for path in known_folders()} and key in {
+    return key not in {name_key(path) for path in known_folders("project")} and key in {
         name_key(path) for path in proposed_folders()
     }
 
@@ -148,15 +148,17 @@ def is_proposed(folder: str) -> bool:
 _ROOT_WORDS = frozenset({"", "/", ".", "root", "stamm", "projektstamm", "hauptordner", "oberste ebene"})
 
 
-def resolve_folder(path: str, *, proposed: bool = True) -> str | Refusal:
+def resolve_folder(path: str, source: DocumentSource, *, proposed: bool = True) -> str | Refusal:
     wanted = name_key(path)
     if wanted in _ROOT_WORDS:
         return ""
 
-    folders = known_folders()
+    folders = known_folders(source)
     known = {name_key(folder) for folder in folders}
     pending = [folder for folder in proposed_folders() if name_key(folder) not in known] if proposed else []
     folders = sorted({*folders, *pending}, key=str.casefold)
+    if not folders and source == "office":
+        return Refusal(f"Not found: The office library has no folders that hold a file, so no „{nfc(path)}“ either.")
     if not folders:
         return Refusal(
             f"Not found: This project has no folders yet, so no „{nfc(path)}“ either. Propose a folder with "

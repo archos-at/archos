@@ -2,6 +2,7 @@ import 'server-only'
 
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
 import { isLive, type MarkMention } from './types'
+import type { DueReminder } from './due-day'
 import { wakeEndReasonKind } from './wake-end-reason'
 import { listAssignmentsForResources } from '@/lib/assignments/repository'
 import { bestEffortInbox } from '@/lib/inbox/best-effort'
@@ -9,6 +10,7 @@ import { inboxGroupKey, MARK_ANCHORED_INBOX_TYPES, MARKS_SET_GROUP_ANCHOR } from
 import {
   emitInboxItems,
   markInboxItemsInertAnchoredOn,
+  reopenInboxItemsAnchoredOn,
   resolveInboxItemsAnchoredOn,
   retractInboxOccurrenceAnchoredOn,
   rewriteInboxPayloadsAnchoredOn,
@@ -18,6 +20,8 @@ import type { InboxItemType } from '@/lib/db/schema/inbox'
 import { isAgentMentionId } from '@/lib/mentions/types'
 import { describeResource } from '@/lib/sharing/registry'
 import { isAgentKind } from '@/lib/agent-kind'
+import { raiserOf } from '@/lib/drawing-reviews/holder'
+import { excerptAround } from '@/lib/text/excerpt'
 
 export interface MarkRef {
   organizationId: string
@@ -32,9 +36,7 @@ const QUOTE_KEYS = ['excerpt', 'mentions'] as const
 const EXCERPT_LENGTH = 160
 
 function excerptOf(text: string | null | undefined): string | null {
-  const trimmed = text?.replace(/\s+/g, ' ').trim()
-  if (!trimmed) return null
-  return trimmed.length > EXCERPT_LENGTH ? `${trimmed.slice(0, EXCERPT_LENGTH - 1)}…` : trimmed
+  return excerptAround(text ?? '', null, EXCERPT_LENGTH) || null
 }
 
 async function documentName(ref: MarkRef): Promise<string | null> {
@@ -97,16 +99,13 @@ export type MarkPeople = Pick<AnnotationRecord, 'authorKind' | 'createdBy' | 'ac
     >
   }
 
-export const markAuthor = (mark: Pick<MarkPeople, 'authorKind' | 'createdBy' | 'acceptedBy'>): string | null =>
-  mark.authorKind === 'person' ? mark.createdBy : mark.acceptedBy
-
 export function markParticipants(mark: MarkPeople): string[] {
   const mentioned = [mark.mentions ?? [], ...mark.replies.map((reply) => reply.mentions ?? [])]
     .flat()
     .map((mention) => mention.targetId)
     .filter((targetId) => !isAgentMentionId(targetId))
   const people = [
-    markAuthor(mark),
+    raiserOf(mark),
     mark.assigneeUserId,
     mark.delegatedBy,
     ...mark.replies.filter((reply) => reply.authorKind === 'person').map((reply) => reply.createdBy),
@@ -119,6 +118,11 @@ async function whoMayOpen(mayOpen: MayOpen, userIds: readonly string[]): Promise
   if (userIds.length === 0) return []
   const allowed = await mayOpen(userIds)
   return userIds.filter((userId) => allowed.has(userId))
+}
+
+async function lastAgentReply(ref: MarkRef): Promise<string | null> {
+  const mark = await findDocumentAnnotation(ref.organizationId, ref.documentId, ref.annotationId)
+  return mark?.replies.filter((reply) => isAgentKind(reply.authorKind)).at(-1)?.body ?? null
 }
 
 export async function onWakeEnded(
@@ -134,9 +138,10 @@ export async function onWakeEnded(
   const type = input.outcome === 'answered' ? 'agent.work_done' : 'agent.work_failed'
   const variant =
     input.outcome === 'failed' ? (wakeEndReasonKind('failed', input.reason ?? null) ?? 'error') : input.trigger
-  await bestEffortInbox(`${type} for mark ${input.annotationId}`, input.organizationId, () =>
-    emitAboutMark(type, input, [input.actorUserId], { excerpt: excerptOf(input.markText), variant })
-  )
+  await bestEffortInbox(`${type} for mark ${input.annotationId}`, input.organizationId, async () => {
+    const answer = input.outcome === 'answered' ? await lastAgentReply(input) : null
+    await emitAboutMark(type, input, [input.actorUserId], { excerpt: excerptOf(answer ?? input.markText), variant })
+  })
 }
 
 function waitsOnPerson(mark: Pick<AnnotationRecord, 'kind' | 'authorKind' | 'status'>): boolean {
@@ -164,15 +169,29 @@ export async function onAgentWrote(
   })
 }
 
+const SETTLED_WITH_THE_MARK = ['agent.asks_you', 'annotation.assigned_to_you', 'annotation.mentioned'] as const
+
+/** What closing the mark settled asks again; what a person had settled before that stays settled. */
+export async function onMarkReopened(
+  input: Pick<MarkRef, 'organizationId' | 'annotationId'> & { closedAt: Date }
+): Promise<void> {
+  await bestEffortInbox(`reopening mark ${input.annotationId}`, input.organizationId, async () => {
+    await reopenInboxItemsAnchoredOn({
+      organizationId: input.organizationId,
+      types: SETTLED_WITH_THE_MARK,
+      anchorId: input.annotationId,
+      resolvedSince: input.closedAt,
+    })
+  })
+}
+
 export async function onMarkSettledByPerson(
   input: Pick<MarkRef, 'organizationId' | 'annotationId'> & { closed: boolean; answeredBy?: string | null }
 ): Promise<void> {
   await bestEffortInbox(`settling mark ${input.annotationId}`, input.organizationId, async () => {
     await resolveInboxItemsAnchoredOn({
       organizationId: input.organizationId,
-      types: input.closed
-        ? ['agent.asks_you', 'annotation.assigned_to_you', 'annotation.mentioned']
-        : ['agent.asks_you'],
+      types: input.closed ? SETTLED_WITH_THE_MARK : ['agent.asks_you'],
       anchorId: input.annotationId,
     })
     if (input.closed || !input.answeredBy) return
@@ -241,7 +260,19 @@ export async function onDueChanged(
   input: MarkAct & { assigneeUserId: string | null; dueOn: string | null; open: boolean }
 ): Promise<void> {
   const assignee = input.assigneeUserId
-  if (!assignee || assignee === input.actorUserId || !input.open) return
+  if (!assignee || !input.open) return
+  if (assignee === input.actorUserId) {
+    await bestEffortInbox(`own date of mark ${input.annotationId}`, input.organizationId, () =>
+      rewriteInboxPayloadsAnchoredOn({
+        organizationId: input.organizationId,
+        types: ['annotation.assigned_to_you'],
+        anchorId: input.annotationId,
+        recipientUserId: assignee,
+        facts: { dueOn: input.dueOn, reminder: null, variant: 'person' },
+      })
+    )
+    return
+  }
   const variant = `${input.dueOn ? 'due' : 'due_cleared'}${input.byAgent ? '_piloti' : ''}`
   await bestEffortInbox(`annotation.assigned_to_you (date) for mark ${input.annotationId}`, input.organizationId, () =>
     emitAboutMark('annotation.assigned_to_you', input, [assignee], {
@@ -253,7 +284,7 @@ export async function onDueChanged(
   )
 }
 
-export type DueReminder = 'due_soon' | 'overdue'
+export type { DueReminder }
 
 export async function onMarkDue(
   input: MarkRef & { assigneeUserId: string; dueOn: string; reminder: DueReminder; markText: string | null }
@@ -322,7 +353,7 @@ export async function onMarkReplied(
       mentions: input.replyMentions,
       variant: 'reply',
       actorUserId: input.byAgent ? null : input.actorUserId,
-      author: markAuthor(input.mark),
+      author: raiserOf(input.mark),
       facts: { replyId: input.replyId ?? null },
     })
   })
@@ -390,7 +421,7 @@ export async function onMarkMoved(
     mayOpen: MayOpen
   }
 ): Promise<void> {
-  const author = markAuthor(input.mark)
+  const author = raiserOf(input.mark)
   if (!author || author === input.actorUserId) return
   await bestEffortInbox(`annotation.activity for mark ${input.annotationId}`, input.organizationId, async () =>
     emitAboutMark('annotation.activity', input, await whoMayOpen(input.mayOpen, [author]), {

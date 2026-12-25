@@ -5,7 +5,7 @@ from typing import Any
 
 from knowledge_layer.search import hit_metadata
 
-from .binding_edition import site_editions
+from .binding_edition import searched_editions
 
 logger = logging.getLogger(__name__)
 
@@ -16,7 +16,7 @@ class BaseChannels:
 
     async def within(self, entry, search_query: str | None, filters: dict | None) -> list:
         search = self.search
-        editions = site_editions()
+        editions = searched_editions()
         if not editions:
             return []
         in_editions = {"knowledge_edition_id": {"$in": editions}}

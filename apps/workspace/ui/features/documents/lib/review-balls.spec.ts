@@ -1,7 +1,6 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { AnnotationView } from '@/lib/annotations/types'
-import { AGENT_KIND } from '@/lib/agent-kind'
-import { holderOf as serverHolderOf } from '@/lib/drawing-reviews/holder'
 import { ballCount, ballGroups, ballOf, holderOf, nextStepOf, restingFocus, waitsOn } from './review-balls'
 
 const mark = (number: number, overrides: Partial<AnnotationView> = {}): AnnotationView =>
@@ -163,7 +162,7 @@ describe('nextStepOf', () => {
   })
 })
 
-describe('who holds an item, on the server and in the panel', () => {
+describe('who holds an item', () => {
   const photo = (verdict: 'fixed' | 'still', takenAt: string, dismissed = false) => ({
     documentId: `photo_${takenAt}`,
     name: 'IMG.jpg',
@@ -171,31 +170,6 @@ describe('who holds an item, on the server and in the panel', () => {
     checkedAt: takenAt,
     takenAt,
     dismissed,
-  })
-  const cases: Array<[string, Partial<AnnotationView>]> = [
-    ['assigned', { assigneeUserId: 'u_anna' }],
-    ['sent back once done', { assigneeUserId: 'u_anna', sentAt: '2026-12-01T09:00:00Z' }],
-    ['fixed on the newest site photo', { assigneeUserId: 'u_anna', sitePhotos: [photo('still', '2026-11-01'), photo('fixed', '2026-11-20')] }],
-    ['fixed on an older photo only', { assigneeUserId: 'u_anna', sitePhotos: [photo('fixed', '2026-11-01'), photo('still', '2026-11-20')] }],
-    ['fixed, but the proposal was set aside', { assigneeUserId: 'u_anna', sitePhotos: [photo('fixed', '2026-11-20', true)] }],
-    ['raised by the agent and accepted', { authorKind: AGENT_KIND, acceptedBy: 'u_jakob', assigneeUserId: 'u_anna', sitePhotos: [photo('fixed', '2026-11-20')] }],
-    ['a change', { kind: 'change', assigneeUserId: 'u_anna' }],
-    ['resolved', { status: 'resolved', assigneeUserId: 'u_anna' }],
-  ]
-
-  it.each(cases)('agree when the item is %s', (_, overrides) => {
-    const view = mark(1, { kind: 'defect', acceptedBy: null, sentAt: null, ...overrides })
-    const record = {
-      status: view.status,
-      kind: view.kind ?? 'defect',
-      assigneeUserId: view.assigneeUserId,
-      sentAt: view.sentAt ? new Date(view.sentAt) : null,
-      createdBy: view.createdBy,
-      acceptedBy: view.acceptedBy ?? null,
-      authorKind: view.authorKind,
-      sitePhotos: view.sitePhotos,
-    }
-    expect(serverHolderOf(record)).toBe(holderOf(view))
   })
 
   it('hands an item that looks fixed on the newest photo back to who raised it', () => {

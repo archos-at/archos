@@ -1,7 +1,4 @@
-import inspect
-import json
 import logging
-import os
 from typing import Any
 
 from starlette.types import ASGIApp
@@ -11,7 +8,6 @@ from starlette.types import Send
 
 from agent.auth.request_identity import user_context
 
-from . import utils as auth_utils
 from .request_trace import get_request_trace_tags
 from .request_trace import install_request_trace_span_injection
 from .request_trace import request_trace_tag_context
@@ -26,9 +22,6 @@ from .utils import is_headless_request
 
 logger = logging.getLogger(__name__)
 
-_build_pseudonymous_trace_user_id = auth_utils._build_pseudonymous_trace_user_id
-_build_pseudonymous_trace_client_id = auth_utils._build_pseudonymous_trace_client_id
-
 
 def get_current_trace_tags() -> dict[str, str]:
     return get_request_trace_tags()
@@ -38,47 +31,17 @@ def build_request_trace_tags(
     headers: dict[bytes, bytes],
     scope: Scope,
     user: dict[str, Any],
-    *,
-    external_hostnames: set[str] | None = None,
 ) -> dict[str, str]:
-    is_external = is_external_request(headers, external_hostnames)
-    trust_access_channel_override = (not is_external) or bool(user.get("sub"))
     return _build_request_trace_tags(
         headers,
         scope,
         user,
-        trust_access_channel_override=trust_access_channel_override,
         user_identity_mode=_load_trace_user_identity_mode(),
         user_identity_secret=_load_trace_user_identity_secret(),
         client_id_mode=_load_trace_client_id_mode(),
         client_id_secret=_load_trace_client_id_secret(),
         client_ip_headers=_load_trace_client_ip_headers(),
     )
-
-
-EXTERNAL_ALLOWED_PATHS: list[str] = [
-    "/health",
-    "/docs",
-    "/redoc",
-    "/openapi.json",
-    "/v1/data_sources",
-    "/v1/jobs/async/agents",
-    "/v1/jobs/async/submit",
-    "/v1/jobs/async/job/",  # prefix — matches /v1/jobs/async/job/{id}/*
-]
-
-AUTH_EXEMPT_PATHS: set[str] = {"/health", "/docs", "/redoc", "/openapi.json"}
-
-
-def _load_external_hostnames() -> set[str]:
-    env = os.getenv("EXTERNAL_HOSTNAMES", "")
-    names = {h.strip() for h in env.split(",") if h.strip()}
-    return names
-
-
-def is_external_request(headers: dict[bytes, bytes], external_hostnames: set[str] | None = None) -> bool:
-    host = headers.get(b"host", b"").decode().split(":")[0]
-    return host in (external_hostnames or _load_external_hostnames())
 
 
 def extract_auth_token(headers: dict[bytes, bytes]) -> str | None:
@@ -94,36 +57,15 @@ def extract_auth_token(headers: dict[bytes, bytes]) -> str | None:
     return None
 
 
-async def validate_token_with_error(token: str, validators: list) -> tuple[dict[str, Any] | None, str | None]:
-    last_error: str | None = "token_invalid"
+async def _validated_user(token: str, validators: list) -> dict[str, Any] | None:
     for validator in validators:
-        if validator.can_handle(token):
-            has_error_validator = "validate_with_error" in getattr(validator, "__dict__", {}) or hasattr(
-                type(validator), "validate_with_error"
-            )
-            if has_error_validator:
-                result = validator.validate_with_error(token)
-                if inspect.isawaitable(result):
-                    user, error_code = await result
-                else:
-                    user, error_code = result
-            else:
-                result = await validator.validate(token)
-                if isinstance(result, tuple) and len(result) == 2:
-                    user, error_code = result
-                else:
-                    user, error_code = result, None if result is not None else "token_invalid"
-            if user is not None:
-                return (user, None)
-            if error_code:
-                last_error = error_code
-    logger.debug("Token rejected by all %d configured validator(s)", len(validators))
-    return (None, last_error)
-
-
-async def validate_token_with_validators(token: str, validators: list) -> dict[str, Any] | None:
-    user, _ = await validate_token_with_error(token, validators)
-    return user
+        if not validator.can_handle(token):
+            continue
+        user, error_code = await validator.validate(token)
+        if user is not None:
+            return user
+        logger.debug("%s refused the token: %s", type(validator).__name__, error_code)
+    return None
 
 
 def detect_internal_caller(headers: dict[bytes, bytes]) -> dict[str, Any]:
@@ -135,46 +77,20 @@ def detect_internal_caller(headers: dict[bytes, bytes]) -> dict[str, Any]:
     return {"type": "internal", **marks}
 
 
-async def resolve_request_user(
-    headers: dict[bytes, bytes],
-    *,
-    validators: list,
-    require_auth: bool,
-    external_hostnames: set[str] | None = None,
-) -> tuple[dict[str, Any] | None, int | None, bool, str | None]:
-    is_external = is_external_request(headers, external_hostnames)
+async def resolve_request_user(headers: dict[bytes, bytes], *, validators: list) -> dict[str, Any]:
     token = extract_auth_token(headers)
-
-    if token:
-        user, error_code = await validate_token_with_error(token, validators)
-        if user is not None:
-            if is_headless_request(headers):
-                user["headless"] = True
-            return user, None, is_external, None
-
-        if is_external and require_auth:
-            return None, 401, is_external, error_code or "token_invalid"
-
-    if is_external:
-        if not require_auth:
-            return {"type": "anonymous"}, None, is_external, None
-        return None, 401, is_external, "token_missing"
-
-    return detect_internal_caller(headers), None, is_external, None
+    user = await _validated_user(token, validators) if token else None
+    if user is None:
+        return detect_internal_caller(headers)
+    if is_headless_request(headers):
+        user["headless"] = True
+    return user
 
 
 class AuthMiddleware:
-    def __init__(
-        self,
-        app: ASGIApp,
-        validators: list | None = None,
-        require_auth: bool = False,
-        external_hostnames: set[str] | None = None,
-    ) -> None:
+    def __init__(self, app: ASGIApp, validators: list | None = None) -> None:
         self.app = app
-        self.require_auth = require_auth
         self._validators: list = validators or []
-        self._external_hostnames: set[str] = external_hostnames or _load_external_hostnames()
         self._trace_user_identity_mode: str = _load_trace_user_identity_mode()
         self._trace_user_identity_secret: str | None = _load_trace_user_identity_secret()
         self._trace_client_id_mode: str = _load_trace_client_id_mode()
@@ -182,17 +98,7 @@ class AuthMiddleware:
         self._trace_client_ip_headers: list[str] = _load_trace_client_ip_headers()
         install_request_trace_span_injection()
 
-        if require_auth and not self._validators:
-            logger.warning(
-                "REQUIRE_AUTH=true but no validators are configured — all authenticated requests will be rejected."
-            )
-
-        logger.info(
-            "AuthMiddleware: require_auth=%s, validators=%s, external_hostnames=%s",
-            require_auth,
-            [type(v).__name__ for v in self._validators],
-            self._external_hostnames,
-        )
+        logger.info("AuthMiddleware: validators=%s", [type(v).__name__ for v in self._validators])
         logger.info(
             "AuthMiddleware trace user identity mode=%s secret_configured=%s",
             self._trace_user_identity_mode,
@@ -211,53 +117,14 @@ class AuthMiddleware:
             return
 
         headers = dict(scope.get("headers", []))
-        path: str = scope["path"]
-        is_external = self._is_external(headers)
-
-        if is_external and not self._path_allowed(path):
-            await self._send_json(send, 404, {"detail": "Not found"})
-            return
-
-        if is_external and path in AUTH_EXEMPT_PATHS:
-            user = {"type": "anonymous"}
-            await self._call_app(scope, receive, send, headers, user)
-            return
-
-        user, error_status, _, error_code = await resolve_request_user(
-            headers,
-            validators=self._validators,
-            require_auth=self.require_auth,
-            external_hostnames=self._external_hostnames,
-        )
-        if user is None:
-            detail = {
-                "token_missing": "Missing auth token",
-                "token_expired": "Token has expired",
-                "token_invalid": "Invalid auth token",
-            }.get(error_code or "", "Authentication failed")
-            await self._send_json(send, error_status or 401, {"detail": detail, "error": error_code or "token_invalid"})
-            return
-
-        await self._call_app(scope, receive, send, headers, user)
-
-    async def _call_app(
-        self,
-        scope: Scope,
-        receive: Receive,
-        send: Send,
-        headers: dict[bytes, bytes],
-        user: dict[str, Any],
-    ) -> None:
+        user = await resolve_request_user(headers, validators=self._validators)
         if "state" not in scope:
             scope["state"] = {}
         scope["state"]["user"] = user
-        is_external = self._is_external(headers)
-        trust_access_channel_override = (not is_external) or bool(user.get("sub"))
         request_trace_tags = attach_request_to_active_trace(
             headers,
             scope,
             user,
-            trust_access_channel_override=trust_access_channel_override,
             user_identity_mode=self._trace_user_identity_mode,
             user_identity_secret=self._trace_user_identity_secret,
             client_id_mode=self._trace_client_id_mode,
@@ -267,42 +134,3 @@ class AuthMiddleware:
 
         with user_context(user), request_trace_tag_context(request_trace_tags):
             await self.app(scope, receive, send)
-
-    def _is_external(self, headers: dict[bytes, bytes]) -> bool:
-        return is_external_request(headers, self._external_hostnames)
-
-    def _path_allowed(self, path: str) -> bool:
-        for allowed in EXTERNAL_ALLOWED_PATHS:
-            if allowed.endswith("/"):
-                if path.startswith(allowed) or path == allowed.rstrip("/"):
-                    return True
-            elif path == allowed:
-                return True
-        return False
-
-    def _extract_token(self, headers: dict[bytes, bytes]) -> str | None:
-        return extract_auth_token(headers)
-
-    def _is_headless(self, headers: dict[bytes, bytes]) -> bool:
-        return is_headless_request(headers)
-
-    async def _validate_token(self, token: str) -> tuple[dict[str, Any] | None, str | None]:
-        return await validate_token_with_error(token, self._validators)
-
-    def _detect_internal_caller(self, headers: dict[bytes, bytes]) -> dict[str, Any]:
-        return detect_internal_caller(headers)
-
-    @staticmethod
-    async def _send_json(send: Send, status: int, body: dict) -> None:
-        payload = json.dumps(body).encode()
-        await send(
-            {
-                "type": "http.response.start",
-                "status": status,
-                "headers": [
-                    [b"content-type", b"application/json"],
-                    [b"content-length", str(len(payload)).encode()],
-                ],
-            }
-        )
-        await send({"type": "http.response.body", "body": payload})

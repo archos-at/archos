@@ -32,8 +32,6 @@ import { OFFICE_WORK_KINDS, type OfficeWorkKind } from '@/lib/base-knowledge/wir
 
 const isOfficeWorkKind = (kind: string): kind is OfficeWorkKind => (OFFICE_WORK_KINDS as readonly string[]).includes(kind)
 
-export const MAX_OFFICE_ENTRIES = 500
-
 export type Tx = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0]
 
 export interface EntryRecordIds {
@@ -97,7 +95,6 @@ export async function appendRevision(
 type WorkBody = Omit<typeof knowledgeWorkRevisions.$inferInsert, 'revisionId' | 'recordId' | 'organizationId'>
 type EditionBody = Omit<typeof knowledgeEditionRevisions.$inferInsert, 'revisionId' | 'recordId' | 'organizationId'>
 type CopyBody = Omit<typeof knowledgeManifestationRevisions.$inferInsert, 'revisionId' | 'recordId' | 'organizationId'>
-export type RulesetBody = Omit<typeof knowledgeRulesetRevisions.$inferInsert, 'revisionId' | 'recordId' | 'organizationId'>
 
 export function bodiesOf(
   values: EntryValues,
@@ -362,7 +359,6 @@ export async function readOfficeEntries(
           )
         )
         .orderBy(desc(knowledgeRecords.createdAt))
-        .limit(MAX_OFFICE_ENTRIES * 3)
       const inForce = await revisionInForce(tx, records)
       const bodies = await readBodies(tx, [...inForce.values()])
       const groups = groupByDocument(records)
@@ -390,14 +386,19 @@ function assembleEntries(
   checks: Map<string, EntryCheck>
 ): StoredEntry[] {
   const entries: StoredEntry[] = []
+  const bodyOf = <T extends { revisionId: string }>(rows: readonly T[]) => {
+    const byRevision = new Map(rows.map((row) => [row.revisionId, row]))
+    return (recordId: string) => byRevision.get(inForce.get(recordId) ?? '')
+  }
+  const [workBodyOf, editionBodyOf, copyBodyOf] = [bodyOf(bodies.works), bodyOf(bodies.editions), bodyOf(bodies.copies)]
   for (const [documentId, group] of groups) {
     const { edition, manifestation } = group
     if (!edition || !manifestation) continue
-    const editionBody = bodies.editions.find((row) => row.revisionId === inForce.get(edition.id))
+    const editionBody = editionBodyOf(edition.id)
     const work = (editionBody ? works.get(editionBody.workId) : undefined) ?? group.work
     if (!work) continue
-    const workBody = bodies.works.find((row) => row.revisionId === inForce.get(work.id))
-    const copyBody = bodies.copies.find((row) => row.revisionId === inForce.get(manifestation.id))
+    const workBody = workBodyOf(work.id)
+    const copyBody = copyBodyOf(manifestation.id)
     if (!workBody || !editionBody || !copyBody) continue
     if (!isOfficeWorkKind(workBody.kind)) continue
     entries.push({
@@ -426,7 +427,7 @@ function assembleEntries(
       createdAt: new Date(edition.createdAt),
     })
   }
-  return entries.slice(0, MAX_OFFICE_ENTRIES)
+  return entries
 }
 
 async function standaloneWorksOf(
@@ -499,24 +500,6 @@ export async function documentsWithEntries(organizationId: string, documentIds: 
       .where(and(eq(knowledgeRecords.organizationId, organizationId), inArray(knowledgeRecords.documentId, [...documentIds]), listed))
   )
   return rows.flatMap((row) => (row.documentId ? [row.documentId] : []))
-}
-
-export async function entryIdsForDocuments(organizationId: string, documentIds: readonly string[]): Promise<Map<string, string>> {
-  if (documentIds.length === 0) return new Map()
-  const rows = await withTenant({ organizationId }, () =>
-    getDb()
-      .select({ id: knowledgeRecords.id, documentId: knowledgeRecords.documentId })
-      .from(knowledgeRecords)
-      .where(
-        and(
-          eq(knowledgeRecords.organizationId, organizationId),
-          eq(knowledgeRecords.type, 'edition'),
-          inArray(knowledgeRecords.documentId, [...documentIds]),
-          listed
-        )
-      )
-  )
-  return new Map(rows.flatMap((row) => (row.documentId ? [[row.documentId, row.id] as const] : [])))
 }
 
 export interface DocumentCopy {

@@ -62,12 +62,6 @@ def _message_id(conversation_id: str, job_id: str, role: str) -> str:
     return str(uuid.uuid5(_JOB_MESSAGE_NAMESPACE, f"grid:job:{conversation_id}:{job_id}:{role}"))
 
 
-def report_message_id(conversation_id: str | None, job_id: str) -> str | None:
-    if not conversation_id:
-        return None
-    return _message_id(conversation_id, job_id, "assistant")
-
-
 def _answer_metadata(
     *,
     job_id: str,
@@ -87,14 +81,7 @@ def _answer_metadata(
         metadata["skills_activated"] = list(skills_activated)
     if sources:
         metadata["sources"] = list(sources)
-    try:
-        metadata.update(_transparency_metadata(transparency))
-    except Exception:  # noqa: BLE001 — best-effort by contract; see module docstring
-        logger.warning(
-            "Could not attach answer transparency to the thread message for job %s (non-fatal)",
-            job_id,
-            exc_info=True,
-        )
+    metadata.update(_transparency_metadata(transparency))
     return metadata
 
 
@@ -103,7 +90,7 @@ async def _write_into_run_message(
 ) -> str | None:
     try:
         return await post_internal_run_report(job_id=job_id, text=text, metadata=metadata, expect_run=expect_run)
-    except Exception:  # noqa: BLE001 — best-effort by contract; see module docstring
+    except Exception:  # noqa: BLE001 — best-effort by contract
         logger.warning("Could not write into the run message for job %s (non-fatal)", job_id, exc_info=True)
         return None
 
@@ -152,6 +139,7 @@ async def write_job_turn(
 
     now = datetime.now(UTC)
     asked_at = (now - timedelta(seconds=1)).isoformat()
+    answer_id = _message_id(conversation_id, job_id, "assistant")
 
     try:
         await post_internal_conversation_message(
@@ -163,24 +151,20 @@ async def write_job_turn(
             message_type="user_message",
             created_at=asked_at,
         )
-        await post_internal_conversation_message(
+        stored = await post_internal_conversation_message(
             conversation_id=conversation_id,
             organization_id=organization_id,
-            message_id=_message_id(conversation_id, job_id, "assistant"),
+            message_id=answer_id,
             role="assistant",
             text=answer,
             message_type="agent_response",
             metadata=metadata,
             created_at=now.isoformat(),
         )
-    except Exception:  # noqa: BLE001 — best-effort by contract; see module docstring
-        logger.warning(
-            "Failed to write the conversation turn for job %s",
-            job_id,
-            exc_info=True,
-        )
+    except Exception:  # noqa: BLE001 — best-effort by contract
+        logger.warning("Failed to write the conversation turn for job %s", job_id, exc_info=True)
         return None
-    return report_message_id(conversation_id, job_id)
+    return answer_id if stored else None
 
 
 async def write_job_notice(

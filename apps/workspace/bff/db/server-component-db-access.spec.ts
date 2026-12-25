@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: app/**
 
 import { readFileSync, readdirSync } from 'node:fs'

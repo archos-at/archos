@@ -12,8 +12,6 @@ export const documentFindingsQuerySchema = z.object({
     ),
 })
 
-export type DocumentFindingsQuery = z.infer<typeof documentFindingsQuerySchema>
-
 export interface DocumentLinks {
   references: ResolvedReference[]
   referencedBy: IncomingReference[]

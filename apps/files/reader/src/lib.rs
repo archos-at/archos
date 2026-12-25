@@ -1,11 +1,9 @@
-pub mod alike;
 mod cell;
 mod footprint;
 mod geometry;
 mod layout;
 mod pdf;
 mod render;
-pub mod rooms;
 mod stack;
 mod tables;
 mod text;
@@ -28,7 +26,6 @@ pub use footprint::Footprint;
 use footprint::Shrunk;
 pub use geometry::{Rect, SMALLEST_PART};
 pub use image::ImageError;
-pub use pdf::{Linework, Stroke};
 pub use render::Raster;
 pub use tint::{Colour, Tint, Tinted, extend as extend_tints, within as tints_within};
 
@@ -203,6 +200,10 @@ impl Pdf {
         u32::try_from(self.parsed.pages().len()).unwrap_or(u32::MAX)
     }
 
+    pub fn page_sizes(&self) -> Vec<(f32, f32)> {
+        guarded(0, || self.parsed.pages().iter().map(printed_size).collect()).unwrap_or_default()
+    }
+
     pub fn pages(&self) -> Vec<Result<Page, PageError>> {
         let count = self.page_count();
         let mut out = Vec::with_capacity(self.parsed.pages().len());
@@ -237,12 +238,6 @@ impl Pdf {
     pub fn page_reading_bytes(&self, number: u32) -> Result<u64, PageError> {
         let page = self.parsed.pages().get(index_of(number)?).ok_or(PageError::OutOfRange(number))?;
         Ok(guarded(number, || content_bytes(page))? + READING_OVERHEAD)
-    }
-
-    pub fn linework(&self, number: u32) -> Result<Linework, PageError> {
-        let parsed = self.parsed_again(number)?;
-        let (page, _) = source(&parsed, number)?;
-        guarded(number, || pdf::linework(page, &InterpreterCache::new()))
     }
 
     pub fn render(&self, number: u32, long_side: u32) -> Result<Raster, PageError> {
@@ -348,6 +343,11 @@ fn content_bytes(page: &hayro::hayro_syntax::page::Page<'_>) -> u64 {
 
 fn user_unit(page: &hayro::hayro_syntax::page::Page<'_>) -> f32 {
     page.raw().get::<f32>(b"UserUnit".as_slice()).filter(|unit| unit.is_finite() && *unit > 0.0).unwrap_or(1.0)
+}
+
+fn printed_size(page: &hayro::hayro_syntax::page::Page<'_>) -> (f32, f32) {
+    let (width, height) = page.render_dimensions();
+    (width * user_unit(page), height * user_unit(page))
 }
 
 fn guarded<T>(page: u32, work: impl FnOnce() -> T) -> Result<T, PageError> {

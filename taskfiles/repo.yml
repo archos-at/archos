@@ -1,6 +1,11 @@
 version: '3'
 
 tasks:
+  hooks:install:
+    desc: Install the git hooks every worktree of this clone shares; each commit then runs its own checkout's prek (task setup runs this)
+    cmds:
+      - bash scripts/checkout.sh hooks
+
   agents:setup:
     desc: Publish every skill in apm.yml into the harness directories it targets
     cmds:
@@ -15,7 +20,11 @@ tasks:
         if [ "$have" != "{{.AGENT_BROWSER_VERSION}}" ]; then
           npm i -g agent-browser@{{.AGENT_BROWSER_VERSION}}
         fi
-      - agent-browser doctor || true
+      - |
+        agent-browser doctor || {
+          chromium=$(node scripts/browser/chromium.mjs) &&
+            echo "agents:browser: agent-browser found no Chrome that starts. Playwright's does: export AGENT_BROWSER_EXECUTABLE_PATH=$chromium"
+        } || true
 
   agents:audit:
     desc: Fail when apm.lock.yaml is stale against skills/, or the deployed skills have drifted
@@ -87,15 +96,15 @@ tasks:
       - '{{.RELNOTES}} publish {{.CLI_ARGS}}'
 
   generate:
-    desc: 'Rewrite every file generated from code (generator scripts, the fixtures specs and tests hold, apm.lock.yaml), then commit what it lists'
+    desc: 'Rewrite the generated files your change since origin/develop reaches (generator scripts, the fixtures specs and tests hold, apm.lock.yaml), then commit what it lists. Every file: -- --all; only name them: -- --list'
     cmds:
-      - 'APM_VERSION={{.APM_VERSION}} {{.PY}} scripts/generate.py {{.CLI_ARGS}}'
+      - 'APM_VERSION={{.APM_VERSION}} {{.PY}} scripts/generate/all.py {{.CLI_ARGS}}'
 
   baselines:tighten:
     desc: Lower every shrink-only ratchet baseline to the tree, so a gain cannot be spent again
     cmds:
-      - for: [check_file_size, check_nesting, check_comments, check_brand_names, check_brand_prose, check_country_in_code, check_domain_language]
-        cmd: '{{.VENV_BIN}}/python{{.EXE}} scripts/{{.ITEM}}.py --update'
+      - for: [check_file_size, check_nesting, check_comments, check_brand_names, check_brand_prose, check_country_in_code, check_english_names]
+        cmd: '{{.VENV_BIN}}/python{{.EXE}} ci/checks/{{.ITEM}}.py --update'
 
   lint:repo:
     desc: the pre-commit hooks (prek) across the whole repo, plus the agent-skill lockfile — the same scope CI lints
@@ -103,13 +112,20 @@ tasks:
       - '{{.VENV_BIN}}/prek{{.EXE}} run --all-files'
       - task: agents:audit
 
+  lint:changed:
+    desc: 'The pre-commit hooks (prek) on the files a change touches, as a commit runs them (verify:fast runs it; LINT_FILES names a NUL-separated list)'
+    requires:
+      vars: [LINT_FILES]
+    cmds:
+      - '{{.VENV_BIN}}/prek{{.EXE}} run --files0-from "{{.LINT_FILES}}"'
+
   legacy:soon:
     desc: 'Fail when a legacy marker expires within 7 days, the warning CI gives on every PR and daily on develop: task legacy:soon [-- --today YYYY-MM-DD]'
     cmds:
-      - python3 scripts/check_legacy_expiry.py --within 7 {{.CLI_ARGS}}
+      - python3 ci/checks/check_legacy_expiry.py --within 7 {{.CLI_ARGS}}
 
   local:up:
-    desc: 'Start the whole app locally (Postgres, Redis, fake WorkOS, backend api + chat, UI) and migrate; open http://localhost:3000 with `task local:session`'
+    desc: 'Start the whole app locally on the code as it is now, without Docker or an account, and wait until a page renders. Run it again after an edit: only what changed is rebuilt or restarted. Then open the address it prints and pick a person'
     cmds:
       - bash scripts/local-stack/local-stack.sh up
 
@@ -123,15 +139,45 @@ tasks:
     cmds:
       - bash scripts/local-stack/local-stack.sh down
 
+  local:reset:
+    desc: Stop this checkout's local stack and drop its database, files and logs; evidence, explorations and measurements stay
+    cmds:
+      - bash scripts/local-stack/local-stack.sh reset
+
+  local:sample:
+    desc: 'Fill the local office through the app itself, in 5 to 10 s: a project with plans in two indexes, a model, a photo, a page, notes, an answered chat, an open point for Clara and a weekly task, and two more projects. Run again it changes nothing'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh sample
+
+  local:check:
+    desc: 'Prove a running local stack in 90 s: a browser signs in, a document is read (a PDF, and found by its text, once `local:files` has built the real file service), a chat is answered, and every page of the sample project opens with the usual flags and again with all of them on. `-- usual` or `-- all` does the half of these flags'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh check {{.CLI_ARGS}}
+
+  local:flags:
+    desc: 'The feature flags of the local office, or a change to them: `-- all`, `-- default`, `-- none`, `-- +skills,-web-search`. In a browser they hold from the next sign-in, or within five minutes'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh flags {{.CLI_ARGS}}
+
+  local:files:
+    desc: Build the real file service (apps/files) for the local stack, once per state of its code; `local:up` then reads PDFs and finds passages. Seven to nine minutes the first time on a machine with four cores, half a minute after a change. Needs Rust and 2 GB, shared by every checkout
+    cmds:
+      - bash scripts/local-stack/local-stack.sh files
+
   local:status:
     desc: Which process of the local stack runs, on which port, and where its logs are
     cmds:
       - bash scripts/local-stack/local-stack.sh status
 
   local:session:
-    desc: 'Print a `wos-session` cookie value for a local user (`-- anna` or `-- bert`) to put in a browser or a curl call'
+    desc: 'Print a `wos-session` cookie value for a local user (`-- anna`, `-- bert` or `-- clara`) for a curl call or a script; a person signs in at the address `local:status` prints'
     cmds:
       - bash scripts/local-stack/local-stack.sh session {{.CLI_ARGS}}
+
+  local:sweep:
+    desc: 'Run one scheduled sweep of a running local stack now, which runs none on a clock (`-- page-settling`; without a name it lists them)'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh sweep {{.CLI_ARGS}}
 
   local:smoke:
     desc: 'Browser check of a running local stack: anna adds a memory note, bert sees none (Playwright)'
@@ -147,3 +193,8 @@ tasks:
     desc: 'Bombadil explores a running local stack as anna from a path (`-- /app/projects`), checking scripts/local-stack/bombadil/spec.ts; EXPLORE_MINUTES (5) bounds it, the trace lands in the stack directory'
     cmds:
       - bash scripts/local-stack/local-stack.sh explore {{.CLI_ARGS}}
+
+  local:measure:
+    desc: 'Layout shift, LCP, serious axe findings and sideways overflow of the main pages on a desktop and a phone, and the shift while clicking through them, against a budget (`-- /app/inbox` for one page); needs the production UI and switches the flags in LOCAL_STACK_MEASURE_FLAGS on for the run; captures land in the stack directory'
+    cmds:
+      - bash scripts/local-stack/local-stack.sh measure {{.CLI_ARGS}}
