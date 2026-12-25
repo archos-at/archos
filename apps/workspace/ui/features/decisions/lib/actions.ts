@@ -28,6 +28,7 @@ export function offeredActions(decision: DecisionView, mayRecord: boolean): Offe
       ['withdraw', may.withdraw && may.putRight],
       ['decide', may.decide],
       ['instead', mayRecord && decision.standing === 'outdated' && decision.nowHolds.length === 0],
+      ['holdsAgain', may.takeBack && decision.standing === 'outdated'],
       ['change', change && !mine && !may.putRight],
       ['remind', may.remind && !returned],
     ]),
@@ -36,7 +37,6 @@ export function offeredActions(decision: DecisionView, mayRecord: boolean): Offe
       ['answer', may.answer && !mine && !returned],
       ['answerAfterAll', may.answer && returned],
       ['takeBack', may.takeBack && decision.standing !== 'outdated'],
-      ['holdsAgain', may.takeBack && decision.standing === 'outdated'],
       ['withdraw', may.withdraw && !may.putRight],
     ]),
   }

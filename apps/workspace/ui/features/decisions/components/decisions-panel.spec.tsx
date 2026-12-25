@@ -54,6 +54,7 @@ const foldersIn = (decisions: readonly DecisionView[]): DecisionList['folders'] 
   })
 const ok = (body: unknown): Response => new Response(JSON.stringify(body), { status: 200 })
 const refuse = (status: number, reason: string): Response => new Response(JSON.stringify({ error: 'x', code: 'CONFLICT', details: { reason } }), { status })
+const besides = ({ id, number, statement, folder, appliesTo }: DecisionView): DecisionView['alongside'][number] => ({ decisionId: id, number, statement, folder, appliesTo })
 const list = (): DecisionList => ({ decisions: log, nextCursor: null, folders: foldersIn(log), mayRecord: true, leads })
 const answered = (after: DecisionView): Response => ok({ answered: [{ decisionId: after.id, decision: after, refused: null }] })
 
@@ -214,7 +215,6 @@ describe('folders', () => {
 })
 
 describe('answering', () => {
-  const besides = ({ id, number, statement, folder, appliesTo }: DecisionView): DecisionView['alongside'][number] => ({ decisionId: id, number, statement, folder, appliesTo })
 
   it('sends the yes for the words the person read, not for words that came in meanwhile', async () => {
     log = [waits(1, 'Kappung 1 %')]
@@ -630,6 +630,21 @@ it('ends one that holds without a new sentence, names what took its place, and t
   expect(toast.success).toHaveBeenCalledWith('“Gaskessel bleibt.” no longer holds.', { action: { label: 'Take back', onClick: expect.any(Function) } })
 })
 
+it('tells whoever cannot end one who can, instead of leaving the choice out', async () => {
+  log = [decision(1, 'Besucher gehen hinten hinein.', { confirmedByName: 'Julian Thaler', may: { sort: true } })]
+  const user = show(log[0])
+  await press(user, 'change')
+  expect(screen.queryByTestId('decision-changing-over')).toBeNull()
+  expect(screen.getByTestId('decision-changing-over-not-mine')).toHaveTextContent('It no longer holdsJulian Thaler or the project lead can note that. Until then it goes on holding.')
+})
+
+it('names on one that holds what waits beside it', () => {
+  const rubber = decision(1, 'Kautschuk in allen Gängen.', { folder: 'Böden' })
+  log = [rubber, waits(2, 'Gehbereich in Terrazzo.', { folder: 'Böden', alongside: [besides(rubber)] })]
+  show(rubber)
+  expect(screen.getByTestId('decision-around')).toHaveTextContent('Not confirmed yet beside itGehbereich in Terrazzo.')
+})
+
 it('says on one that was ended what holds instead, and then asks for no new sentence', () => {
   const pump = decision(2, 'Wärmepumpe')
   const oil = decision(3, 'Ölkessel', { standing: 'replaced' })
@@ -638,6 +653,7 @@ it('says on one that was ended what holds instead, and then asks for no new sent
   expect(screen.getByTestId('decision-around')).toHaveTextContent('Replaces')
   expect(screen.getByTestId('decision-around')).toHaveTextContent('Wärmepumpe')
   expect(screen.queryByTestId('decision-page-instead')).toBeNull()
+  expect(screen.getByTestId('decision-page-holdsAgain')).toHaveTextContent('It holds after all')
 })
 
 it('shows with a filter how many of these no longer hold', async () => {
