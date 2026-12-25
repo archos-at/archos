@@ -25,17 +25,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
-import { isSwitchSetting } from '@/lib/retrieval-settings/catalog'
-
-interface DefinitionDto {
-  key: string
-  defaultValue: number
-  min: number
-  max: number
-  allowedValues?: number[]
-  label: string
-  description: string
-}
+import { isSwitchSetting, type RetrievalSettingDefinition } from '@/lib/retrieval-settings/catalog'
 
 interface SettingDto {
   key: string
@@ -47,13 +37,13 @@ interface SettingDto {
 }
 
 interface PayloadDto {
-  definitions: DefinitionDto[]
+  definitions: RetrievalSettingDefinition[]
   settings: SettingDto[]
 }
 
 export function parseSettingValue(
   raw: string,
-  definition: Pick<DefinitionDto, 'min' | 'max' | 'allowedValues'>
+  definition: Pick<RetrievalSettingDefinition, 'min' | 'max' | 'allowedValues'>
 ): number | null {
   const text = raw.trim()
   if (!/^-?\d+$/.test(text)) return null
