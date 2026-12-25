@@ -231,7 +231,6 @@ export const chat: typeof en.chat = {
     },
   },
   sourceTray: {
-    read: '{count, plural, other {# gelesen}}',
     previous: 'Frühere Quellen',
     next: 'Weitere Quellen',
     unused: '{count, plural, other {# gelesen, nicht zitiert}}',
@@ -772,8 +771,7 @@ export const chat: typeof en.chat = {
       newer: 'Neuere Fassung',
       side: '{side}, Seite {page}',
       open: '{side}, Seite {page}: mit den Änderungen öffnen',
-      minor: '{count, plural, one {und # kleinere Änderung} other {und # kleinere Änderungen}}',
-      minorNote: 'Vermutlich keine Planänderung',
+      minor: '{count, plural, one {# kleinere Änderung} other {# kleinere Änderungen}}',
       openCompare: 'Im Vergleich öffnen',
       against: 'Verglichen mit {name}',
       openCompareLabel: '{title}: im Vergleich öffnen',

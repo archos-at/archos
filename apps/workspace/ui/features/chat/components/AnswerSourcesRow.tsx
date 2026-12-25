@@ -132,7 +132,7 @@ export const AnswerSourcesRow: FC<AnswerSourcesRowProps> = ({
     )
   }
 
-  if (layout === 'strip' && cardsShown) return null
+  if (layout === 'strip' && (cardsShown || documents.every(({ isNamedByCard }) => isNamedByCard))) return null
 
   const chips = documents.map((doc) => {
         const numbers = citationNumbers(doc)

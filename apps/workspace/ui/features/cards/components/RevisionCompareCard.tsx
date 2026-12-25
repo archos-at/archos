@@ -16,7 +16,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { returnSheet, sendSheet, useIsSheetInTheAir, useIsSheetOnItsWay, useSheetFlight } from '@/features/documents/lib/sheet-flight'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { requestRevisionCompare } from '@/lib/documents/compare-request'
-import { NO_VISIBLE_CHANGE, isMinor, numberRegions, type NumberedRegion } from '@/lib/documents/revision-compare-types'
+import { NO_VISIBLE_CHANGE, isMinor, numberRegions, worthALook, type NumberedRegion } from '@/lib/documents/revision-compare-types'
 import { sharedSheetName } from '@/lib/documents/sheet-name'
 import { cn } from '@/lib/utils'
 import { comparedRegions, comparisonKey } from '@/shared/cards/compared-on-plan'
@@ -39,18 +39,10 @@ const THUMBNAIL_MAX_HEIGHT = 300
 
 const MARK_COLOR = rgbCss(MARK_INK)
 
-const LISTED_MINOR = 3
-
-/** Every change of the page, numbered as the comparison they open in numbers them; many minor ones share one line. */
-export const numberedChanges = (
-  changes: RevisionCompareData['changes'],
-  page: number,
-): { marked: NumberedRegion[]; listed: NumberedRegion[]; folded: number } => {
-  const marked = numberRegions(comparedRegions(changes, page))
-  const worth = marked.filter(({ region }) => !isMinor(region))
-  const minor = marked.length - worth.length
-  const listsAll = worth.length === 0 || minor <= LISTED_MINOR
-  return { marked, listed: listsAll ? marked : worth, folded: listsAll ? 0 : minor }
+/** The changes worth a look, numbered as the comparison they open in numbers them, and how many small ones only that comparison shows. */
+export const numberedChanges = (changes: RevisionCompareData['changes'], page: number): { listed: NumberedRegion[]; minor: number } => {
+  const { worth, minor } = worthALook(numberRegions(comparedRegions(changes, page)), ({ region }) => region)
+  return { listed: worth, minor }
 }
 
 export const changeRegions = (changes: readonly NumberedRegion[]): NumberedPageRegion[] =>
@@ -68,13 +60,13 @@ export const sidePlace = (id: string, name: string, page: number): PagePlace => 
 
 const sheetIn = (picture: HTMLElement | null): HTMLElement | null => picture?.querySelector<HTMLElement>('[data-slot=page-sheet]') ?? null
 
-const ROW = 'flex w-full items-start gap-2.5 px-4 py-2.5 text-left text-sm transition-colors duration-quick ease-out motion-reduce:transition-none'
+const ROW = 'flex w-full items-start gap-2.5 px-4 py-2 text-left text-sm transition-colors duration-quick ease-out motion-reduce:transition-none'
 
 /** What a comparison found, as one numbered list. A press shows the change on the plan beside the chat; while the plan stands there, the card needs no picture of its own. */
 export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, newerId, olderName, newerName, page, changes, summary, eager }) => {
   const t = useTranslations(chatCopy)
   const key = comparisonKey(olderId, newerId, page)
-  const { marked, listed, folded } = numberedChanges(changes, page)
+  const { listed, minor } = numberedChanges(changes, page)
   const isInView = useFilePreviewStore((state) => state.file?.id === newerId && !state.hidden)
   const isDrawn = useComparedOnPlan((state) => state.drawnOn[newerId] === key)
   const onPlan = isDrawn && isInView
@@ -92,7 +84,6 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
   useEffect(() => {
     if (onPlan && document.activeElement === picture.current) list.current?.querySelector('button')?.focus({ preventScroll: true })
   }, [onPlan])
-  const worthMore = listed.some(({ region }) => !isMinor(region))
   const sheet = sharedSheetName(olderName, newerName)
   const title = sheet ? t('cards.revisionCompare.title', { sheet, page }) : t('cards.revisionCompare.page', { page })
   const older = olderName ?? t('cards.revisionCompare.older')
@@ -140,7 +131,7 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
             maxHeight={THUMBNAIL_MAX_HEIGHT}
             clip={false}
             className={cn(isInTheAir && 'invisible')}
-            marks={changeRegions(marked)}
+            marks={changeRegions(listed)}
             lazy={!eager}
             label={t('cards.revisionCompare.side', { side: newer, page })}
           />
@@ -155,7 +146,7 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
         </p>
       </div>
       {listed.length > 0 ? (
-        <ol ref={list} data-testid="revision-compare-summary" className="divide-border border-base divide-y border-t">
+        <ol ref={list} data-testid="revision-compare-summary" className="pb-1.5">
           {listed.map(({ number, region }) => (
             <li key={number} data-testid="revision-compare-change">
               <button
@@ -173,19 +164,18 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
                 <PlaceDot mark={number} quiet={isMinor(region)} />
                 <span className={cn('min-w-0', isMinor(region) ? 'text-muted-foreground' : 'text-foreground font-medium')}>
                   {region.label}
-                  {isMinor(region) && worthMore && <span className="card-caption block">{t('cards.revisionCompare.minorNote')}</span>}
                 </span>
               </button>
             </li>
           ))}
-          {folded > 0 && (
-            <li className="card-caption text-muted-foreground py-2.5 pr-4 pl-[46px]" data-testid="revision-compare-minor">
-              {t('cards.revisionCompare.minor', { count: folded })}
+          {minor > 0 && !comparable && (
+            <li className="card-caption text-muted-foreground py-2 pr-4 pl-[46px]" data-testid="revision-compare-minor">
+              {t('cards.revisionCompare.minor', { count: minor })}
             </li>
           )}
         </ol>
       ) : (
-        <ul data-testid="revision-compare-summary" className="divide-border border-base divide-y border-t">
+        <ul data-testid="revision-compare-summary" className="pb-1.5">
           {summary.map((line, index) => (
             <li key={index} className={ROW}>
               {line === NO_VISIBLE_CHANGE && <Check aria-hidden className="text-muted-foreground mt-0.5 size-4 shrink-0" />}
@@ -205,6 +195,11 @@ export const RevisionCompareCard: FC<RevisionCompareCardProps> = ({ olderId, new
         >
           {t('cards.revisionCompare.openCompare')}
           <ChevronRight aria-hidden className="size-3.5" />
+          {minor > 0 && (
+            <span className="ml-auto text-xs" data-testid="revision-compare-minor">
+              {t('cards.revisionCompare.minor', { count: minor })}
+            </span>
+          )}
         </button>
       )}
     </Card>

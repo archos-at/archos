@@ -17,7 +17,7 @@ import {
 import { useChatStore } from '@/features/chat/store'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { isMinor, type CompareRegion } from '@/lib/documents/revision-compare-types'
+import { isMinor, worthALook, type CompareRegion } from '@/lib/documents/revision-compare-types'
 import { cn } from '@/lib/utils'
 import type { PlanRevision } from '@/shared/cards/answer-places'
 import { comparedOnPlan, type ComparedOnPlan } from '@/shared/cards/compared-on-plan'
@@ -187,7 +187,8 @@ function ComparisonOnPage({ comparison, newer, inert, isNamedElsewhere, loadSour
   loadSource: SourceLoader
 }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const { key, page, changes, alignment } = comparison
+  const { key, page, alignment } = comparison
+  const changes = useMemo(() => worthALook(comparison.changes, ({ region }) => region).worth, [comparison.changes])
   const root = useRef<HTMLDivElement | null>(null)
   const hasLanded = !useIsSheetOnItsWay(newer.id)
   const [hasInk, setHasInk] = useState(false)
@@ -271,8 +272,7 @@ export function PlanComparisonLine({ comparison, narrow }: { comparison: Compare
 export function PlanComparisonSteps({ comparison }: { comparison: ComparedOnPlan }): JSX.Element {
   const t = useTranslations(filesCopy)
   const { key } = comparison
-  const worth = comparison.changes.filter(({ region }) => !isMinor(region))
-  const changes = worth.length > 0 ? worth : comparison.changes
+  const changes = worthALook(comparison.changes, ({ region }) => region).worth
   const { pressed } = useLookedAtChange(key)
   const at = changes.findIndex(({ number }) => number === pressed)
   const shown = changes[at]

@@ -4,7 +4,7 @@ import { documentDisplayName } from '../document-names'
 import type { CitedDocument } from './model'
 
 const planOf = (id: string, name: string | null | undefined): CitedDocument[] =>
-  name ? [{ id, storedDocumentId: id, title: documentDisplayName(name), fileName: name, shelf: 'project', kind: 'project', tint: KIND_TO_SIGNAL.project, loci: [] }] : []
+  name ? [{ id, storedDocumentId: id, title: documentDisplayName(name), fileName: name, shelf: 'project', kind: 'project', tint: KIND_TO_SIGNAL.project, isNamedByCard: true, loci: [] }] : []
 
 /** The two revisions each comparison of an answer was drawn from: what it says about them rests on these sheets. */
 export function comparedDocuments(cards: readonly unknown[] | undefined): CitedDocument[] {

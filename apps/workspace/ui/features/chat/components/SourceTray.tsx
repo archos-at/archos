@@ -1,15 +1,14 @@
 'use client'
 
-import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FC } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type FC } from 'react'
 import { AnimatePresence, motion, motionMove, motionQuickExit, useMotionToken } from '@/components/motion'
-import { HeightExpand } from '@/components/motion/height-arrival'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import { ChevronRight } from 'lucide-react'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { iconForTint } from '@/features/layout/components/SourceSignalChip'
 import { cn } from '@/lib/utils'
-import { citationNumbers, documentCardLabel, isCited, type CitedDocument } from '../lib/citations'
+import { citationNumbers, documentTabLabel, isCited, type CitedDocument } from '../lib/citations'
 import { documentLocation, documentLocationDetail } from '../lib/derivation-basis'
 import { documentEdition, documentShortName } from '../lib/document-names'
 import { isFilePeekVisible, useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
@@ -79,15 +78,11 @@ const TrayCard: FC<{ document: CitedDocument; anchorPrefix: string; numbered: bo
       onPointerMove={() => point(true)}
       onPointerLeave={() => point(false)}
       style={{ '--card-line': `var(--source-${doc.tint})` } as CSSProperties}
-      className="bg-card border-base duration-quick relative flex h-full min-h-[92px] min-w-0 flex-col rounded-surface border px-2.5 pt-2 pb-2 shadow-xs transition-[border-color,box-shadow] ease-out data-pointed:border-(--card-line) data-open:border-(--card-line) data-lit:border-(--card-line) data-lit:shadow-[0_0_0_1px_var(--card-line)] motion-reduce:transition-none"
+      className="bg-card border-base duration-quick relative flex h-full min-h-[76px] min-w-0 flex-col rounded-surface border px-2.5 pt-2 pb-2 shadow-xs transition-[border-color,box-shadow] ease-out data-pointed:border-(--card-line) data-open:border-(--card-line) data-lit:border-(--card-line) data-lit:shadow-[0_0_0_1px_var(--card-line)] motion-reduce:transition-none"
     >
       {numbers.map((number) => (
         <span key={number} id={`${anchorPrefix}${number}`} className="absolute top-0 scroll-mt-24" />
       ))}
-      <span className="text-muted-foreground mb-0.5 flex min-w-0 items-center gap-1.5 text-xs leading-4 font-medium">
-        <Icon className="size-3 shrink-0" style={{ color: `var(--source-${doc.tint})` }} aria-hidden />
-        <span className="truncate">{documentCardLabel(doc, title, t)}</span>
-      </span>
       <SourcePreviewChip
         citation={{ document: { ...doc, title } }}
         variant="card"
@@ -98,7 +93,8 @@ const TrayCard: FC<{ document: CitedDocument; anchorPrefix: string; numbered: bo
           '[&_[title]]:text-[13px] [&_[title]]:leading-[18px] [&_[title]]:[overflow-wrap:anywhere] [&_[title]]:hyphens-auto [&_[title]]:[hyphenate-limit-chars:12_5_5]',
         )}
       />
-      <span className="mt-auto flex min-h-[26px] items-center gap-2 pt-1.5">
+      <span className="mt-auto flex min-h-[26px] items-center gap-1.5 pt-1.5">
+        <Icon className="size-3 shrink-0" style={{ color: `var(--source-${doc.tint})` }} role="img" aria-label={documentTabLabel(doc, t)} />
         <span className="text-muted-foreground min-w-0 flex-1 truncate text-xs tabular-nums" title={documentLocationDetail(t, doc)}>
           {location}
         </span>
@@ -136,14 +132,12 @@ export const SourceTray: FC<{
   const { cards, unused } = useMemo(() => trayDocuments(arrived, live), [arrived, live])
   const order = cards.map(({ id }) => id).join('|')
   const [showsUnused, setShowsUnused] = useState(false)
-  const unusedId = useId()
   const move = useMotionToken(motionMove)
   const leave = useMotionToken({ ...motionQuickExit, duration: LEAVE_SECONDS })
   const waits = move.duration === 0 ? 0 : LEAVE_SECONDS
-  const edges = { previousLabel: t('sourceTray.previous'), nextLabel: t('sourceTray.next') }
   return (
-    <div className="flex flex-col gap-2 px-2.5 pb-2.5" data-testid="source-tray">
-      <CardShelf label={t('answerSources.ariaLabel')} count={cards.length} {...edges}>
+    <div className="px-2.5 pb-2.5" data-testid="source-tray">
+      <CardShelf label={t('answerSources.ariaLabel')} count={cards.length + (showsUnused ? unused.length : 0)} previousLabel={t('sourceTray.previous')} nextLabel={t('sourceTray.next')}>
         <AnimatePresence mode="popLayout" initial={live}>
           {cards.map((doc, index) => (
             <motion.li
@@ -160,41 +154,32 @@ export const SourceTray: FC<{
             </motion.li>
           ))}
         </AnimatePresence>
-      </CardShelf>
-      {live ? (
-        <span className="text-muted-foreground px-1.5 text-xs leading-5 tabular-nums pointer-coarse:leading-11">{t('sourceTray.read', { count: cards.length })}</span>
-      ) : (
-        unused.length > 0 && (
-          <>
+        {!live && unused.length > 0 && (
+          <li key="unused" className="flex shrink-0 snap-start">
             <button
               type="button"
               data-attr="source-tray-rest"
               data-testid="source-tray-rest"
               aria-expanded={showsUnused}
-              aria-controls={unusedId}
               onClick={() => setShowsUnused(!showsUnused)}
               className={cn(
-                'text-muted-foreground hover:text-foreground duration-quick animate-in fade-in-0 inline-flex items-center gap-1 self-start rounded-control px-1.5 text-xs leading-5 tabular-nums transition-colors ease-out motion-reduce:animate-none pointer-coarse:min-h-11',
+                'text-muted-foreground hover:text-foreground hover:bg-hover duration-quick animate-in fade-in-0 flex items-center gap-1 rounded-surface px-2.5 text-left text-xs tabular-nums transition-colors ease-out motion-reduce:animate-none',
                 FOCUS_RING_INSET,
               )}
             >
-              {t('sourceTray.unused', { count: unused.length })}
-              <ChevronRight aria-hidden className={cn('duration-quick size-3 transition-transform ease-out motion-reduce:transition-none', showsUnused && 'rotate-90')} />
+              <span className="max-w-[9ch]">{t('sourceTray.unused', { count: unused.length })}</span>
+              <ChevronRight aria-hidden className={cn('duration-quick size-3 shrink-0 transition-transform ease-out motion-reduce:transition-none', showsUnused && 'rotate-180')} />
             </button>
-            <div id={unusedId} inert={!showsUnused} className={cn('-mx-2.5 px-2.5', !showsUnused && '-mt-2')}>
-              <HeightExpand open={showsUnused} className="-mx-2.5 px-2.5">
-                <CardShelf label={t('sourceTray.unused', { count: unused.length })} count={unused.length} {...edges}>
-                  {unused.map((doc) => (
-                    <li key={doc.id} className={CARD}>
-                      <TrayCard document={doc} anchorPrefix={anchorPrefix} numbered={false} />
-                    </li>
-                  ))}
-                </CardShelf>
-              </HeightExpand>
-            </div>
-          </>
-        )
-      )}
+          </li>
+        )}
+        {!live &&
+          showsUnused &&
+          unused.map((doc) => (
+            <li key={doc.id} className={cn(CARD, 'animate-in fade-in-0 duration-base ease-entrance motion-reduce:animate-none')}>
+              <TrayCard document={doc} anchorPrefix={anchorPrefix} numbered={false} />
+            </li>
+          ))}
+      </CardShelf>
     </div>
   )
 }

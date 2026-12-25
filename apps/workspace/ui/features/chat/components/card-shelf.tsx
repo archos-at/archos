@@ -6,6 +6,8 @@ import { prefersReducedMotion } from '@/components/motion'
 import { cn } from '@/lib/utils'
 
 const EDGE_PX = 40
+/** When cards that came, left or moved up have come to rest. */
+const SETTLES_MS = 900
 /** How much of the shelf a press on its edge moves on, so the last card seen stays in view as the first. */
 const PAGE_SHARE = 0.8
 
@@ -37,9 +39,16 @@ export const CardShelf: FC<{ label: string; previousLabel: string; nextLabel: st
     const node = shelf.current
     look()
     if (!node || typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(look)
-    observer.observe(node)
-    return () => observer.disconnect()
+    const sizes = new ResizeObserver(look)
+    sizes.observe(node)
+    const cards = new MutationObserver(look)
+    cards.observe(node, { childList: true })
+    const settled = window.setTimeout(look, SETTLES_MS)
+    return () => {
+      sizes.disconnect()
+      cards.disconnect()
+      window.clearTimeout(settled)
+    }
   }, [look, count])
   const page = (by: 1 | -1): void => shelf.current?.scrollBy({ left: by * shelf.current.clientWidth * PAGE_SHARE, behavior: scrollBehavior() })
   return (
@@ -71,7 +80,7 @@ const EdgeButton: FC<{ side: 'left' | 'right'; label: string; onPress: () => voi
       data-attr={`source-tray-${side === 'left' ? 'previous' : 'next'}`}
       onClick={onPress}
       className={cn(
-        'bg-card border-base text-muted-foreground hover:text-foreground animate-in fade-in-0 duration-quick absolute top-1/2 z-[1] flex size-7 -translate-y-1/2 items-center justify-center rounded-full border shadow-sm transition-colors ease-out motion-reduce:animate-none pointer-coarse:hidden',
+        'bg-card border-base text-muted-foreground hover:text-foreground duration-quick absolute opacity-0 group-hover/shelf:opacity-100 top-1/2 z-[1] flex size-7 -translate-y-1/2 items-center justify-center rounded-full border shadow-sm transition-[color,opacity] ease-out motion-reduce:transition-none pointer-coarse:hidden',
         side === 'left' ? 'left-1.5' : 'right-1.5',
       )}
     >

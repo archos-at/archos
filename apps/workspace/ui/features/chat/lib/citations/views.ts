@@ -114,12 +114,6 @@ export interface SourceTabLabels {
 export const documentShelfLabel = (doc: CitedDocument, t: SourceTabLabels): string | undefined =>
   doc.shelf ? t(`sourceTabs.shelves.${doc.shelf}`) : undefined
 
-/** The kind of source over its title; where the title already says it, the field it belongs to. */
-export const documentCardLabel = (doc: CitedDocument, title: string, t: SourceTabLabels): string => {
-  const label = documentTabLabel(doc, t)
-  return title.toLowerCase().startsWith(label.toLowerCase()) ? t(`sourceTabs.${KIND_TO_SIGNAL[doc.kind]}`) : label
-}
-
 export const documentTabLabel = (doc: CitedDocument, t: SourceTabLabels): string => {
   const lane = modernizeLane(doc.lane?.trim())?.toLowerCase()
   if (lane && isNamedLane(lane)) return t(`sourceTabs.lanes.${lane}`)
