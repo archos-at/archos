@@ -66,7 +66,7 @@ describe('PlanCompareView', () => {
 
   it('counts the places the comparison does not mark, and says that they are not listed', () => {
     const facts = { places: 40, unmarked: 28, shifted: false, anchors: 9, markups: 0 }
-    const many = answerOf({ ...compared(Array.from({ length: 12 }, (_, at) => `Wall ${at}`)).structuredContent, facts })
+    const many = answerOf({ ...(compared(Array.from({ length: 12 }, (_, at) => `Wall ${at}`)).structuredContent as object), facts })
     render(<PlanCompareView app={specApp(() => picture).app} input={INPUT} result={many} hostContext={undefined} />)
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('40 changes')
     expect(screen.getByTestId('plan-compare-unmarked')).toHaveTextContent('28 smaller places are not marked')
