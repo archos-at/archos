@@ -52,10 +52,6 @@ export function useDecisionWords(): DecisionWords {
       const what = t(said, { name: decidedByName ?? someone, on: decidedOn ? formatCalendarDay(decidedOn, locale) : '' })
       return byAgent ? t('told.agentWrote', { what, date: day(createdAt) }) : t('told.wrote', { writer: createdByName ?? someone, what, date: day(createdAt) })
     }
-    const unanswered = (decision: DecisionView): string => {
-      if (decision.waitsForMe || decision.promisedFor) return waits(decision)
-      return decision.remindedAt ? t('told.unconfirmedReminded', { date: day(decision.remindedAt) }) : t('told.unconfirmed')
-    }
     const replaces = (decision: DecisionView): string[] =>
       decision.replaces.filter(({ confirmed }) => confirmed).map(({ statement }) => (statement === null ? t('told.replacesInternal') : t('told.replaces', { statement })))
     const told = (decision: DecisionView): string[] => {
@@ -64,7 +60,7 @@ export function useDecisionWords(): DecisionWords {
       if (decision.standing === 'not_decided') return [...(decision.decidedByName ? [t('told.claimed', { name: decision.decidedByName })] : []), t('told.denied')]
       const { question, questionByName, questionAt } = decision
       const answers = question && questionAt ? [t('told.answers', { question, name: questionByName ?? someone, date: day(questionAt) })] : []
-      if (claims(decision)) return [claimed(decision), ...unproven(decision), ...reason, ...answers, unanswered(decision)]
+      if (claims(decision)) return [claimed(decision), ...unproven(decision), ...reason, ...answers, waits(decision)]
       const lines = [decided(decision, decision.createdAt), ...unproven(decision), ...reason, ...answers]
       if (decision.standing === 'unconfirmed') return [...lines, waits(decision)]
       return lines

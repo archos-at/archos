@@ -118,7 +118,7 @@ describe('folders', () => {
     const user = show()
     await user.click(screen.getByRole('button', { name: /Open.*Dach/ }))
     expect(statements()).toEqual(['Zink', 'Blech'])
-    expect(screen.getAllByTestId('decision-state')[1]).toHaveTextContent('Unconfirmed · waits for Anna')
+    expect(screen.getAllByTestId('decision-state')[1]).toHaveTextContent('Not confirmed yet · waits for Anna')
     expect(window.location.pathname).toBe('/app/projects/p1/files/decisions/Dach')
     expect(screen.queryByTestId('decision-folders')).toBeNull()
   })
@@ -176,9 +176,9 @@ describe('folders', () => {
     log = [waits(1, 'Zink', { folder: 'Dach', askedName: 'Karim' }), decision(2, 'Eiche', { folder: 'Boden' })]
     const user = show()
     await user.click(document.querySelector('[data-testid=decisions-search] input')!)
-    await user.click(await screen.findByText('Unconfirmed', { selector: '[data-testid=decision-filters] *' }))
+    await user.click(await screen.findByText('Not confirmed yet', { selector: '[data-testid=decision-filters] *' }))
     await waitFor(() => expect(statements()).toEqual(['Zink']))
-    await user.keyboard('{Escape}')
+    expect(screen.queryByTestId('decision-filters')).toBeNull()
     await user.click(screen.getByTestId('decision'))
     expect(window.location.pathname).toBe('/app/projects/p1/files/decisions/Dach/1')
     await user.click(screen.getByRole('button', { name: 'Back to what was found' }))
@@ -270,7 +270,7 @@ describe('answering', () => {
     const claim = { askedUserId: 'user_ben', askedName: 'Ben', decidedByUserId: 'user_ben', decidedByName: 'Ben', createdByName: 'Mia', decidedOn: null }
     log = [waits(1, 'Fliesen hell', { ...claim, waitsForMe: false })]
     show(log[0])
-    expect(screen.getByTestId('decision-told')).toHaveTextContent(/Mia wrote down on .* that Ben decided this\. That is not confirmed yet\./)
+    expect(screen.getByTestId('decision-told')).toHaveTextContent(/Mia wrote down on .* that Ben decided this\. Waits for Ben\./)
     expect(screen.queryByTestId('decision-page-yes')).toBeNull()
   })
 
@@ -284,6 +284,19 @@ describe('answering', () => {
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0].body.answers?.[0]).toEqual({ decisionId: log[0].id, revision: 1, answer: 'yes', replaces: [holds.id] })
     expect(screen.queryByTestId('decision-answer')).toBeNull()
+  })
+
+  it('sends a double click on the page once', async () => {
+    log = [waits(1, 'Zink')]
+    write = () => {
+      log = [decision(1, 'Zink')]
+      return answered(log[0])
+    }
+    const user = show(log[0])
+    await user.dblClick(screen.getByTestId('decision-page-yes'))
+    await waitFor(() => expect(toast.success).toHaveBeenCalledOnce())
+    expect(sent).toHaveLength(1)
+    expect(toast.error).not.toHaveBeenCalled()
   })
 
   it('asks on the page too what becomes of the one that holds', async () => {
@@ -620,6 +633,44 @@ it('says who reads an internal decision once it is passed on, and leaves it', as
   await waitFor(() => expect(statements()).toEqual([expect.stringContaining('Pauschale')]))
   expect(window.location.pathname).toMatch(/\/decisions\/Honorar$/)
   expect(screen.queryByText(/does not exist any more/)).toBeNull()
+})
+
+it('says who was asked once a sentence is saved that somebody else decided', async () => {
+  log = [decision(1, 'Zink')]
+  write = () => ok({ decision: waits(2, 'Tor in Lärche', { waitsForMe: false, askedName: 'Ben' }) })
+  const user = show()
+  await user.click(screen.getByTestId('decision-new'))
+  await user.type(screen.getByTestId('decision-statement'), 'Tor in Lärche{Enter}')
+  await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Ben was asked.'))
+})
+
+it('says who can mend a typing mistake to whoever cannot', async () => {
+  log = [decision(1, 'Tor in Lerche', { may: { sort: true } })]
+  const user = show(log[0])
+  await press(user, 'change')
+  expect(screen.getByTestId('decision-changing-not-mine')).toHaveTextContent('Only Anna can mend a typing mistake in the sentence.')
+})
+
+it('opens only what is undecided for whoever comes from the open points', () => {
+  log = [decision(1, 'Zink', { folder: 'Dach' }), waits(2, 'Blech', { folder: 'Dach' }), decision(3, 'Lärche oder Fichte?', { standing: 'open' })]
+  nav.params = new URLSearchParams('undecided')
+  open()
+  expect(statements().sort()).toEqual(['Blech', 'Lärche oder Fichte?'])
+})
+
+it('says that one is withdrawn, and leaves the focus in the list', async () => {
+  log = [waits(1, 'Zink', { folder: 'Dach', waitsForMe: false, may: { answer: false, withdraw: true } }), decision(2, 'Blech', { folder: 'Dach' })]
+  const gone = log[0]
+  write = () => {
+    log = [log[1]]
+    return ok({ answered: [{ decisionId: gone.id, decision: null, refused: null }] })
+  }
+  const user = show(gone)
+  await choose(user, 'withdraw')
+  await user.click(await screen.findByTestId('decision-withdraw-confirm'))
+  await waitFor(() => expect(statements()).toEqual(['Blech']))
+  expect(toast.success).toHaveBeenCalledWith('Withdrawn.')
+  await waitFor(() => expect(document.body).not.toHaveFocus())
 })
 
 describe('reminding', () => {

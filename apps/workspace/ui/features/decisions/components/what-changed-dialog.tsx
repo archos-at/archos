@@ -38,6 +38,11 @@ export function WhatChangedDialog({ open, decision, onDecidedAnew, onPutRight, o
             </button>
           ))}
         </div>
+        {!decision.may.correct && (
+          <p className="text-muted-foreground text-sm" data-testid="decision-changing-not-mine">
+            {decision.confirmedByName ? t('changing.slipOf', { name: decision.confirmedByName }) : t('refused.not-yours-to-correct')}
+          </p>
+        )}
       </DialogContent>
     </Dialog>
   )

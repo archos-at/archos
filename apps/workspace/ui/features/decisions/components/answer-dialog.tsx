@@ -100,6 +100,8 @@ export function AnswerDialog({
       onOutOfSight(decision)
     }
     confirmed.current.push(...done.answered.flatMap((one) => (one.decision?.may.takeBack ? [one.decision] : [])))
+    const [after] = done.answered
+    if (given.answer === 'someone_else' && after?.decision?.standing === 'unconfirmed' && after.decision.askedName) toast.success(t('nowAsked', { name: after.decision.askedName }))
     outdated.current.push(...done.answered.flatMap((one) => (one.decision?.standing === 'outdated' ? [{ over: one.decision, holdOn: decision.replaces.filter(({ holds }) => holds) }] : [])))
     setAnswered((was) => new Set(was).add(decision.id))
     next()

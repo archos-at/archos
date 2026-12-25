@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, type JSX } from 'react'
+import { useRef, useState, type JSX } from 'react'
 import { SlidersHorizontal, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Chip, ChipLabel } from '@/components/ui/chip'
@@ -31,6 +31,16 @@ export function DecisionsSearch({
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  const chosen = useRef(false)
+  const choose = (next: DecisionFilters): void => {
+    onFilters(next)
+    if (phone) return
+    chosen.current = true
+    setOpen(false)
+    box.current?.querySelector('input')?.focus()
+    chosen.current = false
+  }
   const field = (
     <FileSearchField
       className={phone ? 'flex-1' : 'w-full'}
@@ -38,7 +48,7 @@ export function DecisionsSearch({
       value={query}
       onChange={(next) => {
         onQuery(next)
-        if (!phone) setOpen(true)
+        if (!phone) setOpen(false)
       }}
       onSubmit={() => setOpen(false)}
       onClear={() => onQuery('')}
@@ -58,7 +68,7 @@ export function DecisionsSearch({
             </Button>
           </div>
         ) : (
-          <div className={TOOL_ROW_SEARCH_CLASS} onFocus={() => setOpen(true)} onClick={() => setOpen(true)} data-testid="decisions-search">
+          <div className={TOOL_ROW_SEARCH_CLASS} ref={box} onFocus={() => !chosen.current && setOpen(true)} onClick={() => setOpen(true)} data-testid="decisions-search">
             {field}
           </div>
         )}
@@ -78,7 +88,7 @@ export function DecisionsSearch({
         }}
       >
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          <FilterPanel choices={choices} filters={filters} query={phone ? '' : query} onChange={onFilters} />
+          <FilterPanel choices={choices} filters={filters} onChange={choose} />
         </div>
         {phone && (
           <div className="border-t p-3">

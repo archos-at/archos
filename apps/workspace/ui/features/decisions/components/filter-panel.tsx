@@ -16,14 +16,13 @@ export function useFilterWords(): (group: FilterGroup, value: string) => string 
   }
 }
 
-export function FilterPanel({ choices, filters, query, onChange }: { choices: DecisionFilters; filters: DecisionFilters; query: string; onChange: (filters: DecisionFilters) => void }): JSX.Element {
+export function FilterPanel({ choices, filters, onChange }: { choices: DecisionFilters; filters: DecisionFilters; onChange: (filters: DecisionFilters) => void }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const words = useFilterWords()
-  const typed = query.trim().toLocaleLowerCase('de')
   return (
     <div className="flex flex-col gap-4 md:gap-3" data-testid="decision-filters">
       {FILTER_GROUPS.map((group) => {
-        const offered = choices[group].filter((value) => typed === '' || words(group, value).toLocaleLowerCase('de').includes(typed))
+        const offered = choices[group]
         if (offered.length === 0) return null
         return (
           <div key={group} className="flex flex-col gap-1 md:flex-row md:gap-4">

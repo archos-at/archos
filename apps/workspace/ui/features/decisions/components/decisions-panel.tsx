@@ -14,7 +14,7 @@ import { UploadFab, usePhoneLayout } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
 import { answerDecisions, remindOfDecision, takeBackConfirmation } from '@/lib/project-decisions/client'
-import { DECISIONS_WAITING_PARAM } from '@/lib/project-decisions/href'
+import { DECISIONS_UNDECIDED_PARAM, DECISIONS_WAITING_PARAM } from '@/lib/project-decisions/href'
 import type { DecisionSourceView, DecisionView } from '@/lib/project-decisions/view'
 import type { DecisionFolder, DecisionList } from '@/lib/project-decisions/wire'
 import { useDecisions } from '../hooks/use-decisions'
@@ -66,7 +66,8 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
   const log = useDecisions(projectId, initial)
   const words = useDecisionWords()
   const [query, setQuery] = useState('')
-  const [filters, setFilters] = useState(NO_FILTERS)
+  const undecided = useSearchParams()?.has(DECISIONS_UNDECIDED_PARAM) ?? false
+  const [filters, setFilters] = useState<DecisionFilters>(() => (undecided ? { ...NO_FILTERS, standing: ['open', 'unconfirmed'] } : NO_FILTERS))
   const filtering = isFiltering(filters)
   const { folder: named, opened: link, openFolder, show } = usePlace(projectId)
   const counted = useFolderCount()
@@ -128,14 +129,21 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
     show(decision, decision.folder)
     void log.refresh()
   }
+  const recorded = (decision: DecisionView): void => {
+    written(decision)
+    if (decision.standing === 'unconfirmed' && !decision.waitsForMe && decision.askedName) toast.success(t('nowAsked', { name: decision.askedName }))
+  }
+  const sending = useRef(false)
   const atOnce = async (write: () => Promise<unknown>, done: string): Promise<void> => {
+    if (sending.current) return
+    sending.current = true
     try {
       await write()
       toast.success(done)
     } catch (error) {
       toast.error(t(`refused.${refusalOf(error)}`))
     }
-    void log.refresh()
+    await log.refresh().finally(() => (sending.current = false))
   }
   const takeBack = async (decision: DecisionView): Promise<void> => {
     const again = holdingAgain(log.decisions, decision).map(({ statement }) => t('quoted', { statement }))
@@ -173,7 +181,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
           </div>
         </ProjectSectionActions>
       )}
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto">
+      <div ref={scroller} tabIndex={-1} className="outline-none! min-h-0 flex-1 overflow-y-auto">
         <div className="flex max-w-5xl flex-col gap-8 px-4 pt-4 pb-24 md:gap-10 md:px-8 md:pt-8">
           <p role="status" className="sr-only">
             {(searching || filtering) && log.load === 'ready' ? t('search.results', { count: found }) : ''}
@@ -199,7 +207,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
               }
             />
           )}
-          {log.load === 'ready' && linked && <DecisionPage key={linked.id} projectId={projectId} decision={linked} mayRecord={log.mayRecord} onAction={act} onTakeOff={(source, decision) => setShowing({ window: 'take-off', source, decision })} onOpen={openById} />}
+          {log.load === 'ready' && linked && <DecisionPage key={linked.id} projectId={projectId} decision={linked} decisions={log.decisions} mayRecord={log.mayRecord} onAction={act} onTakeOff={(source, decision) => setShowing({ window: 'take-off', source, decision })} onOpen={openById} />}
           {log.load === 'ready' && !linked && (
             <>
               {log.rest === 'error' && <LoadError title={t('partial')} onRetry={log.refresh} />}
@@ -265,7 +273,7 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
       <WhileOpen value={showing}>
         {(now, open) => {
           const window = { open, projectId, readAgain: log.refresh, onClose: close }
-          if (now.window === 'record') return <RecordDialog {...window} collectionName={collectionName} recording={now.recording} decisions={log.decisions} folders={names} parts={choices.part} leads={log.leads} onRecorded={written} />
+          if (now.window === 'record') return <RecordDialog {...window} collectionName={collectionName} recording={now.recording} decisions={log.decisions} folders={names} parts={choices.part} leads={log.leads} onRecorded={recorded} />
           if (now.window === 'rename') return <RenameFolderDialog {...window} folder={now.folder} folders={log.folders} onRenamed={(name) => folder && openFolder(name)} />
           if (now.window === 'answer') return <AnswerDialog {...window} ids={now.ids} start={now.start} decisions={log.decisions} names={namesOutside(log.decisions)} leads={log.leads} onInstead={log.mayRecord ? sayInstead : null} onOutOfSight={({ id, folder: from }) => opened === id && show(null, from)} onTakeBack={(decision) => void takeBack(decision)} />
           if (now.window === 'correct') return <CorrectDialog {...window} decision={asItStands(now.decision)} decisions={log.decisions} folders={names} parts={choices.part} onCorrected={written} />
@@ -275,7 +283,10 @@ export function DecisionsPanel({ projectId, collectionName, initial }: { project
           }
           if (now.window === 'attach') return <AttachToDecision {...window} collectionName={collectionName} decision={asItStands(now.decision)} onAttached={written} />
           if (now.window === 'take-off') return <TakeOffDialog {...window} decision={asItStands(now.decision)} source={now.source} />
-          if (now.window === 'withdraw') return <WithdrawDialog {...window} decision={asItStands(now.decision)} onWithdrawn={toList} />
+          if (now.window === 'withdraw') return <WithdrawDialog {...window} decision={asItStands(now.decision)} onWithdrawn={() => {
+            toast.success(t('withdraw.done'))
+            toList()
+          }} />
           return <HistoryDialog open={open} projectId={projectId} decision={now.decision} onClose={close} />
         }}
       </WhileOpen>

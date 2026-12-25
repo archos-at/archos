@@ -57,16 +57,30 @@ export const successors = ({ standing, replacedBy }: DecisionView): LinkedDecisi
 export const stillReplacing = ({ replaces }: DecisionView): { replaces?: string[] } =>
   replaces.some(({ confirmed }) => !confirmed) ? { replaces: replaces.flatMap(({ decisionId, confirmed }) => (confirmed && decisionId !== null ? [decisionId] : [])) } : {}
 
-export type LinkRole = 'nowHolds' | 'mayGiveWayTo' | 'replaced' | 'wouldReplace'
+export type LinkRole = 'nowHolds' | 'replacedBy' | 'mayGiveWayTo' | 'replaced' | 'wouldReplace'
 export interface DecisionLink {
   role: LinkRole
   link: LinkedDecision
 }
 
-export function linksAround(decision: DecisionView): DecisionLink[] {
+const holdingInstead = (link: LinkedDecision, log: readonly DecisionView[], passed: readonly (string | null)[] = []): LinkedDecision | null => {
+  if (link.holds) return link
+  const next = passed.includes(link.decisionId) ? undefined : log.find(({ id }) => id === link.decisionId)
+  for (const later of next ? successors(next) : []) {
+    const found = holdingInstead(later, log, [...passed, link.decisionId])
+    if (found) return found
+  }
+  return null
+}
+
+export function linksAround(decision: DecisionView, log: readonly DecisionView[]): DecisionLink[] {
+  const instead = successors(decision).map((link): DecisionLink => {
+    const now = holdingInstead(link, log)
+    return now ? { role: 'nowHolds', link: now } : { role: 'replacedBy', link }
+  })
   const holds = decision.standing === 'confirmed'
   return [
-    ...successors(decision).map((link) => ({ role: 'nowHolds', link }) as const),
+    ...instead.filter(({ link }, at) => link.decisionId === null || instead.findIndex((one) => one.link.decisionId === link.decisionId) === at),
     ...(holds ? decision.replacedBy.filter(({ confirmed }) => !confirmed).map((link) => ({ role: 'mayGiveWayTo', link }) as const) : []),
     ...decision.replaces.filter(({ confirmed }) => confirmed || decision.standing !== 'unconfirmed').map((link) => ({ role: holds || decision.standing === 'replaced' ? 'replaced' : 'wouldReplace', link }) as const),
   ]

@@ -23,6 +23,7 @@ const TO_WINDOW: ReadonlySet<DecisionAction> = new Set(['answer', 'change', 'wit
 export function DecisionPage({
   projectId,
   decision,
+  decisions,
   mayRecord,
   onAction,
   onTakeOff,
@@ -30,6 +31,7 @@ export function DecisionPage({
 }: {
   projectId: string
   decision: DecisionView
+  decisions: readonly DecisionView[]
   mayRecord: boolean
   onAction: (action: DecisionAction, decision: DecisionView) => void
   onTakeOff: (source: DecisionSourceView, decision: DecisionView) => void
@@ -53,7 +55,7 @@ export function DecisionPage({
     attr: `decision-menu-${action}`,
   }))
   const beside = decision.waitsForMe ? decision.alongside.map(({ decisionId, statement, appliesTo }) => ({ role: 'alongside' as const, link: { decisionId, statement, appliesTo } })) : []
-  const around = [...linksAround(decision).map(({ role, link }) => ({ role, link: { ...link, appliesTo: null } })), ...beside]
+  const around = [...linksAround(decision, decisions).map(({ role, link }) => ({ role, link: { ...link, appliesTo: null } })), ...beside]
   return (
     <article className="flex max-w-2xl min-w-0 flex-col" aria-labelledby="decision-heading" data-testid="decision-page" data-decision={decision.id}>
       <p className="flex items-center gap-2 text-[15px] font-medium" data-testid="decision-standing">

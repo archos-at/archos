@@ -161,6 +161,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
     />
   )
 
+  const onlyDecisions = Boolean(alsoOpen) && !filtered && list.load === 'ready' && list.marks.length + list.issues.length === 0
   return (
     <div className="h-full overflow-y-auto">
       <div className="flex listing-container flex-col gap-6 px-4 pb-4 pt-2 md:gap-8 md:px-8" data-testid="open-points" /* 32px between sections (paper on a desk, principle 5); 24 on a phone */>
@@ -218,7 +219,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
           </ToggleGroupItem>
         </ToggleGroup>
 
-        {alsoOpen}
+        {!onlyDecisions && alsoOpen}
         <div ref={listRef} className="flex flex-col gap-6 md:gap-8">
           {list.load === 'loading' ? (
             <div className="flex justify-center py-12" role="status" aria-label={t('openPoints.loading')}>
@@ -237,10 +238,15 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
                 </Button>
               }
             />
+          ) : onlyDecisions ? (
+            <div className="flex flex-col items-center gap-1 py-24 text-center [&>a]:self-center" data-testid="open-points-only-decisions">
+              {alsoOpen}
+              <p className="text-muted-foreground text-sm">{t('openPoints.empty.noPointsTitle')}</p>
+            </div>
           ) : list.marks.length + list.issues.length === 0 ? (
             <EmptyState variant="bare"
               icon={CheckCheck}
-              title={t(filtered ? 'openPoints.empty.filteredTitle' : alsoOpen ? 'openPoints.empty.noPointsTitle' : 'openPoints.empty.noneTitle')}
+              title={t(filtered ? 'openPoints.empty.filteredTitle' : 'openPoints.empty.noneTitle')}
               description={t(filtered ? 'openPoints.empty.filteredBody' : 'openPoints.empty.noneBody')}
               data-testid="open-points-empty"
             />
