@@ -1,4 +1,5 @@
 import type { DecisionView, LinkedDecision } from '@/lib/project-decisions/view'
+import { holdingAlongside, type Holding } from '@/lib/project-decisions/alongside'
 import { matchesEveryWord } from '@/shared/utils/every-word'
 
 export interface LogEntry {
@@ -33,6 +34,14 @@ type Reach = Pick<DecisionView, 'appliesTo'>
 /** A decision about one part cannot take the place of one that holds for more. */
 export const coversAll = (newer: Reach, earlier: Reach): boolean =>
   newer.appliesTo === null || newer.appliesTo.toLocaleLowerCase('de') === earlier.appliesTo?.toLocaleLowerCase('de')
+
+export type SameMatter = Holding
+
+export function sameMatter(decisions: readonly DecisionView[], said: Reach & Pick<DecisionView, 'id' | 'statement'>): SameMatter[] {
+  const holding = decisions.filter(({ standing }) => standing === 'confirmed')
+  const near = holdingAlongside([{ id: said.id, statement: said.statement, folder: null, replaces: [] }], holding).get(said.id) ?? []
+  return near.filter((one) => coversAll(said, one))
+}
 
 const isFound = (decision: DecisionView, query: string): boolean =>
   matchesEveryWord([decision.statement, decision.question, decision.reason, decision.folder, decision.appliesTo, decision.decidedByName, decision.askedName, decision.createdByName], query)

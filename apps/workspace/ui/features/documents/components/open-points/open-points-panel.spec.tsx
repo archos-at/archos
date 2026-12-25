@@ -16,6 +16,7 @@ import { captureDownloads } from '@/test-utils/downloads'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import type { ProjectMarksResponse, ProjectMarkView } from '@/lib/annotations/project-types'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
+import { UndecidedLine } from '@/features/decisions/components/undecided-line'
 import { OpenPointsPanel } from './open-points-panel'
 import { TOOL_ROW_SEARCH_CLASS } from '../file-search-bar'
 
@@ -251,6 +252,14 @@ describe('OpenPointsPanel', () => {
     await user.click(screen.getByTestId('issue-resolve'))
     expect(await screen.findByTestId('issue-reopen')).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/projects/proj_1/issues/i1', expect.objectContaining({ body: JSON.stringify({ status: 'resolved', expectedStatus: 'open' }) }))
+  })
+
+  it('does not call it all clear while decisions wait', () => {
+    fetchMock.mockImplementation(async () => answer({ marks: [], nextCursor: null }))
+    render(<OpenPointsPanel projectId="proj_1" currentUserId="user_1" initial={{ marks: [], issues: [], nextCursor: null }} alsoOpen={<UndecidedLine projectId="proj_1" questions={2} unconfirmed={1} />} />)
+    expect(screen.queryByText('Nothing open')).not.toBeInTheDocument()
+    expect(screen.getByText('No open points')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Under Decisions: 2 open questions, one unconfirmed' })).toHaveAttribute('href', '/app/projects/proj_1/files/decisions')
   })
 
   it('says nothing is open when the project has nothing open', async () => {

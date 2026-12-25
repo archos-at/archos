@@ -68,6 +68,10 @@ export function DecisionsSearch({
         align="start"
         className="flex max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) flex-col overflow-hidden p-0 md:min-w-[40rem]"
         onOpenAutoFocus={(event) => event.preventDefault()}
+        onEscapeKeyDown={(event) => {
+          event.preventDefault()
+          setOpen(false)
+        }}
         onCloseAutoFocus={(event) => event.preventDefault()}
         onInteractOutside={(event) => {
           if (event.target instanceof Element && event.target.closest('[data-testid=decisions-search]')) event.preventDefault()

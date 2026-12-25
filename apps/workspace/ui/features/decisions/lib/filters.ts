@@ -24,6 +24,15 @@ const byFrequency = (values: readonly (string | null)[]): string[] => {
 }
 const alphabetical = (values: readonly string[]): string[] => [...values].sort((a, b) => a.localeCompare(b, 'de', { numeric: true }))
 
+const LEAST_TYPED = 3
+
+/** The part somebody searches for by its name. */
+export function partSearched(query: string, parts: readonly string[]): string | null {
+  const typed = query.trim().toLocaleLowerCase('de')
+  if (typed.length < LEAST_TYPED) return null
+  return parts.map((part) => [part, part.toLocaleLowerCase('de')] as const).find(([, name]) => name.startsWith(typed) || ` ${typed} `.includes(` ${name} `))?.[0] ?? null
+}
+
 /** Only words that lead somewhere in this log. */
 export function filterChoices(decisions: readonly DecisionView[]): DecisionFilters {
   const standings = new Set(decisions.map(({ standing }) => standing))

@@ -218,6 +218,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
           </ToggleGroupItem>
         </ToggleGroup>
 
+        {alsoOpen}
         <div ref={listRef} className="flex flex-col gap-6 md:gap-8">
           {list.load === 'loading' ? (
             <div className="flex justify-center py-12" role="status" aria-label={t('openPoints.loading')}>
@@ -239,7 +240,7 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
           ) : list.marks.length + list.issues.length === 0 ? (
             <EmptyState variant="bare"
               icon={CheckCheck}
-              title={t(filtered ? 'openPoints.empty.filteredTitle' : 'openPoints.empty.noneTitle')}
+              title={t(filtered ? 'openPoints.empty.filteredTitle' : alsoOpen ? 'openPoints.empty.noPointsTitle' : 'openPoints.empty.noneTitle')}
               description={t(filtered ? 'openPoints.empty.filteredBody' : 'openPoints.empty.noneBody')}
               data-testid="open-points-empty"
             />
@@ -320,7 +321,6 @@ export function OpenPointsPanel({ projectId, currentUserId, initial, filing = nu
             </>
           )}
         </div>
-        {alsoOpen}
       </div>
       <WhileOpen value={openIssue}>
         {(issueId, open) => <IssueDialog key={issueId} open={open} projectId={projectId} issueId={issueId} onChanged={list.refresh} onClose={() => showIssue(null)} />}

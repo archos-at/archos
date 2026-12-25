@@ -9,7 +9,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { WhileOpen } from '@/components/ui/while-open'
 import { useTranslations } from '@/i18n'
 import { decisionsCopy } from '@/i18n/namespaces/decisions'
-import { holdingAlongside } from '@/lib/project-decisions/alongside'
 import { answerDecisions, decideQuestion, recordDecision } from '@/lib/project-decisions/client'
 import { MAX_ATTACHED_AT_ONCE } from '@/lib/project-decisions/vocabulary'
 import type { DecisionView } from '@/lib/project-decisions/view'
@@ -17,11 +16,12 @@ import { DECISION_REFUSAL, MAX_DECISION_REASON } from '@/lib/project-decisions/w
 import { useDecisionWrite } from '../hooks/use-decision-write'
 import { deciderFields, deciderMissing, holdsWhen, MYSELF, UNSAID, type Decider } from '../lib/decider'
 import { isFolderChoice } from '../lib/folders'
-import { coversAll, namesOutside } from '../lib/log'
+import { coversAll, namesOutside, sameMatter, type SameMatter } from '../lib/log'
 import { AlreadyHolds } from './already-holds'
 import { AttachDialog, DocumentGlyph, type Attachable } from './attach-dialog'
 import { DecisionWindow } from './decision-window'
 import { DecidedOnRow, DeciderRow, FormRow, PartRow, SentenceField, TextRow, FolderChoiceRow } from './form-rows'
+import { WhichHolds } from './which-holds'
 
 /** Something new, the answer to an open question, or the sentence that takes an earlier one's place. */
 export type Recording = { kind: 'new'; folder: string | null } | { kind: 'answer'; question: DecisionView } | { kind: 'change'; earlier: DecisionView }
@@ -87,6 +87,7 @@ export function RecordDialog({
   const [draft, setDraft] = useState(first)
   const [more, setMore] = useState(first.internal)
   const [attaching, setAttaching] = useState(false)
+  const [asking, setAsking] = useState(false)
   const [readersAsked, setReadersAsked] = useState(false)
   if (refused === DECISION_REFUSAL.sayWhoReads && !readersAsked) {
     setReadersAsked(true)
@@ -114,13 +115,13 @@ export function RecordDialog({
   const holding = useMemo(() => decisions.filter(({ standing }) => standing === 'confirmed'), [decisions])
   const beside = useMemo(() => {
     if (recording.kind !== 'new' || typed === '') return []
-    const near = holdingAlongside([{ id: newDecisionId, statement: typed, folder: null, replaces: [] }], holding).get(newDecisionId) ?? []
+    const near = sameMatter(holding, { id: newDecisionId, statement: typed, appliesTo: null })
     const chosen = holding.find(({ id }) => id === draft.changes)
     return chosen && !near.some(({ id }) => id === chosen.id) ? [chosen, ...near] : near
   }, [recording.kind, typed, holding, newDecisionId, draft.changes])
   const candidates = (earlier ? [earlier] : beside).filter((one) => coversAll(draft, one))
   const changes = candidates.find(({ id }) => id === draft.changes)?.id ?? null
-  const write = async (): Promise<DecisionView> => {
+  const write = async (replaced: string | null, inFolder: string | null): Promise<DecisionView> => {
     if (earlier?.standing === 'unconfirmed') {
       const { answered } = await answerDecisions(projectId, { answers: [{ decisionId: earlier.id, revision: earlier.revision, answer: 'yes' }] })
       const confirmed = answered[0]?.decision
@@ -129,7 +130,7 @@ export function RecordDialog({
     }
     if (question) return decideQuestion(projectId, question.id, { revision: question.revision, statement, ...decided, ...reason })
     const appliesTo = draft.appliesTo?.trim()
-    const folder = draft.folder?.trim()
+    const folder = inFolder?.trim()
     return recordDecision(projectId, {
       newDecisionId,
       statement,
@@ -137,15 +138,18 @@ export function RecordDialog({
       ...(folder && { folder }),
       ...(appliesTo && { appliesTo }),
       ...reason,
-      ...(!isQuestion && changes && { replaces: [changes] }),
+      ...(!isQuestion && replaced && { replaces: [replaced] }),
       ...((draft.internal || readersAsked) && { internal: draft.internal }),
       ...(draft.attached.length > 0 && { documentIds: draft.attached.map(({ id }) => id) }),
     })
   }
   const ready = statement !== '' && (statement !== earlier?.statement || draft.appliesTo !== earlier.appliesTo) && !deciderMissing(decider) && isFolderChoice(draft.folder)
-  const save = async (): Promise<void> => {
+  const unsettled = recording.kind === 'new' && !isQuestion && changes === null ? sameMatter(holding, { id: newDecisionId, statement, appliesTo: draft.appliesTo }) : []
+  const save = async (answered?: { replaced: SameMatter | null }): Promise<void> => {
     if (!ready || busy) return
-    const saved = await run(write)
+    if (!answered && unsettled.length > 0) return setAsking(true)
+    const saved = await run(() => write(answered?.replaced?.id ?? changes, draft.folder ?? answered?.replaced?.folder ?? null))
+    setAsking(false)
     if (!saved) return
     onRecorded(saved)
     onClose()
@@ -172,6 +176,11 @@ export function RecordDialog({
       ready={ready}
       onSave={() => void save()}
       onClose={onClose}
+      questionFirst={
+        asking && unsettled.length > 0 ? (
+          <WhichHolds statement={statement} already={unsettled} until={holdsWhen(decider, leads) === 'holdsNow' ? null : `${willHold} ${t('which.untilThen')}`} busy={busy} onPick={(replaced) => void save({ replaced })} onBack={() => setAsking(false)} />
+        ) : null
+      }
     >
       <SentenceField label={t(isQuestion ? 'record.placeholderOpen' : 'record.placeholder')} value={draft.statement} onChange={(next) => set({ statement: next })} onSubmit={() => void save()} />
       <Arrival>

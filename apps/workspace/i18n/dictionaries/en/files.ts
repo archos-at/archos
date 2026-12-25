@@ -1854,6 +1854,7 @@ export const files = {
     },
     empty: {
       noneTitle: 'Nothing open',
+      noPointsTitle: 'No open points',
       noneBody: 'No annotation is open on the documents, and no answer waits on anyone.',
       filteredTitle: 'Nothing in this selection',
       filteredBody: 'Nothing is open with these filters. Other filters show more.',

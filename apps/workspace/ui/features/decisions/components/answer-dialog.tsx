@@ -17,6 +17,7 @@ import { cn } from '@/lib/utils'
 import { useDecisionWrite, type DecisionWrite } from '../hooks/use-decision-write'
 import { useSeenDecision } from '../hooks/use-seen-decision'
 import { deciderFields, deciderMissing, holdsWhen, UNSAID, type Decider } from '../lib/decider'
+import { sameMatter } from '../lib/log'
 import { LEAD, readersAfter, YOU } from '../lib/readers'
 import { useDecisionWords } from '../lib/use-decision-words'
 import { AlreadyHolds } from './already-holds'
@@ -24,6 +25,7 @@ import { AttachedDocuments } from './attached-documents'
 import { STANDS_STILL } from './decision-window'
 import { DecidedOnRow, DeciderRow, SentenceField } from './form-rows'
 import { Statement } from './statement'
+import { WhichHolds } from './which-holds'
 
 type Answer = Omit<DecisionAnswerRequest, 'decisionId'>
 
@@ -40,6 +42,7 @@ export function AnswerDialog({
   readAgain,
   onOutdated,
   onOutOfSight,
+  onTakeBack,
   onClose,
 }: {
   open: boolean
@@ -52,19 +55,27 @@ export function AnswerDialog({
   readAgain: () => Promise<void>
   onOutdated: ((decision: DecisionView) => void) | null
   onOutOfSight: (decision: DecisionView) => void
+  onTakeBack: (decision: DecisionView) => void
   onClose: () => void
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)
   const [at, setAt] = useState(0)
   const [answered, setAnswered] = useState<ReadonlySet<string>>(() => new Set())
   const shown = useRef(false)
+  const confirmed = useRef<DecisionView[]>([])
   const write = useDecisionWrite(readAgain)
   const id = ids[at]
   const decision = decisions.find((one) => one.id === id)
+  const leave = (): void => {
+    const count = confirmed.current.length
+    const [only] = confirmed.current
+    if (count > 0) toast.success(t('answer.confirmed', { count }), count === 1 ? { action: { label: t('answer.takeBack'), onClick: () => onTakeBack(only) } } : undefined)
+    onClose()
+  }
   const next = (): void => {
     write.forget()
     if (at + 1 < ids.length) setAt(at + 1)
-    else onClose()
+    else leave()
   }
   const answer = async (given: Answer): Promise<void> => {
     if (!decision) return
@@ -74,13 +85,14 @@ export function AnswerDialog({
       toast.success(t('answer.outOfSight'))
       onOutOfSight(decision)
     }
+    confirmed.current.push(...done.answered.flatMap((one) => (one.decision?.may.takeBack ? [one.decision] : [])))
     setAnswered((was) => new Set(was).add(decision.id))
     next()
     void readAgain()
   }
   const settled = decision !== undefined && !decision.may.answer && !answered.has(decision.id)
   return (
-    <Dialog open={open} onOpenChange={(stays) => !stays && onClose()}>
+    <Dialog open={open} onOpenChange={(stays) => !stays && leave()}>
       <DialogContent fullScreenOnMobile className={cn('sm:max-w-xl phone:grid-rows-[1fr]', STANDS_STILL)} onOpenAutoFocus={(event) => {
           event.preventDefault()
           shown.current = true
@@ -88,7 +100,7 @@ export function AnswerDialog({
           ;(panel.querySelector<HTMLElement>('h2[tabindex]') ?? panel).focus()
         }} data-testid="decision-answer">
         {decision && !settled ? (
-          <Question key={decision.id} shown={shown} projectId={projectId} decision={decision} names={names} leads={leads} place={ids.length > 1 ? t('answer.place', { at: at + 1, count: ids.length }) : null} write={write} onAnswer={answer} onOutdated={onOutdated} onLater={ids.length > 1 ? next : null} />
+          <Question key={decision.id} shown={shown} projectId={projectId} decision={decision} names={names} leads={leads} decisions={decisions} place={ids.length > 1 ? t('answer.place', { at: at + 1, count: ids.length }) : null} write={write} onAnswer={answer} onOutdated={onOutdated} onLater={ids.length > 1 ? next : null} />
         ) : (
           <div className="flex flex-col gap-6">
             <DialogTitle>{t('answer.settled')}</DialogTitle>
@@ -109,6 +121,7 @@ function Question({
   decision: now,
   names,
   leads,
+  decisions,
   place,
   write: { busy, refused },
   onAnswer,
@@ -120,6 +133,7 @@ function Question({
   decision: DecisionView
   names: readonly string[]
   leads: boolean
+  decisions: readonly DecisionView[]
   place: string | null
   write: DecisionWrite
   onAnswer: (answer: Answer) => Promise<void>
@@ -137,45 +151,66 @@ function Question({
   useEffect(() => {
     if (shown.current) sentence.current?.focus()
   }, [shown])
-  if (wrong) return <Otherwise projectId={projectId} decision={now} names={names} leads={leads} chosen={chosen} busy={busy} refused={refused} onAnswer={onAnswer} onOutdated={onOutdated} />
+  const [asked, setAsked] = useState<Answer | null>(null)
+  const beside = (given: Answer): ReturnType<typeof sameMatter> =>
+    given.answer === 'yes' && !given.replaces && decision.may.replace && decision.replaces.length === 0 ? sameMatter(decisions, { ...decision, statement: given.statement ?? decision.statement }) : []
+  const settle = (given: Answer): Promise<void> | void => (beside(given).length > 0 ? setAsked(given) : onAnswer(given))
+  const pick = async (replaced: string | null): Promise<void> => {
+    if (asked) await onAnswer({ ...asked, ...(replaced && { replaces: [replaced] }) })
+    setAsked(null)
+  }
+  const which = asked && <WhichHolds statement={asked.statement ?? decision.statement} already={beside(asked)} until={null} busy={busy} onPick={(replaced) => void pick(replaced?.id ?? null)} onBack={() => setAsked(null)} />
+  if (wrong) {
+    return (
+      <>
+        {which}
+        <div className={asked ? 'hidden' : 'contents'}>
+          <Otherwise projectId={projectId} decision={now} names={names} leads={leads} chosen={chosen} busy={busy} refused={refused} onAnswer={settle} onOutdated={onOutdated} />
+        </div>
+      </>
+    )
+  }
   return (
-    <div className="flex min-w-0 flex-col">
-      <p className="text-muted-foreground h-5 text-sm tabular-nums">{place}</p>
-      <div className="flex flex-1 flex-col justify-center gap-3 py-10">
-        {decision.question && <p className="text-muted-foreground text-base break-words">{decision.question}</p>}
-        <DialogTitle ref={sentence} tabIndex={-1} className="text-2xl leading-8 font-medium break-words outline-none!">
-          <Statement of={decision} />
-        </DialogTitle>
-        {[...words.replaces(decision), ...words.readBy(decision)].map((line) => (
-          <p key={line} className="text-foreground text-base break-words" data-testid="decision-answer-replaces">
-            {line}
-          </p>
-        ))}
-        <DialogDescription className="text-sm leading-5">
-          {words.asked(decision).join(' ')} {!decision.waitsForMe && decision.askedName && t('answer.forOther', { name: decision.askedName })}
-        </DialogDescription>
-        <AttachedDocuments projectId={projectId} sources={decision.sources} back={null} />
-        <AlreadyHolds beside={decision.alongside} appliesTo={decision.appliesTo} mayReplace={decision.may.replace} replaced={instead} onReplace={choose} />
-      </div>
-      <Arrival>{refused && <FieldError className="pb-4">{t(`refused.${refused}`)}</FieldError>}</Arrival>
-      <div className="flex flex-row-reverse flex-wrap items-center gap-2 phone:flex-col phone:items-stretch">
-        <BusyButton busy={busy} busyLabel={t('saving')} onClick={() => void onAnswer({ revision: decision.revision, answer: 'yes', ...(instead && { replaces: [instead] }) })} className="phone:h-12 phone:text-base" data-attr="decision-answer-yes" data-testid="decision-answer-yes">
-          {t('answer.yes')}
-        </BusyButton>
-        <div className="flex flex-1 items-center justify-between gap-2 phone:justify-around">
-          {onLater ? (
-            <Button variant="ghost" className="sm:-ml-5" disabled={busy} onClick={onLater} data-attr="decision-answer-later" data-testid="decision-answer-later">
-              {t('answer.later')}
+    <>
+      {which}
+      <div className={asked ? 'hidden' : 'flex min-w-0 flex-col'}>
+        <p className="text-muted-foreground h-5 text-sm tabular-nums">{place}</p>
+        <div className="flex flex-1 flex-col justify-center gap-3 py-10">
+          {decision.question && <p className="text-muted-foreground text-base break-words">{decision.question}</p>}
+          <DialogTitle ref={sentence} tabIndex={-1} className="text-2xl leading-8 font-medium break-words outline-none!">
+            <Statement of={decision} />
+          </DialogTitle>
+          {[...words.replaces(decision), ...words.readBy(decision)].map((line) => (
+            <p key={line} className="text-foreground text-base break-words" data-testid="decision-answer-replaces">
+              {line}
+            </p>
+          ))}
+          <DialogDescription className="text-sm leading-5">
+            {words.asked(decision).join(' ')} {!decision.waitsForMe && decision.askedName && t('answer.forOther', { name: decision.askedName })}
+          </DialogDescription>
+          <AttachedDocuments projectId={projectId} sources={decision.sources} back={null} />
+          <AlreadyHolds beside={decision.alongside} appliesTo={decision.appliesTo} mayReplace={decision.may.replace} replaced={instead} onReplace={choose} />
+        </div>
+        <Arrival>{refused && <FieldError className="pb-4">{t(`refused.${refused}`)}</FieldError>}</Arrival>
+        <div className="flex flex-row-reverse flex-wrap items-center gap-2 phone:flex-col phone:items-stretch">
+          <BusyButton busy={busy} busyLabel={t('saving')} onClick={() => void settle({ revision: decision.revision, answer: 'yes', ...(instead && { replaces: [instead] }) })} className="phone:h-12 phone:text-base" data-attr="decision-answer-yes" data-testid="decision-answer-yes">
+            {t('answer.yes')}
+          </BusyButton>
+          <div className="flex flex-1 items-center justify-between gap-2 phone:justify-around">
+            {onLater ? (
+              <Button variant="ghost" className="sm:-ml-5" disabled={busy} onClick={onLater} data-attr="decision-answer-later" data-testid="decision-answer-later">
+                {t('answer.later')}
+              </Button>
+            ) : (
+              <span className="phone:hidden" />
+            )}
+            <Button variant="ghost" disabled={busy} onClick={() => setWrong(true)} data-attr="decision-answer-wrong" data-testid="decision-answer-wrong">
+              {t('answer.wrong')}
             </Button>
-          ) : (
-            <span className="phone:hidden" />
-          )}
-          <Button variant="ghost" disabled={busy} onClick={() => setWrong(true)} data-attr="decision-answer-wrong" data-testid="decision-answer-wrong">
-            {t('answer.wrong')}
-          </Button>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   )
 }
 
@@ -197,7 +232,7 @@ function Otherwise({
   chosen: string | null
   busy: boolean
   refused: string | null
-  onAnswer: (answer: Answer) => Promise<void>
+  onAnswer: (answer: Answer) => Promise<void> | void
   onOutdated: ((decision: DecisionView) => void) | null
 }): JSX.Element {
   const t = useTranslations(decisionsCopy)

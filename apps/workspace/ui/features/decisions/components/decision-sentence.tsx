@@ -121,6 +121,11 @@ export function DecisionSentence({
           <div className="flex min-w-0 flex-col gap-1">
             <p className="text-muted-foreground text-sm leading-5 break-words">{[...words.told(decision), ...words.readBy(decision)].join(' ')}</p>
             <AttachedDocuments projectId={projectId} sources={decision.sources} back={decisionHref(projectId, decision)} />
+            {decision.waitsForMe && may.answer && (
+              <Button variant="secondary" size="sm" className="mt-2 mb-1 self-start" onClick={() => onAction('answer', decision)} data-attr="decision-answer-here" data-testid="decision-answer-here">
+                {t('menu.answerHere')}
+              </Button>
+            )}
           </div>
           <ActionMenu
             mode="dropdown"

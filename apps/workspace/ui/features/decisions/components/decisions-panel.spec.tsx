@@ -177,6 +177,18 @@ describe('folders', () => {
     expect(screen.getAllByTestId('decision-folder')).toHaveLength(2)
   })
 
+  it('says what else holds for the whole project when somebody searches for one building', async () => {
+    log = [decision(1, 'Tor in Lärche', { appliesTo: 'Stadel' }), decision(2, 'Dach in Schiefer'), waits(3, 'Zaun', { waitsForMe: false })]
+    const user = show()
+    const field = document.querySelector<HTMLInputElement>('[data-testid=decisions-search] input')!
+    await user.type(field, 'stadel')
+    expect(statements()).toHaveLength(1)
+    expect(screen.getByTestId('decisions-whole-project')).toHaveTextContent('One more holds for the whole project')
+    await user.click(screen.getByTestId('decisions-whole-project'))
+    expect(statements()).toHaveLength(3)
+    expect(field).toHaveValue('')
+  })
+
   it('leaves renaming to whoever leads the project', () => {
     show()
     expect(screen.queryByRole('button', { name: /More.*Dach/ })).toBeNull()
@@ -217,6 +229,38 @@ describe('answering', () => {
     await user.click(screen.getByTestId('decision-answer-yes'))
     await waitFor(() => expect(sent).toHaveLength(1))
     expect(sent[0].body.answers?.[0]).toEqual({ decisionId: log[0].id, revision: 1, answer: 'yes', replaces: [holds.id] })
+  })
+
+  it('asks before two sentences about the same matter hold, and takes either answer', async () => {
+    const steel = waits(1, 'Schneefang aus Stahl statt Rundholz')
+    const wood = decision(2, 'Schneefang als Rundholz')
+    log = [steel, wood, decision(3, 'Dach in Blech')]
+    write = () => answered(decision(1, steel.statement, { revision: 2, may: { takeBack: true } }))
+    const user = show()
+    for (const [press, replaces] of [
+      ['decision-which-both', {}],
+      ['decision-which-replaces', { replaces: [wood.id] }],
+    ] as const) {
+      sent = []
+      await user.click(screen.getByTestId('decisions-waiting'))
+      await user.click(screen.getByTestId('decision-answer-yes'))
+      expect(sent).toEqual([])
+      expect(screen.getByTestId('decision-which-holds')).toHaveTextContent('Schneefang als Rundholz')
+      expect(screen.getByTestId('decision-which-holds')).not.toHaveTextContent('Blech')
+      await user.click(screen.getByTestId(press))
+      await waitFor(() => expect(sent).toHaveLength(1))
+      expect(sent[0].body.answers?.[0]).toEqual({ decisionId: steel.id, revision: 1, answer: 'yes', ...replaces })
+      await waitFor(() => expect(screen.queryByTestId('decision-answer')).toBeNull())
+    }
+    expect(toast.success).toHaveBeenLastCalledWith('Confirmed.', { action: { label: 'Take back', onClick: expect.any(Function) } })
+  })
+
+  it('says of whom an unconfirmed one tells, and offers the answer beside it', async () => {
+    const claim = { askedUserId: 'user_ben', askedName: 'Ben', decidedByUserId: 'user_ben', decidedByName: 'Ben', createdByName: 'Mia', decidedOn: null }
+    log = [waits(1, 'Fliesen hell', { ...claim, waitsForMe: false })]
+    show(log[0])
+    expect(screen.getByTestId('decision-told')).toHaveTextContent(/Mia wrote down on .* that Ben decided this\. That is not confirmed yet\./)
+    expect(screen.queryByTestId('decision-answer-here')).toBeNull()
   })
 
   it('keeps what the person chose to replace when they correct the wording', async () => {
@@ -449,6 +493,19 @@ it('tells who asked the question a decision answers', () => {
   log = [decision(1, 'Zink', { question: 'Welches Blech?', questionByName: 'Ben', questionAt: '2026-11-03T10:00:00.000Z' })]
   show(log[0])
   expect(screen.getByTestId('decision-told')).toHaveTextContent(/Answers “Welches Blech\?”, asked by Ben on .*2026/)
+})
+
+it('asks what becomes of the one that holds before a new sentence stands beside it', async () => {
+  const may = decision(1, 'Eröffnung am 1. Mai 2027')
+  log = [may]
+  write = () => ok({ decision: decision(2, 'Eröffnung am 1. Juni 2027') })
+  const user = show()
+  await user.click(screen.getByTestId('decision-new'))
+  await user.type(screen.getByTestId('decision-statement'), 'Eröffnung am 1. Juni 2027{Enter}')
+  expect(sent).toEqual([])
+  await user.click(screen.getByTestId('decision-which-both'))
+  await waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0].body).not.toHaveProperty('replaces')
 })
 
 it('starts a change of my own decision with me as the one who decided', async () => {

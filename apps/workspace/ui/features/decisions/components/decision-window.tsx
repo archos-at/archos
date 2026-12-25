@@ -36,6 +36,7 @@ export function DecisionWindow({
   ready,
   onSave,
   onClose,
+  questionFirst = null,
   children,
   testId,
 }: {
@@ -50,6 +51,7 @@ export function DecisionWindow({
   ready: boolean
   onSave: () => void
   onClose: () => void
+  questionFirst?: ReactNode
   children: ReactNode
   testId: string
 }): JSX.Element {
@@ -64,7 +66,8 @@ export function DecisionWindow({
     <>
       <Dialog open={open} onOpenChange={guard.onOpenChange}>
         <DialogContent fullScreenOnMobile showCloseButton={false} touchFocus="field" onOpenAutoFocus={writeOn} className={cn('sm:max-w-xl', STANDS_STILL)} {...(!about && { 'aria-describedby': undefined })} data-testid={testId}>
-          <form onSubmit={submit} className="flex min-w-0 flex-col">
+          {questionFirst}
+          <form onSubmit={submit} hidden={questionFirst !== null} className={cn('flex min-w-0 flex-col', questionFirst !== null && 'hidden')}>
             <DialogTitle className="sr-only">{title}</DialogTitle>
             <div className="mb-6 flex items-center justify-between">
               <Button type="button" variant="ghost" size="icon" className="-ml-2.5" aria-label={t('cancel')} onClick={() => guard.onOpenChange(false)} disabled={busy} data-attr={`${testId}-close`}>

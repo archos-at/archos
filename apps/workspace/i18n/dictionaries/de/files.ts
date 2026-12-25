@@ -1874,6 +1874,7 @@ export const files: typeof en.files = {
     },
     empty: {
       noneTitle: 'Nichts offen',
+      noPointsTitle: 'Keine offenen Punkte',
       noneBody: 'Auf den Dokumenten ist keine Anmerkung offen, und keine Antwort wartet auf jemanden.',
       filteredTitle: 'Nichts in dieser Auswahl',
       filteredBody: 'Mit diesen Filtern ist nichts offen. Andere Filter zeigen mehr.',

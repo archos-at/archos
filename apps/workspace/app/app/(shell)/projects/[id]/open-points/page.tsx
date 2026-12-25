@@ -10,7 +10,7 @@ import { findProjectInOrg } from '@/lib/projects/repository'
 import { getTranslations } from '@/i18n/server'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { listDecisions } from '@/lib/project-decisions/service'
-import { OpenQuestionsLine } from '@/features/decisions/components/open-questions-line'
+import { UndecidedLine } from '@/features/decisions/components/undecided-line'
 import { OpenPointsPanel } from '@/features/documents/components/open-points/open-points-panel'
 
 const MOST_COUNTED = 100
@@ -31,10 +31,12 @@ export default async function OpenPointsPage({ params }: OpenPointsPageProps): P
     const project = await findProjectInOrg(id, session.organizationId)
     if (!project) notFound()
     const mayFile = project.status !== 'closed' && (await canWriteFolder(session, id, null))
-    const questions = listDecisions(session, id, { standing: 'open', limit: MOST_COUNTED }).then(
-      ({ decisions }) => decisions.length,
-      () => 0
-    )
+    const count = (standing: 'open' | 'unconfirmed'): Promise<number> =>
+      listDecisions(session, id, { standing, limit: MOST_COUNTED }).then(
+        ({ decisions }) => decisions.length,
+        () => 0
+      )
+    const undecided = Promise.all([count('open'), count('unconfirmed')])
     const initial = await listIssues(session, {
       projectId: id,
       status: 'open',
@@ -44,13 +46,14 @@ export default async function OpenPointsPage({ params }: OpenPointsPageProps): P
       console.error('[open-points] the open points could not be read:', error)
       return null
     })
+    const [questions, unconfirmed] = await undecided
     return (
       <OpenPointsPanel
         projectId={id}
         currentUserId={session.userId}
         initial={initial}
         filing={mayFile ? { projectName: project.name } : null}
-        alsoOpen={<OpenQuestionsLine projectId={id} count={await questions} />}
+        alsoOpen={questions + unconfirmed > 0 ? <UndecidedLine projectId={id} questions={questions} unconfirmed={unconfirmed} /> : null}
       />
     )
   })
