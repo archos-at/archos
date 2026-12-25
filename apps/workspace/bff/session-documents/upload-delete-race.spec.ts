@@ -34,6 +34,8 @@ vi.mock('@/lib/conversations/restricted-use', async (importOriginal) =>
   (await import('@/test-utils/restricted-use')).openRestrictedUse(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
 )
 
+vi.mock('@/lib/conversations/working-directory', () => ({ discardConversationDrafts: vi.fn(async () => true) }))
+
 vi.mock('@/lib/conversations/repository', () => ({
   deleteConversationInOrg: vi.fn(async () => {
     conversation = null

@@ -55,7 +55,7 @@ vi.mock('@/lib/compliance/repository', () => ({
   isCoveredByActiveHold: vi.fn().mockResolvedValue(false),
 }))
 
-vi.mock('./working-directory', () => ({ discardConversationDrafts: vi.fn() }))
+vi.mock('./working-directory', () => ({ discardConversationDrafts: vi.fn(async () => true) }))
 
 vi.mock('@/lib/collaboration/cleanup', () => ({ purgeConversationCollaboration: vi.fn() }))
 
