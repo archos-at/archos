@@ -29,8 +29,7 @@ export interface ProjectSwitcherProps {
   projects: ProjectSwitcherProject[]
   activeProjectId?: string
   collapsed?: boolean
-  /** On a page of the office, beside the project's rail: choosing the shown project goes back to it. */
-  away?: boolean
+  besideOfficePage?: boolean
   navigate?: (href: string) => void
 }
 
@@ -39,7 +38,7 @@ const TRIGGER =
 
 const projectSettingsHref = (projectId: string): string => `/app/projects/${projectId}/settings`
 
-export function ProjectSwitcher({ projects, activeProjectId, collapsed, away = false, navigate }: ProjectSwitcherProps) {
+export function ProjectSwitcher({ projects, activeProjectId, collapsed, besideOfficePage = false, navigate }: ProjectSwitcherProps) {
   const router = useRouter()
   const t = useTranslations(navCopy)
   const tProjects = useTranslations(projectsCopy)
@@ -97,7 +96,7 @@ export function ProjectSwitcher({ projects, activeProjectId, collapsed, away = f
 
   const choose = (projectId: string): void => {
     setOpen(false)
-    if (projectId === activeProjectId && !away) return
+    if (projectId === activeProjectId && !besideOfficePage) return
     const href = switchProjectHref(window.location.pathname, window.location.search, projectId)
     closeDrawer(false)
     begin(moveTo({ mode: 'project', projectId }, href))

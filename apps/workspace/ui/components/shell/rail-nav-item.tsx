@@ -69,6 +69,7 @@ export function RailNavItem({
           aria-expanded={opens && !active ? opens.open : undefined}
           data-state={opens ? (opens.open ? 'open' : 'closed') : undefined}
           data-tour={tourAnchor}
+          data-attr={`rail-${tourAnchor}-open`}
           onClick={opens?.onClick}
           onNavigate={onNavigate}
         >

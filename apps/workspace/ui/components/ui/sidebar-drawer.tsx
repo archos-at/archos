@@ -47,7 +47,7 @@ export function SidebarDrawerPanel({
           }}
           onTouchStart={(event) => dragAway(event, 'left', () => drawer.onOpenChange(false))}
           className={cn(
-            'text-sidebar-foreground bg-sidebar fixed inset-y-0 left-0 z-50 flex outline-hidden h-[var(--visual-viewport-bottom,100dvh)] w-[min(85vw,20rem)] flex-col',
+            'text-sidebar-foreground bg-sidebar fixed inset-y-0 left-0 z-50 flex outline-none! h-[var(--visual-viewport-bottom,100dvh)] w-[min(85vw,20rem)] flex-col',
             'data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:duration-deliberate data-[state=open]:ease-entrance',
             'pl-[env(safe-area-inset-left)] data-[state=closed]:slide-out-to-left data-[state=open]:slide-in-from-left',
             PANEL_EXIT,

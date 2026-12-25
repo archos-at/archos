@@ -45,19 +45,20 @@ export function SidebarBrand({ iconRail }: { iconRail: boolean }) {
 
 export function RailFoldButton({ className }: { className?: string }) {
   const t = useTranslations(navCopy)
-  const { state, peek, toggleSidebar } = useSidebar()
+  const { state, peek, strip, toggleSidebar } = useSidebar()
   const folded = state === 'collapsed'
   return (
     <button
       type="button"
       data-slot="rail-fold"
+      data-rail-strip={strip ? '' : undefined}
       data-focus-inset=""
       onClick={toggleSidebar}
       aria-label={folded ? (peek ? t('pinSidebar') : t('expandSidebar')) : t('collapseSidebar')}
       aria-expanded={!folded}
       className={cn(
         'text-muted-foreground hover:bg-selected hover:text-foreground flex shrink-0 items-center justify-center rounded-control transition-colors duration-quick ease-out hover:duration-0 motion-reduce:transition-none pointer-coarse:size-11',
-        folded && !peek ? 'size-8' : 'size-7',
+        strip ? 'size-8' : 'size-7',
         className
       )}
     >

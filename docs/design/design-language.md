@@ -16,6 +16,7 @@ sheets rise, one black action per area.
 4. **The shape says what a press does.** One look never serves two of these:
    - *Press*: 36px (32px small), radius 4, the 12% edge, no shadow (`variant="secondary"`).
    - *Thumb*: white with a 1px shadow, only inside a desk track; the current choice.
+   - *Lit row*: the sheet's white, flat, radius 4; the place the reader is at, one in the whole rail.
    - *Sheet*: radius 8, elevation 1; an object that opens.
    - *Chip*: 28px, radius full, the desk's fill and no edge; picked, the selected grey and a tick.
    - Bare words or a bare glyph only for navigation, disclosure, a menu row, or an icon whose row is the target.
@@ -60,8 +61,10 @@ and droppable under `prefers-reduced-motion` without losing information.
 
 What opens in place grows out of its trigger and folds back into it (`Collapsible`). A list that shows more glides to
 its new height (`useHeightGlide`). What takes a view's place fades in where it stands (`animate-arrive`, `useSwapFade`,
-`arrives`). Nothing a press brings lands in one frame, and nothing it takes away leaves in one: a message comes and goes
-in an `Arrival`, a row or a chip in `PresentRows` or `PresentChips`, a window in `WhileOpen`.
+`arrives`). The rail folds as one movement: its edge and the page beside it travel together, its icons stand still, and
+its words fade (`useSidebarFold`, `glideFrom`). Nothing a press brings lands in one frame, and nothing it takes away
+leaves in one: a message comes and goes in an `Arrival`, a row or a chip in `PresentRows` or `PresentChips`, a window in
+`WhileOpen`.
 Rows that change places stand in `MovingRows`; a table that is sorted anew names its `order` on `TableBody`.
 
 A spring is earned only when its path says what its end does not: it continues a gesture of the last 400 ms, it shows

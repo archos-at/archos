@@ -95,7 +95,7 @@ export function SidebarUserMenu({
           {/* A reply from the team that builds the agent waits under „Mein Feedback": the
               count is on that row, one level down, and without a mark here
               nobody opens the menu to find it. */}
-          <AttentionDot show={feedbackUpdatedCount > 0} className="absolute -top-0.5 -right-0.5 z-10" />
+          <AttentionDot show={feedbackUpdatedCount > 0} className="ring-sidebar absolute -top-1 -right-1 z-10 size-2" />
           {/* The disc is a fill one step down from its plane: the kit's on
               paper, the picked grey on the rail's desk. White on the rail is
               where the reader is, and nothing else. */}

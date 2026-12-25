@@ -6,6 +6,7 @@ import { Slot } from '@radix-ui/react-slot'
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { cn } from '@/lib/utils'
+import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
@@ -17,6 +18,7 @@ import {
   SIDEBAR_WIDTH_MAX,
   SIDEBAR_WIDTH_MIN,
 } from '@/components/ui/sidebar-memory'
+import { glideFrom, standingBeside, useSidebarFold, type SidebarFold, type StandingBeside } from '@/components/ui/sidebar-fold'
 import { useSidebarPeek } from '@/components/ui/sidebar-peek'
 import { SidebarDrawerPanel, type SidebarDrawer } from '@/components/ui/sidebar-drawer'
 
@@ -32,7 +34,7 @@ type SidebarStyle = React.CSSProperties & {
   '--skeleton-width'?: string
 }
 
-type SidebarContextValue = {
+type SidebarContextValue = SidebarFold & {
   state: 'expanded' | 'collapsed'
   open: boolean
   setOpen: (open: boolean | ((value: boolean) => boolean)) => void
@@ -42,6 +44,8 @@ type SidebarContextValue = {
   setPeek: (peek: boolean) => void
   width: number
   setWidth: (width: number) => void
+  /** The person folded, unfolded or peeked here; before that the rail stands as it was left. */
+  moved: boolean
   /** Until this browser's choice is read, the server's open drawing stands. */
   remembered: boolean
 }
@@ -63,11 +67,20 @@ function SidebarProvider({
   ...props
 }: React.ComponentProps<'div'>): React.JSX.Element {
   const isMobile = useIsMobile()
+  const reduceMotion = useReducedMotion()
   const [open, _setOpen] = React.useState(true)
   const [width, _setWidth] = React.useState(SIDEBAR_WIDTH)
   const [remembered, setRemembered] = React.useState(false)
-  const [peeking, setPeek] = React.useState(false)
+  const [peeking, _setPeek] = React.useState(false)
   const peek = peeking && !open && !isMobile
+  const [moved, setMoved] = React.useState(false)
+  const { strip, glide } = useSidebarFold(!open && !peek && !isMobile, moved)
+  const wrapper = React.useRef<HTMLDivElement>(null)
+  const before = React.useRef<StandingBeside | null>(null)
+  React.useLayoutEffect(() => {
+    glideFrom(before.current)
+    before.current = null
+  }, [open])
 
   React.useLayoutEffect(() => {
     const memory = readSidebarMemory()
@@ -83,11 +96,17 @@ function SidebarProvider({
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === 'function' ? value(open) : value
+      if (openState !== open && !reduceMotion) before.current = standingBeside(wrapper.current)
+      setMoved(true)
       _setOpen(openState)
       rememberFolded(!openState)
     },
-    [open],
+    [open, reduceMotion],
   )
+  const setPeek = React.useCallback((value: boolean): void => {
+    if (value) setMoved(true)
+    _setPeek(value)
+  }, [])
 
   const toggleSidebar = React.useCallback(() => {
     setOpen((current) => !current)
@@ -107,8 +126,11 @@ function SidebarProvider({
       width,
       setWidth,
       remembered,
+      strip,
+      glide,
+      moved,
     }),
-    [state, open, setOpen, isMobile, toggleSidebar, peek, width, setWidth, remembered],
+    [state, open, setOpen, isMobile, toggleSidebar, peek, setPeek, width, setWidth, remembered, strip, glide, moved],
   )
 
   const wrapperStyle: SidebarStyle = {
@@ -123,6 +145,7 @@ function SidebarProvider({
           one timing chain, so moving from a rail icon to a toolbar button
           keeps the instant follow-up (`components/ui/tooltip.tsx`). */}
       <div
+        ref={wrapper}
         data-slot="sidebar-wrapper"
         style={wrapperStyle}
         className={cn('group/sidebar-wrapper flex min-h-0 w-full', className)}
@@ -145,14 +168,8 @@ function Sidebar({
   peekOnHover?: boolean
   drawer?: SidebarDrawer
 }): React.JSX.Element | null {
-  const { state, peek, setPeek, remembered } = useSidebar()
+  const { state, peek, setPeek, remembered, strip, glide, moved } = useSidebar()
   const peekHandlers = useSidebarPeek(peekOnHover && state === 'collapsed', peek, setPeek)
-  const [shown, setShown] = React.useState({ state, peek })
-  const [unfolding, setUnfolding] = React.useState(false)
-  if (shown.state !== state || shown.peek !== peek) {
-    setShown({ state, peek })
-    setUnfolding(state === 'expanded' && shown.state === 'collapsed' && !shown.peek)
-  }
 
   if (useIsMobileOnceKnown() === true) {
     return drawer ? <SidebarDrawerPanel drawer={drawer} {...props}>{children}</SidebarDrawerPanel> : null
@@ -162,28 +179,18 @@ function Sidebar({
     <div
       className="group peer hidden text-sidebar-foreground md:block"
       data-state={state}
-      data-collapsible={state === 'collapsed' && !peek ? 'icon' : ''}
+      data-collapsible={strip ? 'icon' : ''}
       data-gap={state === 'collapsed' ? 'icon' : ''}
       data-peek={peek || undefined}
-      data-unfolding={unfolding || undefined}
+      data-glide={glide ?? undefined}
+      data-moved={moved || undefined}
+      data-over={(state === 'collapsed' && (!strip || glide !== null)) || undefined}
       data-unremembered={remembered ? undefined : ''}
       data-side="left"
       data-slot="sidebar"
     >
-      {/* Desktop gap: reserves layout width for the `fixed` rail beside it.
-          NO TRANSITION, on purpose. This is the design language's binding
-          constraint made concrete — "a panel that changes size sets its size in
-          one pass and TRANSLATES its content" — and here it was also the app's
-          single most expensive animation: an in-flow element animating `width`
-          for 200ms re-runs layout for the whole page beside it, every frame, on
-          a change the reader made once.
-
-          It was never even coherent. The rail's CONTENTS swap on the same tick
-          (`iconRail` is React state: labels unmount, the brand mark swaps, tiles
-          restyle), so the old transition animated an empty box shrinking around
-          content that had already changed. Setting both the gap and the
-          container in one pass makes the collapse a single honest layout step
-          that agrees with itself. */}
+      {/* The room the page leaves for the fixed rail. It changes in one step, so the page is laid out once, and the
+          page then glides over (`glideFrom`) in step with the rail's edge. */}
       <div
         data-slot="sidebar-gap"
         className={cn(
@@ -194,10 +201,10 @@ function Sidebar({
       <div
         data-slot="sidebar-container"
         className={cn(
-          'fixed inset-y-0 left-0 z-10 hidden h-[var(--visual-viewport-bottom,100dvh)] w-(--sidebar-width) border-r border-sidebar-border transition-transform duration-deliberate ease-entrance motion-reduce:transition-none md:flex',
-          'group-data-[collapsible=icon]:w-(--sidebar-width-icon)',
-          'group-data-[peek]:z-30 group-data-[peek]:animate-rail-peek motion-reduce:group-data-[peek]:animate-none',
-          'group-data-[unfolding]:animate-rail-peek motion-reduce:group-data-[unfolding]:animate-none',
+          'fixed inset-y-0 left-0 z-10 hidden h-[var(--visual-viewport-bottom,100dvh)] border-r border-sidebar-border md:flex',
+          state === 'collapsed' && !peek ? 'w-(--sidebar-width-icon)' : 'w-(--sidebar-width)',
+          'group-data-[glide]:transition-[width,box-shadow] group-data-[glide]:duration-base group-data-[glide]:ease-entrance has-data-[resizing]:transition-none',
+          'group-data-[over]:z-30 group-data-[peek]:shadow-md',
           className,
         )}
         {...props}
@@ -206,9 +213,9 @@ function Sidebar({
         <div
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
-          className="flex h-full w-full flex-col bg-sidebar"
+          className="h-full w-full overflow-hidden bg-sidebar"
         >
-          {children}
+          <div className={cn('flex h-full flex-col', strip ? 'w-full' : 'w-[calc(var(--sidebar-width)-1px)]')}>{children}</div>
         </div>
       </div>
     </div>
@@ -453,7 +460,7 @@ function SidebarMenuButton({
   tooltipWhenExpanded?: boolean
 }): React.JSX.Element {
   const Comp = asChild ? Slot : 'button'
-  const { isMobile, state, peek } = useSidebar()
+  const { isMobile, strip } = useSidebar()
 
   const button = (
     <Comp
@@ -472,7 +479,7 @@ function SidebarMenuButton({
 
   const tooltipProps = typeof tooltip === 'string' ? { children: tooltip } : tooltip
 
-  const expanded = state !== 'collapsed' || peek
+  const expanded = !strip
   return (
     <Tooltip delayDuration={expanded && tooltipWhenExpanded ? 700 : undefined}>
       <TooltipTrigger asChild>{button}</TooltipTrigger>

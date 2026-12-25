@@ -1,0 +1,14 @@
+---
+# area: general
+# date: 2026-12-25
+improvements:
+  - >
+    The sidebar is calmer: one switch between Personal and Project, your project's name as a plain line below it, one
+    highlighted row for the place you are at, and the inbox as a row of its own with its count.
+  - >
+    Folding the sidebar away and bringing it back is now one smooth movement, and every icon stays exactly where it was.
+  - >
+    Press G and wait a moment: the sidebar shows the key for each place, also on your personal side.
+fixes:
+  - >
+    A folded sidebar no longer makes the page jump while it loads.

@@ -1,10 +1,12 @@
+import type { JSX } from 'react'
 import { act, fireEvent, render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { RailChatsSource } from './rail-chats'
 import { RailModeSwitch } from './rail-mode-switch'
-import { useRailSide } from './rail-side'
+import type { RailMode } from './rail-mode'
+import { shownSide, useRailSide } from './rail-side'
 import { recordRecentProject } from './recent-projects'
 
 const push = vi.hoisted(() => vi.fn())
@@ -12,10 +14,16 @@ const prefetch = vi.hoisted(() => vi.fn())
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push, prefetch }) }))
 
 const warm = vi.fn()
-const show = (mode: 'personal' | 'project' = 'personal', projectIds: readonly string[] = ['p1', 'p2']) =>
+const NAMES: Record<string, string> = { p1: 'Seestadt D12', p2: 'Amtshaus Favoriten', p3: 'Lände 3' }
+function Switch({ standing, projectIds, collapsed }: { standing: RailMode; projectIds: readonly string[]; collapsed: boolean }): JSX.Element {
+  const pending = useRailSide((state) => state.pending)
+  const { mode } = shownSide(pending, { mode: standing, projectId: standing === 'project' ? 'p1' : null })
+  return <RailModeSwitch mode={mode} projects={projectIds.map((id) => ({ id, name: NAMES[id]! }))} collapsed={collapsed} tourAnchor="side-switch" />
+}
+const show = (mode: RailMode = 'personal', projectIds: readonly string[] = ['p1', 'p2'], collapsed = false) =>
   render(
     <RailChatsSource value={{ items: [], allHref: '/app/personal/chat', onWarmOtherSide: warm }}>
-      <RailModeSwitch mode={mode} projectIds={projectIds} collapsed={false} tourAnchor="side-switch" />
+      <Switch standing={mode} projectIds={projectIds} collapsed={collapsed} />
     </RailChatsSource>
   )
 const thumb = (): HTMLElement => document.querySelector<HTMLElement>('[data-slot="rail-mode-thumb"]')!
@@ -37,7 +45,7 @@ describe('the Persönlich | Projekt switch moves at once (the rail’s transitio
     await user.click(screen.getByRole('link', { name: 'Project' }))
 
     expect(thumb()).toHaveClass('translate-x-full')
-    expect(useRailSide.getState().pending).toEqual({ mode: 'project', projectId: 'p1' })
+    expect(useRailSide.getState().pending).toEqual({ mode: 'project', projectId: 'p1', path: '/app/projects/p1/chat' })
     expect(push.mock.calls).toEqual([['/app/projects/p1/chat']])
   })
 
@@ -84,7 +92,7 @@ describe('Projekt opens the last project of this office, never one the person ca
     await user.click(screen.getByRole('link', { name: 'Project' }))
 
     expect(push.mock.calls).toEqual([['/app/projects/p2/chat']])
-    expect(useRailSide.getState().pending).toEqual({ mode: 'project', projectId: 'p2' })
+    expect(useRailSide.getState().pending).toEqual({ mode: 'project', projectId: 'p2', path: '/app/projects/p2/chat' })
   })
 
   test('with no recent project of this office it opens the projects, and warms them, not the other office’s', async () => {
@@ -98,5 +106,19 @@ describe('Projekt opens the last project of this office, never one the person ca
     expect(prefetch).toHaveBeenCalledWith('/app/projects')
     expect(push.mock.calls).toEqual([['/app/projects']])
     expect(useRailSide.getState().pending).toBeNull()
+  })
+})
+
+describe('folded, the switch stands upright: the person on top, the project below', () => {
+  test('on the project side the person’s tile leads to the personal side', async () => {
+    show('project', ['p1'], true)
+    await userEvent.setup().click(screen.getByRole('link', { name: 'Personal' }))
+    expect(push.mock.calls).toEqual([['/app/personal/chat']])
+  })
+
+  test('on the personal side the same tile leads back, and names the project it leads to', async () => {
+    show('personal', ['p1'], true)
+    await userEvent.setup().click(screen.getByRole('link', { name: 'Seestadt D12' }))
+    expect(push.mock.calls).toEqual([['/app/projects/p1/chat']])
   })
 })
