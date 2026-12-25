@@ -1179,6 +1179,31 @@ describe('walking the building', () => {
     expect(camera.animateTo.mock.calls.at(-1)?.slice(0, 2)).toEqual([{ x: 0, y: 20, z: 20 }, { x: 0, y: 0, z: 0 }])
   })
 
+  it('steps along the floor for a pinch and for plus and minus, never zooming the eye off it', async () => {
+    const onWalkStand = vi.fn()
+    const { container } = await mountLoaded({ walking: true, onWalkStand })
+    const canvas = container.querySelector('canvas')!
+    raycasts.push({ point: { x: 2, y: 0, z: 4 }, normal: { x: 0, y: 1, z: 0 } })
+    clickCanvas(canvas, { clientX: 400, clientY: 300 })
+    await waitFor(() => expect(onWalkStand).toHaveBeenCalledWith(true))
+    camera.zoom.mockClear()
+    camera.pan.mockClear()
+    camera.setPosition.mockClear()
+
+    fireEvent.pointerDown(canvas, { pointerId: 1, button: 0, clientX: 100, clientY: 100 })
+    fireEvent.pointerDown(canvas, { pointerId: 2, button: 0, clientX: 200, clientY: 100 })
+    fireEvent.pointerMove(canvas, { pointerId: 2, clientX: 300, clientY: 100 })
+    fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 300, clientY: 100 })
+    fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 100, clientY: 100 })
+    const steppedByPinch = camera.setPosition.mock.calls.length
+    fireEvent.keyDown(canvas, { key: '+' })
+
+    expect(steppedByPinch).toBeGreaterThan(0)
+    expect(camera.setPosition.mock.calls.length).toBeGreaterThan(steppedByPinch)
+    expect(camera.zoom).not.toHaveBeenCalled()
+    expect(camera.pan).not.toHaveBeenCalled()
+  })
+
   it('does not stand on a wall', async () => {
     const onWalkStand = vi.fn()
     const { container } = await mountLoaded({ walking: true, onWalkStand })

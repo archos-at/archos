@@ -229,12 +229,18 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
       const current = pinchState()
       if (!current) return
       pinchRef.current = current
+      const spread = previous.distance > 0 && current.distance > 0 ? Math.log(previous.distance / current.distance) * 1000 : 0
+      if (walkingRef.current && standingRef.current) {
+        lookBy(current.centreX - previous.centreX, current.centreY - previous.centreY)
+        stepBy(spread)
+        return
+      }
       const rect = event.currentTarget.getBoundingClientRect()
-      if (previous.distance > 0 && current.distance > 0) {
+      if (spread !== 0) {
         renderer
           .getCamera()
           .zoom(
-            Math.log(previous.distance / current.distance) * 1000,
+            spread,
             false,
             current.centreX - rect.left,
             current.centreY - rect.top,
@@ -498,6 +504,10 @@ export function useIfcViewerInput(viewer: IfcViewerState & IfcViewerFrame & IfcV
       return
     }
     event.preventDefault()
+    if (walkingRef.current && standingRef.current) {
+      if (step.kind === 'zoom') stepBy(step.amount)
+      return
+    }
     const camera = renderer.getCamera()
     if (step.kind === 'zoom') {
       const rect = event.currentTarget.getBoundingClientRect()
