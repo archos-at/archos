@@ -130,8 +130,8 @@ function mayOf(row: StandingDecision, { reader, closed, writes }: Desk): Omit<De
 function linkTo(linked: ReadonlyMap<string, LinkedRow>, decisionId: string): LinkedDecision {
   const other = linked.get(decisionId)
   return other?.readable
-    ? { decisionId, number: other.number, statement: other.statement, confirmed: other.confirmed }
-    : { decisionId: null, number: null, statement: null, confirmed: other?.confirmed ?? false }
+    ? { decisionId, number: other.number, statement: other.statement, confirmed: other.confirmed, holds: other.holds }
+    : { decisionId: null, number: null, statement: null, confirmed: other?.confirmed ?? false, holds: other?.holds ?? false }
 }
 
 const sourceReaderOf = ({ reader, writes }: Desk, directory: Directory): SourceReader => ({
@@ -538,6 +538,11 @@ async function deny(desk: Desk, row: StandingDecision): Promise<void> {
 
 const outdate = (desk: Desk, row: StandingDecision): Promise<void> => change(desk, row, 'outdated', { status: 'outdated' }, { replaces: 'nothing-any-more' })
 
+export function refuseReplacesPassedOn({ replaces }: AskedAnswer): void {
+  if (replaces === undefined) return
+  throw new UnprocessableError('This passes the question on. What it replaces is said with the yes of whoever is asked next: leave `replaces` out.', { field: 'replaces', reason: DECISION_REFUSAL.nothingToReplace })
+}
+
 type AskedAnswer = Pick<DecisionAnswerRequest, 'answer' | 'replaces'>
 
 export function requireMayAnswer({ may, standing }: Pick<DecisionView, 'standing'> & { may: Omit<DecisionView['may'], 'remind'> }, { answer, replaces }: AskedAnswer): void {
@@ -588,11 +593,12 @@ async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<Dec
     await onDecisionAnswered(row, 'outdated', session.userId)
   } else {
     const decided = await confirmingOf(session, scope.projectId, answer, { leads: desk.reader.leads, personSaysSo: true })
+    if (decided.status === 'unconfirmed') refuseReplacesPassedOn(answer)
     await change(desk, row, decided.status === 'confirmed' ? 'confirmed' : 'passed_on', {
       ...decided,
       ...(answer.statement !== undefined && { statement: answer.statement }),
       ...(answer.decidedOn !== undefined && { decidedOn: answer.decidedOn }),
-    })
+    }, { adds: answer.replaces })
     if (decided.status === 'unconfirmed') await onConfirmationAsked({ ...row, ...decided }, session.userId)
     await onDecisionAnswered(row, decided.status === 'confirmed' ? 'confirmed' : 'passed_on', session.userId)
   }

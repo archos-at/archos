@@ -61,7 +61,7 @@ describe('being asked to confirm', () => {
     expect(sent()[0]!.payload).toMatchObject({ excerpt: null })
     vi.mocked(emitInboxItems).mockClear()
     await onReminded(DECISION, 'timo', 'Der Tischler bestellt am Montag')
-    expect(copyOf('de').body).toBe('Der Tischler bestellt am Montag · Fenster in Holz-Alu')
+    expect(copyOf('de').body).toBe('"Der Tischler bestellt am Montag" · Fenster in Holz-Alu')
   })
 
   it('keeps the words of an internal decision out of the entry and its push', async () => {

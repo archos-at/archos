@@ -889,6 +889,7 @@ export const chat: typeof en.chat = {
         quote: 'Gefunden in',
         replaces: 'Ersetzt',
         replacedUntilNow: 'Ersetzte bisher',
+        stillHolds: 'Gilt weiter',
         newStatement: 'Neuer Wortlaut',
         documents: 'Liegt dabei',
         attached: 'Kommt dazu',

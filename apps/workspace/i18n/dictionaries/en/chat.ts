@@ -881,6 +881,7 @@ export const chat = {
         quote: 'Found in',
         replaces: 'Replaces',
         replacedUntilNow: 'Replaced until now',
+        stillHolds: 'Still holds',
         newStatement: 'New wording',
         documents: 'With it',
         attached: 'Added',

@@ -74,7 +74,7 @@ export const onReminded = (decision: NoticedDecision, actorUserId: string, note?
         anchorId: projectId,
         actorUserId,
         groupKey: askedGroupKey(projectId),
-        payload: { subject: project?.name ?? null, waiting, variant: 'reminder', excerpt: inOneLine([note, excerptOf(decision)]) },
+        payload: { subject: project?.name ?? null, waiting, variant: 'reminder', excerpt: inOneLine([note && `"${note}"`, excerptOf(decision)]) },
       },
     ])
   })

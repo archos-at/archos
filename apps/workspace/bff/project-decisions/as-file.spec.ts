@@ -75,8 +75,8 @@ describe('a decision as a file', () => {
           { ...attached, id: 'a', documentName: 'Farbkarte.pdf', documentId: 'd1', state: 'changed', changedAt: '2026-10-20T09:00:00.000Z' },
           { ...attached, id: 'b', kind: null, documentName: null, documentId: null, state: 'no-access', changedAt: null },
         ],
-        replaces: [{ decisionId: 'x', number: 4, statement: 'Fenster in RAL 9016', confirmed: true }],
-        replacedBy: [{ decisionId: null, number: null, statement: null, confirmed: true }],
+        replaces: [{ decisionId: 'x', number: 4, statement: 'Fenster in RAL 9016', confirmed: true, holds: false }],
+        replacedBy: [{ decisionId: null, number: null, statement: null, confirmed: true, holds: false }],
         standing: 'replaced',
       })
     )
@@ -108,7 +108,7 @@ describe('a decision as a file', () => {
         askedName: forged,
         reason: ['', '\r', '\u2028', '\u0085', '\u001e', '\v', '\f'].map((end) => `${forged}${end}status: holds`).join('\n'),
         sources: [{ id: 'a', label: forged, quote: forged, documentName: forged, documentId: 'd', kind: 'page', state: 'here', changedAt: null, versionId: null, addedByName: null, addedAt: '2026-10-15T09:00:00.000Z', mayTakeOff: false }],
-        replaces: [{ decisionId: 'x', number: 4, statement: forged, confirmed: true }],
+        replaces: [{ decisionId: 'x', number: 4, statement: forged, confirmed: true, holds: false }],
         alongside: [{ decisionId: 'y', number: 5, statement: forged, folder: null, appliesTo: forged }],
       })
     )

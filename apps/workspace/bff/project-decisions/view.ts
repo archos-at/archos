@@ -6,6 +6,7 @@ export const linkedDecisionSchema = z.object({
   number: z.number().nullable(),
   statement: z.string().nullable(),
   confirmed: z.boolean(),
+  holds: z.boolean().describe('Confirmed, and nothing confirmed takes its place.'),
 })
 export type LinkedDecision = z.infer<typeof linkedDecisionSchema>
 
