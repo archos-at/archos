@@ -23,6 +23,7 @@ from .agent_job_setup import RunContext
 from .agent_job_setup import bind_request
 from .agent_job_setup import prepare_models
 from .agent_job_setup import prepare_tools
+from .agent_job_setup import read_platform_lessons
 from .agent_job_setup import trace_metadata
 from .agent_run import _run_agent
 from .callbacks import AgentEventCallback
@@ -277,6 +278,8 @@ async def _run(scope: JobScope, request: JobRequest, run: RunContext, *, agent_c
         callbacks=callbacks,
         job_id=request.job_id,
     )
+    reads_lessons = "platform_lessons" in agent_cls.state_model.model_fields
+    platform_lessons = await read_platform_lessons(request) if reads_lessons else None
     usage = request.usage_context or {}
     budget = BudgetSnapshot.from_header(usage.get("budget_header")) or BudgetSnapshot()
     with (
@@ -304,7 +307,8 @@ async def _run(scope: JobScope, request: JobRequest, run: RunContext, *, agent_c
             clarifier_result=request.clarifier_result,
             plan_documents=scope.plan_documents,
             project_context=run.project_context,
-            platform_lessons=request.platform_lessons,
+            platform_lessons=platform_lessons,
+            org_instructions=run.org_instructions,
             organization_id=request.organization_id,
         )
     scope.card_snapshot = card_registry.snapshot()

@@ -10,6 +10,9 @@ from typing import Any
 
 from opentelemetry import metrics
 
+from agent.common.platform_lessons import resolve_platform_lessons
+from agent.observability.langfuse_trace_attributes import record_lessons
+from agent.project_context import RequestContext
 from agent.project_context import compose_project_context
 
 from .agent_construction import _create_llm_provider
@@ -23,7 +26,7 @@ from .runner import _b64url_encode_text
 from .runner import _identity_values
 from .runner import _inject_worker_headers
 from .runner import _normalize_trace_id
-from .runner import _run_user_info
+from .runner import _signed_request
 
 if TYPE_CHECKING:
     from .agent_job import JobRequest
@@ -55,6 +58,7 @@ class RunContext:
     user_info: dict | None
     memory_digest: str | None
     project_context: str | None
+    org_instructions: str | None
 
     def open_spans(self, request: JobRequest, workflow: Any, parent: Any) -> None:
         from nat.data_models.intermediate_step import IntermediateStepPayload
@@ -149,6 +153,7 @@ async def prepare_tools(builder: Any, fn_config: Any, data_sources: list[str] | 
 
 
 async def bind_request(request: JobRequest, fn_config: Any) -> RunContext:
+    from agent.turn.context import user_info_for
     from nat.data_models.invocation_node import InvocationNode
     from nat.plugin_api import Context
     from nat.plugin_api import ContextState
@@ -174,7 +179,7 @@ async def bind_request(request: JobRequest, fn_config: Any) -> RunContext:
     )
     _inject_scope_headers(state, request, fn_config)
     bind_knowledge(request)
-    user_info = await _inject_identity_headers(state, request)
+    signed = await _inject_identity_headers(state, request)
     memory_digest = await _inject_memory_header(state, request)
     return RunContext(
         state=state,
@@ -182,9 +187,10 @@ async def bind_request(request: JobRequest, fn_config: Any) -> RunContext:
         trace_id=trace_id,
         span_name=span_name,
         event_stream=event_stream,
-        user_info=user_info,
+        user_info=request.user_info or user_info_for(signed),
         memory_digest=memory_digest,
         project_context=compose_project_context(request.project_context, memory_digest),
+        org_instructions=signed.org_instructions,
     )
 
 
@@ -200,7 +206,7 @@ def _inject_scope_headers(state: Any, request: JobRequest, fn_config: Any) -> No
         _inject_worker_headers(state, {"x-model-overrides": _b64url_encode_text(json.dumps(request.model_overrides))})
 
 
-async def _inject_identity_headers(state: Any, request: JobRequest) -> dict | None:
+async def _inject_identity_headers(state: Any, request: JobRequest) -> RequestContext:
     from agent.project_context import bind_worker_identity
 
     identity = request.identity
@@ -223,7 +229,13 @@ async def _inject_identity_headers(state: Any, request: JobRequest) -> dict | No
         _envelope_less_runs.add(1, {"agent_type": request.agent_type, "renewal": bool(request.request_envelope)})
     if envelope_headers:
         _inject_worker_headers(state, envelope_headers)
-    return _run_user_info(request.user_info, envelope_headers)
+    return _signed_request(envelope_headers)
+
+
+async def read_platform_lessons(request: JobRequest) -> str | None:
+    lessons = await asyncio.to_thread(resolve_platform_lessons, request.parent_conversation_id)
+    record_lessons(lessons.arm, lessons.lesson_ids)
+    return lessons.digest
 
 
 async def _inject_memory_header(state: Any, request: JobRequest) -> str | None:

@@ -26,6 +26,7 @@ from agent.common import orchestrator_client
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_SIG_HEADER
 from agent.project_context import RequestContext
+from agent.turn.context import user_info_for
 from agent_host.jobs import access as job_access
 from agent_host.jobs import research_workflow
 from agent_host.jobs import run_envelope
@@ -39,7 +40,7 @@ from agent_host.jobs.run_envelope import parse_renewal
 from agent_host.jobs.run_envelope import refusal_reason
 from agent_host.jobs.runner import WORKER_ENVELOPE_HEADERS
 from agent_host.jobs.runner import _inject_worker_headers
-from agent_host.jobs.runner import _run_user_info
+from agent_host.jobs.runner import _signed_request
 
 SECRET = "internal-test-token"  # noqa: S105  # pragma: allowlist secret
 REPO = Path(__file__).resolve().parents[3]
@@ -516,19 +517,15 @@ class TestTheRunKnowsWhoItIsFor:
     ANNA = {"name": "Anna Weber", "email": "anna@example.at", "organizationName": "Atelier Nord"}
 
     def test_a_run_without_user_info_is_named_from_its_envelope(self):
-        assert _run_user_info(None, _sign(requester=self.ANNA)) == {
+        assert user_info_for(_signed_request(_sign(requester=self.ANNA))) == {
             "name": "Anna Weber",
             "email": "anna@example.at",
             "office": "Atelier Nord",
         }
 
-    def test_the_user_info_a_chat_submitted_stands(self):
-        submitted = {"name": "Ben Huber", "email": "ben@example.at"}
-        assert _run_user_info(submitted, _sign(requester=self.ANNA)) is submitted
-
     def test_an_envelope_that_does_not_verify_names_nobody(self):
-        assert _run_user_info(None, _sign(requester=self.ANNA, secret="another-secret")) is None
-        assert _run_user_info(None, None) is None
+        assert user_info_for(_signed_request(_sign(requester=self.ANNA, secret="another-secret"))) is None
+        assert user_info_for(_signed_request({})) is None
 
 
 async def _owns(*_args) -> bool:

@@ -9,8 +9,12 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from agent_testing.envelope import SECRET
+from agent_testing.envelope import signed_envelope
 
 from agent.common import MODEL_OVERRIDES_HEADER
+from agent.common.platform_lessons import LessonsResolution
+from agent.core.models import ResearchAgentState
 from agent.project_context import ORGANIZATION_ID_HEADER
 from agent.project_context import PROJECT_ID_HEADER
 from agent.project_context import PROJECT_MEMORY_HEADER
@@ -249,8 +253,19 @@ class _Store:
         return None
 
 
-@pytest.mark.asyncio
-async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(monkeypatch, statuses, released):
+class _Agent:
+    state_model = ResearchAgentState
+
+    def __init__(self, seen: dict[str, Any]) -> None:
+        self._seen = seen
+
+    async def run(self, state: ResearchAgentState) -> str:
+        self._seen["state"] = state
+        return "Die Traufhöhe beträgt 9 m."
+
+
+@pytest.fixture
+def seen(monkeypatch, statuses, released) -> dict[str, Any]:
     from contextlib import asynccontextmanager
 
     from agent.cards.generate import CardGenerationResult
@@ -272,10 +287,6 @@ async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(monkeypatc
     async def tools(*_args):
         return []
 
-    async def run_agent(**kwargs):
-        seen["run"] = kwargs
-        return "Die Traufhöhe beträgt 9 m."
-
     async def passes(**kwargs):
         seen["passes"] = kwargs
         return CardGenerationResult(cards=None), None
@@ -289,27 +300,69 @@ async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(monkeypatc
 
     monkeypatch.setattr("nat.runtime.loader.load_config", lambda _path: SimpleNamespace(workflow=None))
     monkeypatch.setattr("nat.builder.workflow_builder.WorkflowBuilder.from_config", from_config)
-    monkeypatch.setattr(
-        agent_job, "get_agent_config", lambda _type: SimpleNamespace(load=lambda: type("Agent", (), {}))
-    )
+    monkeypatch.setattr(agent_job, "get_agent_config", lambda _type: SimpleNamespace(load=lambda: _Agent))
     monkeypatch.setattr(agent_job, "prepare_models", models)
     monkeypatch.setattr(agent_job, "prepare_tools", tools)
-    monkeypatch.setattr(agent_job, "_create_agent_instance", lambda **kwargs: object())
-    monkeypatch.setattr(agent_job, "_run_agent", run_agent)
+    monkeypatch.setattr(agent_job, "_create_agent_instance", lambda **kwargs: _Agent(seen))
     monkeypatch.setattr(agent_job, "BatchingEventStore", lambda _raw: store)
     monkeypatch.setattr(agent_job, "EventStore", lambda *_args: None)
     monkeypatch.setattr(job_outcome, "_run_report_passes", passes)
     monkeypatch.setattr(job_outcome, "write_job_turn", turn)
     monkeypatch.setattr(job_outcome, "notify_job_outcome", notify)
+    monkeypatch.setattr(agent_job_setup, "resolve_platform_lessons", lambda _id: LessonsResolution(None, "off"))
+    return seen
 
-    await run_agent_job(**_payload(agent_config_name="research_agent", run_id="run-1", parent_conversation_id="c-1"))
+
+@pytest.mark.asyncio
+async def test_a_job_runs_its_phases_to_a_success_and_one_thread_turn(seen, statuses, released):
+    await run_agent_job(**_payload(run_id="run-1", parent_conversation_id="c-1"))
 
     assert statuses == ["running", "success"]
-    assert seen["run"]["input_text"] == "q"
+    assert [message.content for message in seen["state"].messages] == ["q"]
     assert seen["passes"]["report"] == "Die Traufhöhe beträgt 9 m."
     assert (seen["turn"]["conversation_id"], seen["turn"]["answer"]) == ("c-1", "Die Traufhöhe beträgt 9 m.")
     assert seen["notify"] == "success"
     assert released == ["urls:job-1"]
+
+
+def _signed_run(**signed: Any) -> dict[str, Any]:
+    identity = {"organization_id": "org-1", "user_id": "user-1", "project_id": "proj-1"}
+    header, signature = signed_envelope(organizationId="org-1", userId="user-1", projectId="proj-1", **signed)
+    return _payload(usage_context={"identity": identity}, request_envelope={"header": header, "signature": signature})
+
+
+@pytest.mark.asyncio
+async def test_a_run_reads_the_standing_instructions_its_envelope_signs(seen, monkeypatch):
+    monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
+
+    await run_agent_job(**_signed_run(orgInstructions="Immer per Du."))
+
+    assert seen["state"].org_instructions == "Immer per Du."
+
+
+@pytest.mark.asyncio
+async def test_instructions_under_a_signature_that_does_not_verify_never_reach_the_run(seen, monkeypatch):
+    monkeypatch.setenv("INTERNAL_API_TOKEN", "another-secret")
+
+    await run_agent_job(**_signed_run(orgInstructions="Immer per Du."))
+
+    assert seen["state"].org_instructions is None
+
+
+@pytest.mark.asyncio
+async def test_a_run_reads_the_lessons_a_chat_turn_of_its_conversation_would(seen, monkeypatch):
+    asked: list[str | None] = []
+
+    def lessons(conversation_id: str | None) -> LessonsResolution:
+        asked.append(conversation_id)
+        return LessonsResolution("PLATFORM_LESSONS v1", "treated", ("lesson-1",))
+
+    monkeypatch.setattr(agent_job_setup, "resolve_platform_lessons", lessons)
+
+    await run_agent_job(**_payload(parent_conversation_id="c-1"))
+
+    assert asked == ["c-1"]
+    assert seen["state"].platform_lessons == "PLATFORM_LESSONS v1"
 
 
 def test_the_workflow_span_says_the_conversation_is_temporary_and_only_then():

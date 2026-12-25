@@ -22,6 +22,7 @@ async def _run_agent(
     plan_documents: PlanDocuments | None = None,
     project_context: str | None = None,
     platform_lessons: str | None = None,
+    org_instructions: str | None = None,
     organization_id: str | None = None,
 ) -> Any:
     import inspect
@@ -37,6 +38,7 @@ async def _run_agent(
         "plan_documents": plan_documents,
         "project_context": project_context,
         "platform_lessons": platform_lessons,
+        "org_instructions": org_instructions,
         "organization_id": organization_id,
     }
     state_cls = getattr(type(agent), "state_model", None)
