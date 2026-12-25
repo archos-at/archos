@@ -13,7 +13,6 @@ from starlette.websockets import WebSocketDisconnect
 
 from agent.common.wire_v2 import CLIENT_MESSAGE
 from agent.common.wire_v2 import CancelTurn
-from agent.common.wire_v2 import InteractionResponse
 from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import StageBody
 from agent.common.wire_v2 import StageValue
@@ -242,48 +241,28 @@ class ChatRegistry(ConversationFencing):
 
     async def _owner_input(self, conversation_id: str) -> None:
         async for envelope in self.bus().subscribe_input(conversation_id):
-            if envelope.type == STEER:
-                await self.relayed_steer(envelope.payload)
-            else:
-                self._take_input(conversation_id, envelope)
+            if envelope.type in (STEER, CANCEL):
+                await self._take_relayed(envelope.payload)
+            elif envelope.type == SUPERSEDE and envelope.origin != self.bus().replica_id:
+                self._supersede_local(conversation_id, str((envelope.payload or {}).get("turn_id")))
 
-    def _take_input(self, conversation_id: str, envelope: Envelope) -> None:
-        if envelope.type == CANCEL:
-            self.relayed(envelope.payload)
-        elif envelope.type == SUPERSEDE and envelope.origin != self.bus().replica_id:
-            self._supersede_local(conversation_id, str((envelope.payload or {}).get("turn_id")))
-
-    async def relayed_steer(self, payload: dict[str, Any]) -> None:
-        try:
-            message = CLIENT_MESSAGE.validate_python(payload["message"])
-        except ValidationError, KeyError:
-            logger.warning("Dropping a malformed relayed steer", exc_info=True)
-            return
-        turn = self.running(message.conversation_id, getattr(message, "turn_id", None))
-        if turn is None or not isinstance(message, Steer):
-            return
-        author = payload.get("author") if isinstance(payload.get("author"), str) else None
-        refusal = await turn.steer(
-            message, subject=payload.get("subject"), internal=bool(payload.get("internal")), author=author
-        )
-        if refusal is not None:
-            logger.warning("Refused a relayed steer for turn %s: %s", message.turn_id, refusal)
-
-    def relayed(self, payload: dict[str, Any]) -> None:
+    async def _take_relayed(self, payload: dict[str, Any]) -> None:
         try:
             message = CLIENT_MESSAGE.validate_python(payload["message"])
         except ValidationError, KeyError:
             logger.warning("Dropping a malformed relayed message", exc_info=True)
             return
-        subject, internal = payload.get("subject"), bool(payload.get("internal"))
-        turn = self.running(message.conversation_id, message.turn_id)
-        if turn is None or not isinstance(message, InteractionResponse | CancelTurn):
+        if not isinstance(message, Steer | CancelTurn):
             return
-        refusal = (
-            turn.cancel(subject=subject, internal=internal, shown=_relayed_shown(payload))
-            if isinstance(message, CancelTurn)
-            else turn.answer(message, subject=subject, internal=internal)
-        )
+        turn = self.running(message.conversation_id, message.turn_id)
+        if turn is None:
+            return
+        subject, internal = payload.get("subject"), bool(payload.get("internal"))
+        if isinstance(message, CancelTurn):
+            refusal = turn.cancel(subject=subject, internal=internal, shown=_relayed_shown(payload))
+        else:
+            author = payload.get("author") if isinstance(payload.get("author"), str) else None
+            refusal = await turn.steer(message, subject=subject, internal=internal, author=author)
         if refusal is not None:
             logger.warning("Refused a relayed %s for turn %s: %s", message.type, message.turn_id, refusal)
 

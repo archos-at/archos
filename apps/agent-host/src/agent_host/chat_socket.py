@@ -76,7 +76,7 @@ REFUSAL_RETRY_AFTER_SECONDS = 5
 BUSY_REFUSAL = "The conversation is running another turn; ask again once it has finished."
 
 
-def _relayable(message: InteractionResponse | CancelTurn | Steer) -> dict[str, Any]:
+def _relayable(message: CancelTurn | Steer) -> dict[str, Any]:
     return message.model_dump(mode="json", exclude={"shown"} if isinstance(message, CancelTurn) else None)
 
 
@@ -323,7 +323,7 @@ class ChatSocket:
         if not known:
             await self._reject(message.model_dump(), "attach", "turn_not_found")
 
-    async def _to_owner(self, input_type: str, message: InteractionResponse | CancelTurn | Steer) -> None:
+    async def _to_owner(self, input_type: str, message: CancelTurn | Steer) -> None:
         of = message.type
         if not is_multi_replica_bus():
             await self._reject(message.model_dump(), of, "turn_not_found")
