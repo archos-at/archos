@@ -251,6 +251,9 @@ export function LawMapOutline({ map, units, confirm, add, today, rootName, expan
   const batches = [...units.values()].filter((unit) => unit.kind === 'batch')
   const name = namer(map, [...units.values()].flatMap((unit) => unit.revisions))
   const regionsUnit = units.get('regions')
+  const isOpen = (key: string): boolean => units.get(key)?.review === 'open'
+  const waiting = (within: (territoryId: string) => boolean): boolean =>
+    map.statements.some((statement) => within(statement.territoryId) && isOpen(statement.key)) || map.statutes.some((statute) => within(statute.territoryId) && isOpen(`statute:${statute.workId}`))
 
   return (
     <div className="flex flex-col" data-testid="law-map-outline">
@@ -270,7 +273,6 @@ export function LawMapOutline({ map, units, confirm, add, today, rootName, expan
           const comingSummary = coming ? summaryOf(statementEditions(map, coming)) : null
           const statements = statementsOn(map, id)
           const inside = under(map, id)
-          const waiting = map.statements.some((statement) => inside.has(statement.territoryId) && units.get(statement.key)?.review === 'open') || map.statutes.some((statute) => inside.has(statute.territoryId) && units.get(`statute:${statute.workId}`)?.review === 'open')
           return (
             <Opening
               key={id}
@@ -280,7 +282,7 @@ export function LawMapOutline({ map, units, confirm, add, today, rootName, expan
                 value={now.main?.label}
                 exceptions={exceptionsText(map, now.exceptions)}
                 coming={comingSummary?.main ? t('coming', { edition: comingSummary.main.label, date: date(coming?.validFrom ?? null) }) : undefined}
-                attention={waiting}
+                attention={waiting((territoryId) => inside.has(territoryId))}
                 expanded={expanded.has(id)}
                 onClick={() => toggle(id)}
                 testId={`region-${id}`}
@@ -300,7 +302,7 @@ export function LawMapOutline({ map, units, confirm, add, today, rootName, expan
           )
         })}
         {unplaced.length + unplacedStatutes.length > 0 ? (
-          <Opening open={expanded.has('unplaced')} row={<OutlineRow name={t('unplaced')} value={t('ownActs', { count: unplaced.length + unplacedStatutes.length })} attention={unplaced.some((statement) => units.get(statement.key)?.review === 'open')} expanded={expanded.has('unplaced')} onClick={() => toggle('unplaced')} testId="unplaced" />}>
+          <Opening open={expanded.has('unplaced')} row={<OutlineRow name={t('unplaced')} value={t('ownActs', { count: unplaced.length + unplacedStatutes.length })} attention={waiting((territoryId) => !placed.has(territoryId))} expanded={expanded.has('unplaced')} onClick={() => toggle('unplaced')} testId="unplaced" />}>
             <Branch>
               <OwnLaw o={o} statutes={unplacedStatutes} statements={unplaced} />
             </Branch>

@@ -108,6 +108,7 @@ export const lawMap = {
   sentBack: 'Sent back with your note.',
   failed: 'Not saved: {reason}',
   partlySaved: 'Only part was saved before this refusal: {reason}',
+  unreachable: 'the server could not be reached',
   ownLaw: '{count, plural, one {# with law of its own} other {# with law of their own}}',
   sourcesUnchecked: 'Every claim is confirmed, but a pasted page or an uploaded text still needs a person’s check against its source.',
   draftTitle: 'Additions from the law map: {region}',
