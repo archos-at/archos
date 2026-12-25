@@ -8,7 +8,6 @@ export const AGENT_FILE_TYPES = {
 } as const satisfies Record<string, { extension: string; kind: 'ooxml' | 'pdf' | 'svg' | 'png' }>
 
 export type AgentFileContentType = keyof typeof AGENT_FILE_TYPES
-export type AgentFileKind = (typeof AGENT_FILE_TYPES)[AgentFileContentType]['kind']
 
 export const AGENT_FILE_CONTENT_TYPES = Object.keys(AGENT_FILE_TYPES) as readonly AgentFileContentType[]
 

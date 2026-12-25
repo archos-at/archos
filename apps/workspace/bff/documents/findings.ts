@@ -65,7 +65,6 @@ export interface FindingSource extends DocumentPointer {
 }
 
 export const DOCUMENT_FINDING_KINDS = ['profile_contradiction', 'contradiction', 'missing_document', 'missing_plan', 'incomplete_read'] as const
-export type DocumentFindingKind = (typeof DOCUMENT_FINDING_KINDS)[number]
 
 export type DocumentFinding =
   | { kind: 'missing_document'; documentType: DossierDocumentType; label: string; sources: FindingSource[] }
@@ -349,8 +348,4 @@ export function findingIdentity(finding: DocumentFinding): string {
     case 'incomplete_read':
       return `${finding.kind}:${finding.sources[0]?.documentId ?? ''}`
   }
-}
-
-export function findingConcerns(finding: DocumentFinding, documentId: string): boolean {
-  return finding.sources.some((source) => source.documentId === documentId)
 }

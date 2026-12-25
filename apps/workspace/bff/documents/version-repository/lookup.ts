@@ -216,23 +216,6 @@ export async function listDocumentVersionSummaries(
   })
 }
 
-export async function nextVersionNumber(
-  documentId: string,
-  organizationId: string,
-): Promise<number> {
-  const db = getDb()
-  const [row] = await db
-    .select({ highest: sql<number | null>`max(${documentVersions.versionNumber})` })
-    .from(documentVersions)
-    .where(
-      and(
-        eq(documentVersions.documentId, documentId),
-        eq(documentVersions.organizationId, organizationId),
-      ),
-    )
-  return row?.highest === null || row?.highest === undefined ? 1 : Number(row.highest) + 1
-}
-
 export async function listRefusedVersionsForConversation(
   conversationId: string,
   organizationId: string,

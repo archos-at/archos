@@ -64,15 +64,12 @@ export const DOSSIER_MAX_PARTIES = 8
 export const DOSSIER_MAX_DATES = 8
 export const DOSSIER_MAX_FACTS = 24
 export const DOSSIER_MAX_QUOTE_LENGTH = 240
-export const DOCUMENT_REFERENCES_MAX = 60
 export const DOSSIER_MAX_CHANGES = 12
 const MAX_NAME_LENGTH = 200
 const MAX_TITLE_LENGTH = 300
 const MAX_SUMMARY_LENGTH = 2000
 const MAX_VALUE_LENGTH = 120
 const MAX_UNIT_LENGTH = 24
-const MAX_REFERENCE_TEXT = 120
-const MAX_REFERENCE_PAGES = 50
 const MAX_PAGE = 20_000
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/
 
@@ -245,35 +242,6 @@ export function parseDossier(raw: unknown): Dossier | null {
     !dossier.place &&
     dossier.parties.length + dossier.dates.length + dossier.facts.length === 0
   return empty ? null : dossier
-}
-
-function parseReference(raw: unknown): DocumentReference | null {
-  if (!isRecord(raw)) return null
-  const kind = oneOf(DOCUMENT_REFERENCE_KINDS, raw.kind)
-  const key = boundedText(raw.key, MAX_REFERENCE_TEXT)
-  if (!kind || !key) return null
-  if (kind === 'document' && !oneOf(DOSSIER_DOCUMENT_TYPES, key)) return null
-  const pages = [...new Set(listOf(raw.pages).map(usablePage).filter((page): page is number => page !== null))]
-    .sort((a, b) => a - b)
-    .slice(0, MAX_REFERENCE_PAGES)
-  return { kind, key, label: boundedText(raw.label, MAX_REFERENCE_TEXT) ?? key, pages }
-}
-
-export function parseDocumentReferences(raw: unknown): DocumentReference[] | null {
-  const seen = new Set<string>()
-  const references = boundedList(
-    raw,
-    (entry) => {
-      const reference = parseReference(entry)
-      if (!reference) return null
-      const identity = `${reference.kind}\u0000${reference.key}`
-      if (seen.has(identity)) return null
-      seen.add(identity)
-      return reference
-    },
-    DOCUMENT_REFERENCES_MAX
-  )
-  return references.length > 0 ? references : null
 }
 
 export function parseReadingCoverage(raw: unknown): ReadingCoverage | null {

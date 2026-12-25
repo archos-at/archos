@@ -10,7 +10,6 @@ import { withComparedChange, type ComparedChange } from './revision-links'
 import { comparedRevision, type ComparedRevision } from '@/lib/drawing-reviews/changes-service'
 import { differencesOf } from '@/lib/drawing-reviews/current-comparisons'
 import { collectionFileRef, collectionFileUrl } from './collection-file-ref'
-import { documentExistsInCollection } from './repository'
 import { getAccessibleDocument } from './access'
 import { hasPassedScreening } from './document-reader'
 import { maySeeHeld, shelfReaderFor } from '@/lib/upload-screening/quarantine-reviewers'
@@ -136,12 +135,4 @@ export async function getDocumentStatus(session: AuthorizedSession, documentId: 
     versionCount: versionSummary?.versionCount ?? null,
     currentRevisionId: currentRevisionOf(reconciled.publishedVersionId, issued)?.id ?? null,
   }
-}
-
-export async function documentStillExists(
-  documentId: string,
-  collectionName: string,
-  organizationId?: string
-): Promise<boolean> {
-  return documentExistsInCollection(documentId, collectionName, organizationId)
 }

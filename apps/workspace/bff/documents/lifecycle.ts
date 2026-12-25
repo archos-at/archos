@@ -19,7 +19,7 @@ import { DocumentDeletedError } from './unique-conflicts'
 import { files } from '../files/client'
 import { renderVersionBytes, writeVersionContent, type RenderedVersionBytes } from './version-content'
 import type { Document } from '@/lib/db/schema/documents'
-import { DOCUMENT_VERSION_TRANSITIONS, findDocumentVersionTransition, type DocumentVersionOp } from './lifecycle-types'
+import { findDocumentVersionTransition, type DocumentVersionOp } from './lifecycle-types'
 import { assertDraftMayBecomeCurrent } from './stale-draft'
 import { transitionPosition } from './version-standing'
 import { runEffects, type TransitionInput } from './version-effects'
@@ -37,14 +37,10 @@ import {
   compareAndSwapVersionState,
   findDocumentVersion,
   latestRoundOf,
-  nextVersionNumber,
   promoteVersionToPublished,
-  type DocumentVersionSummary,
 } from './version-repository'
 
 export { toDocumentVersionView } from './version-view'
-export type { CreateVersionInput } from './version-creation'
-export { redispatchPublishedVersion } from './version-ingest'
 export {
   getDocumentVersionView,
   listDocumentVersionViews,
@@ -257,8 +253,4 @@ export async function recordUploadedVersionOrDiscard(
   throw new DocumentDeletedError(documentId)
 }
 
-export { nextVersionNumber }
 export { createDocumentVersion, forkDraftVersion }
-export type { TransitionInput }
-export { DOCUMENT_VERSION_TRANSITIONS }
-export type { DocumentVersionSummary }

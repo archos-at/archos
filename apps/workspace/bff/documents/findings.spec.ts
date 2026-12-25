@@ -4,7 +4,6 @@ import type { DocumentReference, Dossier, DossierFact } from './dossier'
 import {
   deriveDocumentFindings,
   documentTypesOf,
-  findingConcerns,
   normalizeFactValue,
   referencedBy,
   resolveReferences,
@@ -238,13 +237,5 @@ describe('deriveDocumentFindings', () => {
     const findings = deriveDocumentFindings([a, b])
     expect(findings).toHaveLength(1)
     expect(findings[0].sources.map((source) => source.name)).toEqual(['Baubeschreibung.pdf', 'Statik.pdf'])
-  })
-})
-
-describe('findingConcerns', () => {
-  it('says whether a finding rests on a document', () => {
-    const [contradiction] = deriveDocumentFindings([description, groundFloor])
-    expect(findingConcerns(contradiction, 'ep05')).toBe(true)
-    expect(findingConcerns(contradiction, 'brandschutz')).toBe(false)
   })
 })

@@ -170,7 +170,6 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'Annotates rows a listing already narrowed by its reader; ids in, never a project id.',
   'lib/documents/forget-repository.ts#listFileIdsOnlyOf|documentVersions':
     'The files the versions of the document being deleted name, after its delete read it through its reader. File ids only.',
-  'lib/documents/version-repository/lookup.ts#nextVersionNumber|documentVersions': 'The key of an upload that is replacing this document. A number, no fact.',
   'lib/documents/version-repository/insert.ts#allocateVersionNumber|documentVersions': 'Inside the insert of a new version. A number, no fact.',
   'lib/projects/folder-derived-repository.ts#listReportsDerivedFrom|documentVersions':
     "The agent's own reports drawn from a purged folder (see SEES_EVERY_ROW): none of them is an upload.",
@@ -326,10 +325,6 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/documents/repository/lookup-by-ref.ts#findTakenDocumentNameKeys': {
     makes: ['internal:identity'],
     why: 'Which numbered names a folder already holds, so „Beide behalten“ picks a free one: the unique index answers over every row, held ones included. Names only, into a suggestion.',
-  },
-  'lib/documents/repository/storage.ts#documentExistsInCollection': {
-    makes: ['internal:ingest'],
-    why: 'The pipeline asks whether the file it just indexed still exists (service token, no person).',
   },
   'lib/documents/repository/storage.ts#listDocumentIdsInCollection': {
     makes: ['internal:identity'],
