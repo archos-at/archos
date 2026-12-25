@@ -681,7 +681,13 @@
         "project-topic-rename": "project-memory-topic-rename",
         "organization-update": "organization-memory-update",
         "organization-delete": "organization-memory-delete",
-        "extract-experience": "project-experience-extract"
+        "extract-experience": "project-experience-extract",
+        "decision-record": "project-decision-record",
+        "decision-correct": "project-decision-correct",
+        "decision-decide": "project-decision-decide",
+        "decision-replaces": "project-decision-replaces-set",
+        "decision-answer": "project-decision-answer",
+        "decision-attach": "project-decision-attachments-set"
       }
     },
     "memory-get": {
@@ -690,7 +696,8 @@
       "routes": {
         "project": "project-memory-list",
         "personal": "personal-memory-list",
-        "organization": "organization-memory-list"
+        "organization": "organization-memory-list",
+        "decision-folders": "project-decision-folders"
       }
     },
     "norm-sort": {
@@ -850,7 +857,9 @@
         "base": "project-base-get",
         "findings": "project-document-findings",
         "document-roles": "document-role-list",
-        "brief": "cross-project-brief"
+        "brief": "cross-project-brief",
+        "decisions": "project-decision-list",
+        "decision": "project-decision-get"
       }
     },
     "project-intake-change": {
@@ -890,7 +899,8 @@
         "person-erase": "project-person-delete",
         "base-confirm": "project-base-confirm",
         "delete": "project-delete",
-        "restore": "project-restore"
+        "restore": "project-restore",
+        "decision-folder": "project-decision-folder-rename"
       }
     },
     "proposal-change": {
@@ -1040,6 +1050,89 @@
     },
     "project-create": {
       "body": true
+    },
+    "project-decision-answer": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-attachments-set": {
+      "params": [
+        "decisionId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-correct": {
+      "params": [
+        "decisionId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-decide": {
+      "params": [
+        "decisionId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-folder-rename": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-folders": {
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-get": {
+      "params": [
+        "decisionId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-list": {
+      "query": [
+        "standing",
+        "folder",
+        "query",
+        "forEverybody",
+        "waitingForMe",
+        "nearTo",
+        "asFiles",
+        "limit",
+        "cursor"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-record": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-replaces-set": {
+      "params": [
+        "decisionId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-delete": {
       "body": true,
@@ -3162,7 +3255,8 @@
     "inbox-waiting-on-remind": {
       "params": [
         "id"
-      ]
+      ],
+      "body": true
     },
     "memory-note-create": {
       "body": true
@@ -4753,6 +4847,9 @@
     "project-base-get",
     "project-cleanup-propose",
     "project-consistency-check",
+    "project-decision-folders",
+    "project-decision-get",
+    "project-decision-list",
     "project-document-findings",
     "project-folder-access-get",
     "project-folder-bin-list",

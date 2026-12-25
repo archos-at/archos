@@ -265,6 +265,7 @@
                 "personal",
                 "chat",
                 "law",
+                "decisions",
                 "estate"
               ],
               "type": "string"
@@ -3546,6 +3547,7 @@
                 "personal",
                 "chat",
                 "law",
+                "decisions",
                 "estate",
                 "results",
                 "history"

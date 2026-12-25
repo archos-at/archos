@@ -84,11 +84,12 @@ points at: a region of a drawing, a passage, an element of the model, a mail.
 Everything that needs settling becomes an issue or attaches to one: a point
 from a meeting, a finding of a check, a question a consultant has to answer, a
 notice the agent raises about a new revision. The meeting walks through the
-open issues and its minutes are derived from them. A closed project's issues
-are the office's memory of what was decided and why.
+open issues and its minutes are derived from them.
 
-Three things are not issues, and each keeps its own word:
-a **proposal** is a change to the record waiting for a yes, a **task** is a
+Four things are not issues, and each keeps its own word:
+a **decision** is one sentence with who decided it, when and why, holds once
+that person stands behind it, and stays as the office's memory after the
+project closes, a **proposal** is a change to the record waiting for a yes, a **task** is a
 procedure the agent runs, and the **inbox** is where a person's notifications
 wait. An issue the agent or a guest raised waits in **triage** until someone in
 the office accepts it. Today an issue stands on a document (a page, a passage

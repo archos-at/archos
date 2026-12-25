@@ -7,7 +7,7 @@ import { fetchPageDocument } from '../lib/picture-page'
 import { nextStageFrame, type StageFrame } from '../lib/stage-frame'
 import type { PassageIndex } from '../lib/passage-highlight'
 import type { PdfDocumentViewProps } from '../components/pdf-document-view-props'
-import { passwordState, type LoadState, type PassageHit } from '../components/pdf-document-view-helpers'
+import { didNotOpen, notFoundState, passwordState, type LoadState, type PassageHit } from '../components/pdf-document-view-helpers'
 
 export interface PdfDocumentLoadArgs extends Pick<PdfDocumentViewProps, 'src' | 'picture' | 'page' | 'highlight' | 'onLoadError'> {
   password: string | null
@@ -71,7 +71,7 @@ export function usePdfDocumentLoad({
         setLoadState('ready')
       })
       .catch((error: unknown) => {
-        if (!cancelled) setLoadState(passwordState(error) ?? 'failed')
+        if (!cancelled) setLoadState(passwordState(error) ?? notFoundState(error) ?? 'failed')
       })
     return () => {
       cancelled = true
@@ -85,7 +85,7 @@ export function usePdfDocumentLoad({
   }, [doc])
 
   useEffect(() => {
-    if (loadState === 'failed') onLoadError?.()
+    if (didNotOpen(loadState)) onLoadError?.()
   }, [loadState, onLoadError])
 
   useEffect(() => {

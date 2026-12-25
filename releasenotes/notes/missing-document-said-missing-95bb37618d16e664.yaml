@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    A document that is not found where the viewer looks for it is now said to be missing, no longer that it may be
+    damaged.

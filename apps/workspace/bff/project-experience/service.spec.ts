@@ -27,6 +27,8 @@ vi.mock('@/lib/projects/memory-service', () => ({
   createProjectMemoryItemForProject: vi.fn().mockResolvedValue({ id: 'item-1' }),
 }))
 
+vi.mock('@/lib/project-decisions/shared-log', () => ({ sharedDecisions: vi.fn().mockResolvedValue([]) }))
+
 vi.mock('@/lib/cache', () => ({
   getCached: vi.fn(),
   invalidateCached: vi.fn().mockResolvedValue(undefined),
@@ -42,6 +44,7 @@ vi.mock('./readable-files', () => ({
 
 import { FINGERPRINT_KEYS } from '@/lib/cross-project/fingerprint'
 import { intakeFact } from '@/lib/project-intake/fact-keys'
+import { sharedDecisions } from '@/lib/project-decisions/shared-log'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { projectClosedError } from '@/lib/projects/project-status'
 import { createProjectMemoryItemForProject, listProjectMemory } from '@/lib/projects/memory-service'
@@ -367,17 +370,18 @@ describe('extractProjectExperience', () => {
     }))
   })
 
-  it('sends the active decisions cut to 300 characters, and only decisions and constraints', async () => {
+  it('sends the decision log and the noted decisions and constraints, cut to 300 characters', async () => {
     vi.mocked(listProjectMemory).mockResolvedValue([
       makeMemoryItem({ kind: 'decision', content: 'd'.repeat(400) }),
       makeMemoryItem({ kind: 'derived_fact', content: 'Keine Entscheidung' }),
     ])
+    vi.mocked(sharedDecisions).mockResolvedValueOnce([{ statement: 'Fassade in Lärche', appliesTo: null }] as never)
     answerWith(backendAnswer())
 
     await extractProjectExperience(session, PROJECT_ID)
 
     const request = sentRequest()
-    expect(request.knownDecisions).toEqual(['d'.repeat(300)])
+    expect(request.knownDecisions).toEqual(['Fassade in Lärche', 'd'.repeat(300)])
     expect(request.collection).toBe('proj_col')
     expect(request.organizationId).toBe('org-1')
     expect(mockFetch.mock.calls[0]?.[0]).toBe('http://backend:8000/v1/internal/project-experience')

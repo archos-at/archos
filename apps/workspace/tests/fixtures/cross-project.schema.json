@@ -256,8 +256,21 @@
                   "constraint"
                 ]
               },
+              "decisionId": {
+                "description": "From the project’s decision log; project-get `view: decision` reads it with its history. Null for a note of its memory.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "content": {
                 "type": "string"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "origin": {
                 "type": "string",
@@ -302,7 +315,9 @@
               "project",
               "collection",
               "kind",
+              "decisionId",
               "content",
+              "reason",
               "origin",
               "confirmed",
               "evidence",

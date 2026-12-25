@@ -11,6 +11,7 @@ from agent.common.door_operations import lists_by_filter
 from agent.common.estate_paths import MOUNT_SHELVES
 from agent.common.estate_paths import OFFICE_ROOTS
 from agent.common.estate_paths import PathRefused
+from agent.common.estate_paths import mount_of_path
 from agent.common.estate_paths import parse_estate_path
 from agent.common.tool_declaration import Restricted
 from agent.common.tool_declaration import RestrictedKind
@@ -148,12 +149,29 @@ SHELF_BY_PATH = (
 )
 
 
+DECISIONS_BY_PATH = (
+    'Decisions are listed with `how="list"` and a path, found with `"glob"` and `"grep"`. What was done to one stands '
+    "in project-get `view: decision`."
+)
+
+
 def shelf_of_path(path: str | None) -> str | None:
     try:
         mount = parse_estate_path(path, directory=True).mount
     except PathRefused:
         return None
-    return MOUNT_SHELVES[mount] if mount else None
+    return MOUNT_SHELVES.get(mount) if mount else None
+
+
+async def _listed(search_config, estate, arguments, given) -> tuple[str, bool]:
+    from knowledge_layer.browse import listing
+
+    if mount_of_path(arguments.path) != "decisions":
+        return await listing(search_config, **listing_arguments(given)), True
+    if arguments.how != "tree":
+        return DECISIONS_BY_PATH, False
+    output = await estate.ls(arguments.path, depth=arguments.depth or 2)
+    return output.text, True
 
 
 class FilesBrowseConfig(FunctionBaseConfig, name=FILES_BROWSE_TOOL):
@@ -165,7 +183,6 @@ class FilesBrowseConfig(FunctionBaseConfig, name=FILES_BROWSE_TOOL):
 
 @register_function(config_type=FilesBrowseConfig)
 async def files_browse(config: FilesBrowseConfig, builder: Builder):
-    from knowledge_layer.browse import listing
     from knowledge_layer.browse import unread_here
 
     from .backend import EstateBackend
@@ -185,7 +202,7 @@ async def files_browse(config: FilesBrowseConfig, builder: Builder):
         if arguments.how == "revisions" and not (arguments.path or "").strip():
             return NEEDS_PATH.format(how="revisions"), False
         if arguments.how in LISTED or lists_by_filter(given):
-            return await listing(search_config, **listing_arguments(given)), True
+            return await _listed(search_config, estate, arguments, given)
         if arguments.shelf is not None:
             return SHELF_BY_PATH, False
         pattern = (arguments.pattern or "").strip()

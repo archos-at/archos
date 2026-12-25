@@ -20,6 +20,11 @@ const state = vi.hoisted(() => ({
   failing: new Set<string>(),
   cleared: new Map<string, string[]>(),
   permits: new Map<string, unknown[]>(),
+  logged: new Map<string, { id: string; statement: string }[]>(),
+}))
+
+vi.mock('@/lib/project-decisions/shared-log', () => ({
+  sharedDecisions: vi.fn(async (_org: string, [projectId]: readonly string[]) => state.logged.get(projectId) ?? []),
 }))
 
 vi.mock('@/lib/authz/projects', () => ({
@@ -276,6 +281,18 @@ describe('getSimilarProjects: what each project shares and records', () => {
     expect(near.decisions).toHaveLength(5)
     expect(near.decisions.map((entry) => entry.id)).toEqual(['d0', 'd1', 'd2', 'd3', 'd4'])
     expect(near.decisions.every((entry) => entry.kind === 'decision' || entry.kind === 'constraint')).toBe(true)
+  })
+
+  it('puts the decision log before the notes, as the word of a person', async () => {
+    state.memory.set('closed-near', [decision('note')])
+    state.logged.set('closed-near', [{ id: 'logged', statement: 'Fassade in Lärche' }])
+    const [near] = (await getSimilarProjects(session, 'current')).projects
+    state.logged.clear()
+    expect(near.decisions.map(({ id, content, origin }) => ({ id, content, origin }))).toMatchObject([
+      { id: 'logged', content: 'Fassade in Lärche', origin: 'person' },
+      { id: 'note' },
+    ])
+    expect(near.counts.decisions).toBe(2)
   })
 
   it('gives each decision its origin: a person, the documents, or the agent’s own note', async () => {

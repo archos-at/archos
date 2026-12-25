@@ -8,6 +8,7 @@ import {
 } from '@/lib/projects/memory-service'
 import { ANY_MEMBER, clearanceOfMember, readableFolderIdsFor } from '@/lib/authz/folder-access'
 import { buildProposalDecisionsBlock, composeMemoryContext } from '@/lib/projects/proposal-decisions'
+import { buildDecisionLogBlock } from '@/lib/project-decisions/prompt-block'
 import { buildReviewDecisionsBlock } from '@/lib/documents/review-decisions'
 import { buildFolderDescriptionsBlock } from '@/lib/filing/folder-descriptions-block'
 import { admitSourceFolders } from '@/lib/conversations/restricted-use'
@@ -77,6 +78,7 @@ export const GET = internalApiRoute(
           return new Set(admission.admitted)
         },
       })
+      const decisionLog = projectId ? await buildDecisionLogBlock(projectId, tenant).catch(() => null) : null
       const decisions = projectId
         ? await buildProposalDecisionsBlock(projectId, tenant).catch(() => null)
         : null
@@ -85,7 +87,7 @@ export const GET = internalApiRoute(
         : null
       const folders = await buildFolderDescriptionsBlock(tenant, projectId ?? null).catch(() => null)
       return {
-        digest: composeMemoryContext(memory.ranked, decisions, reviewDecisions, folders),
+        digest: composeMemoryContext(memory.ranked, decisionLog, decisions, reviewDecisions, folders),
         recalled: memory.recalled,
         restrictedFoldersServed,
       }
