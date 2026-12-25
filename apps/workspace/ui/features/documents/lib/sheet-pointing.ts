@@ -1,5 +1,5 @@
 import type { PagePoint } from '@/lib/annotations/measure-shapes'
-import type { TapeCount, TapeRooms } from '@/lib/drawing-tape/wire'
+import type { TapeCount } from '@/lib/drawing-tape/wire'
 
 export type ShareBox = [number, number, number, number]
 export interface PageSize {
@@ -29,11 +29,10 @@ export function polygonArea(polygon: readonly Corner[]): number {
   return Math.abs(sum / 2)
 }
 
-export function roomAt(found: TapeRooms | null, at: PagePoint): number | null {
-  if (!found) return null
+export function roomIndexAt(rooms: readonly { points: readonly Corner[] }[], at: Corner): number | null {
   let best: number | null = null
   let smallest = Infinity
-  found.rooms.forEach((room, index) => {
+  rooms.forEach((room, index) => {
     if (!inside(at, room.points)) return
     const area = polygonArea(room.points)
     if (area < smallest) {

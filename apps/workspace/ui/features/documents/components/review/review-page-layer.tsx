@@ -37,10 +37,8 @@ import { touchedIds } from '../../lib/revision-changes'
 const LABEL_CLEARANCE_PX = 48
 
 export {
-  AGENT_REST_MS,
   agentCursorLabel,
   agentForShort,
-  agentResting,
   CURSOR_IDLE_MS,
   isAgentPeer,
   peerSelections,

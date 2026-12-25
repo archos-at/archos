@@ -25,7 +25,8 @@ import { CONFLICTS_SAID_IN_PLACE } from '@/lib/annotations/answer-annotation-wir
 import type { SitePhotoDecision } from '@/lib/annotations/site-photo-wire'
 import { inPool } from '@/lib/utils/in-pool'
 import { useChatStore } from '@/features/chat/store'
-import { inboxClient, type InboxClient } from '@/lib/inbox/client'
+import { inboxClient } from '@/lib/inbox/client'
+import type { ReviewInbox } from '../lib/mark-news'
 import { registerCanvasFocusProvider } from '@/features/chat/lib/canvas-bridge'
 import { askFrameOn, regionOf } from '@/features/chat/ask-frame'
 import { reviewCounts } from '../lib/review-counts'
@@ -72,7 +73,7 @@ export function useDocumentReview(
     /** False where the change list and its marks show what a Fassung changed, so its items of kind change leave the pins, the list and the counts. */
     changeItems?: boolean
     transport?: RoomTransport
-    inbox?: InboxClient
+    inbox?: ReviewInbox
     piloti?: Omit<UseCanvasAskOptions, 'documentId' | 'enabled'>
     viewerUserId?: string | null
     revision?: ReviewRevision | null
