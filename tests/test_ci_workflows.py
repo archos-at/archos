@@ -1073,8 +1073,10 @@ def test_dependabot_auto_merge_waits_for_ci_ok_and_starts_the_push_run():
     assert enable["if"] == "steps.decide.outputs.merge == 'true'"
     disable = steps["Turn off auto-merge on an update a person must read"]
     assert disable["if"] == "always() && steps.decide.outputs.merge != 'true'"
-    assert disable["run"].splitlines()[-1] == 'bash -c "$ASK_THE_OWNER"'
     assert "gh pr merge --disable-auto" in disable["run"]
+    assert "ASK_THE_OWNER" not in disable["run"]
+    ask = steps["Ask the owner about a security fix that does not merge itself"]
+    assert ask["if"] == "steps.decide.outputs.ask == 'true'"
 
 
 def test_a_failed_update_is_tried_again_before_it_asks_a_person():
@@ -1085,7 +1087,8 @@ def test_a_failed_update_is_tried_again_before_it_asks_a_person():
     checkout, again, ask = job["steps"]
     assert "ref" not in checkout["with"]
     assert "gh run rerun" in again["run"] and "--failed" in again["run"]
-    assert "steps.again.outputs.conclusion != 'success'" in ask["if"]
+    assert '["success", "cancelled", "held"]' in ask["if"]
+    assert again["run"].index("conclusion=held") < again["run"].index("gh run rerun")
     assert ask["run"] == 'bash -c "$ASK_THE_OWNER"'
 
 
