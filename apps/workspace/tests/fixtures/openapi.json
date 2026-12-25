@@ -26471,6 +26471,10 @@
                       "createdAt": {
                         "type": "string"
                       },
+                      "sentAt": {
+                        "description": "The sender’s own clock while sending; `createdAt` is read against it.",
+                        "type": "string"
+                      },
                       "mentions": {
                         "maxItems": 10,
                         "type": "array",
@@ -26540,6 +26544,10 @@
                           "additionalProperties": {}
                         },
                         "createdAt": {
+                          "type": "string"
+                        },
+                        "sentAt": {
+                          "description": "The sender’s own clock while sending; `createdAt` is read against it.",
                           "type": "string"
                         },
                         "mentions": {
