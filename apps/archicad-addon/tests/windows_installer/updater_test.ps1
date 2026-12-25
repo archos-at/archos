@@ -203,31 +203,42 @@ $rights = Join-Path $scratch 'rights.inf'
 $batchLogon = @(Select-String -Path $rights -Pattern '^SeBatchLogonRight\s*=' | ForEach-Object Line)[0]
 if (-not $batchLogon) { $batchLogon = 'SeBatchLogonRight =' }
 BatchLogon ($batchLogon.TrimEnd() + $(if ($batchLogon.Trim().EndsWith('=')) { ' ' } else { ',' }) + '*' + (Get-LocalUser -Name $name).SID.Value)
-$results = Join-Path $env:PUBLIC 'updater-test-results.txt'
+$own = Join-Path $env:SystemDrive 'updater-test-person'
+New-Item -ItemType Directory -Force $own | Out-Null
+$granted = Get-Acl $own
+$granted.AddAccessRule((New-Object Security.AccessControl.FileSystemAccessRule($name, 'Modify', 'ContainerInherit,ObjectInherit', 'None', 'Allow')))
+Set-Acl $own $granted
+$results, $said, $handed = (Join-Path $own 'results.txt'), (Join-Path $own 'said.txt'), (Join-Path $own 'offer.json')
 $asPerson = @"
 `$ErrorActionPreference = 'Continue'
-Copy-Item '$(Join-Path $env:PUBLIC 'updater-test-offer.json')' '$(Join-Path $offers "$name.json")'
+Copy-Item '$handed' '$(Join-Path $offers "$name.json")'
 'offer=' + (Test-Path '$(Join-Path $offers "$name.json")') | Out-File '$results'
-try { Set-Content '$(Join-Path $updater 'outcomes.jsonl')' 'forged' -ErrorAction Stop; 'forged=True' } catch { 'forged=False' } | Out-File '$results' -Append
+`$(try { Set-Content '$(Join-Path $updater 'outcomes.jsonl')' 'forged' -ErrorAction Stop; 'forged=True' } catch { 'forged=False' }) | Out-File '$results' -Append
 `$said = & schtasks.exe /Run /TN '\$task' 2>&1
 'started=' + (`$LASTEXITCODE -eq 0) + ' ' + (`$said -join ' ') | Out-File '$results' -Append
 "@
-Move-Item (Join-Path $offers 'person.json') (Join-Path $env:PUBLIC 'updater-test-offer.json')
-$script = Join-Path $env:PUBLIC 'updater-test-person.ps1'
+Copy-Item (Join-Path $offers 'person.json') $handed
+Remove-Item (Join-Path $offers 'person.json')
+$script = Join-Path $own 'person.ps1'
 Set-Content $script $asPerson -Encoding UTF8
 $personTask = 'updater-test-person'
-RunUpdater {
-    $action = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$script`""
-    Register-ScheduledTask -TaskName $personTask -TaskPath '\' -Action $action -User $name -Password $password -RunLevel Limited | Out-Null
-    Start-ScheduledTask -TaskName $personTask -TaskPath '\'
-    $until = (Get-Date).AddMinutes(3)
-    while (-not (Told 'started=') -and (Get-Date) -lt $until) { Start-Sleep -Seconds 1 }
-    $ran = Get-ScheduledTaskInfo -TaskName $personTask -TaskPath '\'
-    Assert (Told 'started=True') ("the standard user's task started the updater (its result 0x{0:X8}, it wrote: {1})" -f $ran.LastTaskResult, (Told ''))
+try {
+    RunUpdater {
+        $action = New-ScheduledTaskAction -Execute 'cmd.exe' -Argument "/c powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$script`" > `"$said`" 2>&1"
+        Register-ScheduledTask -TaskName $personTask -TaskPath '\' -Action $action -User $name -Password $password -RunLevel Limited | Out-Null
+        Start-ScheduledTask -TaskName $personTask -TaskPath '\'
+        $until = (Get-Date).AddMinutes(3)
+        while (-not (Told 'started=') -and (Get-Date) -lt $until) { Start-Sleep -Seconds 1 }
+        $ran = Get-ScheduledTaskInfo -TaskName $personTask -TaskPath '\'
+        Assert (Told 'started=True') ("the standard user's task started the updater (its result 0x{0:X8}, it wrote: {1}, and said: {2})" -f $ran.LastTaskResult, (Told ''), $(if (Test-Path $said) { Get-Content $said -Raw } else { 'nothing' }))
+    }
+    $told = Get-Content $results -Raw
+} finally {
+    Unregister-ScheduledTask -TaskName $personTask -TaskPath '\' -Confirm:$false -ErrorAction SilentlyContinue
+    BatchLogon $batchLogon
+    Remove-LocalUser -Name $name
+    Remove-Item $own -Recurse
 }
-Unregister-ScheduledTask -TaskName $personTask -TaskPath '\' -Confirm:$false
-BatchLogon $batchLogon
-$told = Get-Content $results -Raw
 Assert ($told -match 'offer=True') 'a standard user may leave an offer'
 Assert ($told -match 'forged=False') 'but may not write what the updater tells'
 Assert ($told -match 'started=True') 'and may start the updater'
@@ -238,8 +249,6 @@ $workspace = (Get-Content (Join-Path $addOns 'WorkspacePanel\installation.json')
 Assert ($workspace -eq 'https://office.example.com') 'and the workspace address stayed'
 Assert ((Get-ScheduledTask -TaskName $task -TaskPath '\').State -eq 'Ready') 'and the task is in place for the next one'
 Assert (-not (Get-ChildItem (Join-Path $updater 'Downloads') -File)) 'and the installer it ran is gone'
-Remove-LocalUser -Name $name
-Remove-Item $script, $results, (Join-Path $env:PUBLIC 'updater-test-offer.json')
 
 $remover = (Get-ItemProperty $uninstallKey).UninstallString.Split('"')[1]
 Assert ((Start-Process $remover -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=`"$log`"" -Wait -PassThru).ExitCode -eq 0) 'the removal ends with 0'
