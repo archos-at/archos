@@ -81,10 +81,6 @@ class LawLookupToolConfig(FunctionBaseConfig, name="law_lookup"):
     )
     base_url: str = Field(default="", description="The search API's base URL; empty: the record's")
     timeout: float = Field(default=60.0, description="HTTP timeout in seconds")
-    catalog_path: str = Field(
-        default="",
-        description="DEPRECATED (ADR-0025): a legacy flat catalog YAML. Empty = the norm registry (configs/norms).",
-    )
     ingest_into_knowledge: bool = Field(
         default=True,
         description=(
@@ -141,7 +137,7 @@ class _Lookup:
             if len(self.bound) >= _MAX_BOUND:  # revisions come and go; a process keeps a few
                 self.retired.append(self.bound.pop(next(iter(self.bound))))
             client = SourceClient(law, base_url=self.config.base_url, timeout=self.config.timeout)
-            search = Search(law=law, client=client, catalog_path=self.config.catalog_path)
+            search = Search(law=law, client=client)
             self.bound[key] = _Bound(law=law, client=client, search=search, origin=origin, revision=revision)
         return self.bound[key]
 

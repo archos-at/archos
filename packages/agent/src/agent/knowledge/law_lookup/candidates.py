@@ -61,7 +61,6 @@ class Candidate:
 class Search:
     law: LawSource
     client: object
-    catalog_path: str = ""
 
 
 def _terms(address: Address, query: str) -> str:
@@ -174,7 +173,7 @@ def catalog_candidates(address: Address, search: Search) -> list[Candidate]:
     from agent.common.norm_registry import focus_entries
     from agent.common.norm_registry import load_registry
 
-    catalog = load_registry(search.catalog_path or None)
+    catalog = load_registry()
     if catalog is None or not address.law:
         return []
     found = named_entries(catalog.entries, address.law, search.law)
@@ -196,7 +195,7 @@ def _naming_score(entry, wanted: tuple[str, ...], law: LawSource) -> int:
 def territory_example(search: Search, territory: str, matched: list[str] | tuple[str, ...] = ()) -> str:
     from agent.common.norm_registry import load_registry
 
-    catalog = load_registry(search.catalog_path or None) if territory else None
+    catalog = load_registry() if territory else None
     if catalog is None:
         return ""
     own = [
