@@ -85,8 +85,6 @@ export function buildSecrets(w: AppWiring): AppSecrets {
     INTERNAL_API_TOKEN: cfg.internal.apiToken,
     ADMIN_TOKEN: cfg.internal.adminToken,
     CORPUS_EXPORT_TOKEN: cfg.internal.corpusExportToken,
-    FILES_WEB_TOKEN: cfg.internal.filesWebToken,
-    FILES_AGENT_TOKEN: cfg.internal.filesAgentToken,
     FILES_SIGNING_KEY: cfg.internal.filesCallerKeys.privateKey,
     FILES_GRANT_TOKEN: cfg.internal.filesGrantToken,
     FILES_CALLBACK_TOKEN: cfg.internal.filesCallbackToken,
@@ -146,11 +144,10 @@ export const BACKEND_CHAT_URL = `http://${CHAT_TIER}:${PORT.backend}`;
 export type FilesCaller = "web" | "agent" | "maintenance";
 
 export function filesCallerEnv(caller: FilesCaller): EnvVar[] {
-  const retiring = srefAs("FILES_TOKEN", caller === "agent" ? "FILES_AGENT_TOKEN" : "FILES_WEB_TOKEN");
   const grant = sref("FILES_GRANT_TOKEN");
-  if (caller === "web") return [...filesUrlEnv(), retiring, sref("FILES_SIGNING_KEY"), grant];
-  if (caller === "maintenance") return [...filesUrlEnv(), retiring, grant, { name: "FILES_ACTOR", value: "maintenance" }];
-  return [...filesUrlEnv(), retiring, grant];
+  if (caller === "web") return [...filesUrlEnv(), sref("FILES_SIGNING_KEY"), grant];
+  if (caller === "maintenance") return [...filesUrlEnv(), grant, { name: "FILES_ACTOR", value: "maintenance" }];
+  return [...filesUrlEnv(), grant];
 }
 
 export function backendEnv(w: AppWiring, otelServiceName = "backend-chat", workload: ModelWorkload = "chat"): EnvVar[] {
