@@ -29,6 +29,7 @@ import {
   openCanvasFocus,
   registerCanvasChatSender,
   registerCanvasChatSteerer,
+  type CanvasChatSteer,
   type CanvasFocus,
   type CanvasFocusRegion,
 } from '../lib/canvas-bridge'
@@ -120,19 +121,13 @@ interface UseWebSocketChatOptions {
   canCollaborate?: boolean
 }
 
-export interface SteerRequest {
-  text: string
-  focusRegion?: CanvasFocusRegion | null
-  onLeftover?: (text: string) => void
-}
-
 interface UseWebSocketChatReturn {
   sendMessage: (content: string, options?: SendMessageOptions) => boolean | Promise<SendMessageOutcome>
   respondToInteraction: RespondToInteraction
   noteSendIntent: () => void
   isLoading: boolean
   pendingInteraction: PendingInteraction | null
-  steer: (request: SteerRequest) => boolean
+  steer: (request: CanvasChatSteer) => boolean
   canSteer: boolean
 }
 
@@ -540,7 +535,7 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
   )
 
   const steer = useCallback(
-    ({ text, focusRegion, onLeftover }: SteerRequest): boolean => {
+    ({ text, focusRegion, onLeftover }: CanvasChatSteer): boolean => {
       const { currentConversation, turns } = useChatStore.getState()
       const running = runningTurnIn(turns, currentConversation?.id)
       const driver = pool.get(running?.conversationId)
