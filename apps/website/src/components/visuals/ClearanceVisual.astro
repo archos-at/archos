@@ -1,0 +1,54 @@
+---
+import '../../styles/visuals.css';
+import copy from '../../i18n/pages/visuals';
+import type { Locale } from '../../i18n/paths';
+import Poster from './Poster.astro';
+import StoryButton from './StoryButton.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const c = copy[locale].clearance;
+const id = 'clearance-height';
+---
+
+<div class="visual in-card clearance" data-clearance-visual data-low={c.low} data-met={c.met} data-locale={locale}>
+  <div class="visual-frame" data-frame><Poster name="clearance" alt={c.drawing} /></div>
+  <canvas aria-hidden="true"></canvas>
+  <div class="visual-label" aria-hidden="true" data-measured><span class="visual-tag small visual-solid clearance-handle"><span data-metres></span></span></div>
+  <div class="visual-label" aria-hidden="true" data-required><span class="caption clearance-required">{c.required}</span></div>
+  <div class="visual-words in-card-words">
+    <p class="heading-3 clearance-verdict" aria-live="polite" data-verdict>{c.low.replace('{gap}', '10')}</p>
+    <p class="body clearance-demand">{c.demand}</p>
+    <ul class="visual-sources caption">{c.sources.map((source) => <li class="visual-source">{source}</li>)}</ul>
+    <label class="small" for={id}>{c.control}</label>
+    <div class="clearance-control">
+      <input id={id} type="range" min="2.4" max="2.8" step="0.01" value="2.5" />
+      <StoryButton locale={locale} />
+    </div>
+  </div>
+</div>
+
+<style>
+  .clearance-verdict { margin: 0; color: var(--ink); }
+  .clearance-verdict.is-low { color: var(--markup); }
+  .clearance-demand { margin: var(--space-1) 0 var(--space-3); color: var(--ink-muted); }
+  .clearance label { display: block; margin-top: var(--space-6); }
+  .clearance-control { display: flex; align-items: center; gap: var(--space-4); }
+  .clearance-required { padding: 0 var(--space-1); background: var(--surface); color: var(--ink); }
+  .clearance-handle { cursor: ns-resize; touch-action: none; user-select: none; }
+  .clearance input { flex: 1; min-width: 0; height: 36px; margin: 0; appearance: none; background: none; cursor: pointer; }
+  .clearance input::-webkit-slider-runnable-track { height: var(--stroke-strong); background: var(--ink); }
+  .clearance input::-moz-range-track { height: var(--stroke-strong); background: var(--ink); }
+  .clearance input::-webkit-slider-thumb { appearance: none; width: 24px; height: 24px; margin-top: -11px; border: var(--stroke-strong) solid var(--surface); border-radius: 50%; background: var(--ink); }
+  .clearance input::-moz-range-thumb { box-sizing: border-box; width: 24px; height: 24px; border: var(--stroke-strong) solid var(--surface); border-radius: 50%; background: var(--ink); }
+  @media (scripting: none) { .clearance label, .clearance-control { display: none; } }
+</style>
+
+<script>
+  import { mountClearance } from '../../scripts/visuals/clearance';
+
+  document.querySelectorAll<HTMLElement>('[data-clearance-visual]').forEach(mountClearance);
+</script>

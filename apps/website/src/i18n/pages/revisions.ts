@@ -5,7 +5,6 @@ const de = {
   hero: {
     title: 'Planstände vergleichen.',
     text: 'Jede neue Fassung ändert etwas. {name} zeigt, was: nebeneinander, überlagert oder per Wischen, und auf Wunsch am Plan markiert.',
-    alt: '{name}: Planänderungen seit Rev. C – drei Änderungen mit Quellen, daneben der Grundriss mit markierten Stellen',
   },
   intro: {
     title: 'Was sich geändert hat. Auf einen Blick.',
@@ -33,7 +32,6 @@ const de = {
     title: 'Gegen das, was gilt.',
     text: 'Ein Planstand ist erst geprüft, wenn er gegen die Vorgaben abgeglichen ist: Raumprogramm, Wünsche der Bauherrschaft, Baurecht. {name} liest Plan und Projektunterlagen und zeigt Abweichungen mit Quelle, etwa eine Raumhöhe, die 10 cm unter dem Raumprogramm liegt.',
     lawLink: 'Baurecht durchsuchen',
-    imageAlt: '{name}-Prüfung: Raumhöhe 10 cm zu niedrig, mit Quellen aus Raumprogramm und Schnitt, daneben der markierte Schnitt',
   },
   round: {
     title: 'Die Prüfrunde bleibt im Projekt.',
@@ -76,7 +74,6 @@ const en: typeof de = {
   hero: {
     title: 'Comparing plan revisions.',
     text: 'Every new revision changes something. {name} shows what: side by side, overlaid or with a swipe, and on request marked on the plan.',
-    alt: '{name}: changes to the plan since Rev. C, three changes with their sources, beside the floor plan with the changes marked',
   },
   intro: {
     title: 'What changed. At a glance.',
@@ -104,7 +101,6 @@ const en: typeof de = {
     title: 'Against what applies.',
     text: 'A revision is not checked until it has been compared with the requirements: room schedule, the client’s wishes, building law. {name} reads the plan and the project documents and shows deviations with their source, such as a ceiling height 10 cm below the room schedule.',
     lawLink: 'Search building law',
-    imageAlt: '{name} check: ceiling height 10 cm too low, with sources from the room schedule and the section, beside the marked section',
   },
   round: {
     title: 'The review stays in the project.',

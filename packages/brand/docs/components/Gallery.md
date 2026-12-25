@@ -2,7 +2,7 @@
 
 Große Karten zum Durchblättern, wie die Highlights auf Produktseiten: die nächste Karte schaut rechts herein, mittig darunter Pfeile und Anzeige.
 
-**Props:** `items` – `[{ title, text, media }]`: `title` ist die Aussage in ink („Eine Frage. Das ganze Projekt als Kontext.“), `text` führt sie in `ink-muted` fort („Belegt aus Fachwissen, Projekt und Büro.“), `media` füllt die Karte (Produkt-Ausschnitt, unten links verankert); `label` – Name des Karussells für Screenreader.
+**Props:** `items` – `[{ title, text, media }]`: `title` ist die Aussage in ink („Eine Frage. Das ganze Projekt als Kontext.“), `text` führt sie in `ink-muted` fort („Belegt aus Fachwissen, Projekt und Büro.“), `media` füllt die Karte (gezeichnetes, bedienbares Bild oder Produkt-Ausschnitt, unten links verankert); `label` – Name des Karussells für Screenreader.
 
 - Karten 5:2, so breit wie der Inhalt (1216px), Abstand `space-4`, eckig, Grund `surface-sunken`.
 - Satz oben links in `heading-2`, höchstens zwei Zeilen; drei Karten (Suchen, Vergleichen, Prüfen).

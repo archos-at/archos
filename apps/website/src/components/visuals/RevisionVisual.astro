@@ -1,0 +1,79 @@
+---
+import '../../styles/visuals.css';
+import copy from '../../i18n/pages/visuals';
+import type { Locale } from '../../i18n/paths';
+import Poster from './Poster.astro';
+import StoryButton from './StoryButton.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const c = copy[locale].revision;
+---
+
+<div class="visual revision" data-revision-visual>
+  <div class="visual-frame" data-frame><Poster name="revision" alt={c.drawing} eager /></div>
+  <canvas aria-hidden="true"></canvas>
+  {c.changes.map((_, i) => (
+    <div class="visual-label" aria-hidden="true" data-pin><span class="visual-pin small is-step">{i + 1}</span></div>
+  ))}
+  <div class="visual-words revision-words">
+    <p class="small revision-place">{c.place}</p>
+    <p class="heading-3 revision-question is-step" data-question>{c.question}</p>
+    <ol class="revision-changes">
+      {c.changes.map(({ what, why, source }, i) => (
+        <li class="is-step" data-change>
+          <button type="button" aria-pressed="false">
+            <span class="visual-pin small" aria-hidden="true">{i + 1}</span>
+            <span class="body">{what}</span>
+            <span class="small revision-why">{why}</span>
+            <span class="caption visual-source">{source}</span>
+          </button>
+        </li>
+      ))}
+    </ol>
+    <div class="revision-controls">
+      <div class="visual-switch" role="group" aria-label={c.revisions.label}>
+        <button type="button" aria-pressed="false" data-state="0">{c.revisions.before}</button>
+        <button type="button" aria-pressed="true" data-state="1">{c.revisions.after}</button>
+      </div>
+      <div class="visual-switch" role="group" aria-label={c.views.label}>
+        <button type="button" aria-pressed="true" data-view="model">{c.views.model}</button>
+        <button type="button" aria-pressed="false" data-view="plan">{c.views.plan}</button>
+      </div>
+      <StoryButton locale={locale} />
+    </div>
+  </div>
+  <script>
+    import { mountRevision } from '../../scripts/visuals/revision';
+
+    document.querySelectorAll<HTMLElement>('[data-revision-visual]').forEach(mountRevision);
+  </script>
+</div>
+
+<style>
+  .visual.revision { display: grid; grid-template-columns: minmax(344px, 25%) minmax(0, 1fr); aspect-ratio: var(--hero-ratio); min-height: 640px; max-height: calc(100svh - var(--header-height)); width: 100%; }
+  .revision .visual-frame { grid-area: 1 / 2; }
+  .revision-words { grid-area: 1 / 1; display: flex; flex-direction: column; padding: var(--space-8) 0 var(--space-8) var(--space-8); }
+  .revision-place { margin: 0; color: var(--ink-muted); }
+  .revision-question { margin: var(--space-1) 0 var(--space-6); }
+  .revision-changes { margin: 0; padding: 0; list-style: none; border-top: var(--stroke-hairline) solid var(--line-strong); }
+  .revision-changes li { border-bottom: var(--stroke-hairline) solid var(--line-strong); }
+  .revision-changes button { display: grid; grid-template-columns: auto minmax(0, 1fr); justify-items: start; align-items: center; gap: var(--space-1) var(--space-3); width: 100%; padding: var(--space-3) 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .revision-changes button > :nth-child(n + 3) { grid-column: 2; }
+  .revision-changes .visual-pin { border-color: transparent; }
+  .revision-changes button[aria-pressed="true"] .visual-pin, .revision-changes button:hover .visual-pin { scale: 1.15; }
+  .revision-changes button[aria-pressed="true"] .body { text-decoration: underline; text-underline-offset: 0.25em; }
+  .revision-why { color: var(--ink-muted); }
+  .revision-changes .visual-source { margin-top: var(--space-1); }
+  .revision-controls { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: auto; padding-top: var(--space-6); }
+
+  @media (max-width: 1023px) {
+    .visual.revision { display: flex; flex-direction: column; aspect-ratio: auto; max-height: none; }
+    .revision .visual-frame { aspect-ratio: 11 / 9; }
+    .revision-words { padding: 0 var(--space-6) var(--space-6); }
+  }
+  @media (max-width: 767px) { .revision-words { padding: 0 var(--space-4) var(--space-4); } }
+</style>

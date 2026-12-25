@@ -442,14 +442,6 @@ button.ui-nav-link {
   margin-top: var(--space-8);
 }
 
-/* Home: the "Gebaut für" image is a 3:1 strip on desktop; on a phone it is 4:3 so the plan reads. */
-@media (max-width: 767px) {
-  .home-built-image {
-    aspect-ratio: 4 / 3 !important;
-    object-position: 50% center !important;
-  }
-}
-
 /* The header's Login and its signed-in twin "App öffnen": one is shown, chosen before paint by
    src/scripts/signed-in.js. Both have the same size class, so nothing shifts. */
 html[data-signed-in] .site-signed-out,

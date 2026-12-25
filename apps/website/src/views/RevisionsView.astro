@@ -1,5 +1,4 @@
 ---
-import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import CTABand from '../components/CTABand.astro';
 import FAQ from '../components/FAQ.astro';
@@ -9,6 +8,8 @@ import Hero from '../components/Hero.astro';
 import InfoList from '../components/InfoList.astro';
 import SectionIntro from '../components/SectionIntro.astro';
 import TextLink from '../components/TextLink.astro';
+import ClearanceVisual from '../components/visuals/ClearanceVisual.astro';
+import RevisionVisual from '../components/visuals/RevisionVisual.astro';
 import { navigation } from '../i18n/nav';
 import blocks from '../i18n/pages/blog-blocks';
 import copy from '../i18n/pages/revisions';
@@ -17,7 +18,6 @@ import { t } from '../i18n/ui';
 import { withName } from '../lib/identity';
 import revisionC from '../assets/media/example-module-plan-rev-c.svg?url';
 import revisionD from '../assets/media/example-module-plan-rev-d.svg?url';
-import { productImages, SCREENSHOT_QUALITY, SCREENSHOT_WIDTHS, SIZES } from '../lib/media';
 
 // Markup and structure only. Text comes from src/i18n/pages/revisions.ts, in both locales.
 interface Props {
@@ -34,16 +34,7 @@ const security = { label: ui.navSecurity, href: localePath('security', locale), 
 
 <BaseLayout locale={locale} title={c.title} description={c.description} faq={c.faq}>
   <Hero title={c.hero.title} text={c.hero.text}>
-    <Image
-      slot="media"
-      src={productImages.planRevisionChanges}
-      widths={SCREENSHOT_WIDTHS}
-      sizes={SIZES.hero}
-      quality={SCREENSHOT_QUALITY}
-      loading="eager"
-      fetchpriority="high"
-      alt={c.hero.alt}
-    />
+    <RevisionVisual slot="media" locale={locale} />
   </Hero>
 
   <section class="ui-container ui-section">
@@ -64,14 +55,7 @@ const security = { label: ui.navSecurity, href: localePath('security', locale), 
       <SectionIntro title={c.requirements.title} text={c.requirements.text}>
         <TextLink href={localePath('buildingLaw', locale)} arrow>{c.requirements.lawLink}</TextLink>
       </SectionIntro>
-      <Image
-        src={productImages.compareClearance}
-        widths={SCREENSHOT_WIDTHS}
-        sizes={SIZES.container}
-        quality={SCREENSHOT_QUALITY}
-        alt={c.requirements.imageAlt}
-        class="revisions-check"
-      />
+      <div class="revisions-check"><ClearanceVisual locale={locale} /></div>
     </div>
   </section>
 
@@ -90,6 +74,7 @@ const security = { label: ui.navSecurity, href: localePath('security', locale), 
 
 <style>
   :global(.ui-block.ui-block-wide.revisions-compare) { width: 100%; margin: var(--space-16) 0 0; }
-  .revisions-check { display: block; width: 100%; height: auto; aspect-ratio: 3840 / 1000; object-fit: cover; object-position: left bottom; margin-top: var(--space-12); }
-  @media (max-width: 767px) { .revisions-check { aspect-ratio: 5 / 4; } }
+  .revisions-check { margin-top: var(--space-12); }
+  .revisions-check > :global(.visual) { min-height: 520px; }
+  .revisions-check > :global(.visual.in-card) { padding-left: 0; }
 </style>

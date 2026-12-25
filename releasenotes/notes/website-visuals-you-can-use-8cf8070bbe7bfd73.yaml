@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-25
+improvements:
+  - >
+    The website now draws a building you can use instead of showing screenshots.
+    Compare two revisions in model and plan, or set a point and see how far it is to the exit.

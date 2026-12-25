@@ -7,7 +7,6 @@ const de = {
   hero: {
     title: 'Der Workspace für Architekturbüros.',
     text: '{name} bringt KI in den Planungsprozess.\nFür Teams, die neue Standards setzen.',
-    alt: '{name}: Planänderungen seit Rev. C – drei Änderungen mit Quellen, daneben der Grundriss mit markierten Stellen',
   },
   workload: {
     title: 'Jede Planungsrunde erzeugt Arbeit.\n{name} reduziert sie.',
@@ -20,17 +19,14 @@ const de = {
       {
         title: 'Eine Frage. Das ganze Projekt als Kontext.',
         text: 'Belegt aus Fachwissen, Projekt und Büro.',
-        alt: '{name}-Herleitung: eine Frage zum Termin mit dem Küchenplaner, darunter zehn Quellen aus Fachwissen, Projektwissen und Bürobibliothek',
       },
       {
         title: 'Planstand und Anforderungen. Direkt abgeglichen.',
         text: 'Abweichungen werden sofort sichtbar.',
-        alt: '{name}-Prüfung: Raumhöhe 10 cm zu niedrig, mit Quellen aus Raumprogramm und Schnitt, daneben der markierte Schnitt',
       },
       {
         title: 'Komplexe Modelle. Klar im Blick.',
         text: '3D-Modell prüfen und auswerten.',
-        alt: '{name}-Modellprüfung: 3D-Modell mit markiertem Modul, daneben Geschoße und Prüfergebnis',
       },
     ],
   },
@@ -70,7 +66,6 @@ const de = {
   built: {
     title: 'Gebaut für Architektur- & Planungsbüros. Für das ganze Projekt.',
     links: { buildingLaw: 'Baurecht durchsuchen', revisions: 'Planstände vergleichen' },
-    imageAlt: '{name} im Grundriss: Rückfrage von Tobias Kern, Aufgabe für Lena Hofer und eine Frage an {name} zum Fluchtweg, die Plan und Brandschutzkonzept liest',
     features: [
       {
         title: 'Gemeinsam am Projekt arbeiten',
@@ -150,7 +145,6 @@ const en: typeof de = {
   hero: {
     title: 'The workspace for architecture firms.',
     text: '{name} brings AI into the planning process.\nFor teams that set new standards.',
-    alt: '{name}: changes to the plan since Rev. C, three changes with their sources, beside the floor plan with the changes marked',
   },
   workload: {
     title: 'Every planning round creates work.\n{name} reduces it.',
@@ -163,17 +157,14 @@ const en: typeof de = {
       {
         title: 'One question. The whole project as context.',
         text: 'Backed by specialist knowledge, project and office.',
-        alt: '{name} shows how it reached the answer: a question about tomorrow’s meeting with the kitchen planner, and below it ten sources from specialist knowledge, project knowledge and office files',
       },
       {
         title: 'Plan revision and requirements. Checked against each other.',
         text: 'Deviations show up immediately.',
-        alt: '{name} check: ceiling height 10 cm too low, with sources from the room schedule and the section, beside the marked section',
       },
       {
         title: 'Complex models. Clearly in view.',
         text: 'Check and evaluate 3D models.',
-        alt: '{name} model check: 3D model with a marked module, beside it the storeys and the check result',
       },
     ],
   },
@@ -213,7 +204,6 @@ const en: typeof de = {
   built: {
     title: 'Built for architecture and planning firms. For the whole project.',
     links: { buildingLaw: 'Search building law', revisions: 'Compare plan revisions' },
-    imageAlt: '{name} on the floor plan: a query from Tobias Kern, a task for Lena Hofer and a question to {name} about the escape route, which reads the plan and the fire safety concept',
     features: [
       {
         title: 'Work on the project together',

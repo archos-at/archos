@@ -1,0 +1,65 @@
+---
+import '../../styles/visuals.css';
+import copy from '../../i18n/pages/visuals';
+import type { Locale } from '../../i18n/paths';
+import { DISTRICTS } from '../../lib/building/archive';
+import Poster from './Poster.astro';
+import StoryButton from './StoryButton.astro';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const c = copy[locale].sources;
+const mostSources = Math.max(...c.questions.map(({ sources }) => sources.length));
+---
+
+<div class="visual in-card sources" data-sources-visual>
+  <div class="visual-frame" data-frame><Poster name="sources" alt={c.drawing} /></div>
+  <canvas aria-hidden="true"></canvas>
+  {DISTRICTS.map((district) => <div class="visual-label" aria-hidden="true" data-district={district}><span class="small sources-district">{c.districts[district]}</span></div>)}
+  {Array.from({ length: mostSources }, () => <div class="visual-label" aria-hidden="true" data-source><span class="visual-tag caption is-step"></span></div>)}
+  <div class="visual-words in-card-words">
+    <div class="sources-questions" role="group" aria-label={c.ask}>
+      {c.questions.map(({ question, answer, sources }, i) => (
+        <div class="sources-item">
+          <button type="button" class="body" aria-expanded={i === 0 ? 'true' : 'false'} aria-controls={`sources-answer-${i}`} data-ask>{question}</button>
+          <div id={`sources-answer-${i}`} class="sources-answer" data-answer data-sources={JSON.stringify(sources)}>
+            <div>
+              <p class="small">{answer}</p>
+              <ul class="visual-sources caption">{sources.map((source) => <li class="visual-source">{source}</li>)}</ul>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+    <StoryButton locale={locale} />
+  </div>
+</div>
+
+<style>
+  .sources-district { color: var(--ink-muted); }
+  .sources-questions { border-top: var(--stroke-hairline) solid var(--line-strong); }
+  .sources-item { border-bottom: var(--stroke-hairline) solid var(--line-strong); }
+  .sources-item button { display: block; width: 100%; padding: var(--space-3) 0; border: 0; background: none; color: var(--ink-muted); text-align: left; cursor: pointer; }
+  .sources-item button:hover, .sources-item button[aria-expanded="true"] { color: var(--ink); }
+  .sources-answer { display: grid; grid-template-rows: 1fr; }
+  .sources-answer > div { min-height: 0; overflow: hidden; }
+  .sources-answer p { margin: 0; }
+  .sources-answer ul { margin-top: var(--space-2); }
+  .sources-item button[aria-expanded="true"] + .sources-answer { padding-bottom: var(--space-3); }
+  .sources-item button[aria-expanded="false"] + .sources-answer { grid-template-rows: 0fr; visibility: hidden; }
+  @media (min-width: 768px) and (scripting: enabled) { .sources-answer ul { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); } }
+  @media (max-width: 767px) { .sources [data-source] { display: none; } }
+  @media (prefers-reduced-motion: no-preference) {
+    .sources-answer { transition: grid-template-rows var(--duration-base) var(--ease-settle), padding var(--duration-base) var(--ease-settle), visibility var(--duration-base); }
+    .sources-item button { transition: color var(--duration-quick) ease-out; }
+  }
+</style>
+
+<script>
+  import { mountSources } from '../../scripts/visuals/sources';
+
+  document.querySelectorAll<HTMLElement>('[data-sources-visual]').forEach(mountSources);
+</script>
