@@ -1,5 +1,5 @@
 use super::clause::{REPEATED_ON, repeated_margins};
-use super::leaf::{Flow, Leaf, Line, body_style, chars, mark_broken_words, matches, wrapped_span, wrapped_title};
+use super::leaf::{Flow, Leaf, Line, body_style, chars, mark_broken_words, wrapped_span, wrapped_title};
 use super::split::Budget;
 use super::table::{self, Home, Stretch};
 use super::{Cut, Draft, Heading, PATH_SEPARATOR, Pages, Place};
@@ -100,13 +100,13 @@ fn body_size(lines: &[Line<'_>]) -> Option<u32> {
 }
 
 fn shape_ok(text: &str) -> bool {
-    if chars(text) > MAX_HEADING_CHARS || text.split_whitespace().count() > MAX_HEADING_WORDS || matches(&DOT_LEADER, text) {
+    if chars(text) > MAX_HEADING_CHARS || text.split_whitespace().count() > MAX_HEADING_WORDS || DOT_LEADER.is_match(text) {
         return false;
     }
-    if !matches(&LETTER, text) && !matches(&WORD_NUMBERED, text) {
+    if !LETTER.is_match(text) && !WORD_NUMBERED.is_match(text) {
         return false;
     }
-    if matches(&NUMBERED, text) && matches(&TRAILING_PAGE_NUMBER, text) {
+    if NUMBERED.is_match(text) && TRAILING_PAGE_NUMBER.is_match(text) {
         return false;
     }
     !text.ends_with(['.', ',', ';'])

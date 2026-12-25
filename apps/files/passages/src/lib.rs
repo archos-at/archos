@@ -285,8 +285,7 @@ impl Draft {
     }
 
     fn flowed(flow: Flow, place: Place) -> Self {
-        let whole = flow.whole();
-        Self { text: whole.text, place, starts: Vec::new(), tints: Some(whole.tints) }
+        Self { text: flow.text, place, starts: Vec::new(), tints: Some(flow.tints) }
     }
 
     fn page_at(&self, at: usize) -> Option<u32> {
