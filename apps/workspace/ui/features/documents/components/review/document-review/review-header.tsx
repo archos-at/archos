@@ -144,7 +144,7 @@ export function ReviewHeader({
         )}
         {meeting ? meeting.people : !sheet && <Presence review={review} following={following} onFollow={setFollowing} />}
         {listBeside && !sheet && exportMenu}
-        {agentOffered && <AgentReview review={review} onWalk={walkProposals} primary={sheet} />}
+        {agentOffered && <AgentReview review={review} onWalk={walkProposals} />}
         {onInvite && !meeting && (
           <Button
             type="button"
