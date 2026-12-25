@@ -1,6 +1,6 @@
 'use client'
 
-import { type JSX, type ReactNode, type RefObject, useCallback, useEffect, useRef, useState } from 'react'
+import { type JSX, type ReactNode, type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FloatingToolbar } from '@/components/ui/floating-toolbar'
 import { cn } from '@/lib/utils'
@@ -10,12 +10,13 @@ const PILL_HEIGHT = 28
 const COARSE_PILL_HEIGHT = 44
 const EDGE = 12
 
-const placeOf = (rect: DOMRect, coarse: boolean): { top: number; left: number } => {
+const placeOf = (rect: DOMRect, coarse: boolean, width: number): { top: number; left: number } => {
   const height = coarse ? COARSE_PILL_HEIGHT : PILL_HEIGHT
   const above = rect.top - GAP - height
   const below = rect.bottom + GAP
   const top = coarse || above < EDGE ? Math.min(below, window.innerHeight - height - EDGE) : above
-  const left = Math.min(Math.max(rect.left + rect.width / 2, EDGE), window.innerWidth - EDGE)
+  const half = Math.min(width, window.innerWidth - 2 * EDGE) / 2
+  const left = Math.min(Math.max(rect.left + rect.width / 2, EDGE + half), window.innerWidth - EDGE - half)
   return { top, left }
 }
 
@@ -89,12 +90,16 @@ export function SelectionPill({
   container?: HTMLElement | null
   children: ReactNode
 }): JSX.Element {
-  const place = placeOf(rect, coarse)
+  const [width, setWidth] = useState(0)
+  useLayoutEffect(() => {
+    setWidth(pillRef.current?.offsetWidth ?? 0)
+  })
+  const place = placeOf(rect, coarse, width)
   const origin = container?.getBoundingClientRect()
   return createPortal(
     <div
       ref={pillRef}
-      className={cn('z-50 -translate-x-1/2', origin ? 'absolute' : 'fixed')}
+      className={cn('z-50 w-max -translate-x-1/2', origin ? 'absolute' : 'fixed')}
       style={origin ? { top: place.top - origin.top, left: place.left - origin.left } : place}
       data-testid={testId}
     >
