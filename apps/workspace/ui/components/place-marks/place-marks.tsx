@@ -19,6 +19,8 @@ export interface PlaceMark {
   active: boolean
   pressed?: boolean
   toldElsewhere?: boolean
+  /** Drawn only once it is looked at, by something that rings the place already: it opens as it arrives and brings no frame. */
+  arrives?: 'at-once' | 'after-the-glide'
   preview?: (on: boolean) => void
   press?: () => void
   data?: Record<`data-${string}`, string | number>
@@ -93,7 +95,7 @@ export function PlaceMarks({ marks, size, ink, ready = true, view = null, repeat
           ...mark.data,
           'data-active': shown || undefined,
           'aria-label': mark.name,
-          className: cn(placeFrame(shown), !ready && 'opacity-0'),
+          className: cn(placeFrame(shown && !mark.arrives), !ready && 'opacity-0'),
           style: { left: box.left, top: box.top, width: box.width, height: box.height },
         }
         const marker = (
@@ -106,6 +108,7 @@ export function PlaceMarks({ marks, size, ink, ready = true, view = null, repeat
             quiet={mark.quiet}
             light={held && !mark.pressed}
             room={room}
+            arrives={mark.arrives}
             glides={width === size.width}
             onMeasure={measured}
             style={{ left: x - box.left - FRAME_WIDTH, top: y - box.top - FRAME_WIDTH, opacity: mark.toldElsewhere ? 0 : undefined }}

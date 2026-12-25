@@ -37,6 +37,7 @@ export function pointAnswerPlace(
   issued += 1
   useAnswerOnPlan.setState({
     pointed: { messageId, letter, from, documentId, key: issued },
+    hovered: null,
     ...(from === 'text' ? { picked: messageId } : {}),
   })
   return issued

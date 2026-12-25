@@ -5,7 +5,7 @@ import { seen, type PixelBox, type Point, type SheetView } from '@/components/pl
 import type { AnswerOnPlan } from '@/shared/cards/answer-places'
 import { BAR, INSET, layoutOffset, sameBox, scrollerOf, TOOLS } from './use-sheet-view'
 
-export type PlaceOnPage = AnswerOnPlan['places'][number]
+export type PlaceOnPage = Pick<AnswerOnPlan['places'][number], 'letter' | 'page' | 'box'> & { sign?: string | number }
 
 export interface OffView {
   stage: HTMLElement
@@ -24,7 +24,7 @@ const gliding = (stage: HTMLElement, { page }: PlaceOnPage): boolean => {
 }
 
 const dotOf = (stage: HTMLElement, { page, letter }: PlaceOnPage): HTMLElement | null =>
-  pageOf(stage, page)?.querySelector<HTMLElement>(`[data-testid="plan-answer-letter"][data-letter="${letter}"] [data-slot="place-marker"]`) ?? null
+  pageOf(stage, page)?.querySelector<HTMLElement>(`[data-letter="${letter}"] [data-slot="place-marker"]`) ?? null
 
 function offView(stage: HTMLElement, place: PlaceOnPage): OffView | null {
   const { page, box: [x, y, w, h] } = place

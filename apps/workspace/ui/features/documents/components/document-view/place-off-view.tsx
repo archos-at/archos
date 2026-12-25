@@ -5,18 +5,23 @@ import { edgeAt, edgeChoice, PlaceMarker, roomFor, useSettled, type EdgeChoice }
 import { pointAnswerPlace, tellOffView, useAnswerOnPlan } from '@/features/chat/answer-on-plan'
 import type { AnswerOnPlan } from '@/shared/cards/answer-places'
 import { drawnWordsOn, useOffView, type OffView, type PlaceOnPage } from '../../hooks/use-off-view'
-import { useAnswerWords } from './plan-answer'
+import { ringSign, useAnswerWords } from './plan-answer'
 
 const PRESS_HALF = 22
+
+const placeCalled = ({ places, rings }: AnswerOnPlan, key: string | null): PlaceOnPage | null => {
+  const ring = rings.find((entry) => entry.key === key)
+  return ring ? { letter: ring.key, sign: ringSign(ring), page: ring.page, box: ring.box } : (places.find(({ letter }) => letter === key) ?? null)
+}
 
 export function PlaceOffView({ answer }: { answer: AnswerOnPlan }): JSX.Element {
   const anchor = useRef<HTMLSpanElement | null>(null)
   const pointed = useAnswerOnPlan((state) => state.pointed)
   const hovered = useAnswerOnPlan((state) => state.hovered)
-  const { messageId, places } = answer
+  const { messageId } = answer
   const held = pointed?.messageId === messageId ? pointed.letter : null
   const lit = hovered?.messageId === messageId ? hovered.letter : held
-  const place = places.find((entry) => entry.letter === lit) ?? null
+  const place = useMemo(() => placeCalled(answer, lit), [answer, lit])
   const off = useOffView(anchor, place)
   const told = off ? lit : null
   useLayoutEffect(() => {
@@ -63,7 +68,7 @@ function EdgePill({ place, off, words, light, press }: { place: PlaceOnPage; off
       onClick={press}
     >
       <PlaceMarker
-        mark={place.letter}
+        mark={place.sign ?? place.letter}
         label={words}
         light={light}
         open

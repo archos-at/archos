@@ -1,10 +1,13 @@
 'use client'
 
 import type { CSSProperties, JSX } from 'react'
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { motionTravel } from '@/components/motion'
 import { cn } from '@/lib/utils'
 
 const WORDS_MAX = 384
+const SETTLES_S = 0.15
+const AFTER_THE_GLIDE = `${(motionTravel.duration ?? 0) + SETTLES_S}s`
 const NUMBERED_NAME = /(\p{L}) (\d)/gu
 
 const closedOverDot = (toRight: boolean, grows: 'up' | 'down'): string => {
@@ -24,6 +27,7 @@ export function PlaceMarker({
   quiet = false,
   light = false,
   glides = false,
+  arrives,
   room,
   towards,
   onMeasure,
@@ -37,6 +41,7 @@ export function PlaceMarker({
   quiet?: boolean
   light?: boolean
   glides?: boolean
+  arrives?: 'at-once' | 'after-the-glide'
   room?: number
   towards?: number
   onMeasure?: (label: string, width: number) => void
@@ -51,6 +56,7 @@ export function PlaceMarker({
     onMeasure(label, node.offsetWidth)
     node.style.maxWidth = maxWidth
   }, [label, onMeasure])
+  const [glidedTo] = useState(arrives === 'after-the-glide')
   const toRight = opens === 'right'
   return (
     <span aria-hidden data-slot="place-marker" data-keeps-its-size="" data-open={open || undefined} className={cn('absolute size-0 drop-shadow-sm', glides && 'duration-base transition-[left,top] ease-entrance motion-reduce:transition-none')} style={style}>
@@ -69,8 +75,9 @@ export function PlaceMarker({
             'transition-[clip-path] ease-entrance motion-reduce:transition-none',
             toRight ? '-left-[13px] pr-3 pl-[31px]' : '-right-[13px] pr-[31px] pl-3',
             open ? 'duration-base' : 'duration-snap pointer-events-none',
+            arrives && open && 'animate-pill-opens motion-reduce:animate-none',
           )}
-          style={{ clipPath: open ? 'inset(0 round 13px)' : closedOverDot(toRight, grows), maxWidth: Math.min(room ?? WORDS_MAX, WORDS_MAX) }}
+          style={{ ['--pill-closed' as string]: closedOverDot(toRight, grows), animationDelay: glidedTo ? AFTER_THE_GLIDE : undefined, clipPath: open ? 'inset(0 round 13px)' : closedOverDot(toRight, grows), maxWidth: Math.min(room ?? WORDS_MAX, WORDS_MAX) }}
         >
           <span className="line-clamp-3 text-balance">{label.replace(NUMBERED_NAME, '$1\u00a0$2')}</span>
         </span>
@@ -78,7 +85,8 @@ export function PlaceMarker({
       <span
         data-slot="place-marker-dot"
         className={cn(
-          'duration-snap absolute -top-2.5 -left-2.5 flex size-5 items-center justify-center rounded-full text-[11px] leading-none font-semibold tabular-nums transition-colors ease-out motion-reduce:transition-none',
+          'duration-snap absolute -top-2.5 -left-2.5 flex size-5 items-center justify-center rounded-full leading-none font-semibold tabular-nums transition-colors ease-out motion-reduce:transition-none',
+          String(mark).length > 2 ? 'text-[9px]' : 'text-[11px]',
           quiet || (open && !light) ? 'bg-paper-ink-foreground text-paper-ink ring-paper-ink' : 'bg-paper-ink text-paper-ink-foreground ring-paper-ink-foreground',
           quiet ? 'ring-1' : 'ring-[1.5px]',
         )}

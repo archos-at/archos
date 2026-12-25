@@ -80,7 +80,7 @@ export function PlanPageLayer({
   const { review, cardsBeside, frame, covered, uncover } = props
   const card = usePlanCard(props)
   const { anchor, tags, size, taken } = usePlanTags({ page, review: { ...review, older: !review.revisions.isCurrent } })
-  const answered = props.answer?.places.some((place) => place.page === page) ?? false
+  const answered = [...(props.answer?.places ?? []), ...(props.answer?.rings ?? [])].some((place) => place.page === page)
   const { ink, read } = usePageInk(anchor, { wanted: answered, taken, aspect: size.width > 0 ? size.height / size.width : 1 })
   const view = useSheetView(anchor, { wanted: answered, size })
   return (

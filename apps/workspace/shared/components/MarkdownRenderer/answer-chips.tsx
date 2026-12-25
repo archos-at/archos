@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, type FC, type ReactNode } from 'react'
+import { useEffect, useRef, type FC, type ReactNode, type Ref } from 'react'
 import { ChevronRight, ListPlus } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
@@ -85,56 +85,90 @@ export const PlaceLetterChip: FC<{ letter: string; name?: string }> = ({ letter,
   const lookedAt = shown === letter && !onPlan
   const opens = t('markdown.placeLetterOpen', { letter })
   return (
-    <button
+    <PlaceCapsule
       ref={chip}
-      type="button"
+      mark={letter}
+      name={name}
+      label={name ? `${name}: ${opens}` : opens}
       title={opens}
-      aria-label={name ? `${name}: ${opens}` : opens}
-      aria-pressed={held === letter || Boolean(lit)}
+      onPlan={onPlan}
+      lookedAt={lookedAt}
+      pressed={onPlan || Boolean(lit)}
+      onHover={(over) => hover?.(letter, over)}
+      onPress={(opener) => (close && onPlan ? close() : open(letter, opener))}
+      onLeave={close && held ? close : undefined}
       data-testid="answer-place"
       data-letter={letter}
       data-shown={shown === letter || undefined}
       data-attr="answer-place-letter"
-      onPointerEnter={(event) => event.pointerType === 'mouse' && hover?.(letter, true)}
-      onPointerLeave={() => hover?.(letter, false)}
-      onFocus={(event) => event.currentTarget.matches(':focus-visible') && hover?.(letter, true)}
-      onBlur={() => hover?.(letter, false)}
-      onClick={(event) => {
-        event.stopPropagation()
-        if (close && held === letter) close()
-        else open(letter, event.currentTarget)
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape' || !close || !held) return
-        event.preventDefault()
-        event.stopPropagation()
-        close()
-      }}
-      className={cn(
-        PLACE_CAPSULE,
-        name ? 'gap-[5px] pr-2' : 'gap-0 pr-0.5 pointer-coarse:pr-2',
-        onPlan
-          ? 'border-foreground bg-foreground text-background'
-          : lookedAt
-            ? 'border-foreground/60 bg-foreground/12 text-foreground active:bg-foreground/20'
-            : 'border-foreground/25 bg-foreground/6 text-foreground active:bg-foreground/15',
-        PRESSABLE_SMALL,
-        FOCUS_RING,
-        'rounded-[14px] [corner-shape:round] focus-visible:ring-offset-1'
-      )}
-    >
-      <PlaceDot
-        mark={letter}
-        className={cn(
-          'size-[18px] text-[10.5px] transition-colors duration-snap ease-out motion-reduce:transition-none',
-          name ? 'mt-0.5 self-start pointer-coarse:mt-1' : 'self-center',
-          onPlan && 'bg-background text-foreground'
-        )}
-      />
-      {name ? <span>{name}</span> : <ChevronRight aria-hidden className="size-3.5 self-center opacity-60" strokeWidth={2.5} />}
-    </button>
+    />
   )
 }
+
+interface PlaceCapsuleProps {
+  ref?: Ref<HTMLButtonElement>
+  mark: string | number
+  name?: string
+  label: string
+  title?: string
+  onPlan: boolean
+  lookedAt: boolean
+  pressed: boolean
+  onHover: (over: boolean) => void
+  onPress: (opener: HTMLElement) => void
+  /** Escape lets go of the held place. */
+  onLeave?: () => void
+  [data: `data-${string}`]: string | boolean | undefined
+}
+
+export const PlaceCapsule: FC<PlaceCapsuleProps> = ({ ref, mark, name, label, title, onPlan, lookedAt, pressed, onHover, onPress, onLeave, ...data }) => (
+  // eslint-disable-next-line grid/click-label -- `data` carries the name
+  <button
+    ref={ref}
+    type="button"
+    title={title}
+    aria-label={label}
+    aria-pressed={pressed}
+    onPointerEnter={(event) => event.pointerType === 'mouse' && onHover(true)}
+    onPointerLeave={() => onHover(false)}
+    onFocus={(event) => event.currentTarget.matches(':focus-visible') && onHover(true)}
+    onBlur={() => onHover(false)}
+    onClick={(event) => {
+      event.stopPropagation()
+      onPress(event.currentTarget)
+    }}
+    onKeyDown={(event) => {
+      if (event.key !== 'Escape' || !onLeave) return
+      event.preventDefault()
+      event.stopPropagation()
+      onLeave()
+    }}
+    className={cn(
+      PLACE_CAPSULE,
+      name ? 'gap-[5px] pr-2' : 'gap-0 pr-0.5 pointer-coarse:pr-2',
+      onPlan
+        ? 'border-foreground bg-foreground text-background'
+        : lookedAt
+          ? 'border-foreground/60 bg-foreground/12 text-foreground active:bg-foreground/20'
+          : 'border-foreground/25 bg-foreground/6 text-foreground active:bg-foreground/15',
+      PRESSABLE_SMALL,
+      FOCUS_RING,
+      'rounded-[14px] [corner-shape:round] focus-visible:ring-offset-1'
+    )}
+    {...data}
+  >
+    <PlaceDot
+      mark={mark}
+      className={cn(
+        'h-[18px] min-w-[18px] w-auto text-[10.5px] transition-colors duration-snap ease-out motion-reduce:transition-none',
+        String(mark).length > 1 && 'px-[5px]',
+        name ? 'mt-0.5 self-start pointer-coarse:mt-1' : 'self-center',
+        onPlan && 'bg-background text-foreground'
+      )}
+    />
+    {name ? <span>{name}</span> : <ChevronRight aria-hidden className="size-3.5 self-center opacity-60" strokeWidth={2.5} />}
+  </button>
+)
 
 export const cellChipClass = '-my-0.5 align-[1px]'
 

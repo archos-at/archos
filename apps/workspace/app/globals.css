@@ -605,6 +605,27 @@ body {
   animation: arrive var(--motion-quick) var(--ease-out);
 }
 
+@keyframes count-lands {
+  from {
+    opacity: 0;
+    scale: 1.7;
+  }
+}
+
+@keyframes pill-opens {
+  from {
+    clip-path: var(--pill-closed);
+  }
+}
+
+@utility animate-pill-opens {
+  animation: pill-opens var(--motion-base) var(--ease-entrance) backwards;
+}
+
+@utility animate-count-lands {
+  animation: count-lands var(--motion-base) var(--ease-entrance) backwards;
+}
+
 @utility bg-drafting-grid {
   background-image: radial-gradient(
     circle at 1px 1px,

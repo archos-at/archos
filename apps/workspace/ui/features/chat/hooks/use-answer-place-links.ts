@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import type { AnswerPlaceLinks } from '@/shared/components/MarkdownRenderer/answer-block-context'
 import type { AnswerCard } from '@/shared/cards/schemas'
-import { answerLetters, type AnswerLetter } from '@/shared/cards/answer-places'
+import { answerCounts, answerLetters, type AnswerLetter } from '@/shared/cards/answer-places'
 import { shownDocument } from '@/features/documents/lib/open-subject-file'
 import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
 import { openAnswerPlace } from '@/features/documents/open-answer-place'
@@ -18,7 +18,7 @@ const pagePlaceOf = (letter: AnswerLetter): PagePlace => ({
   region: letter.point ? null : [...letter.box],
   point: letter.point ? [...letter.point] : null,
   revisionId: letter.revisionId,
-  label: letter.letter,
+  label: letter.letter.length === 1 ? letter.letter : null,
 })
 
 interface RevisionShown {
@@ -47,7 +47,10 @@ export function useAnswerPlaceLinks({
   settled: boolean
 }): AnswerPlaceLinksState {
   const t = useTranslations(chatCopy)
-  const letters = useMemo(() => answerLetters(cards), [cards])
+  const letters = useMemo(() => {
+    const counted = answerCounts(cards).flatMap(({ every, toCheck }) => [every, ...toCheck])
+    return new Map([...answerLetters(cards), ...counted.map((place) => [place.letter, place] as const)])
+  }, [cards])
   const [revision, setRevision] = useState<RevisionShown | null>(null)
   const closeRevisionPlace = useCallback(() => setRevision(null), [])
   const pointed = useAnswerOnPlan((state) =>
