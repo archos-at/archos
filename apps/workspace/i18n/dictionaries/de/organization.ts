@@ -635,7 +635,6 @@ export const organization: typeof en.organization = {
     hint: 'Eingeschaltet bleibt so ein Entwurf dort, wo seine Quellen es erlauben, und niemand kann ihn freigeben.',
     saved: 'Gespeichert.',
     saveError: 'Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
-    loadError: 'Die Einstellung konnte nicht geladen werden.',
     readOnly: 'Nur Organisations-Admins können das ändern.',
   },
   memberConnectors: {
@@ -668,7 +667,6 @@ export const organization: typeof en.organization = {
       'Wie lange abgeleitete Inhalte bleiben, nachdem ihre Quelle gelöscht ist, entscheidet Ihre Organisation hier.',
     saved: 'Gespeichert.',
     saveError: 'Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
-    loadError: 'Die Einstellung konnte nicht geladen werden.',
     readOnly: 'Nur Organisations-Admins können das ändern.',
   },
   screening: {

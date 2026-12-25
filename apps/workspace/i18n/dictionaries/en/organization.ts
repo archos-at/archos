@@ -623,7 +623,6 @@ export const organization = {
     hint: 'On, such a draft stays where its sources allow, and nobody can release it.',
     saved: 'Saved.',
     saveError: 'The setting could not be saved. Please try again.',
-    loadError: 'The setting could not be loaded.',
     readOnly: 'Only organization admins can change this.',
   },
   memberConnectors: {
@@ -656,7 +655,6 @@ export const organization = {
       'How long derived content stays once its source is deleted is your organization’s choice, made here.',
     saved: 'Saved.',
     saveError: 'The setting could not be saved. Please try again.',
-    loadError: 'The setting could not be loaded.',
     readOnly: 'Only organization admins can change this.',
   },
   screening: {
