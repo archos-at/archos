@@ -280,6 +280,13 @@ def buildable(
             "pass 'setback_m' (and per neighbour 'setbacks'), 'coverage_limit' or 'density_limit' from the "
             "Bebauungsplan or the building code; they are not read from the drawing.",
         )
+    unplaced = _unplaced_setbacks(site, found, setbacks_by_neighbour or {})
+    if unplaced:
+        neighbours = ", ".join(label for label, _edge in shared_edges(site, found) if label) or "none"
+        return undecidable(
+            f"'setbacks' names {', '.join(repr(key) for key in unplaced)}: not one neighbour of this parcel.",
+            f"name each neighbour by its number (with the KG where asked); its neighbours are {neighbours}.",
+        )
     polygon = found.polygon
     answer = SiteAnswer(
         [accuracy_note(site, [found]), "The setbacks and limits are the ones given, not read from law or plan."]
@@ -300,6 +307,13 @@ def buildable(
             f"Density limit {density_limit:g}: at most {_m2(density_limit * polygon.area)} gross floor area."
         )
     return answer
+
+
+def _unplaced_setbacks(site: Site, parcel: Parcel, by_neighbour: dict[str, float]) -> list[str]:
+    neighbours = {label for label, _edge in shared_edges(site, parcel) if label}
+    return [
+        name for name in by_neighbour if (found := site.parcel(name)) is None or site.label(found) not in neighbours
+    ]
 
 
 def _remaining_line(remaining: BaseGeometry, polygon: BaseGeometry) -> str:

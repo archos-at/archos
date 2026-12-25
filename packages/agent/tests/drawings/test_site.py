@@ -174,6 +174,15 @@ def _l_shaped() -> Site:
     return build_site(read_dxf(dxf.bytes()))
 
 
+@pytest.mark.parametrize("key", ["123/55", "Friedhofstraße", "123/4"])
+def test_a_setback_for_no_neighbour_is_refused_and_never_dropped(site: Site, key: str) -> None:
+    answer = site_ops.buildable(site, "123/4", setback_m=3, setbacks_by_neighbour={key: 10})
+
+    assert not answer.decidable
+    assert key in answer.text() and "123/5" in answer.text()
+    assert "Buildable area" not in answer.text()
+
+
 def test_a_setback_band_covers_the_re_entrant_corner() -> None:
     from shapely.geometry import Polygon
 
