@@ -54,12 +54,7 @@ import { viewerClientTools } from '../lib/viewer-actions'
 import { ownProjectOf } from '../lib/own-project'
 import { titledByFirstMessage } from '../lib/conversation-title'
 
-export type {
-  SendMessageFailure,
-  SendMessageMention,
-  SendMessageOptions,
-  SendMessageOutcome,
-} from '../lib/send-message-result'
+export type { SendMessageOutcome } from '../lib/send-message-result'
 export { ACK_TIMEOUT_MS, DELTA_FLUSH_MS, type SteerOptions, type TurnDriver } from '../lib/turn-driver'
 
 type LocalConversations = {
