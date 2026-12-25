@@ -1,6 +1,7 @@
 import 'server-only'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { isDecisionLogEnabled } from '@/lib/authz/feature-flags'
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
 import { deskOf, movedOn, waitedFor, waitsForAnother } from './desk'
 import { keepAskedOf, onReminded, promisesAcross, promisesIn } from './notices'
@@ -12,7 +13,9 @@ import type { RemindDecisionRequest } from './wire'
 export type Awaited = AwaitedDecision & { promisedFor: Date | null }
 
 /** What this person wrote down and waits for. Whether they still open the project is for the caller to check. */
-export async function decisionsAwaitedBy({ organizationId, userId }: AuthorizedSession): Promise<Awaited[]> {
+export async function decisionsAwaitedBy(session: AuthorizedSession): Promise<Awaited[]> {
+  if (!isDecisionLogEnabled(session)) return []
+  const { organizationId, userId } = session
   const rows = await listAwaitedOf(organizationId, userId)
   const promises = await promisesAcross(organizationId, [...new Set(rows.map((row) => row.projectId))])
   return rows.map((row) => ({ ...row, promisedFor: promises.get(`${row.projectId}:${row.askedUserId}`) ?? null }))

@@ -16,7 +16,7 @@ vi.mock('./shared-log', () => ({
 }))
 
 it('stays whole in the room the agent keeps for it, however much was decided', async () => {
-  const block = await buildDecisionLogBlock('project', 'office')
+  const block = (await buildDecisionLogBlock('project', 'office')) ?? ''
   expect(block.length).toBeGreaterThan(ROOM / 2)
   expect(block.length).toBeLessThanOrEqual(ROOM)
 })

@@ -50,7 +50,7 @@ def asked(monkeypatch):
         calls.append((name, given))
         first = "cursor" not in given
         page = {"decisions": ROWS[:3] if first else ROWS[3:], "nextCursor": "3" if first else None}
-        return SimpleNamespace(is_error=False, failed_on_server=False, structured=page)
+        return SimpleNamespace(is_error=False, failed_on_server=False, problem=None, structured=page)
 
     monkeypatch.setattr(project_context, "get_project_id_from_context", lambda: "project-a")
     monkeypatch.setattr(register, "read_operation_result", answer)
@@ -175,6 +175,23 @@ async def test_a_failed_read_is_said_and_never_reads_as_nothing_decided() -> Non
         assert result.status == "ok" and "/project/" in result.text and "This is not a no" in result.text
 
 
+async def test_an_office_whose_decision_log_is_off_hears_of_it_only_where_decisions_were_asked_for(monkeypatch) -> None:
+    calls: list = []
+
+    async def refused(name, given):
+        calls.append(name)
+        problem = {"status": 403, "code": "feature_disabled"}
+        return SimpleNamespace(is_error=True, failed_on_server=False, structured=None, problem=problem)
+
+    monkeypatch.setattr(project_context, "get_project_id_from_context", lambda: "project-a")
+    monkeypatch.setattr(register, "read_operation_result", refused)
+    backend = _backend()
+    for text in ((await backend.ls("/")).text, (await backend.glob("**/*fenster*")).text):
+        assert "decision" not in text
+    assert len(calls) == 2
+    assert (await backend.ls("/decisions/")).text == decisions.SWITCHED_OFF
+
+
 async def test_a_call_without_a_project_says_so_only_where_decisions_were_asked_for() -> None:
     backend = _backend()
     backend._decisions_loader = _no_project
@@ -189,7 +206,10 @@ async def test_an_answer_that_is_no_list_is_a_failure(asked, monkeypatch, failur
         if failure == "unreachable":
             raise WorkspaceError("down")
         return SimpleNamespace(
-            is_error=failure == "refused", failed_on_server=False, structured=json.loads('{"code": "forbidden"}')
+            is_error=failure == "refused",
+            failed_on_server=False,
+            problem=None,
+            structured=json.loads('{"code": "forbidden"}'),
         )
 
     monkeypatch.setattr(register, "read_operation_result", answer)
@@ -222,12 +242,12 @@ async def test_where_others_read_along_it_asks_for_what_everybody_may_read_and_s
     async def answer(_name, given):
         calls.append(given.get("forEverybody"))
         if "forEverybody" not in given:
-            return SimpleNamespace(is_error=True, failed_on_server=False, structured=None)
+            return SimpleNamespace(is_error=True, failed_on_server=False, problem=None, structured=None)
         page = {
             "decisions": [ROWS[0]] if "cursor" in given else [ROWS[3]],
             "nextCursor": None if "cursor" in given else "1",
         }
-        return SimpleNamespace(is_error=False, failed_on_server=False, structured=page)
+        return SimpleNamespace(is_error=False, failed_on_server=False, problem=None, structured=page)
 
     monkeypatch.setattr(register, "read_operation_result", answer)
     listed = (await _backend().ls("/decisions/")).text

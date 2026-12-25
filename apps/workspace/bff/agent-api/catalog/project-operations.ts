@@ -37,7 +37,7 @@ export const projectList = mergeOperations({
 export const projectGet = mergeOperations({
   name: 'project-get',
   domain: 'projects',
-  summary: 'Read one project: overview, profile, what was decided, record, intake, base knowledge, document findings or roles',
+  summary: 'Read one project: overview, profile, record, intake, base knowledge, document findings or roles',
   description:
     'One project by id (`projectId`, from project-list), in the view the next step needs. `view` picks: `row` (the default) ' +
     'is name, status, dates and the person’s access; `overview` the project’s home page (profile summary, counts, latest ' +
@@ -50,9 +50,13 @@ export const projectGet = mergeOperations({
     'procedures, packs, the newest confirmation, `law`; `asOf` reads another day), which only the person ' +
     'confirms; `findings` what the documents say about each other (a contradiction with the ' +
     'profile or between documents, a missing document or plan, pages not fully read), with their sources; `document-roles` ' +
-    'which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing; `decisions` the decision log, the place to answer what was ' +
-    'decided, by whom, when and why: `confirmed` holds, `unconfirmed` waits for one person and does not hold yet, `open` is a question nobody decided, ' +
-    '`replaced`, `outdated` and `not_decided` are history; `decision` one of them with its sources and everything done to it. They are written with memory-change.',
+    'which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing.',
+  valueText: {
+    decisions:
+      '`decisions` is the decision log, the place to answer what was decided, by whom, when and why: `confirmed` holds, `unconfirmed` waits for one ' +
+      'person and does not hold yet, `open` is a question nobody decided, `replaced`, `outdated` and `not_decided` are history. It is written with memory-change.',
+    decision: '`decision` is one entry of the decision log with its sources and everything done to it.',
+  },
   discriminator: 'view',
   defaultValue: 'row',
   variants: routesNamed(ROUTES, MERGED_ROUTES['project-get']),
@@ -63,7 +67,7 @@ export const projectUpdate = mergeOperations({
   domain: 'projects',
   summary:
     'Rename, pause, close, delete or restore a project; set its start month, site or profile; add, change or erase a ' +
-    'person on its record (grants no access); rename a topic of its decisions',
+    'person on its record (grants no access)',
   description:
     'One change to one project per call (`projectId` from project-list); `set` says which, so each change is judged and ' +
     'confirmed on its own. `name` renames it; `status` pauses, resumes or closes it (`closed` with `outcome` and ' +
@@ -74,8 +78,8 @@ export const projectUpdate = mergeOperations({
     'the AI profile summary again; `person-add`, `person-change` and `person-erase` keep the record’s list of people, such ' +
     'as an external planner, which grants no access: who may open the project is a project role the person sets; ' +
     '`person-erase` is the data-protection erasure and cannot be undone; `delete` moves the project to the recently deleted list (`confirmName`, ' +
-    'its exact name) and `restore` brings it back until it is purged; `decision-folder` renames a folder of its decision log or puts two together, for a ' +
-    'project lead. Read the current state with project-get first.',
+    'its exact name) and `restore` brings it back until it is purged. Read the current state with project-get first.',
+  valueText: { 'decision-folder': '`decision-folder` renames a folder of the project’s decision log or puts two together, for a project lead.' },
   discriminator: 'set',
   variants: routesNamed(ROUTES, MERGED_ROUTES['project-update']),
 })

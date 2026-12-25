@@ -14,13 +14,13 @@ import { resolvePeople } from '@/lib/sharing/directory'
 import { findOpenAskedBy, listOpenAskedBy, remindOfAsked } from './inbox-asked'
 import { toItemView } from './inbox-item-view'
 import { visibleInboxTypes } from './registry'
-import { isCollaborationEnabled } from '@/lib/authz/feature-flags'
+import { isCollaborationEnabled, isDecisionLogEnabled } from '@/lib/authz/feature-flags'
 import { resolveTargets } from './inbox-target-access'
 import type { InboxItemView, WaitingOnResponse, WaitingOnView } from './types'
 
 const NO_ANSWERS = { writable: new Set<string>(), wakesOn: false }
 
-const typesOf = (session: AuthorizedSession) => visibleInboxTypes(isCollaborationEnabled(session))
+const typesOf = (session: AuthorizedSession) => visibleInboxTypes(isCollaborationEnabled(session), isDecisionLogEnabled(session))
 
 /** What the person asked of others and has no answer to yet. Only what they can still open themselves is in it. */
 export async function listWaitingOn(session: AuthorizedSession): Promise<WaitingOnResponse> {

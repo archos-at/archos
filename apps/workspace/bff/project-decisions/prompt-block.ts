@@ -1,7 +1,9 @@
 import 'server-only'
+import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import { formatBoundedDigest, type DigestLineItem } from '@/lib/knowledge/digest-format'
 import { maskChatText } from '@/lib/upload-screening/service'
 import { inPool } from '@/lib/utils/in-pool'
+import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
 import { countDecisions, listDecisionFolders } from './repository'
 import { sharedDecisions, type SharedDecision } from './shared-log'
 
@@ -23,7 +25,8 @@ const STANDING_TAG: Readonly<Record<keyof typeof SHOWN, string>> = {
 const ANYBODY = { userId: null, leads: false } as const
 
 /** What the project decided at a glance; the files under `/decisions/` say the rest. */
-export async function buildDecisionLogBlock(projectId: string, organizationId: string): Promise<string> {
+export async function buildDecisionLogBlock(projectId: string, organizationId: string): Promise<string | null> {
+  if (!(await isOrgFeatureEnabled(FEATURE_FLAGS.decisionLog, organizationId))) return null
   const scope = { organizationId, projectId }
   const read = (standing: keyof typeof SHOWN) => sharedDecisions(organizationId, [projectId], { standing, limit: SHOWN[standing] })
   const [counts, folders, holding, waiting, open] = await Promise.all([

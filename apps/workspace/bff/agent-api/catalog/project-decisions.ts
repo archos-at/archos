@@ -12,6 +12,7 @@ import {
   type RenameDecisionFolderRequest,
 } from '@/lib/project-decisions/wire'
 import { DECISION_OPERATIONS, MOVE_FOLDER_OPERATION, type DecisionOperation } from '@/lib/project-decisions/operations'
+import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 import type { AgentOperation } from '../operation'
 
 const projectParams = z.object({ id: z.guid().describe('The project id (a UUID), from project-list.') })
@@ -37,6 +38,7 @@ export const projectDecisionOperations = [
     path: '/api/projects/[id]/decisions',
     params: projectParams,
     query: listDecisionsQuerySchema,
+    feature: FEATURE_FLAGS.decisionLog,
     load: () => import('@/app/api/projects/[id]/decisions/route'),
   },
   {
@@ -47,6 +49,7 @@ export const projectDecisionOperations = [
     method: 'GET',
     path: '/api/projects/[id]/decisions/[decisionId]',
     params: decisionParams,
+    feature: FEATURE_FLAGS.decisionLog,
     load: () => import('@/app/api/projects/[id]/decisions/[decisionId]/route'),
   },
   {
@@ -62,6 +65,7 @@ export const projectDecisionOperations = [
     params: projectParams,
     body: recordDecisionSchema,
     askedInWords: inWords(DECISION_OPERATIONS.record),
+    feature: FEATURE_FLAGS.decisionLog,
     load: () => import('@/app/api/projects/[id]/decisions/route'),
   },
   {
@@ -75,6 +79,7 @@ export const projectDecisionOperations = [
     params: decisionParams,
     body: correctDecisionSchema,
     ...readFirst(DECISION_OPERATIONS.correct),
+    feature: FEATURE_FLAGS.decisionLog,
     load: () => import('@/app/api/projects/[id]/decisions/[decisionId]/route'),
   },
   {
@@ -87,6 +92,7 @@ export const projectDecisionOperations = [
     params: decisionParams,
     body: decideQuestionSchema,
     askedInWords: inWords(DECISION_OPERATIONS.decide),
+    feature: FEATURE_FLAGS.decisionLog,
     load: () => import('@/app/api/projects/[id]/decisions/[decisionId]/decide/route'),
   },
   {
@@ -101,6 +107,7 @@ export const projectDecisionOperations = [
     params: decisionParams,
     body: setReplacedSchema,
     ...readFirst(DECISION_OPERATIONS.replaces),
+    feature: FEATURE_FLAGS.decisionLog,
     load: () => import('@/app/api/projects/[id]/decisions/[decisionId]/replaces/route'),
   },
   {
@@ -116,6 +123,7 @@ export const projectDecisionOperations = [
     body: answerDecisionsSchema,
     personDecides: true,
     ...readFirst(DECISION_OPERATIONS.answer),
+    feature: FEATURE_FLAGS.decisionLog,
     load: () => import('@/app/api/projects/[id]/decisions/answers/route'),
   },
   {
@@ -131,6 +139,7 @@ export const projectDecisionOperations = [
     params: decisionParams,
     body: setAttachedSchema,
     ...readFirst(DECISION_OPERATIONS.attach),
+    feature: FEATURE_FLAGS.decisionLog,
     load: () => import('@/app/api/projects/[id]/decisions/[decisionId]/attachments/route'),
   },
   {
@@ -143,6 +152,7 @@ export const projectDecisionOperations = [
     method: 'GET',
     path: '/api/projects/[id]/decisions/folders',
     params: projectParams,
+    feature: FEATURE_FLAGS.decisionLog,
     load: () => import('@/app/api/projects/[id]/decisions/folders/route'),
   },
   {
@@ -158,6 +168,7 @@ export const projectDecisionOperations = [
     body: renameDecisionFolderSchema,
     personDecidesWhen: ({ body }) => mixesFolders(body as Partial<RenameDecisionFolderRequest>),
     askedInWords: inWords(MOVE_FOLDER_OPERATION),
+    feature: FEATURE_FLAGS.decisionLog,
     load: () => import('@/app/api/projects/[id]/decisions/folders/route'),
   },
 ] as const satisfies readonly AgentOperation[]

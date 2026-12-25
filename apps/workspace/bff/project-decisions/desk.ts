@@ -3,6 +3,8 @@ import { callDecisionSource, requirePersonDecision } from '@/lib/agent-api/perso
 import { ConflictError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
+import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
+import { FEATURE_FLAGS, isDecisionLogEnabled } from '@/lib/authz/feature-flags'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { ProjectDecisionRow } from '@/lib/db/schema/project-decisions'
 import { calendarDayIn, OFFICE_TIME_ZONE } from '@/lib/format'
@@ -24,6 +26,7 @@ export interface Desk {
 export const nameOf = (directory: Directory, userId: string | null): string | null => (userId ? (directory.get(userId)?.name ?? null) : null)
 
 export async function deskOf(session: AuthorizedSession, projectId: string, need: 'read' | 'write' | 'answer'): Promise<Desk> {
+  if (!isDecisionLogEnabled(session)) throw new FeatureDisabledError(FEATURE_FLAGS.decisionLog)
   const access = await requireProjectAccess(session, projectId, need === 'write' ? DOCUMENT_WRITE_PERMISSIONS : 'project:view')
   if (need === 'answer') {
     if (access.closed) await requireProjectAccess(session, projectId, DOCUMENT_WRITE_PERMISSIONS)

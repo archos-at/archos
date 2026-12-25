@@ -99,7 +99,8 @@ class TestFindingVocabulary:
     def test_the_prompt_and_the_schema_name_the_same_fields(self):
         fields = set(R._ReflectionFinding.model_fields)
         assert fields == {"about", "kind", "content", "confidence", "importance", "supersedes", "topic"}
-        example = R.REFLECTION_SYSTEM_PROMPT[R.REFLECTION_SYSTEM_PROMPT.rindex('{"findings"') :]
+        prompt = R.reflection_system_prompt(decisions_are_logged=True)
+        example = prompt[prompt.rindex('{"findings"') :]
         assert all(f'"{field}":' in example for field in fields)
         assert set(R.ReflectionOutput.model_json_schema()["$defs"]["_ReflectionFinding"]["required"]) == fields
 
@@ -141,6 +142,14 @@ class TestSanitizeFindings:
             {"kind": "decision", "content": "Client chose a pitched roof.", "supersedes": "Client chose a flat roof"},
         ]
         assert [item.content for item in _sanitize(raw, memory_digest=digest)] == ["Client chose a pitched roof."]
+
+    def test_an_office_without_a_decision_log_keeps_decisions_in_its_memory(self):
+        digest = 'PROJECT_MEMORY v1\n- [constraint | high | unverified] "Budget capped at 2M"'
+        raw = [{"kind": "decision", "content": "Windows in aluminium."}]
+        assert [item.kind for item in _sanitize(raw, memory_digest=digest)] == ["decision"]
+        assert "decision log" not in R.reflection_system_prompt(decisions_are_logged=False)
+        assert "`decision`, `constraint`" in R.reflection_system_prompt(decisions_are_logged=False)
+        assert "belongs in the project's decision log" in R.reflection_system_prompt(decisions_are_logged=True)
 
     def test_a_model_proposed_scope_is_ignored(self):
         raw = [{"kind": "constraint", "content": "Client requires metric drawings.", "scope": "organization"}]

@@ -122,9 +122,11 @@ export const memoryGet = mergeOperations({
     'What the agent keeps, pinned first then newest, with item ids and `topics` counts, paged by ' +
     '`nextCursor`. `scope`: `project` the facts, decisions and notes of one project (`projectId`), ' +
     'its members read them; `personal` the notes about the person themself (how they want answers, their role), ' +
-    'which only they read; `organization` knowledge every project of the office carries; `decision-folders` the folders and parts the decisions of a project are ' +
-    'sorted by, with the names the office uses elsewhere. Change them with ' +
+    'which only they read; `organization` knowledge every project of the office carries. Change them with ' +
     'memory-change, the personal ones with personal-memory-change.',
+  valueText: {
+    'decision-folders': '`decision-folders`: the folders and parts the decisions of a project are sorted by, with the names the office uses elsewhere.',
+  },
   discriminator: 'scope',
   variants: routesNamed(ROUTES, MERGED_ROUTES['memory-get']),
 })
@@ -132,9 +134,7 @@ export const memoryGet = mergeOperations({
 export const memoryChange = mergeOperations({
   name: 'memory-change',
   domain: 'collaboration',
-  summary:
-    'Remember a note in project, personal or organization memory; edit or delete project and organization memory; record a decision of a ' +
-    'project or an open question, correct, decide, replace or confirm one',
+  summary: 'Remember a note in project, personal or organization memory; edit or delete project and organization memory',
   description:
     'Writes what the agent keeps. `act`: `create` remembers one note, its `scope` ' +
     '(`project`, `personal`, `organization`) deciding who reads it; a personal note that says what one already says ' +
@@ -144,11 +144,18 @@ export const memoryChange = mergeOperations({
     'merges a topic; `extract-experience` reads a closing project’s documents once into suggestions a person ' +
     'confirms (a paid model call). Organization memory, a convention for every project (`itemId` from ' +
     'memory-get): `organization-update`, `organization-delete` (for good). Edit or forget the person’s own notes ' +
-    'with personal-memory-change. What was decided in a project is no note but an entry in its decision log, with who decided it and when, and ' +
-    'it holds once that person stands behind it: `decision-record` puts in what was decided or what is still open; `decision-decide` settles an ' +
-    'open question; `decision-replaces` says which earlier decisions one takes the place of; `decision-correct` fixes a slip or the topic; ' +
-    '`decision-answer` confirms, passes on or denies what waits for the person; `decision-attach` lays files or pages of the project with it or takes them off. Read the log with project-get `view: decisions`. What somebody ' +
-    'has to do about a decision is an issue: issue-change.',
+    'with personal-memory-change.',
+  valueText: {
+    'decision-record':
+      '`decision-record` puts in what was decided or what is still open: what was decided in a project is no note but an entry in its decision log, ' +
+      'with who decided it and when, and it holds once that person stands behind it. Read the log with project-get `view: decisions`. What somebody ' +
+      'has to do about a decision is an issue: issue-change.',
+    'decision-decide': '`decision-decide` settles an open question.',
+    'decision-replaces': '`decision-replaces` says which earlier decisions one takes the place of.',
+    'decision-correct': '`decision-correct` fixes a slip or the topic.',
+    'decision-answer': '`decision-answer` confirms, passes on or denies what waits for the person.',
+    'decision-attach': '`decision-attach` lays files or pages of the project with it or takes them off.',
+  },
   discriminator: 'act',
   variants: routesNamed(ROUTES, MERGED_ROUTES['memory-change']),
 })

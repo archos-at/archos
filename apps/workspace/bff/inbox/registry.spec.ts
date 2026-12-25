@@ -59,7 +59,7 @@ describe('visibleInboxTypes — the gate is registry-driven, not a hardcoded lis
     const tenantTypes = INBOX_ITEM_TYPES.filter(
       (type) => INBOX_TYPE_DEFINITIONS[type].gate !== 'platform',
     )
-    expect(visibleInboxTypes(true)).toEqual(tenantTypes)
+    expect(visibleInboxTypes(true, true)).toEqual(tenantTypes)
   })
 
   it('shows exactly the types the REGISTRY marks operational when collaboration is off', () => {
@@ -67,8 +67,13 @@ describe('visibleInboxTypes — the gate is registry-driven, not a hardcoded lis
       (type) => INBOX_TYPE_DEFINITIONS[type].gate === 'operational',
     )
 
-    expect(visibleInboxTypes(false)).toEqual(expected)
+    expect(visibleInboxTypes(false, false)).toEqual(expected)
     expect(expected.length).toBeGreaterThan(0)
+  })
+
+  it('shows what asks about a decision only to an office that keeps a decision log', () => {
+    const kept = visibleInboxTypes(true, true).filter((type) => !visibleInboxTypes(true, false).includes(type))
+    expect(kept).toEqual(['decision.confirm_requested', 'decision.answered'])
   })
 })
 
@@ -82,7 +87,7 @@ describe('platformInboxTypes — the platform lane is disjoint from every tenant
 
   it('shares no type with a tenant lane, collaboration on or off', () => {
     for (const collaboration of [true, false]) {
-      const tenant = new Set(visibleInboxTypes(collaboration))
+      const tenant = new Set(visibleInboxTypes(collaboration, true))
       for (const type of platformInboxTypes()) {
         expect(tenant.has(type), `${type} leaked into a tenant lane`).toBe(false)
       }
@@ -118,7 +123,7 @@ describe('the agent types', () => {
 
   it('stay visible to an office without collaboration: marks are not a chat feature', () => {
     for (const type of [...asks, ...reports]) {
-      expect(visibleInboxTypes(false), type).toContain(type)
+      expect(visibleInboxTypes(false, false), type).toContain(type)
     }
   })
 
