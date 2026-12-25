@@ -51,9 +51,9 @@ const de = {
       'law-de':
         'Für ein Projekt in Deutschland nehmen Sie eines dieser fünf. Die deutschen Gesetze hat {name} noch nicht.',
       documents:
-        '{name} liest das ganze Projekt, nicht nur die Datei, die Sie gerade hochladen: Ordner, Pläne, Modelle, Office-Dateien und E-Mails. Es weiß, welcher Planstand gilt, und zeigt zu jeder Antwort die Stelle. Fragen zu hochgeladenen Dateien beantworten die meisten anderen auch. Arbeitet Ihr Büro ganz in SharePoint und Teams, liegt Microsoft Copilot nahe.',
+        '{name} liest das ganze Projekt, nicht nur die Datei, die Sie gerade hochladen: Ordner, Pläne, Modelle, Office-Dateien und E-Mails. Es antwortet aus dem neuesten Planstand und zeigt zu jeder Antwort die Stelle. Fragen zu hochgeladenen Dateien beantworten die meisten anderen auch. Arbeitet Ihr Büro ganz in SharePoint und Teams, liegt Microsoft Copilot nahe.',
       measuring:
-        '{name} erkennt auf dem Plan Maßstab und Räume und misst Abstände und Flächen. Im IFC-Modell misst es Bauteile und Raumhöhen, im DXF-Lageplan die Abstände zur Grundgrenze. BauKI ermittelt Flächen und Mengen aus Plan oder Modell. Solibri misst im Modell.',
+        '{name} findet auf dem Plan die Räume und misst Abstände und Flächen, sobald Sie den Maßstab bestätigt haben. Im IFC-Modell misst es Bauteile und Raumhöhen, im DXF-Lageplan die Abstände zur Grundgrenze. BauKI ermittelt Flächen und Mengen aus Plan oder Modell. Solibri misst im Modell.',
       dwg: 'BauKI liest DWG in seiner Windows-App. Solibri importiert daraus die 3D-Geometrie. {name} liest heute PDF, IFC und DXF. DWG kommt.',
       'model-check':
         '{name} prüft Modelle gegen die Vorgaben des Projekts und das Baurecht. Solibri ist das Fachprogramm dafür: vorgefertigte und eigene Regeln, Kollisionen, IDS.',
@@ -208,9 +208,9 @@ const en: typeof de = {
         '{name} reads the building regulations of all nine states and the OIB guidelines, and shows the passage in the original, in the same project as plan and model. Genjus KI is made for legal work and brings court decisions and commentaries.',
       'law-de': 'For a project in Germany, take one of these five. {name} does not have the German laws yet.',
       documents:
-        '{name} reads the whole project, not just the file you happen to upload: folders, plans, models, Office files and emails. It knows which revision is current and shows the passage behind every answer. Most of the others answer questions about files you upload, too. If your office lives in SharePoint and Teams, Microsoft Copilot is close at hand.',
+        '{name} reads the whole project, not just the file you happen to upload: folders, plans, models, Office files and emails. It answers from the latest revision and shows the passage behind every answer. Most of the others answer questions about files you upload, too. If your office lives in SharePoint and Teams, Microsoft Copilot is close at hand.',
       measuring:
-        '{name} finds the scale and the rooms on a plan and measures distances and areas. In an IFC model it measures elements and room heights, in a DXF site plan the distances to the boundary. BauKI works out areas and quantities from a plan or a model. Solibri measures in the model.',
+        '{name} finds the rooms on a plan and measures distances and areas once you have confirmed the scale. In an IFC model it measures elements and room heights, in a DXF site plan the distances to the boundary. BauKI works out areas and quantities from a plan or a model. Solibri measures in the model.',
       dwg: 'BauKI reads DWG in its Windows app. Solibri imports the 3D geometry from it. {name} reads PDF, IFC and DXF today. DWG is coming.',
       'model-check':
         '{name} checks models against the project’s requirements and building law. Solibri is the specialist program for this: predefined and custom rules, clashes, IDS.',
