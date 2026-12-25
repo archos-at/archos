@@ -9,6 +9,8 @@ export interface PostRecord {
   locales: Partial<Record<Locale, { slug: string } & Record<string, unknown>>>;
 }
 
+const TAKEN_OVER = 'website-posts-taken-over';
+
 type Transaction = Pick<PayloadRequest, 'transactionID'>;
 
 export async function findRecord(payload: Payload, record: PostRecord, req?: Transaction): Promise<number | undefined> {
@@ -34,8 +36,13 @@ export async function writeRecord(payload: Payload, record: PostRecord, id?: num
 
 /** All or none: from its first published post on, the website shows only what the CMS holds. */
 export async function seedPosts(payload: Payload, log: (line: string) => void, seed = records as unknown as PostRecord[]): Promise<void> {
+  if (await payload.kv.has(TAKEN_OVER)) return;
   const { totalDocs } = await payload.count({ collection: 'posts', where: { importHash: { exists: true } } });
-  if (totalDocs > 0) return;
+  if (totalDocs === 0) await takeOver(payload, log, seed);
+  await payload.kv.set(TAKEN_OVER, true);
+}
+
+async function takeOver(payload: Payload, log: (line: string) => void, seed: PostRecord[]): Promise<void> {
   const transactionID = (await payload.db.beginTransaction()) ?? undefined;
   const req = { transactionID };
   try {
