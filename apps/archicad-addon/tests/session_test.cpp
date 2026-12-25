@@ -55,6 +55,8 @@ public:
     }
     void runLater (std::int64_t delayMs, std::function<void ()> task) override { later.emplace_back (delayMs, task); }
     std::int64_t nowMs () override { return now; }
+    std::string itSet = "on";
+    std::string machineTelemetry () override { return itSet; }
 
     std::int64_t runNext ()
     {
@@ -408,6 +410,27 @@ void saysTheDialogIsNotThePalette ()
     CHECK (textsIn (Language::English).connectExplanation.find ("here in the palette") == std::string::npos);
 }
 
+void tellsWhatITSetEvenWithoutAConnector ()
+{
+    FakeHost missing;
+    missing.installed = false;
+    missing.itSet = "off";
+    ConnectorSession session (missing, textsIn (Language::English));
+    session.start ();
+    CHECK (session.status ().find ("\"reason\":\"connector_missing\",\"telemetry\":\"off\"") != std::string::npos);
+    missing.itSet = "errors";
+    missing.runNext ();
+    CHECK (session.status ().find ("\"telemetry\":\"errors\"") != std::string::npos);
+
+    Fixture f;
+    CHECK (f.shows ("\"state\":\"starting\""));
+    CHECK (f.shows ("\"telemetry\":\"on\""));
+    f.session.connectorSaid ("{\"type\":\"status\",\"state\":\"connected\",\"telemetry\":\"errors\"}");
+    CHECK (f.shows ("\"telemetry\":\"errors\""));
+    f.session.connectorSaid (Connected);
+    CHECK (f.shows ("\"telemetry\":\"on\""));
+}
+
 void agreesToNoUploadWithTheSamePress ()
 {
     for (const Language language : { Language::English, Language::German }) {
@@ -453,6 +476,7 @@ int main ()
     asksOnlyWhoIsConnectingAndLeavesCopyingToThePalette ();
     promisesNoQuestionThatAnEarlierYesLeavesOut ();
     saysTheDialogIsNotThePalette ();
+    tellsWhatITSetEvenWithoutAConnector ();
     agreesToNoUploadWithTheSamePress ();
     leavesNoPlaceholderInATextOrPage ();
     showsNamesOnOneLine ();

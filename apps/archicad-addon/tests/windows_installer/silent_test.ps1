@@ -51,10 +51,17 @@ function Settings { [IO.File]::ReadAllText($config) | ConvertFrom-Json }
 $record = Join-Path $env:ProgramData 'WorkspacePanel\install-outcome.json'
 function Recorded([string] $Outcome, [string] $Action = 'install') {
     $was = [IO.File]::ReadAllText($record) | ConvertFrom-Json
-    $was.action -eq $Action -and $was.outcome -eq $Outcome -and $was.quiet -eq $true -and $was.version -eq (VersionOf $Setup)
+    $was.action -eq $Action -and $was.outcome -eq $Outcome -and $was.quiet -eq $true -and $was.version -eq (VersionOf $Setup) -and $was.install -match '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
 }
+function InstallId { ([IO.File]::ReadAllText($record) | ConvertFrom-Json).install }
+
+$policy = "HKLM:\SOFTWARE\Policies\$product\WorkspacePanel"
+function Telemetry([string] $Level) { New-Item -Force $policy | Out-Null; Set-ItemProperty $policy Telemetry $Level }
+function Logged([string] $Line) { (Get-Content $log -Raw).Contains($Line) }
+Telemetry 'off'
 
 Assert ((Install) -eq 7) 'without Archicad the setup ends with 7'
+Assert (Logged "Not reported, as the office's IT set telemetry off") 'and with telemetry off it reports nothing'
 Assert (Recorded 'no_archicad') 'and records that no Archicad was found'
 
 NewArchicad 24 'Add-Ons' | Out-Null
@@ -70,10 +77,16 @@ $tapir27 = Join-Path $first 'Tapir\TapirAddOn_AC27_Win.apx'
 
 Assert ((Install '/WORKSPACE=https://office.example.com/path') -eq 7) 'an address with a path ends with 7'
 Assert (Recorded 'bad_address') 'and records that the address is not one'
+$firstInstall = InstallId
 
 $running = Start-Process (Join-Path (Split-Path $first) 'Archicad.exe') -ArgumentList '-n', '600', '127.0.0.1' -PassThru -WindowStyle Hidden
-Assert ((Install) -eq 1618) 'while Archicad runs the setup ends with 1618, which deployment tools try again'
+Telemetry 'errors'
+$started = Get-Date
+Assert ((Install '/WORKSPACE=https://office.example.com') -eq 1618) 'while Archicad runs the setup ends with 1618, which deployment tools try again'
 Assert (Recorded 'archicad_open') 'and records that Archicad was open'
+Assert ((InstallId) -eq $firstInstall) 'under the id of the installation it belongs to'
+Assert (Logged 'Reporting to https://office.example.com') 'and with telemetry errors it reports the failed run to the address given'
+Assert (((Get-Date) - $started).TotalSeconds -lt 20) 'without waiting long for an answer'
 Assert (-not (Test-Path $panel)) 'and installs nothing'
 Stop-Process $running -Force
 $running.WaitForExit()
@@ -98,6 +111,8 @@ Assert ((Install '/WORKSPACE=https://office.example.com' -Program $Older) -eq 0)
 Assert ((InstalledVersion) -eq $before) 'and is in the list of installed apps by its version'
 Assert ((Install '/WORKSPACE=https://office.example.com') -eq 0) 'a silent installation ends with 0'
 Assert ((Recorded 'done') -and ([IO.File]::ReadAllText($record) | ConvertFrom-Json).installed -eq $built) 'and records it'
+Assert (Logged "Not reported, as the office's IT set telemetry errors") 'and with telemetry errors does not report a run that went well'
+Telemetry 'off'
 Assert ((InstalledVersion) -eq $built) 'the newer build takes the place of the older one in the list of installed apps'
 Assert ((Get-Item (Join-Path $program 'remove.exe')).VersionInfo.FileVersion -eq $built) 'and puts its own remover in place'
 Assert ((Get-Content $log -TotalCount 1) -match "in Archicad $([regex]::Escape($built))[ ,]") 'and names itself in its log'
@@ -157,6 +172,7 @@ Stop-Process $running -Force
 $running.WaitForExit()
 
 [IO.File]::AppendAllText((Join-Path $second 'Tapir\TapirAddOn_AC29_Win.apx'), 'updated')
+$removedInstall = InstallId
 Assert ((Uninstall) -eq 0) 'the silent removal ends with 0'
 if ($WithConnector) { Assert (-not (SignedIn)) 'the sign-in of the person who removed it is gone' }
 Assert (@(Get-ChildItem $first -Recurse).Count -eq 0) 'nothing of the installation remains in 27'
@@ -173,6 +189,7 @@ Set-Content $foreign 'an old Tapir'
 $before = Sha $foreign
 Assert ((Install) -eq 20) 'an unsuitable Tapir is reported with 20'
 Assert (Recorded 'unsuitable_tapir') 'and recorded'
+Assert ((InstallId) -ne $removedInstall) 'as a new installation once the one before was removed'
 Assert (-not (Test-Path $tapir27)) 'and gets no second Tapir beside it'
 Assert ((Uninstall) -eq 0) 'the removal ends with 0'
 Assert ((Sha $foreign) -eq $before) 'and leaves that Tapir as it was'
@@ -203,4 +220,5 @@ Assert ($settings.onlineChecks -eq 'onRequest' -and @($settings.repositories).Co
 Assert (-not (Test-Path $config)) 'and taken away again'
 
 Remove-Item $graphisoft -Recurse -Force
+Remove-Item $policy -Recurse
 Write-Host 'installer: passed'

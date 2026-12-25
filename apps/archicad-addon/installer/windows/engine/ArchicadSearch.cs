@@ -30,6 +30,8 @@ namespace PanelSetup
 
         public IReadOnlyList<int> Unsupported => unsupported;
 
+        public static ArchicadSearch? Last { get; private set; }
+
         /// <summary>Of the newest Archicad that says so, one that fits before one that does not.</summary>
         public string? Edition { get; private set; }
 
@@ -51,7 +53,7 @@ namespace PanelSetup
                 .Select(one => search.editions.Of(one.Value, one.Key))
                 .FirstOrDefault(one => one != null);
             Log.Write("Language of Archicad: " + (search.Edition ?? "not known"));
-            return search;
+            return Last = search;
         }
 
         public static bool IsArchicadProgram(string path) => string.Equals(Path.GetFileName(path), "Archicad.exe", StringComparison.OrdinalIgnoreCase);

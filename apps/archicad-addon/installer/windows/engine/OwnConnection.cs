@@ -44,7 +44,7 @@ namespace PanelSetup
 
         private static string ConnectorIn(string panel) => Path.Combine(panel, "cad-connector", "cad-connector.exe");
 
-        private static string? AddressIn(string panel)
+        public static string? AddressIn(string panel)
         {
             try
             {

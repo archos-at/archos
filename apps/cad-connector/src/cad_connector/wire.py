@@ -68,6 +68,7 @@ Reach = Literal["reads", "writes", "stores", "removes", "unloads", "changes", "p
 Operator = Literal["eq", "ne", "lt", "lte", "gt", "gte", "contains", "empty", "notEmpty"]
 Direction = Literal["clockwise", "counterclockwise"]
 Guid = Annotated[str, StringConstraints(to_upper=True, pattern=r"^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$")]
+InstallId = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")]
 IfcGlobalId = Annotated[str, StringConstraints(pattern=r"^[0-9A-Za-z_$]{22}$")]
 Color = Annotated[str, StringConstraints(pattern=r"^#[0-9a-fA-F]{6}$")]
 
@@ -161,6 +162,7 @@ class InstallRecord(Wire):
     installed: str | None
     quiet: bool
     at: Moment
+    install: InstallId | None = None
 
 
 class Failure(Wire):

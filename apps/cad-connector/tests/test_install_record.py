@@ -31,6 +31,17 @@ def test_the_outcomes_and_the_example_are_the_contract_s():
     assert InstallRecord.model_validate(EXAMPLE).model_dump(by_alias=True) == EXAMPLE
 
 
+def test_a_record_of_an_installer_before_the_install_id_is_read_without_one():
+    earlier = {key: value for key, value in EXAMPLE.items() if key != "install"}
+    assert InstallRecord.model_validate(earlier).install is None
+
+
+@pytest.mark.parametrize("install", ["0B5C3F0E-8D1A-4F6E-9C2B-7A4D1E6F3B20", "C:\\ProgramData", "anna"])
+def test_an_install_id_is_a_lowercase_uuid_only(install):
+    with pytest.raises(ValueError):
+        InstallRecord.model_validate({**EXAMPLE, "install": install})
+
+
 @pytest.mark.parametrize("written", ["", "{}", "not json", json.dumps({**EXAMPLE, "outcome": "exploded"})])
 def test_a_record_that_cannot_be_read_is_none(tmp_path, monkeypatch, written):
     (tmp_path / "record.json").write_text(written, encoding="utf-8")

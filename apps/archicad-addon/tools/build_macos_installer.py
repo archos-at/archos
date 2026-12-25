@@ -151,6 +151,7 @@ def main() -> None:
         "product_name": identity["name"],
         "package_id": ".".join([*reversed(identity["domain"].split(".")), "workspace-panel"]),
         "package_version": version,
+        "default_workspace": pins["defaultWorkspaceUrl"],
         "tapir_major": pins["tapir"]["version"].split(".")[0],
         "first_archicad": archicads[0],
         "last_archicad": archicads[-1],

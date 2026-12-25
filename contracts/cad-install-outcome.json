@@ -1,5 +1,5 @@
 {
-  "about": "The record an installer of the Archicad connection leaves on the computer after each run: written by the Windows installer's engine (apps/archicad-addon/installer/windows/engine) and the macOS package's scripts (installer/macos), read by the connector (apps/cad-connector), which reports a run once, and only as the machine policy's Telemetry allows (contracts/cad-machine-policy.json). One file, replaced whole by each run that got to work (a run that found another under way, or an update run that found nothing to update, leaves the record as it was), and taken away by a removal that succeeded; readable by every person on the computer, written only by the installer. It holds codes and versions only: never a path, a name or a message.",
+  "about": "The record an installer of the Archicad connection leaves on the computer after each run: written by the Windows installer's engine (apps/archicad-addon/installer/windows/engine) and the macOS package's scripts (installer/macos), read by the connector (apps/cad-connector), which reports a run once, and only as the machine policy's Telemetry allows (contracts/cad-machine-policy.json). One file, replaced whole by each run that got to work (a run that found another under way, or an update run that found nothing to update, leaves the record as it was), and taken away by a removal that succeeded; readable by every person on the computer, written only by the installer. It holds codes, versions and a random id only: never a path, a name or a message. As a run ends, the installer also sends `report` itself, so a run that never gets a connector running is seen too.",
   "windows": "%ProgramData%\\WorkspacePanel\\install-outcome.json",
   "macos": "/Library/Application Support/WorkspacePanel/install-outcome.json",
   "fields": {
@@ -9,7 +9,8 @@
     "outcome": "one of outcomes",
     "installed": "the version on the computer once the run ended, null when none is",
     "quiet": "true when it ran without a window, as IT deploys it",
-    "at": "when the run ended, UTC, ISO 8601 to the second"
+    "at": "when the run ended, UTC, ISO 8601 to the second",
+    "install": "a random id of this installation, a UUID: kept from the record before, new once a removal succeeded; with it the connector's report joins the installer's own"
   },
   "actions": ["install", "remove"],
   "outcomes": {
@@ -33,6 +34,46 @@
     "outcome": "done",
     "installed": "0.1.0.148",
     "quiet": false,
-    "at": "2026-12-24T22:00:00Z"
+    "at": "2026-12-24T22:00:00Z",
+    "install": "0b5c3f0e-8d1a-4f6e-9c2b-7a4d1e6f3b20"
+  },
+  "report": {
+    "about": "What the installer sends on itself as a run ends, before any connector runs: anonymous, so no person, office, path or computer name, and the workspace keeps no address it came from. Sent only as the machine policy's Telemetry allows (contracts/cad-machine-policy.json: off sends nothing, errors only a run whose outcome is not done), once, in the background, given two seconds at most; a report that cannot be sent is dropped without a word. A run that found another under way sends nothing, as it records nothing.",
+    "route": "POST {workspace}/api/cad/installer/reports",
+    "workspace": "the address the run was given, else the one the panel on the computer already uses, else the one the installer was built with",
+    "fields": {
+      "schema": "1",
+      "install": "the record's install id",
+      "version": "the record's version",
+      "system": "one of systems",
+      "action": "the record's action",
+      "part": "one of parts: which part of the installer ended the run",
+      "outcome": "the record's outcome",
+      "reason": "only for failed, else null: where it failed, as the error's kind and the installer's own step (Windows) or the script and its line (macOS); never a path or a message",
+      "archicad": "the major versions of Archicad found on the computer, supported or not, ascending",
+      "quiet": "the record's quiet",
+      "at": "the record's at"
+    },
+    "systems": ["windows", "macos"],
+    "parts": {
+      "setup": "the Windows installer",
+      "preinstall": "the macOS package's check before it installs",
+      "postinstall": "the macOS package's installation",
+      "uninstall": "the macOS removal"
+    },
+    "reasons": { "windows": "IOException at Disk.MoveFolder", "macos": "postinstall:57" },
+    "example": {
+      "schema": 1,
+      "install": "0b5c3f0e-8d1a-4f6e-9c2b-7a4d1e6f3b20",
+      "version": "0.1.0.148",
+      "system": "windows",
+      "action": "install",
+      "part": "setup",
+      "outcome": "failed",
+      "reason": "IOException at Disk.MoveFolder",
+      "archicad": [27, 28],
+      "quiet": true,
+      "at": "2026-12-24T22:00:00Z"
+    }
   }
 }

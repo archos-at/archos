@@ -8,7 +8,20 @@ from pathlib import Path
 
 FOLDER = Path(__file__).resolve().parent.parent.parent
 SUPPORT = "Library/Application Support/WorkspacePanel"
-STAND_INS = ("ditto", "defaults", "iconv", "ps", "osascript", "launchctl", "sudo", "stat", "id", "sysctl")
+STAND_INS = (
+    "ditto",
+    "defaults",
+    "iconv",
+    "ps",
+    "osascript",
+    "launchctl",
+    "sudo",
+    "stat",
+    "id",
+    "sysctl",
+    "curl",
+    "uuidgen",
+)
 WAITING_PROGRAM = "#include <unistd.h>\nint main (void) { return pause (); }\n"
 
 

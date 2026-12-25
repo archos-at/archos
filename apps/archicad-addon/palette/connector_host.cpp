@@ -64,4 +64,9 @@ std::int64_t ConnectorHost::nowMs ()
     return steadyMs ();
 }
 
+std::string ConnectorHost::machineTelemetry ()
+{
+    return workspace_panel::machineTelemetry ();
+}
+
 }

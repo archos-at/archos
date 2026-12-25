@@ -33,6 +33,7 @@ export type ServerEvent =
   | 'bim_query_executed'
   | 'cad_installer_downloaded'
   | 'cad_install_finished'
+  | 'cad_installer_finished'
   | 'cad_computer_connected'
   | 'cad_computer_online'
   | 'cad_connection_ended'
@@ -188,15 +189,18 @@ export interface ServerCapture {
   properties?: ServerEventProperties
   timestamp?: Date
   uuid?: string
+  /** The id stands for something, not someone: PostHog makes no person of it. */
+  personless?: boolean
 }
 
-export const captureServer = ({ event, distinctId, organizationId, properties, timestamp, uuid }: ServerCapture): boolean => {
+export const captureServer = ({ event, distinctId, organizationId, properties, timestamp, uuid, personless }: ServerCapture): boolean => {
   const posthog = getPosthogServer()
   if (!posthog) return false
   const identity = serverEventIdentity(distinctId, organizationId)
   const props: ServerProperties = { ...properties, ...identity.properties }
+  const options: EventOptions = personless ? { ...identity.options, process_person_profile: false } : identity.options
   try {
-    posthog.capture({ event, distinctId: identity.distinctId, properties: props, options: identity.options, ...(timestamp ? { timestamp } : {}), ...(uuid ? { uuid } : {}) })
+    posthog.capture({ event, distinctId: identity.distinctId, properties: props, options, ...(timestamp ? { timestamp } : {}), ...(uuid ? { uuid } : {}) })
     return true
   } catch (error) {
     console.debug('[posthog] could not queue event', event, error)

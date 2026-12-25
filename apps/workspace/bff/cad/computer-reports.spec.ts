@@ -35,7 +35,7 @@ const device = {
 
 const example = cadReportSchema.parse(connector.examples.reportRequest)
 const [done] = example.installs
-const failedInstall = { ...done, outcome: 'no_rights', installed: null, at: '2026-12-24T21:00:00Z' } as const
+const failedInstall = { ...done, outcome: 'no_rights', installed: null, at: '2026-12-24T21:00:00Z', install: null } as const
 const report = (telemetry: CadTelemetry, over: Partial<CadReport> = {}): CadReport => ({ ...example, telemetry, installs: [done, failedInstall], ...over })
 
 const events = () => captureServer.mock.calls.map(([capture]) => capture as { event: string; properties: Record<string, unknown> })
@@ -80,6 +80,12 @@ describe('a report a computer sends on itself', () => {
       system: 'windows',
       $issue_name: '[cad] KeyError at element_reads.py:212',
     })
+  })
+
+  it('leaves a failed install the installer reported itself to that report, joined to it by the install id', async () => {
+    await acceptReport(device, report('on', { installs: [{ ...failedInstall, install: done.install }], failures: [] }))
+    expect(events().map(({ event, properties }) => [event, properties.outcome, properties.install_id])).toEqual([['cad_install_finished', 'no_rights', done.install]])
+    expect(exceptions()).toEqual([])
   })
 
   it('with telemetry errors keeps only the install that failed and the failures', async () => {

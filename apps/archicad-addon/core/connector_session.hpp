@@ -35,6 +35,7 @@ public:
     virtual bool ask (const Question& question) = 0;
     virtual void runLater (std::int64_t delayMs, std::function<void ()> task) = 0;
     virtual std::int64_t nowMs () = 0;
+    virtual std::string machineTelemetry () = 0;
 };
 
 class ConnectorSession {
@@ -60,6 +61,7 @@ private:
     const Texts& texts;
     ConnectorStatus lastStatus;
     OptionalText openProject;
+    OptionalText ownTelemetry;
     RestartPolicy restarts;
     Phase phase = Phase::Idle;
     int launches = 0;

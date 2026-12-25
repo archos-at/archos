@@ -28,8 +28,8 @@ describe('the steps of the way with the CAD program', () => {
   it('counts what went wrong as a failure, everything else as use', () => {
     expect(signalOf('cad_call_finished', failedCall)).toBe('failure')
     expect(signalOf('cad_call_finished', completedCall)).toBe('usage')
-    expect(signalOf('cad_install_finished', { action: 'install', outcome: 'no_rights', version: '1', installed_version: null, quiet: true })).toBe('failure')
-    expect(signalOf('cad_install_finished', { action: 'install', outcome: 'done', version: '1', installed_version: '1', quiet: true })).toBe('usage')
+    expect(signalOf('cad_install_finished', { action: 'install', outcome: 'no_rights', version: '1', installed_version: null, quiet: true, install_id: null })).toBe('failure')
+    expect(signalOf('cad_install_finished', { action: 'install', outcome: 'done', version: '1', installed_version: '1', quiet: true, install_id: null })).toBe('usage')
     expect(signalOf('cad_change_refused', { code: 'drift', changed: 'none', card_open: false })).toBe('failure')
     expect(signalOf('cad_change_applied', { rows: 3, also_changed: 0 })).toBe('usage')
   })
