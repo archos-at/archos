@@ -164,7 +164,6 @@ export function backendEnv(w: AppWiring, otelServiceName = "backend-chat", workl
     sref("NAT_JOB_STORE_DB_URL"),
     sref("CHECKPOINT_DB"),
     sref("SUMMARY_DB"),
-    sref("LISTEN_DB_URL"),
     sref("LOCK_DB_URL"),
     sref("REDIS_URL"),
     { name: "CONVERSATION_BUS", value: cfg.conversationBus ? "1" : "0" },
