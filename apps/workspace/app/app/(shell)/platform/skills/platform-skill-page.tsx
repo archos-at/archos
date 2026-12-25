@@ -13,6 +13,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useLeaveGuard } from '@/components/ui/use-leave-guard'
 import { SectionCard } from '@/features/platform/components/section-card'
 import { usePlatformCan } from '@/features/platform/platform-access'
 import { useTranslations } from '@/i18n'
@@ -48,7 +49,6 @@ import {
   sortFiles,
   type DraftFile,
 } from './skill-folder'
-import { useLeaveGuard } from './use-leave-guard'
 
 type Meta = Pick<PlatformSkillItem, 'name' | 'published' | 'delivery' | 'categoryId'> & { revision: string }
 
