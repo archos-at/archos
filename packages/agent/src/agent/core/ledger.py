@@ -97,7 +97,6 @@ def record_turn_ledger(
         removed_citations=list(final.removed_citations),
         unverified_quote_count=final.unverified_quote_count,
         grounded=final.citation_grounded,
-        fallback_used=False,
         confidence_capped_reason=capped_reason,
         source_origins=[source_origin_token(entry).strip("[]").lower() or None for entry in turn_sources],
         source_lanes=[source.get("lane") for source in wire],
