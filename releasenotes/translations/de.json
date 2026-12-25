@@ -1784,6 +1784,10 @@
     "de": "Ein Ort, den Piloti Ihnen zeigen möchte, wird direkt unter der Antwort angezeigt, sobald diese beginnt, als wartend markiert und kann sofort geöffnet werden."
   },
   {
+    "en": "A plan comparison in the chat now opens in the plan itself. Press a change in the answer, and the view beside the chat goes to it: what is new is orange, what is gone is blue, everything else is grey.",
+    "de": "Ein Planvergleich im Chat öffnet sich jetzt direkt im Plan. Klicken Sie in der Antwort auf eine Änderung, und die Ansicht neben dem Chat springt zu dieser Stelle: Neues ist orange, Entferntes blau, alles andere grau."
+  },
+  {
     "en": "A plan comparison in the chat numbers its changes, on both sheets and in the list, with the same numbers as the full comparison.",
     "de": "Ein Planvergleich im Chat nummeriert seine Änderungen sowohl auf den Plänen als auch in der Liste mit denselben Nummern wie der vollständige Vergleich."
   },
@@ -2498,6 +2502,10 @@
   {
     "en": "A source of an answer that is a project document now opens in the document itself, at the cited page and place, beside the conversation instead of in a separate viewer. Law texts of the base knowledge still open in their reader.",
     "de": "Projektdokumente, die als Quelle einer Antwort dienen, öffnen sich jetzt neben der Unterhaltung direkt an der zitierten Seite und Stelle statt in einem separaten Viewer. Gesetzestexte des Basiswissens öffnen sich weiterhin in ihrem Reader."
+  },
+  {
+    "en": "A source opens with its page in place, already at the cited passage.",
+    "de": "Eine Quelle öffnet sich direkt auf der entsprechenden Seite, bereits bei der zitierten Passage."
   },
   {
     "en": "A source that is a page or a text file now opens in the app at the quoted passage.",
@@ -6752,6 +6760,10 @@
     "de": "Am Smartphone öffnet sich ein Inbox-Eintrag als eigene Seite. Beim Zurückgehen landen Sie wieder an derselben Stelle in der Liste. Überfällige Einträge werden wie bei den offenen Punkten gekennzeichnet und zuerst angezeigt, gefolgt von den Einträgen mit dem nächsten Fälligkeitstermin."
   },
   {
+    "en": "On a phone, arrows step through the changes of a comparison one by one.",
+    "de": "Auf dem Smartphone können Sie mit den Pfeilen die Änderungen eines Vergleichs einzeln durchgehen."
+  },
+  {
     "en": "On a phone, every page of a project (the chat, the files, the mail and the settings) uses the whole width of the screen again. It was squeezed into a narrow strip beside an empty column.",
     "de": "Auf dem Smartphone nutzen alle Seiten eines Projekts (Chat, Dateien, E-Mail und Einstellungen) wieder die gesamte Bildschirmbreite. Zuvor waren sie neben einer leeren Spalte auf einen schmalen Streifen zusammengedrückt."
   },
@@ -7584,6 +7596,10 @@
     "de": "Pläne, Quellen und das Gebäudemodell erscheinen jetzt auch als Ansichten in Assistenten, die Ansichten ohne Ankündigung anzeigen, etwa Claude in einer Coding-Session. Buttons, die etwas ändern, bleiben dort in ARCHOS."
   },
   {
+    "en": "Point at a number in an answer and its source below is outlined, and the other way round.",
+    "de": "Wenn Sie in einer Antwort auf eine Zahl zeigen, wird die Quelle darunter umrandet – und umgekehrt."
+  },
+  {
     "en": "Pointing at a folder in the search results shows its whole path again.",
     "de": "Wenn Sie in den Suchergebnissen mit dem Mauszeiger auf einen Ordner zeigen, wird sein vollständiger Pfad wieder angezeigt."
   },
@@ -8238,6 +8254,10 @@
   {
     "en": "Sorting now applies to both the list and the card view, so switching views keeps the order you chose.",
     "de": "Die Sortierung gilt jetzt für Liste und Kacheln, ein Wechsel der Ansicht behält also die gewählte Reihenfolge."
+  },
+  {
+    "en": "Sources under an answer are no longer cut off at the edge. Those without room are counted, and one press shows them all.",
+    "de": "Quellen unter einer Antwort werden nicht mehr am Rand abgeschnitten. Nicht angezeigte Quellen werden mitgezählt und lassen sich mit einem Klick alle anzeigen."
   },
   {
     "en": "Sources under an answer no longer appear twice when the answer names a Richtlinie differently in its text and in its source list.",
@@ -9126,6 +9146,10 @@
   {
     "en": "The company brain page on the website now shows what it says: drawings of lines follow a morning at the office and turn into one another as you scroll.",
     "de": "Die Company-Brain-Seite auf der Website hält jetzt, was sie verspricht: Linienzeichnungen begleiten einen Morgen im Büro und gehen beim Scrollen ineinander über."
+  },
+  {
+    "en": "The comparison card shows one drawing and the changes that matter. Smaller changes are counted and shown in the full comparison.",
+    "de": "Die Vergleichskarte zeigt eine Zeichnung und die wichtigen Änderungen. Kleinere Änderungen werden gezählt und im vollständigen Vergleich angezeigt."
   },
   {
     "en": "The compliance check now takes requirements only from the Richtlinien and evidence only from your own documents, including the office archive. A requirement can no longer count as documented just because the Richtlinie states it.",

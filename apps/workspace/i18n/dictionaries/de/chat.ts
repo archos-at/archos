@@ -1997,8 +1997,8 @@ export const chat: typeof en.chat = {
       contradicted:
         '{count, plural, one {#\u00A0Aussage widerspricht ihrer Quelle} other {#\u00A0Aussagen widersprechen ihrer Quelle}}',
     },
-    noResearch: 'Ohne Recherche beantwortet',
-    noResearchNote: 'Allgemeines Fachwissen, keine Quelle zitiert',
+    noResearch: 'Nichts nachgeschlagen',
+    noResearchNote: 'Keine Quelle zitiert',
     askedBack: 'R\u00FCckfrage',
     flagged: 'Mit Hinweis',
     askedBackHeadline: 'R\u00FCckfrage gestellt',
