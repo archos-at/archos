@@ -190,10 +190,14 @@ def _railings_at(
     model: SpatialModel, frame: _Frame, sign: float, inside_level: float, railings: list[Any]
 ) -> list[dict[str, Any]]:
     reference = frame.outer_face(sign) * sign
+    edge = max(inside_level, frame.z_min)
     found = []
     for railing in railings:
         geo = model.geometry(railing.GlobalId)
         if geo is None:
+            continue
+        base, crest = float(geo.box[0][2]), float(geo.box[1][2])
+        if crest <= inside_level + COORDINATE_TOLERANCE or base > edge + RAILING_FOOT:
             continue
         points = geo.verts[:, :2]
         across = points @ frame.lateral
@@ -209,8 +213,8 @@ def _railings_at(
                 "globalId": railing.GlobalId,
                 "name": model.label(railing),
                 "ifcType": railing.is_a(),
-                "height": round(float(geo.box[1][2]) - inside_level, 4),
-                "top": round(float(geo.box[1][2]), 4),
+                "height": round(crest - inside_level, 4),
+                "top": round(crest, 4),
             }
         )
     found.sort(key=lambda r: (-r["height"], r["globalId"]))

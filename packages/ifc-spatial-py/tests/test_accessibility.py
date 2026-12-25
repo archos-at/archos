@@ -37,9 +37,10 @@ SYNTH_DOOR = "0aaaaaaaaaaaaaaaaaTuer"
 SYNTH_WINDOW = "0aaaaaaaaaaaaaaaaFenst"
 COLUMN = "0aaaaaaaaaaaaaaaaaSt01"
 RAILING = "0aaaaaaaaaaaaaaaaaGel1"
+RAILINGS_OF_OTHER_STOREYS = ("0aaaaaaaaaaaaaaaaaGel2", "0aaaaaaaaaaaaaaaaaGel3")
 
 
-def _write_synthetic(path: Path, *, railing: bool) -> None:
+def _write_synthetic(path: Path, *, railing: bool = False, other_storeys: bool = False) -> None:
     f = ifcopenshell.file(schema="IFC4")
     org = f.create_entity("IfcOrganization", Name="Testwerk")
     person = f.create_entity("IfcPerson", FamilyName="Test")
@@ -205,6 +206,13 @@ def _write_synthetic(path: Path, *, railing: bool) -> None:
         elements.append(
             box("IfcRailing", RAILING, "Gelaender", 5.50, 1.0, 0.045, 5.60, 2.80, 0.945, PredefinedType="BALUSTRADE")
         )
+    if other_storeys:
+        for gid, foot in zip(RAILINGS_OF_OTHER_STOREYS, (3.045, -2.555), strict=True):
+            elements.append(
+                box(
+                    "IfcRailing", gid, "Gelaender", 5.50, 1.0, foot, 5.60, 2.80, foot + 0.9, PredefinedType="BALUSTRADE"
+                )
+            )
 
     def rel(cls: str, gid: str, **kw: Any) -> Any:
         return f.create_entity(cls, GlobalId=gid, OwnerHistory=hist, **kw)
@@ -249,7 +257,7 @@ def house() -> SpatialModel:
 @pytest.fixture(scope="module")
 def stepped(tmp_path_factory: pytest.TempPathFactory) -> SpatialModel:
     path = tmp_path_factory.mktemp("accessibility") / "stufe.ifc"
-    _write_synthetic(path, railing=False)
+    _write_synthetic(path)
     return SpatialModel(str(path))
 
 
@@ -453,6 +461,14 @@ def test_a_railing_at_that_edge_is_reported_with_its_height_over_the_floor(
     assert railings[0]["height"] == pytest.approx(0.900, abs=0.002)
     assert railings[0]["top"] == pytest.approx(0.945, abs=0.002)
     assert answer.value["railingsInModel"] == 1
+
+
+@pytest.mark.parametrize("railing", [True, False])
+def test_the_railings_of_the_storeys_above_and_below_do_not_stand_at_this_edge(tmp_path: Path, railing: bool) -> None:
+    path = tmp_path / "gestapelt.ifc"
+    _write_synthetic(path, railing=railing, other_storeys=True)
+    answer = ac.balustrade_check(SpatialModel(str(path)), ZIMMER, 1.0)
+    assert [r["globalId"] for r in answer.value["edges"][0]["railings"]] == ([RAILING] if railing else [])
 
 
 def test_a_file_with_no_railings_is_undecidable_and_keeps_the_numbers(stepped: SpatialModel) -> None:
