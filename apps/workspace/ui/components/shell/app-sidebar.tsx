@@ -227,7 +227,6 @@ function AppSidebarFrame(props: AppSidebarProps) {
       />
 
       <Sidebar
-        collapsible="icon"
         peekOnHover
         drawer={{ open: menuOpen, onOpenChange: setMenuOpen, label: t('phoneMenu.title'), page: pathname }}
         data-scope={mode}

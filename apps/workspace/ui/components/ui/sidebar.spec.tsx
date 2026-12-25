@@ -11,7 +11,7 @@ const COLLAPSED_KEY = 'sidebar.collapsed'
 function Fixture(): React.JSX.Element {
   return (
     <SidebarProvider>
-      <Sidebar collapsible="icon">
+      <Sidebar>
         <SidebarRail />
       </Sidebar>
     </SidebarProvider>
@@ -249,24 +249,6 @@ describe('SidebarRail - keyboard', () => {
     expect(publishedWidth()).toBe('200px')
   })
 
-  test('mirrors the directions on a right-hand rail', () => {
-    render(
-      <SidebarProvider>
-        <Sidebar side="right" collapsible="icon">
-          <SidebarRail />
-        </Sidebar>
-      </SidebarProvider>
-    )
-
-    fireEvent.keyDown(rail(), { key: 'ArrowLeft' })
-    expect(publishedWidth()).toBe('288px')
-
-    fireEvent.pointerDown(rail(), { button: 0, clientX: 1000 })
-    fireEvent.pointerMove(window, { clientX: 940 })
-    fireEvent.pointerUp(window, { clientX: 940 })
-    expect(publishedWidth()).toBe('348px')
-  })
-
   test('leaves keys it does not own to the page', () => {
     render(<Fixture />)
 
@@ -295,17 +277,13 @@ describe('SidebarRail - unfolding', () => {
 })
 
 describe('useSidebar width', () => {
-  test('a controlled `open` still restores the dragged width', () => {
+  test('a rail left collapsed still restores the dragged width', () => {
     window.localStorage.setItem(WIDTH_KEY, '408')
+    window.localStorage.setItem(COLLAPSED_KEY, 'true')
 
-    render(
-      <SidebarProvider open={false} onOpenChange={() => {}}>
-        <Sidebar collapsible="icon">
-          <SidebarRail />
-        </Sidebar>
-      </SidebarProvider>
-    )
+    render(<Fixture />)
 
+    expect(sidebarState()).toBe('collapsed')
     expect(publishedWidth()).toBe('408px')
   })
 })
@@ -316,7 +294,7 @@ describe('Sidebar - on a phone', () => {
     try {
       const { container } = render(
         <SidebarProvider>
-          <Sidebar collapsible="icon">
+          <Sidebar>
             <nav>Chat</nav>
           </Sidebar>
         </SidebarProvider>

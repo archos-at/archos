@@ -2,7 +2,6 @@
 
 import * as React from 'react'
 import { Slot } from '@radix-ui/react-slot'
-import { cva, type VariantProps } from 'class-variance-authority'
 
 import { useIsMobile } from '@/hooks/use-is-mobile'
 import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
@@ -84,35 +83,26 @@ function readStoredWidth(): number | null {
 }
 
 function SidebarProvider({
-  defaultOpen = true,
-  open: openProp,
-  onOpenChange: setOpenProp,
   className,
   style,
   children,
   ...props
-}: React.ComponentProps<'div'> & {
-  defaultOpen?: boolean
-  open?: boolean
-  onOpenChange?: (open: boolean) => void
-}): React.JSX.Element {
+}: React.ComponentProps<'div'>): React.JSX.Element {
   const isMobile = useIsMobile()
-  const [_open, _setOpen] = React.useState(defaultOpen)
-  const open = openProp ?? _open
+  const [open, _setOpen] = React.useState(true)
   const [width, _setWidth] = React.useState(SIDEBAR_WIDTH)
   const [peeking, setPeek] = React.useState(false)
   const peek = peeking && !open && !isMobile
 
   React.useEffect(() => {
-    if (openProp !== undefined) return
     try {
       const stored = window.localStorage.getItem(SIDEBAR_STORAGE_KEY)
       if (stored === null) return
       _setOpen(stored !== 'true')
     } catch {
-      // Storage unavailable — keep defaultOpen.
+      // Storage unavailable — keep the sidebar open.
     }
-  }, [openProp])
+  }, [])
 
   React.useEffect(() => {
     const stored = readStoredWidth()
@@ -126,14 +116,10 @@ function SidebarProvider({
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === 'function' ? value(open) : value
-      if (setOpenProp) {
-        setOpenProp(openState)
-      } else {
-        _setOpen(openState)
-      }
+      _setOpen(openState)
       persistCollapsed(openState)
     },
-    [setOpenProp, open],
+    [open],
   )
 
   const toggleSidebar = React.useCallback(() => {
@@ -182,21 +168,17 @@ function SidebarProvider({
 
 
 function Sidebar({
-  side = 'left',
-  collapsible = 'offcanvas',
   peekOnHover = false,
   drawer,
   className,
   children,
   ...props
 }: React.ComponentProps<'div'> & {
-  side?: 'left' | 'right'
-  collapsible?: 'offcanvas' | 'icon'
   peekOnHover?: boolean
   drawer?: SidebarDrawer
 }): React.JSX.Element | null {
   const { state, peek, setPeek } = useSidebar()
-  const peekHandlers = useSidebarPeek(peekOnHover && collapsible === 'icon' && state === 'collapsed', peek, setPeek)
+  const peekHandlers = useSidebarPeek(peekOnHover && state === 'collapsed', peek, setPeek)
   const [shown, setShown] = React.useState({ state, peek })
   const [unfolding, setUnfolding] = React.useState(false)
   if (shown.state !== state || shown.peek !== peek) {
@@ -205,18 +187,18 @@ function Sidebar({
   }
 
   if (useIsMobileOnceKnown() === true) {
-    return drawer ? <SidebarDrawerPanel drawer={drawer} side={side} {...props}>{children}</SidebarDrawerPanel> : null
+    return drawer ? <SidebarDrawerPanel drawer={drawer} {...props}>{children}</SidebarDrawerPanel> : null
   }
 
   return (
     <div
       className="group peer hidden text-sidebar-foreground md:block"
       data-state={state}
-      data-collapsible={state === 'collapsed' && !peek ? collapsible : ''}
-      data-gap={state === 'collapsed' ? collapsible : ''}
+      data-collapsible={state === 'collapsed' && !peek ? 'icon' : ''}
+      data-gap={state === 'collapsed' ? 'icon' : ''}
       data-peek={peek || undefined}
-      data-unfolding={(collapsible === 'icon' && unfolding) || undefined}
-      data-side={side}
+      data-unfolding={unfolding || undefined}
+      data-side="left"
       data-slot="sidebar"
     >
       {/* Desktop gap: reserves layout width for the `fixed` rail beside it.
@@ -237,19 +219,14 @@ function Sidebar({
         data-slot="sidebar-gap"
         className={cn(
           'relative w-(--sidebar-width) bg-transparent',
-          'group-data-[gap=offcanvas]:w-0',
-          'group-data-[side=right]:rotate-180',
           'group-data-[gap=icon]:w-(--sidebar-width-icon)',
         )}
       />
       <div
         data-slot="sidebar-container"
         className={cn(
-          'fixed inset-y-0 z-10 hidden h-[var(--visual-viewport-bottom,100dvh)] w-(--sidebar-width) transition-transform duration-deliberate ease-entrance group-data-[collapsible=offcanvas]:ease-exit motion-reduce:transition-none md:flex',
-          side === 'left'
-            ? 'left-0 group-data-[collapsible=offcanvas]:-translate-x-full'
-            : 'right-0 group-data-[collapsible=offcanvas]:translate-x-full',
-          'group-data-[side=left]:border-r group-data-[side=right]:border-l border-sidebar-border', 'group-data-[collapsible=icon]:w-(--sidebar-width-icon)',
+          'fixed inset-y-0 left-0 z-10 hidden h-[var(--visual-viewport-bottom,100dvh)] w-(--sidebar-width) border-r border-sidebar-border transition-transform duration-deliberate ease-entrance motion-reduce:transition-none md:flex',
+          'group-data-[collapsible=icon]:w-(--sidebar-width-icon)',
           'group-data-[peek]:z-30 group-data-[peek]:animate-rail-peek motion-reduce:group-data-[peek]:animate-none',
           'group-data-[unfolding]:animate-rail-peek motion-reduce:group-data-[unfolding]:animate-none',
           className,
@@ -272,14 +249,9 @@ function Sidebar({
 type RailDrag = {
   startX: number
   startWidth: number
-  side: 'left' | 'right'
   width: number
   moved: boolean
   collapsed: boolean
-}
-
-function railSide(element: HTMLElement): 'left' | 'right' {
-  return element.closest('[data-side]')?.getAttribute('data-side') === 'right' ? 'right' : 'left'
 }
 
 function SidebarRail({
@@ -300,7 +272,7 @@ function SidebarRail({
     const handleMove = (event: PointerEvent): void => {
       const drag = dragRef.current
       if (!drag) return
-      const delta = drag.side === 'left' ? event.clientX - drag.startX : drag.startX - event.clientX
+      const delta = event.clientX - drag.startX
       if (Math.abs(delta) > SIDEBAR_DRAG_SLOP) drag.moved = true
       if (!drag.moved) return
 
@@ -348,7 +320,6 @@ function SidebarRail({
     dragRef.current = {
       startX: event.clientX,
       startWidth,
-      side: railSide(event.currentTarget),
       width: state === 'collapsed' ? width : startWidth,
       moved: false,
       collapsed: state === 'collapsed',
@@ -370,9 +341,8 @@ function SidebarRail({
     suppressClickRef.current = false
     if (event.defaultPrevented) return
 
-    const side = railSide(event.currentTarget)
-    const grows = side === 'left' ? 'ArrowRight' : 'ArrowLeft'
-    const shrinks = side === 'left' ? 'ArrowLeft' : 'ArrowRight'
+    const grows = 'ArrowRight'
+    const shrinks = 'ArrowLeft'
     if (event.key !== grows && event.key !== shrinks && event.key !== 'Home' && event.key !== 'End') {
       return
     }
@@ -415,14 +385,11 @@ function SidebarRail({
       onKeyDown={handleKeyDown}
       title={state === 'collapsed' ? 'Drag or click to expand the sidebar' : 'Drag to resize, click to collapse'}
       className={cn(
-        'absolute inset-y-0 z-20 hidden w-4 -translate-x-1/2 transition-transform duration-quick ease-out motion-reduce:transition-none group-data-[side=left]:-right-4 group-data-[side=right]:left-0 after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex',
+        'absolute inset-y-0 -right-4 z-20 hidden w-4 -translate-x-1/2 transition-transform duration-quick ease-out motion-reduce:transition-none after:absolute after:inset-y-0 after:left-1/2 after:w-[2px] hover:after:bg-sidebar-border sm:flex',
         'cursor-col-resize touch-none',
-        '[[data-side=left][data-state=collapsed]_&]:cursor-e-resize [[data-side=right][data-state=collapsed]_&]:cursor-w-resize',
+        '[[data-state=collapsed]_&]:cursor-e-resize',
         'data-[resizing]:after:bg-sidebar-border',
         FOCUS_RING,
-        'group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-sidebar',
-        '[[data-side=left][data-collapsible=offcanvas]_&]:-right-2',
-        '[[data-side=right][data-collapsible=offcanvas]_&]:-left-2',
         className,
       )}
       {...props}
@@ -467,27 +434,6 @@ function SidebarGroup({ className, ...props }: React.ComponentProps<'div'>): Rea
   )
 }
 
-function SidebarGroupLabel({
-  className,
-  asChild = false,
-  ...props
-}: React.ComponentProps<'div'> & { asChild?: boolean }): React.JSX.Element {
-  const Comp = asChild ? Slot : 'div'
-
-  return (
-    <Comp
-      data-slot="sidebar-group-label"
-      data-sidebar="group-label"
-      className={cn(
-        'flex h-8 shrink-0 items-center rounded-control px-2 text-xs font-medium text-muted-foreground ring-sidebar-ring transition-opacity duration-quick ease-out motion-reduce:transition-none focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0',
-        'group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0',
-        className,
-      )}
-      {...props}
-    />
-  )
-}
-
 function SidebarGroupContent({ className, ...props }: React.ComponentProps<'div'>): React.JSX.Element {
   return (
     <div
@@ -521,31 +467,12 @@ function SidebarMenuItem({ className, ...props }: React.ComponentProps<'li'>): R
   )
 }
 
-const sidebarMenuButtonVariants = cva(
-  'peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-control p-2 text-left text-sm transition-colors duration-quick ease-out group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sheet data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0',
-  {
-    variants: {
-      variant: {
-        default: 'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
-      },
-      size: {
-        default: 'h-8 text-sm',
-        sm: 'h-7 text-xs',
-        lg: 'h-12 text-sm group-data-[collapsible=icon]:p-0!',
-      },
-    },
-    defaultVariants: {
-      variant: 'default',
-      size: 'default',
-    },
-  },
-)
+const SIDEBAR_MENU_BUTTON =
+  'peer/menu-button flex w-full items-center gap-2 overflow-hidden rounded-control p-2 text-left text-sm h-8 transition-colors duration-quick ease-out group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:p-2! hover:bg-sidebar-accent hover:text-sidebar-accent-foreground active:bg-sidebar-accent active:text-sidebar-accent-foreground disabled:pointer-events-none disabled:opacity-50 aria-disabled:pointer-events-none aria-disabled:opacity-50 data-[active=true]:bg-sheet data-[active=true]:font-medium data-[active=true]:text-sidebar-accent-foreground data-[state=open]:hover:bg-sidebar-accent data-[state=open]:hover:text-sidebar-accent-foreground [&>span:last-child]:truncate [&>svg]:size-4 [&>svg]:shrink-0'
 
 function SidebarMenuButton({
   asChild = false,
   isActive = false,
-  variant = 'default',
-  size = 'default',
   tooltip,
   tooltipWhenExpanded = false,
   className,
@@ -555,7 +482,7 @@ function SidebarMenuButton({
   isActive?: boolean
   tooltip?: string | React.ComponentProps<typeof TooltipContent>
   tooltipWhenExpanded?: boolean
-} & VariantProps<typeof sidebarMenuButtonVariants>): React.JSX.Element {
+}): React.JSX.Element {
   const Comp = asChild ? Slot : 'button'
   const { isMobile, state, peek } = useSidebar()
 
@@ -564,9 +491,8 @@ function SidebarMenuButton({
       data-slot="sidebar-menu-button"
       data-sidebar="menu-button"
       data-focus-inset=""
-      data-size={size}
       data-active={isActive}
-      className={cn(sidebarMenuButtonVariants({ variant, size }), className)}
+      className={cn(SIDEBAR_MENU_BUTTON, className)}
       {...props}
     />
   )
@@ -597,7 +523,6 @@ export {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
