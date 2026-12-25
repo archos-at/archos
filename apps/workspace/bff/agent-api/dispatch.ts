@@ -1,8 +1,10 @@
 import 'server-only'
 
 import type { AuthorizedSession } from '@/lib/auth/types'
+import type { FileAllowance } from './run-files'
 import { type ActingOrigin, type ActingReader, runAsActingSession } from './acting-session'
 import { IDEMPOTENCY_HEADER, oncePerKey } from './door-idempotency'
+import { asChoice, asQueryText } from './input-coerce'
 import { type Fault, faultsOf } from './input-faults'
 import { faultsText } from './input-reasons'
 import { type AgentOperation, annotationsOf, pathParams, withInputDefaults } from './operation'
@@ -27,6 +29,9 @@ export interface BinaryBody {
   readonly filename?: string
   readonly base64?: string
   readonly tooLarge?: true
+  /** The bytes, unread and uncapped, for a caller that puts them on disk. */
+  readonly stream?: ReadableStream<Uint8Array>
+  readonly admitted?: number
 }
 
 export const MAX_TEXT_BYTES = 5 * 1024 * 1024
@@ -141,10 +146,14 @@ async function readAtMost(response: Response, max: number): Promise<Uint8Array |
   return bytes
 }
 
+function namedBy(response: Response): { filename?: string } {
+  const filename = filenameFromDisposition(response.headers.get('content-disposition'))
+  return filename ? { filename } : {}
+}
+
 async function readBinary(response: Response, contentType: string | null): Promise<BinaryBody> {
   const size = declaredLength(response)
-  const filename = filenameFromDisposition(response.headers.get('content-disposition'))
-  const named = filename ? { filename } : {}
+  const named = namedBy(response)
   if (size !== null && size > MAX_INLINE_BYTES) {
     await response.body?.cancel().catch(() => undefined)
     return { binary: true, contentType, bytes: size, ...named, tooLarge: true }
@@ -185,11 +194,19 @@ function parseJson(text: string): unknown {
   }
 }
 
-export async function readResponseBody(response: Response): Promise<unknown> {
+function isFile(response: Response, type: string): boolean {
+  if (!response.ok || response.status === 204 || !response.body) return false
+  return response.headers.has('content-disposition') || !(type.includes('json') || type.startsWith('text/'))
+}
+
+export async function readResponseBody(response: Response, takesFile = false): Promise<unknown> {
   const type = response.headers.get('content-type') ?? ''
   if (response.status === 204) return null
   const location = response.headers.get('location')
   if (REDIRECT_STATUSES.has(response.status) && location) return { redirect: true, location }
+  if (takesFile && isFile(response, type)) {
+    return { binary: true, contentType: type || null, bytes: declaredLength(response), ...namedBy(response), stream: response.body }
+  }
   if (type.includes('json') || type.startsWith('text/')) {
     const text = await readText(response, type)
     if (typeof text !== 'string') return text
@@ -200,7 +217,12 @@ export async function readResponseBody(response: Response): Promise<unknown> {
 }
 
 export function checkedInput(op: AgentOperation, given: OperationInput): OperationInput {
-  return withInputDefaults(op.rewriteInput ? { ...given, ...op.rewriteInput(given) } : given, op.inputDefaults)
+  const input = withInputDefaults(op.rewriteInput ? { ...given, ...op.rewriteInput(given) } : given, op.inputDefaults)
+  return {
+    ...input,
+    ...(op.query && input.query ? { query: asQueryText(op.query, input.query) as Record<string, unknown> } : {}),
+    ...(op.body && input.body !== undefined ? { body: asChoice(op.body, input.body) } : {}),
+  }
 }
 
 export function validateOperationInput(op: AgentOperation, given: OperationInput): OperationInput {
@@ -248,7 +270,7 @@ export async function callOperation(
   input: OperationInput,
   session: AuthorizedSession,
   reader: ActingReader = 'person',
-  origin: ActingOrigin = {},
+  { takesFiles, ...origin }: ActingOrigin & { takesFiles?: FileAllowance } = {},
 ): Promise<OperationResult> {
   const checked = validateOperationInput(op, input)
   const url = new URL(resolvePath(op, checked.params), DISPATCH_ORIGIN)
@@ -260,14 +282,24 @@ export async function callOperation(
   const handler = routeModule[op.method]
   if (!handler) throw new Error(`${op.path} exports no ${op.method} handler`)
 
+  let admitted = 0
+  const admitFile = takesFiles
+    ? (name: string, bytes: number) => {
+        takesFiles.take(name, bytes, admitted)
+        admitted = bytes
+      }
+    : undefined
+
   const run = async () => {
     const response = await runAsActingSession(
       session,
       () => handler(request, { params: Promise.resolve(checked.params ?? {}) }),
       reader,
-      origin,
+      admitFile ? { ...origin, admitFile } : origin,
     )
-    const body = await readResponseBody(response)
+    // A write's answer is kept for a repeat of its key, so it is read whole.
+    const read = await readResponseBody(response, takesFiles !== undefined && op.binaryResponse !== undefined && annotationsOf(op).readOnlyHint)
+    const body = admitted > 0 && isBinaryBody(read) ? { ...read, admitted } : read
     return { status: response.status, ok: response.ok || isRedirectBody(body), body }
   }
   const within = op.outsideAnswer && origin.turn ? `chat:${origin.turn.conversationId}` : undefined

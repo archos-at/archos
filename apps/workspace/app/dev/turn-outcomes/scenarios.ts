@@ -22,7 +22,6 @@ export interface Scenario {
   question: string
   project?: boolean
   script: TimedBody[]
-  afterAnswer?: TimedBody[]
   /** The turn a reply starts once the asking one has ended. */
   goesOn?: TimedBody[]
   afterCancel?: (sentText: string) => TimedBody[]
@@ -31,6 +30,7 @@ export interface Scenario {
 
 export const ANSWER_ID = 'turn-outcomes-answer'
 export const PROJECT_ID = 'turn-outcomes-project'
+const REPLY_ID = 'turn-outcomes-reply'
 
 const steps = (from = 40): TimedBody[] => [
   {
@@ -195,6 +195,19 @@ const cancelled = [
   ...cancelText.slice(0, -1),
 ]
 
+const CHOICE_QUESTION = {
+  interaction_id: 'ask-choice',
+  input: 'choice',
+  text: 'Für welche Gebäudeklasse soll ich die Fluchtwege prüfen?',
+  options: [
+    { id: 'gk3', label: 'Gebäudeklasse 3' },
+    { id: 'gk4', label: 'Gebäudeklasse 4' },
+    { id: 'gk5', label: 'Gebäudeklasse 5 (über 22 m Fluchtniveau)' },
+  ],
+  placeholder: null,
+  expires_at: 4_102_444_800_000,
+}
+
 const choice = [
   { at: 0, body: { type: 'RUN_STARTED', message_id: ANSWER_ID } },
   ...steps(),
@@ -205,39 +218,17 @@ const choice = [
       step: { id: 'clarification', kind: 'clarification', max_turns: 3 },
     },
   },
-  {
-    at: 1750,
-    body: {
-      type: 'CUSTOM',
-      name: 'interaction_request',
-      value: {
-        interaction_id: 'ask-choice',
-        input: 'choice',
-        text: 'Für welche Gebäudeklasse soll ich die Fluchtwege prüfen?',
-        options: [
-          { id: 'gk3', label: 'Gebäudeklasse 3' },
-          { id: 'gk4', label: 'Gebäudeklasse 4' },
-          { id: 'gk5', label: 'Gebäudeklasse 5 (über 22 m Fluchtniveau)' },
-        ],
-        placeholder: null,
-        expires_at: 4_102_444_800_000,
-      },
-    },
-  },
+  finished(1750, 'awaiting_input', {
+    text: CHOICE_QUESTION.text,
+    pending_interaction: CHOICE_QUESTION,
+  }),
 ]
 const choiceAnswer = (() => {
-  const text = prose(ANSWER, 600)
+  const text = prose(ANSWER, 600, 70, REPLY_ID)
   return [
-    {
-      at: 0,
-      body: {
-        type: 'CUSTOM',
-        name: 'interaction_resolved',
-        value: { interaction_id: 'ask-choice', outcome: 'answered' },
-      },
-    },
+    { at: 0, body: { type: 'RUN_STARTED', message_id: REPLY_ID } },
     ...text,
-    finished(end(text) + 200, 'answered', { text: ANSWER }),
+    finished(end(text) + 200, 'answered', { message_id: REPLY_ID, text: ANSWER }),
   ]
 })()
 
@@ -341,7 +332,7 @@ export const SCENARIOS: Record<ScenarioId, Scenario> = {
     note: 'One home for the options (the prompt in the thread). Pick one: the cards lock without losing focus or re-wrapping, and the answer streams below.',
     question: 'Prüfe die Fluchtwege.',
     script: choice,
-    afterAnswer: choiceAnswer,
+    goesOn: choiceAnswer,
   },
   proposal_accept: {
     id: 'proposal_accept',

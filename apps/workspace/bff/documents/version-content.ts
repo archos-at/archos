@@ -1,3 +1,4 @@
+import { admitHandOver } from '@/lib/agent-api/acting-session'
 import { documentShelf } from '@/lib/documents/shelf'
 import { publishShelfChanged } from '@/lib/documents/shelf-live'
 import 'server-only'
@@ -249,6 +250,7 @@ export async function streamVersionFile(
   if (!(await mayReceiveVersionBytes(session, document, version))) throw new NotFoundError('Version not found')
 
   const stored = await storedBytes(session.organizationId, version)
+  admitHandOver(deliveredFilename(document.filename), stored)
   await recordDocumentAccess(session, document, 'version', { versionId })
 
   const contentType = version.contentType ?? document.contentType ?? ''

@@ -23,6 +23,7 @@ export function createdPage(over: Partial<PageView> = {}): PageView {
     siblings: [],
     children: [],
     links: [],
+    linksCut: false,
     linkedFrom: [],
     ...over,
   }

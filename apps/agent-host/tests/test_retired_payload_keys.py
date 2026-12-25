@@ -21,13 +21,6 @@ OLD_PAYLOAD = {
     "agent_type": "researcher",
     "claim_owner": "host:123",
     "collection_scope": ["proj_p1"],
-    "auth_token": "bearer",
-    "available_documents": None,
-    "platform_lessons": None,
-    "user_info": None,
-    "clarifier_result": None,
-    "memory_reflection_enabled": True,
-    "memory_reflection_llm": None,
 }
 
 

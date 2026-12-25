@@ -31,12 +31,18 @@ function keyOf(shape: Shape): string {
   return JSON.stringify(shape)
 }
 
+/** Code point order, so nothing depends on the machine's locale or on the order the compiler met two types in. */
+const inOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
+
+const fieldOrder = (a: Field, b: Field): number => Number(b.name === 'id') - Number(a.name === 'id') || inOrder(a.name, b.name)
+
 export function unionOf(members: readonly Shape[]): Shape {
   const flat = members.flatMap((member) => (member.kind === 'union' ? member.members : [member]))
   const unique = [...new Map(flat.map((member) => [keyOf(member), member])).values()]
   if (unique.some((member) => member.kind === 'word' && member.word === 'unknown')) return UNKNOWN
-  const literals = unique.filter((member) => member.kind === 'literal').sort((a, b) => keyOf(a).localeCompare(keyOf(b)))
-  const rest = unique.filter((member) => member.kind !== 'literal')
+  const ordered = [...unique].sort((a, b) => inOrder(keyOf(a), keyOf(b)))
+  const literals = ordered.filter((member) => member.kind === 'literal')
+  const rest = ordered.filter((member) => member.kind !== 'literal')
   const nulls = rest.filter((member) => member.kind === 'word' && member.word === 'null')
   const others = rest.filter((member) => !nulls.includes(member))
   const sorted = [...literals, ...others.filter((member) => !(member.kind === 'word' && member.word === 'nothing')), ...nulls]
@@ -107,7 +113,7 @@ class Reader {
           (declared.isUnion() && declared.types.some((member) => member.flags & (ts.TypeFlags.Undefined | ts.TypeFlags.Void)))
         return [{ name: property.name, optional, shape }]
       })
-      return { kind: 'record', name, fields }
+      return { kind: 'record', name, fields: fields.sort(fieldOrder) }
     } finally {
       this.open.delete(type)
     }
@@ -120,6 +126,7 @@ class Reader {
 }
 
 const JSON_RESPONSE = /^(?:Next)?Response\.json$/
+const REDIRECT_RESPONSE = /^(?:Next)?Response\.redirect$/
 const RESPONSE = /^(?:Next)?Response$/
 
 function isRefusalStatus(init: ts.Expression | undefined): boolean {
@@ -133,9 +140,17 @@ function isRefusalStatus(init: ts.Expression | undefined): boolean {
   )
 }
 
-type Sent = { readonly json: ts.Expression } | { readonly text: true }
+type Sent = { readonly json: ts.Expression } | { readonly as: Shape }
 
-/** What a route that builds its own `Response` puts into it: the value it serializes, or plain text. */
+const REDIRECTED: Shape = {
+  kind: 'record',
+  name: null,
+  fields: [
+    { name: 'location', optional: false, shape: word('string') },
+    { name: 'redirect', optional: false, shape: { kind: 'literal', value: 'true' } },
+  ],
+}
+
 function sentBy(body: ts.Node): Sent[] {
   const sent: Sent[] = []
   const visit = (node: ts.Node) => {
@@ -143,11 +158,13 @@ function sentBy(body: ts.Node): Sent[] {
       const [value, init] = node.arguments
       if (value && !isRefusalStatus(init)) sent.push({ json: value })
     }
+    if (ts.isCallExpression(node) && REDIRECT_RESPONSE.test(node.expression.getText())) sent.push({ as: REDIRECTED })
     if (ts.isNewExpression(node) && RESPONSE.test(node.expression.getText())) {
       const [value, init] = node.arguments ?? []
       if (value && !isRefusalStatus(init)) {
-        if (ts.isCallExpression(value) && value.expression.getText() === 'JSON.stringify' && value.arguments[0]) sent.push({ json: value.arguments[0] })
-        else if (/['"]text\//.test(init?.getText() ?? '')) sent.push({ text: true })
+        if (value.kind === ts.SyntaxKind.NullKeyword) sent.push({ as: word('null') })
+        else if (ts.isCallExpression(value) && value.expression.getText() === 'JSON.stringify' && value.arguments[0]) sent.push({ json: value.arguments[0] })
+        else if (/['"]text\//.test(init?.getText() ?? '')) sent.push({ as: word('string') })
       }
     }
     ts.forEachChild(node, visit)
@@ -170,11 +187,15 @@ function answeredBy(checker: ts.TypeChecker, handler: ts.Expression): Shape {
   const reader = new Reader(checker, handler)
   const values = members.filter((member) => !isResponse(member))
   const sent = (values.length < members.length ? sentBy(handler) : []).map((each) => {
-    if ('text' in each) return word('string')
+    if ('as' in each) return each.as
     const type = checker.getTypeAtLocation(each.json)
     return reader.read(checker.getAwaitedType(type) ?? type)
   })
-  const returned = values.map((member) => reader.read(member))
+  // A handler that returns nothing answers 204, which the door reads as null.
+  const returned = values.map((member) => {
+    const shape = reader.read(member)
+    return shape.kind === 'word' && shape.word === 'nothing' ? word('null') : shape
+  })
   if (returned.length + sent.length === 0) return UNKNOWN
   return unionOf([...returned, ...sent])
 }

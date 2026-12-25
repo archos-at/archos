@@ -61,6 +61,8 @@ vi.mock('@/features/chat', () => ({
   formatElapsed: (seconds: number) => `${seconds}s`,
 }))
 
+vi.mock('@/features/chat/read-on-screen', () => ({ useReadOnScreen: () => {} }))
+
 vi.mock('@/features/chat/store', () => ({
   useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
     const state: ChatStoreFixture = {

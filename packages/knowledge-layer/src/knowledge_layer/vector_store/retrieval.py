@@ -17,6 +17,7 @@ from .schema import TEXT_FIELD
 from .schema import TEXT_STEM_FIELD
 from .scope import ScopeRead
 from .scope import scope_filter
+from .search import GroupedHits
 from .search import Hit
 from .search import _alias as search_alias
 from .search import exact_term
@@ -77,9 +78,9 @@ def search_grouped(
     filters: dict[str, Any] | None = None,
     boost: Mapping[str, Any] | None = None,
     exact_terms: Sequence[str] = (),
-) -> list[tuple[str, list[Hit]]]:
+) -> GroupedHits:
     if not scopes:
-        return []
+        return GroupedHits()
     store = get_store(identity)
     store.check_identity(scopes[0])
     return grouped_search(

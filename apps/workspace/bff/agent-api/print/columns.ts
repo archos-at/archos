@@ -1,20 +1,29 @@
 import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
+import { bimElement, bimModels } from './bim-layouts'
 import { callOfRoute } from './call'
 import { isEmpty, type Row } from './cell'
 import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
 import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
+import { revisionCompare } from './revision-layouts'
 import { citedSources, wikiPage } from './wiki-page-layout'
 import { classification, overview, projectMembers, projectRecord, projects, recordedPeople } from './project-layouts'
 import { moreFollow, words } from './shape'
 import { type Column, recordsIn } from './table'
 import { INBOX_COLUMNS, MARK_COLUMNS, projectIssue, projectIssues, RUN_COLUMNS, TEMPLATE_COLUMNS, WAITING_ON_COLUMNS } from './work-layouts'
 
+const whyItCalls = (attention: unknown): string | null => {
+  if (at(attention, 'waits') === true) return 'waits for their answer'
+  const unread = at(attention, 'unread')
+  return unread === 'answered' ? 'unread answer' : unread === 'failed' ? 'answer failed' : null
+}
+
 const CONVERSATION_COLUMNS = [
   column('id'),
   column('title'),
   column('projectId'),
   column('readable by', 'visibility'),
+  column('calls the person', 'attention', (row) => whyItCalls(row.attention)),
   dayColumn('last changed', 'updatedAt'),
 ]
 
@@ -294,6 +303,9 @@ const checkedQuotes: Chosen = (body) => {
 }
 
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
+  'bim-model-list': bimModels,
+  'bim-model-query': bimElement,
+  'document-revision-compare': revisionCompare,
   'project-get': projectRecord,
   'project-overview-get': overview,
   'project-member-list': projectMembers,

@@ -10,7 +10,7 @@ from agent.observability.turn_trace import TRACE_ID_METADATA_KEY
 from agent.observability.turn_trace import trace_id_for_message
 from agent.observability.turn_trace import trace_id_hex
 
-_NOT_METADATA = {"message_id", "text", "cards", "retry_after_seconds"}
+_NOT_METADATA = {"message_id", "text", "cards"}
 
 STEP_FRAME_TYPES = frozenset({"STEP_STARTED", "STEP_FINISHED"})
 STEP_CUSTOM_NAMES = frozenset({"steer_received", "steer_applied"})

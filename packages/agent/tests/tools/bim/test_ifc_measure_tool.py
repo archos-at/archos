@@ -81,7 +81,7 @@ class TestBuildCall:
             assert "what a lichte Breite check needs" not in text, name
         assert "Not a clear width" in DISTANCE_MODES["horizontal"]
         assert "Not a clear height" in DISTANCE_MODES["vertical"]
-        assert "clearWidth" in DISTANCE_MODES["horizontal"]
+        assert "passageWidth" in DISTANCE_MODES["horizontal"]
         assert "clearHeight" in DISTANCE_MODES["vertical"]
         assert "bounding boxes" in DISTANCE_MODES["min"]
 
@@ -147,7 +147,7 @@ class TestBuildCall:
         answer = build(operation="clearance", global_id="a")
         assert isinstance(answer, str)
         assert "TWO elements" in answer
-        assert "clearWidth" in answer
+        assert "passageWidth" in answer
 
     def test_sun_position_refuses_without_an_instant_and_says_it_needs_a_zone(self):
         answer = build(operation="sun_position")
@@ -1328,7 +1328,7 @@ class TestTheRefusalPutsTheEnginesPhraseAfterAColon:
 
 class TestAWrongOperatorIsNotAWrongId:
     WRONG_KIND = (
-        "clearOpeningWidth() erwartet eine Öffnung, ein Fenster oder eine Tür — IfcPlate "
+        "openingWidth() erwartet eine Öffnung, ein Fenster oder eine Tür — IfcPlate "
         "(GlobalId 3cUkl32) ist das nicht. Das ist ein Fehler im Aufruf, kein Befund über den "
         "Export: an dieser Datei ist nichts zu ändern. für eine Wand: hosts()"
     )

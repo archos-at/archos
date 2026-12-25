@@ -14,7 +14,7 @@
     "policy": "pulumi preview --policy-pack ./policy"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "5.20261211.1",
+    "@cloudflare/workers-types": "5.20261217.1",
     "@kubernetes-models/cert-manager": "^6.0.0",
     "@kubernetes-models/envoy-gateway": "^2.0.0",
     "@kubernetes-models/gateway-api": "^2.0.0",
@@ -30,7 +30,7 @@
   "dependencies": {
     "@pulumi/cloudflare": "^6.25.0",
     "@pulumi/kubernetes": "^4.35.2",
-    "@pulumi/pulumi": "^3.280.0",
+    "@pulumi/pulumi": "^3.281.0",
     "js-yaml": "^5.6.0"
   },
   "overrides": {

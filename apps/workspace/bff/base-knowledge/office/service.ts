@@ -364,7 +364,7 @@ export async function removeBaseKnowledge(session: AuthorizedSession, entryId: s
   if (stored.workStandsAlone) await deleteWorkIfUnused(session.organizationId, stored.workId)
   return {
     removed: true,
-    stores: { ...stores, records: 'removed', caches: 'removed' },
+    stores: { ...stores, records: 'removed' },
   }
 }
 
@@ -405,7 +405,7 @@ export async function relistBaseKnowledge(session: AuthorizedSession, entryId: s
 
 export interface BaseKnowledgeRemoval {
   removed: true
-  stores: OfficeShelfRemoval & { records: 'removed'; caches: 'removed' }
+  stores: OfficeShelfRemoval & { records: 'removed' }
 }
 
 export interface BaseKnowledgeTurn {

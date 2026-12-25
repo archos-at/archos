@@ -1,5 +1,0 @@
-{"expires": "drop after release 2027-W02",
-  "kind": "backend",
-  "phase": "after-switch",
-  "command": ["python", "/app/scripts/maintenance/qdrant_rename_payload_keys.py", "all"]
-}

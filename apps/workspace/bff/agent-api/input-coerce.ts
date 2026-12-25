@@ -14,10 +14,17 @@ function choicesOf(schema: Schema): readonly string[] {
   return []
 }
 
+const SAME_WORD: readonly (readonly string[])[] = [
+  ['list', 'ls'],
+  ['quarantine', 'held'],
+]
+
 export function nearChoice(given: string, choices: readonly string[]): string | undefined {
   const near = nearName(given, choices)
   if (near !== undefined) return near
   const folded = foldedName(given)
+  const meant = choices.filter((choice) => SAME_WORD.some((words) => words.includes(folded) && words.includes(choice)))
+  if (meant.length === 1) return meant[0]
   if (folded.length < MIN_PREFIX) return undefined
   const same = choices.filter((choice) => foldedName(choice).startsWith(folded) || folded.startsWith(foldedName(choice)))
   return same.length === 1 ? same[0] : undefined
@@ -78,6 +85,40 @@ function candidatesFor(schema: Schema, value: unknown): unknown[] {
               ? [fromObject(value)]
               : []
   return [...kinds, ...(single === undefined ? [] : [[single]]), ...(isRecord(value) ? [] : [asOnlyField(schema, value)])]
+}
+
+const isScalar = (value: unknown): value is boolean | number => typeof value === 'boolean' || typeof value === 'number'
+
+/** A query string carries text, so a boolean or a number the field only takes written out is written out. */
+export function asQueryText(schema: Schema, query: unknown): unknown {
+  const fields = isRecord(query) ? fieldsOf(schema, query) : null
+  if (!isRecord(query) || !fields) return query
+  const written = (field: Schema, value: unknown): unknown => {
+    const element = elementOf(field)
+    if (element && Array.isArray(value)) return value.map((item) => written(element, item))
+    return isScalar(value) && !accepts(field, value) && accepts(field, String(value)) ? String(value) : value
+  }
+  return Object.fromEntries(
+    Object.entries(query).map(([key, value]) => {
+      const candidates = fields.known.get(key)?.schemas.map((field) => written(field, value)) ?? []
+      return [key, candidates.find((candidate) => candidate !== value) ?? value]
+    }),
+  )
+}
+
+/** The same in a JSON body, only where the field is a closed set of words and the value names one of them. */
+export function asChoice(schema: Schema, value: unknown): unknown {
+  if (isScalar(value)) return !accepts(schema, value) && choicesOf(schema).includes(String(value)) ? String(value) : value
+  const element = elementOf(schema)
+  if (element && Array.isArray(value)) return value.map((item) => asChoice(element, item))
+  const fields = isRecord(value) ? fieldsOf(schema, value) : null
+  if (!isRecord(value) || !fields) return value
+  return Object.fromEntries(
+    Object.entries(value).map(([key, held]) => {
+      const candidates = fields.known.get(key)?.schemas.map((field) => asChoice(field, held)) ?? []
+      return [key, candidates.find((candidate) => candidate !== held) ?? held]
+    }),
+  )
 }
 
 export function coerced(schema: Schema, value: unknown): unknown {

@@ -173,6 +173,7 @@ export const organizationOperations = [
       'Needs org:settings:manage. The block applies to every member’s answers, so read the current text with ' +
       'organization-settings-get `view: instructions` and edit it rather than overwriting it blindly.',
     method: 'PUT',
+    destructive: true,
     path: '/api/organization/instructions',
     body: orgInstructionsSchema,
     load: () => import('@/app/api/organization/instructions/route'),

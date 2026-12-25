@@ -33,8 +33,6 @@ function binding(overrides: Partial<DocumentRoleBinding> = {}): DocumentRoleBind
     documentId: 'doc-1',
     role: 'site_plan',
     scopeInstanceId: null,
-    confidence: 'declared',
-    source: 'user',
     createdBy: 'user-1',
     createdAt: new Date('2026-01-01T00:00:00Z'),
     filename: 'Lageplan.pdf',

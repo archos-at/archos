@@ -17,7 +17,7 @@ export type ProjectSetup = (typeof PROJECT_SETUPS)[number]
 export const isAgentSetup = (setup: ProjectSetup | undefined): boolean =>
   setup === AGENT_SETUP || isLegacyAgentSetup(setup)
 
-export const createProjectFieldsSchema = z
+export const createProjectSchema = z
   .object({
     name: z.string().trim().min(1).max(255),
     closing: z
@@ -50,13 +50,5 @@ export const createProjectFieldsSchema = z
     country: z.string().trim().toLowerCase().refine(isValidCountryToken, 'A country token: at, de, ch or other.').optional(),
   })
   .strict()
-
-const renameLegacyFederalState = (value: unknown): unknown => {
-  if (typeof value !== 'object' || value === null || !('bundesland' in value)) return value
-  const { bundesland, ...rest } = value as Record<string, unknown>
-  return 'federalState' in rest ? rest : { ...rest, federalState: bundesland }
-}
-
-export const createProjectSchema = z.preprocess(renameLegacyFederalState, createProjectFieldsSchema)
 
 export type CreateProjectBody = z.infer<typeof createProjectSchema>

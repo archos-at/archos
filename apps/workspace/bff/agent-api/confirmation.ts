@@ -29,6 +29,7 @@ import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { ApiError } from '@/lib/api/errors'
+import { wrongToolRefusal } from './discovery-call'
 import { problemFailure, problemOf } from './door-problem'
 import { NOT_ALLOWED } from './first-words'
 import { isRecord } from './json-record'
@@ -301,6 +302,7 @@ export async function confirmThenRun(
   call: PendingCall | null,
   run: (ctx: McpCallContext) => Promise<CallToolResult>,
 ): Promise<CallToolResult | InputRequiredResult> {
+  if (call && wrongToolRefusal(ctx, call.operation, call.input)) return run(ctx)
   const confirmation = ctx.confirmation
   if (call && !(confirmation && declaresFormElicitation(req))) {
     const refused = refusalWithoutThePerson(ctx, call)

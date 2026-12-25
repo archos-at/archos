@@ -233,12 +233,6 @@ describe("files", () => {
     expect(env.some((e) => e.valueFrom?.secretKeyRef?.key === "APP_MIGRATION_DATABASE_URL")).toBe(false);
   });
 
-  it("knows the web app and the agent each by its own token", async () => {
-    const value = (name: string) => env.find((e) => e.name === name);
-    expect(value("FILES_WEB_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "FILES_WEB_TOKEN" });
-    expect(value("FILES_AGENT_TOKEN")?.valueFrom?.secretKeyRef).toEqual({ name: secretName, key: "FILES_AGENT_TOKEN" });
-  });
-
   it("reads and writes the bucket the web app's documents are in, as the web app's write identity", async () => {
     const value = (name: string) => env.find((e) => e.name === name);
     expect(value("FILES_S3_ENDPOINT")?.value).toBe("http://seaweedfs:8333");

@@ -5,7 +5,7 @@ import { licensedCopiesForAgent } from '@/lib/base-knowledge/door-guard'
 import { getCached } from '@/lib/cache'
 import type { Document } from '@/lib/db/schema/documents'
 import { isUuid } from '@/lib/ids'
-import { CORPUS_ORGANIZATION, corpusDocumentId, corpusFileId } from '@/lib/knowledge/corpus-files'
+import { corpusDocumentId, corpusStoredFile } from '@/lib/knowledge/corpus-files'
 import { releasedCorpusFiles, type ReleasedFile } from '@/lib/knowledge/released-corpus'
 import { standsIn } from '@/lib/passage-check/find-quote'
 import { placeFinder, type PlaceAsked, type QuotePlace } from '@/lib/passage-check/find-place'
@@ -90,10 +90,7 @@ export function citedSourceLookup(session: AuthorizedSession, citations: readonl
     (licensed ??= licensedCopiesForAgent(session, citations.flatMap(({ document }) => (document && isUuid(document) ? [document.toLowerCase()] : []))))
 
   async function placeInFile(origin: CitedOrigin, asked: PlaceAsked): Promise<QuotePlace> {
-    if (origin.at === 'base') {
-      const { fileName, currentSha256 } = origin.file
-      return currentSha256 === null ? UNREAD : placed({ organizationId: CORPUS_ORGANIZATION, fileId: corpusFileId(fileName, currentSha256) }, asked)
-    }
+    if (origin.at === 'base') return placed(corpusStoredFile(origin.file), asked)
     if (origin.at !== 'stored' || (await licensedCopies()).has(origin.document.id)) return UNREAD
     const { document } = origin
     const placedIn = (fileId: string | null): Promise<QuotePlace> => answered(placed({ organizationId: document.organizationId, fileId }, asked))

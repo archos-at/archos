@@ -54,7 +54,7 @@ describe('runErrorCard', () => {
       message: 'boom',
     })
     expect(getErrorMeta('agent.workflow_error').retryable).not.toBe(false)
-    expect(runErrorCard({ code: 'interaction_expired', message: 'late' }).code).toBe('agent.response_interrupted')
+    expect(runErrorCard({ code: null, message: 'late' }).code).toBe('agent.response_failed')
     expect(runErrorCard({ code: 'something_new', message: 'x' }).code).toBe('agent.response_failed')
     expect(runErrorCard(undefined)).toEqual({ code: 'agent.response_failed' })
   })

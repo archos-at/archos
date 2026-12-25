@@ -12,6 +12,7 @@ from httpx import ASGITransport
 from httpx import AsyncClient
 
 from agent.knowledge.base import FUSED_SCORE_KEY
+from agent.knowledge.base import RankedGroups
 from agent.knowledge.factory import clear_active_retriever
 from agent.knowledge.factory import set_active_retriever
 from agent.knowledge.schema import Chunk
@@ -63,7 +64,7 @@ def _scope_headers(scope: list[str], secret: str | None = None) -> dict[str, str
 def _grouped_retriever(groups: list[tuple[str, list[Chunk]]]) -> MagicMock:
     retriever = MagicMock()
     retriever.backend_name = "test"
-    retriever.search_grouped = AsyncMock(return_value=groups)
+    retriever.search_grouped = AsyncMock(return_value=RankedGroups(groups))
     return retriever
 
 
@@ -99,6 +100,24 @@ async def test_grouped_search_orders_documents_by_the_fused_ranking_not_the_scor
     assert args.args[1] == ["proj_a", "proj_b"]  # de-duplicated, order kept
     assert args.kwargs["group_size"] == 2 * 3
     assert args.kwargs["filters"] == {"superseded": {"$ne": True}} and args.kwargs["boost"] is None
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("purpose", [None, "workspace_search"])
+async def test_grouped_search_says_whether_passages_were_left_unread(app, purpose):
+    for reached in (False, True):
+        retriever = _grouped_retriever([])
+        retriever.search_grouped.return_value = RankedGroups(
+            [("proj_a", [_ranked("a1.pdf", 0.90, 0.025)])], passage_limit_reached=reached
+        )
+        set_active_retriever(retriever)
+
+        async with _client(app) as client:
+            res = await client.post(
+                "/v1/collections/search", json={"query": "Fluchttreppe", "collections": ["proj_a"], "purpose": purpose}
+            )
+
+        assert res.json()["passage_limit_reached"] is reached
 
 
 @pytest.mark.asyncio

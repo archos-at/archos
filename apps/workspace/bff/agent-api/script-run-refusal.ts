@@ -1,5 +1,6 @@
 import 'server-only'
 
+import { toolForCall } from './call-text'
 import { needsThePerson } from './confirmation'
 import { catalogCallOf } from './discovery-call'
 import { isRecord } from './json-record'
@@ -24,7 +25,7 @@ export function refusedInScript(principal: AgentPrincipal, operation: string, in
   }
   const call = catalogCallOf(principal, scriptCall(operation, input))
   if (call && needsThePerson(principal, call)) {
-    const text = `${operation} is destructive or the person's decision, so it does not run inside a script. Call it on its own with call-operation.`
+    const text = `${operation} is destructive or the person's decision, so it does not run inside a script. Call it on its own with ${toolForCall(operation, input)}.`
     return { text, status: 403, why: { reason: 'needs_person' } }
   }
   return null
@@ -49,13 +50,15 @@ interface FinishedRun {
   readonly value: unknown
   readonly stdout: string
   readonly stderr: string
+  readonly runnerFailed?: boolean
 }
 
-/** A run that ends badly on its own ended in the caller's code or its limits, never in ours: none of these is a 500. */
-export function outcomeOfRun({ status, stderr, value, stdout }: FinishedRun, calls: readonly { readonly ok: boolean }[]): { status: number; why?: Why } {
+/** A run that ends badly on its own ended in the caller's code or its limits, unless the runner says the fault is its own. */
+export function outcomeOfRun({ status, stderr, value, stdout, runnerFailed }: FinishedRun, calls: readonly { readonly ok: boolean }[]): { status: number; why?: Why } {
   if (status === 'ok') return { status: 200 }
   if (status === 'timeout') return { status: 408, why: { reason: 'script_timeout' } }
   if (JSON.stringify([stderr, value, stdout]).includes(CALL_LIMIT_SAID)) return { status: 429, why: { reason: 'script_call_limit' } }
+  if (runnerFailed) return { status: 500, why: { reason: 'runner_failed' } }
   if (NOT_COMPILED.test(stderr)) return { status: 422, why: { reason: 'script_syntax' } }
   return { status: 422, why: { reason: calls.some((call) => !call.ok) ? 'script_call_refused' : 'script_error' } }
 }

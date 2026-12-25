@@ -1,5 +1,6 @@
 import 'server-only'
 import { createHash } from 'node:crypto'
+import { admitHandOver } from '@/lib/agent-api/acting-session'
 import { contentDisposition } from './content-disposition'
 import { deliveredFilename } from './agent-namespace'
 import { isFolderVisibleToMember } from '@/lib/authz/folder-access'
@@ -140,6 +141,18 @@ export async function streamDocumentFile(
   return streamPagesOf(doc, served, asked)
 }
 
+export async function streamOriginalFile(session: AuthorizedSession, documentId: string): Promise<Response> {
+  const doc = await getAccessibleDocument(session, documentId)
+  const bytes = await answered(files.bytes(doc.organizationId, fileOf(doc), { form: 'original' }))
+  await releasedAfter(bytes, deliveredFilename(doc.filename), () => recordDocumentAccess(session, doc, 'download', { asPdf: false }))
+  return passedOn(bytes, {
+    'Content-Type': doc.contentType || 'application/octet-stream',
+    'Content-Disposition': contentDisposition('attachment', deliveredFilename(doc.filename)),
+    'X-Content-Type-Options': 'nosniff',
+    'Cache-Control': 'private, no-cache',
+  })
+}
+
 const servedTag = (doc: Pick<Document, 'contentHash' | 'updatedAt'>, file: string, form: 'original' | 'pdf'): string => {
   const stamp = [file, form, doc.contentHash ?? '', String(new Date(doc.updatedAt ?? 0).getTime())].join('\u0000')
   return `"${createHash('sha256').update(stamp).digest('base64url').slice(0, 27)}"`
@@ -166,7 +179,7 @@ export async function streamPagesOf(
     files.bytes(doc.organizationId, file, { form, range: range ?? undefined }),
     unsupported('Only PDF documents and pictures stream from this route', doc.contentType || 'application/octet-stream')
   )
-  await releasedAfter(bytes, served)
+  await releasedAfter(bytes, name, served)
 
   return passedOn(bytes, {
     'Content-Type': picture ?? PDF,
@@ -178,13 +191,23 @@ export async function streamPagesOf(
   })
 }
 
-async function releasedAfter(bytes: Response, served: () => Promise<unknown>): Promise<void> {
+async function releasedAfter(bytes: Response, name: string, served: () => Promise<unknown>): Promise<void> {
   try {
+    admitHandOver(name, bytes)
     await served()
   } catch (error) {
     await bytes.body?.cancel().catch(() => undefined)
     throw error
   }
+}
+
+function readsInstead(doc: Document, contentType: string): string {
+  if (isIfcFilename(doc.filename)) return `This is a building model: read it with document-read {"how":"model","id":"${doc.id}"}.`
+  if (mediaTypeOf(contentType).startsWith('image/')) {
+    return `This is a picture: read what was seen on it with document-read {"how":"visual","id":"${doc.id}"}, or look at it with document-look {"document":"${doc.id}"}.`
+  }
+  const where = doc.projectId ? `"projectId":"${doc.projectId}"` : `"shelf":"${doc.scope === 'personal' ? 'personal' : 'office_shelf'}"`
+  return `Read its pages with passage-read {"document":"${doc.id}",${where}}, adding "page" or "clause".`
 }
 
 export async function getDocumentTextPreview(
@@ -198,8 +221,7 @@ export async function getDocumentTextPreview(
     throw new ApiError(
       415,
       'UNSUPPORTED_MEDIA_TYPE',
-      'Not a text document: only plain text, Markdown and CSV files are served as text. Read a PDF or an office ' +
-        'document by its pages with passage-read, or a version’s text with document-version-get `view: content`.',
+      `Not a text document: only plain text, Markdown and CSV files are served as text. ${readsInstead(doc, contentType)}`,
       { contentType }
     )
   }
