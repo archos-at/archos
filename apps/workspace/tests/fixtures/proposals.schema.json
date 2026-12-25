@@ -1889,6 +1889,143 @@
                   "name"
                 ]
               }
+            },
+            "decisions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "number": {
+                    "type": "number"
+                  },
+                  "statement": {
+                    "type": "string"
+                  },
+                  "question": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "standing": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "unconfirmed",
+                      "confirmed",
+                      "not_decided",
+                      "replaced"
+                    ]
+                  },
+                  "topic": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "reason": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "decidedByName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "decidedOn": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "basis": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "enum": [
+                          "in_writing",
+                          "by_word"
+                        ]
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "teamStatement": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "replaces": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "decisionId": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "number": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "statement": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "onlyFor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "confirmed": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "decisionId",
+                        "number",
+                        "statement",
+                        "onlyFor",
+                        "confirmed"
+                      ]
+                    }
+                  },
+                  "revision": {
+                    "type": "number"
+                  }
+                },
+                "required": [
+                  "id",
+                  "number",
+                  "statement",
+                  "question",
+                  "standing",
+                  "topic",
+                  "reason",
+                  "decidedByName",
+                  "decidedOn",
+                  "basis",
+                  "teamStatement",
+                  "replaces",
+                  "revision"
+                ]
+              }
             }
           },
           "required": [
@@ -3324,6 +3461,143 @@
                       "type",
                       "id",
                       "name"
+                    ]
+                  }
+                },
+                "decisions": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "string"
+                      },
+                      "number": {
+                        "type": "number"
+                      },
+                      "statement": {
+                        "type": "string"
+                      },
+                      "question": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "standing": {
+                        "type": "string",
+                        "enum": [
+                          "open",
+                          "unconfirmed",
+                          "confirmed",
+                          "not_decided",
+                          "replaced"
+                        ]
+                      },
+                      "topic": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "reason": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "decidedByName": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "decidedOn": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "basis": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "in_writing",
+                              "by_word"
+                            ]
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      },
+                      "teamStatement": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "replaces": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "decisionId": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "number": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "statement": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "onlyFor": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "confirmed": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "decisionId",
+                            "number",
+                            "statement",
+                            "onlyFor",
+                            "confirmed"
+                          ]
+                        }
+                      },
+                      "revision": {
+                        "type": "number"
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "number",
+                      "statement",
+                      "question",
+                      "standing",
+                      "topic",
+                      "reason",
+                      "decidedByName",
+                      "decidedOn",
+                      "basis",
+                      "teamStatement",
+                      "replaces",
+                      "revision"
                     ]
                   }
                 }

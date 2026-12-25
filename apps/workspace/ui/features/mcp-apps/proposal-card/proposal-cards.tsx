@@ -5,6 +5,8 @@ import { CONNECTOR_CALL_OPERATION } from '@/shared/cards/connector-call'
 import { answerCardSchema, type AnswerCard } from '@/shared/cards/schemas'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import type { CardRenderer } from '@/features/a2ui/catalog'
+import { isDecisionOperation } from '@/lib/project-decisions/operations'
+import { DecisionReceipt } from '@/features/cards/components/DecisionReceipt'
 import { FileOperationReceipt, MemoryReceipt, OperationReceipt } from '@/features/cards/components/ProposalReceipts'
 import { isCalibrationProposal } from '@/lib/drawing-calibrations/operation'
 
@@ -61,8 +63,10 @@ function rawCardOf(proposal: ProposedChangeView, titles: ProposalTitles): Record
 
 export const renderProposalCard: CardRenderer = (card): ReactNode => {
   switch (card.type) {
-    case 'operation_proposal':
-      return <OperationReceipt proposalId={card.proposal_id} title={card.title} operation={card.operation} input={card.input ?? {}} />
+    case 'operation_proposal': {
+      const Receipt = isDecisionOperation(card.operation) ? DecisionReceipt : OperationReceipt
+      return <Receipt proposalId={card.proposal_id} title={card.title} operation={card.operation} input={card.input ?? {}} />
+    }
     case 'file_operation_proposal':
       return card.proposal_id ? (
         <FileOperationReceipt

@@ -4,6 +4,7 @@ import { crossProjectOperations } from './cross-project'
 import { foldersOperations } from './folders'
 import { knowledgeContextOperations } from './knowledge-context'
 import { MERGED_ROUTES } from './merged-routes'
+import { projectDecisionOperations } from './project-decisions'
 import { projectIntakeReadingOperations } from './project-intake-reading'
 import { projectsOperations } from './projects'
 import { routesNamed } from './route-named'
@@ -11,6 +12,7 @@ import { routesNamed } from './route-named'
 const ROUTES = [
   ...projectsOperations,
   ...projectIntakeReadingOperations,
+  ...projectDecisionOperations,
   ...crossProjectOperations,
   ...foldersOperations,
   ...knowledgeContextOperations,
@@ -35,7 +37,7 @@ export const projectList = mergeOperations({
 export const projectGet = mergeOperations({
   name: 'project-get',
   domain: 'projects',
-  summary: 'Read one project: overview, profile, record, intake, base knowledge, document findings or roles',
+  summary: 'Read one project: overview, profile, what was decided, record, intake, base knowledge, document findings or roles',
   description:
     'One project by id (`projectId`, from project-list), in the view the next step needs. `view` picks: `row` (the default) ' +
     'is name, status, dates and the person’s access; `overview` the project’s home page (profile summary, counts, latest ' +
@@ -48,7 +50,9 @@ export const projectGet = mergeOperations({
     'procedures, packs, the newest confirmation, `law`; `asOf` reads another day), which only the person ' +
     'confirms; `findings` what the documents say about each other (a contradiction with the ' +
     'profile or between documents, a missing document or plan, pages not fully read), with their sources; `document-roles` ' +
-    'which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing.',
+    'which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing; `decisions` the decision log, the place to answer what was ' +
+    'decided, by whom, when and why: `confirmed` holds, `unconfirmed` waits for one person and does not hold yet, `open` is a question nobody decided, ' +
+    '`replaced` and `not_decided` are history; `decision` one of them with its sources and everything done to it. They are written with memory-change.',
   discriminator: 'view',
   defaultValue: 'row',
   variants: routesNamed(ROUTES, MERGED_ROUTES['project-get']),

@@ -297,6 +297,18 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
     gate: 'operational',
     push: { category: 'requests', urgency: 'high' },
   },
+  'decision.confirm_requested': {
+    actionable: true,
+    grouping: 'collapse',
+    gate: 'operational',
+    push: { category: 'requests', urgency: 'normal' },
+  },
+  'decision.answered': {
+    actionable: false,
+    grouping: 'per-anchor',
+    gate: 'operational',
+    push: { category: 'results', urgency: 'low' },
+  },
   'root_sort.ready': {
     actionable: false,
     grouping: 'per-anchor',

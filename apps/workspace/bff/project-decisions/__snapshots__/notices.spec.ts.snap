@@ -1,0 +1,48 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`being asked to confirm > is one entry per project: by its sentence for one, by their number and nobody’s name for several 1`] = `
+[
+  {
+    "body": "Fenster in Holz-Alu",
+    "title": "In „Lindengasse“ wartet eine Entscheidung auf Ihre Bestätigung",
+  },
+  {
+    "body": "Fenster in Holz-Alu",
+    "title": "A decision in “Lindengasse” is waiting for you to confirm it",
+  },
+]
+`;
+
+exports[`being asked to confirm > is one entry per project: by its sentence for one, by their number and nobody’s name for several 2`] = `
+[
+  {
+    "body": "Solange Sie nicht antworten, gelten sie nicht.",
+    "title": "In „Lindengasse“ warten 7 Entscheidungen auf Ihre Bestätigung",
+  },
+  {
+    "body": "Until you answer, they do not hold.",
+    "title": "7 decisions in “Lindengasse” are waiting for you to confirm them",
+  },
+]
+`;
+
+exports[`what the author hears > says that it was confirmed 1`] = `
+[
+  "Nora hat bestätigt, was Sie festgehalten haben",
+  "Nora confirmed what you recorded",
+]
+`;
+
+exports[`what the author hears > says that it was denied 1`] = `
+[
+  "Nora sagt, das wurde nicht entschieden",
+  "Nora says this was not decided",
+]
+`;
+
+exports[`what the author hears > says that it was passed_on 1`] = `
+[
+  "Nora sagt, jemand anderer hat das entschieden",
+  "Nora says somebody else decided this",
+]
+`;

@@ -1,6 +1,6 @@
 import { isRecord } from '../json-record'
 import { callOfRoute, callText, type DoorCall } from './call'
-import { isEmpty } from './cell'
+import { isEmpty, type Row } from './cell'
 import { at, type Chosen, column, countOf, dayColumn, namesOf, onlyFrom, totalOf } from './layout'
 import { moreFollow, words } from './shape'
 import { recordsIn } from './table'
@@ -114,6 +114,81 @@ export const projectIssue: Chosen = (body) => {
     sections: [
       ...(typeof answer === 'string' ? [{ lead: 'The answer it came from:', blocks: [answer] }] : []),
       ...(replies.length > 0 ? [{ lead: 'Its replies, oldest first:', blocks: replies }] : []),
+    ],
+  }
+}
+
+const NOT_HOLDING: Readonly<Record<string, string>> = { unconfirmed: 'not confirmed, does not hold yet', not_decided: 'not decided after all' }
+
+const replacing = (links: unknown): string =>
+  recordsIn(links)
+    .map((link) => `${link.number === null ? 'an internal decision' : `no. ${String(link.number)}`}${link.onlyFor ? ` for ${String(link.onlyFor)}` : ''}`)
+    .join(', ')
+
+const DECISION_COLUMNS = [
+  column('no.', 'number'),
+  column('decision', 'statement'),
+  column('standing', 'standing', (row) => NOT_HOLDING[String(row.standing)] ?? (row.standing === 'confirmed' ? 'holds' : row.standing)),
+  column('topic'),
+  column('decided by', 'decidedByName'),
+  column('on', 'decidedOn'),
+  column('waits for', 'askedName'),
+  column('reason'),
+  column('replaces', 'replaces', (row) => replacing(row.replaces)),
+  column('replaced by', 'replacedBy', (row) => replacing(row.replacedBy)),
+  column('revision'),
+  column('id'),
+]
+
+export const decisions: Chosen = (body) =>
+  Array.isArray(body.decisions)
+    ? {
+        noun: 'decisions',
+        rows: recordsIn(body.decisions),
+        columns: DECISION_COLUMNS,
+        more: moreFollow(body),
+        notes: recordsIn(body.hints).map(
+          (hint) =>
+            `An internal decision${hint.topic ? ` on ${String(hint.topic)}` : ''} exists that the person may not read${
+              hint.teamStatement ? `. For them it reads: ${String(hint.teamStatement)}` : ''
+            }. Ask ${String(hint.askName ?? 'the project lead')}.`
+        ),
+      }
+    : null
+
+const saidAt = (source: Row): string =>
+  source.withheld === 'no-access'
+    ? 'A source the person may not open.'
+    : source.withheld === 'deleted'
+      ? 'A source that has been deleted.'
+      : [source.documentName ?? source.label, source.quote && `“${String(source.quote)}”`, source.documentId && `(document ${String(source.documentId)})`].filter(Boolean).join(' ')
+
+const doneTo = (event: Row): string => {
+  const before = Object.entries(isRecord(event.before) ? event.before : {}).map(([field, was]) => `${field} was ${was === null ? 'empty' : `“${String(was)}”`}`)
+  const replacedBefore = replacing(event.replacedBefore)
+  return [
+    `${String(event.at)}, ${event.byAgent === true ? 'the agent for ' : ''}${String(event.byName ?? 'someone')}: ${words(String(event.act))}`,
+    ...before,
+    ...(replacedBefore ? [`replaced ${replacedBefore} until then`] : []),
+  ].join('; ')
+}
+
+export const decision: Chosen = (body) => {
+  if (!isRecord(body.decision)) return null
+  const { decision: one } = body
+  const sources = recordsIn(body.sources).map(saidAt).filter(Boolean)
+  const history = recordsIn(body.history).map(doneTo)
+  return {
+    noun: 'decision',
+    rows: [one],
+    columns: DECISION_COLUMNS,
+    facts: [
+      ...(one.question ? [`It answers the question “${String(one.question)}”.`] : []),
+      ...(one.internal === true ? [`Internal: only the people it names read it.${one.teamStatement ? ` The team reads “${String(one.teamStatement)}”.` : ''}`] : []),
+    ],
+    sections: [
+      ...(sources.length > 0 ? [{ lead: 'Where it was said or written:', blocks: sources }] : []),
+      ...(history.length > 0 ? [{ lead: 'What was done to it, newest first:', blocks: history }] : []),
     ],
   }
 }

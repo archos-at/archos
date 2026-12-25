@@ -1,0 +1,51 @@
+import { z } from 'zod'
+import { request, type AnnotationFetch } from '@/lib/annotations/client'
+import {
+  answeredDecisionsSchema,
+  decisionDetailSchema,
+  decisionListSchema,
+  decisionViewSchema,
+  type AnswerDecisionsRequest,
+  type AnsweredDecisions,
+  type CorrectDecisionRequest,
+  type DecideQuestionRequest,
+  type DecisionDetail,
+  type DecisionList,
+  type DecisionView,
+  type ListDecisionsQuery,
+  type RecordDecisionRequest,
+  type SetReplacedRequest,
+} from './wire'
+
+const run: AnnotationFetch = (path, init) => fetch(path, init)
+const decisionsPath = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}/decisions`
+const decisionPath = (projectId: string, decisionId: string) => `${decisionsPath(projectId)}/${encodeURIComponent(decisionId)}`
+const sending = (method: 'POST' | 'PATCH' | 'PUT', body: unknown): RequestInit => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+const written = (value: unknown): DecisionView => z.object({ decision: decisionViewSchema }).parse(value).decision
+
+export function readDecisions(projectId: string, query: Partial<ListDecisionsQuery> = {}): Promise<DecisionList> {
+  const search = new URLSearchParams(Object.entries(query).flatMap(([key, value]) => (value === undefined ? [] : [[key, String(value)]])))
+  return request(run, `${decisionsPath(projectId)}?${search}`, { method: 'GET' }, (value) => decisionListSchema.parse(value))
+}
+
+export const readDecision = (projectId: string, decisionId: string): Promise<DecisionDetail> =>
+  request(run, decisionPath(projectId, decisionId), { method: 'GET' }, (value) => decisionDetailSchema.parse(value))
+
+export const recordDecision = (projectId: string, input: RecordDecisionRequest): Promise<DecisionView> =>
+  request(run, decisionsPath(projectId), sending('POST', input), written)
+
+export const correctDecision = (projectId: string, decisionId: string, input: CorrectDecisionRequest): Promise<DecisionView> =>
+  request(run, decisionPath(projectId, decisionId), sending('PATCH', input), written)
+
+export const decideQuestion = (projectId: string, decisionId: string, input: DecideQuestionRequest): Promise<DecisionView> =>
+  request(run, `${decisionPath(projectId, decisionId)}/decide`, sending('POST', input), written)
+
+export const setReplacedDecisions = (projectId: string, decisionId: string, input: SetReplacedRequest): Promise<DecisionView> =>
+  request(run, `${decisionPath(projectId, decisionId)}/replaces`, sending('PUT', input), written)
+
+export const answerDecisions = (projectId: string, input: AnswerDecisionsRequest): Promise<AnsweredDecisions> =>
+  request(run, `${decisionsPath(projectId)}/answers`, sending('POST', input), (value) => answeredDecisionsSchema.parse(value))

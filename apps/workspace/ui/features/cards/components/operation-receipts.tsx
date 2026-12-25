@@ -5,7 +5,9 @@ import { CALIBRATION_SET_OPERATION } from '@/lib/drawing-calibrations/operation'
 import { isDrawnDesign } from '@/features/design-systems'
 import { CONNECTOR_CALL_OPERATION } from '@/shared/cards/connector-call'
 import { CalibrationReceipt } from './CalibrationProposalPreview'
+import { DECISION_OPERATIONS } from '@/lib/project-decisions/operations'
 import { ConnectorCallReceipt } from './ConnectorCallReceipt'
+import { DecisionReceipt } from './DecisionReceipt'
 import { DesignSystemProposalReceipt } from './DesignSystemProposalPreview'
 import { OperationReceipt } from './ProposalReceipts'
 
@@ -20,6 +22,7 @@ export interface OperationReceiptProps {
 const OWN_RECEIPTS: Readonly<Record<string, ComponentType<OperationReceiptProps>>> = {
   [CALIBRATION_SET_OPERATION]: CalibrationReceipt,
   [CONNECTOR_CALL_OPERATION]: ConnectorCallReceipt,
+  ...Object.fromEntries(Object.values(DECISION_OPERATIONS).map((operation) => [operation, DecisionReceipt])),
 }
 
 const ownReceipt = (

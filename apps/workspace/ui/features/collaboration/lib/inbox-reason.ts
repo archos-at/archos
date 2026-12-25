@@ -8,6 +8,7 @@ const REASONS: Record<string, { key: string; actor: boolean }> = {
   agentAsksYou: { key: 'asks', actor: false },
   mentionRequested: { key: 'input', actor: true },
   documentReviewRequested: { key: 'approval', actor: true },
+  decisionConfirmRequested: { key: 'confirmation', actor: true },
   drawingReviewRequested: { key: 'review', actor: true },
 }
 

@@ -1,0 +1,100 @@
+import { render, screen, within } from '@/test-utils'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { server } from '@/mocks/server'
+import { DECISION_OPERATIONS } from '@/lib/project-decisions/operations'
+import { DECISION_DEMO, DECISION_PROPOSALS } from '@/app/dev/_fixtures/decision-proposal'
+import { hasOwnReceipt, OperationProposalReceipt } from './operation-receipts'
+import { PROPOSAL_ID, resetKit, serve, startRecording } from './proposal-test-kit'
+
+vi.mock('@/features/chat/store', () => {
+  const state = { projectId: null, currentConversation: null, conversations: [], setCardDecision: vi.fn() }
+  const useChatStore = (selector: (s: typeof state) => unknown) => selector(state)
+  useChatStore.getState = () => state
+  return { useChatStore }
+})
+vi.mock('@/hooks/use-project-facts', () => ({ invalidateProjectFacts: vi.fn(), useProjectFacts: () => null }))
+
+const demo = (which: keyof typeof DECISION_DEMO) => {
+  const found = DECISION_PROPOSALS.find((one) => one.id === DECISION_DEMO[which])
+  if (!found) throw new Error(which)
+  return { ...found, id: PROPOSAL_ID }
+}
+
+const show = (which: keyof typeof DECISION_DEMO) => {
+  const proposal = demo(which)
+  serve(proposal)
+  const { operation, input, summary } = proposal.payload
+  return render(<OperationProposalReceipt proposalId={PROPOSAL_ID} title={summary} operation={operation} input={input} />)
+}
+
+const apply = () => screen.findByRole('button', { name: 'Apply' })
+
+beforeEach(() => startRecording())
+afterEach(() => resetKit())
+
+describe('a proposed change to the decision log, in the chat', () => {
+  it('is drawn by its own card for every change, so no bulk press agrees to one', () => {
+    for (const operation of Object.values(DECISION_OPERATIONS)) expect(hasOwnReceipt(operation, {})).toBe(true)
+  })
+
+  it('shows the sentence, who decided and what it replaces in that decision’s own words', async () => {
+    const { container } = show('record')
+    expect(await screen.findByText('Die Fassade wird mit Lärche verkleidet.')).toBeInTheDocument()
+    expect(await screen.findByText('No. 4: Die Fassade wird mit Klinker verkleidet. (only for Haus B)')).toBeInTheDocument()
+    expect(screen.getByText('you')).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}/)
+    expect(await apply()).toBeEnabled()
+  })
+
+  it('says whose yes is still missing when a colleague decided, and that it is internal', async () => {
+    show('recordForColleague')
+    expect(await screen.findByText('It does not hold until Anna Berger agrees.')).toBeInTheDocument()
+    expect(screen.getByText('Internal: only the people named read it.')).toBeInTheDocument()
+  })
+
+  it('sets the wording of now beside the new one', async () => {
+    show('correct')
+    expect(await screen.findByText('No. 4: Die Fassade wird mit Klinker verkleidet.')).toBeInTheDocument()
+    expect(screen.getByText('Die Fassade wird mit rotem Klinker verkleidet.')).toBeInTheDocument()
+  })
+
+  it('names what stops being replaced when the list is emptied', async () => {
+    show('replaces')
+    const until = (await screen.findByText('Replaced until now')).parentElement!
+    expect(within(until).getByText('No. 4: Die Fassade wird mit Klinker verkleidet.')).toBeInTheDocument()
+  })
+
+  it('shows each answer over the sentence it is for, and applies them on one press', async () => {
+    show('answer')
+    let applied = 0
+    server.use(
+      http.post(`/api/proposals/${PROPOSAL_ID}/apply`, () => {
+        applied += 1
+        return HttpResponse.json({ proposal: { ...demo('answer'), status: 'applied', results: [] } })
+      })
+    )
+    const [yes, no] = await screen.findAllByRole('listitem')
+    expect(yes).toHaveTextContent('Yes, it was decided soNo. 7: Die Fassade wird mit Lärche verkleidet.')
+    expect(yes).toHaveTextContent('No. 4: Die Fassade wird mit Klinker verkleidet.')
+    expect(no).toHaveTextContent('No, this was not decidedNo. 8: Geheizt wird mit einer Wärmepumpe.')
+    expect(no).toHaveTextContent('The question is then open again: Womit wird geheizt?')
+    await userEvent.setup().click(await apply())
+    expect(await screen.findByText('Your answer is recorded.')).toBeInTheDocument()
+    expect(applied).toBe(1)
+  })
+
+  it('takes no yes once a decision has moved on', async () => {
+    show('moved')
+    expect(await screen.findByText('The decision has changed since. Ask for a new proposal.')).toBeInTheDocument()
+    expect(await apply()).toHaveAttribute('aria-disabled', 'true')
+  })
+
+  it('offers no yes to a decision the person may not read', async () => {
+    show('unreadable')
+    expect(await screen.findByText('This decision cannot be shown here, so you cannot agree to it here either.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Discard' })).toBeEnabled()
+  })
+})
