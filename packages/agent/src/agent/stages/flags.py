@@ -67,10 +67,6 @@ async def resolve_turn_flags(
         )
 
 
-def fetch_enabled_stages(*, organization_id: str | None) -> frozenset[str]:
-    return fetch_turn_flags(organization_id=organization_id).enabled_stages
-
-
 async def resolve_enabled_stages(*, organization_id: str | None, memory_reflection_enabled: bool) -> frozenset[str]:
     flags = await resolve_turn_flags(
         organization_id=organization_id, memory_reflection_enabled=memory_reflection_enabled

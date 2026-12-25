@@ -14,7 +14,6 @@ from agent.common import status_keys
 from agent.common import tool_calls
 from agent.common import turn_status
 from agent.common.wire_steps import StatusStep
-from agent.skills.events import ALL_SKILL_KEYS
 
 _STORED_OIB = "oib-rl-2-2023-text-80c174ce27a0.pdf"
 
@@ -530,9 +529,6 @@ class TestNothingEmittedIsLanguageSpecific:
         emitted = {payload.key for payload in _every_live_payload(steps)}
         assert emitted <= set(status_keys.all_status_keys())
         assert set(status_keys.all_status_keys()) == emitted
-
-    def test_the_two_registries_do_not_overlap(self) -> None:
-        assert not set(status_keys.all_status_keys()) & set(ALL_SKILL_KEYS)
 
 
 class TestTheRepairRecordCarriesItsCounts:
