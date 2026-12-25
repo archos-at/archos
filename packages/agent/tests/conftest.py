@@ -7,7 +7,7 @@ from agent.common.llm_provider import LLMProvider
 from tests.conftest import _isolate_shared_cache  # noqa: F401
 from tests.conftest import _no_live_decisions  # noqa: F401
 from tests.conftest import _no_retrieval_round_from_another_test  # noqa: F401
-from tests.conftest import _no_turn_focus_from_another_test  # noqa: F401
+from tests.conftest import _no_turn_inputs_from_another_test  # noqa: F401
 from tests.conftest import emitted  # noqa: F401
 from tests.conftest import fresh_qdrant_store  # noqa: F401
 from tests.conftest import qdrant_store  # noqa: F401
