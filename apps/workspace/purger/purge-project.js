@@ -190,6 +190,9 @@ async function purgeProject(tx, entry, deps) {
   await tx`DELETE FROM inbox_items WHERE resource_type = 'conversation' AND resource_id IN (SELECT id FROM conversations WHERE project_id = ${projectId})`
   await tx`DELETE FROM mention_requests WHERE resource_type = 'conversation' AND resource_id IN (SELECT id FROM conversations WHERE project_id = ${projectId})`
   await tx`DELETE FROM resource_shares WHERE resource_type = 'conversation' AND resource_id IN (SELECT id FROM conversations WHERE project_id = ${projectId})`
+  await tx`DELETE FROM answer_contexts WHERE organization_id = ${orgId} AND conversation_id IN (SELECT id FROM conversations WHERE project_id = ${projectId})`
+  await tx`DELETE FROM conversation_restricted_folders WHERE organization_id = ${orgId} AND conversation_id IN (SELECT id FROM conversations WHERE project_id = ${projectId})`
+  await tx`DELETE FROM conversation_source_projects WHERE organization_id = ${orgId} AND conversation_id IN (SELECT id FROM conversations WHERE project_id = ${projectId})`
   await tx`DELETE FROM inbox_items WHERE resource_type = 'document' AND resource_id IN (SELECT id::text FROM documents WHERE project_id = ${projectId})`
   await tx`DELETE FROM inbox_items WHERE resource_type = 'project' AND resource_id = ${projectId}`
   await tx`DELETE FROM mention_requests WHERE resource_type = 'document' AND resource_id IN (SELECT id::text FROM documents WHERE project_id = ${projectId})`
