@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 
 import { I18nProvider } from '@/i18n'
 import { answerProjectRecord } from '../_fixtures/project-record'
-import { ProjectLifecycleCard } from '@/features/projects/components/project-lifecycle-card'
+import { ProjectLifecycleGroup } from '@/features/projects/components/project-lifecycle-group'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { buildIntakeProfile } from '@/lib/project-profile/intake-profile'
 import type { ProjectAssumption, ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
@@ -130,8 +130,9 @@ export default function ClosingDebriefDevPage(): JSX.Element {
   return (
     <I18nProvider initialLocale="de">
       <main className="mx-auto max-w-3xl p-4 sm:p-8" data-testid="closing-debrief-preview">
-        <ProjectLifecycleCard
+        <ProjectLifecycleGroup
           key={variant}
+          projectName="Wohnbau Mariahilf"
           projectId={variant === 'empty' ? EMPTY : PROJECT}
           lifecycle={{
             status: 'active',
