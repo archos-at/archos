@@ -39,5 +39,8 @@
     "vega": "6.4.0",
     "vega-interpreter": "2.3.2",
     "vega-lite": "6.5.0"
+  },
+  "patchedDependencies": {
+    "sucrase@3.35.1": "patches/sucrase@3.35.1.patch"
   }
 }

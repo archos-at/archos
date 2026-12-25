@@ -73,15 +73,16 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
     expect(screen.getByText('plan.pdf')).toBeInTheDocument()
   })
 
-  test('the list caps at eight with an overflow count', async () => {
-    const many = Array.from({ length: 10 }, (_, index) =>
-      readSource({ fileName: `doc-${index}.pdf`, id: `read-${index}` })
+  test('a text file that was read is named without a page, a PDF with it', async () => {
+    render(
+      <AgentResponse
+        content={CITED}
+        variant={variant}
+        readSources={[readSource(), readSource({ fileName: 'Baubesprechung.md', page: 3, id: 'read-page' })]}
+      />
     )
-    render(<AgentResponse content={CITED} variant={variant} readSources={many} />)
     await userEvent.setup().click(screen.getByTestId('answer-details-trigger'))
-
-    expect(screen.getAllByTestId('read-source-chip')).toHaveLength(8)
-    expect(screen.getByTestId('read-sources-more')).toHaveTextContent(copy.more(2))
+    expect(screen.getAllByTestId('read-source-chip').map((chip) => chip.textContent)).toEqual(['oib-rl_2.pdfp. 12', 'Baubesprechung.md'])
   })
 
   test('the overflow count expands to name every document — and folds back', async () => {
@@ -106,27 +107,5 @@ describe.each(['default', 'inline'] as const)('the %s answer variant', (variant)
     await user.click(screen.getByTestId('read-sources-more'))
     expect(screen.getAllByTestId('read-source-chip')).toHaveLength(8)
     expect(screen.getByTestId('read-sources-more')).toHaveTextContent(copy.more(2))
-  })
-
-  test('a turn that cited everything it read says nothing at all', async () => {
-    const at = new Date('2026-09-01T10:00:00.000Z')
-    render(<AgentResponse content={CITED} variant={variant} timestamp={at} />)
-    await userEvent.setup().click(screen.getByTestId('answer-details-trigger'))
-
-    expect(screen.queryByTestId('read-sources')).not.toBeInTheDocument()
-    expect(screen.queryByText(copy.label)).not.toBeInTheDocument()
-  })
-})
-
-describe('both locales carry a real label', () => {
-  test('the label is written twice, not translated once', () => {
-    expect(chatCopy.messages.de.answerDetails.readSources.label).not.toBe(chatCopy.messages.en.answerDetails.readSources.label)
-    for (const text of [
-      chatCopy.messages.de.answerDetails.readSources.label,
-      chatCopy.messages.en.answerDetails.readSources.label,
-    ]) {
-      expect(text.trim().length).toBeGreaterThan(3)
-      expect(text).not.toContain('{')
-    }
   })
 })

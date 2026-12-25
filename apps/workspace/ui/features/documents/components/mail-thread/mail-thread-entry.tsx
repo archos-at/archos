@@ -1,7 +1,7 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import type { JSX, Ref } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Archive, Bot, FileText, Folder, Forward, MailCheck, MoreHorizontal, Paperclip, Repeat2, ShieldAlert, ShieldCheck, ShieldQuestion, Sparkles } from 'lucide-react'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
@@ -29,6 +29,7 @@ const FILED_VIA_ICON: Partial<Record<MailThreadFiledVia, typeof Bot>> = {
 }
 
 export interface MailThreadEntryItemProps {
+  ref?: Ref<HTMLLIElement>
   projectId: string
   documentId: string
   threadId: string
@@ -40,10 +41,11 @@ export interface MailThreadEntryItemProps {
   client: MailThreadClient
 }
 
-export function MailThreadEntryItem({ projectId, documentId, threadId, entry, versions, focused, showTrust = true, onDetach, client }: MailThreadEntryItemProps): JSX.Element {
+export function MailThreadEntryItem({ ref: handed, projectId, documentId, threadId, entry, versions, focused, showTrust = true, onDetach, client }: MailThreadEntryItemProps): JSX.Element {
   const t = useTranslations(mailThreadCopy)
   const { locale } = useLocale()
   const ref = useRef<HTMLLIElement>(null)
+  useImperativeHandle(handed, () => ref.current as HTMLLIElement)
   const [comparison, setComparison] = useState<TextComparison | null>(null)
   const reduceMotion = usePrefersReducedMotion()
   const trust = filedSenderTrust(entry.senderTrust)
@@ -232,7 +234,7 @@ function AttachmentItem({ projectId, line }: { projectId: string; line: Attachme
     line.kind !== 'not_filed' && line.documentId ? (
       <Link
         href={documentFilesHref(projectId, line.documentId)}
-        className="text-foreground decoration-foreground/40 hover:decoration-foreground rounded-inline flex min-h-6 pointer-coarse:min-h-11 min-w-0 max-w-full items-center gap-1 underline underline-offset-[3px] outline-none transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
+        className="text-foreground decoration-foreground/40 hover:decoration-foreground rounded-inline flex min-h-6 pointer-coarse:min-h-11 min-w-0 max-w-full items-center gap-1 underline underline-offset-[3px] transition-colors duration-quick ease-out focus-visible:ring-2 focus-visible:ring-ring/60 motion-reduce:transition-none"
         data-testid="mail-thread-attachment-link"
       >
         <FileText className="size-3.5 shrink-0" aria-hidden />

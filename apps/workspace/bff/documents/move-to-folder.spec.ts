@@ -69,15 +69,16 @@ vi.mock('./repository', () => ({
   findLiveDocumentByFilename: vi.fn(async () => null),
   findFreeDocumentName: vi.fn(async () => 'Fluchtwegplan 2.pdf'),
 }))
-vi.mock('./stored-copy', () => ({
-  storedFileOf: vi.fn(async (_document: unknown, name: string) => new File(['bytes'], name)),
+vi.mock('@/lib/pages/working-copy', () => ({
+  withNewestBytes: vi.fn((_document: unknown, make: (bytes: object) => unknown) => make({ fileId: 'file-newest', size: 5, writtenBy: 'human' })),
 }))
+vi.mock('@/lib/pages/service', () => ({ bringHeldText: vi.fn(async () => undefined) }))
 vi.mock('./shelf-upload', () => ({
   uploadToShelf: vi.fn(async () => ({ documentId: 'doc-there', jobId: 'job-1', status: 'pending', filename: 'fluchtwegplan.pdf' })),
 }))
 vi.mock('@/lib/projects/document-bin', () => ({
   assertMayBinDocument: vi.fn(async () => ({})),
-  moveDocumentToBin: vi.fn(async () => ({ documentId: 'doc-1', binEntryId: 'holder-1', purgeAfter: '2026-12-26T00:00:00.000Z' })),
+  moveDocumentToBin: vi.fn(async () => ({ documentId: 'doc-1', binEntryId: 'holder-1', purgeAfter: '2026-12-26T00:00:00.000Z', subpages: 0, stayed: [] })),
 }))
 vi.mock('./name-holder', () => ({ refuseUnseenHolder: vi.fn(async () => undefined) }))
 
@@ -164,7 +165,7 @@ describe('moveDocumentToFolder', () => {
       SESSION,
     )
 
-    expect(result).toEqual({ ok: false, error: MOVED_SINCE_MESSAGE })
+    expect(result).toEqual({ ok: false, error: MOVED_SINCE_MESSAGE, movedSince: true })
     expect(db.updates).toHaveLength(0)
   })
 
@@ -295,19 +296,6 @@ describe('moveDocumentToFolder across a restriction (ADR-0087)', () => {
     expect(db.updates).toHaveLength(0)
   })
 
-  it('leaves the declaration of a document that crosses a restriction to its placement', async () => {
-    vi.mocked(getProjectFolderAccess).mockResolvedValueOnce(
-      access({ collectionFor: (id) => (id === 'f-locked' ? 'proj_1_r0123456789ab' : 'proj_1') })
-    )
-    db.selects = [[DOCUMENT], [{ id: 'f-locked', path: 'Verträge' }]]
-
-    const result = await moveDocumentToFolder({ documentId: 'doc-1', folderId: 'f-locked' }, SESSION)
-
-    expect(result.ok).toBe(true)
-    expect(placeProjectDocuments).toHaveBeenCalledWith('org-1', 'proj-1')
-    expect(declareDocuments).not.toHaveBeenCalled()
-  })
-
   it('refuses to move an IFC model into a restricted folder, with a 409', async () => {
     vi.mocked(getProjectFolderAccess).mockResolvedValueOnce(
       access({ collectionFor: (id) => (id === 'f-locked' ? 'proj_1_r0123456789ab' : 'proj_1') })
@@ -379,6 +367,8 @@ describe('moveDocumentToFolder across a restriction: the row first, placement ch
     const result = await moveDocumentToFolder({ documentId: 'doc-1', folderId: 'f-locked' }, SESSION)
 
     expect(order).toEqual(['place after 1 writes'])
+    expect(placeProjectDocuments).toHaveBeenCalledWith('org-1', 'proj-1')
+    expect(declareDocuments).not.toHaveBeenCalled()
     expect(fetchSpy).not.toHaveBeenCalled()
     expect(result).toEqual({
       ok: true,
@@ -607,10 +597,10 @@ describe('moveDocumentToFolder into a folder that holds the name', () => {
 
     expect(vi.mocked(uploadToShelf).mock.calls[0]?.slice(1)).toEqual([
       { kind: 'project', projectId: 'proj-1' },
-      { file: expect.any(File), folderId: 'folder-1', onConflict: { replaces: 'doc-there' } },
+      { file: expect.objectContaining({ name: 'fluchtwegplan.pdf', fileId: 'file-newest', size: 5, writtenBy: 'human' }), folderId: 'folder-1', onConflict: { replaces: 'doc-there' } },
       request,
     ])
-    expect(moveDocumentToBin).toHaveBeenCalledWith(SESSION, 'doc-1', request)
+    expect(moveDocumentToBin).toHaveBeenCalledWith(SESSION, 'doc-1', request, { leaveSubpages: { replacedBy: 'doc-there' } })
     expect(result).toMatchObject({ ok: true, replacedInto: 'doc-there', document: { id: 'doc-there', folderId: 'folder-1' } })
     expect(db.updates).toHaveLength(0)
   })

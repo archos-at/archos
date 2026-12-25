@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { DOCUMENT_ID, FILE_PART_ID, filePart, FOLDER_ID, MAIL_ID, PROJECT_ID, TEXT_PART_ID, textPart, THREAD_ID } from './__fixtures__/review'
 import type { InboundMailPartView, InboundMailThreadCandidateView, InboundMailView } from './inbound-mail-wire'

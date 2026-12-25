@@ -17,10 +17,12 @@ import { cn } from '@/lib/utils'
 import type { RevisionLinks, RevisionHistoryEntry } from '@/lib/documents/revision-links'
 import type { DocumentLifecycleClient } from '@/lib/documents/lifecycle-client'
 import { documentLifecycleClient, versionFileUrl } from '@/lib/documents/lifecycle-client'
+import { documentTitle } from '@/lib/documents/display-name'
 import type { DocumentVersionView } from '@/lib/documents/lifecycle-types'
 import { readDocumentText } from '@/lib/documents/text-client'
 import { documentReadFamily } from '@/lib/documents/document-status'
 import type { FileItem } from '../file-types'
+import { isPageFile } from '../document-kind'
 import {
   newestVersion,
   useDocumentLifecycle,
@@ -32,7 +34,8 @@ import {
   lifecycleNeedsReader,
   type DocumentLifecycleViewer,
 } from '../lib/document-lifecycle'
-import { resolvePerson, revisionStanding } from '../lib/revision-standing'
+import { useRevisionUndo } from '../hooks/use-revision-undo'
+import { resolvePerson, revisionStanding, standingOfPage, type RevisionStanding } from '../lib/revision-standing'
 import {
   buildRevisionTimeline,
   revisionTag,
@@ -120,6 +123,8 @@ export function DocumentRevisions({
     onChanged: onLifecycleChanged,
   })
 
+  const offerUndo = useRevisionUndo()
+
   const [textComparison, setTextComparison] = useState<TextComparison | null>(null)
   const openMailOrigin = useOpenMailOrigin(projectId ?? '', mailThreadClient)
   const rowsRef = useRef<readonly TimelineRow[]>([])
@@ -170,10 +175,12 @@ export function DocumentRevisions({
   const newest = newestVersion(versions)
   const lifecycle = listing?.lifecycle ?? 'active'
 
+  const isPage = isPageFile(file)
+  const settlesByItself = isPage && newest?.state === 'draft'
   const attention =
     (suggestion !== null && !askedOnPlan) ||
     supersededBy !== null ||
-    (viewer !== undefined && listing !== null && lifecycleNeedsReader(newest, lifecycle, viewer))
+    (viewer !== undefined && listing !== null && !settlesByItself && lifecycleNeedsReader(newest, lifecycle, viewer))
   const [open, setOpen] = useState(attention)
   const openedForAttention = useRef(attention)
   useEffect(() => {
@@ -191,13 +198,20 @@ export function DocumentRevisions({
         onRevisionChanged?.(fileId, answer.newer)
         onRevisionChanged?.(olderId, answer.older)
         if (currentId.current === fileId) setFacts(answer.newer)
+        offerUndo(linked ? 'yes' : 'no', { answered: [{ newerId: fileId, olderId }] }, (revisions) => {
+          for (const { id, revision } of revisions) {
+            if (!revision) continue
+            onRevisionChanged?.(id, revision)
+            if (id === fileId && currentId.current === fileId) setFacts(revision)
+          }
+        })
       } catch {
         if (currentId.current === fileId) toast.error(t('preview.revision.saveError'))
       } finally {
         setBusy(false)
       }
     },
-    [file.id, onRevisionChanged, t],
+    [file.id, offerUndo, onRevisionChanged, t],
   )
 
   const compareText = useCallback(
@@ -238,14 +252,15 @@ export function DocumentRevisions({
     predecessorStandsIn: file.authoredBy !== 'agent',
   })
   rowsRef.current = rows
-  const standing = revisionStanding({
+  const standingOf = isPage ? standingOfPage : (standing: RevisionStanding) => standing
+  const standing = standingOf(revisionStanding({
     rows,
     newest,
     lifecycle,
     reviewerUserIds: listing?.reviewerUserIds ?? [],
     viewer,
     newestRead,
-  })
+  }))
 
   const listedNames = new Map((listing?.people ?? []).map((person) => [person.userId, person.name]))
   const assigneeNames = new Map(Object.entries(names ?? {}))
@@ -253,8 +268,12 @@ export function DocumentRevisions({
   const person = (userId: string | null) =>
     resolvePerson(userId, viewer?.userId, listedNames, assigneeNames, candidateNames)
 
-  const actLine = (act: VersionAct): string => {
-    const key = act.key === 'uploaded' && file.authoredBy === 'agent' ? 'created' : act.key
+  const madeAs = (versionNumber: number) => {
+    if (isPage) return versionNumber > 1 ? 'pageEdited' : 'pageCreated'
+    return file.authoredBy === 'agent' ? 'created' : 'uploaded'
+  }
+  const actLine = (act: VersionAct, { versionNumber }: DocumentVersionView): string => {
+    const key = act.key === 'uploaded' ? madeAs(versionNumber) : act.key
     const who = person(act.actor)
     const name =
       who.kind === 'you' ? t('preview.revision.rail.byYou') : who.kind === 'name' ? who.name : t('preview.revision.rail.bySomeone')
@@ -336,7 +355,7 @@ export function DocumentRevisions({
           ) : null
         }
         newest={index === 0}
-        acts={acts.map(actLine)}
+        acts={acts.map((act) => actLine(act, version))}
         comment={version.reviewComment}
         changeCaption={change ? changeCaption : null}
         change={change}
@@ -481,7 +500,7 @@ export function DocumentRevisions({
     return renderLinkedRow(row, index)
   }
 
-  const headerAct = !showTimeline && newest ? actLine(latestAct(newest)) : null
+  const headerAct = !showTimeline && newest ? actLine(latestAct(newest), newest) : null
 
   return (
     <Collapsible
@@ -504,7 +523,7 @@ export function DocumentRevisions({
           <CollapsibleTrigger asChild>
             <button data-attr="document-revisions-toggle"
               type="button"
-              className="touch-target duration-snap hover:text-foreground focus-visible:ring-ring flex min-h-5 w-full items-center gap-1.5 text-left tracking-[inherit] transition-colors ease-out outline-none [text-transform:inherit] focus-visible:ring-2 focus-visible:ring-offset-1 motion-reduce:transition-none"
+              className="touch-target duration-snap hover:text-foreground focus-visible:ring-ring flex min-h-5 w-full items-center gap-1.5 text-left tracking-[inherit] transition-colors ease-out [text-transform:inherit] focus-visible:ring-2 focus-visible:ring-offset-1 motion-reduce:transition-none"
               data-testid="document-revisions-toggle"
             >
               <History className="size-3.5 shrink-0" aria-hidden />
@@ -608,7 +627,8 @@ export function DocumentRevisions({
             <DocumentArchiveAction
               compact
               className="border-t-0 pt-0"
-              filename={file.filename}
+              filename={isPage ? documentTitle(file) : file.filename}
+              isPage={isPage}
               pending={pending === 'archive'}
               onArchive={() => void act('archive')}
             />

@@ -61,6 +61,9 @@ const POINT_SLOP = 8
 
 const roomTool = (tool: ReviewTool) => (tool === 'ask' ? 'region' : tool === 'measure' ? 'point' : tool)
 
+const withoutMouseEventsAfterTap = (tapped: HTMLElement): void =>
+  tapped.addEventListener('touchend', (event) => event.preventDefault(), { once: true, passive: false })
+
 export function ReviewPageLayer({
   page,
   review,
@@ -239,6 +242,7 @@ export function ReviewPageLayer({
     if (tool === 'point' && Math.hypot(event.clientX - start.clientX, event.clientY - start.clientY) <= POINT_SLOP) {
       setDrag(null)
       sendDraft(null)
+      if (event.pointerType === 'touch') withoutMouseEventsAfterTap(event.currentTarget)
       review.setDraft({ page, shape: 'point', x: start.x, y: start.y, w: null, h: null })
       backToNavigate(event.pointerType)
       return
@@ -397,7 +401,7 @@ export function ReviewPageLayer({
                 aria-label={t('review.piloti.reopen')}
                 title={t('review.piloti.reopen')}
                 onClick={() => agent.open(ask.id)}
-                className="pointer-events-auto absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                className="pointer-events-auto absolute z-30 -translate-x-1/2 -translate-y-1/2 rounded-full focus-visible:ring-2 focus-visible:ring-ring/60"
                 style={at(ask.region.x + ask.region.w, ask.region.y)}
               >
                 {/* On the page: paper ink, which the theme does not flip. */}

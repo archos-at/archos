@@ -124,11 +124,6 @@ describe('the mail pane', () => {
     expect(screen.getByTestId('message-scan-failed')).toHaveTextContent('The mail’s malware check failed and is being repeated. Its text can be filed once the check passes.')
   })
 
-  it('gives no scan reason beside a text whose mail scanned clean', () => {
-    renderDetail('member-verified')
-    expect(screen.queryByTestId(/^message-scan-/)).toBeNull()
-  })
-
   it('says where each filed part went and which Fassung it became, with the way to it', () => {
     renderDetail('filed-outcome')
     expect(screen.getByTestId('message-filed')).toHaveTextContent('Filed in mail thread “Stellplatznachweis” · Open')

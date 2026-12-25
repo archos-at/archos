@@ -20,7 +20,7 @@ vi.mock('./revision-link-names', () => ({ readRevisionLinkNames: vi.fn(), refres
 vi.mock('./version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), findPublishedVersion: vi.fn(), findPreviousVersion: vi.fn() }))
 vi.mock('@/lib/drawing-reviews/changes-queue', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/drawing-reviews/changes-queue')>()),
-  insertRevisionChanges: vi.fn(),
+  queueRevisionChanges: vi.fn(),
 }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: (_scope: unknown, fn: () => unknown) => fn() }))
 const committedClaims: string[] = []
@@ -64,7 +64,7 @@ import { loadOrganizationDirectory } from '@/lib/sharing/directory'
 import type { DirectoryPerson } from '@/lib/sharing/types'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { queueSitePhotoCheck } from '@/lib/annotations/site-photo-queue'
-import { insertRevisionChanges } from '@/lib/drawing-reviews/changes-queue'
+import { queueRevisionChanges } from '@/lib/drawing-reviews/changes-queue'
 import type { RevisionToldPayload } from '@/lib/jobs-queue/types'
 import { insertJobIfAbsent } from '@/lib/jobs-queue/repository'
 import { findBatchSettleEffects } from '@/lib/upload-batches/repository'
@@ -177,8 +177,8 @@ beforeEach(() => {
     ;(tx as unknown as { writes: string[] }).writes.push('claim')
     return true
   })
-  vi.mocked(insertRevisionChanges).mockReset()
-  vi.mocked(insertRevisionChanges).mockResolvedValue(true)
+  vi.mocked(queueRevisionChanges).mockReset()
+  vi.mocked(queueRevisionChanges).mockResolvedValue(true)
   vi.mocked(releaseRevisionAnnouncement).mockReset()
   vi.mocked(releaseRevisionAnnouncement).mockResolvedValue(undefined)
   vi.mocked(findBatchSettleEffects).mockReset()
@@ -263,12 +263,12 @@ describe('notifyNewRevision — a confirmed link', () => {
     expect(emitted()[0].payload).toMatchObject({ related: 'EG Index C' })
   })
 
-  it('queues the comparison of the replacing document with the one it replaces (ADR-0215)', async () => {
+  it('queues the comparison of the replacing document with the one it replaces (ADR-0218)', async () => {
     assignedTo('anna')
 
     await notifyNewRevision(link)
 
-    expect(insertRevisionChanges).toHaveBeenCalledWith(
+    expect(queueRevisionChanges).toHaveBeenCalledWith(
       expect.objectContaining({ payload: expect.objectContaining({ documentId: 'doc-b', olderDocumentId: 'doc-a' }) }),
       expect.anything()
     )
@@ -522,10 +522,10 @@ describe('notifyNewRevision — a same-name version', () => {
     expect(items[0].payload).not.toHaveProperty('related')
   })
 
-  it('queues the comparison of the new version with the one before it, with the claim (ADR-0215)', async () => {
+  it('queues the comparison of the new version with the one before it, with the claim (ADR-0218)', async () => {
     await notifyNewRevision(sameName)
 
-    expect(insertRevisionChanges).toHaveBeenCalledWith(
+    expect(queueRevisionChanges).toHaveBeenCalledWith(
       expect.objectContaining({
         kind: 'revision_changes',
         payload: expect.objectContaining({ documentId: 'doc-a', versionId: 'v2', olderDocumentId: 'doc-a' }),
@@ -649,6 +649,19 @@ describe('announceSettledVersions', () => {
     await announceSettledVersions('org-1', ['doc-a'])
 
     expect(emitInboxItems).not.toHaveBeenCalled()
+  })
+
+  it('says nothing each time a page settles that is written in place, and does tell of a file put over it', async () => {
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) => doc({ id, filename: 'Baubesprechung.md', contentType: 'text/markdown' }))
+    vi.mocked(findPreviousVersion).mockResolvedValue(version({ id: 'v1', versionNumber: 1, createdBy: 'first-uploader' }))
+
+    vi.mocked(findPublishedVersion).mockResolvedValue(version({ origin: 'filing' }))
+    await announceSettledVersions('org-1', ['page'])
+    expect(emitInboxItems).not.toHaveBeenCalled()
+
+    vi.mocked(findPublishedVersion).mockResolvedValue(version({ origin: 'upload' }))
+    await announceSettledVersions('org-1', ['page'])
+    expect(emitted().map((item) => item.recipientUserId).sort()).toEqual(['first-uploader', 'uploader'])
   })
 
   it('says nothing for a document that is still held, an agent document or a missing one', async () => {
@@ -846,12 +859,12 @@ describe('notifyNewRevision — the change list, and nothing the agent writes un
 
     const claimTx = vi.mocked(claimRevisionAnnouncement).mock.calls[0][1]
     expect(claimTx).toBeDefined()
-    expect(insertRevisionChanges).toHaveBeenCalledWith(expect.objectContaining({ kind: 'revision_changes' }), claimTx)
+    expect(queueRevisionChanges).toHaveBeenCalledWith(expect.objectContaining({ kind: 'revision_changes' }), claimTx)
     expect(committedClaims).toEqual(['claim'])
   })
 
   it('leaves no claim behind when the job cannot be stored, so the next settle queues it', async () => {
-    vi.mocked(insertRevisionChanges).mockRejectedValue(new Error('queue down'))
+    vi.mocked(queueRevisionChanges).mockRejectedValue(new Error('queue down'))
 
     await expect(notifyNewRevision(link)).rejects.toThrow('queue down')
 
@@ -864,7 +877,7 @@ describe('notifyNewRevision — the change list, and nothing the agent writes un
 
     await notifyNewRevision(link)
 
-    expect(insertRevisionChanges).not.toHaveBeenCalled()
+    expect(queueRevisionChanges).not.toHaveBeenCalled()
   })
 })
 
@@ -877,7 +890,7 @@ describe('notifyNewRevision — told after the comparison (ADR-0218)', () => {
     await notifyNewRevision({ ...link, changeSummary: 'Wand verschoben.', previousUploaderIds: ['ben', null, 'ben'] })
 
     const tell = { anchorId: 'doc-a', actorUserId: 'editor', versionId: null, previousUploaderIds: ['ben'], changeSummary: 'Wand verschoben.' }
-    expect(insertRevisionChanges).toHaveBeenCalledWith(expect.objectContaining({ payload: expect.objectContaining({ tell }) }), expect.anything())
+    expect(queueRevisionChanges).toHaveBeenCalledWith(expect.objectContaining({ payload: expect.objectContaining({ tell }) }), expect.anything())
     const [told] = vi.mocked(insertJobIfAbsent).mock.calls[0]
     expect(told).toMatchObject({ kind: 'revision_told', payload: { newerId: 'doc-b', olderId: 'doc-a', tell } })
     expect((told.notBefore as Date).getTime() - now).toBeGreaterThanOrEqual(10 * 60_000 - 1000)

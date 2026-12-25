@@ -18,7 +18,7 @@ export interface FlowNode {
 
 export type FramingData = {
   label: string
-  question: string
+  question?: string
   escalation?: string
 }
 

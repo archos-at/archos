@@ -2,19 +2,24 @@
 
 import { useState } from 'react'
 
-import { AnnotationRequestError, replyToAnnotation, updateAnnotation } from '@/lib/annotations/client'
+import { AnnotationRequestError, replyToAnnotation, updateAnnotation, type AnnotationFetch } from '@/lib/annotations/client'
 import type { AnnotationView, MarkMention } from '@/lib/annotations/types'
 import type { InboxItemView } from '@/lib/inbox/types'
 import { isAgentMentionId } from '@/lib/mentions/types'
 import type { ComposerSend } from '@/features/documents/review-links'
-import { useUndoableArchive } from './use-undoable-archive'
+import { useUndoableArchive } from '@/hooks/use-undoable-archive'
 
 export interface InboxMarkClient {
   reply: typeof replyToAnnotation
   update: typeof updateAnnotation
 }
 
-export const MARK_CLIENT: InboxMarkClient = { reply: replyToAnnotation, update: updateAnnotation }
+const OUTLIVES_THE_PAGE: AnnotationFetch = (path, init) => fetch(path, { ...init, keepalive: true })
+
+export const MARK_CLIENT: InboxMarkClient = {
+  reply: replyToAnnotation,
+  update: (documentId, annotationId, input) => updateAnnotation(documentId, annotationId, input, { run: OUTLIVES_THE_PAGE }),
+}
 
 export type MarkOutcome = 'sent' | 'sentAgentNotAsked' | 'resolved' | 'conflict' | 'failed'
 

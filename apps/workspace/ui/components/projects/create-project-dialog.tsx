@@ -59,7 +59,7 @@ export function CreateProjectDialog({
       </DialogTrigger>
       <DialogContent
         fullScreenOnMobile
-        className="sm:top-[84px] sm:max-h-[calc(100dvh-84px-1.5rem)] sm:max-w-[560px] sm:translate-y-0 sm:rounded-overlay sm:p-7"
+        className="sm:top-[84px] sm:max-h-[calc(100dvh-84px-1.5rem)] sm:max-w-[560px] sm:translate-y-0 sm:rounded-overlay sm:p-(--window-pad) sm:[--window-pad:1.75rem]"
         onOpenAutoFocus={(event) => {
           if (typeof window.matchMedia !== 'function' || !window.matchMedia('(pointer: coarse)').matches) return
           event.preventDefault()

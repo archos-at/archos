@@ -2,9 +2,9 @@ import { latinize } from './latinize'
 import vocabulary from './operation-search-vocabulary.json'
 
 export interface SearchableOperation {
-  name: string
-  summary: string
-  description: string
+  readonly name: string
+  readonly summary: string
+  readonly description: string
 }
 
 export const PREFIX_MATCH_MIN_LENGTH = 5
@@ -91,7 +91,9 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
   'was', 'we', 'what', 'when', 'where', 'which', 'who', 'why', 'will', 'with', 'you', 'your',
   'als', 'auf', 'aus', 'bei', 'bitte', 'das', 'dem', 'den', 'der', 'des', 'die', 'ein', 'eine', 'einem', 'einen', 'einer',
   'eines', 'es', 'fuer', 'gibt', 'hat', 'ich', 'im', 'ist', 'mir', 'mit', 'sagt', 'sind', 'und', 'unser', 'unsere',
-  'von', 'vom', 'was', 'welche', 'welcher', 'welches', 'wer', 'wie', 'wir', 'zu', 'zum', 'zur',
+  'diesem', 'diesen', 'dieser', 'dieses', 'er', 'ihre', 'ihren', 'ins', 'kann', 'mein', 'meine', 'meinem', 'meinen', 'meiner', 'nach', 'um',
+  'auch', 'mal', 'noch', 'nur', 'viele', 'vieler', 'von', 'vom', 'war', 'was', 'wem', 'wen', 'welche', 'welcher', 'welches', 'wer', 'werden', 'wie', 'wir', 'wird', 'wurde',
+  'zu', 'zum', 'zur',
 ])
 
 export function stemSearchWord(word: string): string {
@@ -118,17 +120,40 @@ function wordMatches(word: string, token: string): boolean {
   return stemSearchWord(token) === stemSearchWord(word)
 }
 
-interface IndexedOperation {
-  name: readonly string[]
-  summary: readonly string[]
-  description: readonly string[]
+interface IndexedText {
+  readonly tokens: ReadonlySet<string>
+  readonly stems: ReadonlySet<string>
 }
+
+interface IndexedOperation {
+  readonly name: IndexedText
+  readonly summary: IndexedText
+  readonly description: IndexedText
+  readonly lead: string | undefined
+}
+
+function indexText(words: readonly string[]): IndexedText {
+  const tokens = new Set(words)
+  return { tokens, stems: new Set([...tokens].map(stemSearchWord)) }
+}
+
+const INDEXED = new WeakMap<SearchableOperation, IndexedOperation>()
 
 function indexOperation(op: SearchableOperation): IndexedOperation {
-  return { name: wordsOf(op.name), summary: wordsOf(op.summary), description: wordsOf(op.description) }
+  const known = INDEXED.get(op)
+  if (known) return known
+  const summary = wordsOf(op.summary)
+  const indexed = { name: indexText(wordsOf(op.name)), summary: indexText(summary), description: indexText(wordsOf(op.description)), lead: summary[0] }
+  INDEXED.set(op, indexed)
+  return indexed
 }
 
-const contains = (words: readonly string[], word: string): boolean => words.some((token) => wordMatches(word, token))
+function contains({ tokens, stems }: IndexedText, word: string): boolean {
+  if (tokens.has(word) || stems.has(stemSearchWord(word))) return true
+  if (word.length < WORD_PREFIX_MIN_LENGTH) return false
+  for (const token of tokens) if (token.startsWith(word)) return true
+  return false
+}
 
 function rarityOf(corpus: readonly IndexedOperation[]): (word: string) => number {
   if (corpus.length === 0) return () => 1
@@ -153,14 +178,37 @@ export function queryLineMatcher(query: string): (line: string) => boolean {
   const words = rankedWordGroups(query).flat()
   if (words.length === 0) return () => false
   return (line) => {
-    const tokens = wordsOf(line)
-    return words.some((word) => contains(tokens, word))
+    const indexed = indexText(wordsOf(line))
+    return words.some((word) => contains(indexed, word))
   }
 }
 
-export function nameCoverage(query: string, name: string): number {
-  const tokens = new Set(wordsOf(name))
-  return rankedWordGroups(query).filter((group) => group.some((word) => tokens.has(word))).length
+export function nameCoverageOf(query: string): (name: string) => number {
+  const groups = rankedWordGroups(query)
+  return (name) => {
+    const tokens = new Set(wordsOf(name))
+    return groups.filter((group) => group.some((word) => tokens.has(word))).length
+  }
+}
+
+export function saysNothingButANameOf(query: string): (name: string) => boolean {
+  const asked = new Set(wordsOf(query).filter((word) => !STOPWORDS.has(word)).map(stemSearchWord))
+  return (name) => {
+    const named = new Set(wordsOf(name).map(stemSearchWord))
+    return asked.size > 1 && asked.size === named.size && [...asked].every((word) => named.has(word))
+  }
+}
+
+export function objectsNoOperationKnows(query: string, corpus: readonly SearchableOperation[]): string[] {
+  const operations = corpus.map(indexOperation)
+  const actions = new Set(operations.flatMap(({ lead }) => (lead === undefined ? [] : [stemSearchWord(lead)])))
+  const named = (word: string) => operations.some(({ name, summary }) => contains(name, word) || contains(summary, word))
+  const mentioned = (word: string) => operations.some(({ description }) => contains(description, word))
+  const groups = rankedWordGroups(query)
+  const isAsked = (group: string[], place: number) => (place === 0 || place === groups.length - 1) && group.some((word) => actions.has(stemSearchWord(word)))
+  const objects = groups.filter((group, place) => !isAsked(group, place))
+  const unknown = objects.filter((group) => !group.some((word) => named(word) || mentioned(word)))
+  return objects.some((group) => group.some(named)) ? [] : unknown.flatMap(([word]) => (word === undefined ? [] : [word]))
 }
 
 export function operationScorer(
@@ -173,7 +221,7 @@ export function operationScorer(
   return (op) => {
     if (groups.length === 0) return listsAll ? 1 : 0
     const indexed = indexOperation(op)
-    const lead = indexed.summary[0]
+    const { lead } = indexed
     const placeOf = (word: string): number =>
       (contains(indexed.name, word) ? 3 : 0) +
       (contains(indexed.summary, word) ? 2 : 0) +

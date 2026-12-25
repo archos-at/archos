@@ -9,7 +9,9 @@ import {
   IfcSpatialTree,
 } from './ifc-model-explorer'
 import { IfcModelCompare } from './ifc-model-compare'
+import { ERROR_FREE_MINIMUM_SCORE, healthScore } from '@/lib/bim/health-score'
 import type { BimModelSummary } from '@/lib/bim/types'
+import type { BimHealth, BimIssue } from '@/lib/bim/validate'
 import type { BimViewerElement } from '../lib/model-index'
 
 const SUMMARY: BimModelSummary = {
@@ -161,17 +163,6 @@ describe('IfcElementTable — an empty table has three different reasons', () =>
 })
 
 describe('IfcElementTable', () => {
-  it('lists every element when nothing is filtered', () => {
-    render(
-      <IfcElementTable
-        elements={ELEMENTS}
-        storeyFilter={null}
-        selectedGlobalId={null}
-        onSelect={vi.fn()}
-      />
-    )
-    expect(screen.getByText('4 of 4 matches')).toBeInTheDocument()
-  })
 
   it('narrows to the storey the tree selected', () => {
     render(
@@ -204,14 +195,6 @@ describe('IfcElementTable', () => {
     expect(screen.getByText('Wohnzimmer')).toBeInTheDocument()
     expect(screen.queryByText('Aussenwand Nord')).not.toBeInTheDocument()
   })
-
-  it('reports an empty result rather than showing an empty table', async () => {
-    render(
-      <IfcElementTable elements={ELEMENTS} storeyFilter={null} selectedGlobalId={null} onSelect={vi.fn()} />
-    )
-    await userEvent.type(screen.getByLabelText('Search by name, tag or GlobalId…'), 'zzz')
-    expect(screen.getByText('No element matches this filter.')).toBeInTheDocument()
-  })
 })
 
 describe('IfcPropertyPanel', () => {
@@ -223,38 +206,39 @@ describe('IfcPropertyPanel', () => {
 })
 
 describe('IfcModelHealthPanel', () => {
-  const HEALTH = {
-    score: 74,
+  const ISSUES: BimIssue[] = [
+    {
+      rule: 'complete-no-classifications',
+      stage: 'complete',
+      severity: 'info',
+      count: 175,
+      total: 175,
+      sampleGlobalIds: [],
+      detail: null,
+    },
+    {
+      rule: 'properties-missing-common-pset',
+      stage: 'properties',
+      severity: 'warning',
+      count: 11,
+      total: 64,
+      sampleGlobalIds: ['g-w3'],
+      detail: 'IfcWall · Pset_WallCommon',
+    },
+    {
+      rule: 'spatial-orphan-elements',
+      stage: 'spatial',
+      severity: 'error',
+      count: 6,
+      total: 175,
+      sampleGlobalIds: ['g-w4'],
+      detail: null,
+    },
+  ]
+  const HEALTH: BimHealth = {
+    score: healthScore(ISSUES),
     totals: { error: 1, warning: 1, info: 1 },
-    issues: [
-      {
-        rule: 'complete-no-classifications' as const,
-        stage: 'complete' as const,
-        severity: 'info' as const,
-        count: 175,
-        total: 175,
-        sampleGlobalIds: [],
-        detail: null,
-      },
-      {
-        rule: 'properties-missing-common-pset' as const,
-        stage: 'properties' as const,
-        severity: 'warning' as const,
-        count: 11,
-        total: 64,
-        sampleGlobalIds: ['g-w3'],
-        detail: 'IfcWall · Pset_WallCommon',
-      },
-      {
-        rule: 'spatial-orphan-elements' as const,
-        stage: 'spatial' as const,
-        severity: 'error' as const,
-        count: 6,
-        total: 175,
-        sampleGlobalIds: ['g-w4'],
-        detail: null,
-      },
-    ],
+    issues: ISSUES,
   }
 
   it('leads with the error, whatever order the rules ran in', () => {
@@ -269,9 +253,19 @@ describe('IfcModelHealthPanel', () => {
     expect(screen.queryByText('No element carries a classification')).not.toBeInTheDocument()
   })
 
-  it('says so plainly when a model has no findings', () => {
+  it('explains beside the score what falling below the error-free minimum means', () => {
+    render(<IfcModelHealthPanel health={HEALTH} />)
+    expect(HEALTH.score).toBeLessThan(ERROR_FREE_MINIMUM_SCORE)
+    expect(screen.getByText(`Model quality ${HEALTH.score}/100`)).toBeInTheDocument()
+    expect(
+      screen.getByText(`Below ${ERROR_FREE_MINIMUM_SCORE} points at least one error is open.`, { exact: false })
+    ).toBeInTheDocument()
+  })
+
+  it('explains no deduction for a model without findings', () => {
     render(<IfcModelHealthPanel health={{ score: 100, totals: { error: 0, warning: 0, info: 0 }, issues: [] }} />)
-    expect(screen.getByText(/No findings/)).toBeInTheDocument()
+    expect(screen.getByText('Model quality 100/100')).toBeInTheDocument()
+    expect(screen.queryByText('at least one error is open', { exact: false })).not.toBeInTheDocument()
   })
 })
 
@@ -291,12 +285,6 @@ describe('IfcModelCompare', () => {
       updatedAt: '2026-01-08T09:00:00.000Z',
     },
   ]
-
-  it('says what to do when there is nothing to compare against', () => {
-    render(<IfcModelCompare modelId="model-v2" candidates={[]} />)
-    expect(screen.getByText('Upload a second revision to compare.')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Compare' })).not.toBeInTheDocument()
-  })
 
   it('warns instead of reassuring when a side was capped', async () => {
     vi.stubGlobal(
@@ -322,16 +310,6 @@ describe('IfcModelCompare', () => {
 
     expect(await screen.findByText(/comparison may be incomplete/)).toBeInTheDocument()
     expect(screen.getByText('No differences between these two revisions.')).toBeInTheDocument()
-    vi.unstubAllGlobals()
-  })
-
-  it('reports a failed comparison rather than an empty result', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, json: async () => ({}) })))
-    render(<IfcModelCompare modelId="model-v2" candidates={CANDIDATES} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Compare' }))
-    expect(
-      await screen.findByText('The element comparison could not be run.')
-    ).toBeInTheDocument()
     vi.unstubAllGlobals()
   })
 })

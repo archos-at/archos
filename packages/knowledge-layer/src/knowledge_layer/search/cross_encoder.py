@@ -9,6 +9,7 @@ import time
 from dataclasses import dataclass
 from typing import Any
 
+from .binding_edition import with_relevance
 from .licensed_rerank import rerank_documents
 
 logger = logging.getLogger(__name__)
@@ -150,7 +151,6 @@ def _resolve_credential(base_url: str, model: str, organization_id: str | None) 
     except ImportError:
         logger.debug("credential_resolution unavailable; falling back to a direct env read")
     except Exception as e:
-        # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
         logger.warning("Reranker credential resolution failed (%s); trying the env directly", type(e).__name__)
 
     env_key = os.environ.get("RERANKER_API_KEY", "") or os.environ.get(_KEY_ENV, "")
@@ -216,7 +216,7 @@ def _record_usage(model: str, query: str, documents: list[str], payload: Any, *,
     )
 
 
-def _parse_rankings(payload: Any, candidate_count: int) -> list[int] | None:
+def _parse_rankings(payload: Any, candidate_count: int) -> dict[int, float] | None:
     if not isinstance(payload, dict):
         return None
     entries = payload.get(_RESULTS_KEY)
@@ -241,14 +241,10 @@ def _parse_rankings(payload: Any, candidate_count: int) -> list[int] | None:
 
     ordered.sort(key=lambda entry: (-entry[0], entry[1]))
 
-    seen: set[int] = set()
-    indices: list[int] = []
-    for _, _, index in ordered:
-        if index in seen:
-            continue
-        seen.add(index)
-        indices.append(index)
-    return indices or None
+    scores: dict[int, float] = {}
+    for score, _, index in ordered:
+        scores.setdefault(index, score)
+    return scores
 
 
 class CrossEncoderReranker:
@@ -332,8 +328,8 @@ class CrossEncoderReranker:
             )
             return None
 
-        indices = _parse_rankings(payload, len(chunks))
-        if indices is None:
+        scores = _parse_rankings(payload, len(chunks))
+        if scores is None:
             _record_failure()
             _throttled_warning("Cross-encoder %s returned no usable ranking; keeping retrieval order", self.provider)
             return None
@@ -341,10 +337,8 @@ class CrossEncoderReranker:
         _record_success()
         _record_usage(self.model, query, documents, payload, byok=credential.byok)
 
-        ranked = [chunks[i] for i in indices]
-        if len(ranked) < len(chunks):
-            ranked.extend(chunk for position, chunk in enumerate(chunks) if position not in set(indices))
-        return ranked
+        ranked = [with_relevance(chunks[index], score) for index, score in scores.items()]
+        return ranked + [chunk for index, chunk in enumerate(chunks) if index not in scores]
 
 
 def resolve_cross_encoder(
@@ -400,7 +394,6 @@ def resolve_cross_encoder(
         organization_id=organization_id,
     )
     if not reranker.configured:
-        # nosemgrep: python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure
         logger.warning(
             "Reranker provider %r is configured but no API key resolved (RERANKER_API_KEY / %s); "
             "falling back to the LLM judge.",

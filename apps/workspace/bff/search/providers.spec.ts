@@ -142,13 +142,15 @@ describe('conversationReachOf', () => {
 })
 
 describe('searchConversations', () => {
-  const row = (id: string, title: string, projectId: string | null = P1, extra: { createdBy?: string; personalShelfUsedAt?: Date | null } = {}) => ({
+  const row = (id: string, title: string, projectId: string | null = P1, extra: { createdBy?: string; personalShelfUsedAt?: Date | null; connectorsUsedAt?: Date | null } = {}) => ({
     id,
     projectId,
     title,
     updatedAt: new Date('2026-10-01T00:00:00Z'),
     createdBy: 'user_me',
     personalShelfUsedAt: null,
+    connectorsUsedAt: null,
+    matchedMessage: null,
     ...extra,
   })
 
@@ -209,12 +211,22 @@ describe('searchConversations', () => {
           kind: 'conversation',
           id: 's_open',
           title: 'Brandschutz Stiege',
+          excerpt: null,
           projectId: null,
           projectName: null,
           updatedAt: '2026-10-01T00:00:00.000Z',
         },
       ],
     })
+  })
+
+  it('quotes the message that matched when the title does not say why', async () => {
+    vi.mocked(lockedConversationIds).mockResolvedValue(new Set())
+    vi.mocked(searchConversationRows).mockResolvedValue([
+      { ...row('s_open', 'Stiegenhaus'), matchedMessage: 'Welche Türbreite gilt\nim Fluchtweg?' },
+    ])
+    const found = await searchConversations(session, reach(), 'Fluchtweg', { limit: 10, offset: 0 })
+    expect(found.hits[0]).toMatchObject({ title: 'Stiegenhaus', excerpt: 'Welche Türbreite gilt im Fluchtweg?' })
   })
 
   it('asks nothing for blank text', async () => {

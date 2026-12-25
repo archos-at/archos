@@ -33,7 +33,7 @@ export function decodeDocumentListCursor(encoded: string): DocumentListCursor | 
   return { createdAt: result.data.t, id: result.data.i }
 }
 
-export const DOCUMENT_LEVEL_SORTS = ['added', 'name', 'size'] as const
+export const DOCUMENT_LEVEL_SORTS = ['added', 'edited', 'name', 'size'] as const
 export type DocumentLevelSort = (typeof DOCUMENT_LEVEL_SORTS)[number]
 
 export const DOCUMENT_LEVEL_DIRECTIONS = ['asc', 'desc'] as const
@@ -48,6 +48,8 @@ export interface DocumentLevelCursor {
 
 const INTEGER_TEXT = /^-?\d{1,12}$/
 
+const CURSOR_VALUE: Record<DocumentLevelSort, RegExp | null> = { added: MICROSECOND_UTC, edited: MICROSECOND_UTC, name: null, size: INTEGER_TEXT }
+
 const LEVEL_CURSOR_VALUE_MAX_LENGTH = 1024
 
 export const DOCUMENT_LEVEL_CURSOR_MAX_LENGTH = 6000
@@ -59,7 +61,7 @@ const levelCursorSchema = z
     v: z.string().max(LEVEL_CURSOR_VALUE_MAX_LENGTH),
     i: z.guid(),
   })
-  .refine(({ s, v }) => (s === 'added' ? MICROSECOND_UTC.test(v) : s === 'size' ? INTEGER_TEXT.test(v) : true))
+  .refine(({ s, v }) => CURSOR_VALUE[s]?.test(v) ?? true)
 
 export function encodeDocumentLevelCursor(cursor: DocumentLevelCursor): string {
   return Buffer.from(

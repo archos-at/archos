@@ -12,6 +12,9 @@ const GREETING_ABOVE_MIDDLE_PX = 70
 
 export const WELCOME_OFFSET_FALLBACK = `round(nearest, calc(50cqh + ${GREETING_ABOVE_MIDDLE_PX}px), 1px)`
 
+/** What the resting composer leaves free under it in an empty chat. */
+export const BELOW_COMPOSER = `calc(var(--welcome-offset, ${WELCOME_OFFSET_FALLBACK}) - ${COMPOSER_GAP_PX}px - var(--composer-h, 9.5rem))`
+
 const REST_LIFT_FALLBACK = `var(--composer-rest-lift, round(nearest, min(0px, calc(100% - ${GREETING_ABOVE_MIDDLE_PX - COMPOSER_GAP_PX}px - 50cqh)), 1px))`
 
 export const COMPOSER_ON_PHONE_FLOOR = 'max-md:[--composer-rest-lift:0px]'

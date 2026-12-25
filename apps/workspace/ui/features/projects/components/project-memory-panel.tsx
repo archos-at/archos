@@ -1,5 +1,6 @@
 'use client'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { collectPages } from '@/lib/api/offset-page'
 import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -15,6 +16,7 @@ import {
   type ProjectMemoryNoteControls,
 } from './project-memory-topic-groups'
 import { PROJECT_MEMORY_KINDS, type ProjectMemoryKind } from '@/lib/db/schema/project-memory'
+import { SettingsSectionIntro } from '@/components/settings/settings-panel'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -266,9 +268,8 @@ export function ProjectMemoryPanel({
   return (
     <section className="min-w-0 space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-x-4 gap-y-3">
-        <div className="min-w-0 flex-1 basis-56">
-          <h2 className="text-foreground text-sm font-medium">{t('memory.heading')}</h2>
-          <p className="text-muted-foreground mt-1 text-sm">{t('memory.description')}</p>
+        <div className="min-w-0 flex-1 basis-56 phone:basis-full">
+          <SettingsSectionIntro title={t('memory.heading')} description={t('memory.description')} />
           <FactLine icon={Users} className="mt-1.5" testId="memory-audience">
             {t('memory.audience')}
           </FactLine>
@@ -289,95 +290,97 @@ export function ProjectMemoryPanel({
         )}
       </div>
 
-      {!readOnly && adding && (
-        <RaisedCard className="animate-in fade-in-0 duration-base ease-out motion-reduce:animate-none">
-          <RaisedCardBody className="space-y-3 p-4">
-            <div className="flex flex-wrap items-start gap-3">
+      <Arrival>
+        {!readOnly && adding && (
+          <RaisedCard>
+            <RaisedCardBody className="space-y-3 p-4">
+              <div className="flex flex-wrap items-start gap-3">
+                <Field>
+                  <FieldLabel htmlFor="memory-add-kind">{t('memory.kindAria')}</FieldLabel>
+                  <Select
+                    value={addKind}
+                    onValueChange={(value) => setAddKind(value as ProjectMemoryKind)}
+                  >
+                    <SelectTrigger id="memory-add-kind" className="w-44">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {PROJECT_MEMORY_KINDS.map((kind) => (
+                        <SelectItem key={kind} value={kind}>
+                          {kindLabels.kind(kind)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="memory-add-scope">{t('memory.scopeAria')}</FieldLabel>
+                  <Select
+                    value={addScope}
+                    onValueChange={(value) => {
+                      setAddScope(value as 'project' | 'organization')
+                      setAddTopic(null)
+                    }}
+                  >
+                    <SelectTrigger id="memory-add-scope" className="w-44">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="project">{t('memory.scopeProject')}</SelectItem>
+                      <SelectItem value="organization">{t('memory.scopeOrganization')}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </Field>
+              </div>
               <Field>
-                <FieldLabel htmlFor="memory-add-kind">{t('memory.kindAria')}</FieldLabel>
-                <Select
-                  value={addKind}
-                  onValueChange={(value) => setAddKind(value as ProjectMemoryKind)}
-                >
-                  <SelectTrigger id="memory-add-kind" className="w-44">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PROJECT_MEMORY_KINDS.map((kind) => (
-                      <SelectItem key={kind} value={kind}>
-                        {kindLabels.kind(kind)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="memory-add-scope">{t('memory.scopeAria')}</FieldLabel>
-                <Select
-                  value={addScope}
-                  onValueChange={(value) => {
-                    setAddScope(value as 'project' | 'organization')
-                    setAddTopic(null)
+                <FieldLabel htmlFor="memory-add-content">{t('memory.addMemory')}</FieldLabel>
+                <Textarea
+                  id="memory-add-content"
+                  value={addContent}
+                  onChange={(event) => setAddContent(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      event.preventDefault()
+                      closeAdd()
+                    }
                   }}
-                >
-                  <SelectTrigger id="memory-add-scope" className="w-44">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="project">{t('memory.scopeProject')}</SelectItem>
-                    <SelectItem value="organization">{t('memory.scopeOrganization')}</SelectItem>
-                  </SelectContent>
-                </Select>
+                  placeholder={t('memory.addPlaceholder')}
+                  rows={2}
+                  autoFocus
+                />
               </Field>
-            </div>
-            <Field>
-              <FieldLabel htmlFor="memory-add-content">{t('memory.addMemory')}</FieldLabel>
-              <Textarea
-                id="memory-add-content"
-                value={addContent}
-                onChange={(event) => setAddContent(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') {
-                    event.preventDefault()
-                    closeAdd()
-                  }
-                }}
-                placeholder={t('memory.addPlaceholder')}
-                rows={2}
-                autoFocus
-              />
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="memory-add-topic">{tTopic('filterLabel')}</FieldLabel>
-              <TopicPicker
-                id="memory-add-topic"
-                topics={addTopicNames}
-                value={addTopic}
-                onChange={setAddTopic}
-                disabled={addBusy}
-              />
-            </Field>
-            <div className="flex justify-end gap-2">
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={closeAdd}
-                disabled={addBusy}
-              >
-                {t('memory.cancel')}
-              </Button>
-              <Button
-                size="sm"
-                onClick={() => void submitAdd()}
-                data-attr="memory-project-add-save"
-                disabled={addBusy || addContent.trim().length === 0}
-              >
-                {t('memory.add')}
-              </Button>
-            </div>
-          </RaisedCardBody>
-        </RaisedCard>
-      )}
+              <Field>
+                <FieldLabel htmlFor="memory-add-topic">{tTopic('filterLabel')}</FieldLabel>
+                <TopicPicker
+                  id="memory-add-topic"
+                  topics={addTopicNames}
+                  value={addTopic}
+                  onChange={setAddTopic}
+                  disabled={addBusy}
+                />
+              </Field>
+              <div className="flex justify-end gap-2">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={closeAdd}
+                  disabled={addBusy}
+                >
+                  {t('memory.cancel')}
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => void submitAdd()}
+                  data-attr="memory-project-add-save"
+                  disabled={addBusy || addContent.trim().length === 0}
+                >
+                  {t('memory.add')}
+                </Button>
+              </div>
+            </RaisedCardBody>
+          </RaisedCard>
+        )}
+      </Arrival>
 
       {error && (
         <LoadError

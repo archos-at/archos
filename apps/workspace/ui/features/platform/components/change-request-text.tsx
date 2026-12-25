@@ -6,11 +6,12 @@ import { toast } from 'sonner'
 import { ExternalLink, FileText, Link2, Upload } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
 import { useLocale, useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import type { AttachedTextView } from '@/lib/base-knowledge/platform/text-wire'
-import { countryName } from './change-request-format'
+import { countryName } from '@/lib/format'
 
 interface Props {
   requestId: string
@@ -78,7 +79,7 @@ export function ManifestationText({ requestId, countryId, recordId, text, canAtt
     })
 
   return (
-    <div className="bg-muted/50 flex flex-col gap-2 rounded-md p-3" data-testid="manifestation-text">
+    <Collapsible open={fromUrl} className="bg-muted/50 flex flex-col gap-2 rounded-md p-3" data-testid="manifestation-text">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
         <span className="text-muted-foreground">{t('countryKnowledge.text.label')}</span>
         {text ? (
@@ -132,7 +133,7 @@ export function ManifestationText({ requestId, countryId, recordId, text, canAtt
               {t('countryKnowledge.text.fromUrl')}
             </Button>
           </div>
-          {fromUrl ? (
+          <CollapsibleContent>
             <form
               className="grid grid-cols-1 gap-2 sm:grid-cols-[10rem_1fr_auto]"
               onSubmit={(event) => {
@@ -159,9 +160,9 @@ export function ManifestationText({ requestId, countryId, recordId, text, canAtt
                 {t('countryKnowledge.text.fetch')}
               </Button>
             </form>
-          ) : null}
+          </CollapsibleContent>
         </>
       ) : null}
-    </div>
+    </Collapsible>
   )
 }

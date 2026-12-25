@@ -19,6 +19,7 @@ export const research = {
       stopped: 'Stopped',
       failed: 'Failed',
       handedOff: 'Task created',
+      interrupted: 'Answer interrupted',
       refused: 'Not handled',
     },
     loggedOutTitle: '{productName} opens after your organization is verified.',
@@ -163,8 +164,6 @@ export const research = {
     uploadTo: 'Upload To',
     targetProject: 'Project knowledge',
     targetSession: 'Private session',
-    targetProjectLower: 'project knowledge',
-    targetSessionLower: 'private session',
     availableInProject: 'Available in this project.',
     projectFilesManagedInFiles: 'Delete project files in the project’s files.',
     preparingCorpus: 'Preparing project knowledge...',
@@ -173,7 +172,8 @@ export const research = {
     checkingFiles: 'Checking for files...',
     setupBackend: 'Files become available once the connection to {productName} is up.',
     noAttachedFiles: 'No Attached Files',
-    filesGoTo: 'Files uploaded here go to {target} unless removed.',
+    filesGoToProject: 'Files added here go to the project’s documents, for everyone on the project.',
+    filesGoToSession: 'Files from here belong to this chat only.',
     filesCount: '{target} Files ({count})',
     loadingFilesEllipsis: 'Loading files...',
     addFiles: 'Add files',
@@ -181,10 +181,18 @@ export const research = {
     addFile: '+ Add File',
   },
 
+  waitingText: {
+    onItsWay: 'Your text goes into the chat as soon as it is open.',
+    kept: 'This text is not in any chat yet. It goes in when you open the chat you wrote it for again.',
+    copy: 'Copy',
+    copied: 'Copied',
+    discard: 'Discard',
+  },
   inputArea: {
     subjectCleared: 'No longer asking about that file.',
     subjectClearedUndo: 'Undo',
     showFileFailed: 'The file can’t be opened right now.',
+    aiDisclosureShort: '{productName} is an AI and can be wrong. Check the sources.',
     aiDisclosure:
       '{productName} is an AI — answers can be wrong; verify them against the cited files.',
     placeholderDefault: 'Check data sources and ask a research question...',
@@ -209,6 +217,7 @@ export const research = {
     dropRefusedReadOnly: 'You can read this chat but not add files to it.',
     dropRefusedAnswering: '{productName} is answering. Attach files once the answer is complete.',
     dropRefusedQuestion: 'Answer {productName}’s question first, then attach files.',
+    dropRefusedApproval: 'First decide what {productName} may do, then you can attach files.',
     dropRefusedUploading: 'Wait until the current upload is finished.',
     selectFiles: 'Select files to upload',
     sendResponse: 'Send response',
@@ -282,8 +291,7 @@ export const research = {
     filterAll: 'All',
     filterChats: 'Chats',
     filterResearch: 'Deep Research',
-    noRuns: 'No deep research runs yet',
-    noRunsDescription: 'Deep research runs from this project will be listed here.',
+    startedByAgent: 'By {productName}',
   },
 
 

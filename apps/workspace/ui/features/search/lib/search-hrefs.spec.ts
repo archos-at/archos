@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { readDocumentLocus } from '@/features/documents/lib/document-locus'
 import { readDocumentBack, readReviewParams } from '@/features/documents/lib/open-review'
@@ -36,6 +37,11 @@ describe('documentHitHref', () => {
 
   it('carries the passage alone when it has no page', () => {
     const href = documentHitHref({ id: 'd2', shelf: 'office_shelf', projectId: null, passage: { text: 'REI 90', page: null } })
+    expect(href).toBe('/app/office-shelf?doc=d2&highlight=REI+90')
+  })
+
+  it('carries the passage alone for a file without pages, whatever the index counted', () => {
+    const href = documentHitHref({ id: 'd2', shelf: 'office_shelf', projectId: null, filename: 'Bürostandards.md', passage: { text: 'REI 90', page: 2 } })
     expect(href).toBe('/app/office-shelf?doc=d2&highlight=REI+90')
   })
 })

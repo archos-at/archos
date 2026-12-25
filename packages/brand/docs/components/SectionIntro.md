@@ -7,3 +7,4 @@ Einstieg in einen Abschnitt: Überschrift, optional ein Aussagesatz in `lead` (i
 - Graue Erklärtexte stehen in `body`, nie in `lead`.
 - Mittig nur bei `display`-Statements, die einen Abschnitt eröffnen („Das Wissen Ihres Büros wird nutzbar.“, „ARCHOS automatisiert Prozesse. Nicht Architektur.“). Alles darunter bleibt linksbündig.
 - Danach `space-16` bis zum Inhalt.
+- Auf der Website steigen die Wörter eines `display`-Statements beim Scrollen aus ihrer Zeile, wie im Hero; alle anderen Überschriften kommen als Ganzes an.

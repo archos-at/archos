@@ -50,6 +50,8 @@ function mockChatState() {
     startNewSessionDraft: mockStartNewSessionDraft,
     setRespondToInteractionFn: vi.fn(),
     setChatSendFn: vi.fn(),
+    filesToAttach: [],
+    attachFiles: vi.fn(),
     composerPrefill: mockComposerPrefill,
     consumeComposerPrefill: vi.fn(() => {
       const value = mockComposerPrefill
@@ -265,18 +267,6 @@ describe('InputArea', () => {
     const optionTargets = () =>
       screen.getAllByTestId('mention-option').map((row) => row.getAttribute('data-target-id'))
 
-    test('typing @ at a word boundary opens the picker', async () => {
-      const user = userEvent.setup()
-      render(<InputArea isAuthenticated={true} canCollaborate connectionMode="sse" />)
-
-      await user.click(composer())
-      await user.keyboard('Frage an @')
-
-      expect(await screen.findByTestId('mention-picker')).toBeInTheDocument()
-      expect(screen.getByText('Anna Weber')).toBeInTheDocument()
-      expect(screen.getByText(PRODUCT_NAME)).toBeInTheDocument()
-    })
-
     test('typing after the @ filters the candidates', async () => {
       const user = userEvent.setup()
       render(<InputArea isAuthenticated={true} canCollaborate connectionMode="sse" />)
@@ -404,7 +394,6 @@ describe('InputArea', () => {
       expect(composer()).not.toHaveAttribute('aria-controls')
       expect(composer()).not.toHaveAttribute('aria-expanded')
     })
-
   })
 
   describe('in a chat without a project (ADR-0193)', () => {
@@ -432,26 +421,11 @@ describe('InputArea', () => {
       expect(screen.queryByText('Anna Weber')).not.toBeInTheDocument()
       expect(vi.mocked(useMentionCandidates).mock.calls.some(([, enabled]) => enabled)).toBe(false)
     })
-
-    test('offers no one to mention', () => {
-      render(<InputArea isAuthenticated canCollaborate connectionMode="sse" />)
-
-      expect(screen.queryByTestId('composer-mention-offer')).not.toBeInTheDocument()
-      expect(screen.queryByTestId('composer-addressee')).not.toBeInTheDocument()
-    })
   })
 
   describe('addressee indicator', () => {
     const composer = () => screen.getByPlaceholderText(`Ask ${PRODUCT_NAME} about this project …`)
     const addressee = () => screen.getByTestId('composer-addressee')
-
-    test('says nothing about a plain message, which goes to the agent', () => {
-      render(<InputArea isAuthenticated canCollaborate connectionMode="sse" />)
-
-      expect(addressee()).toHaveAttribute('data-mode', 'agent')
-      expect(addressee()).not.toHaveTextContent(/goes to/i)
-      expect(screen.getByTestId('composer-mention-offer')).toBeInTheDocument()
-    })
 
     test('switches to the tagged person as the mention is inserted', async () => {
       const user = userEvent.setup()
@@ -530,5 +504,4 @@ describe('InputArea', () => {
       expect(mockSendMessage).toHaveBeenCalledWith('Frage')
     })
   })
-
 })

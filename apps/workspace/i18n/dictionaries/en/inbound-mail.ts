@@ -626,7 +626,6 @@ export const inboundMail = {
       held: '{count, plural, one {{names} stays in Project mail: not ready to file yet. Open it on its own.} other {{names} stay in Project mail: not ready to file yet. Open them one by one.}}',
     },
     fileSome: 'File {count}',
-    start: 'Select',
     selected: '{count} selected',
     clear: 'Clear selection',
     fileSuggested: 'File as suggested',

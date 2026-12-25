@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { ConflictError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import { PROBLEM_CONTENT_TYPE, asProblem, toProblem } from './problem'

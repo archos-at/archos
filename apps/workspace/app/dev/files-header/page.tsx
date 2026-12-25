@@ -16,6 +16,8 @@ import { primeInboundMailWaiting } from '@/hooks/use-inbound-mail-waiting'
 
 primeInboundMailWaiting('dev', { count: 3, more: false })
 
+const NEW_PAGE = { creating: false, create: async () => true }
+
 function Header() {
   const phone = usePhoneLayout()
   const [view, setView] = useState<FileView>('cards')
@@ -41,7 +43,7 @@ function Header() {
             />
           )}
           search={{ value: query, onChange: setQuery, onSubmit: () => {}, onClear: () => setQuery('') }}
-          upload={phone ? undefined : <ProjectUppyUpload onUpload={() => {}} isUploading={false} allowFolders onSendByMail={() => {}} />}
+          add={phone ? undefined : <ProjectUppyUpload onUpload={() => {}} isUploading={false} allowFolders newPage={NEW_PAGE} onNewFolder={() => {}} onImportPages={() => {}} onSendByMail={() => {}} />}
         />
       </ProjectSectionActions>
     </ProjectSectionFrame>

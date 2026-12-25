@@ -3,6 +3,7 @@
 import type { JSX, ReactNode } from 'react'
 import Link from 'next/link'
 import { Check } from 'lucide-react'
+import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
 import { useLocale, useTranslations } from '@/i18n'
 import { lawMapCopy } from '@/i18n/namespaces/law-map'
@@ -66,6 +67,15 @@ export function OutlineRow({
 
 export function Branch({ children }: { children: ReactNode }): JSX.Element {
   return <div className="ml-5 border-l pl-4 max-sm:ml-2 max-sm:pl-3">{children}</div>
+}
+
+export function Opening({ open, id, className, row, children }: { open: boolean; id?: string; className?: string; row: ReactNode; children: ReactNode }): JSX.Element {
+  return (
+    <Collapsible id={id} open={open} className={className}>
+      {row}
+      <CollapsibleContent>{children}</CollapsibleContent>
+    </Collapsible>
+  )
 }
 
 export function Unfold({ children }: { children: ReactNode }): JSX.Element {

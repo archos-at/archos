@@ -8,6 +8,7 @@ import { TechnicalSteps } from './TechnicalSteps'
 import { LookStepRows } from './LookStepRow'
 import {
   placedLookIds,
+  roundGist,
   withActionRounds,
   workRounds,
   type LinkSelection,
@@ -58,14 +59,14 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
   const layout = useMemo(() => planFan(sheetRoom(width || FALLBACK_W), cards.length), [width, cards.length])
 
   const [foldOverrides, setFoldOverrides] = useState<ReadonlyMap<number, boolean>>(new Map())
-  const rounds = useMemo(() => withActionRounds(retrievalRounds(steps), steps), [steps])
+  const rounds = useMemo(() => withActionRounds(retrievalRounds(steps), steps, live), [steps, live])
   const roundCount = rounds.length
   const unplacedSteps = useMemo(() => {
-    const placed = placedLookIds(workRounds(steps))
+    const placed = placedLookIds(workRounds(steps, live))
     return placed.size === 0
       ? steps
       : steps.filter((step) => !(step.kind === 'look' && placed.has(step.id)))
-  }, [steps])
+  }, [steps, live])
   const roundCountRef = useRef(roundCount)
   useEffect(() => {
     roundCountRef.current = roundCount
@@ -166,7 +167,7 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
     <div ref={containerRef} className="flex w-full flex-col gap-3">
       <FlowInner built={built} layout={layout} live={live ?? false} />
 
-      {!live && !showTechnicalReasoning && built.nodes.some((node) => node.type === 'round' && node.data.calls) && (
+      {!live && !showTechnicalReasoning && workRounds(steps).some((round) => roundGist(round).calls > 1) && (
         <button
           type="button"
           data-testid="reasoning-every-step"
@@ -178,7 +179,7 @@ export const ReasoningFlow: FC<ReasoningFlowProps> = (props) => {
           }}
           style={{ marginLeft: SHEET_EDGE + GUTTER }}
           className={cn(
-            'text-muted-foreground hover:text-foreground -mx-1 inline-flex min-h-8 w-fit items-center gap-1.5 rounded-control px-1 text-xs outline-none transition-colors duration-snap ease-out pointer-coarse:min-h-11 motion-reduce:transition-none',
+            'text-muted-foreground hover:text-foreground -mx-1 inline-flex min-h-8 w-fit items-center gap-1.5 rounded-control px-1 text-xs transition-colors duration-snap ease-out pointer-coarse:min-h-11 motion-reduce:transition-none',
             FOCUS_RING
           )}
         >

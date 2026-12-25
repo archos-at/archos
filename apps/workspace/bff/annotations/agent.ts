@@ -1,5 +1,5 @@
 import 'server-only'
-import { AGENT_REFUSAL_LOCALE, requireNoPersonalShelfEgress } from '@/lib/conversations/restricted-egress'
+import { AGENT_REFUSAL_LOCALE, requireNoPersonalEgress } from '@/lib/conversations/restricted-egress'
 import { NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { findConversationInOrg } from '@/lib/conversations/repository'
@@ -109,7 +109,7 @@ export async function runAgentAnnotationRequest(
   agent: AgentInRoom
 ) {
   if (carriesLabel(request) && !document.personal) {
-    await requireNoPersonalShelfEgress({ conversationId: agent.conversationId || null, locale: AGENT_REFUSAL_LOCALE }, agent.organizationId)
+    await requireNoPersonalEgress({ conversationId: agent.conversationId || null, locale: AGENT_REFUSAL_LOCALE }, agent.organizationId)
   }
   switch (request.op) {
     case 'room':

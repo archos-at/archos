@@ -16,6 +16,7 @@ import type { ProjectIntakeQuestionType } from '@/lib/project-profile/intake-typ
 import { ProjectPrimitiveValueSchema } from '@/lib/project-profile/types'
 import { isMonth, type Month } from '@/lib/projects/month'
 import { PROJECT_OUTCOMES } from '@/lib/projects/project-status'
+import { STARTER_COUNT, STARTER_KINDS } from '@/lib/projects/project-starters-types'
 
 export {
   DERIVATION_RULES,
@@ -47,6 +48,8 @@ export type IntakeStatus = (typeof INTAKE_STATUSES)[number]
 
 export const INTAKE_MODES = ['active', 'closing'] as const
 export type IntakeMode = (typeof INTAKE_MODES)[number]
+
+export const SETUP_PARAM = 'setup'
 
 export const SETUP_STEPS = ['project', 'filing', 'reading', 'questions', 'profile'] as const
 export type SetupStep = (typeof SETUP_STEPS)[number]
@@ -225,6 +228,7 @@ export const suggestionSchema = z.object({
   evidence: z.array(profileEvidenceSchema).max(MAX_PROFILE_EVIDENCE),
   alternatives: z.array(profileAlternativeSchema).max(MAX_PROFILE_ALTERNATIVES),
   decisive: z.boolean(),
+  confirmedBy: z.object({ you: z.boolean(), name: z.string().min(1).max(200).nullable() }).optional(),
 })
 export type Suggestion = z.infer<typeof suggestionSchema>
 
@@ -328,6 +332,15 @@ export const procedureViewSchema = z
   .strict()
 export type ProcedureView = z.infer<typeof procedureViewSchema>
 
+export const intakeStartSchema = z.object({
+  starters: z
+    .array(z.object({ kind: z.enum(STARTER_KINDS), documentName: z.string().min(1).max(500) }))
+    .max(STARTER_COUNT)
+    .describe('First questions the read files can answer.'),
+  unreadableDocuments: count,
+})
+export type IntakeStart = z.infer<typeof intakeStartSchema>
+
 export const intakeViewSchema = z.object({
   projectId: z.guid(),
   status: z.enum(INTAKE_STATUSES),
@@ -359,6 +372,7 @@ export const intakeViewSchema = z.object({
   locationRegister: locationRegisterViewSchema.optional(),
   setupPublished: z.boolean().optional(),
   setupStep: z.enum(SETUP_STEPS).optional(),
+  start: intakeStartSchema.optional(),
   readingProgress: z.object({
     documentsOpened: count,
     documentsTotal: count,

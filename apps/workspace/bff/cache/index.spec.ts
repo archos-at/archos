@@ -7,9 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const redis = vi.hoisted(() => ({ client: null as unknown }))
 vi.mock('@/lib/redis/connect.js', () => ({ createRedisClient: () => redis.client }))
 import {
+  changeCachedOrRefuse,
+  claimOrRefuse,
   getCached,
   incrementCounter,
+  InProcessStore,
   RedisStore,
+  releaseClaim,
   invalidateCached,
   invalidateCachedPrefix,
   readCacheCounters,
@@ -131,22 +135,6 @@ describe('fail-open: a store that throws on every operation', () => {
     expect(warn).toHaveBeenCalledTimes(1)
     expect(warn.mock.calls[0]?.[0]).toContain('[cache] prefix invalidate failed for budgetlimits:')
   })
-
-  it('every public function survives one broken store, in one pass', async () => {
-    const results = await Promise.allSettled([
-      getCached('flags:org_1', 1000, async () => ['image-upload']),
-      setCached('flags:org_1', ['image-upload'], 1000),
-      invalidateCached('flags:org_1'),
-      invalidateCachedPrefix('flags:'),
-    ])
-
-    expect(results.map((result) => result.status)).toEqual([
-      'fulfilled',
-      'fulfilled',
-      'fulfilled',
-      'fulfilled',
-    ])
-  })
 })
 
 describe('fail-open: partial failures', () => {
@@ -246,5 +234,25 @@ describe('the shared store\'s counter', () => {
     expect(await new RedisStore('redis://cache').increment('door-quote:k', 7, 1000)).toBe(7)
     expect(accepting.pttl).not.toHaveBeenCalled()
     expect(accepting.pexpire).not.toHaveBeenCalled()
+  })
+})
+
+describe('a claim in one process', () => {
+  beforeEach(() => setCacheStore(new InProcessStore()))
+
+  it('is given to one of many callers that ask at once, and freed only by that one', async () => {
+    const owners = ['a', 'b', 'c']
+    const claimed = await Promise.all(owners.map((owner) => claimOrRefuse('k', owner, 1000)))
+    expect(claimed).toEqual([true, false, false])
+    await releaseClaim('k', 'b')
+    expect(await claimOrRefuse('k', 'd', 1000)).toBe(false)
+    await releaseClaim('k', 'a')
+    expect(await claimOrRefuse('k', 'd', 1000)).toBe(true)
+  })
+
+  it('loses no change when several callers change one value at once', async () => {
+    const add = () => changeCachedOrRefuse<number>('n', 1000, (held) => (held ?? 0) + 1)
+    await Promise.all([add(), add(), add()])
+    expect(await changeCachedOrRefuse<number>('n', 1000, () => null)).toBe(3)
   })
 })

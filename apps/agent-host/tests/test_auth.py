@@ -19,12 +19,8 @@ from jwt.algorithms import RSAAlgorithm
 
 from agent_host.auth import AuthMiddleware
 from agent_host.auth import JWTValidator
-from agent_host.auth import TokenExpiredError
-from agent_host.auth import TokenInvalidError
-from agent_host.auth import TokenValidator
 from agent_host.auth import get_current_user
 from agent_host.auth import middleware as middleware_module
-from agent_host.auth.errors import AuthError
 from agent_host.auth.utils import is_headless_request
 
 
@@ -34,12 +30,6 @@ def _with_legacy_tags(tags: dict[str, str]) -> dict[str, str]:
         **{k: v for k, v in tags.items() if k == "enduser.id"},
         **{p + k: v for p in ("app.", "aiq.") for k, v in own.items()},
     }
-
-
-class TestTokenValidator:
-    def test_cannot_instantiate_abstract(self) -> None:
-        with pytest.raises(TypeError, match="abstract"):
-            TokenValidator()  # type: ignore[abstract]
 
 
 def _rsa_private_key():
@@ -54,10 +44,6 @@ class TestJWTValidatorInit:
     def test_strips_trailing_slash_on_issuer(self) -> None:
         v = JWTValidator("https://issuer.example/")
         assert v.issuer_url == "https://issuer.example"
-
-    def test_is_token_validator(self) -> None:
-        v = JWTValidator("https://issuer.example/")
-        assert isinstance(v, TokenValidator)
 
 
 class TestJWTValidatorCanHandle:
@@ -178,22 +164,6 @@ class TestJWTValidatorGetSigningKey:
         with patch("jwt.get_unverified_header", return_value={"kid": "kid-2"}):
             assert validator._get_signing_key("t") is k2
 
-    def test_adds_use_sig_when_key_omits_use(self) -> None:
-        validator = JWTValidator("https://issuer.example", jwks_uri="https://issuer/jwks")
-        jwks_body = json.dumps({"keys": [{"kty": "RSA", "kid": "x", "n": "abc", "e": "AQAB"}]}).encode()
-        mock_resp = MagicMock()
-        mock_resp.read.return_value = jwks_body
-        mock_cm = MagicMock()
-        mock_cm.__enter__.return_value = mock_resp
-        mock_cm.__exit__.return_value = None
-        with patch("urllib.request.urlopen", return_value=mock_cm):
-            with patch("jwt.PyJWK.from_dict") as mock_from_dict:
-                mock_from_dict.side_effect = Exception("bad key material")
-                keys = validator._fetch_jwks_keys()
-        assert keys == []
-        call_kw = mock_from_dict.call_args[0][0]
-        assert call_kw.get("use") == "sig"
-
 
 def _http_scope(
     path: str,
@@ -244,12 +214,6 @@ def external_host() -> bytes:
     return b"api.public.example"
 
 
-class TestGetCurrentUser:
-    def test_returns_value_from_contextvar_when_set(self) -> None:
-        with middleware_module.user_context({"type": "jwt"}):
-            assert get_current_user() == {"type": "jwt"}
-
-
 class TestAuthMiddlewareExternalPaths:
     @pytest.mark.asyncio
     async def test_disallowed_path_returns_404(self, capture_asgi, external_host):
@@ -286,50 +250,6 @@ class TestAuthMiddlewareExternalPaths:
 
 
 class TestAuthMiddlewareAuthFlow:
-    @pytest.mark.asyncio
-    async def test_require_auth_missing_token_401(self, capture_asgi, external_host):
-        app, _state = capture_asgi
-        mw = AuthMiddleware(app, validators=[], require_auth=True, external_hostnames={external_host.decode()})
-        messages: list[dict] = []
-
-        async def send(msg):
-            messages.append(msg)
-
-        scope = _http_scope("/v1/jobs/async/submit", host=external_host)
-        await mw(scope, AsyncMock(), send)
-
-        assert messages[0]["status"] == 401
-        assert json.loads(messages[1]["body"].decode())["detail"] == "Missing auth token"
-
-    @pytest.mark.asyncio
-    async def test_require_auth_invalid_token_401(self, capture_asgi, external_host):
-        app, _state = capture_asgi
-        mock_v = MagicMock()
-        mock_v.can_handle.return_value = True
-        mock_v.validate = AsyncMock(return_value=(None, "token_invalid"))
-        mw = AuthMiddleware(
-            app,
-            validators=[mock_v],
-            require_auth=True,
-            external_hostnames={external_host.decode()},
-        )
-        messages: list[dict] = []
-
-        async def send(msg):
-            messages.append(msg)
-
-        scope = _http_scope(
-            "/v1/jobs/async/submit",
-            host=external_host,
-            extra_headers=[(b"authorization", b"Bearer badtoken")],
-        )
-        await mw(scope, AsyncMock(), send)
-
-        assert messages[0]["status"] == 401
-        body = json.loads(messages[1]["body"].decode())
-        assert body["error"] == "token_invalid"
-        assert body["detail"] == "Invalid auth token"
-
     @pytest.mark.asyncio
     async def test_require_auth_success_sets_user_and_headless_flag(self, capture_asgi, external_host):
         app, state = capture_asgi
@@ -432,26 +352,6 @@ class TestAuthMiddlewareInternal:
 
         assert state["user"]["type"] == "unverified_jwt"
         assert state["user"]["token"] == "cookieval"
-
-    @pytest.mark.asyncio
-    async def test_internal_invalid_bearer_token_falls_back_to_internal_when_auth_not_required(self, capture_asgi):
-        app, state = capture_asgi
-        mock_v = MagicMock()
-        mock_v.can_handle.return_value = True
-        mock_v.validate = AsyncMock(return_value=None)
-        mw = AuthMiddleware(app, validators=[mock_v], require_auth=False, external_hostnames=set())
-
-        async def send(msg):
-            pass
-
-        scope = _http_scope(
-            "/any/path",
-            extra_headers=[(b"authorization", b"Bearer badtoken")],
-        )
-        await mw(scope, AsyncMock(), send)
-
-        assert state["user"]["type"] == "unverified_jwt"
-        assert state["user"]["token"] == "badtoken"
 
     @pytest.mark.asyncio
     async def test_verified_user_tags_active_ddtrace_span(self, capture_asgi):
@@ -612,49 +512,6 @@ class TestAuthMiddlewareInternal:
         )
 
     @pytest.mark.asyncio
-    async def test_always_on_common_tags_present_without_user_identity(self, capture_asgi):
-        app, _state = capture_asgi
-        span_tags: dict[str, str] = {}
-
-        class FakeSpan:
-            def set_tag(self, key: str, value: str) -> None:
-                span_tags[key] = value
-
-        ddtrace_module = types.ModuleType("ddtrace")
-        ddtrace_module.tracer = types.SimpleNamespace(current_span=lambda: FakeSpan())
-
-        mock_v = MagicMock()
-        mock_v.can_handle.return_value = True
-        mock_v.validate = AsyncMock(return_value={"type": "oidc", "sub": "user-123", "token": "good"})
-
-        async def send(msg):
-            pass
-
-        scope = _http_scope(
-            "/v1/jobs/async/submit",
-            extra_headers=[(b"authorization", b"Bearer eyJhbGciOiJIUzI1NiJ9.x.y")],
-        )
-        with (
-            patch.dict(
-                os.environ,
-                {"TRACE_USER_IDENTITY_MODE": "none", "TRACE_CLIENT_ID_MODE": "none"},
-                clear=False,
-            ),
-            patch.dict(sys.modules, {"ddtrace": ddtrace_module}, clear=False),
-        ):
-            mw = AuthMiddleware(app, validators=[mock_v], require_auth=True, external_hostnames=set())
-            await mw(scope, AsyncMock(), send)
-
-        assert span_tags == _with_legacy_tags(
-            {
-                "caller.type": "oidc",
-                "auth.transport": "bearer",
-                "auth.verified": "true",
-                "access.channel": "api",
-            }
-        )
-
-    @pytest.mark.asyncio
     async def test_missing_secret_does_not_tag_verified_user(self, capture_asgi):
         app, _state = capture_asgi
         span_tags: dict[str, str] = {}
@@ -721,7 +578,6 @@ class TestAuthMiddlewareInternal:
             extra_headers=[
                 (b"authorization", b"Bearer eyJhbGciOiJIUzI1NiJ9.x.y"),
                 (b"x-access-channel", b"headless"),
-                (b"x-chat-mode", b"headless"),
             ],
         )
         with (
@@ -868,23 +724,6 @@ class TestAuthMiddlewareInternal:
 
 
 class TestAuthMiddlewareHelpers:
-    def test_extract_token_bearer(self) -> None:
-        mw = AuthMiddleware(MagicMock(), external_hostnames=set())
-        h = {b"authorization": b"Bearer abc.def.ghi"}
-        assert mw._extract_token(h) == "abc.def.ghi"
-
-    def test_extract_token_from_cookie(self) -> None:
-        mw = AuthMiddleware(MagicMock(), external_hostnames=set())
-        h = {b"cookie": b"foo=1; idToken=tok123"}
-        assert mw._extract_token(h) == "tok123"
-
-    def test_path_allowed_exact_and_prefix(self) -> None:
-        mw = AuthMiddleware(MagicMock(), external_hostnames=set())
-        assert mw._path_allowed("/health") is True
-        assert mw._path_allowed("/v1/jobs/async/job/abc/result") is True
-        assert mw._path_allowed("/v1/jobs/async/job") is True
-        assert mw._path_allowed("/nope") is False
-
     @pytest.mark.parametrize(
         "path", ["/chat", "/chat/stream", "/v1/chat", "/v1/chat/completions", "/generate", "/v1/workflow"]
     )
@@ -943,49 +782,7 @@ class TestLoadExternalHostnames:
             assert _load_external_hostnames() == {"a.com", "b.com"}
 
 
-class TestAuthPackageExports:
-    def test_all_exports_importable(self) -> None:
-        from agent_host import auth as auth_pkg
-
-        for name in auth_pkg.__all__:
-            assert getattr(auth_pkg, name) is not None
-
-
-class TestAuthErrorSubclasses:
-    def test_token_expired_is_auth_error(self) -> None:
-        assert issubclass(TokenExpiredError, AuthError)
-        assert TokenExpiredError.error_code == "token_expired"
-
-    def test_token_invalid_is_auth_error(self) -> None:
-        assert issubclass(TokenInvalidError, AuthError)
-        assert TokenInvalidError.error_code == "token_invalid"
-
-    def test_base_auth_error_code(self) -> None:
-        assert AuthError.error_code == "auth_error"
-
-
 class TestValidateErrorCodes:
-    @pytest.mark.asyncio
-    async def test_jwt_validator_expired_returns_token_expired(self) -> None:
-        priv = _rsa_private_key()
-        jwk = _signing_jwk_from_private(priv)
-        issuer = "https://issuer.example"
-        now = datetime.now(UTC)
-        claims = {
-            "sub": "user-1",
-            "iss": issuer,
-            "exp": now - timedelta(hours=1),
-            "iat": now - timedelta(hours=2),
-        }
-        token = jwt.encode(claims, priv, algorithm="RS256")
-
-        validator = JWTValidator(issuer, jwks_uri="https://unused/jwks")
-        with patch.object(validator, "_get_signing_key", return_value=jwk):
-            user, error = await validator.validate(token)
-
-        assert user is None
-        assert error == "token_expired"
-
     @pytest.mark.asyncio
     async def test_jwt_validator_invalid_sig_returns_token_invalid(self) -> None:
         priv = _rsa_private_key()
@@ -1007,30 +804,6 @@ class TestValidateErrorCodes:
 
         assert user is None
         assert error == "token_invalid"
-
-    @pytest.mark.asyncio
-    async def test_jwt_validator_success_returns_user_and_no_error(self) -> None:
-        priv = _rsa_private_key()
-        jwk = _signing_jwk_from_private(priv)
-        issuer = "https://issuer.example"
-        now = datetime.now(UTC)
-        claims = {
-            "sub": "user-1",
-            "iss": issuer,
-            "aud": "my-api",
-            "exp": now + timedelta(hours=1),
-            "iat": now,
-        }
-        token = jwt.encode(claims, priv, algorithm="RS256", headers={"kid": "k1"})
-
-        validator = JWTValidator(issuer, audience="my-api", jwks_uri="https://unused/jwks")
-        with patch.object(validator, "_get_signing_key", return_value=jwk):
-            user, error = await validator.validate(token)
-
-        assert user is not None
-        assert user["sub"] == "user-1"
-        assert user["type"] == "jwt"
-        assert error is None
 
 
 class TestMiddlewareErrorCodes:

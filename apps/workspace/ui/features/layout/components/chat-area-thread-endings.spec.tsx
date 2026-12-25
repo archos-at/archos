@@ -254,6 +254,41 @@ describe('ChatArea — opening a thread, its endings and its dock', () => {
     expect(derivation()).toMatchObject({ endedAs: 'failed', isInterrupted: false })
   })
 
+  test('a turn a restart cut off is interrupted, not stopped, and the newest one offers to go on', () => {
+    const cut = { stopped: true, interrupted: true } as const
+    use(thread([question(), answer('Halber Satz', cut)]))
+    render(<ChatArea isAuthenticated={true} />)
+
+    expect(derivation()).toMatchObject({ isInterrupted: true, isStopped: false, restarted: true })
+    expect(derivation()).toHaveProperty('onContinue', expect.any(Function))
+  })
+
+  test('a restart before the first step still says so after a reload', () => {
+    use(thread([question({ thinkingSteps: [], interrupted: true })]))
+    render(<ChatArea isAuthenticated={true} />)
+
+    expect(derivation()).toMatchObject({ isInterrupted: true, restarted: true })
+    expect(derivation()).toHaveProperty('onContinue', expect.any(Function))
+  })
+
+  test('a question with no step, no answer and no word of why still offers to go on', () => {
+    use(thread([question({ thinkingSteps: [], addressees: { agent: true, users: [] } })]))
+    render(<ChatArea isAuthenticated={true} />)
+
+    expect(derivation()).toMatchObject({ isInterrupted: true, restarted: false })
+    expect(derivation()).toHaveProperty('onContinue', expect.any(Function))
+  })
+
+  test.each([
+    ['meant for a colleague', { addressees: { agent: false, users: ['user-2'] }, mentions: [] }],
+    ['still being sent', { mentions: [] }],
+  ])('a message %s is never an interrupted turn', (_case, sent) => {
+    use(thread([question({ thinkingSteps: [], ...sent })]))
+    render(<ChatArea isAuthenticated={true} />)
+
+    expect(mockChatThinking).not.toHaveBeenCalled()
+  })
+
   test('a turn the queue refused is not handled, not failed and not done', () => {
     use(
       thread([
@@ -314,18 +349,18 @@ describe('ChatArea — opening a thread, its endings and its dock', () => {
 
       act(() => onStatus('reconnecting'))
       act(() => void vi.advanceTimersByTime(RESTORING_NOTE_AFTER_MS - 1))
-      expect(dock).not.toHaveTextContent(/restoring the connection/i)
+      expect(dock).not.toHaveTextContent(/connecting/i)
 
       act(() => void vi.advanceTimersByTime(1))
-      expect(dock).toHaveTextContent(/restoring the connection/i)
-      expect(announced()).toHaveTextContent(/restoring the connection/i)
+      expect(dock).toHaveTextContent(/connecting/i)
+      expect(announced()).toHaveTextContent(/connecting/i)
       expect(screen.queryByTestId('error-card')).not.toBeInTheDocument()
       expect(dock).not.toHaveTextContent(/connection lost/i)
 
       act(() => onStatus('open'))
       expect(announced()).toBeEmptyDOMElement()
       vi.useRealTimers()
-      await waitFor(() => expect(dock).not.toHaveTextContent(/restoring the connection/i))
+      await waitFor(() => expect(dock).not.toHaveTextContent(/connecting/i))
     } finally {
       act(() => onStatus('closed'))
       vi.useRealTimers()
@@ -341,11 +376,11 @@ describe('ChatArea — opening a thread, its endings and its dock', () => {
       const dock = screen.getByTestId('thread-status-dock')
       act(() => onStatus('reconnecting'))
       act(() => void vi.advanceTimersByTime(RESTORING_NOTE_AFTER_MS))
-      expect(dock).not.toHaveTextContent(/restoring the connection/i)
+      expect(dock).not.toHaveTextContent(/connecting/i)
 
       use(thread([question(), answer('Antwort')], { isStreaming: true, currentUserMessageId: 'user-1' }))
       rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-      expect(dock).toHaveTextContent(/restoring the connection/i)
+      expect(dock).toHaveTextContent(/connecting/i)
 
       const lost: MessageFixture = { id: 'err-conn', role: 'assistant', content: '', messageType: 'error', errorData: { errorCode: 'connection.failed' } }
       use(thread([question(), answer('Antwort'), lost], { isStreaming: true, currentUserMessageId: 'user-1' }))

@@ -76,7 +76,6 @@ function TerritoryField({ values, onTerritories, disabled, territories, optional
 
 export function EntryForm({ values, onChange, disabled, showLicence, territories }: EntryFormProps): JSX.Element {
   const t = useTranslations(baseKnowledgeCopy)
-  const { locale } = useLocale()
   const [more, setMore] = useState(false)
   const set = <K extends keyof EntryValues>(key: K, value: EntryValues[K]) => onChange({ ...values, [key]: value })
   const directive = values.kind === 'authority_directive'
@@ -196,8 +195,6 @@ export function EntryForm({ values, onChange, disabled, showLicence, territories
                   id="bk-in-force"
                   value={values.inForceFrom ?? ''}
                   onChange={(day) => set('inForceFrom', day || null)}
-                  locale={locale}
-                  tokens={{ day: t('field.dateTokens.day'), month: t('field.dateTokens.month'), year: t('field.dateTokens.year') }}
                 />
               )}
               <FieldDescription>{t('field.inForceFromHint')}</FieldDescription>

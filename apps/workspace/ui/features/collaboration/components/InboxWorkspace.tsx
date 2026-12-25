@@ -3,270 +3,323 @@
 import type { JSX, ReactNode } from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { Archive } from 'lucide-react'
-import { toast } from 'sonner'
+import { ArrowLeft } from 'lucide-react'
+import type { ArrivingUpload } from '@/adapters/api/upload-batches-client'
 import { Button } from '@/components/ui/button'
-import { EmptyState } from '@/components/ui/empty-state'
 import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslations } from '@/i18n'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
-import type { InboxItemView, InboxListFilter } from '@/lib/inbox/types'
+import type { InboxItemView } from '@/lib/inbox/types'
+import { UploadPane, useArrivingUploads } from '@/features/uploads'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { cn } from '@/lib/utils'
 import { useInboxList } from '../hooks/use-inbox'
-import { markOf } from '../hooks/use-inbox-mark'
+import { useInboxKeys } from '../hooks/use-inbox-keys'
+import { finishesAtSource, useInboxMoves } from '../hooks/use-inbox-moves'
 import { MARK_CLIENT, type InboxMarkClient } from '../hooks/use-mark-answer'
-import { ARCHIVE_UNDO_MS, useUndoableArchive } from '../hooks/use-undoable-archive'
-import { newestFirstOverdueOnTop, nextAfterLeaving, sameDocumentAs } from '../lib/inbox-entry-order'
-import { isOpenRequest } from '../lib/inbox-queue'
-import { InboxEntry } from './InboxEntry'
+import { useSteadyInbox } from '../hooks/use-steady-inbox'
+import { useWaitingOn } from '../hooks/use-waiting-on'
+import { nextAfterLeaving } from '../lib/inbox-entry-order'
+import { askersOf } from '../lib/inbox-askers'
+import { headlineOf } from '../lib/inbox-headline'
+import { newsByProject } from '../lib/inbox-matters'
+import { outlastsDone } from '../lib/inbox-queue'
+import { inboxShelfOf, SHELF_FILTER, type InboxShelf } from '../lib/inbox-tabs'
+import { InboxDesk } from './InboxDesk'
+import type { InboxEntryMoves } from './InboxEntry'
 import { InboxOpened, isSettledByAnswer } from './InboxOpened'
-import { InboxQueueSkeleton } from './InboxSkeleton'
+import { InboxShelfList } from './InboxShelfList'
+import { InboxSteps } from './InboxSteps'
 
-export const INBOX_TABS = ['waiting', 'news', 'archived'] as const
-export type InboxTab = (typeof INBOX_TABS)[number]
+/** Where list and opened entry do not fit side by side, the page starts with the list. */
+const ONE_PANE_QUERY = '(width < 64rem)'
 
-const TAB_FILTER: Record<InboxTab, InboxListFilter> = { waiting: 'requests', news: 'all', archived: 'archived' }
-const TAB_LABEL = { waiting: 'inbox.queue.waiting', news: 'inbox.queue.news', archived: 'inbox.filters.archived' } as const
-const EMPTY = {
-  waiting: ['inbox.empty.needsMeTitle', 'inbox.empty.needsMeDescription'],
-  news: ['inbox.empty.allTitle', 'inbox.empty.allDescription'],
-  archived: ['inbox.empty.archivedTitle', 'inbox.empty.archivedDescription'],
-} as const
+const NO_UPLOADS: readonly ArrivingUpload[] = []
 
-export function inboxTabOf(value: string | null | undefined): InboxTab {
-  return INBOX_TABS.find((tab) => tab === value) ?? 'waiting'
-}
+/** The same entry comes back for the next occurrence, so what was answered is this one and not the entry. */
+const occurrenceOf = (item: InboxItemView): string => `${item.id} ${item.updatedAt}`
 
 export interface InboxWorkspaceProps {
   viewerId?: string | null
   offer?: ReactNode
-  title?: string
-  back?: ReactNode
+  rules?: ReactNode
   markClient?: InboxMarkClient
 }
 
-export function InboxWorkspace({ viewerId = null, offer = null, title, back = null, markClient = MARK_CLIENT }: InboxWorkspaceProps): JSX.Element {
+export function InboxWorkspace({ viewerId = null, offer = null, rules = null, markClient = MARK_CLIENT }: InboxWorkspaceProps): JSX.Element {
   const t = useTranslations(collaborationCopy)
   const router = useRouter()
   const pathname = usePathname() ?? '/app/inbox'
   const params = useSearchParams()
-  const tab = inboxTabOf(params?.get('tab'))
-  const pickedId = params?.get('item') ?? null
-  const list = useInboxList(true, TAB_FILTER[tab])
-  const archiveLater = useUndoableArchive(list.archive)
-  const known = useRef(new Map<string, InboxItemView>())
-  known.current = new Map(list.items.map((item) => [item.id, item]))
-  const { refresh } = list
-  const resolveLater = useUndoableArchive(
-    useCallback(
-      async (itemId: string): Promise<void> => {
-        const target = known.current.get(itemId)
-        const mark = target ? markOf(target) : null
-        if (!mark) return
-        try {
-          await markClient.update(mark.documentId, mark.annotationId, { status: 'resolved', expectedStatus: 'open' })
-        } catch {
-          toast.error(t('inbox.mark.failed'))
-        }
-        refresh()
-      },
-      [markClient, refresh, t]
-    )
-  )
-  const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set())
+  const shelf = inboxShelfOf(params?.get('tab'))
+  const openId = params?.get('item') ?? null
+  const onePane = useMediaQuery(ONE_PANE_QUERY)
 
-  const entries = useMemo(() => {
-    const hidden = (item: InboxItemView): boolean =>
-      archiveLater.pendingIds.has(item.id) || resolveLater.pendingIds.has(item.id) || (tab === 'waiting' && answered.has(item.id))
-    const shown = list.items.filter((item) => !hidden(item) && (tab !== 'news' || !isOpenRequest(item)))
-    return newestFirstOverdueOnTop(shown)
-  }, [list.items, archiveLater.pendingIds, resolveLater.pendingIds, answered, tab])
-  const picked = entries.find((item) => item.id === pickedId) ?? entries[0] ?? null
-  const sameDocument = useMemo(() => {
-    const rest = picked ? sameDocumentAs(entries, picked) : []
-    return rest.length > 0 ? { next: rest[0], remaining: rest.length } : null
-  }, [entries, picked])
+  const requests = useInboxList(true, shelf ? SHELF_FILTER[shelf] : 'requests')
+  const news = useInboxList(shelf === null, 'news')
+  const waitingOn = useWaitingOn()
+  const uploads = useArrivingUploads(shelf === null)
+  const deskLoading = requests.loading || (!shelf && (news.loading || uploads === null))
+  const steady = useSteadyInbox({ requests, news, arriving: uploads ?? NO_UPLOADS }, { ready: !deskLoading, onScreen: !(onePane && openId) })
+  const arriving = steady.arriving
+  const requestMoves = useInboxMoves(requests, markClient)
+  const newsMoves = useInboxMoves(news, markClient)
+  const [answered, setAnswered] = useState<ReadonlySet<string>>(new Set())
+  const [laterOpen, setLaterOpen] = useState(false)
+
+  const open = useMemo(
+    () => steady.requests.filter((item) => !requestMoves.leaving.has(item.id) && !(shelf !== 'done' && answered.has(occurrenceOf(item)))),
+    [steady.requests, requestMoves.leaving, answered, shelf]
+  )
+  const happened = useMemo(() => steady.news.filter((item) => !newsMoves.leaving.has(item.id)), [steady.news, newsMoves.leaving])
+  const askers = useMemo(() => (shelf ? [] : askersOf(open, happened)), [shelf, open, happened])
+  const toDo = useMemo(() => askers.flatMap((asker) => asker.matters), [askers])
+  const changed = useMemo(() => (shelf ? [] : newsByProject(happened, toDo)), [shelf, happened, toDo])
+  const entries = useMemo(
+    () => (shelf ? open : [...toDo.flatMap((matter) => matter.requests), ...changed.flatMap((block) => block.matters.map((matter) => matter.news[0]))]),
+    [shelf, open, toDo, changed]
+  )
+
+  const named = [...open, ...happened].find((item) => item.id === openId) ?? null
+  const upload = openId !== null && !named && arriving.some((one) => one.id === openId) ? openId : null
+  const [openedByItself, setOpenedByItself] = useState<string | null>(null)
+  const first = named || onePane || upload || requests.loading ? null : (entries.find((item) => item.id === openedByItself) ?? entries[0] ?? null)
+  if ((first?.id ?? null) !== openedByItself) setOpenedByItself(first?.id ?? null)
+  const picked = named ?? first
+
+  /** Whether the opened entry is a page of its own in the history, so the browser's back leads to the list too. */
+  const pageAdded = useRef(false)
 
   const go = useCallback(
-    (next: { tab?: InboxTab; item?: string | null }): void => {
+    (next: { shelf?: InboxShelf | null; item?: string | null }): void => {
       const query = new URLSearchParams(params?.toString() ?? '')
-      if (next.tab) {
-        if (next.tab === 'waiting') query.delete('tab')
-        else query.set('tab', next.tab)
+      const set = (key: string, value: string | null | undefined): void => (value ? query.set(key, value) : query.delete(key))
+      if (next.shelf !== undefined) {
+        set('tab', next.shelf)
         query.delete('item')
       }
-      if (next.item !== undefined) {
-        if (next.item) query.set('item', next.item)
-        else query.delete('item')
-      }
+      if (next.item !== undefined) set('item', next.item)
       const search = query.toString()
-      router.replace(search ? `${pathname}?${search}` : pathname, { scroll: false })
+      const opens = onePane && Boolean(next.item) && !openId
+      if (next.item !== undefined) pageAdded.current = opens || (pageAdded.current && next.item !== null)
+      router[next.shelf !== undefined || opens ? 'push' : 'replace'](search ? `${pathname}?${search}` : pathname, { scroll: false })
     },
-    [params, pathname, router]
+    [params, pathname, router, onePane, openId]
   )
+
+  const listOf = useCallback((item: InboxItemView) => (news.items.some((one) => one.id === item.id) ? { list: news, moves: newsMoves } : { list: requests, moves: requestMoves }), [news, newsMoves, requests, requestMoves])
 
   const pick = useCallback(
     (item: InboxItemView): void => {
       go({ item: item.id })
-      if (!item.read) void list.markRead([item.id])
+      if (!item.read) void listOf(item).list.markRead([item.id])
     },
-    [go, list]
+    [go, listOf]
   )
+
+  const pickUpload = useCallback((one: ArrivingUpload): void => go({ item: one.id }), [go])
+
+  const backToList = useCallback((): void => {
+    if (!pageAdded.current) return go({ item: null })
+    pageAdded.current = false
+    router.back()
+  }, [go, router])
+
+  const heading = useRef<HTMLHeadingElement>(null)
+  const { show } = steady
+  const showWaiting = useCallback((): void => {
+    show()
+    heading.current?.focus()
+  }, [show])
+
+  const root = useRef<HTMLDivElement>(null)
+  const scrolledTo = useRef<string | null>(null)
+  useEffect(() => {
+    if (!named || scrolledTo.current === named.id) return
+    scrolledTo.current = named.id
+    root.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' })
+  }, [named])
+
+  const readingId = onePane ? (named?.id ?? upload) : null
+  const lastRead = useRef<string | null>(null)
+  useEffect(() => {
+    const focus = (selector: string): void => root.current?.querySelector<HTMLElement>(selector)?.focus()
+    if (readingId) focus('[data-testid="inbox-pane-back"]')
+    else {
+      pageAdded.current = false
+      if (lastRead.current) focus(`[data-item-id="${CSS.escape(lastRead.current)}"]`)
+    }
+    lastRead.current = readingId
+  }, [readingId])
 
   const leave = useCallback(
-    (itemId: string): void => {
-      if (picked?.id !== itemId) return
-      const next = nextAfterLeaving(entries, itemId)
-      if (next) pick(next)
-      else go({ item: null })
-    },
-    [entries, picked, pick, go]
-  )
-
-  const archive = useCallback(
-    (itemId: string): void => {
-      leave(itemId)
-      archiveLater.request(itemId)
-      toast(t('inbox.archived'), { duration: ARCHIVE_UNDO_MS, action: { label: t('inbox.undo'), onClick: () => archiveLater.undo(itemId) } })
-    },
-    [archiveLater, leave, t]
-  )
-
-  const resolve = useCallback(
     (item: InboxItemView): void => {
-      leave(item.id)
-      resolveLater.request(item.id)
-      toast(t('inbox.mark.resolved'), { duration: ARCHIVE_UNDO_MS, action: { label: t('inbox.undo'), onClick: () => resolveLater.undo(item.id) } })
+      if (picked?.id !== item.id) return
+      const wasRequest = open.includes(item)
+      const next = wasRequest && !shelf && !onePane ? nextAfterLeaving(open, item.id) : null
+      if (next) return pick(next)
+      if (onePane) return backToList()
+      go({ item: null })
     },
-    [leave, resolveLater, t]
+    [picked, open, shelf, onePane, go, pick, backToList]
   )
 
-  const answer = useCallback(
-    (item: InboxItemView): void => {
-      if (!isSettledByAnswer(item)) return
-      leave(item.id)
-      setAnswered((current) => new Set(current).add(item.id))
-      refresh()
-    },
-    [leave, refresh]
-  )
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      const target = event.target as HTMLElement | null
-      if (event.metaKey || event.ctrlKey || event.altKey || target?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]')) return
-      const key = event.key.toLowerCase()
-      const at = entries.findIndex((item) => item.id === picked?.id)
-      if (key === 'j' || key === 'k') {
-        const next = entries[at < 0 ? 0 : Math.min(entries.length - 1, Math.max(0, at + (key === 'j' ? 1 : -1)))]
-        if (next) pick(next)
-      } else if (!picked) return
-      else if (key === 'enter' && picked.href && !target?.closest('button, a')) router.push(picked.href)
-      else if (key === 'e' && !picked.archived) archive(picked.id)
-      else if (key === 'r') document.querySelector<HTMLTextAreaElement>('[data-testid="inbox-opened-reply"]')?.focus()
-      else if (key === 'u') void (picked.read ? list.markUnread([picked.id]) : list.markRead([picked.id]))
-      else return
-      event.preventDefault()
+  const moves = useMemo<InboxEntryMoves>(() => {
+    const aboutToLeave = (item: InboxItemView) => {
+      leave(item)
+      return listOf(item).moves
     }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [entries, pickedId, picked, pick, archive, list, router])
+    return {
+      finish: (item) => {
+        const matter = toDo.find((one) => one.requests.includes(item)) ?? changed.flatMap((block) => block.matters).find((one) => one.news.includes(item))
+        const last = matter && matter.requests.length <= 1 && !finishesAtSource(item)
+        const all = last ? [...matter.requests, ...matter.news] : []
+        const by = aboutToLeave(item)
+        if (all.length < 2) return by.finish(item)
+        by.finishAll(all, matter?.requests.some(outlastsDone) ? t('inbox.moved.staysOpen') : undefined)
+        if (matter?.requests.length) news.refresh()
+      },
+      postpone: (item, until) => aboutToLeave(item).postpone(item, until),
+      bringBack: (item) => aboutToLeave(item).bringBack(item),
+    }
+  }, [leave, listOf, toDo, changed, news, t])
 
-  const count = (key: InboxTab): number => (key === 'waiting' ? list.counts.requests : key === 'news' ? list.counts.unread : 0)
-  const hasAnything = entries.length > 0 || list.pending > 0 || list.counts.unread > 0
-  const archiveAll = (): void => {
-    go({ item: null })
-    void list.archiveAll().then((archivedAt) => {
-      if (!archivedAt) return
-      toast(t('inbox.archivedAll'), {
-        duration: ARCHIVE_UNDO_MS,
-        action: { label: t('inbox.undo'), onClick: () => void list.unarchiveAll(archivedAt) },
-      })
-    })
+  const passedOn = useCallback(
+    (item: InboxItemView): void => {
+      leave(item)
+      setAnswered((current) => new Set(current).add(occurrenceOf(item)))
+      requests.refresh()
+    },
+    [leave, requests]
+  )
+
+  const answer = useCallback((item: InboxItemView): void => (isSettledByAnswer(item) ? passedOn(item) : undefined), [passedOn])
+
+  useInboxKeys({
+    entries,
+    picked,
+    pick,
+    ...moves,
+    askLater: () => setLaterOpen(true),
+    toggleRead: (item) => void (item.read ? listOf(item).list.markUnread([item.id]) : listOf(item).list.markRead([item.id])),
+  })
+
+  const matter = picked ? ([...toDo, ...changed.flatMap((block) => block.matters)].find((one) => one.requests.includes(picked) || one.news.includes(picked)) ?? null) : null
+  const steps = matter ? (matter.requests.length > 0 ? matter.requests : matter.news) : []
+  const opened = picked !== null || upload !== null
+  const known = !requests.loading && !requests.error
+
+  const headline = (): string => {
+    if (shelf) return t(`inbox.shelf.${shelf}`)
+    if (!known) return t('inbox.title')
+    return headlineOf(askers, t)
   }
 
+  const cameIn = [
+    ...(['sending', 'reading'] as const).flatMap((stage) => {
+      const count = arriving.filter((one) => one.sending === (stage === 'sending')).reduce((sum, one) => sum + one.expected, 0)
+      return count > 0 ? [t(`inbox.arriving.${stage}`, { count })] : []
+    }),
+    ...(changed.length > 0 ? [t('inbox.news.count', { count: changed.reduce((sum, block) => sum + block.matters.length, 0) })] : []),
+  ].join(', ')
+
   return (
-    <div className="flex h-full min-h-0 flex-col" data-testid="inbox-workspace">
-      <div className="border-base flex flex-wrap items-end justify-between gap-x-4 gap-y-2 border-b pb-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          {back}
-          {title && <h1 className={PAGE_TITLE_CLASS}>{title}</h1>}
-        </div>
-        <div className="flex min-h-8 min-w-0 flex-wrap items-center gap-2" data-testid="inbox-head-controls">
-          <ToggleGroup type="single" segmented size="sm" value={tab} onValueChange={(value) => value && go({ tab: inboxTabOf(value) })} aria-label={t('inbox.filters.ariaLabel')}>
-            {INBOX_TABS.map((key) => (
-              <ToggleGroupItem key={key} value={key} data-testid={`inbox-tab-${key}`}>
-                {t(TAB_LABEL[key])}
-                {count(key) > 0 && <span className="text-muted-foreground tabular-nums" data-testid={`inbox-tab-count-${key}`}>{count(key)}</span>}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-          <Button
-            variant="ghost"
-            size="sm"
-            className={cn('text-muted-foreground shrink-0', tab === 'archived' && 'invisible max-sm:hidden')}
-            aria-hidden={tab === 'archived' || undefined}
-            tabIndex={tab === 'archived' ? -1 : undefined}
-            disabled={tab === 'archived' || !hasAnything || list.mutating}
-            onClick={archiveAll}
-            data-testid="inbox-archive-all"
-          >
-            <Archive aria-hidden />
-            {t('inbox.archiveAll')}
-          </Button>
-        </div>
-      </div>
-
-      {offer}
-
-      {!list.loading && !list.error && entries.length === 0 ? (
-        <div className="flex min-h-0 flex-1 items-center justify-center pb-16" data-testid="inbox-entries">
-          <EmptyState title={t(EMPTY[tab][0])} description={t(EMPTY[tab][1])} className="border-0 bg-transparent" />
-        </div>
-      ) : (
-        <div className="grid min-h-0 flex-1 lg:grid-cols-[minmax(0,27rem)_minmax(0,1fr)]">
-          <div className="scroll-fade-bottom min-h-0 overflow-y-auto pb-6" data-testid="inbox-entries">
-            {list.loading ? (
-              <InboxQueueSkeleton />
-            ) : list.error ? (
-              <EmptyState title={t('inbox.errors.loadFailed')} />
-            ) : (
-              <ul className="flex flex-col">
-                {entries.map((item) => (
-                  <li key={item.id}>
-                    <InboxEntry item={item} current={item.id === picked?.id} onPick={pick} />
-                  </li>
-                ))}
-                {list.hasMore && (
-                  <li className="px-4 pt-3">
-                    <Button variant="ghost" size="sm" disabled={list.loadingMore} onClick={list.loadMore}>
-                      {list.loadingMore ? t('inbox.loadingMore') : t('inbox.loadMore')}
-                    </Button>
-                  </li>
+    <div ref={root} className="grid h-full min-h-0 w-full lg:grid-cols-[27rem_minmax(0,1fr)]" data-testid="inbox-workspace">
+      <div className={cn('min-h-0 min-w-0 overflow-y-auto px-5 pb-10 pt-6 md:px-8 md:pt-10', onePane && opened && 'hidden')} onPointerEnter={steady.onPointerEnter} onPointerLeave={steady.onPointerLeave} data-testid="inbox-list">
+        <header className={cn('flex flex-col items-start', shelf ? 'gap-2 pb-8' : 'gap-1 pb-5')}>
+          {shelf && (
+            <Button variant="ghost" size="sm" className="arrives text-muted-foreground -ms-2.5" onClick={() => go({ shelf: null })} data-testid="inbox-shelf-back" data-attr="inbox-shelf-back">
+              <ArrowLeft aria-hidden />
+              {t('inbox.title')}
+            </Button>
+          )}
+          <h1 key={shelf ?? 'desk'} ref={heading} tabIndex={-1} className={cn('arrives text-balance', PAGE_TITLE_CLASS)} data-testid="inbox-standing">
+            {headline()}
+          </h1>
+          {/* Its line is always there, so what comes in never pushes the list. */}
+          {!shelf && (
+            <div className="flex h-6 w-full min-w-0 items-center gap-4 text-sm" data-testid="inbox-arrivals">
+              {!deskLoading && askers.length > 0 && cameIn && (
+                <a href="#inbox-changed" title={cameIn} className="arrives text-muted-foreground hover:text-foreground min-w-0 truncate underline-offset-4 hover:underline" data-testid="inbox-came-in">
+                  {cameIn}
+                </a>
+              )}
+              <span role="status" className="contents">
+                {steady.waiting > 0 && (
+                  <Button variant="link" className="arrives h-6 shrink-0 p-0" onClick={showWaiting} data-testid="inbox-show-waiting" data-attr="inbox-show-waiting">
+                    {t('inbox.showArrived', { count: steady.waiting })}
+                  </Button>
                 )}
-              </ul>
-            )}
+              </span>
+            </div>
+          )}
+        </header>
+        {shelf ? (
+          <InboxShelfList shelf={shelf} entries={open} list={requests} openId={picked?.id ?? null} onPick={pick} />
+        ) : (
+          <InboxDesk
+            askers={askers}
+            arriving={uploads && arriving}
+            changed={changed}
+            openId={picked?.id ?? upload}
+            viewerId={viewerId}
+            requests={requests}
+            news={news}
+            waitingOn={waitingOn}
+            onPick={pick}
+            onPickUpload={pickUpload}
+            onSeenAll={() => newsMoves.finishAll(changed.flatMap((block) => happened.filter((item) => block.itemIds.includes(item.id))))}
+          />
+        )}
+        {shelf === null && !deskLoading && !waitingOn.loading && (
+          <footer className="arrives flex flex-col items-start gap-4 pt-10">
+            <nav className="-ms-2.5 flex flex-wrap items-center" aria-label={t('inbox.shelf.label')}>
+              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => go({ shelf: 'later' })} data-testid="inbox-shelf-later" data-attr="inbox-shelf-later">
+                {t('inbox.shelf.later')}
+                {requests.counts.later > 0 && <span className="tabular-nums">{requests.counts.later}</span>}
+              </Button>
+              <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => go({ shelf: 'done' })} data-testid="inbox-shelf-done" data-attr="inbox-shelf-done">
+                {t('inbox.shelf.done')}
+              </Button>
+              {rules}
+            </nav>
+            {offer}
+          </footer>
+        )}
+      </div>
+      <div className={cn('bg-sheet border-base min-h-0 min-w-0 overflow-y-auto lg:border-s', !opened && 'max-lg:hidden')} data-testid="inbox-pane">
+        {onePane && opened && (
+          <Button variant="ghost" className="text-muted-foreground m-2" onClick={backToList} data-testid="inbox-pane-back" data-attr="inbox-pane-back">
+            <ArrowLeft aria-hidden />
+            {t('inbox.title')}
+          </Button>
+        )}
+        {upload ? (
+          <div className="max-w-3xl px-5 py-6 md:px-10 md:py-10">
+            <h2 className="pb-2 text-xl font-medium leading-snug">
+              {arriving.filter((one) => one.id === upload).map((one) => t(one.sending ? 'inbox.arriving.sending' : 'inbox.arriving.reading', { count: one.expected }))}
+            </h2>
+            <UploadPane key={upload} batchId={upload} />
           </div>
-
-          <section className={cn('border-base min-h-0 p-6 lg:border-l', !picked && 'max-lg:hidden')} aria-label={t('inbox.page.opened')} data-testid="inbox-opened">
-            {picked && (
-              <InboxOpened
-                key={picked.id}
-                item={picked}
-                viewerId={viewerId}
-                sameDocument={sameDocument}
-                markClient={markClient}
-                onArchive={archive}
-                onUnarchive={(itemId) => void list.unarchive(itemId)}
-                onResolve={resolve}
-                onAnswered={answer}
-                onPick={pick}
-              />
-            )}
-          </section>
-        </div>
-      )}
+        ) : picked ? (
+          <InboxOpened
+            key={picked.id}
+            item={picked}
+            viewerId={viewerId}
+            markClient={markClient}
+            moves={moves}
+            steps={<InboxSteps items={steps} open={picked} onPick={pick} />}
+            happened={matter && matter.requests.length > 0 ? matter.news.filter((item) => item.id !== picked.id) : []}
+            onPick={pick}
+            laterOpen={laterOpen}
+            onLaterOpenChange={setLaterOpen}
+            onAnswered={answer}
+            onPassedOn={passedOn}
+          />
+        ) : (
+          known && !news.loading && <p className="arrives text-muted-foreground grid h-full place-items-center p-10 text-center">{t('inbox.page.nothingOpen')}</p>
+        )}
+      </div>
     </div>
   )
 }

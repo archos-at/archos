@@ -1,3 +1,4 @@
+// @disk-inputs: ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json
 /**
  * @vitest-environment node
  *
@@ -10,8 +11,7 @@
  * member, a record reached by a released relation, and another office's or
  * another country's rows all count.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@… TEST_OWNER_DATABASE_URL=postgres://app_owner@… \
- *     npx vitest run bff/base-knowledge/store/visibility.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/store/visibility.integration.spec.ts
  */
 
 import { readFileSync } from 'node:fs'

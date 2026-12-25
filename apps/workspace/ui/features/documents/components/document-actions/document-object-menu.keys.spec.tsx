@@ -1,10 +1,15 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { SelectionKey } from '../../lib/selection-key'
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { DocumentActionsTrigger, DocumentObjectMenu, DocumentSelectionMenuContext } from './document-object-menu'
+import { DocumentActionsTrigger, DocumentObjectMenu } from './document-object-menu'
+import { SelectionMenuProvider } from './selection-menu'
 import { READ_ONLY_DOCUMENT_ACTIONS, type DocumentActionKind } from './action-entries'
+import { FileCard } from '../file-card'
+import { RovingGrid } from '../file-grid'
 import { FileListView } from '../file-list-view'
+import { FolderCard } from '../folder-navigation'
+import { FolderActionsTrigger, FolderObjectMenu } from '../folder-object-menu'
 import type { FileItem } from '../../file-types'
 
 function fileItem(id: string, filename: string, createdAt: string): FileItem {
@@ -48,7 +53,7 @@ function MenuList({ actions, picked }: { actions?: readonly DocumentActionKind[]
     />
   )
   if (!picked) return list
-  return <DocumentSelectionMenuContext.Provider value={{ ids: picked, entries: [] }}>{list}</DocumentSelectionMenuContext.Provider>
+  return <SelectionMenuProvider menu={{ ids: picked, entries: [] }}>{list}</SelectionMenuProvider>
 }
 
 const rowOf = (id: string): HTMLElement => {
@@ -122,5 +127,67 @@ describe('DocumentObjectMenu — a read-only folder says so', () => {
     expect(items[0]).toHaveTextContent('Read only')
     expect(items[0]).toHaveAttribute('data-disabled')
     expect(screen.queryByRole('menuitem', { name: /rename/i })).not.toBeInTheDocument()
+  })
+})
+
+describe('DocumentObjectMenu — the ⋯ in the Tab order', () => {
+  it('is reached from its own row and no other: one Tab to it, the next one out of the list', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <MenuList />
+        <button type="button">after the list</button>
+      </>
+    )
+    rowOf('doc-1').focus()
+    await user.tab()
+    expect(within(rowOf('doc-1')).getByTestId('document-actions-trigger')).toHaveFocus()
+    await user.tab()
+    expect(screen.getByText('after the list')).toHaveFocus()
+  })
+
+  it('follows its folder, and no other folder’s stands in the way', async () => {
+    const user = userEvent.setup()
+    const folders = ['Pläne', 'Bescheide'].map((name) => ({ id: name, parentId: null, name, path: name }))
+    render(
+      <>
+        <RovingGrid>
+          {folders.map((folder) => (
+            <FolderObjectMenu key={folder.id} folder={folder} folders={folders} onOpen={vi.fn()} onRename={vi.fn()} onDelete={vi.fn()}>
+              <FolderCard folder={folder} itemCount={1} onOpen={vi.fn()} onRenameFolder={vi.fn()} onDeleteFolder={vi.fn()} actions={<FolderActionsTrigger />} />
+            </FolderObjectMenu>
+          ))}
+        </RovingGrid>
+        <button type="button">after the folders</button>
+      </>
+    )
+    await user.tab()
+    expect(document.activeElement).toHaveAttribute('data-roving-item', 'folder:Pläne')
+    await user.tab()
+    expect(screen.getByTestId('folder-actions-Pläne')).toHaveFocus()
+    await user.tab()
+    expect(screen.getByText('after the folders')).toHaveFocus()
+  })
+
+  it('follows a card in the grid instead of standing before it', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <RovingGrid>
+          {FILES.map((file) => (
+            <DocumentObjectMenu key={file.id} document={file} scope="files">
+              <FileCard file={file} isSelected={false} onSelect={() => undefined} locale="en" actions={<DocumentActionsTrigger />} />
+            </DocumentObjectMenu>
+          ))}
+        </RovingGrid>
+        <button type="button">after the grid</button>
+      </>
+    )
+    await user.tab()
+    expect(screen.getAllByTestId('file-card')[0]).toHaveFocus()
+    await user.tab()
+    expect(screen.getAllByTestId('document-actions-trigger')[0]).toHaveFocus()
+    await user.tab()
+    expect(screen.getByText('after the grid')).toHaveFocus()
   })
 })

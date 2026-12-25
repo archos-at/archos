@@ -1,3 +1,4 @@
+import { Arrival } from '@/components/motion/height-arrival'
 import { Chip } from '@/components/ui/chip'
 import { AnimatePresence, motion } from '@/components/motion'
 import { HeightArrival } from '@/components/motion/height-arrival'
@@ -5,6 +6,9 @@ import { FileChip } from './file-chip'
 import { UploadDestinationNote } from '../UploadDestination'
 import { ComposerSubjectBar } from '@/features/documents/components/composer-subject-bar'
 import { ComposerFrameChip } from '@/features/documents/composer-frame-chip'
+import { ConnectorApprovalPanel } from '@/features/chat/open-approval'
+import { QuestionPanel } from '@/features/chat/agent-questions'
+import { faceFamily, useOfficeLook } from '@/features/design-systems/drawing'
 import { ComposerExcerptBar } from '@/features/chat/answer-excerpt'
 import { toast } from 'sonner'
 import { openSubjectFile } from '@/features/documents/chat-card-parts'
@@ -19,9 +23,26 @@ function showSubjectFile(controller: InputAreaController): void {
   })
 }
 
+export function ComposerApproval({ controller }: { controller: InputAreaController }) {
+  if (!controller.approvalPanel) return null
+  const { id, ...panel } = controller.approvalPanel
+  return <ConnectorApprovalPanel key={id} {...panel} />
+}
+
 export function ComposerAboveField({ controller }: { controller: InputAreaController }) {
+  const { officeName } = useOfficeLook()
   return (
     <>
+      <Arrival>
+        {controller.questionPanel && !controller.cannotContribute && (
+          <QuestionPanel
+            {...controller.questionPanel}
+            acceptedFiles={controller.fileUploadConfig.acceptedTypes}
+            office={{ name: officeName, familyOf: faceFamily }}
+            onFiles={(files) => void controller.handleFilesSelected(files)}
+          />
+        )}
+      </Arrival>
       <ComposerSubjectBar
         subject={controller.composerSubject}
         projectId={controller.projectId}
@@ -97,7 +118,7 @@ export function ComposerAboveField({ controller }: { controller: InputAreaContro
         <button data-attr="chat-manage-files-open"
           type="button"
           onClick={() => controller.setManageFilesOpen(true)}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 touch-target mb-2 self-start rounded-sm text-xs font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:outline-none @sm:hidden"
+          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 touch-target mb-2 self-start rounded-sm text-xs font-medium underline-offset-2 hover:underline focus-visible:ring-2 @sm:hidden"
         >
           {controller.t('inputArea.manageFilesMobile', { count: controller.attachedFilesCount })}
         </button>

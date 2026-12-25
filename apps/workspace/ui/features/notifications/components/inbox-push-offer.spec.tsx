@@ -23,7 +23,7 @@ function client(newest: Partial<InboxItemView> | null): InboxClient {
     list: vi.fn(async () => ({
       items: newest ? [newest as InboxItemView] : [],
       pending: 1,
-      counts: { requests: 1, unread: 1 },
+      counts: { requests: 1, news: 0, unread: 1, later: 0 },
       hasMore: false,
       nextCursor: null,
     })),

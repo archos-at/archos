@@ -2,7 +2,6 @@ from __future__ import annotations
 
 from knowledge_layer.browse import FileRow
 from knowledge_layer.estate import glob_files
-from knowledge_layer.estate import render_glob
 from knowledge_layer_testing.estate_listing import ROWS
 from knowledge_layer_testing.estate_listing import _backend
 from knowledge_layer_testing.estate_listing import _no_in_flight  # noqa: F401 - autouse fixture
@@ -83,9 +82,6 @@ class TestGlob:
         nothing = await _backend().glob("Vertrxg*")
         assert found.text.replace("Vertrag", "X") == nothing.text.replace("Vertrxg", "X")
 
-    def test_a_miss_says_it_is_about_names(self) -> None:
-        assert "A name says nothing of the content" in render_glob([], "x*", None).text
-
 
 class TestTheFolderCard:
     async def test_readme_is_the_folders_card_and_no_source(self) -> None:
@@ -114,3 +110,18 @@ class TestTheFolderCard:
     async def test_no_card_for_a_restricted_folder(self) -> None:
         result = await _backend().read_file("/project/Personal/README.md")
         assert result.status == "error" and result.text.startswith('No file "/project/Personal/README.md".')
+
+
+async def test_a_glob_limited_to_one_document_finds_that_document() -> None:
+    listing = await _backend().glob("*", "/project/Einreichung/Pläne/EP-01_Grundrisse.pdf")
+    assert "EP-01_Grundrisse.pdf" in listing.text
+    assert "EP-02_Schnitte.pdf" not in listing.text
+
+
+async def test_the_subfolders_of_a_folder_spelled_two_ways_are_all_listed() -> None:
+    rows = [
+        FileRow(file_name="A.pdf", shelf="project", collection="proj_a", folder="Pläne/Grundrisse"),
+        FileRow(file_name="B.pdf", shelf="project", collection="proj_a", folder="Plaene/Details"),
+    ]
+    listing = await _backend(rows).ls("/project/Pläne")
+    assert "Grundrisse/" in listing.text and "Details/" in listing.text

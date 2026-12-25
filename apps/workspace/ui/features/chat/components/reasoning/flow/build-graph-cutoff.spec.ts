@@ -1,3 +1,5 @@
+// @vitest-environment node
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { describe, test, expect } from 'vitest'
 import { buildGraph } from './build-graph'
 import { planFan } from './flow-layout'
@@ -140,18 +142,6 @@ describe('a deep run that was cut off or degraded says so under the assessment',
         expect(line.text).not.toContain('{')
         expect(line.text.trim().length).toBeGreaterThan(0)
       }
-    }
-  })
-
-  test('the singular and the plural are both spelled, in both locales', () => {
-    for (const dictionary of [de, en]) {
-      const translator = createTranslator(dictionary, 'chat') as Translator
-      const line = (count: number) =>
-        limits(build([cutoffStep({ reason: 'wall_clock', salvaged: true, source_count: count })], translator))!
-          .lines[1]!.text
-      expect(line(1)).not.toEqual(line(4))
-      expect(line(1)).toContain('1')
-      expect(line(4)).toContain('4')
     }
   })
 

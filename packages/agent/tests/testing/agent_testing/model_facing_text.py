@@ -3,11 +3,12 @@ from __future__ import annotations
 import asyncio
 import json
 import os
-import subprocess
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
+
+from agent_testing.measured_child import measured_once
+from agent_testing.measured_child import run_python
 
 ROOT = Path(__file__).resolve().parents[5]
 CONFIG = ROOT / "configs" / "config_oib_openrouter.yml"
@@ -36,12 +37,14 @@ def render(entries: dict[str, dict[str, Any]]) -> str:
     return json.dumps(entries, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
 
 
+@measured_once
 def live(*, without_docstrings: bool = False) -> dict[str, dict[str, Any]]:
     paths = [ROOT / "packages" / "agent" / "src", Path(__file__).resolve().parents[1], ROOT]
-    env = {**os.environ, "PYTHONPATH": os.pathsep.join(str(path) for path in paths)}
+    python_path = [*(str(path) for path in paths), *filter(None, [os.environ.get("PYTHONPATH")])]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(python_path)}
     optimize = ["-OO"] if without_docstrings else []
-    done = subprocess.run(
-        [sys.executable, *optimize, "-m", "agent_testing.model_facing_text"],
+    done = run_python(
+        [*optimize, "-m", "agent_testing.model_facing_text"],
         cwd=ROOT,
         env=env,
         capture_output=True,
@@ -82,6 +85,7 @@ async def _nat_tools(out: dict[str, dict[str, Any]]) -> None:
     from agent.common.backend_tools import describe_backend_tool
     from agent.core import register as agent_register
     from agent.core.ask_user import deep_ask_user_tool
+    from agent.core.deep.middleware.todos import TodosMiddleware
     from agent.tools.execute.turn_scope import bind_to_code
     from nat.builder.workflow_builder import WorkflowBuilder
     from nat.data_models.config import Config
@@ -109,7 +113,7 @@ async def _nat_tools(out: dict[str, dict[str, Any]]) -> None:
 
         chat_config = builder.get_function_config("shallow_research_agent")
         chat = await agent_register._load_tools(chat_config, builder)
-        out.update(_tool_entries("chat", bind_to_code([*chat, deep_ask_user_tool])))
+        out.update(_tool_entries("chat", bind_to_code([*chat, deep_ask_user_tool, *TodosMiddleware().tools])))
 
         intake_config = builder.get_function_config("project_intake_agent")
         own = [*make_intake_tools(SimpleNamespace()), make_read_document_tool()]

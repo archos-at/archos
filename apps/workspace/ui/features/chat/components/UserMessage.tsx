@@ -1,9 +1,9 @@
 'use client'
 
-import { type FC, useState } from 'react'
-import { Copy, Check } from 'lucide-react'
+import { type FC, type ReactNode, useState } from 'react'
+import { Copy } from 'lucide-react'
 import { toast } from 'sonner'
-import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
+import { ReceiptGlyph } from '@/components/motion/swap'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { formatTime } from '@/shared/utils/format-time'
 import { useLocale, useTranslations } from '@/i18n'
@@ -13,12 +13,12 @@ import { MentionText } from '@/features/collaboration/components/MentionText'
 import { MessageAuthor } from './MessageAuthor'
 
 const COPY_BUTTON_CLASS = cn(
-  'absolute right-2 top-2 rounded-[6px] bg-muted p-1.5 text-muted-foreground',
+  'absolute right-2 top-2 pointer-coarse:right-1 pointer-coarse:top-0 rounded-[6px] bg-muted p-1.5 text-muted-foreground',
   'opacity-0 transition-[opacity,color,background-color,scale] [transition-duration:var(--motion-quick),var(--motion-quick),var(--motion-quick),var(--motion-snap)] ease-out group-hover:opacity-100 active:scale-[0.98] motion-reduce:active:scale-100',
   'focus-visible:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none',
   'inline-flex items-center justify-center pointer-coarse:size-11 pointer-coarse:bg-transparent pointer-coarse:p-0',
   'hover:bg-selected hover:text-foreground',
-  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+  'focus-visible:ring-2 focus-visible:ring-ring/50',
 )
 
 export interface UserMessageAuthor {
@@ -37,6 +37,7 @@ export interface UserMessageProps {
   currentUserId?: string | null
   side?: 'end' | 'start'
   answerExcerpt?: string
+  files?: ReactNode
 }
 
 export const UserMessage: FC<UserMessageProps> = ({
@@ -48,9 +49,9 @@ export const UserMessage: FC<UserMessageProps> = ({
   currentUserId,
   side,
   answerExcerpt,
+  files,
 }) => {
   const t = useTranslations(chatCopy)
-  const swap = useIconSwapTransition()
   const [copied, setCopied] = useState(false)
   const { locale } = useLocale()
 
@@ -68,9 +69,9 @@ export const UserMessage: FC<UserMessageProps> = ({
     mentions && mentions.length > 0 ? (
       <MentionText content={content} mentions={mentions} currentUserId={currentUserId} />
     ) : (
-      <MarkdownRenderer content={content} compact />
+      <MarkdownRenderer content={content} compact keepLineBreaks />
     )
-  const body = answerExcerpt ? (
+  const quoted = answerExcerpt ? (
     <>
       <blockquote
         className="text-muted-foreground mb-2 border-l-2 pl-2.5 text-xs leading-snug"
@@ -83,6 +84,12 @@ export const UserMessage: FC<UserMessageProps> = ({
     </>
   ) : (
     text
+  )
+  const body = (
+    <>
+      {files}
+      {quoted}
+    </>
   )
 
   if (!author) {
@@ -104,22 +111,9 @@ export const UserMessage: FC<UserMessageProps> = ({
             aria-label={copied ? t('copyMessage.copied') : t('copyMessage.copy')}
             className={COPY_BUTTON_CLASS}
           >
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.span
-                key={copied ? 'check' : 'copy'}
-                initial={{ opacity: 0, scale: 0.6 }}
-                animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-                exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-                className="inline-flex"
-                aria-hidden="true"
-              >
-                {copied ? (
-                  <Check className="size-4" aria-hidden="true" />
-                ) : (
-                  <Copy className="size-4" aria-hidden="true" />
-                )}
-              </motion.span>
-            </AnimatePresence>
+            <ReceiptGlyph done={copied} checkClassName="size-4">
+              <Copy className="size-4" aria-hidden="true" />
+            </ReceiptGlyph>
           </button>
         </div>
 
@@ -172,22 +166,9 @@ export const UserMessage: FC<UserMessageProps> = ({
           aria-label={copied ? t('copyMessage.copied') : t('copyMessage.copy')}
           className={start ? cn(COPY_BUTTON_CLASS, 'right-auto left-2') : COPY_BUTTON_CLASS}
         >
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span
-              key={copied ? 'check' : 'copy'}
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-              exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-              className="inline-flex"
-              aria-hidden="true"
-            >
-              {copied ? (
-                <Check className="size-4" aria-hidden="true" />
-              ) : (
-                <Copy className="size-4" aria-hidden="true" />
-              )}
-            </motion.span>
-          </AnimatePresence>
+          <ReceiptGlyph done={copied} checkClassName="size-4">
+            <Copy className="size-4" aria-hidden="true" />
+          </ReceiptGlyph>
         </button>
       </div>
 

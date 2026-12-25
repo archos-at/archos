@@ -34,6 +34,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/inbox/inbox-item-writes.ts#deleteOrphanedInboxItems': 'Orphan sweep: NOT EXISTS over every row, or a held document loses its inbox rows.',
   'lib/inbox/inbox-item-queries.ts#projectScopePredicate':
     "Narrows the recipient's own inbox rows to one project; the row exists either way and is redacted at read time by its target's access check.",
+  'lib/inbox/inbox-deleted-projects.ts#aboutTheProjectOrItsDocuments':
+    'Ends and returns the inbox rows of a deleted project: a held document is part of it too, or its rows stay open. Ids only, no document leaves.',
   'lib/mentions/repository.ts#deleteOrphanedMentionRequests':
     'Orphan sweep: NOT EXISTS over every row, or a held document loses its mention requests.',
   'lib/documents/version-repository/content-swap.ts#fileIsUnnamed':
@@ -41,8 +43,14 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/projects/cleanup-repository.ts#deleteEmptyCreatedFolder':
     'Undo of a clean-out: removes a folder only when NO document is filed in it, held ones included.',
 
-  'lib/annotations/repository.ts#insertDocumentAnnotations':
+  'lib/annotations/repository.ts#currentVersionHeld':
     "A writer's insert, its document already authorized by `createAnnotation`, re-reads under the document's lock only which Fassung is current (`requireStillCurrent`): no row leaves it, and a row it cannot find refuses the insert.",
+  'lib/pages/repository.ts#replacePageLinks':
+    "Which of the documents a page links to exist in its office, so its links can be kept. Ids into `page_links`, nothing back; `refsFor` names a linked document only to a reader who may open it.",
+  'lib/pages/repository.ts#listChildPageIds':
+    'Which pages lie inside a page, in the order they were made. Ids only, to `readWikiPage`, whose `refsFor` keeps the ones the reader may open.',
+  'lib/pages/repository.ts#listUntimedAgentEdits':
+    'Sweep: the pages whose agent edit no clock was started for, so they become current like the others. Ids to `settlePage`, which screens the text first; nothing to a person.',
   'lib/annotations/view-backfill.ts#cameraLessPage':
     "Sweep: the backfill frames every stored view without a camera, on held documents too, since a view's camera is not shown until its document is. Storage keys to a job, nothing to a person.",
   'lib/files/adopt-stored.ts#housingOf':
@@ -62,6 +70,10 @@ const SEES_EVERY_ROW: Record<string, string> = {
   'lib/documents/placement-repository.ts#listPlacementRows':
     "Placement moves every document whose folder's access changed into the right collection, held ones too, or a held file stays in a collection readers it should not have can search once it passes.",
   'lib/projects/folder-bin-repository.ts#listDocumentIdsInFolders': 'The Papierkorb moves a folder with every document in it.',
+  'lib/projects/subpage-bin-repository.ts#listLivingSubpages':
+    'Deleting a page takes the pages inside it along, held ones too; `lib/projects/subpage-bin.ts` asks for each whether the person may delete it. Ids only.',
+  'lib/projects/subpage-bin-repository.ts#emptySubpageHolder': 'Restoring puts back every page that went along, held ones too.',
+  'lib/projects/bin-live.ts#pagesAmong': 'Which of the documents just binned or restored are pages, so their open rooms are told. Ids only.',
   'lib/office-shelf/project-norms/repository.ts#binnedOfficeDocuments':
     "Which office shelf copies a project's norm references name lie in the Papierkorb, so the reference reads as removed. Ids only.",
   'lib/projects/folder-bin-repository.ts#listDocumentPageInFolders':
@@ -86,6 +98,8 @@ const SEES_EVERY_ROW: Record<string, string> = {
 }
 
 const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
+  'lib/documents/repository/levels.ts#lastEditOfPageOrNewestVersion|documentVersions':
+    'When the newest version of a listed row was made, to order the level by. A subquery on the row that `listingWhere` admits for this reader in the same statement.',
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|documentVersions':
     'The file id and hash of the published version of the row the same query reads under `internalRead(\'ingest\')`, for its declaration to the file service. Ids and a hash to a service, nothing to a person.',
   'lib/documents/repository/ingest-state.ts#listDeclarableDocuments|bimModels':
@@ -98,6 +112,11 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The file that holds the source of a model `getAccessibleModel` read for this person, for its download. A file id, no fact.',
   'lib/files/kept-with-document.ts#blobsKeptWithDocument|bimModels':
     'The files the models of the document being deleted name, after its delete read it through its reader. File ids only.',
+  'lib/bim/model-shape-store.ts#filesOfModel|bimModels':
+    'The ids of the kept shape and the source of a model `getModelShapePart` read through its reader (`getAccessibleModel`, then `getAccessibleDocument`).',
+  'lib/bim/model-picture-store.ts#pictureOfDocument|bimModels':
+    'Whether the picture of a model is drawn, and its file, for a document `getDocumentThumbnail` or `streamDocumentImage` read through `getAccessibleDocument` first, or for the job that draws it. Ids and a flag, no fact.',
+  'lib/bim/model-shape-store.ts#shapedElements|bimElements': 'Elements of the same model, read through its reader first.',
   'lib/bim/model-bounds.ts#elementBoxes|bimElements':
     'The boxes of the elements a new view names, on the model of a document the mark, import or export read for this person first (or the view backfill, a sweep). Numbers for a camera, no fact shown.',
   'lib/bim/model-bounds.ts#wholeModelBox|bimElements':
@@ -132,6 +151,10 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     'The version list and the last refusers, after `getAccessibleDocument` / `findDocumentForSession` read the document.',
   'lib/documents/version-repository/lookup.ts#listVersionsToServe|documentVersions':
     "The agent's byte lookup, after `findReadableStoredFileById` / `onlyDocumentNamed` read the document behind `documentVisibleTo`.",
+  'lib/pages/repository.ts#listUntimedAgentEdits|documentVersions':
+    'Sweep: that no person asked for a review of the edit it is about to settle. Ids to `settlePage`, nothing to a person.',
+  'lib/pages/repository.ts#findVersionByPersonBefore|documentVersions':
+    'The version a person wrote before the agent did, of a page `requirePage` or `requirePageToWrite` read first.',
   'lib/documents/version-repository/lookup.ts#findDocumentVersion|documentVersions':
     'A version of a document the transition, the view or the content read loaded through its reader first.',
   'lib/documents/version-repository/review-queue.ts#listReviewQueue|documentVersions':
@@ -184,6 +207,8 @@ const KEYED_BY_A_READ_DOCUMENT: Record<string, string> = {
     "The numbers and counts a document has taken, under its lock: for an insert or a carry (migration 0151) into a document the service read for writing first (`getAccessibleDocument`, a carry's replacing one found through `loadRevisionFacts` for the reader), and for the replaced document of a carry or a Fassung link, read for writing too, whose highest number becomes the replacing one's floor. Numbers, no fact.",
   'lib/annotations/repository.ts#topicKeptByCarry|documentAnnotations':
     "Inside the carry's transaction: whether the replacing document, which the service read for writing, already holds a mark under the carried BCF topic guid. An id, no fact.",
+  'lib/annotations/passage-marks.ts#followPassages|documentAnnotations':
+    'The marked words of a page `writePage` read for writing first (`requirePageToWrite`), to keep each mark on its sentence in the new text. Marks to an update, nothing to a person.',
   'lib/annotations/thread-reads.ts#listReplies|documentAnnotationReplies':
     'The threads of Anmerkungen just read from a document the service read first.',
   'lib/search/providers-repository.ts#replyMatch|documentAnnotationReplies':
@@ -222,6 +247,14 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
     makes: ['internal:quarantine-review'],
     why: 'Loads the row to ask `mayReviewQuarantine`; a non-reviewer gets 404.',
   },
+  'lib/pages/settle.ts#settlePage': {
+    makes: ['internal:reloaded'],
+    why: 'The scheduled sweep that makes a quiet page current: reloads the document of a row `listPagesToSettle` named, to publish its draft once the text passes the check (no person).',
+  },
+  'lib/pages/mentions.ts#onPageSettled': {
+    makes: ['internal:reloaded'],
+    why: 'The document of the version that just became current, to tell the people its text newly names; `mayOpenDocument` then keeps only those who may open it.',
+  },
   'lib/upload-batches/settle.ts#onQuarantined': {
     makes: ['internal:audit'],
     why: "The reviewers' notification about a verdict the reconcile just wrote.",
@@ -229,6 +262,10 @@ const ELEVATED_READERS: Record<string, { makes: string[]; why: string }> = {
   'lib/bim/model-service.ts#getAccessibleModel': {
     makes: ['internal:resolve-document'],
     why: "Learns WHICH document a model id belongs to; `findDocumentForSession` then decides on that document.",
+  },
+  'lib/bim/model-picture-store.ts#runModelPictureJob': {
+    makes: ['internal:ingest'],
+    why: 'The job that draws a model draws it beside the reading of its file, held or not; `getDocumentThumbnail` serves the picture only once the document passed screening.',
   },
   'lib/annotations/bcf-export.ts#exportAnnotationsBcf': {
     makes: ['internal:reloaded'],

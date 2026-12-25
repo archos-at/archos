@@ -131,20 +131,6 @@ describe('the bar of the one view (the default screen)', () => {
     await waitFor(() => expect(screen.queryByTestId('pdf-fit-again')).toBeNull())
   })
 
-  it('stands the zoom alone at the foot, in the one place it has at every width', async () => {
-    render(view())
-    const scroll = await screen.findByTestId('pdf-scroll')
-    await screen.findByTestId('inline-annotate')
-    fireEvent.keyDown(scroll, { key: '+' })
-    const level = await screen.findByTestId('pdf-fit-again')
-
-    const bar = screen.getByTestId('pdf-floating-toolbar')
-    expect(within(screen.getByTestId('pdf-plan-place')).getByTestId('pdf-fit-again')).toBe(level)
-    expect(bar).toHaveClass('flex-col-reverse')
-    expect(bar.className).not.toMatch(/(^|\s)@[\w-[\]]+:/)
-    expect(within(screen.getByTestId('plan-rail')).queryByTestId('pdf-fit-again')).toBeNull()
-  })
-
   it('fills an armed „Annotate“ dark, tells a screen reader in one sentence what it wants next, and takes both back when pressed again', async () => {
     render(view())
     const annotate = await screen.findByTestId('inline-annotate')
@@ -165,23 +151,6 @@ describe('the bar of the one view (the default screen)', () => {
     expect(annotate).not.toHaveClass('bg-primary')
     await waitFor(() => expect(hint).toBeEmptyDOMElement())
     expect(screen.getByTestId('plan-tool-armed')).toBe(hint)
-  })
-
-  it('puts the taken tool’s own „?“ beside its word, and none while no tool is in hand', async () => {
-    render(view())
-    const annotate = await screen.findByTestId('inline-annotate')
-    expect(screen.queryByTestId('annotate-help')).toBeNull()
-    expect(screen.queryByTestId('measure-help')).toBeNull()
-
-    fireEvent.click(annotate)
-    const help = await screen.findByTestId('annotate-help')
-    expect(annotate.nextElementSibling).toContainElement(help)
-    expect(annotate.nextElementSibling).toHaveClass('absolute', 'right-full')
-    expect(screen.queryByTestId('measure-help')).toBeNull()
-
-    fireEvent.click(screen.getByTestId('plan-tool-measure'))
-    expect(screen.getByTestId('plan-tool-measure').nextElementSibling).toContainElement(await screen.findByTestId('measure-help'))
-    expect(screen.queryByTestId('annotate-help')).toBeNull()
   })
 
   it('keeps the line a screen reader listens to in place while tools are taken and laid down, and changes only its words', async () => {

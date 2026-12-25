@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { bindingOn, lawMapOf, nextChange, reviewCounts, summaryOn } from './law-map'
 import type { CaptureView, RevisionView } from './wire'

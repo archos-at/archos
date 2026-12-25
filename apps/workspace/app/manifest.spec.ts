@@ -40,6 +40,10 @@ describe('installed app chrome', () => {
     expect(background_color).toBe(THEME_COLOR.light)
   })
 
+  test('opens the workspace, never the website, and stays the app that is already installed', () => {
+    expect(manifest()).toMatchObject({ id: '/', start_url: '/app', scope: '/' })
+  })
+
   test('THEME_COLOR is still the --background token of each theme', () => {
     const tokens = parseCss(join(__dirname, '..', 'ui', 'styles', 'tokens.css'))
     const backgrounds = declaredValues(tokens, '--background')

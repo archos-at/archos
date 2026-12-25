@@ -2,7 +2,7 @@ import 'server-only'
 import { gateNamesLaw, MAX_PROJECT_LAW_USES, type ProjectLaw, type ProjectReferenceDate } from '../wire/project-law'
 import { readSetupRecords } from '@/lib/project-intake/setup-records'
 import { selectRecord, type StoredRuleset } from '../rulesets/select'
-import { calendarDayIn } from '@/lib/format'
+import { officeDay } from '@/lib/format'
 import { contextForPage } from './service'
 import type { KnowledgeContext } from './wire'
 
@@ -22,7 +22,7 @@ export function referenceDateShown(context: KnowledgeContext): ProjectReferenceD
   return { date: context.date, basis: fromFiling ? 'filed_on' : 'today' }
 }
 
-export function lawOf(context: KnowledgeContext, records: readonly StoredRuleset[], labelsOn: string = calendarDayIn('UTC')): ProjectLaw {
+export function lawOf(context: KnowledgeContext, records: readonly StoredRuleset[], labelsOn: string = officeDay()): ProjectLaw {
   const gate = context.gate.state
   if (!gateNamesLaw(gate)) return { gate, uses: [], factLabels: {} }
   return {

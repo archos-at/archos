@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useMemo, useState } from 'react'
-import { ArrowDown, ArrowUp } from 'lucide-react'
+import { ArrowDown } from 'lucide-react'
 import { Card, CardContent } from '@/components/ui/card'
 import { FOCUS_RING_INSET } from '@/components/ui/focus-ring'
 import {
@@ -69,7 +69,6 @@ export function OrganizationsCard({
                 <TableHead className="w-full pl-0">{t('citations.colOrganization')}</TableHead>
                 {columns.map((column) => {
                   const active = sort.key === column.key
-                  const SortIcon = active && !sort.desc ? ArrowUp : ArrowDown
                   return (
                     <TableHead
                       key={column.key}
@@ -79,7 +78,7 @@ export function OrganizationsCard({
                       <button
                         type="button"
                         className={cn(
-                          'hover:text-foreground inline-flex items-center gap-1 rounded-sm outline-none',
+                          'hover:text-foreground inline-flex items-center gap-1 rounded-sm',
                           FOCUS_RING_INSET,
                           active && 'text-foreground'
                         )}
@@ -93,7 +92,13 @@ export function OrganizationsCard({
                       >
                         {/* Leading, so the label's right edge lines up with the
                             right-aligned figures below it. */}
-                        <SortIcon className={cn('size-3', !active && 'opacity-0')} aria-hidden />
+                        <ArrowDown
+                          className={cn(
+                            'size-3 transition-[opacity,rotate] duration-quick ease-out motion-reduce:transition-none',
+                            active ? !sort.desc && 'rotate-180' : 'opacity-0'
+                          )}
+                          aria-hidden
+                        />
                         {column.label}
                       </button>
                     </TableHead>
@@ -101,7 +106,7 @@ export function OrganizationsCard({
                 })}
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody order={`${sort.key} ${sort.desc}`}>
               {rows.map((org) => (
                 <TableRow key={org.organizationId ?? 'unattributed'}>
                   <TableCell className="max-w-0 truncate pl-0 font-medium">

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest'
 import type { ComposerPrefill, ComposerSubject } from '@/features/chat/types'
 import { InputArea } from './InputArea'
-import { publishThreadSharing, publishTurnActor, resetThreadSharing } from '@/shared/collaboration/thread-sharing'
+import { resetThreadSharing } from '@/shared/collaboration/thread-sharing'
 import { useWebSocketChat, useIsCurrentSessionBusy } from '@/features/chat'
 import { useFileUpload, useFileDragDrop } from '@/features/documents'
 import { AGENT_CANDIDATE, ANNA_CANDIDATE, MARKUS_CANDIDATE } from './input-area.fixtures'
@@ -47,6 +47,8 @@ function mockChatState() {
     startNewSessionDraft: mockStartNewSessionDraft,
     setRespondToInteractionFn: vi.fn(),
     setChatSendFn: vi.fn(),
+    filesToAttach: [],
+    attachFiles: vi.fn(),
     composerPrefill: mockComposerPrefill,
     consumeComposerPrefill: vi.fn(() => {
       const value = mockComposerPrefill
@@ -305,7 +307,7 @@ describe('InputArea', () => {
           configurable: true,
           value: 844,
         })
-        vi.stubGlobal('visualViewport', { height: 844 - occludedPx, scale: 1 })
+        vi.stubGlobal('visualViewport', { height: 844 - occludedPx, scale: 1, addEventListener: () => {}, removeEventListener: () => {} })
       }
       afterEach(() => {
         Reflect.deleteProperty(document.documentElement, 'clientHeight')
@@ -417,15 +419,6 @@ describe('InputArea', () => {
           expect(mockSendMessage).not.toHaveBeenCalled()
           expect(input).toHaveValue('Frage')
         })
-      })
-
-      test("a colleague's turn keeps the field closed", () => {
-        startOwnTurn()
-        publishThreadSharing('session-1', true)
-        publishTurnActor('session-1', 'Anna Weber')
-        render(<InputArea isAuthenticated={true} canCollaborate connectionMode="sse" />)
-
-        expect(screen.getByRole('textbox')).toBeDisabled()
       })
 
       test('a HITL answer still sends mid-turn', async () => {

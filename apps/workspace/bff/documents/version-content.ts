@@ -24,6 +24,7 @@ import { contentDisposition } from './content-disposition'
 import { servesVersionInline } from './inline-version-types'
 import { answered } from './file-answers'
 import { fileOf } from './file-of'
+import { readNewestFile } from './read-newest-file'
 import { AGENT_DOCUMENT_MEDIA_TYPE, renderAgentDocumentMarkdown } from './agent-document-markdown'
 import { resolveDocumentBranding, type DocumentBranding } from './branding'
 import { contentDigest } from './content-digest'
@@ -210,13 +211,17 @@ async function fetchVersionText(
 ): Promise<{ document: Document; text: string }> {
   const document = await getAccessibleDocument(session, documentId, 'read')
   if (forModel && !hasPassedScreening(document)) throw new NotFoundError('Version not found')
-  const version = await findDocumentVersion(versionId, documentId, session.organizationId)
-  if (!version) throw new NotFoundError('Version not found')
-  const passed = forModel
-    ? versionBytesPassedScreening(document, version)
-    : await mayReceiveVersionBytes(session, document, version)
-  if (!passed) throw new NotFoundError('Version not found')
-  return { document, text: await (await storedBytes(session.organizationId, version)).text() }
+  const readableVersion = async (): Promise<DocumentVersion> => {
+    const version = await findDocumentVersion(versionId, documentId, session.organizationId)
+    if (!version) throw new NotFoundError('Version not found')
+    const passed = forModel
+      ? versionBytesPassedScreening(document, version)
+      : await mayReceiveVersionBytes(session, document, version)
+    if (!passed) throw new NotFoundError('Version not found')
+    return version
+  }
+  const text = await readNewestFile(readableVersion, async (version) => (await storedBytes(session.organizationId, version)).text())
+  return { document, text }
 }
 
 export async function readVersionContent(

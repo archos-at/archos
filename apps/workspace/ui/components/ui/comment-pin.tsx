@@ -6,7 +6,7 @@ import { FOCUS_RING } from '@/components/ui/focus-ring'
 export const COMMENT_PIN_ON_POINT = '-translate-y-full'
 
 export interface CommentPinProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
-  number?: number
+  number?: number | string
   color?: string
   proposed?: boolean
   /** The agent found it: a dashed edge, and the pressed grey rather than its ink while it waits on the viewer. A proposal is found too. */
@@ -66,7 +66,7 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
         'relative inline-flex h-6 min-w-6 items-center justify-center rounded-full font-mono text-[11px] leading-none font-semibold tabular-nums',
         tip,
         'border-2 transition-[scale,background-color,color] duration-snap ease-out motion-reduce:transition-none',
-        (stack !== undefined || (number ?? 0) >= 100) && 'px-1',
+        (stack !== undefined || Number(number) >= 100) && 'px-1',
         dashed && 'border-dashed',
         ghost && 'border-dotted bg-white/45 shadow-none',
         ghost && active && 'bg-white',

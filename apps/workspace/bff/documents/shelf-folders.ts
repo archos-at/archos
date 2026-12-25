@@ -6,13 +6,16 @@ import { projectFolders } from '@/lib/db/schema/project-folders'
 import {
   buildFolderPath,
   FOLDER_DESCRIPTION_MAX_LENGTH,
+  FOLDER_PATH_REFUSALS,
   folderMatchKey,
+  folderPathRefusal,
+  MAX_ENSURE_PATHS,
   normalizeFolderDescription,
   pathSegments,
   validateFolderName,
 } from '@/lib/projects/folders'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { requireShelfRead, requireShelfWrite } from './shelf-authz'
+import { requireShelfRead, requireShelfWrite, type ConcernsPagesOnly } from './shelf-authz'
 import { declareOrLeaveToReconcile, declareUnderFolders } from './declare-changed'
 import { publishShelfChanged } from './shelf-live'
 import { shelfDocumentWhere, shelfOwner, shelfFolderWhere, type OfficeShelf, type PersonalShelf, type DocumentShelf } from './shelf'
@@ -94,8 +97,9 @@ export async function createShelfFolder(
   session: AuthorizedSession,
   shelf: DocumentShelf,
   input: { parentId?: string | null; name: string; description?: string | null },
+  concernsPagesOnly?: ConcernsPagesOnly,
 ): Promise<Outcome<{ folder: FolderRow }>> {
-  await requireShelfWrite(session, shelf)
+  await requireShelfWrite(session, shelf, concernsPagesOnly)
   const organizationId = session.organizationId
   const validation = validateFolderName(input.name)
   if (!validation.ok) return { ok: false, error: validation.error! }
@@ -194,10 +198,6 @@ export interface EnsureFolderPathsInput {
   paths: readonly string[]
 }
 
-const MAX_ENSURE_PATHS = 300
-
-const MAX_ENSURE_DEPTH = 12
-
 export async function ensureShelfFolderPaths(
   session: AuthorizedSession,
   shelf: DocumentShelf,
@@ -209,6 +209,8 @@ export async function ensureShelfFolderPaths(
   if (input.paths.length > MAX_ENSURE_PATHS) {
     return { ok: false, error: `A folder upload may create at most ${MAX_ENSURE_PATHS} folders.` }
   }
+  const refusal = input.paths.map(folderPathRefusal).find((each) => each !== null)
+  if (refusal) return { ok: false, error: FOLDER_PATH_REFUSALS[refusal] }
   const db = getDb()
 
   let root: FolderRow | null = null
@@ -261,16 +263,9 @@ async function resolvePath(
   onCreated: (folder: FolderRow) => void,
 ): Promise<Outcome<{ folder: FolderRow | null }>> {
   const segments = pathSegments(requested)
-  if (segments.length > MAX_ENSURE_DEPTH) {
-    return { ok: false, error: `A folder path may be at most ${MAX_ENSURE_DEPTH} levels deep.` }
-  }
 
   let current = root
-  for (const segment of segments) {
-    const validation = validateFolderName(segment)
-    if (!validation.ok) return { ok: false, error: validation.error! }
-    const name = validation.name!
-
+  for (const name of segments) {
     const match = walk.byParentAndKey.get(`${current?.id ?? ''}\u0000${folderMatchKey(name)}`)
     if (match) {
       current = match

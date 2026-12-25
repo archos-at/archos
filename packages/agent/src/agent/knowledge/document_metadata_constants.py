@@ -102,3 +102,5 @@ _RETAINED_COLUMNS = (*_LEGACY_RETAINED_COLUMNS, "superseded_by_id")
 
 
 REFUSAL_REASON = "Von einer Person abgelehnt."
+REOPENED_REASON = "Eine Person hat ihre Entscheidung zurückgenommen."
+REOPENED_CONFIDENCE = 0.5

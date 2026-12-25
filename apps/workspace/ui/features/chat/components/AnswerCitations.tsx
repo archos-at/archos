@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useSyncExternalStore, type FC, type ReactNode } from 'react'
-import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
+import { WhileOpen } from '@/components/ui/while-open'
 import { InPageAnchorProvider } from '@/shared/components/MarkdownRenderer/anchor-context'
 import {
   ExcerptSourceProvider,
@@ -31,6 +31,7 @@ import {
   FileReferenceProvider,
   type FileReferenceResolver,
 } from './FileReference'
+import { InAppLink } from './InAppLink'
 import { SourceDocumentDialog } from './source-preview/source-document-dialog'
 import { useChatStore } from '../store'
 import { draftDownloadHref, draftFileName, draftLinkPath } from '../lib/draft-links'
@@ -47,7 +48,11 @@ const excerptSourceRenderer = (documents: CitedDocument[]): ExcerptSourceRendere
 }
 
 const renderRowAction: RowActionRenderer = ({ subject, detail }) => (
-  <AskAboutChip subject={subject} missing={detail} />
+  <AskAboutChip
+    subject={subject}
+    missing={detail}
+    className="@max-[30rem]/answer-table:w-11 @max-[30rem]/answer-table:justify-center @max-[30rem]/answer-table:[&>span]:sr-only"
+  />
 )
 
 export const AnswerCitations: FC<{
@@ -85,7 +90,7 @@ export const AnswerCitations: FC<{
         {/*
           A link the answer wrote into the app. A model deep link becomes an
           element chip — the answer names a wall and the reader can open it —
-          and every other in-app link at least stops opening a second tab.
+          a document opens beside the chat, any other link opens no second tab.
         */}
         <ExcerptSourceProvider render={renderExcerptSource}>
         <MarkdownRowActionProvider render={renderRowAction}>
@@ -115,11 +120,7 @@ export const AnswerCitations: FC<{
                 </a>
               )
             }
-            return (
-              <Link href={href} className="text-brand duration-quick underline underline-offset-2 transition-opacity ease-out hover:opacity-80">
-                {label}
-              </Link>
-            )
+            return <InAppLink href={href}>{label}</InAppLink>
           }}
         >
           {children}
@@ -128,9 +129,9 @@ export const AnswerCitations: FC<{
         </ExcerptSourceProvider>
       </InPageAnchorProvider>
       </FileReferenceProvider>
-      {linked.ref && (
-        <SourceDocumentDialog citation={linked.ref} onClose={linked.dismiss} />
-      )}
+      <WhileOpen value={linked.ref}>
+        {(citation, open) => <SourceDocumentDialog open={open} citation={citation} onClose={linked.dismiss} />}
+      </WhileOpen>
     </CitationScope>
   )
 }

@@ -406,11 +406,6 @@ describe('cards that are the app talking, not the answer', () => {
     expect(output).not.toContain('Mach den Einreichcheck')
   })
 
-  it('omits the findings section altogether when chrome was the only card', () => {
-    const output = text(buildAnswerDocument(input({ cards: [delegation] }), german, 'de'))
-    expect(output).not.toContain('Befunde')
-  })
-
   it('does not report a proposal whose outcome it cannot know', () => {
     const output = text(
       buildAnswerDocument(
@@ -439,20 +434,6 @@ describe('cards that are the app talking, not the answer', () => {
     expect(output).not.toContain('Projektkontext aktualisieren')
     expect(output).not.toContain('/facts/fluchtniveau')
     expect(output).not.toContain('Merken?')
-  })
-
-  it('drops the model picker, which on paper is a question about which model', () => {
-    const output = text(
-      buildAnswerDocument(
-        input({
-          cards: [{ type: 'ifc_model_picker', title: 'Welches Modell möchten Sie öffnen?' }],
-        }),
-        german,
-        'de'
-      )
-    )
-
-    expect(output).not.toContain('Welches Modell')
   })
 
   it('still exports a card of a type this build has never heard of', () => {
@@ -585,6 +566,12 @@ describe('every string in the document comes from a dictionary', () => {
         status: 'pass',
       },
       reference: { document: 'TRVB F 134' },
+    },
+    {
+      type: 'page',
+      document_id: '00000000-0000-4000-8000-000000000001',
+      change: 'made',
+      title: 'Bauherrengespräch',
     },
     {
       type: 'document_grid',

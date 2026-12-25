@@ -4,6 +4,7 @@ import type { JSX, ReactNode } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { Info, RefreshCw, TriangleAlert } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
@@ -21,6 +22,8 @@ import type { ChangeBuilding } from './profile/buildings-card'
 import { usePressed } from '../hooks/use-pressed'
 import { CompletedNote } from './completed-note'
 import { EvidenceProjectContext } from './evidence-chips'
+import { StartBar } from './start/start-bar'
+import { StartStep } from './start/start-step'
 import { SetupBar, SetupFooter, StepFooterProvider, useStepFooterChannel } from './setup-frame'
 import { FilingStep } from './steps/filing-step'
 import { ProfileStep } from './steps/profile-step'
@@ -28,6 +31,7 @@ import { ProjectStep } from './steps/project-step'
 import type { ParticipantsClient } from '@/lib/projects/participants-client'
 import { QuestionsStep } from './steps/questions-step'
 import { questionRound } from '../lib/question-round'
+import { startsWithAQuestion } from '../lib/start'
 import { ReadingStep } from './steps/reading-step'
 import {
   SETUP_STEP_IDS,
@@ -45,6 +49,8 @@ export interface IntakeSetupViewProps {
   stale: boolean
   canUpload: boolean
   uploading: boolean
+  uploadsFailed?: boolean
+  processing?: boolean
   onFiles: (files: File[], info?: DropInfo) => void
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
   onChangeBuilding: ChangeBuilding
@@ -58,6 +64,7 @@ export interface IntakeSetupViewProps {
   onStepShown?: (step: SetupStepId) => void
   heldStep?: SetupStepId
   onLeave?: () => void
+  onAsk?: (question: string) => void
 }
 
 export const SETUP_STEP_PARAM = 'setup'
@@ -71,12 +78,14 @@ function hasFoundNothing(view: IntakeView): boolean {
 }
 
 export function resumeSetupStep(view: IntakeView): SetupStepId {
+  if (startsWithAQuestion(view)) return 'reading'
   return view.setupStep ?? defaultSetupStep(view)
 }
 
 export function defaultSetupStep(view: IntakeView): SetupStepId {
   if (view.status === 'completed') return 'profile'
   if (hasNoDocuments(view)) return 'filing'
+  if (startsWithAQuestion(view)) return 'reading'
   if (view.status !== 'ready' && hasFoundNothing(view)) return 'reading'
   if (questionRound(view).openIds.length > 0) return 'questions'
   return 'profile'
@@ -94,7 +103,7 @@ export function setupStepSummaries(view: IntakeView, tShell: Translator): SetupS
     if (view.status === 'failed') return tShell('notes.failed')
     return counts.documentsRead > 0 ? tShell('notes.read', { count: counts.documentsRead }) : undefined
   }
-  const openQuestions = finished ? 0 : questionRound(view).openIds.length
+  const openQuestions = questionRound(view).openIds.length
   const profileNote = (): string | undefined => {
     if (finished) return tShell('notes.done')
     return counts.suggested > 0 ? tShell('notes.values', { count: counts.suggested }) : undefined
@@ -146,6 +155,8 @@ export function IntakeSetupView({
   stale,
   canUpload,
   uploading,
+  uploadsFailed,
+  processing = false,
   onFiles,
   onDecide,
   onChangeBuilding,
@@ -159,12 +170,18 @@ export function IntakeSetupView({
   onStepShown,
   heldStep,
   onLeave,
+  onAsk,
 }: IntakeSetupViewProps): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
   const t = useTranslations(projectIntakeCopy)
   const finished = view.status === 'completed'
   const dropping = canUpload && !finished
-  const [step, go] = useSetupStep(view, heldStep)
+  const [asked, go] = useSetupStep(view, heldStep)
+  const starting = startsWithAQuestion(view)
+  const profileOnly = finished && view.mode !== 'closing'
+  const step = profileOnly || (starting && asked === 'questions') ? 'profile' : asked
+  const atStart = starting && step === 'reading'
+  const headless = profileOnly || (starting && (step === 'reading' || step === 'profile' || view.status === 'ready'))
   const { isDragging, isUnsupportedDrag, dragHandlers } = useFileDragDrop({
     onDrop: onFiles,
     disabled: !dropping || step === 'filing',
@@ -191,7 +208,7 @@ export function IntakeSetupView({
     view,
     projectId,
     busy,
-    canDecide: view.canDecide && !finished,
+    canDecide: view.canDecide && (!finished || profileOnly || step === 'questions'),
     canUpload: dropping,
     uploading,
     onDecide,
@@ -220,65 +237,81 @@ export function IntakeSetupView({
             testId="intake-drop-overlay"
           />
 
-          <SetupBar
-            projectId={projectId}
-            projectName={projectName}
-            step={step}
-            summaries={summaries}
-            progress={footer.progress ?? undefined}
-            onGoTo={go}
-            onLeave={onLeave}
-          />
+          {headless ? (
+            <StartBar
+              projectId={projectId}
+              projectName={projectName}
+              onBack={atStart || profileOnly ? undefined : () => go('reading')}
+              onLeave={onLeave}
+            />
+          ) : (
+            <SetupBar
+              projectId={projectId}
+              projectName={projectName}
+              step={step}
+              summaries={summaries}
+              progress={footer.progress ?? undefined}
+              onGoTo={go}
+              onLeave={onLeave}
+            />
+          )}
 
           <main
             ref={top}
             className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-6 md:px-8 md:pt-9"
-            aria-label={tShell(`steps.${step}`)}
+            aria-label={atStart ? tShell('sheet.title', { project: projectName ?? '' }) : tShell(`steps.${step}`)}
           >
-            {(stale || (!view.canDecide && !finished) || finished || failedElsewhere) && (
+            {(stale || (!view.canDecide && !finished) || (finished && !profileOnly) || failedElsewhere) && (
               <div className="mx-auto mb-6 w-full max-w-[1040px] space-y-3">
-                {stale && (
-                  <Alert variant="destructive">
-                    <TriangleAlert aria-hidden />
-                    <AlertDescription className="text-current">
-                      <p>{t('errors.load')}</p>
-                      <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
-                        {t('errors.retry')}
-                      </Button>
-                    </AlertDescription>
-                  </Alert>
-                )}
-                {!view.canDecide && !finished && (
-                  <Alert role="status">
-                    <Info aria-hidden />
-                    <AlertDescription>{t('header.readOnly')}</AlertDescription>
-                  </Alert>
-                )}
-                {finished && <CompletedNote view={view} />}
+                <Arrival>
+                  {stale && (
+                    <Alert variant="destructive">
+                      <TriangleAlert aria-hidden />
+                      <AlertDescription className="text-current">
+                        <p>{t('errors.load')}</p>
+                        <Button type="button" size="sm" variant="secondary" onClick={onRetry}>
+                          {t('errors.retry')}
+                        </Button>
+                      </AlertDescription>
+                    </Alert>
+                  )}
+                </Arrival>
+                <Arrival>
+                  {!view.canDecide && !finished && (
+                    <Alert role="status">
+                      <Info aria-hidden />
+                      <AlertDescription>{t('header.readOnly')}</AlertDescription>
+                    </Alert>
+                  )}
+                </Arrival>
+                {finished && !profileOnly && <CompletedNote view={view} onAnswer={step === 'questions' ? undefined : () => go('questions')} />}
                 {failedElsewhere && (
                   <FailedReading canRetry={view.canDecide} busy={busy} onReread={onReread} />
                 )}
               </div>
             )}
 
+            {children && <div className="mx-auto mb-6 w-full max-w-[1040px] empty:hidden">{children}</div>}
+
             {step === 'project' && <ProjectStep {...stepProps} client={participantsClient} />}
             {step === 'filing' && (
-              <FilingStep {...stepProps} filing={filing}>
-                {children}
-              </FilingStep>
+              <FilingStep {...stepProps} processing={processing} uploadsFailed={uploadsFailed} filing={filing} />
             )}
-            {step === 'reading' && <ReadingStep {...stepProps} />}
+            {atStart && <StartStep {...stepProps} onAsk={(question) => onAsk?.(question)} />}
+            {step === 'reading' && !atStart && <ReadingStep {...stepProps} />}
             {step === 'questions' && <QuestionsStep {...stepProps} />}
             {step === 'profile' && <ProfileStep {...stepProps} onComplete={onComplete} onChangeBuilding={onChangeBuilding} />}
           </main>
 
-          <SetupFooter
-            step={step}
-            progress={footer.progress}
-            ownsPrimary={footer.ownsPrimary}
-            slotRef={footer.slotRef}
-            onNext={stepProps.onNext}
-          />
+          {!headless && (
+            <SetupFooter
+              step={step}
+              progress={footer.progress}
+              ownsPrimary={footer.ownsPrimary}
+              slotRef={footer.slotRef}
+              onNext={stepProps.onNext}
+            />
+          )}
         </div>
       </StepFooterProvider>
     </EvidenceProjectContext.Provider>

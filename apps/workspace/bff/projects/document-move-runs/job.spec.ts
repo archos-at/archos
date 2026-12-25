@@ -183,6 +183,19 @@ describe('runMoveItemsSlice', () => {
   })
 })
 
+describe('a folder an agent moves', () => {
+  it('is still judged as the agent’s own act when the job runs, there and back', async () => {
+    vi.clearAllMocks()
+    vi.mocked(updateProjectFolder).mockResolvedValue({ ok: true, folder: {} as never })
+    vi.mocked(findDocumentMoveRun)
+      .mockResolvedValueOnce(runRow({ items: [{ kind: 'folder', id: 'plans', from: null }] }))
+      .mockResolvedValueOnce(runRow({ status: 'returning', moved: [{ kind: 'folder', id: 'plans', from: null }] }))
+    await runMoveItemsSlice(session, { ...payload, byAgent: true })
+    await runReturnMovedItemsSlice(session, { ...payload, byAgent: true })
+    expect(vi.mocked(updateProjectFolder).mock.calls.map(([input]) => input.byAgent)).toEqual([true, true])
+  })
+})
+
 describe('runReturnMovedItemsSlice', () => {
   beforeEach(() => {
     vi.clearAllMocks()

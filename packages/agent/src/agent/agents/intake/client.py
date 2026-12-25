@@ -169,7 +169,7 @@ def _reading_send(operation: str, fields: dict[str, Any]) -> Callable[[SignedEnv
         project_id = project_context.get_project_id_from_context()
         if not project_id:
             raise IntakeRequestError("this reading is not in a project", status=422, reason=NO_PROJECT)
-        return operation_body(operation, {"id": project_id, **fields}, envelope)
+        return operation_body(operation, {"projectId": project_id, **fields}, envelope)
 
     return send
 

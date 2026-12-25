@@ -1,5 +1,8 @@
+'use client'
+
 import * as React from 'react'
 
+import { useSwapFade } from '@/hooks/use-swap-fade'
 import { cn } from '@/lib/utils'
 
 const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement> & { scrollX?: boolean }>(
@@ -16,10 +19,14 @@ const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttribut
 )
 TableHeader.displayName = 'TableHeader'
 
-const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  ({ className, ...props }, ref) => (
-    <tbody ref={ref} className={cn('[&_tr:last-child]:border-0', className)} {...props} />
-  ),
+/** `order` names what the rows are sorted by: when it changes, they fade in where they now stand. */
+const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement> & { order?: string }>(
+  ({ className, order, ...props }, ref) => {
+    const body = React.useRef<HTMLTableSectionElement>(null)
+    React.useImperativeHandle(ref, () => body.current as HTMLTableSectionElement, [])
+    useSwapFade(body, order)
+    return <tbody ref={body} className={cn('[&_tr:last-child]:border-0', className)} {...props} />
+  },
 )
 TableBody.displayName = 'TableBody'
 

@@ -6,11 +6,12 @@ import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { HoverPeekPanel } from '@/components/ui/hover-peek-panel'
 import { useHoverPopover } from '@/hooks/use-hover-popover'
+import { passageInWords } from '@/lib/documents/passage-in-words'
 import type { CitationRef } from '../../lib/citations'
 import { SectionLabel } from '@/components/ui/section-label'
 import { SourceSignalLabel } from '@/features/layout/components/SourceSignalChip'
 import type { SourceKind, SourceTint } from '@/lib/source-kinds'
-import { ExternalSourceLink, PeekDownloadButton, sameWords } from '../CitationPeek'
+import { ExternalSourceLink, PeekDownloadButton, sameWords } from '../citation-card'
 import { CopySourceCitationButton } from '../CopyCitation'
 import {
   CitationFace,
@@ -85,7 +86,7 @@ export const InfoPreviewChip: FC<{
           detail={detail}
         />
       </button>
-      <HoverPeekPanel peek={peek} className="w-80 space-y-2 p-3">
+      <HoverPeekPanel peek={peek} sheetOnPhone className="phone:px-5 w-80 space-y-2 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <SourceSignalLabel signal={signal}>{kindLabel}</SourceSignalLabel>
           {tier && !sameWords(tier, kindLabel) && (
@@ -116,7 +117,7 @@ export const InfoPreviewChip: FC<{
           </div>
         )}
         {target.snippet && (
-          <CitedPassageBox snippet={target.snippet} signal={signal} reading={citation?.locus?.reading} />
+          <CitedPassageBox snippet={passageInWords(citation?.document.fileName, target.snippet)} signal={signal} reading={citation?.locus?.reading} />
         )}
         {/* Why there is no viewer, before the control that works around it. */}
         {onDownload && (

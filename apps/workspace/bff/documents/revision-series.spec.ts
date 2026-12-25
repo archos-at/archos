@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: ../../tests/fixtures/revision_series_cases.json
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -91,6 +92,18 @@ describe('findRevisionCandidate', () => {
   it('compares by date when the names carry dates only', () => {
     expect(findRevisionCandidate('Schnitt_2026-09-01.pdf', [doc('Schnitt_2026-08-01.pdf')])).toMatchObject({ newer: true })
     expect(findRevisionCandidate('Schnitt_2026-07-01.pdf', [doc('Schnitt_2026-08-01.pdf')])).toMatchObject({ newer: false })
+  })
+
+  it.each([
+    ['Schnitt_2026-09-01.pdf', 'Schnitt_2026-08-01.pdf', false],
+    ['Schnitt_Index_B_2026-09-01.pdf', 'Schnitt_Index_B_2026-08-01.pdf', false],
+    ['Schnitt_Index_A_2026-09-01.pdf', 'Schnitt_2026-08-01.pdf', false],
+    ['Schnitt_Index_1_2026-09-01.pdf', 'Schnitt_Index_A_2026-08-01.pdf', false],
+    ['Schnitt_Index_C_2026-09-01.pdf', 'Schnitt_Index_B_2026-08-01.pdf', true],
+    ['Schnitt_Index_C_2026-07-01.pdf', 'Schnitt_Index_B_2026-08-01.pdf', true],
+    ['Schnitt_Index_10.pdf', 'Schnitt_Index_9.pdf', true],
+  ])('ticks %s after %s only for a higher index: %s', (dropped, held, ticked) => {
+    expect(findRevisionCandidate(dropped, [doc(held)])).toMatchObject({ newer: true, higherIndex: ticked, unambiguous: ticked })
   })
 
   it('has no candidate for a name the shelf already holds, in either Unicode form: that is a new version', () => {

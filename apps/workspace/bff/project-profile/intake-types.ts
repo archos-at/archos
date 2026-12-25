@@ -1,3 +1,4 @@
+import type { Locale } from '@/i18n/config'
 import type { DocumentRole } from './document-roles'
 
 
@@ -33,12 +34,14 @@ export interface ProjectIntakeCondition {
 
 export interface ProjectIntakeQuestion {
   id: string
+  locale?: Locale
   label: string
   type: ProjectIntakeQuestionType
   help?: string
   why?: string
   hint?: string
   unit?: string
+  format?: 'address'
   role?: DocumentRole
   group?: string
   core?: boolean
@@ -71,5 +74,7 @@ export interface ProjectIntakeStage {
 
 export interface ProjectIntakeDefinition {
   version: number
+  locale?: Locale
+  procedureDates?: readonly ProjectIntakeQuestion[]
   stages: ProjectIntakeStage[]
 }

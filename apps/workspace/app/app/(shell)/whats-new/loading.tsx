@@ -1,4 +1,5 @@
 import type { JSX } from 'react'
+import { PageLoadingStatus } from '@/components/ui/page-loading-status'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ShellContent } from '@/components/shell'
 import { WeekEntry, WeekTimeline } from '@/features/whats-new/components'
@@ -9,10 +10,8 @@ export default async function WhatsNewLoading(): Promise<JSX.Element> {
   const t = await getTranslations(whatsNewCopy)
   return (
     <ShellContent aria-busy="true">
-      <span className="sr-only" role="status">
-        {t('loading')}
-      </span>
-      <Skeleton className="mb-6 h-6 w-28 rounded-full" />
+      <PageLoadingStatus>{t('loading')}</PageLoadingStatus>
+      <Skeleton className="mb-1 h-4 w-28 max-md:hidden" />
       <div className="mb-8 space-y-2">
         <Skeleton className="h-7 w-40" />
         <Skeleton className="h-4 w-80 max-w-full" />

@@ -7,6 +7,10 @@ from agent.common.action_rows import ActionRow
 from agent.common.model_overrides import AgentGroup
 from agent.common.model_overrides import follow_group
 from agent.common.search_row import search_row_fields
+from agent.knowledge.unread_shelves import noting_unread
+from agent.knowledge.unread_shelves import with_unread_note
+from knowledge_layer.browse import SEARCH_SHELVES
+from knowledge_layer.browse import unread_here
 from knowledge_layer.search import scope as search_scope
 from knowledge_layer.search.ranked_search import RankedSearch
 from nat.plugin_api import Context
@@ -24,6 +28,8 @@ EMPTY_QUERY_REFUSAL = (
 )
 
 LITERAL_MODES = frozenset({"exact", "regex"})
+
+NARROWED_BY_FILES = ("folder", "file_name", "doc_class", "title_contains")
 
 
 def _filter_fields(node: Any) -> set[str]:
@@ -73,6 +79,7 @@ class SearchArgs:
     shelf: str | None
     document_type: str | None
     refers_to: str | None
+    limit: int | None = None
 
 
 def parse_args(
@@ -90,6 +97,7 @@ def parse_args(
     shelf: str | None,
     document_type: str | None,
     refers_to: str | None,
+    limit: int | None = None,
 ) -> SearchArgs | str:
     query = (query or "").strip()
     if not query:
@@ -132,6 +140,7 @@ def parse_args(
         shelf=shelf,
         document_type=document_type,
         refers_to=refers_to,
+        limit=limit,
     )
 
 
@@ -220,10 +229,16 @@ class KnowledgeSearch:
             ),
         )
         try:
-            result = await self._answer(outcome, query=query, **arguments)
+            with noting_unread() as unread:
+                result = await self._answer(outcome, query=query, **arguments)
         except BaseException:
             row.finish("error")
             raise
+        if any(arguments[name] for name in NARROWED_BY_FILES) and unread:
+            result = with_unread_note(
+                result, unread_here(unread.values(), SEARCH_SHELVES.get(arguments["shelf"] or ""))
+            )
+            outcome.incomplete = True
         outcome.settle(row, default="error")
         return result
 
@@ -233,6 +248,7 @@ class KnowledgeSearch:
             return args
         from agent.common.retrieval_settings import get_retrieval_setting
         from knowledge_layer.browse import entries_on_shelf
+        from knowledge_layer.browse import folder_keys_by_collection
 
         budgets = (
             get_retrieval_setting("knowledge.top_k", self.top_k),
@@ -248,14 +264,17 @@ class KnowledgeSearch:
         refusal = ranked_refusal(args)
         if refusal:
             return refusal
+        folder_keys: dict[str, list[str]] = {}
         if args.folder:
-            targets = await self._in_folder(args.folder, targets)
+            folder_keys = await folder_keys_by_collection(self.config, targets, args.folder)
+            targets = [entry for entry in targets if entry.collection in folder_keys]
             if not targets:
                 return (
                     f"No file in scope is filed in the folder {args.folder!r}. "
                     "`list_files` shows the folders that exist and what is in them."
                 )
-        return await RankedSearch(self, outcome, args, targets, base_collection, budgets).answer()
+        search = RankedSearch(self, outcome, args, targets, base_collection, budgets, folder_keys=folder_keys)
+        return await search.answer()
 
     def _collections(self, base_collection: str) -> list:
         try:
@@ -285,18 +304,10 @@ class KnowledgeSearch:
             regex_mode=args.mode == "regex",
             context=args.context,
             stemmed=bool(args.stemmed),
+            limit=args.limit,
             shelf=None,  # already applied to ``targets``
             outcome=outcome,
         )
-
-    async def _in_folder(self, folder: str, targets: list) -> list:
-        from knowledge_layer.browse import _files_by_collection
-
-        folder_files = (
-            await _files_by_collection(self.config, file_name=None, folder=folder, doc_class=None, title_contains=None)
-            or {}
-        )
-        return [entry for entry in targets if folder_files.get(entry.collection)]
 
 
 def path_scope(
@@ -315,7 +326,8 @@ def path_scope(
         return shelf, folder, file_name
     if parsed.mount is None or parsed.mount == "drafts":
         raise ValueError(
-            f'"{path}" is no place knowledge_search reads: /project/, /office/, /chat/, /law/oib/ or a folder in one.'
+            f'"{path}" is no place knowledge_search reads: /project/, /office/, /personal/, /chat/, /law/oib/ '
+            "or a folder in one."
         )
     shelf_value = {"office_shelf": "office"}.get(MOUNT_SHELVES[parsed.mount], MOUNT_SHELVES[parsed.mount])
     leaf_file = file_name_candidates(parsed.leaf)[0] if parsed.leaf else None

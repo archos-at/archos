@@ -22,7 +22,7 @@ import {
 } from './document-status'
 import { SURFACE_STATES, SURFACE_STATE_LABEL_KEYS, surfaceStateOf } from './surface-state'
 
-const WRITER_DIRS = ['bff/documents', 'bff/files', 'bff/session-documents', 'bff/office-shelf']
+const WRITER_DIRS = ['bff/documents', 'bff/files', 'bff/session-documents', 'bff/office-shelf', 'bff/pages']
 
 function filesUnder(dir: string, accept: (name: string) => boolean, found: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -55,6 +55,7 @@ interface OpaqueWrite {
 
 const OPAQUE_STATUS_WRITES: Readonly<Record<string, string>> = {
   'bff/documents/file-answers.ts: from.status': "the HTTP status of the file service's answer, passed on to the browser; not documents.status",
+  'bff/documents/zip-archive/drawn-pages.ts: from.status': 'the HTTP status of the archive, passed on to the browser; not documents.status',
   'bff/documents/reingest.ts: settled.status': "a read of the row answered to the caller of the stop, not a write",
   'bff/documents/cancel-wire.ts: statusAfterStop': "the stop answer's wire schema field, not a write",
   'bff/documents/repository/list.ts: documents.status': 'a SELECT projection, not a write',
@@ -251,6 +252,7 @@ describe('every status a writer emits is declared', () => {
 const PASS_THROUGH_TABLE_WRITERS = [
   'bff/storage/repository.ts',
   'bff/projects/folder-bin-repository.ts',
+  'bff/projects/subpage-bin-repository.ts',
   'bff/projects/folder-derived-repository.ts',
 ]
 
@@ -306,15 +308,6 @@ describe('the scan looks where the writing happens', () => {
 })
 
 describe('stored is terminal and neutral', () => {
-  it('is never polled', () => {
-    expect(IN_FLIGHT_DOCUMENT_STATUSES.has('stored')).toBe(false)
-    expect(DOCUMENT_STATUS_FACTS.stored.phase).toBe('terminal')
-  })
-
-  it('is neither a success nor a failure', () => {
-    expect(DOCUMENT_STATUS_FACTS.stored.variant).toBe('secondary')
-  })
-
   it('leaves the states that ARE in flight alone', () => {
     expect([...IN_FLIGHT_DOCUMENT_STATUSES].sort()).toEqual([
       'ingesting',

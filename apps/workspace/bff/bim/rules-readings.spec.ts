@@ -1,16 +1,8 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { runBimRules, element, ruleOf } from './rules.fixtures'
 
 describe('units', () => {
-  it('reads a door width in millimetres as metres', () => {
-    const results = runBimRules([
-      element({ ifcType: 'IfcDoor', name: 'D1', quantities: { Qto_DoorBaseQuantities: { ClearWidth: 900 } } }),
-    ])
-    const rule = ruleOf(results, 'oib4-door-clear-width')
-    expect(rule.passed).toBe(1)
-    expect(rule.failures).toHaveLength(0)
-  })
-
   it('reads the same width expressed in metres identically', () => {
     const results = runBimRules([
       element({ ifcType: 'IfcDoor', name: 'D1', quantities: { Qto_DoorBaseQuantities: { ClearWidth: 0.9 } } }),

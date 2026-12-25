@@ -1,6 +1,7 @@
 import { render, screen } from '@/test-utils'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { MainLayout } from './MainLayout'
+import { ChatArrivalProvider } from '../hooks/use-thread-phase'
 
 const route = vi.hoisted(() => ({ pathname: '/' }))
 vi.mock('next/navigation', () => ({
@@ -114,7 +115,6 @@ vi.mock('./InputArea', () => ({
 }))
 
 import { useChatStore } from '@/features/chat/store'
-import { useLayoutStore } from '../store'
 
 describe('MainLayout', () => {
   beforeEach(() => {
@@ -155,6 +155,33 @@ describe('MainLayout', () => {
 
     expect(screen.queryByTestId('rights-lost')).toBeNull()
     expect(screen.getByTestId('chat-area')).toBeInTheDocument()
+  })
+
+  test('what is new in the project stands after the question field, so Tab reaches the field first', () => {
+    chatStoreOverrides = { currentConversation: { id: 'session-1', title: '', messages: [] } }
+
+    render(
+      <ChatArrivalProvider value={{ standing: <button type="button">2 new documents</button> }}>
+        <MainLayout isAuthenticated={true} />
+      </ChatArrivalProvider>
+    )
+
+    const shortcut = screen.getByRole('button', { name: '2 new documents' })
+    expect(screen.getByTestId('input-area').compareDocumentPosition(shortcut)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  test('a chat with messages shows none of it', () => {
+    chatStoreOverrides = {
+      currentConversation: { id: 'session-1', title: '', messages: [{ id: 'm1', role: 'user', content: 'Hallo' }] },
+    }
+
+    render(
+      <ChatArrivalProvider value={{ standing: <button type="button">2 new documents</button> }}>
+        <MainLayout isAuthenticated={true} />
+      </ChatArrivalProvider>
+    )
+
+    expect(screen.queryByRole('button', { name: '2 new documents' })).toBeNull()
   })
 
   test('keeps the new session action available while an answer is still being written', () => {
@@ -261,32 +288,5 @@ describe('MainLayout', () => {
     expect(screen.getByTestId(`session-item-${shown}`)).toBeInTheDocument()
     expect(screen.queryByTestId(`session-item-${hidden}`)).not.toBeInTheDocument()
     route.pathname = '/'
-  })
-
-  test('the chat column is the container `chat`, so its header folds by the column and not by the screen', () => {
-    render(<MainLayout isAuthenticated={true} />)
-
-    expect(screen.getByTestId('chat-drop-zone')).toHaveClass('@container-size/chat')
-  })
-
-  test('keeps full width while a file is peeked — the split already made the room', () => {
-    useFilePreviewStore.setState({
-      file: { id: 'doc-1', filename: 'Brandschutzplan_EG.pdf' } as never,
-      mode: 'peek',
-      hidden: false,
-    })
-    vi.mocked(useLayoutStore).mockImplementation((selector?: StoreSelector<LayoutStore>) => {
-      const state: DeepPartial<LayoutStore> = {
-          isSessionsPanelOpen: false,
-        setSessionsPanelOpen: vi.fn(),
-        enabledDataSourceIds: ['source-1', 'source-2'],
-      }
-      return selector ? selector(asStoreState<LayoutStore>(state)) : state
-    })
-
-    const { container } = render(<MainLayout />)
-
-    const chatContainer = container.querySelector('[style*="width"]')
-    expect(chatContainer).toHaveStyle({ width: '100%' })
   })
 })

@@ -2,6 +2,7 @@ import 'server-only'
 import { TASK_PAGE_MAX_LIMIT, type TaskRunSummary, type TaskRunView } from './task-wire'
 import { listRunLedgersByMessageIds } from '@/lib/conversations/repository'
 import type { TaskRun } from '@/lib/db/schema/task-model'
+import { snapshotViewOf, type ReadableDocument } from './grounding-store'
 import { sanitizeRunLedger } from '@/lib/runs/run-ledger'
 import type { RunLedger } from '@/lib/runs/run-ledger-types'
 import { runDisplayStatus, runTallies } from '@/lib/runs/run-vocabulary'
@@ -9,7 +10,8 @@ import { runDisplayStatus, runTallies } from '@/lib/runs/run-vocabulary'
 export function toTaskRunView(
   task: TaskRun,
   requesterName: string | null,
-  runSummary: TaskRunSummary | null = null,
+  runSummary: TaskRunSummary | null,
+  readable: Map<string, ReadableDocument>,
 ): TaskRunView {
   return {
     id: task.id,
@@ -30,7 +32,7 @@ export function toTaskRunView(
     finishedAt: task.finishedAt?.toISOString() ?? null,
     error: task.error,
     runSummary,
-    grounding: task.plan.groundingSnapshot ?? null,
+    grounding: snapshotViewOf(task.plan.groundingSnapshot, readable),
   }
 }
 

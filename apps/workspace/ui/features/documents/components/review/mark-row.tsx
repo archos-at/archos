@@ -16,10 +16,11 @@ import { isAgentKind } from '@/lib/agent-kind'
 import { FindingGlyph } from './finding-look'
 import { foundByAgent, waitsOn } from '../../lib/review-balls'
 import { markWordKey } from '../../lib/mark-word'
+import { pinFace } from '../../lib/mark-ref'
 
 export const markRowClassName = (selected = false): string =>
   cn(
-    'flex w-full gap-3 rounded-control px-2.5 py-2.5 text-left transition-colors duration-quick ease-out outline-none',
+    'flex w-full gap-3 rounded-control px-2.5 py-2.5 text-left transition-colors duration-quick ease-out',
     'hover:bg-hover focus-visible:ring-ring/60 focus-visible:ring-2',
     selected && 'bg-selected hover:bg-selected'
   )
@@ -87,7 +88,8 @@ export function MarkRowContent({
       {formatRounded(annotation.reading, locale)}
     </span>
   ) : null
-  const page = showPage || measured ? <span className="whitespace-nowrap">{t('review.page', { page: annotation.page })}</span> : null
+  const quoted = showPage ? (annotation.passage?.exact ?? null) : null
+  const page = (showPage && !annotation.passage) || measured ? <span className="whitespace-nowrap">{t('review.page', { page: annotation.page })}</span> : null
   const setBy = <span className="min-w-0 truncate">{author}</span>
   const replies =
     annotation.replies.length > 0 ? (
@@ -112,7 +114,7 @@ export function MarkRowContent({
         </span>
         <CommentPin
           as="span"
-          number={annotation.number}
+          number={pinFace(annotation)}
           color={marker === 'author' ? markInk(annotation) : needsReader ? VERDICT_RING.needsYou : VERDICT_RING.ink}
           className={cn(marker === 'verdict' && 'bg-sheet text-foreground shadow-none', marker === 'verdict' && !needsReader && 'border-[1.5px]')}
           proposed={annotation.status === 'proposed'}
@@ -132,6 +134,11 @@ export function MarkRowContent({
             </>
           )}
         </span>
+        {quoted && (
+          <span className="text-muted-foreground line-clamp-1 text-xs leading-4" data-testid="mark-row-words">
+            {quoted}
+          </span>
+        )}
         {annotation.finding && annotation.basis && (
           <span className="text-muted-foreground line-clamp-2 text-xs leading-4 whitespace-pre-line" data-testid="mark-row-evidence">
             <span className="sr-only">{t('review.finding.evidence')}: </span>

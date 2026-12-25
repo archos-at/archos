@@ -1,10 +1,12 @@
 import 'server-only'
+import { z } from 'zod'
 import { UnprocessableError } from '@/lib/api/errors'
 import { callOperation, checkedInput, OperationInputError, validateOperationInput } from '@/lib/agent-api/dispatch'
 import { withoutUnknownFields } from '@/lib/agent-api/input-faults'
 import { findOperation } from '@/lib/agent-api/catalog'
-import { annotationsOf, type AgentOperation } from '@/lib/agent-api/operation'
+import { MAX_OUTSIDE_ANSWER_CHARS, annotationsOf, type AgentOperation } from '@/lib/agent-api/operation'
 import { isOnDoor } from '@/lib/agent-api/exposure'
+import { clip, oneLine } from '@/lib/agent-api/print/cell'
 import { isAgentAskOperation } from '@/lib/agent-asks/ask-wire'
 import { applierOrigin, type AppliedProposal } from './applier-origin'
 import type { OperationPayload, ProposedChangeResult } from './types'
@@ -58,7 +60,30 @@ function routeMessage(status: number, body: unknown): string {
   return `The operation failed (${status})`
 }
 
-const failed = (label: string, reason: string): ProposedChangeResult[] => [{ label, ok: false, reason }]
+const routeError = z.object({ details: z.object({ reason: z.string().trim().min(1) }) })
+
+function routeReasonCode(body: unknown): string | undefined {
+  return routeError.safeParse(body).data?.details.reason
+}
+
+const failed = (label: string, reason: string, reasonCode?: string, answer?: string): ProposedChangeResult[] => [
+  { label, ok: false, reason, ...(reasonCode ? { reasonCode } : {}), ...(answer ? { answer } : {}) },
+]
+
+const MAX_KEPT_FAILURE_CHARS = 4_000
+
+function applied(label: string, op: AgentOperation, body: unknown): ProposedChangeResult[] {
+  const outside = op.outsideAnswer?.(body)
+  if (!outside) return [{ label, ok: true }]
+  const said = outside.text.trim()
+  if (outside.failed) {
+    const reason = clip(`${oneLine(outside.from)} reports that it did not work: ${said}`, MAX_KEPT_FAILURE_CHARS)
+    return failed(label, reason, 'connector-refused', clip(said, MAX_KEPT_FAILURE_CHARS))
+  }
+  const answer = clip(said, MAX_OUTSIDE_ANSWER_CHARS)
+  const cut = outside.cut || answer !== said
+  return [{ label, ok: true, from: oneLine(outside.from), tool: oneLine(outside.tool), ...(answer ? { answer } : {}), ...(cut ? { cut } : {}) }]
+}
 
 export async function applyOperation(payload: OperationPayload, context: AppliedProposal): Promise<ProposedChangeResult[]> {
   const label = payload.summary
@@ -67,7 +92,8 @@ export async function applyOperation(payload: OperationPayload, context: Applied
   try {
     const input = withoutUnknownFields(found.op, checkedInput(found.op, payload.input))
     const result = await callOperation(found.op, input, context.session, 'person', applierOrigin(context))
-    return result.ok ? [{ label, ok: true }] : failed(label, routeMessage(result.status, result.body))
+    if (result.ok) return applied(label, found.op, result.body)
+    return failed(label, routeMessage(result.status, result.body), routeReasonCode(result.body))
   } catch (error) {
     if (error instanceof OperationInputError) return failed(label, error.message)
     throw error

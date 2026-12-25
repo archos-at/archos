@@ -1,6 +1,6 @@
 /**
  * Shared OTLP log bridge for the Node tiers (the workspace BFF, bff-jobs,
- * purger) — ADR-0029 "future signal adoption is app-only work".
+ * purger).
  *
  * Every tier logs with plain `console.*`; this module bridges those calls to
  * OTel log records so they reach the collector, and through it PostHog Logs,

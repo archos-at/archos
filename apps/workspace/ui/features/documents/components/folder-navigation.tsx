@@ -31,6 +31,7 @@ import { filesCopy } from '@/i18n/namespaces/files'
 import { useFolderDragProps, useFolderDropTarget, type DropDocuments, type FileDropAim } from '../hooks/use-document-drag'
 import { folderKey, type SelectionKey } from '../lib/selection-key'
 import { SelectionMark } from './selection-mark'
+import { CLAUSE_JOIN } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { FOLDER_SHEET, FOLDER_WELL, FolderCardFrame } from './folder-card-frame'
 import { FileTileBody, TileShell } from './file-tile'
@@ -249,7 +250,8 @@ export function FolderBreadcrumbRow({
 
 export interface FolderTileProps {
   folder: FolderItem
-  itemCount: number
+  /** Undefined until the shelf has been counted: then neither the count nor the date is shown. */
+  itemCount: number | undefined
   lastModified?: string | null
   knowledge?: KnowledgeTally
   onOpen: (id: string) => void
@@ -326,12 +328,13 @@ function CrumbDropTarget({
   )
 }
 
-export function useFolderLabels(folder: FolderItem): { openLabel: string; lockLabel: string | null } {
+export function useFolderLabels(folder: FolderItem, readOnly = false, where?: string): { openLabel: string; lockLabel: string | null; title: string } {
   const t = useTranslations(filesCopy)
   const ownAccessLabel = useFolderOwnAccessLabel()
   const lockLabel = folder.ownAccess ? ownAccessLabel(folder.ownAccess) : null
   return {
     lockLabel,
+    title: [folder.name, where, lockLabel, readOnly && t('folders.access.readOnlyHint'), folder.description].filter(Boolean).join(CLAUSE_JOIN),
     openLabel: lockLabel
       ? t('folders.access.openRestricted', { name: folder.name, access: lockLabel })
       : t('folders.openFolder', { name: folder.name }),
@@ -416,7 +419,7 @@ export function FolderCard({
   where,
 }: FolderTileProps): JSX.Element {
   const t = useTranslations(filesCopy)
-  const { openLabel, lockLabel } = useFolderLabels(folder)
+  const { openLabel, lockLabel, title } = useFolderLabels(folder, readOnly, where)
   const [uncontrolledEditing, setUncontrolledEditing] = useState(false)
   const editing = editingProp ?? uncontrolledEditing
   const setEditing = onEditingChange ?? setUncontrolledEditing
@@ -438,7 +441,7 @@ export function FolderCard({
     <TileShell
       interactive
       data-folder-tile=""
-      className={cn('group [contain-intrinsic-block-size:auto_64px]', selection?.checked && 'bg-selected', dropRing(drop))}
+      className={cn('group [contain-intrinsic-block-size:auto_56px] phone:[contain-intrinsic-block-size:auto_48px]', selection?.checked && 'bg-selected', dropRing(drop))}
       data-testid={`folder-card-${folder.id}`}
       data-select-key={folderKey(folder.id)}
       data-drop-over={drop.isOver ? '' : undefined}
@@ -446,17 +449,6 @@ export function FolderCard({
       {...drop.dropProps}
     >
       {selection && <SelectionMark checked={selection.checked} testId="folder-card-check" className="right-3.5 top-1/2 -translate-y-1/2" />}
-      {/* Its ⋯ left of the chevron under the pointer; on a phone, which has no pointer and no chevron, always, at the
-          sheet's end (a 44px target): the long press alone hid every folder's menu (review of 2026-11-10, finding 19). */}
-      <div
-        className="absolute right-8 top-1/2 z-[1] -translate-y-1/2 phone:right-1.5 pointer-coarse:opacity-100 md:opacity-0 md:group-hover:opacity-100 group-focus-within:opacity-100 has-[[data-state=open]]:opacity-100 transition-opacity duration-quick ease-out motion-reduce:transition-none"
-        onClick={(e) => e.stopPropagation()}
-        onPointerDown={(e) => e.stopPropagation()}
-      >
-        {selection ? null : (actions ?? (
-          <FolderActionsMenu folder={folder} onStartRename={() => setEditing(true)} onDeleteFolder={onDeleteFolder} />
-        ))}
-      </div>
       {/*
         THE NAME FIELD IS NEVER INSIDE THE OPEN BUTTON.
 
@@ -472,6 +464,7 @@ export function FolderCard({
         editing={editing}
         onOpen={open}
         openLabel={openLabel}
+        title={title}
         pressed={selection?.checked}
       >
         {/* 56px, 48px on a phone where it stands one to a row, radius 10, elevation 1, a chevron at its end (the ⋯ comes
@@ -497,7 +490,11 @@ export function FolderCard({
             {!editing && (
               <p className="text-muted-foreground mt-0.5 flex min-w-0 items-center gap-1.5 text-xs tabular-nums">
                 {where && <FolderPlace place={where} className="shrink" testId="folder-card-where" />}
-                <span className="shrink-0">{where ? `· ${t('folders.items', { count: itemCount })}` : t('folders.items', { count: itemCount })}</span>
+                {itemCount === undefined ? (
+                  <span className="w-[10ch] shrink-0">{'\u00a0'}</span>
+                ) : (
+                  <span className="shrink-0">{where ? `· ${t('folders.items', { count: itemCount })}` : t('folders.items', { count: itemCount })}</span>
+                )}
                 <FolderReadState tally={knowledge} exceptionsOnly className="min-w-0" />
                 {folder.description && (
                   <span className="min-w-0 truncate" title={folder.description} data-testid={`folder-description-${folder.id}`}>
@@ -507,16 +504,27 @@ export function FolderCard({
               </p>
             )}
           </div>
-          {!editing && !selection && <ChevronRight className="text-muted-foreground ml-7 size-4 shrink-0 phone:hidden" aria-hidden data-slot="folder-opens" />}
+          {!editing && <ChevronRight className={cn('text-muted-foreground ml-7 size-4 shrink-0 phone:hidden', selection && 'invisible')} aria-hidden data-slot="folder-opens" />}
         </FileTileBody>
       </FolderCardFrame>
+      {/* Its ⋯ left of the chevron under the pointer; on a phone, which has no pointer and no chevron, always, at the
+          sheet's end (a 44px target): the long press alone hid every folder's menu (review of 2026-11-10, finding 19). */}
+      <div
+        className="absolute right-8 top-1/2 z-[1] -translate-y-1/2 phone:right-1.5 pointer-coarse:opacity-100 md:opacity-0 md:group-hover:opacity-100 group-focus-within:opacity-100 has-[[data-state=open]]:opacity-100 transition-opacity duration-quick ease-out motion-reduce:transition-none"
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
+        {selection ? null : (actions ?? (
+          <FolderActionsMenu folder={folder} onStartRename={() => setEditing(true)} onDeleteFolder={onDeleteFolder} />
+        ))}
+      </div>
     </TileShell>
   )
 }
 
 export function FolderCardSkeleton(): JSX.Element {
   return (
-    <TileShell interactive={false} data-folder-tile="" data-testid="folder-card-skeleton">
+    <TileShell interactive={false} data-folder-tile="" data-testid="folder-card-skeleton" className="[contain-intrinsic-block-size:auto_56px] phone:[contain-intrinsic-block-size:auto_48px]">
       <FileTileBody className={cn(FOLDER_SHEET, 'flex h-14 flex-1 items-center gap-3 py-2 pl-3 pr-2.5 phone:h-12')}>
         <span className={FOLDER_WELL}>
           <Folder className="size-[18px] text-muted-foreground/30" strokeWidth={1.6} aria-hidden />

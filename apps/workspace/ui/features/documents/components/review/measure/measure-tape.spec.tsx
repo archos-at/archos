@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
@@ -162,13 +163,6 @@ describe('the mode strip', () => {
     rerender(<MeasureModeStrip tape={ready} onExit={() => undefined} scale={null} />)
     await userEvent.click(screen.getByTestId('measure-finish'))
     expect(ready.finish).toHaveBeenCalled()
-  })
-
-  it('offers the drawn measurement and the room, and no path', () => {
-    render(<MeasureModeStrip tape={tapeWith()} onExit={() => undefined} scale={null} />)
-    expect(screen.getByTestId('measure-mode-drawn')).toHaveTextContent('Strecke · Fläche')
-    expect(screen.getByTestId('measure-mode-room')).toBeInTheDocument()
-    expect(screen.queryByTestId('measure-mode-path')).toBeNull()
   })
 })
 

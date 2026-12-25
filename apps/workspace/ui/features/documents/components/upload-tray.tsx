@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { Ban, ChevronDown, RotateCcw, X } from 'lucide-react'
 import { mayRetryUpload, type TrackedFile } from '../types'
@@ -12,7 +13,7 @@ import {
   type UploadPhase,
 } from '../lib/upload-progress'
 import { useElapsedSeconds, useTransferRate } from '../hooks/use-transfer-rate'
-import { useOnline } from '../hooks/use-online'
+import { useOnline } from '@/hooks/use-online'
 import { phaseLabel, trayDetail, trayHeadline } from '../lib/upload-tray-wording'
 import { findableDetail, waitingDetail, waitsItsTurn } from '../lib/in-flight-wording'
 import { FileExtChip } from './file-ext-chip'
@@ -161,7 +162,7 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
           type="button"
           onClick={() => setIsExpanded((open) => !open)}
           aria-expanded={isExpanded}
-          className="min-w-32 flex-1 rounded-control text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11"
+          className="min-w-32 flex-1 rounded-control text-left focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:min-h-11"
         >
           {/* Polite, not assertive: the phase changes two or three times per
               batch and each one is worth hearing, but the byte counter beneath
@@ -215,7 +216,7 @@ export function UploadTray({ files, onRetry, onCancel, onCancelAll, onDismiss, o
           onClick={() => setIsExpanded((open) => !open)}
           aria-expanded={isExpanded}
           aria-label={isExpanded ? t('uploads.actions.collapse') : t('uploads.actions.expand')}
-          className="order-2 flex size-7 shrink-0 sm:order-3 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:-m-2 pointer-coarse:size-11"
+          className="order-2 flex size-7 shrink-0 sm:order-3 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:-m-2 pointer-coarse:size-11"
         >
           <ChevronDown
             className={cn(
@@ -469,15 +470,17 @@ function UploadRow({
                   message is a dictionary sentence already: `use-file-upload`
                   writes it through `uploadFailureSentence`, which never passes
                   the server's or the transport's English on. */}
-              {isFailed && file.errorMessage && failedWhileReading(file) ? (
-                <IngestFailureNotice
-                  errorMessage={file.errorMessage}
-                  sentenceClassName="leading-snug text-error"
-                  testId="upload-row-failure"
-                />
-              ) : isFailed && file.errorMessage ? (
-                <p className="text-xs leading-snug text-error">{file.errorMessage}</p>
-              ) : null}
+              <Arrival>
+                {isFailed && file.errorMessage && failedWhileReading(file) ? (
+                  <IngestFailureNotice
+                    errorMessage={file.errorMessage}
+                    sentenceClassName="leading-snug text-error"
+                    testId="upload-row-failure"
+                  />
+                ) : isFailed && file.errorMessage ? (
+                  <p className="text-xs leading-snug text-error">{file.errorMessage}</p>
+                ) : null}
+              </Arrival>
 
               {/* Only where there is no hover and no room for a bare icon. */}
               {canRetry && (

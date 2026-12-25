@@ -1,6 +1,8 @@
 import type { en } from '../en'
 
 export const nav: typeof en.nav = {
+  offline: 'Keine Verbindung. Was Sie geöffnet haben, bleibt. Neue Seiten laden erst, wenn sie wieder da ist.',
+  serverUnreachable: 'Unser Server antwortet gerade nicht. Neue Seiten laden von selbst, sobald er wieder antwortet.',
   projectNavigation: 'Projektnavigation',
   projectSections: 'Projektbereiche',
   railMode: 'Persönlich oder Projekt',
@@ -43,8 +45,9 @@ export const nav: typeof en.nav = {
     officeShelf: 'Bürobibliothek',
     baseKnowledge: 'Normen & Richtlinien',
     search: 'Suche',
+    connectors: 'Meine Konnektoren',
     settings: 'Projekteinstellungen',
-    intake: 'Einrichtung',
+    intake: 'Projekt-Briefing',
     setup: 'Einrichtung',
   },
   sectionGroups: {
@@ -56,8 +59,9 @@ export const nav: typeof en.nav = {
       'Was {productName} erledigt hat, während Sie weg waren, und was als Nächstes ansteht.',
     knowledge: 'Was die Wissensbasis derzeit enthält.',
     settings: 'Wo dieses Projekt steht und wie es eingerichtet ist.',
-    intake: 'Geführtes Briefing für dieses Projekt.',
-    setup: 'Projekt, Ablage, Erfassung, Rückfragen, Steckbrief: {productName} liest, Sie prüfen und bestätigen.',
+    intake:
+      'Etwa 2 Minuten. Mit diesem Briefing arbeitet {productName} auf Ihr Gebäude zugeschnitten und zeigt, welche OIB-Richtlinien gelten.',
+    setup: 'Unterlagen ablegen, {productName} liest sie, Sie fragen. Angaben zum Projekt prüfen Sie, wann Sie wollen.',
   },
   subpages: {
     'files/all': {
@@ -78,22 +82,23 @@ export const nav: typeof en.nav = {
   projectTeam: 'Projektteam',
   backTo: 'Zurück zu {label}',
   returnTargets: {
-    project: 'zum Projekt',
-    members: 'zum Projektteam',
-    model: 'zum Modell',
-    organization: 'zur Organisation',
-    platform: 'zur Plattform',
-    profile: 'zum Profil',
+    project: 'dem Projekt',
+    members: 'dem Projektteam',
+    model: 'dem Modell',
+    organization: 'der Organisation',
+    platform: 'der Plattform',
+    profile: 'Ihrem Profil',
+    connectors: 'Ihren Konnektoren',
   },
   tabTitle: {
-    intake: 'Einrichtung',
+    intake: 'Projekt-Briefing',
     setup: 'Einrichtung',
     researchProgress: '{percent}% · {label} — {productName}',
     researchActive: '⏳ {label} — {productName}',
   },
   projectSwitcher: {
     select: 'Projekt auswählen',
-    switchCurrent: 'Projekt wechseln (aktuell: {name})',
+    switchCurrent: 'Projekt wechseln, aktuell {name}',
     switchHeading: 'Projekt wechseln',
     projectSettings: 'Projekteinstellungen von {name}',
     projectSettingsTitle: 'Projekteinstellungen',
@@ -109,6 +114,7 @@ export const nav: typeof en.nav = {
     title: 'Menü',
     news: 'Neues im Menü',
     place: '{place}, Menü öffnen',
+    levels: '{place}, übergeordnete Ordner zeigen',
   },
   search: {
     open: 'Suche',

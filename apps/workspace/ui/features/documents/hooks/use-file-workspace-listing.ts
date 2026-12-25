@@ -2,13 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { useSearchParams } from 'next/navigation'
+import { toast } from 'sonner'
+import { useTranslations } from '@/i18n'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { useDebouncedValue } from '@/hooks/use-debounced-value'
 import { createDocumentByNameClient } from '@/lib/documents/by-name-client'
 import { shelfSummaryUrl, type LevelPageRequest } from '@/lib/documents/level-client'
 import type { FileItem, FolderItem } from '../file-types'
 import type { DocumentWireRow } from '../lib/file-item'
 import type { FileShelf } from '../lib/file-shelf'
-import { LEVEL_SEARCH_DEBOUNCE_MS, levelSortOf, readFamiliesOf, readsWholeShelf } from '../lib/level-view'
+import { LEVEL_SEARCH_DEBOUNCE_MS, fileSortOf, levelSortOf, readFamiliesOf, readsWholeShelf } from '../lib/level-view'
 import { NO_FILE_FILTERS, type FileFilters } from '../lib/file-filters'
 import { COMPARE_PARAM } from '../lib/revision-compare-link'
 import { mergeById } from '../lib/merge-by-id'
@@ -22,6 +25,14 @@ import { useFolderParam } from './use-folder-param'
 import { useSortPreference } from './use-sort-preference'
 import { useViewPreference } from './use-view-preference'
 import { useSearchWithin } from './use-search-within'
+import { usePagesLeft } from './use-pages-left'
+import { useNewPagesLeft } from '../lib/new-pages-left'
+
+function useWithoutPagesLeft<Listing extends { files: FileItem[] }>(listing: Listing): Listing {
+  const leaving = useNewPagesLeft((state) => state.leaving)
+  const files = useMemo(() => (leaving.size === 0 ? listing.files : listing.files.filter(({ id }) => !leaving.has(id))), [leaving, listing.files])
+  return { ...listing, files }
+}
 
 export function useFileWorkspaceListing({
   shelf,
@@ -37,6 +48,7 @@ export function useFileWorkspaceListing({
   initialFolderId: string | null
 }) {
   const { canCollaborate } = shelf
+  const t = useTranslations(filesCopy)
   const searchParams = useSearchParams()
 
   const [chosenView, selectView] = useViewPreference()
@@ -44,37 +56,35 @@ export function useFileWorkspaceListing({
   const [filters, setFilters] = useState<FileFilters>(NO_FILE_FILTERS)
   const [sort, setSort] = useSortPreference()
   const within = useSearchWithin()
-  const search = useFileSearch(shelf.endpoints, within.folderId)
-  const serverQuery = useDebouncedValue(search.query.trim(), LEVEL_SEARCH_DEBOUNCE_MS)
+  const typed = useFileSearch(shelf.endpoints, within.folderId)
+  const serverQuery = useDebouncedValue(typed.query.trim(), LEVEL_SEARCH_DEBOUNCE_MS)
 
   const wholeShelf = readsWholeShelf(filters, sort, canCollaborate)
   const [detailsWanted, setDetailsWanted] = useState(false)
   const pagedView = !wholeShelf
 
-  const listing = useFileListing({
+  const wholeListing = useFileListing({
     endpoints: shelf.endpoints,
     agentAuthoredOnly: filters.agentAuthoredOnly,
     includeArchived: filters.includeArchived,
     enabled: wholeShelf || detailsWanted,
   })
+  const listing = useWithoutPagesLeft(wholeListing)
   const shelfSummary = useShelfSummary({
     url: shelfSummaryUrl(shelf.endpoints, {
       agentAuthoredOnly: filters.agentAuthoredOnly,
       includeArchived: filters.includeArchived,
+      includeOlder: filters.showOlderRevisions,
     }),
   })
 
   const reloadFilesRef = useRef<() => Promise<void>>(() => Promise.resolve())
   const reloadFiles = useCallback(() => reloadFilesRef.current(), [])
-  const documentCountRef = useRef<(folderId: string) => number>(() => 0)
-  const documentCountIn = useCallback((folderId: string) => documentCountRef.current(folderId), [])
 
   const tree = useFolderTree({
     foldersUrl: shelf.endpoints.folders,
     initialFolders,
     initialRootAccess: shelf.folderAccess?.initialRootAccess,
-    files: listing.files,
-    documentCountIn,
     selectedFolderId,
     onSelectFolder: selectFolder,
     reloadFiles,
@@ -118,11 +128,22 @@ export function useFileWorkspaceListing({
       ? { rows: initialFiles, nextCursor: initialNextCursor }
       : undefined
   )
-  const level = useLevelListing({
+  const levelListing = useLevelListing({
     request: levelRequest,
     resetKey: searchingServer ? `search:${searchFolderId ?? 'shelf'}` : levelFolderId === undefined ? 'shelf' : `folder:${levelFolderId ?? 'root'}`,
     initialPage: levelSeed,
+    onSortFailed: (rowsAreIn) => {
+      setSort(fileSortOf(rowsAreIn))
+      toast.error(t('workspace.sortError'))
+    },
   })
+  const level = useWithoutPagesLeft(levelListing)
+  const { orderWhileSorting } = level
+  const isSorting = pagedView && orderWhileSorting !== null
+  const rowSort = useMemo(() => (isSorting ? fileSortOf(orderWhileSorting) : sort), [isSorting, orderWhileSorting, sort])
+
+  const suggestion = pagedView && serverQuery === typed.query.trim() ? level.suggestion : null
+  const search = { ...typed, suggestion }
 
   const paneFiles = pagedView ? level.files : listing.files
   const collectionName = shelf.collectionName ?? level.collectionName ?? listing.collectionName
@@ -172,6 +193,12 @@ export function useFileWorkspaceListing({
   useEffect(() => {
     reloadFilesRef.current = reloadAll
   }, [reloadAll])
+  usePagesLeft({ openId: searchParams?.get('doc') ?? null, setFiles, reload: reloadAll })
+  const listNew = (file: FileItem): void => {
+    const added = (held: FileItem[]): FileItem[] => (held.some(({ id }) => id === file.id) ? held : [file, ...held])
+    if (!searchingServer && (levelFolderId === undefined || levelFolderId === file.folderId)) setLevelFiles(added)
+    if (listing.files.length > 0) setListingFiles(added)
+  }
   return {
     chosenView,
     selectView,
@@ -180,6 +207,8 @@ export function useFileWorkspaceListing({
     filters,
     setFilters,
     sort,
+    rowSort,
+    isSorting,
     setSort,
     search,
     within,
@@ -195,11 +224,11 @@ export function useFileWorkspaceListing({
     reloadQuietly,
     reloadSummary,
     reloadAll,
-    documentCountRef,
     level,
     paneFiles,
     collectionName,
     linked,
+    listNew,
     files,
     setFiles,
   }

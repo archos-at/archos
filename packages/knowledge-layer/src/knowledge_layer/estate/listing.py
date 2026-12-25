@@ -26,6 +26,7 @@ MAX_DEPTH = 4
 MOUNT_LABELS: dict[Mount, str] = {
     "project": "this project",
     "office": "the Bürobibliothek, the office's shelf",
+    "personal": "Meine Ablage, the person's own shelf, which only they see",
     "chat": "files dropped into this conversation",
     "law": "the OIB-Richtlinien",
 }
@@ -102,39 +103,45 @@ def _file_line(file: EstateFile) -> str:
         bits.append(date)
     if row.superseded_by:
         bits.append(f"ersetzt durch {row.superseded_by}")
+    elif row.newer_read:
+        bits.append(row.newer_read.mark)
     return f"{file.leaf:<34} {' · '.join(bits)}".rstrip()
 
 
 def _subfolders(files: Sequence[EstateFile], folder: str) -> list[tuple[str, int]]:
-    prefix = f"{folder}/" if folder else ""
+    depth = len(folder.split("/")) if folder else 0
     counts: dict[str, int] = {}
+    spelling: dict[str, str] = {}
     for file in files:
         here = _relative_folder(file)
-        if folder and not (here == folder or here.startswith(prefix)):
+        if folder and not f"{fold(here)}/".startswith(f"{fold(folder)}/"):
             continue
-        rest = here[len(prefix) :] if folder else here
-        if not rest or here == folder:
-            continue
-        name = rest.split("/", 1)[0]
-        counts[name] = counts.get(name, 0) + 1
+        below = here.split("/")[depth:] if here else []
+        if below:
+            name = spelling.setdefault(fold(below[0]), below[0])
+            counts[name] = counts.get(name, 0) + 1
     return sorted(counts.items(), key=lambda item: fold(item[0]))
 
 
-def render_root(files: Sequence[EstateFile], *, drafts: bool) -> Listing:
+def _mount_line(mount: Mount, count: int, *, own_shelf: bool) -> str | None:
+    if count:
+        return f"{MOUNT_ROOTS[mount]:<12} {_count(count, 'document')} · {MOUNT_LABELS[mount]}"
+    if mount == "personal" and own_shelf:
+        return f"{MOUNT_ROOTS[mount]:<12} {MOUNT_LABELS[mount]}: listed when a path names it"
+    return None
+
+
+def render_root(files: Sequence[EstateFile], *, drafts: bool, own_shelf: bool = False) -> Listing:
     drafted = ", and this conversation's drafts" if drafts else ""
-    lines = [f"/  the office's documents, by where they are filed (read-only){drafted}"]
-    shown = 0
-    for mount in ESTATE_MOUNTS:
-        count = sum(1 for file in files if file.mount == mount)
-        if not count:
-            continue
-        shown += 1
-        lines.append(f"{MOUNT_ROOTS[mount]:<12} {_count(count, 'document')} · {MOUNT_LABELS[mount]}")
+    counts = {mount: sum(1 for file in files if file.mount == mount) for mount in ESTATE_MOUNTS}
+    mounts = [line for mount, count in counts.items() if (line := _mount_line(mount, count, own_shelf=own_shelf))]
+    shown = sum(1 for count in counts.values() if count)
+    lines = [f"/  the office's documents, by where they are filed (read-only){drafted}", *mounts]
     if drafts:
         lines.append(
             f"{MOUNT_ROOTS['drafts']:<12} this conversation's drafts: written with `write_file`, never evidence"
         )
-    if not shown:
+    if not mounts:
         lines.append("No document of the office is readable in this conversation.")
     lines.append("Next: `ls` a mount, `glob` by name, `grep` for wording, `read_file` to read.")
     return Listing(text="\n".join(lines), files=len(files), folders=shown)

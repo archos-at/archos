@@ -1,7 +1,8 @@
 'use client'
 
 import { type FC, useId, useState } from 'react'
-import { ChevronDown, ChevronUp, AlertTriangle, XCircle, X, RotateCw, Check, Copy } from 'lucide-react'
+import { ChevronDown, ChevronUp, AlertTriangle, XCircle, X, RotateCw, Copy } from 'lucide-react'
+import { ReceiptGlyph } from '@/components/motion/swap'
 import { Alert, AlertTitle, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { AnimatePresence } from '@/components/motion'
@@ -64,7 +65,7 @@ export const ErrorBanner: FC<ErrorBannerProps> = ({
                   onClick={() => setIsExpanded(!isExpanded)}
                   aria-expanded={isExpanded}
                   aria-controls={detailsId}
-                  className="inline-flex cursor-pointer items-center gap-1 rounded-control border-none bg-transparent p-0 text-xs font-medium no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+                  className="inline-flex cursor-pointer items-center gap-1 rounded-control border-none bg-transparent p-0 text-xs font-medium no-underline focus-visible:ring-2 focus-visible:ring-ring/60"
                 >
                   {isExpanded ? t('error.hideDetails') : t('error.showDetails')}
                   {isExpanded ? (
@@ -110,7 +111,7 @@ export const ErrorBanner: FC<ErrorBannerProps> = ({
             type="button"
             onClick={onDismiss}
             aria-label={tc('actions.close')}
-            className="text-muted-foreground hover:text-foreground duration-quick absolute right-3 top-3 rounded-control transition-colors ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+            className="text-muted-foreground hover:text-foreground duration-quick absolute right-3 top-3 rounded-control transition-colors ease-out focus-visible:ring-2 focus-visible:ring-ring/60"
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -145,14 +146,12 @@ const RequestReference: FC<{ requestId: string }> = ({ requestId }) => {
         type="button"
         onClick={() => void handleCopy()}
         aria-label={t('error.referenceCopyAria', { id: requestId })}
-        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-inline font-mono text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 rounded-inline font-mono text-xs focus-visible:ring-2 focus-visible:ring-ring/60"
       >
         {shortRequestId(requestId)}
-        {copied ? (
-          <Check className="size-3" aria-hidden="true" />
-        ) : (
+        <ReceiptGlyph done={copied} checkClassName="size-3">
           <Copy className="size-3" aria-hidden="true" />
-        )}
+        </ReceiptGlyph>
       </button>
       <span aria-live="polite" className="sr-only">
         {copied ? t('error.referenceCopied') : ''}

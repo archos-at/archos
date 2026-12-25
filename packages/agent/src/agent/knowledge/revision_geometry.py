@@ -4,6 +4,8 @@ import ctypes
 from dataclasses import dataclass
 from typing import Any
 
+from agent.common.pdfium import open_pdf
+from agent.common.pdfium import pdfium_raw
 from agent.drawings import sheet_diff
 from agent.drawings import sheet_openings
 from agent.drawings import sheet_scale
@@ -239,8 +241,7 @@ def _named(regions: list[dict[str, Any]], openings: list[dict[str, Any]]) -> lis
 
 
 def _subtype_names() -> dict[int, str]:
-    from pypdfium2 import raw
-
+    raw = pdfium_raw()
     named = ((getattr(raw, f"FPDF_ANNOT_{key}", None), key.lower()) for key in MARK_SUBTYPES)
     return {subtype: name for subtype, name in named if subtype is not None}
 
@@ -262,11 +263,8 @@ def _mark(raw: Any, handle: Any, annot: Any, names: dict[int, str], size: tuple[
 
 
 def page_marks(pdf: bytes, page: int) -> list[Mark]:
-    import pypdfium2 as pdfium
-    from pypdfium2 import raw
-
-    document = pdfium.PdfDocument(pdf)
-    try:
+    raw = pdfium_raw()
+    with open_pdf(pdf) as document:
         handle = document[page - 1]
         width, height = handle.get_size()
         size = (round(width * DEVICE_SCALE), round(height * DEVICE_SCALE))
@@ -276,8 +274,6 @@ def page_marks(pdf: bytes, page: int) -> list[Mark]:
         for annot in annots:
             raw.FPDFPage_CloseAnnot(annot)
         return [mark for mark in marks if mark is not None]
-    finally:
-        document.close()
 
 
 def was_there(mark: Mark, before: list[tuple[str, tuple[float, float]]]) -> bool:

@@ -8,9 +8,15 @@ vi.mock('./dispatch', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./dispatch')>()),
   callOperation: vi.fn(),
 }))
+vi.mock('@/lib/auth/pinned-session', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/auth/pinned-session')>()),
+  MEMBERSHIP_RETRY_MS: 1,
+  membershipNow: vi.fn(async () => 'member'),
+}))
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
 import type { AskState, AskView } from '@/lib/agent-asks/ask-wire'
+import { membershipNow } from '@/lib/auth/pinned-session'
 import { TASKS_EXTENSION } from './ask-calls'
 import { AI_GENERATED_META } from './ai-generated-meta'
 import { callOperation, validateOperationInput } from './dispatch'
@@ -107,7 +113,7 @@ async function modern(
     }),
     { authInfo: { token: '', clientId: 'c', scopes: [], extra: { principal: options.principal ?? outside } } },
   )
-  return { type: response.headers.get('content-type') ?? '', messages: messagesOf(await response.text()) }
+  return { status: response.status, type: response.headers.get('content-type') ?? '', messages: messagesOf(await response.text()) }
 }
 
 type Message = { method?: string; params?: Record<string, unknown>; result?: Record<string, unknown>; error?: { code: number; message: string } }
@@ -333,6 +339,37 @@ describe('listening to a task (notifications/tasks)', () => {
     expect(messages.some((m) => m.result !== undefined)).toBe(false)
   })
 
+  it('ends as soon as the read of one ask fails, although another still runs', async () => {
+    const other = '1d7b3a5e-7c1c-4a4e-9a63-6a4a1f5f1c22'
+    let reads = 0
+    vi.mocked(callOperation).mockImplementation(async (_op, input) => {
+      const id = (input.params as { id: string }).id
+      await new Promise((resolve) => setTimeout(resolve, 5))
+      if (id === ASK_ID && ++reads === 2) return { status: 503, ok: false, body: { error: 'database unavailable' } }
+      return { status: 200, ok: true, body: { ...view('working'), id } }
+    })
+    const { messages } = await listenFor([ASK_ID, other])
+    expect(messages.some((m) => m.result !== undefined)).toBe(false)
+  })
+
+  it('delivers nothing more once the person has left the office', async () => {
+    askRoutes(['working', 'completed'])
+    vi.mocked(membershipNow).mockResolvedValueOnce('left')
+    const { messages } = await listenFor([ASK_ID])
+    expect(messages.filter((m) => m.method === 'notifications/tasks').map((m) => (m.params as { status: string }).status)).toEqual(['working'])
+  })
+
+  it('delivers the end only once the person is known to be a member again', async () => {
+    askRoutes(['working', 'completed'])
+    vi.mocked(membershipNow).mockResolvedValueOnce('unknown').mockResolvedValueOnce('left')
+    const refused = await listenFor([ASK_ID])
+    expect(refused.messages.filter((m) => m.method === 'notifications/tasks')).toHaveLength(1)
+    askRoutes(['working', 'completed'])
+    vi.mocked(membershipNow).mockResolvedValueOnce('unknown')
+    const { messages } = await listenFor([ASK_ID])
+    expect(messages.filter((m) => m.method === 'notifications/tasks').map((m) => (m.params as { status: string }).status)).toEqual(['working', 'completed'])
+  })
+
   it('answers a JSON-RPC error, not a bare 500, when the first read fails', async () => {
     vi.mocked(callOperation).mockResolvedValue({ status: 500, ok: false, body: { error: 'database unavailable' } })
     const { messages } = await listenFor([ASK_ID])
@@ -340,7 +377,8 @@ describe('listening to a task (notifications/tasks)', () => {
   })
 
   it('answers -32021 to a client that does not declare the tasks extension', async () => {
-    const { messages } = await listenFor([ASK_ID], {})
+    const { status, messages } = await listenFor([ASK_ID], {})
+    expect(status).toBe(400)
     expect(last(messages).error?.code).toBe(-32021)
     expect(calls('agent-ask-get')).toHaveLength(0)
   })

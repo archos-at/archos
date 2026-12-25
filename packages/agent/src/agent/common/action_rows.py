@@ -16,6 +16,8 @@ from langchain_core.callbacks import AsyncCallbackHandler
 from agent.common import turn_status
 from agent.common.door_operations import as_handled
 from agent.common.estate_paths import AGENT_FILE_ROOTS
+from agent.common.settled_row import SettledRow
+from agent.common.settled_row import note_settled
 from agent.common.tool_calls import FILESYSTEM_READ_TOOLS
 from agent.common.tool_calls import tool_basename
 from agent.common.turn_status import clip
@@ -23,8 +25,8 @@ from agent.common.turn_status import current_retrieval_round
 from agent.common.turn_status import current_subagent
 from agent.common.wire_action import ActionCounts
 from agent.common.wire_action import ActionVerb
-from agent.common.wire_v2 import ActionStep
-from agent.common.wire_v2 import ToolStep
+from agent.common.wire_steps import ActionStep
+from agent.common.wire_steps import ToolStep
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +92,7 @@ class ActionRow:
         settled = _settled_rows.get()
         if settled is not None:
             settled.append(dict(self._fields))
+        note_settled(SettledRow(status, self._fields.get("failure")))
         self._emit(started=False)
 
     def _release_call(self) -> None:
@@ -112,10 +115,10 @@ class ActionRow:
         turn_status.emit_step(step, started=started)
 
 
-_ACTION_CLIPS = {"query": 160, "target": 300, "title": 300, "pages": 40, "shelf": 40}
+_ACTION_CLIPS = {"query": 160, "target": 300, "title": 300, "pages": 40, "shelf": 40, "connector_tool": 200}
 
 
-_TITLED_VERBS = frozenset({"read", "look", "measure"})
+_TITLED_VERBS = frozenset({"read", "look", "measure", "model"})
 
 
 def _with_title(fields: dict[str, Any]) -> dict[str, Any]:
@@ -128,10 +131,18 @@ def _with_title(fields: dict[str, Any]) -> dict[str, Any]:
     return {**fields, "title": clip(title, _ACTION_CLIPS["title"])} if title else fields
 
 
+def _is_raw_id(name: str) -> bool:
+    try:
+        UUID(name.strip())
+    except ValueError:
+        return False
+    return True
+
+
 def _clip_action(fields: dict[str, Any]) -> dict[str, Any]:
     out: dict[str, Any] = {}
     for key, value in fields.items():
-        if value is None or value == "":
+        if value is None or value == "" or (key == "target" and _is_raw_id(str(value))):
             continue
         limit = _ACTION_CLIPS.get(key)
         out[key] = clip(str(value), limit) if limit else value

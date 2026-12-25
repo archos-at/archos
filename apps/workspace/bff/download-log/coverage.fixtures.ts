@@ -17,14 +17,34 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   'lib/documents/document-delivery.ts::streamDocumentFile': { logged: ['preview', 'pdf'] },
   'lib/documents/document-delivery.ts::getDocumentTextPreview': { logged: ['text'] },
   'lib/documents/document-html-view.ts::viewDocumentHtml': { logged: ['preview'] },
+  'lib/documents/page-picture.ts::storedPagePicture': { logged: ['preview'] },
   'lib/documents/version-content.ts::readVersionContent': { logged: ['version'] },
   'lib/documents/version-content.ts::streamVersionFile': { logged: ['version'] },
+  'lib/pages/service.ts::readWikiPage': { logged: ['version'] },
   'lib/bim/model-service.ts::getModelSource': { logged: ['model'] },
+  'lib/bim/model-service.ts::getModelShapePart': { logged: ['model'] },
   'lib/document-design/import/material.ts::storedDocument': { logged: ['download'] },
   'lib/documents/document-delivery.ts::thumbnailOf': {
     servesPerson: true,
     exempt:
       'the file service’s small JPEG of the first page, not the file. streamDocumentImage asks it for the signed URL getDocumentThumbnail handed a member who may read the document, once the document passed screening. It does not hand over the document, and a thumbnail on every card would fill the log with who scrolled past what.',
+  },
+  'lib/documents/document-delivery.ts::modelPictureOf': {
+    servesPerson: true,
+    exempt:
+      'the small picture of a building model that the server drew, not the model: the thumbnail of an IFC file, served on the terms of thumbnailOf.',
+  },
+  'lib/pages/shown-opening.ts::shownOpening': {
+    servesPerson: true,
+    exempt:
+      'the first lines of a page, which its card draws small: the thumbnail of a page, handed out by getDocumentThumbnail on the terms of thumbnailOf.',
+  },
+  'lib/pages/working-copy.ts::storedText': {
+    exempt:
+      'reads a page’s text for the server: to change it, to check it before it becomes current, to follow its marks. A person receives a page’s text only from readWikiPage, which records it; a save that came too late answers the newer text through readWikiPage too.',
+  },
+  'lib/annotations/standing-quotes.ts::shownTextOf': {
+    exempt: 'reads a text document to tell whether quoted words still stand in it, for a caller who read the document through getAccessibleDocument; answers yes or no, never the text.',
   },
   'lib/documents/document-delivery.ts::originalImageOf': {
     servesPerson: true,
@@ -44,6 +64,9 @@ export const OBJECT_READERS: Record<string, Disposition> = {
     exempt:
       'the one read of a file that is kept beside the documents (a held mail, a photo, a snapshot, a model’s source). A caller that reads through it is classified here in its own right.',
   },
+  'lib/bim/model-shape-store.ts::modelShape': {
+    exempt: 'reads the model’s kept shape, or makes it from the IFC, for getModelShapePart, which records the hand-over.',
+  },
   'lib/bim/service.ts::uploadedModel': {
     exempt: 'server-side IFC extraction reads the upload to build the model; nothing is handed to a person.',
   },
@@ -56,7 +79,7 @@ export const OBJECT_READERS: Record<string, Disposition> = {
   },
   'lib/documents/stored-copy.ts::storedFileOf': {
     exempt:
-      'reads a project norm’s own bytes to file them into the office shelf, whose upload screens and stores them again, to read its cover page for the values the offer shows (only those values are kept), and a moved document’s bytes when „Ersetzen“ files them as the next Fassung of the document the destination folder holds, through that shelf’s upload; nobody receives them. design-system-import reads a stored document through it too, from storedDocument, which asks getAccessibleDocument first and records the download.',
+      'reads a project norm’s own bytes to file them into the office shelf, whose upload screens and stores them again, to read its cover page for the values the offer shows (only those values are kept); nobody receives them. design-system-import reads a stored document through it too, from storedDocument, which asks getAccessibleDocument first and records the download.',
   },
   'lib/documents/upload-links.ts::linkedUploadFile': {
     exempt:

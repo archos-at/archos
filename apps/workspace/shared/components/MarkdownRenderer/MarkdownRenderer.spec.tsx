@@ -1,5 +1,4 @@
 import { render, screen, fireEvent } from '@/test-utils'
-import { elapsedMs, growthRatio, LINEAR_BOUND } from '@/test-utils/growth'
 import { describe, test, expect, vi } from 'vitest'
 import { MarkdownRenderer, stabilizeStreamingMarkdown } from './MarkdownRenderer'
 import { InternalLinkProvider } from './internal-link-context'
@@ -7,6 +6,13 @@ import { I18nProvider } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 
 describe('MarkdownRenderer', () => {
+  test('shows the lines of a cell as lines and no tag', () => {
+    render(<MarkdownRenderer content={'| Raum |\n| - |\n| Aula<br>Nord `<br>` |'} />)
+    const cell = screen.getByRole('cell')
+    expect(cell).toHaveTextContent('Aula Nord <br>')
+    expect(cell.querySelectorAll('br')).toHaveLength(1)
+  })
+
   describe('headings', () => {
     test('headings have slugified id attributes for anchor navigation', () => {
       render(<MarkdownRenderer content={`# Introduction\n\n## Key Findings\n\n### Next Steps`} />)
@@ -233,14 +239,10 @@ describe('MarkdownRenderer', () => {
   })
 
   describe('the streaming stabilizer is linear in the length of a line', () => {
-    test('a long run of whitespace under a table does not stall the stabilizer', () => {
-      const content = `| Bauteil | REI |\n${'\t'.repeat(32_000)}|\n`
+    test('a run of half a million tabs under a table is finished, which only a linear scan does', () => {
+      const content = `| Bauteil | REI |\n${'\t'.repeat(500_000)}|\n`
 
-      const started = performance.now()
-      stabilizeStreamingMarkdown(content)
-      const elapsed = performance.now() - started
-
-      expect(elapsed).toBeLessThan(200)
+      expect(stabilizeStreamingMarkdown(content)).toContain('Bauteil')
     })
 
     test('a real delimiter row is still recognised, so the table is not escaped', () => {
@@ -292,16 +294,26 @@ describe('MarkdownRenderer', () => {
 })
 
 describe('a streamed answer', () => {
-  test('is rendered in time linear in a long run of whitespace inside it', () => {
-    const content = (spaces: number) => `a${' '.repeat(spaces)}x`
-    const renderTime = (spaces: number) => {
-      let unmount = () => {}
-      const elapsed = elapsedMs(() => {
-        unmount = render(<MarkdownRenderer content={content(spaces)} isStreaming />).unmount
-      })
-      unmount()
-      return elapsed
-    }
-    expect(growthRatio(renderTime, { size: 5_000, floorMs: 1 })).toBeLessThan(LINEAR_BOUND)
+  test('is rendered with a run of half a million blanks inside it, which only a linear reader ever finishes', () => {
+    const { container } = render(<MarkdownRenderer content={`a${' '.repeat(500_000)}x`} isStreaming />)
+    expect(container.textContent).toMatch(/^a\s+x/)
+  })
+})
+
+describe('line breaks a person typed', () => {
+  const typed = 'Bitte prüfen:\nTreppenhaus\n**Aufzug\nKeller**'
+  const breaksIn = (keepLineBreaks: boolean, content = typed) =>
+    render(<MarkdownRenderer content={content} keepLineBreaks={keepLineBreaks} />).container.querySelectorAll('br').length
+
+  test('stand where they were typed, inside emphasis too', () => {
+    expect(breaksIn(true)).toBe(3)
+  })
+
+  test('are folded in prose the renderer was not asked to keep them in', () => {
+    expect(breaksIn(false)).toBe(0)
+  })
+
+  test('leave code as it was written', () => {
+    expect(breaksIn(true, '```\na\nb\n```')).toBe(0)
   })
 })

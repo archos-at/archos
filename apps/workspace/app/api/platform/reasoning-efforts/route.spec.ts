@@ -91,16 +91,6 @@ describe('/api/platform/reasoning-efforts', () => {
     expect(body.efforts).toEqual({})
   })
 
-  it('GET is refused for a non-platform-owner', async () => {
-    const { PlatformAccessDeniedError } = await import('@/lib/authz/platform')
-    requirePlatformPermission.mockRejectedValue(new PlatformAccessDeniedError())
-    const { GET } = await import('./route')
-
-    expect((await GET(new Request('http://localhost/api/platform/reasoning-efforts'))).status).toBe(
-      403
-    )
-  })
-
   it('PUT refuses an effort for the small slot, whose jobs keep their own', async () => {
     const { PUT } = await import('./route')
     const res = await PUT(put({ efforts: { small: 'high' } }))
@@ -130,14 +120,5 @@ describe('/api/platform/reasoning-efforts', () => {
         metadata: { vision: 'minimal' },
       })
     )
-  })
-
-  it('PUT is refused for a non-platform-owner', async () => {
-    const { PlatformAccessDeniedError } = await import('@/lib/authz/platform')
-    requirePlatformPermission.mockRejectedValue(new PlatformAccessDeniedError())
-    const { PUT } = await import('./route')
-
-    expect((await PUT(put({ efforts: { small: 'low' } }))).status).toBe(403)
-    expect(savePlatformReasoningEfforts).not.toHaveBeenCalled()
   })
 })

@@ -1,8 +1,9 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { AlertTriangle, Bot, MessageSquare, Workflow, Wrench, type LucideIcon } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
 import { cn } from '@/lib/utils'
@@ -144,14 +145,17 @@ export function TurnWaterfall({ turn, locale }: { turn: TurnDto; locale: string 
 
 function SpanFailure({ text }: { text: string }): JSX.Element {
   const [open, setOpen] = useState(false)
+  const textRef = useRef<HTMLButtonElement>(null)
+  useHeightGlide(textRef, open)
   return (
     <button
+      ref={textRef}
       type="button"
       aria-expanded={open}
       onClick={() => setOpen((value) => !value)}
       className={cn(
         'text-error col-span-full text-left break-words sm:order-[10000]',
-        'pointer-coarse:py-3.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/60',
+        'pointer-coarse:py-3.5 rounded-sm focus-visible:ring-2 focus-visible:ring-ring/60',
         !open && 'line-clamp-2'
       )}
       data-testid="span-failure"

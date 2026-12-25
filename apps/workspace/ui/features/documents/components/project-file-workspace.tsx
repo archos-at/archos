@@ -37,6 +37,7 @@ interface ProjectFileWorkspaceProps {
   initialFiles?: readonly DocumentWireRow[]
   initialNextCursor?: string | null
   initialFolderId?: string | null
+  initialPhone?: boolean
   canManageFolderAccess?: boolean
   initialRootAccess?: 'read' | 'write'
   mailImportEnabled?: boolean
@@ -56,6 +57,7 @@ export function ProjectFileWorkspace({
   initialFiles,
   initialNextCursor = null,
   initialFolderId = null,
+  initialPhone = false,
   canManageFolderAccess = false,
   initialRootAccess = 'write',
   mailImportEnabled = false,
@@ -127,6 +129,7 @@ export function ProjectFileWorkspace({
         initialFiles={initialFiles}
         initialNextCursor={initialNextCursor}
         initialFolderId={initialFolderId}
+        initialPhone={initialPhone}
         renderLevelNotice={({ folderId, revision }) => {
           const importing = mailOffered && mailImportOngoing(mailImports)
           if (!importing && !officeStandards) return null

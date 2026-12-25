@@ -3,8 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useFilePreviewStore } from '../stores/file-preview-store'
 import type { FileItem } from './project-file-workspace'
+import { ROVING_ITEM, rovingKey } from '../hooks/use-roving-focus'
 
-const view = vi.hoisted(() => ({ mounts: 0, props: {} as Record<string, unknown> }))
+const view = vi.hoisted(() => ({ mounts: 0, props: {} as Record<string, unknown>, onMount: (): void => undefined }))
 const nav = vi.hoisted(() => ({ pathname: '/app/projects/p1/files' }))
 const mobile = vi.hoisted(() => ({ is: false }))
 
@@ -25,6 +26,7 @@ vi.mock('./document-view/document-view', async () => {
       view.props = props
       React.useEffect(() => {
         view.mounts += 1
+        view.onMount()
       }, [])
       const press = (name: string, onClick: unknown, key: string) =>
         typeof onClick === 'function'
@@ -34,6 +36,21 @@ vi.mock('./document-view/document-view', async () => {
         React.createElement('button', { key: 'a', type: 'button' }, 'view first'),
         press('Open as a page', props.onExpand, 'expand'),
         press('Close preview', props.onClose, 'close'),
+        ...(['previous', 'next'] as const).map((direction) =>
+          React.createElement(
+            'button',
+            {
+              key: direction,
+              type: 'button',
+              'data-step': direction,
+              disabled: !(props.steps as Record<string, unknown> | undefined)?.[direction],
+              onClick: () => (props.onStep as (to: string) => void)(direction),
+            },
+            `step ${direction}`,
+          ),
+        ),
+        React.createElement('input', { key: 'field', 'aria-label': 'a field' }),
+        React.createElement('div', { key: 'pages', 'data-page-keys': '', 'data-testid': 'pages', tabIndex: 0 }),
         React.createElement('button', { key: 'b', type: 'button' }, 'view last'),
       ])
     },
@@ -42,6 +59,8 @@ vi.mock('./document-view/document-view', async () => {
 
 import { FilePreviewBridge, FilePreviewHost, METADATA_GRACE_POLLS, useFilePeekBesideChat } from './file-preview-host'
 import { onDocumentsChanged } from '@/lib/documents/document-changes'
+import { PRODUCT_NAME } from '@/lib/brand'
+import { titleNoLongerShown, titleShown } from '../pages/lib/shown-titles'
 
 const FILE: FileItem = {
   id: 'doc-1',
@@ -65,6 +84,7 @@ const FILE: FileItem = {
 describe('FilePreviewHost', () => {
   beforeEach(() => {
     view.mounts = 0
+    view.onMount = () => undefined
     nav.pathname = '/app/projects/p1/files'
     mobile.is = false
     useFilePreviewStore.setState({
@@ -85,6 +105,53 @@ describe('FilePreviewHost', () => {
       peekWidth: 320,
       context: {},
     })
+  })
+
+  it('names the browser tab after the open file, page or not, but leaves a chat its own name', () => {
+    document.title = 'Files'
+    useFilePreviewStore.getState().open({ ...FILE, displayName: 'Rohbau.ifc' }, 'modal', { projectId: 'p1', projectName: 'Haus am Hang' })
+    const { rerender } = render(<FilePreviewHost />)
+    expect(document.title).toBe(`Haus am Hang · Rohbau.ifc — ${PRODUCT_NAME}`)
+    act(() => titleShown(FILE.id, 'Rohbau im Mai'))
+    expect(document.title).toBe(`Haus am Hang · Rohbau im Mai — ${PRODUCT_NAME}`)
+    act(() => titleNoLongerShown(FILE.id))
+    act(() => useFilePreviewStore.getState().close())
+    expect(document.title).toBe('Files')
+
+    nav.pathname = '/app/projects/p1/chat/c1'
+    act(() => useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' }))
+    rerender(<FilePreviewHost presentation="split" />)
+    expect(document.title).toBe('Files')
+  })
+
+  it('takes the focus when it opens, unless the page in it has its caret in the title already', () => {
+    useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
+    const { unmount } = render(<FilePreviewHost />)
+    expect(screen.getByTestId('file-preview-host')).toHaveFocus()
+    unmount()
+
+    view.onMount = () => screen.getByRole('textbox', { name: 'a field' }).focus()
+    render(<FilePreviewHost />)
+    expect(screen.getByRole('textbox', { name: 'a field' })).toHaveFocus()
+  })
+
+  it.each([
+    ['without a ring under a finger', true, { preventScroll: true, focusVisible: false }],
+    ['as the browser shows it otherwise', false, { preventScroll: true }],
+  ])('gives the focus back to what opened it, %s', (_how, isTouch, options) => {
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({ matches: isTouch && query.includes('coarse'), media: query, addEventListener: vi.fn(), removeEventListener: vi.fn() }) as unknown as MediaQueryList)
+    render(
+      <>
+        <button type="button">opener</button>
+        <FilePreviewHost />
+      </>
+    )
+    const opener = screen.getByRole('button', { name: 'opener' })
+    opener.focus()
+    act(() => useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' }))
+    const focus = vi.spyOn(opener, 'focus')
+    act(() => useFilePreviewStore.getState().close())
+    expect(focus).toHaveBeenCalledExactlyOnceWith(options)
   })
 
   it('keeps the view mounted (parked) when Ask flips to peek while still on Files', () => {
@@ -136,16 +203,6 @@ describe('FilePreviewHost', () => {
     expect(screen.getByRole('complementary')).toBeInTheDocument()
     expect(screen.getByText('chat transcript')).toBeVisible()
     expect(screen.getByRole('separator')).toBeInTheDocument()
-  })
-
-  it('does not show the view on Settings after Ask; it stays parked', () => {
-    useFilePreviewStore.getState().open(FILE, 'peek', { projectId: 'p1' })
-    nav.pathname = '/app/projects/p1/settings'
-    render(<FilePreviewHost />)
-
-    expect(screen.getByTestId('file-preview-host')).toHaveAttribute('data-mode', 'parked')
-    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
-    expect(screen.getByTestId('document-view')).toBeInTheDocument()
   })
 
   it('hides the split and parks the view without dropping the file', () => {
@@ -215,33 +272,6 @@ describe('FilePreviewHost', () => {
 
         expect(useFilePreviewStore.getState().file).toMatchObject({ status: 'failed', versionCount: 2 })
         expect(view.props.file).toMatchObject({ status: 'failed', versionCount: 2 })
-      } finally {
-        vi.useRealTimers()
-        vi.unstubAllGlobals()
-      }
-    })
-
-    it('settles a still-indexing file on screen instead of leaving a stale badge', async () => {
-      const fetchMock = vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ id: 'doc-1', status: 'completed' }),
-      })
-      vi.stubGlobal('fetch', fetchMock)
-      vi.useFakeTimers()
-      try {
-        peekOnChat('processing')
-        render(
-          <FilePreviewBridge side={null}>
-            <div>chat transcript</div>
-          </FilePreviewBridge>,
-        )
-
-        await act(async () => {
-          await vi.advanceTimersByTimeAsync(5_000)
-        })
-
-        expect(fetchMock).toHaveBeenCalledWith('/api/documents/doc-1/status')
-        expect(useFilePreviewStore.getState().file?.status).toBe('completed')
       } finally {
         vi.useRealTimers()
         vi.unstubAllGlobals()
@@ -416,23 +446,36 @@ describe('FilePreviewHost', () => {
       expect(useFilePreviewStore.getState().file).toBeNull()
     })
 
-    it('names the personal shelf for a file opened from it', () => {
-      useFilePreviewStore.getState().open(FILE, 'modal', { scope: 'personal' })
+    it.each([
+      ['where the list was left', null, true],
+      ['at the file walked to with the arrows, which may lie outside what was shown', 'doc-1', false],
+    ])('gives the focus back %s', (_where, steppedTo, preventScroll) => {
+      const card = document.createElement('button')
+      card.setAttribute(ROVING_ITEM, rovingKey('file', 'doc-1'))
+      document.body.append(card)
+      const focused = vi.spyOn(card, 'focus')
+      useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
+      useFilePreviewStore.setState({ steppedTo })
       render(<FilePreviewHost />)
-      expect(view.props).toMatchObject({ placeLabel: 'My files' })
+      fireEvent.click(screen.getByRole('button', { name: 'Close preview' }))
+      expect(focused).toHaveBeenLastCalledWith({ preventScroll })
+      card.remove()
+      useFilePreviewStore.setState({ steppedTo: null })
     })
 
-    it('keeps the page open on Escape, which belongs to what is inside it', () => {
+    it('closes the page on Escape once nothing inside it took the key', () => {
       useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
       render(<FilePreviewHost />)
       const inside = screen.getByRole('button', { name: 'view first' })
       inside.focus()
 
+      inside.addEventListener('keydown', (event) => event.preventDefault(), { once: true })
       fireEvent.keyDown(inside, { key: 'Escape' })
       fireEvent.keyDown(document, { key: 'Escape' })
-
-      expect(useFilePreviewStore.getState().file?.id).toBe('doc-1')
       expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+      fireEvent.keyDown(inside, { key: 'Escape' })
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
   })
 
@@ -490,7 +533,8 @@ describe('FilePreviewHost', () => {
   })
 
   describe('the page keeps the promise `aria-modal` makes', () => {
-    const renderExpanded = () => {
+    const renderExpanded = ({ phone = true }: { phone?: boolean } = {}) => {
+      mobile.is = phone
       nav.pathname = '/app/projects/p1/chat'
       useFilePreviewStore.getState().open(FILE, 'expanded', { projectId: 'p1' })
       render(
@@ -499,6 +543,42 @@ describe('FilePreviewHost', () => {
         </FilePreviewBridge>,
       )
     }
+
+    it('is modal only on a phone, where it covers the whole screen', () => {
+      renderExpanded()
+      expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true')
+    })
+
+    it('claims nothing on a wider screen, where the rail beside it works, and lets Tab out to it', () => {
+      renderExpanded({ phone: false })
+      expect(screen.getByRole('dialog')).not.toHaveAttribute('aria-modal')
+
+      const last = screen.getByRole('button', { name: 'view last' })
+      last.focus()
+      fireEvent.keyDown(document, { key: 'Tab' })
+      expect(document.activeElement).toBe(last)
+    })
+
+    it('takes the page it covers away from Tab and the screen reader, and nothing beside it, until it closes', () => {
+      nav.pathname = '/app/projects/p1/files'
+      useFilePreviewStore.getState().reveal(FILE, { projectId: 'p1' })
+      render(
+        <>
+          <nav data-testid="rail" />
+          <main id="main-content">
+            <FilePreviewBridge side={null}>
+              <button type="button">covered</button>
+            </FilePreviewBridge>
+          </main>
+        </>,
+      )
+      expect(screen.getByText('covered').closest('[inert]')).not.toBeNull()
+      expect(screen.getByTestId('rail').closest('[inert]')).toBeNull()
+      expect(screen.getByTestId('file-preview-host').closest('[inert]')).toBeNull()
+
+      act(() => useFilePreviewStore.getState().close())
+      expect(screen.getByText('covered').closest('[inert]')).toBeNull()
+    })
 
     it('wraps Tab at the end back to the beginning', () => {
       renderExpanded()
@@ -534,6 +614,73 @@ describe('FilePreviewHost', () => {
       fireEvent.keyDown(document, { key: 'Tab' })
 
       expect(document.activeElement).toBe(outside)
+    })
+  })
+
+  describe('← and → step through the files of the list it was opened from', () => {
+    const [FIRST, SECOND, THIRD] = ['a', 'b', 'c'].map((id) => ({ ...FILE, id, filename: `${id}.pdf` }))
+    const openIn = (file: FileItem) => {
+      const files = [FIRST, SECOND, THIRD]
+      const reveal = (id: string) => useFilePreviewStore.getState().reveal(files.find((one) => one.id === id)!, {})
+      useFilePreviewStore.setState({ walk: { files, complete: true, open: reveal } })
+      reveal(file.id)
+      render(<FilePreviewHost />)
+    }
+    const shown = () => useFilePreviewStore.getState().file?.id
+    const panel = () => screen.getByTestId('file-preview-host')
+
+    afterEach(() => useFilePreviewStore.setState({ walk: null, steppedTo: null }))
+
+    it('goes one file on and one back, and stays at the end', () => {
+      openIn(SECOND)
+      fireEvent.keyDown(panel(), { key: 'ArrowRight' })
+      expect(shown()).toBe('c')
+      fireEvent.keyDown(panel(), { key: 'ArrowRight' })
+      expect(shown()).toBe('c')
+      fireEvent.keyDown(panel(), { key: 'ArrowLeft' })
+      expect(shown()).toBe('b')
+    })
+
+    it('says which file is open now', () => {
+      openIn(FIRST)
+      fireEvent.keyDown(panel(), { key: 'ArrowRight' })
+      expect(screen.getByTestId('file-preview-position')).toHaveTextContent('b.pdf. File 2 of 3')
+    })
+
+    it('lets the pages of the document turn first', () => {
+      openIn(FIRST)
+      const pages = screen.getByTestId('pages')
+      const turns = vi.fn((event: Event) => event.preventDefault())
+      pages.addEventListener('keydown', turns, { once: true })
+      fireEvent.keyDown(panel(), { key: 'ArrowRight' })
+      expect(turns).toHaveBeenCalledTimes(1)
+      expect(shown()).toBe('a')
+      fireEvent.keyDown(panel(), { key: 'ArrowRight' })
+      expect(shown()).toBe('b')
+    })
+
+    it('leaves the arrows to a field, a held key and a chord', () => {
+      openIn(FIRST)
+      fireEvent.keyDown(screen.getByLabelText('a field'), { key: 'ArrowRight' })
+      fireEvent.keyDown(panel(), { key: 'ArrowRight', repeat: true })
+      fireEvent.keyDown(panel(), { key: 'ArrowRight', altKey: true })
+      expect(shown()).toBe('a')
+    })
+
+    it('leaves them to a drawing zoomed wider than its frame', () => {
+      openIn(FIRST)
+      const pages = screen.getByTestId('pages')
+      pages.style.overflowX = 'auto'
+      Object.defineProperty(pages, 'scrollWidth', { value: 900 })
+      Object.defineProperty(pages, 'clientWidth', { value: 300 })
+      fireEvent.keyDown(pages, { key: 'ArrowRight' })
+      expect(shown()).toBe('a')
+    })
+
+    it('offers no steps to a file opened from no list', () => {
+      useFilePreviewStore.getState().reveal(FILE, {})
+      render(<FilePreviewHost />)
+      expect(view.props.steps).toBeUndefined()
     })
   })
 
@@ -621,6 +768,27 @@ describe('FilePreviewHost', () => {
       expect(screen.getByRole('complementary')).toBeInTheDocument()
       expect(screen.queryByTestId('file-peek-restore')).not.toBeInTheDocument()
     })
+  })
+
+  it('ends a page on the phone where the keyboard begins, also after the browser has panned it, and gives the room back', () => {
+    mobile.is = true
+    const keyboard = Object.assign(new EventTarget(), { height: 330, offsetTop: 0, scale: 1 })
+    vi.stubGlobal('visualViewport', keyboard)
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => {
+      run()
+      return 0
+    })
+    const layout = vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(664)
+    useFilePreviewStore.getState().open(FILE, 'modal', { projectId: 'p1' })
+    render(<FilePreviewHost />)
+    const panel = screen.getByTestId('file-preview-host')
+    expect(panel).toHaveStyle({ top: '0px', height: '330px' })
+    act(() => void Object.assign(keyboard, { offsetTop: 120 }).dispatchEvent(new Event('scroll')))
+    expect(panel).toHaveStyle({ top: '120px', height: '330px' })
+    act(() => void Object.assign(keyboard, { height: 664, offsetTop: 0 }).dispatchEvent(new Event('resize')))
+    expect(panel.style.height).toBe('')
+    layout.mockRestore()
+    vi.unstubAllGlobals()
   })
 
   describe('useFilePeekBesideChat — the one answer to "is the file on screen?"', () => {

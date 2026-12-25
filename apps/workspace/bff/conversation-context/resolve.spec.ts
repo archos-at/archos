@@ -9,7 +9,7 @@ import type { ConversationAudienceRow } from '@/lib/conversations/restricted-use
 const state = vi.hoisted(() => ({
   rows: [] as ConversationAudienceRow[],
   reads: 0,
-  record: { folders: [] as string[], otherProjects: [] as string[], personalShelf: false },
+  record: { folders: [] as string[], otherProjects: [] as string[], personalShelf: false, connectors: false },
 }))
 
 vi.mock('./audience', async (original) => ({
@@ -73,7 +73,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   state.rows = [row()]
   state.reads = 0
-  state.record = { folders: [], otherProjects: [], personalShelf: false }
+  state.record = { folders: [], otherProjects: [], personalShelf: false, connectors: false }
 })
 
 describe('resolveConversationContext', () => {
@@ -115,15 +115,14 @@ describe('resolveConversationContext', () => {
     expect(own.may.restrictedCollections).toEqual(['personal_org_1__user_owner'])
   })
 
-  it('scopes a call about one of the owner’s own files, which names no chat, to that file’s shelf, and no one else’s', async () => {
-    const mine = { collectionName: 'personal_org_1__user_owner' }
+  it('scopes a call the person’s own client makes to their own shelf where it asks for it, and never beside a chat', async () => {
     const shelvesOf = async (request: Parameters<typeof resolveConversationScope>[1]) =>
       (await resolveConversationScope(session, request)).shelves.filter((entry) => entry.shelf === 'personal')
 
-    expect(await shelvesOf({ kind: 'chat', document: mine })).toEqual([{ collection: mine.collectionName, shelf: 'personal' }])
-    expect(await shelvesOf({ kind: 'chat', document: { collectionName: 'personal_org_1__user_ina' } })).toEqual([])
-    expect(await shelvesOf({ kind: 'chat', conversationId: 's_c', document: mine })).toEqual([])
-    expect(await shelvesOf({ kind: 'chat' })).toEqual([])
+    expect(await shelvesOf({ kind: 'external', ownShelf: true })).toEqual([{ collection: 'personal_org_1__user_owner', shelf: 'personal' }])
+    expect(await shelvesOf({ kind: 'external' })).toEqual([])
+    state.rows = [row({ grantees: ['user_ina'] })]
+    expect(await shelvesOf({ kind: 'chat', conversationId: 's_c', ownShelf: true })).toEqual([])
   })
 
   it('draws on the personal shelf in a solo chat, and not in the next turn once the chat is shared', async () => {
@@ -196,24 +195,31 @@ describe('resolveConversationContext', () => {
     expect(confined.may.features).toEqual({ deepResearch: false, tasks: false })
 
     state.rows = [row()]
-    state.record = { folders: [], otherProjects: ['p_other'], personalShelf: false }
+    state.record = { folders: [], otherProjects: ['p_other'], personalShelf: false, connectors: false }
     const recorded = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' })
     expect(recorded.recorded.projects).toEqual(['p_other'])
     expect(recorded.may.features).toEqual({ deepResearch: false, tasks: false })
+  })
+
+  it('keeps tasks off once the chat read from a connector, and leaves the person’s own memory and shelf as they are', async () => {
+    state.record = { folders: [], otherProjects: [], personalShelf: false, connectors: true }
+    const used = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' })
+    expect(used.recorded.connectors).toBe(true)
+    expect(used.may).toMatchObject({ personalMemory: true, personalShelf: true, features: { deepResearch: false, tasks: false } })
   })
 
   it('keeps deep research and tasks off once the chat read its owner’s shelf, though the next turn may still draw on it (ADR-0193)', async () => {
     const fresh = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' })
     expect(fresh.may.features).toEqual({ deepResearch: false, tasks: true })
 
-    state.record = { folders: [], otherProjects: [], personalShelf: true }
+    state.record = { folders: [], otherProjects: [], personalShelf: true, connectors: false }
     const used = await resolveConversationContext(session, { conversationId: 's_c', kind: 'chat' })
     expect(used.recorded.personalShelf).toBe(true)
     expect(used.may.personalShelf).toBe(true)
     expect(used.may.features).toEqual({ deepResearch: false, tasks: false })
   })
 
-  it('gives a run without a chat, a headless job and an external caller nothing personal', async () => {
+  it('gives a run without a chat, a headless job and an external caller that asks for nothing of it nothing personal', async () => {
     state.rows = [row({ projectId: 'p1' })]
     const run = await resolveConversationContext(session, { kind: 'run', projectId: 'p1' })
     const runInChat = await resolveConversationContext(session, { kind: 'run', conversationId: 's_c' })

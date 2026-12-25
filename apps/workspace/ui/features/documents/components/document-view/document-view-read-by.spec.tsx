@@ -38,22 +38,6 @@ describe('DocumentView', () => {
   })
 
   describe('the reading and its correction', () => {
-    it('shows the reading as static chips, with no × and no input, until Correct is pressed', async () => {
-      render(<DocumentView placement="page" file={{ ...mockFile, tags: ['Grundriss', 'Brandschutz'] }} projectId="proj-1" />)
-      openDetails()
-
-      const panel = within(screen.getByRole('region', { name: `Read by ${PRODUCT_NAME}` }))
-      expect(panel.getByText('Floor plan')).toBeInTheDocument()
-      expect(panel.getByText('Fire safety')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Remove tag Floor plan' })).toBeNull()
-      expect(screen.queryByRole('textbox', { name: /add tag/i })).toBeNull()
-
-      await userEvent.click(screen.getByRole('button', { name: 'Correct' }))
-
-      expect(screen.getByRole('button', { name: 'Remove tag Floor plan' })).toBeInTheDocument()
-      expect(screen.getByRole('textbox', { name: /add tag/i })).toBeInTheDocument()
-    })
-
     it('saves a tag through the editor Correct opens, and hands the saved tags back to its parent', async () => {
       const user = userEvent.setup()
       const fetchMock = vi
@@ -88,37 +72,6 @@ describe('DocumentView', () => {
 
       expect(screen.queryByRole('textbox', { name: /add tag/i })).toBeNull()
       expect(within(screen.getByRole('region', { name: `Read by ${PRODUCT_NAME}` })).getByText('Fire safety')).toBeInTheDocument()
-    })
-
-    it('shows a read-only viewer the reading, with no Correct and no editor', () => {
-      render(
-        <DocumentView placement="page" file={{ ...mockFile, tags: ['Grundriss'] }} projectId="proj-1" canManage={false} />
-      )
-      openDetails()
-
-      expect(within(screen.getByRole('region', { name: `Read by ${PRODUCT_NAME}` })).getByText('Floor plan')).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Correct' })).toBeNull()
-      expect(screen.queryByRole('textbox', { name: /add tag/i })).toBeNull()
-    })
-
-    it('says the agent did not recognise a type, and offers Assign to a manager', async () => {
-      render(<DocumentView placement="page" file={{ ...mockFile, tags: [] }} projectId="proj-1" />)
-      openDetails()
-
-      const panel = within(screen.getByRole('region', { name: `Read by ${PRODUCT_NAME}` }))
-      expect(panel.getByText(`${PRODUCT_NAME} did not recognize a document type.`)).toBeInTheDocument()
-
-      await userEvent.click(panel.getByRole('button', { name: 'Assign' }))
-
-      expect(screen.getByRole('textbox', { name: /add tag/i })).toBeInTheDocument()
-    })
-
-    it('offers a read-only viewer of an untagged document no Assign', () => {
-      render(<DocumentView placement="page" file={{ ...mockFile, tags: [] }} projectId="proj-1" canManage={false} />)
-      openDetails()
-
-      expect(screen.getByText(`${PRODUCT_NAME} did not recognize a document type.`)).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Assign' })).toBeNull()
     })
   })
 

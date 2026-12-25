@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Undo 0269. ORDER: roll the frontend back first; the newer build names the
 -- system readers this policy admits, and the older one reads without them.
 --

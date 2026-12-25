@@ -4,6 +4,7 @@ import type { JSX } from 'react'
 import { useCallback, useEffect, useRef, useState, type FC, type FormEvent } from 'react'
 import { AlertTriangle, Check, HardDrive, Pencil, X } from 'lucide-react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { LoadError } from '@/components/ui/load-error'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -604,10 +605,14 @@ const LimitsEditor: FC<{
           </Button>
         </div>
       </div>
-      {draftErrors.quota ? <FieldError id={`${quotaId}-error`}>{draftErrors.quota}</FieldError> : null}
-      {draftErrors.uploadLimit ? (
-        <FieldError id={`${uploadLimitId}-error`}>{draftErrors.uploadLimit}</FieldError>
-      ) : null}
+      <Arrival>
+        {draftErrors.quota ? <FieldError id={`${quotaId}-error`}>{draftErrors.quota}</FieldError> : null}
+      </Arrival>
+      <Arrival>
+        {draftErrors.uploadLimit ? (
+          <FieldError id={`${uploadLimitId}-error`}>{draftErrors.uploadLimit}</FieldError>
+        ) : null}
+      </Arrival>
     </form>
   )
 }

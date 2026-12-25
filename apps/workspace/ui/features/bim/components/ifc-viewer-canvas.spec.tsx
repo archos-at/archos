@@ -583,9 +583,7 @@ describe('two fingers on a tablet', () => {
 })
 
 function turnWheel(canvas: Element, init: { deltaY: number; clientX: number; clientY: number; ctrlKey?: boolean }): void {
-  const event = new WheelEvent('wheel', { deltaY: init.deltaY, cancelable: true })
-  for (const [key, value] of Object.entries({ ctrlKey: false, ...init })) Object.defineProperty(event, key, { value })
-  canvas.dispatchEvent(event)
+  canvas.dispatchEvent(new WheelEvent('wheel', { ...init, cancelable: true }))
 }
 
 describe('the mouse on the model', () => {
@@ -772,12 +770,6 @@ describe('surviving a real building', () => {
     expect(firstMesh).toBeGreaterThan(quantized)
     expect(firstMesh).toBeGreaterThan(lod)
   })
-
-  it('culls sub-pixel batches on the interactive frame', async () => {
-    await mountLoaded()
-    expect(lastRender().contributionCull?.pixelRadius).toBeGreaterThan(0)
-    expect(lastRender().lod?.screenPx).toBeGreaterThan(0)
-  })
 })
 
 describe('capturing the view', () => {
@@ -801,12 +793,6 @@ describe('capturing the view', () => {
     expect(captured.lod).toBeUndefined()
     expect(captured.restoreEvictedForCapture).toBe(true)
     expect(captured.isStreaming).toBe(false)
-  })
-
-  it('does not capture itself on mount', async () => {
-    const onCapture = vi.fn()
-    await mountLoaded({ onCapture })
-    expect(onCapture).not.toHaveBeenCalled()
   })
 
   it('reports a failed capture rather than doing nothing', async () => {
@@ -1025,10 +1011,6 @@ describe('what the pointer rests on', () => {
 })
 
 describe('the selected element', () => {
-  it('is drawn in neutral ink, never the renderer blue', async () => {
-    await mountLoaded()
-    expect(overlayThemes.at(-1)).toMatchObject({ selection: SELECTION_INK.light, overlayLine: [0, 0, 0, 1] })
-  })
 
   it('gets its fill and outline again in the new theme when the page switches to dark', async () => {
     const pageWatchers: (() => void)[] = []

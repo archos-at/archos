@@ -361,10 +361,6 @@ class TestTheSuggestion:
         assert pair.set_revision_suggestion("coll", "C.pdf", None) is True
         assert _doc(pair, "C.pdf").revision_suggestion is None
 
-    def test_a_dismissal_is_kept_with_the_suggestion(self, pair):
-        pair.set_revision_suggestion("coll", "C.pdf", {**SUGGESTION, "dismissed": True})
-        assert _doc(pair, "C.pdf").revision_suggestion["dismissed"] is True
-
     def test_no_row_means_false(self, store):
         assert store.set_revision_suggestion("coll", "ghost.pdf", SUGGESTION) is False
 
@@ -443,16 +439,6 @@ class TestTheChangeLine:
 
 
 class TestTheSchema:
-    def test_a_fresh_table_has_the_four_columns(self, temp_db):
-        from sqlalchemy import create_engine
-        from sqlalchemy import inspect
-
-        DocumentMetadataStore(temp_db)
-        engine = create_engine(temp_db)
-        columns = {c["name"] for c in inspect(engine).get_columns("document_metadata")}
-        assert {"superseded_by", "revision_suggestion", "change_summary", "change_basis"} <= columns
-        engine.dispose()
-
     def test_an_existing_table_without_them_is_migrated_and_keeps_its_rows(self):
         from sqlalchemy import create_engine
         from sqlalchemy import inspect

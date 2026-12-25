@@ -31,7 +31,7 @@ function viewFor({ proposal, documents }: ListedProposal, documentName: string |
     reason: item?.reason ?? null,
     isNew: Boolean(payload.new_folder),
     basis: filing.basis,
-    fileCount: payload.operations.length,
+    fileCount: documents.length,
     canDecide: proposal.canDecide,
     shelf: payload.operations[0]?.source === 'office' ? 'office' : 'project',
     documentIds: documents.map((document) => document.id),

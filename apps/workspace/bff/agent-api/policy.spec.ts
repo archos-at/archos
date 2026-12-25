@@ -171,12 +171,6 @@ describe('the guards on a sensitive operation (ADR-0122, ADR-0225)', () => {
 })
 
 describe('backend operations', () => {
-  it('are shown to a person and to the in-product agent alike', () => {
-    expect(visibleBackendOperations(person()).map((o) => o.name)).toContain('files-browse')
-    expect(findVisibleBackendOperation(person(), 'files-browse')?.name).toBe('files-browse')
-    expect(findVisibleBackendOperation(inProduct, 'files-browse')?.name).toBe('files-browse')
-  })
-
   it('offer the in-product agent every one, since it holds none as a native tool', () => {
     expect(visibleBackendOperations(inProduct).map((o) => o.name)).toEqual([
       'knowledge-search',

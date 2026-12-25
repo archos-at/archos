@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { CheckCircle2, CheckSquare, ChevronDown, History, Inbox as InboxGlyph, MailOpen, Mails, SearchX } from 'lucide-react'
+import { CheckCircle2, ChevronDown, History, Inbox as InboxGlyph, MailOpen, Mails, SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -12,6 +12,7 @@ import { SectionLabel } from '@/components/ui/section-label'
 import { LoadError } from '@/components/ui/load-error'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { SelectionToggle } from '@/features/documents'
 import { useTranslations } from '@/i18n'
 import { INBOUND_MAIL_RESTORE_DAYS } from '@/lib/inbound-mail/inbound-mail-vocabulary'
 import {
@@ -43,6 +44,7 @@ export interface InboundMailListProps {
   checked: ReadonlySet<string>
   selecting: boolean
   onStartSelection?: () => void
+  onEndSelection: () => void
   onCheckedChange: (mailId: string, checked: boolean) => void
   onFocusRow: (mailId: string) => void
   hrefFor: (mailId: string) => string
@@ -92,7 +94,8 @@ export function InboundMailList(props: InboundMailListProps): JSX.Element {
   const { status, onFilterChange, showFilter = true, state, query = '', onQueryChange, searchInList = true, matchCount } = props
   const readyAll = props.sections.flatMap((section) => (section.kind === 'mail' ? [section.mail] : section.kind === 'thread' ? section.mails : [])).filter(isReady)
   const readyBatch = readyAll.slice(0, INBOUND_MAIL_DECISION_MAX_MAILS)
-  const searchable = searchInList && onQueryChange !== undefined && state.kind === 'ready' && (state.items.length > 0 || query !== '')
+  const hasSearch = onQueryChange !== undefined && state.kind === 'ready' && (state.items.length > 0 || query !== '')
+  const searchable = searchInList && hasSearch
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="inbound-mail-list">
@@ -114,19 +117,16 @@ export function InboundMailList(props: InboundMailListProps): JSX.Element {
             {t('filters.handled')}
           </ToggleGroupItem>
         </ToggleGroup>
-        {status === 'waiting' && !props.selecting && (
+        {status === 'waiting' && (
           <div className="flex shrink-0 items-center gap-3">
-            {readyBatch.length > 1 && (
+            {!props.selecting && readyBatch.length > 1 && (
               <Button type="button" variant="inline" className={GROUP_LINK} onClick={() => props.onFileReady(readyBatch.map((mail) => mail.id))} data-testid="readiness-file-all">
                 {t(readyBatch.length < readyAll.length ? 'readiness.fileFirst' : 'readiness.fileAll', { count: readyBatch.length })}
               </Button>
             )}
-        {props.onStartSelection && (
-          <Button type="button" variant="secondary" size="sm" className="gap-1.5" onClick={props.onStartSelection} data-testid="selection-start">
-            <CheckSquare className="size-4" aria-hidden />
-            {t('bulk.start')}
-          </Button>
-        )}
+            {(props.selecting || props.onStartSelection) && (
+              <SelectionToggle selecting={props.selecting} onPress={props.selecting ? props.onEndSelection : props.onStartSelection} />
+            )}
           </div>
         )}
         </div>
@@ -148,6 +148,7 @@ export function InboundMailList(props: InboundMailListProps): JSX.Element {
             inputClassName="bg-sheet"
           />
         )}
+        {hasSearch && !searchInList && <div aria-hidden className="hidden h-11 phone:block" data-testid="inbound-mail-search-held" />}
         {/* The result is said once, by a status, never by a live list that would read every row. */}
         <p role="status" className="sr-only" data-testid="inbound-mail-search-status">
           {query === '' || matchCount === undefined ? '' : matchCount === 0 ? t('search.noResults') : t('search.results', { count: matchCount })}
@@ -354,7 +355,7 @@ function ListBody({
             <Collapsible key={block.key} open={quietOpen} onOpenChange={onQuietOpenChange} asChild>
               <section data-testid="quiet-group" className="flex flex-col gap-1">
                 <CollapsibleTrigger
-                  className="text-muted-foreground hover:bg-hover flex w-full items-center gap-2 rounded-control px-4 py-2 text-left text-xs font-medium outline-none transition-colors duration-snap ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 motion-reduce:transition-none pointer-coarse:min-h-11"
+                  className="text-muted-foreground hover:bg-hover flex w-full items-center gap-2 rounded-control px-4 py-2 text-left text-xs font-medium transition-colors duration-snap ease-out focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60 motion-reduce:transition-none pointer-coarse:min-h-11"
                   data-testid="quiet-group-toggle"
                 >
                   <ChevronDown className={cn('size-3.5 transition-transform duration-quick ease-out motion-reduce:transition-none', !quietOpen && '-rotate-90')} aria-hidden />

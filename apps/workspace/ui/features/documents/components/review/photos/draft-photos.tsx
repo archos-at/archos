@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type ClipboardEvent, type DragEvent, type JSX } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { FieldError } from '@/components/ui/field'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -23,6 +24,7 @@ export function DraftPhotos({ photos, testId = 'review-draft-photos' }: { photos
           key: draft.key,
           src: draft.previewUrl,
           caption: draft.state === 'uploading' ? t('review.photos.uploading') : undefined,
+          failed: draft.state === 'failed',
         }))}
         onOpen={(index) => {
           const key = photos.drafts[index]?.key
@@ -30,16 +32,19 @@ export function DraftPhotos({ photos, testId = 'review-draft-photos' }: { photos
           if (at >= 0) setOpen(at)
         }}
         onRemove={photos.remove}
+        onRetry={photos.retry}
         testId={testId}
       />
-      {photos.problem && (
-        <FieldError className="mt-1" data-testid={`${testId}-problem`}>
-          {t(`review.photos.problems.${photos.problem}`, {
-            max: photos.problem === 'too-many' ? MAX_PHOTOS_PER_MESSAGE : MAX_DRAFT_PHOTOS,
-            maxMb: MAX_ANNOTATION_PHOTO_BYTES / (1024 * 1024),
-          })}
-        </FieldError>
-      )}
+      <Arrival>
+        {photos.problem && (
+          <FieldError className="mt-1" data-testid={`${testId}-problem`}>
+            {t(`review.photos.problems.${photos.problem}`, {
+              max: photos.problem === 'too-many' ? MAX_PHOTOS_PER_MESSAGE : MAX_DRAFT_PHOTOS,
+              maxMb: MAX_ANNOTATION_PHOTO_BYTES / (1024 * 1024),
+            })}
+          </FieldError>
+        )}
+      </Arrival>
       <PhotoViewer sources={shown.map((draft) => draft.previewUrl as string)} index={open} onIndexChange={setOpen} testId={`${testId}-viewer`} />
     </>
   )

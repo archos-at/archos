@@ -8,6 +8,7 @@ import { useHeightGlide } from '@/components/motion/height-glide'
 import { cn } from '@/lib/utils'
 import { TEXT_COMPONENT, TextBlock, useReportDrawn, type CardRenderer } from './catalog'
 import { surfaceComponents } from './surface-messages'
+import { scrollTravel } from '@/components/motion/reduced-motion'
 
 type BuildChild = (id: string) => ReactNode
 
@@ -67,10 +68,9 @@ export function TabsView({ tabs, buildChild }: { tabs: TabEntry[]; buildChild: B
     const overflowLeft = tabBox.left - listBox.left
     const overflowRight = tabBox.right - listBox.right
     if (overflowLeft >= 0 && overflowRight <= 0) return
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     list.scrollTo({
       left: list.scrollLeft + (overflowLeft < 0 ? overflowLeft : overflowRight),
-      behavior: reduced ? 'auto' : 'smooth',
+      behavior: scrollTravel(),
     })
   }, [value, switched])
 

@@ -124,10 +124,11 @@ describe('a task card', () => {
     expect(screen.getByTestId('task-review')).toHaveTextContent('Accepted')
   })
 
-  test('a failure says why, both when the run broke and when the submission did', () => {
-    for (const status of ['failed', 'error'] as const) {
-      const { unmount } = list({ tasks: [task({ status, error: 'Budget aufgebraucht.' })] })
-      expect(screen.getByTestId('task-error')).toHaveTextContent('Budget aufgebraucht.')
+  test('a failure says what happened in the reader’s words, never in the server’s', () => {
+    for (const [status, words] of [['failed', 'This run produced no result.'], ['error', 'This run could not start. Run the task again.']] as const) {
+      const { unmount } = list({ tasks: [task({ status, error: '{"detail":"Failed to persist"}' })] })
+      expect(screen.getByTestId('task-error')).toHaveTextContent(words)
+      expect(screen.queryByText(/Failed to persist/)).not.toBeInTheDocument()
       unmount()
     }
   })
@@ -185,11 +186,6 @@ describe('the shape of a long list', () => {
 })
 
 describe('the three states that are not a list', () => {
-  test('nothing yet reads as an invitation', () => {
-    list({ tasks: [] })
-    expect(screen.getByText('Nothing delegated yet')).toBeInTheDocument()
-  })
-
   test('a failed load says the rest of the project is fine, and offers a retry', async () => {
     const user = userEvent.setup()
     const onRetry = vi.fn()
@@ -202,7 +198,7 @@ describe('the three states that are not a list', () => {
   test('loading is a skeleton, never an empty state that claims there is nothing', () => {
     list({ tasks: [], loading: true })
     expect(screen.getByTestId('task-list-loading')).toBeInTheDocument()
-    expect(screen.queryByText('Nothing delegated yet')).not.toBeInTheDocument()
+    expect(screen.queryByText('No runs yet')).not.toBeInTheDocument()
   })
 })
 

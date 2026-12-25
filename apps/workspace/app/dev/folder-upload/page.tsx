@@ -270,6 +270,7 @@ function exportOffers(files: readonly File[]): Map<string, RevisionCandidateMatc
     name,
     candidates: [{ id: `doc-${held}`, filename: held, displayName: null, label }],
     newer: true,
+    higherIndex: true,
     unambiguous: true,
   })
   const offers = new Map<string, RevisionCandidateMatch>()
@@ -284,12 +285,14 @@ function exportOffers(files: readonly File[]): Map<string, RevisionCandidateMatc
       { id: 'doc-stiege-a', filename: 'Detail_Stiege_Index_A.pdf', displayName: null, label: 'Index A' },
     ],
     newer: true,
+    higherIndex: true,
     unambiguous: false,
   })
   offers.set('Schnitt_BB_Index_A.pdf', {
     name: 'Schnitt_BB_Index_A.pdf',
     candidates: [{ id: 'doc-bb-c', filename: 'Schnitt_BB_Index_C.pdf', displayName: null, label: 'Index C' }],
     newer: false,
+    higherIndex: false,
     unambiguous: false,
   })
   return offers
@@ -331,6 +334,7 @@ function fortyDrop(): OfferedDrop {
         name,
         candidates: [{ id: `doc-${held}`, filename: held, displayName: null, label: 'Index B · 02.07.2026' }],
         newer: true,
+        higherIndex: true,
         unambiguous: true,
       })
       return pathed(`${root}/${folder}/${name}`, 2_000 + i)
@@ -348,6 +352,7 @@ function fortyDrop(): OfferedDrop {
       { id: 'doc-attika-b2', filename: 'Detail_Attika_Index_B2.pdf', displayName: null, label: 'Index B' },
     ],
     newer: true,
+    higherIndex: true,
     unambiguous: false,
   })
   for (const [name, offer] of exportOffers(unclear)) offers.set(name, offer)
@@ -376,7 +381,7 @@ function soleDrop(variant: 'single-revision' | 'single-unclear' | 'single-older'
   return {
     files: [pathed(name, 1_000)],
     offers: new Map([
-      [name, { name, candidates, newer: variant !== 'single-older', unambiguous: variant === 'single-revision' }],
+      [name, { name, candidates, newer: variant !== 'single-older', higherIndex: variant !== 'single-older', unambiguous: variant === 'single-revision' }],
     ]),
   }
 }

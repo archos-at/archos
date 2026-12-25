@@ -57,6 +57,9 @@ class Fence:
 
 
 class ConversationFencing:
+    def __init__(self) -> None:
+        self._newest_waiting: dict[str, str] = {}
+
     async def hold_if_idle(self, conversation_id: str, turn_id: str) -> Fence | None:
         if self._running_elsewhere_than(conversation_id, turn_id):
             return None
@@ -81,11 +84,15 @@ class ConversationFencing:
     async def hold_conversation(self, conversation_id: str, turn_id: str) -> Fence:
         if not is_multi_replica_bus():
             return Fence()
+        self._newest_waiting[conversation_id] = turn_id
         self._supersede_local(conversation_id, turn_id)
         try:
             return await self._wait_for_marker(conversation_id, turn_id)
         except BusUnavailable:
             return self._fence_without_bus(conversation_id)
+        finally:
+            if self._newest_waiting.get(conversation_id) == turn_id:
+                del self._newest_waiting[conversation_id]
 
     async def _wait_for_marker(self, conversation_id: str, turn_id: str) -> Fence:
         bus = self.bus()
@@ -93,7 +100,10 @@ class ConversationFencing:
         deadline = loop.time() + SUPERSEDE_WAIT_SECONDS
         next_ask = 0.0
         while True:
-            if loop.time() >= next_ask:
+            newest = self._newest_waiting.get(conversation_id, turn_id) == turn_id
+            if newest:
+                self._supersede_local(conversation_id, turn_id)
+            if newest and loop.time() >= next_ask:
                 await self.supersede_elsewhere(conversation_id, turn_id)
                 next_ask = loop.time() + SUPERSEDE_REPUBLISH_SECONDS
             asked_at = time.monotonic()  # before the command: the marker cannot expire earlier than this + TTL
@@ -155,8 +165,7 @@ class ConversationFencing:
     def _fence_turn(turn: RunningTurn, reason: str) -> None:
         if turn.guard is not None:
             turn.guard.trip(reason)
-        if turn.task is not None and not turn.task.done():
-            turn.task.cancel()
+        turn.stop()
 
     async def release_conversation(self, conversation_id: str, turn_id: str) -> None:
         try:

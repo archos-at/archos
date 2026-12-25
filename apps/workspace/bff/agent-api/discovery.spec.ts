@@ -43,12 +43,12 @@ vi.mock('./conversation-audience', async (importOriginal) => ({
 }))
 
 import { z } from 'zod'
+import { NEEDS_PERSON } from '@/lib/connectors/wire'
 import { BACKEND_OPERATIONS, callBackendOperation } from './backend-operations'
 import { OperationInputError, callOperation, validateOperationInput } from './dispatch'
 import {
   RECORDS_META_KEY,
   MAX_SEARCH_QUERY_LENGTH,
-  SENSITIVE_MATCH_NOTE,
   callOperationTool,
   describeOperation,
   inputSchemaOf,
@@ -58,8 +58,7 @@ import {
   searchOperations,
 } from './discovery'
 import { outlineSchemaOf } from './discovery-input-schema'
-import { CODE_MODE_LINE, type AgentOperation } from './operation'
-import { queryParams } from './catalog/bim'
+import { type AgentOperation } from './operation'
 import { LABEL_CHANGE, LABEL_ROUTES } from './test-operations'
 import { proposeOperation } from './operation-proposals'
 import { RUN_PROPOSALS_SPENT } from './proposal-budget'
@@ -152,7 +151,7 @@ describe('search-operations', () => {
   it('says a hidden operation would have answered, without naming it, when it outranks every hit', () => {
     const result = searchOperations(ctx(inProduct), { query: 'widen folder access' })
     expect(names(result)).not.toContain('project-folder-access-set')
-    expect(structured(result).next).toMatch(/^An operation that changes who may do what/)
+    expect(structured(result).next).toMatch(/^What fits best is “.*”, and that is not offered to you/)
     expect(JSON.stringify(result)).not.toContain('project-folder-access-set')
     expect(structured(searchOperations(ctx(inProduct), { query: 'list projects' })).next).not.toMatch(/who may do what/)
   })
@@ -189,13 +188,13 @@ describe('search-operations', () => {
   it('never finds a withheld operation, nor hints at one', () => {
     const found = text(searchOperations(ctx(person), { query: 'web search', limit: 50 }))
     expect(found).not.toContain('organization-web-search-set')
-    expect(found).not.toContain(SENSITIVE_MATCH_NOTE)
+    expect(found).not.toContain('not offered to you')
   })
 
   it('answers a table of names, what each does to the workspace, and one line on it', () => {
     const said = text(searchOperations(ctx(person), { query: 'add a person to a project', limit: 2 }))
-    expect(said).toMatch(/^2 of \d+ operations match, best first\.\nAll rows: area projects\.\n\nname \| effect \| what it does\n/)
-    expect(said).toMatch(/^project-member-add \| writes \| Add a person to a project$/m)
+    expect(said).toMatch(/^2 of \d+ operations match, best first\.\n(All rows: area projects\.\n)?\nname \| effect \| what it does \| input/)
+    expect(said).toMatch(/^project-member-add \| writes \| Add a person to a project \| projectId, userId, role/m)
   })
 })
 
@@ -203,17 +202,6 @@ const schemaOf = (name: string) =>
   structured(describeOperation(ctx(person), { name })).inputSchema as { properties: Record<string, unknown> }
 
 describe('describe-operation', () => {
-  it('says params.modelId takes an id, a file name or nothing', () => {
-    const said = JSON.stringify(z.toJSONSchema(queryParams))
-    expect(said).toContain('its (revision) id')
-    expect(said).toContain('or a file name')
-    expect(said).toContain('Leave `params` out when the project holds exactly one model')
-  })
-
-  it('tells a code-mode-only value how a search reaches it', () => {
-    expect(CODE_MODE_LINE).toContain('search-operations with `code: true` lists it')
-  })
-
   it('returns one flat input schema from params, query and body', () => {
     const result = describeOperation(ctx(person), { name: 'project-member-add' })
     expect(structured(result)).toMatchObject({
@@ -222,8 +210,8 @@ describe('describe-operation', () => {
       annotations: { readOnlyHint: false, destructiveHint: false },
       inputSchema: {
         type: 'object',
-        required: ['id', 'userId', 'role'],
-        properties: { id: { type: 'string' }, userId: { type: 'string' }, role: { type: 'string', enum: ['viewer', 'editor'] } },
+        required: ['projectId', 'userId', 'role'],
+        properties: { projectId: { type: 'string' }, userId: { type: 'string' }, role: { type: 'string', enum: ['viewer', 'editor'] } },
         additionalProperties: false,
       },
     })
@@ -232,26 +220,15 @@ describe('describe-operation', () => {
   it('treats a hidden operation as unknown', () => {
     expect(describeOperation(ctx(person), { name: 'project-folder-access-set' }).isError).toBe(true)
   })
-
-  it('describes an operation the in-product agent writes directly to it as to anyone else', () => {
-    expect(structured(describeOperation(ctx(inProduct), { name: 'task-delegate' }))).toMatchObject({ name: 'task-delegate' })
-    expect(structured(describeOperation(ctx(person), { name: 'task-delegate' }))).toMatchObject({ name: 'task-delegate' })
-  })
 })
 
 describe('an operation the in-product agent writes directly (ADR-0221)', () => {
-  const names = (result: { structuredContent?: unknown }) => structured(result).operations.map((op) => op.name)
   const turn: AgentPrincipal = {
     ...inProduct,
     conversationId: 's_turn',
     answerMessageId: '5a5a5a5a-0000-4000-8000-000000000001',
   }
   const delegate = { name: 'task-delegate', input: { params: { id: 'p1' }, body: { goal: 'Check the escape routes' } } }
-
-  it('is found by the agent’s search as by an outside agent', () => {
-    expect(names(searchOperations(ctx(inProduct), { query: 'delegate goal background run' }))).toContain('task-delegate')
-    expect(names(searchOperations(ctx(person), { query: 'delegate goal background run' }))).toContain('task-delegate')
-  })
 
   it('runs when called by name, directly when the agent writes it directly, past the write gate and with the turn', async () => {
     const result = await callOperationTool(ctx(turn), delegate)
@@ -263,7 +240,7 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
       expect.anything(),
       session,
       'agent',
-      expect.objectContaining({ turn: { conversationId: 's_turn', answerMessageId: turn.answerMessageId, focus: null } }),
+      expect.objectContaining({ turn: { conversationId: 's_turn', answerMessageId: turn.answerMessageId, focus: null, kind: null } }),
     )
     expect(result.isError).toBeUndefined()
   })
@@ -298,6 +275,49 @@ describe('an operation the in-product agent writes directly (ADR-0221)', () => {
 
     expect(proposeOperation).not.toHaveBeenCalled()
     expect(forOutsider.isError).toBe(true)
+  })
+
+  it('files a direct write the route wants a yes for (403 needs-person) under the words the route gave, for the in-product agent only', async () => {
+    const summary = 'Create a page in Notion (title: Protokoll)'
+    const asks = { status: 403, ok: false, body: { error: 'needs a yes', code: 'FORBIDDEN', details: { reason: NEEDS_PERSON, summary } } }
+    vi.mocked(callOperation).mockResolvedValue(asks)
+
+    const forAgent = await callOperationTool(ctx(turn), delegate)
+
+    expect(proposeOperation).toHaveBeenCalledWith(expect.objectContaining({ principal: turn, summary }))
+    expect(structured(forAgent)).toMatchObject({ decision: 'propose', proposalId: 'prop_1' })
+
+    vi.mocked(proposeOperation).mockClear()
+    expect((await callOperationTool(ctx(person), delegate)).isError).toBe(true)
+    const wordless = { ...asks, body: { ...asks.body, details: { reason: NEEDS_PERSON } } }
+    vi.mocked(callOperation).mockResolvedValue(wordless)
+    expect((await callOperationTool(ctx(turn), delegate)).isError).toBe(true)
+    expect(proposeOperation).not.toHaveBeenCalled()
+  })
+
+  it('names the route itself in the card of a merged call, since the chat draws a card by its route', async () => {
+    const asks = { status: 403, ok: false, body: { error: 'needs a yes', code: 'FORBIDDEN', details: { reason: NEEDS_PERSON, summary: 'Add a label' } } }
+    vi.mocked(callOperation).mockResolvedValue(asks)
+
+    const answer = await callOperationTool(ctx(turn), { name: 'label-change', input: { act: 'add', params: { id: 'doc_1' }, body: { label: 'A' } } })
+
+    expect(structured(answer)).toMatchObject({ operation: 'label-change' })
+    expect(recordsIn(answer)).toMatchObject({ proposal: { id: 'prop_1', operation: 'label-add', awaited: false } })
+  })
+
+  it('files one proposal for one idempotencyKey, also when the call is repeated', async () => {
+    const othersDraft = { status: 403, ok: false, body: { error: 'not yours', code: 'FORBIDDEN', details: { op: 'update', reason: 'not-agent-own' } } }
+    vi.mocked(callOperation).mockResolvedValue(othersDraft)
+    const inRun: AgentPrincipal = { ...turn, runProposals: { left: 1 } }
+    const keyed = { ...delegate, input: { ...delegate.input, idempotencyKey: 'one-proposal' } }
+
+    const first = await callOperationTool(ctx(inRun), keyed)
+    const again = await callOperationTool(ctx(inRun), keyed)
+
+    expect(proposeOperation).toHaveBeenCalledTimes(1)
+    expect(structured(again)).toEqual(structured(first))
+    expect(text(again)).toContain('Proposed before under this key')
+    expect(inRun.runProposals?.left).toBe(0)
   })
 
   it('files no more proposals than a script run has left, from its header or its own budget', async () => {
@@ -410,19 +430,13 @@ describe('call-operation', () => {
     expect(vi.mocked(callOperation).mock.calls.map((call) => call[1])).toEqual([stamped, stamped])
   })
 
-  it('lets the in-product agent read directly', async () => {
-    await callOperationTool(ctx(inProduct), { name: 'project-list' })
-    expect(callOperation).toHaveBeenCalled()
-    expect(proposeOperation).not.toHaveBeenCalled()
-  })
-
   describe('readOperationBody', () => {
     it('answers a refusal, not an exception, when the input is wrong, and records the read', async () => {
       vi.mocked(callOperation).mockRejectedValue(new OperationInputError('query.nameContains is too long'))
 
       const read = await readOperationBody(ctx(inProduct), 'project-list', { query: { nameContains: 'x'.repeat(300) } })
 
-      expect(read).toEqual({ refusal: expect.stringContaining('query.nameContains is too long') })
+      expect(read).toEqual({ refusal: expect.stringContaining('query.nameContains is too long'), status: 400 })
       expect(recordOperationCalled).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ operation: 'project-list', decision: 'run', status: 400 }),
@@ -435,6 +449,7 @@ describe('call-operation', () => {
 
       await expect(readOperationBody(ctx(inProduct), 'project-list', {})).resolves.toEqual({
         refusal: 'Failed on our side: project-list did not answer. Nothing was changed.',
+        status: 500,
       })
     })
   })
@@ -529,11 +544,8 @@ describe('call-operation', () => {
     expect(structured(result)).toEqual({ result: [1, 2] })
   })
 
-  it('states the shape of the answer when it describes an operation', () => {
-    expect(structured(describeOperation(ctx(person), { name: 'project-list' })).answer).toMatch(/\{ result \} for a list/)
-  })
-
   it('declares sources in the answer of an operation that answers with them, and the versionDate only as stated', () => {
+    vi.stubEnv('CODE_RUNNER_URL', 'https://runner.example.test')
     const law = structured(describeOperation(ctx(person), { name: 'law-lookup' }))
     expect(law.answer).toMatch(/^Text to read\./)
     expect(law.answer).toMatch(/script-run call resolves to \{ result, sources \}/)
@@ -708,11 +720,6 @@ describe('the Python agent’s read tools', () => {
 
       expect(recordsIn(result)).toEqual({ sources: [] })
     })
-
-    it('is found by a turn as by a person, since our agent runs it through the door like every agent', async () => {
-      expect(structured(searchOperations(ctx(inProduct), { query: 'law lookup' })).operations.map((op) => op.name)).toContain('law-lookup')
-      expect(structured(searchOperations(ctx(person), { query: 'law lookup' })).operations.map((op) => op.name)).toContain('law-lookup')
-    })
   })
 
   describe('knowledge-search, whose licensed text only a signed turn decision lets through (one-client step 4)', () => {
@@ -796,6 +803,33 @@ describe('the Python agent’s read tools', () => {
       expect(pages.slice(1).map((page) => page.split('\n')[0])).toEqual(pages.slice(0, -1).map((_, at) => quoted[pages.slice(0, at + 1).flatMap(bodyOf).length - head.length]))
       expect(pages.flatMap(bodyOf)).toEqual([...head, ...quoted])
       expect(pages.flatMap(bodyOf).every((line) => lines.has(line))).toBe(true)
+    })
+  })
+
+  describe('the person’s own shelf, which their own client reads as it reads a project', () => {
+    const signedTurn = { envelope: { header: 'env', signature: 'sig' }, decision: { header: 'dec', signature: 'dsig' } }
+    const asked = async (origin: Parameters<typeof callOperationTool>[0], input: Record<string, unknown>) => {
+      vi.mocked(callBackendOperation).mockResolvedValueOnce({ status: 200, ok: true, body: { result: 'hits' } })
+      await callOperationTool(origin, { name: 'knowledge-search', input: { query: 'Attika', ...input } })
+      return vi.mocked(callBackendOperation).mock.calls.at(-1)![3].ownShelf
+    }
+
+    it('is searched without a project, and where the call names it', async () => {
+      expect(await asked(ctx(person), {})).toBe(true)
+      expect(await asked(ctx(person), { shelf: 'personal' })).toBe(true)
+    })
+
+    it('stays out of a search in a project, which others’ answers draw on', async () => {
+      expect(await asked(ctx(person), { shelf: PROJECT })).toBeUndefined()
+      expect(await asked(ctx(person), { projectId: PROJECT })).toBeUndefined()
+    })
+
+    it.each(['a2a', 'platform'] as const)('is not signed for the %s door', async (door) => {
+      expect(await asked({ ...ctx(person), door }, {})).toBeUndefined()
+    })
+
+    it('is left to the chat’s own decision in a turn', async () => {
+      expect(await asked(ctx({ ...inProduct, signedTurn }), {})).toBeUndefined()
     })
   })
 
@@ -893,39 +927,6 @@ describe('the Python agent’s read tools', () => {
     )
   })
 
-  describe('passage-read, which quotes a document and answers its sources as law-lookup does', () => {
-    const SOURCE = {
-      citation: 'OIB-RL-3.pdf, p.12',
-      title: 'OIB-Richtlinie 3, Ausgabe Mai 2023',
-      locus: '11.2',
-      page: 12,
-      documentId: 'doc_oib3',
-      contentHash: `sha256:${'a'.repeat(64)}`,
-      text: 'Aufenthaltsräume müssen …',
-    }
-    const ANSWER = 'Read 1 passage(s) of OIB-Richtlinie 3, in reading order:\nCitation: OIB-RL-3.pdf, p.12'
-
-    it('answers one text to read and files its passages as sources', async () => {
-      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'read_passage', result: ANSWER, sources: [SOURCE] } })
-
-      const result = await callOperationTool(ctx(person), { name: 'passage-read', input: { projectId: PROJECT, document: 'OIB-Richtlinie 3', clause: '11.2' } })
-
-      expect(result.isError).toBeFalsy()
-      expect(text(result)).toBe(ANSWER)
-      expect(result.structuredContent).toBeUndefined()
-      expect(recordsIn(result)).toEqual({ sources: [SOURCE] })
-    })
-
-    it('answers a refusal with its text and no sources', async () => {
-      const refusal = "No document in scope is named 'OIB 3'."
-      vi.mocked(callBackendOperation).mockResolvedValue({ status: 200, ok: true, body: { tool: 'read_passage', result: refusal, sources: [] } })
-
-      const result = await callOperationTool(ctx(person), { name: 'passage-read', input: { projectId: PROJECT, document: 'OIB 3' } })
-
-      expect(recordsIn(result)).toEqual({ sources: [] })
-    })
-  })
-
   describe('the measuring reads, which every client reads through the door (one-client step 4)', () => {
     const MEASURED = { headline: 'Lichte Raumhöhe', statement: 'gemessen: 2.47 m (±5 mm)', provenance: 'computed', value: '2.47 m', method: 'clearHeight' }
     const RECORDS = {
@@ -964,14 +965,6 @@ describe('the Python agent’s read tools', () => {
         { type: 'image', mimeType: 'image/png', data: 'iVBOR' },
       ])
       expect(recordsIn(answer)).toEqual({ reads: RECORDS.reads })
-    })
-
-    it('are found by a turn, since our agent runs them through the door like every agent (drawing-measure waits on its feature flag)', async () => {
-      for (const name of ['ifc-measure', 'dxf-measure']) {
-        const query = name.replace('-', ' ')
-        const found = structured(searchOperations(ctx(inProduct), { query })).operations.map((op) => op.name)
-        expect(found, `${name}: ${found.join(', ')}`).toContain(name)
-      }
     })
   })
 

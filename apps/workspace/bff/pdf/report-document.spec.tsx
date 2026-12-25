@@ -1,3 +1,4 @@
+// @disk-inputs: shared/brand/fonts/Switzer-Semibold.woff2
 /**
  * @vitest-environment node
  */
@@ -74,6 +75,12 @@ describe('the markdown-only contract', () => {
 
   it('takes the report’s own leading heading as the document title', () => {
     expect(sections.title).toBe('Fluchtwege in Gebäudeklasse 4')
+  })
+
+  it('names a person in that heading, without the id', () => {
+    const { sections: named } = documentSections(parse({ markdown: '# Fragen an :person[Anna]{user="user_01"}\n\nText' }))
+    expect(named.title).toBe('Fragen an @Anna')
+    expect(allText(named.body)).toBe('Text')
   })
 
   it('does not print that title again as the first line of the body', () => {

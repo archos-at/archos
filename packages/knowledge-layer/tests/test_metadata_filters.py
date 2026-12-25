@@ -56,11 +56,6 @@ class TestTranslate:
         assert translate({"file_name": {"$nin": []}}).must_not == []
 
 
-class TestFiltersFingerprint:
-    def test_distinguishes_values(self):
-        assert _filters_fingerprint({"a": 1}) != _filters_fingerprint({"a": 2})
-
-
 class TestNestedLogicalFilters:
     def test_or_group_translates_to_should(self):
         flt = translate({"$or": [{"file_name": "a"}, {"file_name": "b"}]})

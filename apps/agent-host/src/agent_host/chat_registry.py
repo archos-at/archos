@@ -18,6 +18,7 @@ from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import StageBody
 from agent.common.wire_v2 import StageValue
 from agent.common.wire_v2 import Steer
+from agent_host.after_terminal_writes import DRAIN_AFTER_TERMINAL_SECONDS
 from agent_host.after_terminal_writes import drain_after_terminal
 from agent_host.after_terminal_writes import drain_cancel_grace
 from agent_host.chat_fencing import ConversationFencing
@@ -36,6 +37,7 @@ from agent_host.conversation_bus import ConversationBus
 from agent_host.conversation_bus import Envelope
 from agent_host.conversation_bus import get_bus
 from agent_host.conversation_bus import is_multi_replica_bus
+from agent_host.late_answers import late_answers
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +71,7 @@ async def _write(socket: WebSocket, frame: dict[str, Any]) -> bool:
 
 class ChatRegistry(ConversationFencing):
     def __init__(self, bus: ConversationBus | None = None) -> None:
+        super().__init__()
         self._bus = bus
         self._outlets: dict[str, _Outlet] = {}
         self._turns: dict[str, RunningTurn] = {}
@@ -143,13 +146,17 @@ class ChatRegistry(ConversationFencing):
             await outlet.deliver(envelope.payload)
 
     def running(self, conversation_id: str, turn_id: str | None = None) -> RunningTurn | None:
+        turn = self._registered(conversation_id, turn_id)
+        return None if turn is None or turn.wire.finished else turn
+
+    def _registered(self, conversation_id: str, turn_id: str | None = None) -> RunningTurn | None:
         turn = self._turns.get(conversation_id)
         if turn is None or (turn_id is not None and turn.wire.turn_id != turn_id):
             return None
         return turn
 
     async def claim_turn(self, conversation_id: str, turn_id: str) -> bool:
-        if self.running(conversation_id, turn_id) is not None:
+        if self._registered(conversation_id, turn_id) is not None:
             return False
         try:
             return await self.bus().claim_turn(conversation_id, turn_id)
@@ -187,20 +194,21 @@ class ChatRegistry(ConversationFencing):
         if running:
             logger.info("Draining %d chat turn(s), up to %.0fs", len(running), timeout)
             _, pending = await asyncio.wait(running, timeout=timeout)
-        for task in pending:
-            task.cancel()
+        for turn in list(self._turns.values()):
+            if turn.task in pending:
+                turn.interrupt()
         if pending:
             logger.warning("Cancelling %d chat turn(s) still running after the drain", len(pending))
             await asyncio.wait(pending, timeout=drain_cancel_grace())
-        await drain_after_terminal()
+        await asyncio.gather(drain_after_terminal(), late_answers().drain(DRAIN_AFTER_TERMINAL_SECONDS))
         return len(pending)
 
     def _supersede_local(self, conversation_id: str, newer_turn_id: str) -> None:
-        stale = self._turns.get(conversation_id)
+        stale = self.running(conversation_id)
         if stale is None or stale.wire.turn_id == newer_turn_id or stale.task is None or stale.task.done():
             return
         logger.info("Superseding turn %s in conversation %s", stale.wire.turn_id, conversation_id)
-        stale.task.cancel()
+        stale.stop()
 
     def start_turn(self, turn: RunningTurn) -> None:
         conversation_id = turn.wire.conversation_id
@@ -220,7 +228,7 @@ class ChatRegistry(ConversationFencing):
         self._finished[(conversation_id, turn.wire.turn_id)] = (turn.wire, now + STAGE_WIRE_TTL_S)
 
     def wire(self, conversation_id: str, turn_id: str) -> TurnWire | None:
-        turn = self.running(conversation_id, turn_id)
+        turn = self._registered(conversation_id, turn_id)
         if turn is not None:
             return turn.wire
         wire, expires = self._finished.get((conversation_id, turn_id), (None, 0.0))

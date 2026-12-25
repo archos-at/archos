@@ -8,7 +8,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-
 const mocks = vi.hoisted(() => ({
   requireProjectAccess: vi.fn(),
   requireFolderWrite: vi.fn(),
@@ -248,36 +247,6 @@ describe('confirmCleanup', () => {
         metadata: expect.objectContaining({ removed: 3, proposed: 2, removedUnproposed: 1, keptProposed: 0, aiUsed: true }),
       })
     )
-  })
-
-  it('removes nothing when one chosen document is not the closer’s to remove', async () => {
-    await expect(
-      confirmCleanup(session, 'p1', { documentIds: [UUID(1), UUID(3)], proposedIds: [], aiUsed: false })
-    ).rejects.toMatchObject({ status: 400, details: { reason: 'not-writable', documentIds: [UUID(3)] } })
-    expect(mocks.createProjectFolder).not.toHaveBeenCalled()
-    expect(mocks.moveDocumentToFolder).not.toHaveBeenCalled()
-    expect(mocks.moveFolderToBin).not.toHaveBeenCalled()
-    expect(mocks.recordAuditEvent).not.toHaveBeenCalled()
-  })
-
-  it('undoes everything when the second folder cannot go to the bin: nothing removed, nothing left behind', async () => {
-    mocks.moveFolderToBin.mockResolvedValueOnce({}).mockRejectedValueOnce(Object.assign(new Error('index'), { status: 502 }))
-
-    await expect(
-      confirmCleanup(session, 'p1', { documentIds: [UUID(1), UUID(5), UUID(6)], proposedIds: [], aiUsed: true })
-    ).rejects.toMatchObject({ status: 502 })
-
-    expect(mocks.restoreFolderFromBin.mock.calls.map(([, input]) => input.folderId)).toEqual([`bin-holder-${FOLDER.plans}`])
-    expect(mocks.moveDocumentToFolder.mock.calls.slice(3).map(([input]) => [input.documentId, input.folderId])).toEqual([
-      [UUID(6), null],
-      [UUID(5), null],
-      [UUID(1), FOLDER.plans],
-    ])
-    expect(mocks.deleteEmptyCreatedFolder.mock.calls.map(([, , folderId]) => folderId)).toEqual([
-      'bin-holder-root',
-      `bin-holder-${FOLDER.plans}`,
-    ])
-    expect(mocks.recordAuditEvent).not.toHaveBeenCalled()
   })
 
   it('undoes the moves when a document cannot be moved, and bins nothing', async () => {

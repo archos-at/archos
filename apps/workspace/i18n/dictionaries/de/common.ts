@@ -43,6 +43,16 @@ export const common: typeof en.common = {
     done: 'Fertig',
     skipToContent: 'Zum Inhalt springen',
   },
+  dateInput: {
+    day: 'TT',
+    month: 'MM',
+    year: 'JJJJ',
+    noSuchDay: 'Den {typed} gibt es nicht. Bitte prüfen Sie Tag und Monat.',
+    noYear: 'Das Jahr fehlt. Schreiben Sie das Datum so: {shape}.',
+    notADate: '„{typed}“ ist kein Datum. Schreiben Sie es so: {shape}.',
+    tooEarly: 'Frühestens der {day} ist möglich.',
+    tooLate: 'Spätestens der {day} ist möglich.',
+  },
   states: {
     loading: 'Wird geladen…',
     saving: 'Wird gespeichert…',

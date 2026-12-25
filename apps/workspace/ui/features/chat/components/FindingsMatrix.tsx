@@ -7,6 +7,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import type { Finding, Findings, FindingStatus } from '@/lib/conversations/message-findings'
 import { findingCounts, hasFindingStatuses } from '@/lib/conversations/message-findings'
 import { cn } from '@/lib/utils'
+import { pageForReader } from '@/lib/documents/text-file-name'
 
 const STATUS_ICON: Record<FindingStatus, typeof CircleCheck> = {
   met: CircleCheck,
@@ -30,7 +31,8 @@ const referenceText = (
   if (!reference) return undefined
   const parts = [reference.document]
   if (reference.section) parts.push(reference.section)
-  if (reference.page) parts.push(t('findings.page', { page: reference.page }))
+  const page = pageForReader(reference.document, reference.page)
+  if (page) parts.push(t('findings.page', { page }))
   return parts.join(' · ')
 }
 
@@ -100,7 +102,7 @@ const FindingRow: FC<{
               <button
                 type="button"
                 aria-expanded={open}
-                className="focus-visible:ring-ring/60 flex min-h-0 w-full items-start gap-1.5 rounded-control text-left focus-visible:outline-none focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:items-center"
+                className="focus-visible:ring-ring/60 flex min-h-0 w-full items-start gap-1.5 rounded-control text-left focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:items-center"
               >
                 <ChevronDown
                   className={cn(

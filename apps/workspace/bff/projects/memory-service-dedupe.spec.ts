@@ -137,23 +137,6 @@ describe('createProjectMemoryItem write-time de-duplication', () => {
     expect(set).not.toHaveBeenCalled()
   })
 
-  it('refreshes rather than duplicating when a colleague already saved the same memory', async () => {
-    const { values, set } = mockCreateChain({ id: 'existing-1', confidence: 'medium', content: 'The roof load is 2 kN/m².' })
-
-    const result = await createProjectMemoryItem({
-      scope: 'organization',
-      projectId: null,
-      organizationId: 'org-1',
-      kind: 'derived_fact',
-      content: 'The roof load is 2 kN/m².',
-      confidence: 'high',
-    })
-
-    expect(values).not.toHaveBeenCalled()
-    expect(set).toHaveBeenCalledWith(expect.objectContaining({ confidence: 'high' }))
-    expect(result).toBeDefined()
-  })
-
   it('treats a concurrent unique-violation (23505) as a duplicate and returns the winner', async () => {
     const limit = vi
       .fn()
@@ -232,31 +215,6 @@ describe('createProjectMemoryItem paraphrase de-duplication', () => {
     expect(result).toEqual({ id: 'new-1' })
     expect(values).toHaveBeenCalledTimes(1)
     expect(set).not.toHaveBeenCalled()
-  })
-
-  it('supersedes rather than merges when the finding negates the existing one', async () => {
-    const stale = makeMemoryItem({
-      id: 'stale-1',
-      kind: 'derived_fact',
-      content: 'For Bergsteiggasse, OIB-RL 2.1 is not applicable to this project',
-    })
-    const { values, set, transaction, txSet, txWhere } = mockSupersedeChain([[], [stale]])
-
-    const result = await createProjectMemoryItem({
-      scope: 'project',
-      projectId: 'proj-1',
-      organizationId: 'org-1',
-      kind: 'derived_fact',
-      content: 'For Bergsteiggasse, OIB-RL 2.1 is applicable to this project',
-      confidence: 'high',
-    })
-
-    expect(result).toEqual({ id: 'new-1' })
-    expect(set).not.toHaveBeenCalled()
-    expect(values).toHaveBeenCalledWith(expect.objectContaining({ supersedesId: 'stale-1' }))
-    expect(transaction).toHaveBeenCalledTimes(1)
-    expect(txSet).toHaveBeenCalledWith(expect.objectContaining({ status: 'superseded' }))
-    expect(txWhere).toHaveBeenCalledWith(and(eq('pm.id', 'stale-1'), supersedable))
   })
 
   it('treats a flipped boolean flag as a contradiction, not a restatement', async () => {

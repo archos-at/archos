@@ -18,6 +18,7 @@ import { useTranslations } from '@/i18n'
 import {
   INBOUND_MAIL_DECISION_MAX_MAILS,
   INBOUND_MAIL_LIST_LIMIT,
+  type InboundMailAddressView,
   type InboundMailListStatus,
   type InboundMailListView,
   type InboundMailSummaryView,
@@ -59,6 +60,7 @@ import { SelectionPreview } from './selection-preview'
 import { SelectionBar, type BulkBlock } from './selection-bar'
 import { inboundMailCopy } from '@/i18n/namespaces/inbound-mail'
 import { FileSearchField, TOOL_ROW_SEARCH_CLASS } from '@/features/documents'
+import { settleAddress } from '@/shared/utils/settle-address'
 
 export interface InboundMailWorkspaceProps {
   projectId: string
@@ -69,6 +71,7 @@ export interface InboundMailWorkspaceProps {
   outcome: InboundMailOutcome | null
   initialQuery?: string
   initialList: InboundMailListView | null
+  initialAddress?: InboundMailAddressView | null
   mailId: string | null
   initialMail: InboundMailView | null
   initialText?: InboundMailTextView | null
@@ -97,6 +100,7 @@ export function InboundMailWorkspace({
   outcome,
   initialQuery = '',
   initialList,
+  initialAddress = null,
   mailId,
   initialMail,
   initialText,
@@ -132,7 +136,7 @@ export function InboundMailWorkspace({
   const { enabled: shortcutsOn } = useShortcutsPreference()
   const [closedNoticeHidden, setClosedNoticeHidden] = useState(false)
   const [addressOpen, setAddressOpen] = useState(false)
-  const address = useInboundMailAddress(projectId, true, addressClient)
+  const address = useInboundMailAddress(projectId, true, addressClient, initialAddress ? { kind: 'ready', address: initialAddress } : undefined)
   const addressView = address.state.kind === 'ready' ? address.state.address : null
   const everReceived = addressView ? addressView.lastReceivedAt !== null : address.state.kind === 'error' ? true : null
   const startHint = useStartHint(projectId, addressView)
@@ -192,7 +196,7 @@ export function InboundMailWorkspace({
   const sections = useMemo(() => sectionsOf(items, groups), [sectionsOf, items, groups])
   const quietOpen = quietToggled ?? !hasLoudMail(sections)
   const rows = useMemo(() => visibleMails(sections, quietOpen), [sections, quietOpen])
-  const firstMail = useOpenFirstMail({ mailId, firstId: rows[0]?.id ?? null, scope: `${status}:${outcome ?? ''}`, open: (id) => router.replace(paths.mail(id, filter)) })
+  const firstMail = useOpenFirstMail({ mailId, firstId: rows[0]?.id ?? null, scope: `${status}:${outcome ?? ''}`, open: (id) => settleAddress(() => router.replace(paths.mail(id, filter))) })
 
   const empty = list.kind === 'ready' && list.items.length === 0
   const never = empty && status === 'waiting' && everReceived === false
@@ -212,10 +216,10 @@ export function InboundMailWorkspace({
       const read = await Promise.all(stale.map((id) => client.get(projectId, id).catch(() => null)))
       const next = new Map(views)
       for (const view of read) if (view) next.set(view.id, view)
-      setViews(next)
+      if (mounted.current) setViews(next)
       return next
     },
-    [items, views, client, projectId]
+    [items, views, client, projectId, mounted]
   )
 
   const blockFor = useCallback((ids: string[], reasonOf: (id: string) => IncompleteReason | null): BulkBlock => {
@@ -533,6 +537,7 @@ export function InboundMailWorkspace({
             checked={checked}
             selecting={selecting}
             onStartSelection={status === 'waiting' && items.some((mail) => bulkSelectable(mail)) ? startSelection : undefined}
+            onEndSelection={endSelection}
             onCheckedChange={(id, value) => {
               toggle(id, value)
               setFocusedId(null)

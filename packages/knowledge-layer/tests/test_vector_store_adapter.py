@@ -1,13 +1,10 @@
 from __future__ import annotations
 
 import math
-import re
-from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
 
 import pytest
-from knowledge_layer import catalog as adapter_module
 from knowledge_layer import embedding as embedding_module
 from knowledge_layer.search import LlamaIndexRetriever
 from knowledge_layer.search import bm25_text
@@ -232,12 +229,6 @@ def test_a_write_the_store_refuses_raises(retriever, monkeypatch):
     monkeypatch.setattr(store_module.get_store().client, "upsert", refused)
     with pytest.raises(ConnectionError):
         _ingest(retriever, "proj_a", [_row("eins", "a.pdf")])
-
-
-def test_adapter_never_imports_qdrant_client():
-    for module in Path(adapter_module.__file__).parent.glob("*.py"):
-        source = module.read_text(encoding="utf-8")
-        assert not re.search(r"^\s*(from|import)\s+qdrant_client\b", source, re.MULTILINE), module.name
 
 
 def test_an_ingest_job_stamps_the_projects_facts_on_its_chunks(retriever):

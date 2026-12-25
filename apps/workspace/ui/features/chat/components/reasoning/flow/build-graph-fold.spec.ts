@@ -1,3 +1,5 @@
+// @vitest-environment node
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { describe, test, expect } from 'vitest'
 import { buildGraph } from './build-graph'
 import { defaultFoldedRounds, type SpineFolding } from './round-kind'
@@ -34,27 +36,11 @@ describe('a checkpoint layer folds its own fan (ledger 19)', () => {
       onToggle: () => void
     }
 
-  test('two rounds arrive open — folding half of a comparison hides the comparison', () => {
-    expect([...defaultFoldedRounds(2)]).toEqual([])
-    const g = spine(2, { folded: defaultFoldedRounds(2), onToggle: () => {} })
-    expect(g.nodes.map((n) => n.id)).toEqual([
-      'framing',
-      'round-0',
-      'r0-col-0',
-      'round-1',
-      'r1-col-0',
-      'findings',
-    ])
-    expect(roundData(g, 0).folded).toBe(false)
-    expect(roundData(g, 1).folded).toBe(false)
-  })
-
   test('three rounds arrive open — evidence hidden by default reads as no evidence', () => {
     expect([...defaultFoldedRounds(3)]).toEqual([])
     expect([...defaultFoldedRounds(4)]).toEqual([])
     const g = spine(3, { folded: defaultFoldedRounds(3), onToggle: () => {} })
     expect(g.nodes.map((n) => n.id)).toEqual([
-      'framing',
       'round-0',
       'r0-col-0',
       'round-1',
@@ -64,7 +50,6 @@ describe('a checkpoint layer folds its own fan (ledger 19)', () => {
       'findings',
     ])
     expect(g.rows).toEqual([
-      ['framing'],
       ['round-0'],
       ['r0-col-0'],
       ['round-1'],

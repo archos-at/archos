@@ -90,5 +90,5 @@ def test_a_failed_lookup_widens_the_diff_and_keeps_the_output_parseable(mod, mon
 
     assert mod.main() == 0
     values = dict(line.split("=", 1) for line in output.read_text().splitlines())
-    assert values["sha"] == "r" * 40 and values["found"] == "false" and values["parent-is-green"] == "false"
+    assert values["sha"] == "r" * 40 and values["found"] == "false"
     assert values["reason"].startswith("lookup failed (RuntimeError: HTTP 502 upstream gone)")

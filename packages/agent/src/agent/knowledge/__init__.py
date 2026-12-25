@@ -32,6 +32,7 @@ from .factory import list_summary_collections
 from .factory import register_ingestor
 from .factory import register_retriever
 from .factory import register_summary
+from .factory import reopen_document_revision_suggestion
 from .factory import rewrite_document_folder_paths
 from .factory import set_active_ingestor
 from .factory import set_active_retriever
@@ -56,14 +57,14 @@ from .factory_mail import set_document_mail_origin
 from .factory_mail import set_document_mail_thread
 from .inventory import allocate_inventory
 from .inventory import allocate_inventory_detailed
-from .inventory import get_inventory_drops
 from .inventory import render_inventory_block
-from .inventory import set_inventory_drops
 from .inventory import shelf_hint_from_query
 from .schema import AvailableDocument
 from .schema import Chunk
 from .schema import ContentType
 from .schema import RetrievalResult
+from .turn_inventory import get_inventory_drops
+from .turn_inventory import set_inventory_drops
 
 __all__ = [
     "AvailableDocument",
@@ -102,6 +103,7 @@ __all__ = [
     "dismiss_document_revision_suggestion",
     "link_document_revision",
     "get_document_revision_suggestions",
+    "reopen_document_revision_suggestion",
     "set_document_change_summary",
     "set_document_doc_class",
     "set_document_doc_class_suggestion",

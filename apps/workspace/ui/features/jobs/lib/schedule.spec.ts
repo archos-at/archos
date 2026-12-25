@@ -3,6 +3,7 @@
  */
 
 import { describe, expect, test } from 'vitest'
+import { jobsCopy } from '@/i18n/namespaces/jobs'
 import {
   cadenceOf,
   whenSummary,
@@ -148,6 +149,29 @@ describe('scheduleSummary', () => {
   })
 })
 
+describe('the schedule in each language', () => {
+  const say = (locale: 'de' | 'en', cron: string) => {
+    const words = jobsCopy.messages[locale]
+    const t = (key: string, values: Record<string, string | number> = {}) =>
+      Object.entries(values).reduce(
+        (text, [name, value]) => text.replace(`{${name}}`, String(value)),
+        words.schedule[key.replace('schedule.', '') as 'summaryWeekly'],
+      )
+    return scheduleSummary(t, cron, 'Europe/Vienna', locale, { withTimezone: false })
+  }
+
+  test.each([
+    ['0 6 * * 1', 'Jeden Montag um 06:00 Uhr', 'Every Monday at 06:00 AM'],
+    ['0 6 * * 0,1,3', 'Jeden Montag, Mittwoch und Sonntag um 06:00 Uhr', 'Every Monday, Wednesday, and Sunday at 06:00 AM'],
+    ['0 6 * * 1,2,3,4,5', 'Montag bis Freitag um 06:00 Uhr', 'Monday to Friday at 06:00 AM'],
+    ['15 * * * *', 'Stündlich zur Minute 15', 'Every hour at :15'],
+    ['0 6 14 * *', 'Monatlich am 14. um 06:00 Uhr', 'Monthly on day 14 at 06:00 AM'],
+  ])('%s', (cron, german, english) => {
+    expect(say('de', cron)).toBe(german)
+    expect(say('en', cron)).toBe(english)
+  })
+})
+
 describe('cadenceOf', () => {
   test('reads the three shapes off the two mutually exclusive wire fields', () => {
     expect(cadenceOf({ scheduleCron: '0 6 * * 1', dueAt: null })).toBe('recurring')
@@ -173,6 +197,14 @@ describe('whenSummary', () => {
     expect(summary).not.toContain('manualOnly')
   })
 
+  test('a one-shot is told in its own time zone, the one it names, wherever the reader is', () => {
+    const job = { scheduleCron: null, dueAt: '2026-09-18T21:59:59.999Z' }
+    const vienna = whenSummary(t, { ...job, scheduleTimezone: 'Europe/Vienna' }, 'de-AT')
+    expect(vienna).toContain('18.09.2026, 23:59')
+    expect(vienna).toContain('timezone=Europe/Vienna')
+    expect(whenSummary(t, { ...job, scheduleTimezone: 'Asia/Tokyo' }, 'de-AT')).toContain('19.09.2026, 06:59')
+  })
+
   test('still defers to the cron summary for a recurring task', () => {
     const summary = whenSummary(
       t,
@@ -181,12 +213,6 @@ describe('whenSummary', () => {
       { withTimezone: false },
     )
     expect(summary).toContain('schedule.summaryDaily')
-  })
-
-  test('and to manual when there is neither', () => {
-    expect(
-      whenSummary(t, { scheduleCron: null, dueAt: null, scheduleTimezone: 'UTC' }, 'de-AT')
-    ).toBe('list.manualOnly()')
   })
 })
 

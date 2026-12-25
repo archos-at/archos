@@ -2,6 +2,7 @@
 
 import { useState, type JSX } from 'react'
 import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -16,6 +17,7 @@ import { Composer, type ComposerSend } from '../composer'
 import { useFocusBackOnClose } from '../focus-return'
 import { MessagePhotos } from '../photos/message-photos'
 import { Message } from './message'
+import { markRef } from '../../../lib/mark-ref'
 
 export function ReplyEntry({
   review,
@@ -104,7 +106,7 @@ export function ReplyEntry({
         body={reply.body}
         mentions={reply.mentions}
         viewerId={review.me}
-        woken={reply.wokenBy ? { trigger: reply.wokenBy, number: annotation.number } : null}
+        woken={reply.wokenBy ? { trigger: reply.wokenBy, number: markRef(annotation) } : null}
         editedAt={reply.editedAt}
         attachments={<MessagePhotos documentId={review.documentId} photos={reply.photos} testId="thread-reply-photos" />}
         actions={
@@ -129,7 +131,9 @@ export function ReplyEntry({
           ) : null
         }
       />
-      {failed && <FieldError className="mt-1 ml-8.5">{failed}</FieldError>}
+      <Arrival>
+        {failed && <FieldError className="mt-1 ml-8.5">{failed}</FieldError>}
+      </Arrival>
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}

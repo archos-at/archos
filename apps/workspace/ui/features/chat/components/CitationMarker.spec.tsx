@@ -138,6 +138,25 @@ describe('an inline citation marker', () => {
     expect(within(peek).getByText('Garagen sind mechanisch zu entlüften.')).toBeInTheDocument()
   })
 
+  test('shows the number the reader pressed, also where two numbers name the same passage', async () => {
+    const user = userEvent.setup()
+    const passage = 'Garagen sind mechanisch zu entlüften.'
+    render(
+      <AgentResponse
+        content={answer.replace('p.18', 'p.5')}
+        messageId="m-same-passage"
+        citations={[locus(5, 1, passage), locus(5, 2, passage)]}
+        routingDecision="deep"
+      />
+    )
+
+    await user.click(screen.getByRole('button', { name: /Source 2: OIB-Richtlinie 2\.1/i }))
+
+    const peek = await screen.findByRole('dialog')
+    expect(within(peek).getByRole('img', { name: 'Source 2' })).toHaveTextContent('2')
+    expect(within(peek).queryByRole('img', { name: 'Source 1' })).toBeNull()
+  })
+
   test('a marker for each page of one document resolves to that page', async () => {
     const user = userEvent.setup()
     renderAnswer()
@@ -330,6 +349,31 @@ describe('an inline citation marker', () => {
 
       const link = within(peek).getByRole('link', { name: 'Open in project files' })
       expect(link).toHaveAttribute('href', '/app/projects/p-42/files')
+    })
+
+    test('a Markdown page opens at the passage like any document, names no page and offers no download instead', async () => {
+      chatStore.projectId = 'p-42'
+      const fileName = 'Baubesprechung.md'
+      fetchMock.mockImplementation((input: RequestInfo | URL) =>
+        Promise.resolve(
+          String(input) === '/api/documents/by-name'
+            ? jsonResponse({ documents: [{ id: 'page-1', filename: fileName, contentType: 'text/markdown', createdAt: '2026-08-01T00:00:00.000Z' }] })
+            : jsonResponse({ documents: [], files: [] })
+        )
+      )
+      const user = userEvent.setup()
+      answerWith({ ...shelved('project'), content: `[KB] ${fileName}, p.3\n**Frist** am 3. Mai`, citationKey: `${fileName}, p.3`, fileName, title: 'Baubesprechung' })
+
+      const marker = screen.getByRole('button', { name: /Source 1: Baubesprechung/i })
+      await user.hover(marker)
+      const peek = await screen.findByRole('dialog')
+      expect(await within(peek).findByText('Open at this passage', {}, { timeout: 5000 })).toBeInTheDocument()
+      expect(peek).toHaveTextContent('Frist am 3. Mai')
+      expect(peek).not.toHaveTextContent(/p\.\s?3|\*\*/)
+      expect(within(peek).queryByRole('button', { name: /download/i })).toBeNull()
+
+      await user.click(marker)
+      expect(await screen.findByTestId('source-document-dialog')).toHaveAttribute('data-page', '')
     })
 
     test('a document a person replaced says so in the peek and names the current revision', async () => {

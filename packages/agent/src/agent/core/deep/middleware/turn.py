@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Awaitable
 from collections.abc import Callable
 from collections.abc import Mapping
+from collections.abc import Sequence
 from typing import Any
 from typing import NotRequired
 
@@ -12,6 +13,9 @@ from langchain.agents.middleware import ModelRequest
 from langchain.agents.middleware import ModelResponse
 from langchain.agents.middleware import ModelRetryMiddleware
 from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage
+from langchain_core.messages import AnyMessage
+from langchain_core.messages import ToolMessage
 from langgraph.runtime import Runtime
 
 from agent.common import LLMProvider
@@ -55,8 +59,32 @@ class TurnModelMiddleware(AgentMiddleware[Any, ChatTurnContext]):
     ) -> ModelResponse:
         model = turn_model(request.runtime.context) or request.model
         return await handler(
-            request.override(model=model, model_settings={**request.model_settings, "parallel_tool_calls": True})
+            request.override(
+                model=model,
+                messages=results_behind_their_calls(request.messages),
+                model_settings={**request.model_settings, "parallel_tool_calls": True},
+            )
         )
+
+
+def results_behind_their_calls(messages: Sequence[AnyMessage]) -> list[AnyMessage]:
+    ordered: list[AnyMessage] = []
+    waiting: list[AnyMessage] = []
+    unanswered: set[str | None] = set()
+    for message in messages:
+        if isinstance(message, AIMessage):
+            ordered += [*waiting, message]
+            waiting = []
+            unanswered = {call["id"] for call in message.tool_calls}
+        elif isinstance(message, ToolMessage) and message.tool_call_id in unanswered:
+            ordered.append(message)
+            unanswered.discard(message.tool_call_id)
+        elif unanswered:
+            waiting.append(message)
+        else:
+            ordered += [*waiting, message]
+            waiting = []
+    return [*ordered, *waiting]
 
 
 def turn_fresh() -> dict[str, Any]:
@@ -74,5 +102,7 @@ def transient_model_error(exc: Exception) -> bool:
 
 
 def middleware(build: BuildContext) -> list[Any]:
-    retry = ModelRetryMiddleware(max_retries=2, backoff_factor=2.0, initial_delay=1.0, retry_on=transient_model_error)
+    retry = ModelRetryMiddleware(
+        max_retries=2, backoff_factor=2.0, initial_delay=1.0, retry_on=transient_model_error, on_failure="error"
+    )
     return [TurnStartMiddleware(turn_fresh()), retry, TurnModelMiddleware()]

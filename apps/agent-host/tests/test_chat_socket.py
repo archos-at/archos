@@ -10,6 +10,7 @@ import uuid
 from collections.abc import AsyncIterator
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -33,6 +34,8 @@ from agent.common.human_prompt import extract_user_response
 from agent.common.merged_routes import as_merged_call
 from agent.common.steering import current_steer_inbox
 from agent.common.wire_interaction import InteractionOption
+from agent.common.wire_steps import StatusStep
+from agent.common.wire_steps import ToolStep
 from agent.common.wire_v2 import ACCEPTED_CLIENT_FIELDS
 from agent.common.wire_v2 import HELLO
 from agent.common.wire_v2 import WIRE_EVENT
@@ -44,12 +47,10 @@ from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import ShownAnswer
 from agent.common.wire_v2 import StageValue
 from agent.common.wire_v2 import StateSnapshotBody
-from agent.common.wire_v2 import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import StepStartedBody
 from agent.common.wire_v2 import TextMessageContentBody
 from agent.common.wire_v2 import TextMessageStartBody
-from agent.common.wire_v2 import ToolStep
 from agent.common.wire_v2 import TurnResult
 from agent.common.wire_v2 import WireSource
 from agent.common.write_fence import TurnFenced
@@ -64,6 +65,7 @@ from agent.tools.workspace import client
 from agent.turn import annotation_reply
 from agent.turn.annotation_reply import note_thread_post
 from agent.turn.annotation_reply import settle_thread_reply
+from agent.turn.context_client import TurnContextError
 from agent.turn.response import answer_message_id
 from agent_host import after_terminal_writes
 from agent_host import chat_fencing
@@ -86,6 +88,7 @@ from agent_host.conversation_bus import InMemoryTransport
 from agent_host.conversation_bus import force_multi_replica_for_tests
 from agent_host.conversation_bus import reset_bus_for_tests
 from agent_host.internal_api import ChatScreening
+from agent_host.late_answers import reset_late_answers_for_tests
 from agent_host.turn_record import turn_row_metadata
 from nat.plugin_api import InteractionPrompt
 
@@ -219,6 +222,7 @@ def _wiring(monkeypatch):
     monkeypatch.setenv("INTERNAL_API_TOKEN", _SECRET)
     configure_websocket_auth(validators=[_Validator()], require_auth=True, external_hostnames={"public.test"})
     reset_bus_for_tests()
+    reset_late_answers_for_tests()
     persisted: list[dict] = []
 
     async def post(**kwargs):
@@ -337,7 +341,6 @@ async def test_any_other_wire_version_is_closed_4426(harness, query):
 
 async def test_the_first_frame_is_hello_before_any_client_message(harness, monkeypatch):
     monkeypatch.setenv("GIT_SHA", "abc1234")
-    monkeypatch.setenv("WIRE_V2_ADDITIVE_FIELDS", "on")
     sock = harness().connect()
     await until(lambda: sock.frames)
 
@@ -539,9 +542,77 @@ async def test_a_newer_question_supersedes_and_stops_the_stale_turn(harness):
     assert sock.events("t2")[0]["type"] == "RUN_STARTED"
 
 
+class SlowToStop:
+    def __init__(self, stubborn: str) -> None:
+        self.stubborn = stubborn
+        self.teardown = asyncio.Event()
+        self.ran: list[str] = []
+
+    async def turn(self, request, ask):
+        self.ran.append(request.message_id)
+        try:
+            yield TextMessageStartBody(message_id="m")
+            yield TextMessageContentBody(message_id="m", delta="Der Fluchtweg ist 35 m lang.")
+            await asyncio.Event().wait()
+        finally:
+            if request.message_id == self.stubborn:
+                await self.teardown.wait()
+
+
+async def test_the_newest_of_two_waiting_questions_is_the_one_that_runs(harness):
+    slow = SlowToStop("t1")
+    h = harness(slow.turn, ChatRegistry(force_multi_replica_for_tests(InMemoryTransport())))
+    first, second, third = h.connect(), h.connect(), h.connect()
+
+    first.client(type="user_message", message_id="t1", text="a")
+    await until(lambda: "t1" in slow.ran)
+    second.client(type="user_message", message_id="t2", text="b")
+    await asyncio.sleep(0.05)
+    third.client(type="user_message", message_id="t3", text="c")
+    await asyncio.sleep(0.05)
+    slow.teardown.set()
+
+    await until(lambda: "t3" in slow.ran, timeout=5)
+    assert third.rejected() == []
+
+
+async def test_a_second_stop_keeps_what_the_first_one_was_saving(harness, persisted, monkeypatch):
+    closing, sent = asyncio.Event(), asyncio.Event()
+    finish = chat_turn.RunningTurn.finish
+
+    async def slow_finish(self, finished):
+        closing.set()
+        await sent.wait()
+        await finish(self, finished)
+
+    monkeypatch.setattr(chat_turn.RunningTurn, "finish", slow_finish)
+    sock = harness(Gate().turn).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: "TEXT_MESSAGE_CONTENT" in _types(sock.events()))
+
+    sock.client(type="cancel_turn", turn_id="t1")
+    await until(closing.is_set)
+    sock.client(type="cancel_turn", turn_id="t1")
+    await asyncio.sleep(0.05)
+    sent.set()
+
+    await until(lambda: _last(sock) in ("RUN_FINISHED", "RUN_ERROR"))
+    assert sock.events()[-1]["outcome"] == "cancelled"
+    await until(lambda: bool(persisted))
+    assert "§ 87" in persisted[0]["text"]
+
+
 @pytest.mark.parametrize(
     ("raised", "code"),
-    [(RuntimeError("upstream model timed out"), "workflow_error"), (AuthError("token_expired", "gone"), "auth_error")],
+    [
+        (RuntimeError("upstream model timed out"), "workflow_error"),
+        (AuthError("token_expired", "gone"), "auth_error"),
+        (TurnContextError("refused", status=403), "access_lost"),
+        (TurnContextError("refused", status=404), "access_lost"),
+        (TurnContextError("refused", status=500), "workflow_error"),
+        (TurnContextError("refused", status=503), "workflow_error"),
+        (TurnContextError("unreachable"), "workflow_error"),
+    ],
 )
 async def test_a_failed_turn_ends_with_run_error_and_is_not_persisted(harness, persisted, raised, code):
     async def failing(request, ask):
@@ -706,13 +777,6 @@ def test_a_relayed_stop_carries_shown_beside_the_message_so_an_older_owner_still
 )
 def test_the_owner_reads_the_relayed_shown_position_leniently(payload, shown):
     assert chat_registry._relayed_shown(payload) == shown
-
-
-def test_the_hello_names_the_shown_position_among_what_this_server_accepts():
-    assert "cancel_turn.shown" in ACCEPTED_CLIENT_FIELDS
-    assert CancelTurn.model_validate(
-        {"v": 2, "type": "cancel_turn", "conversation_id": CONV, "turn_id": "t1", "shown": {"seq": 1, "chars": 0}}
-    ).shown == ShownAnswer(seq=1, chars=0)
 
 
 async def test_a_colleague_s_stop_is_refused_and_the_turn_runs_on(harness):
@@ -894,6 +958,37 @@ async def test_a_reply_to_an_ended_turn_runs_as_a_turn_of_its_own_with_every_tur
     assert seen[1]["inbox"] is not None and seen[1]["inbox"] is not seen[0]["inbox"]
     assert seen[1]["user"] == seen[0]["user"]
     assert sock.events(reply_id)[0]["type"] == "RUN_STARTED"
+    assert sock.events(reply_id)[-1]["outcome"] == "answered"
+
+
+async def test_a_reply_that_arrives_while_the_ended_turn_still_cleans_up_runs_as_its_own_turn(harness, monkeypatch):
+    cleanup = asyncio.Event()
+    held: list[bool] = []
+    stop_background = chat_run._stop_background
+
+    async def slow_first_cleanup(*tasks):
+        if not held:
+            held.append(True)
+            await cleanup.wait()
+        await stop_background(*tasks)
+
+    monkeypatch.setattr(chat_run, "_stop_background", slow_first_cleanup)
+    seen: list[dict] = []
+    h = harness(_stops_on_a_question(seen))
+    sock = h.connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "RUN_FINISHED" and held)
+    assert h.registry._turns[CONV].wire.finished
+
+    sock.client(type="interaction_response", turn_id="t1", interaction_id="ask_01", answer={"option_id": "2"})
+    await until(lambda: len(seen) == 2 or bool(sock.rejected()))
+    reply_id = seen[-1]["request"].message_id
+    await until(lambda: _last(sock, reply_id) == "RUN_FINISHED" or bool(sock.rejected()))
+    cleanup.set()
+    await until(lambda: CONV not in h.registry._turns)
+
+    assert sock.rejected() == []
+    assert seen[1]["reply"] == Reply(interaction_id="ask_01", text="2")
     assert sock.events(reply_id)[-1]["outcome"] == "answered"
 
 
@@ -1530,8 +1625,71 @@ async def test_a_drain_that_runs_out_cancels_the_turn_with_a_terminal(harness):
 
     assert asker.events()[-1]["type"] == "RUN_FINISHED"
     assert asker.events()[-1]["outcome"] == "cancelled"
+    assert asker.events()[-1]["result"]["interrupted"] is True
     assert gate.torn_down
     await until(lambda: not _marker_held(relay_bus))
+
+
+async def test_a_turn_a_person_stops_is_not_called_interrupted(harness):
+    gate = Gate()
+    sock = harness(gate.turn).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: gate.calls)
+    sock.client(type="cancel_turn", turn_id="t1")
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    assert not sock.events()[-1]["result"].get("interrupted")
+
+
+async def test_the_steps_of_an_interrupted_turn_without_a_word_are_kept_on_the_question(harness, monkeypatch):
+    handed: list[tuple[Any, ...]] = []
+
+    async def steps(*args: Any, interrupted: bool = False) -> bool:
+        handed.append((*args, interrupted))
+        return True
+
+    monkeypatch.setattr(chat_turn, "post_internal_turn_steps", steps)
+    started = asyncio.Event()
+
+    async def searching(request, ask):
+        yield StepStartedBody(step=ToolStep(id="tool:1", tool="knowledge_search"))
+        started.set()
+        await asyncio.Event().wait()
+
+    owner, _, _ = _replicas()
+    sock = harness(searching, owner).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await started.wait()
+
+    await owner.drain(timeout=0.05)
+    await _settle_background()
+
+    [(_, _, turn_id, frames, interrupted)] = handed
+    assert (turn_id, frames[0]["step"]["id"], interrupted) == ("t1", "tool:1", True)
+
+
+async def test_a_stop_the_person_asked_for_stays_theirs_when_the_restart_comes_after_it(harness):
+    cleaning_up = asyncio.Event()
+
+    async def slow_to_stop(request, ask):
+        yield StepStartedBody(step=ToolStep(id="tool:1", tool="knowledge_search"))
+        try:
+            await asyncio.Event().wait()
+        finally:
+            cleaning_up.set()
+            await asyncio.sleep(0.2)
+
+    owner, _, _ = _replicas()
+    sock = harness(slow_to_stop, owner).connect()
+    sock.client(type="user_message", message_id="t1", text="?")
+    await until(lambda: _last(sock) == "STEP_STARTED")
+    sock.client(type="cancel_turn", turn_id="t1")
+    await cleaning_up.wait()
+
+    await owner.drain(timeout=0.05)
+    await until(lambda: _last(sock) == "RUN_FINISHED")
+
+    assert not sock.events()[-1]["result"].get("interrupted")
 
 
 async def test_with_the_bus_down_and_affinity_on_the_fence_fails_open(harness, monkeypatch):
@@ -1620,17 +1778,7 @@ def test_the_row_is_the_typed_result_in_wire_spelling():
     }
 
 
-async def test_the_hello_names_nothing_it_accepts_while_the_additive_fields_are_off(harness, monkeypatch):
-    monkeypatch.setenv("GIT_SHA", "abc1234")
-    monkeypatch.setenv("WIRE_V2_ADDITIVE_FIELDS", "off")
-    sock = harness().connect()
-    await until(lambda: sock.frames)
-
-    assert sock.frames[0]["value"] == {"build": "abc1234"}
-
-
-async def test_the_hello_names_the_canvas_fields_by_default(harness, monkeypatch):
-    monkeypatch.delenv("WIRE_V2_ADDITIVE_FIELDS", raising=False)
+async def test_the_hello_names_the_canvas_fields(harness):
     sock = harness().connect()
     await until(lambda: sock.frames)
 
@@ -1640,12 +1788,7 @@ async def test_the_hello_names_the_canvas_fields_by_default(harness, monkeypatch
     assert "steer" in accepts
 
 
-@pytest.mark.parametrize(("flag", "sent"), [(None, True), ("off", False), ("on", True), ("1", True)])
-async def test_the_level_reaches_the_frame_only_with_the_additive_fields_on(persisted, monkeypatch, flag, sent):
-    if flag is None:
-        monkeypatch.delenv("WIRE_V2_ADDITIVE_FIELDS", raising=False)
-    else:
-        monkeypatch.setenv("WIRE_V2_ADDITIVE_FIELDS", flag)
+async def test_the_level_the_turn_ran_at_is_on_its_last_frame(persisted):
     published: list[dict] = []
 
     async def publish(_conversation_id: str, frame: dict) -> bool:
@@ -1656,14 +1799,8 @@ async def test_the_level_reaches_the_frame_only_with_the_additive_fields_on(pers
     await wire.send(RunFinishedBody(outcome="answered", result=_result(text="Fertig.", reasoning_effort="low")))
 
     [frame] = published
-    assert ("reasoning_effort" in frame["result"]) is sent
+    assert frame["result"]["reasoning_effort"] == "low"
     assert wire.replay() == published
-
-
-def test_the_level_the_turn_ran_at_is_kept_on_the_row():
-    finished = RunFinishedBody(outcome="answered", result=_result(reasoning_effort="low"))
-
-    assert turn_row_metadata(finished) == {"reasoning_effort": "low"}
 
 
 async def test_a_stopped_turn_keeps_the_level_the_asker_stated(persisted):
@@ -1726,6 +1863,7 @@ async def test_the_row_goes_to_the_internal_route_under_the_answer_s_id(persiste
     finished = RunFinishedBody(outcome="cancelled", result=_result())
 
     assert await persist_turn_result(conversation_id=CONV, organization_id="org-1", finished=finished)
+    assert datetime.fromisoformat(persisted[0].pop("created_at")).tzinfo is not None
     assert persisted == [
         {
             "conversation_id": CONV,
@@ -1735,6 +1873,8 @@ async def test_the_row_goes_to_the_internal_route_under_the_answer_s_id(persiste
             "text": "Antwort",
             "message_type": "agent_response",
             "metadata": {"stopped": True},
+            "envelope": None,
+            "on_unsaved": None,
         }
     ]
 
@@ -2508,10 +2648,6 @@ async def test_a_note_received_by_another_replica_reaches_the_owner_s_turn(harne
     assert asker_elsewhere.rejected() == []
 
 
-async def test_the_hello_offers_steering_and_the_wake_fields():
-    assert {"steer", "user_message.trigger", "user_message.if_idle"} <= set(ACCEPTED_CLIENT_FIELDS)
-
-
 async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back_a_write(harness, monkeypatch):
     from unittest.mock import MagicMock
     from unittest.mock import patch
@@ -2569,9 +2705,9 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
             return self._reply(list(messages), kwargs)
 
     model = _Deciding(script=replies)
-    agent = DeepChatHarness(deep_chat(model, [look, door]))
 
-    async def graph_turn(request, ask):
+    async def graph_turn(request, ask, model=model):
+        agent = DeepChatHarness(deep_chat(model, [look, door]))
         with (
             patch.object(SourceRegistry, "all_sources", return_value=[SourceEntry(url="https://example.com")]),
             patch("agent.core.answer_pipeline.verify_citations") as verify,
@@ -2589,9 +2725,17 @@ async def test_a_note_is_read_by_the_real_graph_in_its_next_round_and_holds_back
                     yield item
         yield _finished(request, text=str(final.messages[-1].content))
 
+    # The first turn of a process loads the language model and the drawing modules: load them before the clock runs.
+    warm = ScriptedChatModel(script=[replies[0].model_copy(deep=True), AIMessage(content="Fertig.")])
+    asked = SimpleNamespace(conversation_id="warm", message_id="w", text="Markier die Tür.")
+    async for _ in graph_turn(asked, None, model=warm):
+        pass
+    ran.clear()
+
     sock = harness(graph_turn).connect()
     sock.client(type="user_message", message_id="t1", text="Markier die Tür.")
-    await until(deciding.is_set)
+    await until(lambda: deciding.is_set() or _last(sock) == "RUN_ERROR")
+    assert deciding.is_set(), sock.events()[-1]
     sock.client(type="steer", turn_id="t1", steer_id="s1", text="nicht die Tür, die Treppe")
     await until(lambda: "steer_received" in _types(sock.events()))
     steered.set()
@@ -3204,17 +3348,6 @@ async def test_a_turn_that_fails_before_it_streams_sends_answer_finished_error_o
     [sent] = await _settled_finished_events(product_events)
     assert (sent["properties"]["outcome"], sent["properties"]["error_code"]) == ("error", "workflow_error")
     assert [event for event, _ in product_events].count("answer_failed") == 1
-
-
-async def test_a_turn_with_no_result_sends_answer_finished_error_once(harness, product_events):
-    async def silent(request, ask):
-        yield TextMessageStartBody(message_id="m")
-
-    sock = harness(silent).connect()
-    sock.client(type="user_message", message_id="t1", text="?")
-    await until(lambda: _last(sock) == "RUN_ERROR")
-
-    assert [sent["properties"]["outcome"] for sent in await _settled_finished_events(product_events)] == ["error"]
 
 
 async def test_a_stopped_turn_sends_answer_finished_aborted_once(harness, persisted, product_events):

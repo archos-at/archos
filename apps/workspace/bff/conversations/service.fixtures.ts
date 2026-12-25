@@ -48,8 +48,10 @@ export function stubConversation(
     subjectResourceType: null,
     subjectResourceId: null,
     temporary: false,
+    startedByAgent: false,
     audienceVersion: 0,
     personalShelfUsedAt: null,
+    connectorsUsedAt: null,
     startedInPersonal: false,
     ...tenancy,
   })

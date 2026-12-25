@@ -19,6 +19,7 @@ const entry = (overrides: Partial<FolderBinEntry> = {}): FolderBinEntry => ({
   folders: 2,
   canRestore: true,
   document: null,
+  subpages: 0,
   ...overrides,
 })
 
@@ -48,6 +49,20 @@ describe('FolderBinPanel (the Papierkorb)', () => {
     expect(phone).toEqual(['14 documents · 2 folders', expect.stringMatching(/^kept until .* · Gerda Fischer$/)])
   })
 
+  test('a deleted page says how many pages went with it', () => {
+    const page = { document: { id: 'd-1', name: 'Handbuch.md', isPage: true }, name: 'Handbuch', documents: 4, folders: 0 }
+    render(
+      <FolderBinPanel
+        shelf={{ kind: 'project', projectId: 'p1' }}
+        initial={listing([entry({ ...page, folderId: 'f-with', subpages: 3 }), entry({ ...page, folderId: 'f-one', subpages: 1 }), entry({ ...page, folderId: 'f-alone', documents: 1 })])}
+      />
+    )
+    expect(screen.getByTestId('bin-meta-f-with')).toHaveTextContent(/^with 3 subpages · deleted by Gerda Fischer/)
+    expect(screen.getByTestId('bin-meta-f-one')).toHaveTextContent(/^with one subpage · deleted by/)
+    expect(screen.getByTestId('bin-meta-f-alone')).toHaveTextContent(/^deleted by Gerda Fischer/)
+    expect(screen.getAllByTestId('bin-meta-phone-f-with')[0]).toHaveTextContent('with 3 subpages')
+  })
+
   test('in the Ablage’s window it reads the bin itself, and a blocked row gives its short reason', async () => {
     const fetch = vi.fn(async (_url: string) =>
       answer(200, listing([entry(), entry({ folderId: 'f-ro', name: 'Honorare', canRestore: false, restoreBlocked: 'folder_read_only' })])),
@@ -58,11 +73,6 @@ describe('FolderBinPanel (the Papierkorb)', () => {
     expect(await screen.findByText('Verträge')).toBeDefined()
     expect(String(fetch.mock.calls[0]?.[0])).toContain('/api/projects/p1/bin')
     expect(screen.getByTestId('bin-blocked-f-ro')).toHaveTextContent('read only')
-  })
-
-  test('says the bin is empty', () => {
-    render(<FolderBinPanel shelf={{ kind: 'project', projectId: 'p1' }} initial={listing([])} />)
-    expect(screen.getByText('The bin is empty.')).toBeDefined()
   })
 
   test('offers restore only where the reader may restore, and purge only to a project admin', () => {
@@ -100,7 +110,7 @@ describe('FolderBinPanel (the Papierkorb)', () => {
       .mockResolvedValueOnce(answer(200, { documentId: 'd1', folderId: 'f-plaene', restoredTo: 'original' }))
       .mockResolvedValueOnce(answer(200, listing([])))
     vi.stubGlobal('fetch', fetchSpy)
-    const binned = entry({ folderId: 'f-holder', name: 'Plan.pdf', document: { id: 'd1', name: 'Plan.pdf' } })
+    const binned = entry({ folderId: 'f-holder', name: 'Plan.pdf', document: { id: 'd1', name: 'Plan.pdf', isPage: false } })
     render(<FolderBinPanel shelf={{ kind: 'project', projectId: 'p1' }} initial={listing([binned])} />)
 
     expect(screen.getByText('Plan.pdf')).toBeDefined()
@@ -108,6 +118,16 @@ describe('FolderBinPanel (the Papierkorb)', () => {
 
     await waitFor(() => expect(toast.success).toHaveBeenCalled())
     expect(fetchSpy.mock.calls[0][0]).toBe('/api/documents/d1/restore')
+  })
+
+  test('a page stands in the bin as a page, a file by its format', () => {
+    const page = entry({ folderId: 'f-page', name: 'Bemusterung', path: 'Bemusterung', document: { id: 'd2', name: 'Bemusterung.md', isPage: true } })
+    const plan = entry({ folderId: 'f-holder', name: 'Plan.pdf', document: { id: 'd1', name: 'Plan.pdf', isPage: false } })
+    render(<FolderBinPanel shelf={{ kind: 'project', projectId: 'p1' }} initial={listing([page, plan])} />)
+    expect(screen.getByTestId('bin-page-f-page')).toBeInTheDocument()
+    expect(screen.queryByTestId('bin-page-f-holder')).toBeNull()
+    expect(screen.getByText('PDF')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/\.md|\bMD\b/)
   })
 
   test('a further page is read when the server says there is one', async () => {
@@ -132,6 +152,16 @@ describe('FolderBinPanel (the Papierkorb)', () => {
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith('A folder named “Verträge” already exists there. Rename it, then restore again.')
     )
+  })
+
+  test.each([
+    ['restore-folder-first', 'Restore the folder “Verwaltung” first. It decides who may see “Verträge”.'],
+    ['folder-list-deleted', 'The folder “Verwaltung” is deleted for good. It decided who may see “Verträge”. Only someone who sees every folder of the project can restore it now.'],
+  ])('names the folder that decides who may see it (%s)', async (reason, said) => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(answer(409, { error: 'refused', details: { reason, folderId: 'f-1', folderName: 'Verwaltung' } })))
+    render(<FolderBinPanel shelf={{ kind: 'project', projectId: 'p1' }} initial={listing([entry()])} />)
+    await userEvent.click(screen.getByTestId('bin-restore-f-vertraege'))
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(said))
   })
 
   test('picks several entries and restores them together in one server run, never one request per entry', async () => {

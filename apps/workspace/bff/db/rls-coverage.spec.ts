@@ -1,4 +1,5 @@
-// @disk-inputs: ../../deploy/compose/init-db.sql, ../../deploy/postgres/rename-legacy-names.sh, ../../scripts/rls-test-db.sh, migrations/*.sql
+// @vitest-environment node
+// @disk-inputs: ../../deploy/compose/init-db.sql, ../../deploy/postgres/rename-legacy-names.sh, ../../scripts/rls-test-db.sh, migrations/**, migrations/*.sql
 
 import { readdirSync } from 'node:fs'
 import { Table, getTableName, is } from 'drizzle-orm'
@@ -143,7 +144,7 @@ describe('row-level security coverage', () => {
     expect(
       unsecured,
       `These tables are outside the tenant boundary. Add a secure_table() ` +
-        `line for each one to a migration — see docs/database/row-level-security.md.`
+        `line for each one to a migration.`,
     ).toEqual([])
   })
 

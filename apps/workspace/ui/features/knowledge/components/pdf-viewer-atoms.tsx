@@ -23,16 +23,17 @@ export const PageSheet = forwardRef<HTMLDivElement, ComponentProps<'div'>>(funct
 export function PageThumbnailButton({
   current,
   number,
+  name,
   className,
   children,
   ...props
-}: ComponentProps<'button'> & { current: boolean; number: number }): JSX.Element {
+}: ComponentProps<'button'> & { current: boolean; number: number; name?: string }): JSX.Element {
   return (
     <button
       type="button"
       aria-current={current ? 'page' : undefined}
       className={cn(
-        'group/thumb flex w-full shrink-0 flex-col items-center gap-1 rounded-md p-1.5 outline-none',
+        'group/thumb flex w-full shrink-0 flex-col items-center gap-1 rounded-md p-1.5',
         'hover:bg-hover transition-colors duration-quick ease-out',
         FOCUS_RING,
         className,
@@ -50,11 +51,11 @@ export function PageThumbnailButton({
       <span
         aria-hidden
         className={cn(
-          'text-[11px] leading-none tabular-nums',
+          'max-w-full truncate text-[11px] tabular-nums',
           current ? 'text-foreground font-medium' : 'text-muted-foreground contrast-more:text-foreground',
         )}
       >
-        {number}
+        {name ? `${number} ${name}` : number}
       </span>
     </button>
   )

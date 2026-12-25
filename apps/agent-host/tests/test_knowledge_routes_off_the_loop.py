@@ -16,7 +16,7 @@ from agent.knowledge.schema import FileInfo
 from agent.knowledge.schema import FileStatus
 from agent_host.routes import document_edits as edits_module
 from agent_host.routes import documents as documents_module
-from agent_host.routes.collections import add_collection_routes
+from agent_host.routes.collection_routes import add_collection_routes
 from agent_host.routes.documents import add_document_routes
 
 

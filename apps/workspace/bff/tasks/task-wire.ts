@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { sinceSchema } from '@/lib/day-bound'
 import { DOCUMENT_LIST_CURSOR_MAX_LENGTH } from '@/lib/documents/list-cursor'
 import type { RunStatus } from '@/lib/runs/run-ledger-types'
 import {
@@ -9,7 +10,7 @@ import {
   type TaskRunStatus,
   type TaskRunTrigger,
 } from './task-vocabulary'
-import type { GroundingSnapshot, TaskGroundingView } from './grounding'
+import type { GroundingSnapshotView, TaskGroundingView } from './grounding'
 
 export const TASK_PAGE_DEFAULT_LIMIT = 50
 export const TASK_PAGE_MAX_LIMIT = 200
@@ -36,11 +37,12 @@ export const taskRunListQuerySchema = z.object({
   kind: z.enum(TASK_KINDS).optional(),
   status: z.enum(TASK_RUN_STATUSES).optional(),
   review: z.enum(TASK_RUN_REVIEW_FILTERS).optional(),
+  since: sinceSchema('runs started'),
 })
 export type TaskRunListQuery = z.infer<typeof taskRunListQuerySchema>
 
 export const runViewQuerySchema = z.object({
-  include: z.enum(['stream']).optional().describe('Browser only.'),
+  include: z.enum(['stream', 'times']).optional().describe('`times` adds `createdAt` and `updatedAt`; `stream` is for the browser only.'),
 })
 export type RunViewQuery = z.infer<typeof runViewQuerySchema>
 
@@ -100,7 +102,7 @@ export interface TaskRunView {
   createdAt: string
   finishedAt: string | null
   error: string | null
-  grounding?: GroundingSnapshot | null
+  grounding?: GroundingSnapshotView | null
   runSummary?: TaskRunSummary | null
 }
 
@@ -112,4 +114,5 @@ export interface TaskPage {
 export interface TaskRunPage {
   runs: TaskRunView[]
   nextCursor: string | null
+  since?: string
 }

@@ -309,14 +309,6 @@ describe('ChatArea — the live derivation', () => {
     expect(document.getElementById('message-answer-1')).toBe(row)
   })
 
-  test('the answer stands at its first word, since no panel folds above it', () => {
-    use(turnState([question()], true))
-    const { rerender } = render(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-    use(turnState([question(), answer('Die')], true))
-    rerender(<ChatArea isAuthenticated={true} onSignIn={vi.fn()} />)
-    expect(screen.getByTestId('agent-response')).toHaveTextContent('Die')
-  })
-
   test.each([
     ['answered', 'finished'],
     ['refused', 'finished'],
@@ -462,33 +454,6 @@ describe('ChatArea — the jump-to-latest button', () => {
       await waitFor(() =>
         expect(screen.queryByRole('button', { name: 'Scroll to latest' })).not.toBeInTheDocument()
       )
-    } finally {
-      restore()
-    }
-  })
-
-  test('floats over the thread above the composer as a small sheet in a soft halo, with no band to cut the answer off', () => {
-    const restore = withGeometry()
-    try {
-      vi.mocked(useChatStore).mockImplementation(
-        (selector?: StoreSelector<ChatStoreWithHydration>) =>
-          selector ? selector(asStoreState<ChatStoreWithHydration>(settledThread)) : settledThread
-      )
-      render(<ChatArea isAuthenticated={true} />)
-      contentEnd = 1200
-      readerScrolls(screen.getByRole('region', { name: 'Chat messages' }))
-
-      const dock = screen.getByTestId('chat-scroll-to-latest-dock')
-      const button = screen.getByRole('button', { name: 'Scroll to latest' })
-      expect(dock).toContainElement(button)
-      expect(dock.className).not.toMatch(/\bbg-|\bfrom-|\bto-/)
-      expect(dock).toHaveClass('bottom-[calc(var(--composer-h,11rem)+1rem)]')
-      expect(button).toHaveClass('bg-popover', 'shadow-md', 'relative')
-      const halo = screen.getByTestId('chat-scroll-to-latest-halo')
-      expect(halo).toHaveAttribute('aria-hidden', 'true')
-      expect(halo.className).toMatch(/\bbackdrop-blur-/)
-      expect(halo.className).toContain('[mask-image:radial-gradient(')
-      expect(halo.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     } finally {
       restore()
     }

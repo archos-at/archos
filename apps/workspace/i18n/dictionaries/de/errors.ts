@@ -51,6 +51,8 @@ export const errors: typeof en.errors = {
   confinement: {
     personalShelf:
       'Dieser Chat hat aus „Meine Ablage“ gelesen. Deshalb sind in ihm gesperrt: Ablegen außerhalb Ihrer Ablage, Aufgaben, Gedächtnis, Änderungen am Projektprofil und Anmerkungen an Dokumenten außerhalb Ihrer Ablage. Eine Datei aus Ihrer Ablage kommt nur durch einen eigenen Schritt in ein Projekt.',
+    connector:
+      'Dieser Chat hat aus einem Konnektor gelesen, mit Ihrem Konto dort. Deshalb sind in ihm gesperrt: Aufgaben, Projekt- und Büro-Gedächtnis, Änderungen am Projektprofil und Anmerkungen an Dokumenten. Einen Entwurf können Sie selbst ablegen, wenn Sie ihn geprüft haben.',
     task: 'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff oder auf ein anderes Projekt, deshalb lässt sich aus ihm keine Aufgabe anlegen: Aufgaben sind für alle im Projekt sichtbar, auch für Personen, die diesen Ordner oder dieses Projekt nicht lesen dürfen.',
     memory:
       'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff oder auf ein anderes Projekt, deshalb lässt sich aus ihm nichts ins Gedächtnis übernehmen: Das Gedächtnis ist für alle im Projekt oder im Büro sichtbar, auch für Personen, die diesen Ordner oder dieses Projekt nicht lesen dürfen.',
@@ -62,6 +64,8 @@ export const errors: typeof en.errors = {
       'Dieses Dokument liegt in einem Ordner mit eingeschränktem Zugriff, deshalb kann {productName} es nicht überarbeiten: Die Aufgabe dafür wäre für alle im Projekt sichtbar, auch für Personen, die für diesen Ordner nicht freigegeben sind. Fordern Sie die Änderungen ohne {productName} an.',
     planDocument:
       'Eine genannte Unterlage liegt in einem Ordner mit eingeschränktem Zugriff, deshalb lässt sie sich einer Recherche nicht als Unterlage mitgeben: Unterlagen und Bericht einer Recherche sind für alle im Projekt sichtbar, auch für Personen, die für diesen Ordner nicht freigegeben sind.',
+    taskBasis:
+      'Eine gewählte Datei liegt in einem Ordner mit eingeschränktem Zugriff. Eine Aufgabe kann sie nicht lesen, denn ihr Ergebnis sehen alle im Projekt, auch Personen ohne Freigabe für diesen Ordner. Entfernen Sie die Datei aus der Aufgabe.',
   },
   crossProject: {
     audienceChanged:

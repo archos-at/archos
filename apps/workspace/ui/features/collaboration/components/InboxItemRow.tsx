@@ -59,7 +59,7 @@ import { InboxReviewDecision, type InboxReviewClient } from './InboxReviewDecisi
 import type { InboxNormDecisionClient } from './InboxNormSuggestionDecision'
 import { InboxNormActions, InboxNormLines } from './InboxNormNotice'
 import { normNoticeOf } from '../lib/inbox-norm-notice'
-import { isPlainClick } from '../lib/plain-click'
+import { isPlainClick } from '@/shared/utils/plain-click'
 import { UploadReportLines } from '@/features/uploads/components/upload-report'
 
 export type { InboxMarkClient }
@@ -263,7 +263,7 @@ export const InboxItemRow = forwardRef<HTMLLIElement, InboxItemRowProps>(functio
                 onAuxClick={(event) => event.stopPropagation()}
                 data-testid="inbox-item-link"
                 className={cn(
-                  'line-clamp-2 min-w-0 rounded-sm leading-snug outline-none sm:line-clamp-1',
+                  'line-clamp-2 min-w-0 rounded-sm leading-snug sm:line-clamp-1',
                   'after:absolute after:inset-0 after:content-[""]',
                   'focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50',
                   unread ? 'font-medium text-foreground' : 'text-foreground dark:text-muted-foreground',

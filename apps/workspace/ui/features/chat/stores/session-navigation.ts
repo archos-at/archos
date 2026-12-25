@@ -1,5 +1,5 @@
 import type { StateCreator } from 'zustand'
-import type { ChatStore, Conversation } from '../types'
+import type { ChatMessage, ChatStore, Conversation } from '../types'
 import { useLayoutStore } from '@/features/layout/store'
 import { useDocumentsStore } from '@/features/documents/store'
 import { discardSessionDocumentsResources } from '@/features/documents/discard-session-resources'
@@ -7,7 +7,8 @@ import { isAwaitingServerMessages } from './chat-storage'
 import { hasLiveRun, hasNoUserChatMessages } from '../lib/session-activity'
 import { conversationMatchesProject, conversationsOnSide, isHiddenJobConversation } from '../lib/project-scope'
 import { turnStateFor } from './messages-store'
-import { withoutUnseenAnswer } from '../lib/turn-selectors'
+import { runningTurnIn, withoutUnseenAnswer } from '../lib/turn-selectors'
+import { turnStartedBy } from '../lib/turn-row'
 import { createNewConversation } from './new-conversation'
 import { subjectOnSide } from '../lib/composer-subject-side'
 import { hydratingConversationIds, sideLoadsChangeHands } from './session-server-sync'
@@ -25,6 +26,9 @@ const getDefaultEnabledDataSourceIds = (): string[] => {
   const layoutStore = useLayoutStore.getState()
   return layoutStore.availableDataSources?.map((source) => source.id) ?? []
 }
+
+export const resetDraftDataSources = (): void =>
+  useLayoutStore.getState().setEnabledDataSources(getDefaultEnabledDataSourceIds())
 
 const restoreConversationDataSources = (conversation: Conversation): void => {
   const layoutStore = useLayoutStore.getState()
@@ -54,6 +58,7 @@ const maybeDiscardAbandonedUploadOnlySession = (
   if (isAwaitingServerMessages(conv.id) || hydratingConversationIds.has(conv.id)) return
   if (!hasNoUserChatMessages(conv.messages)) return
   if (hasLiveRun(conv.messages)) return
+  if (get().composerDrafts[conv.id]?.trim()) return
 
   const docsInFlight = useDocumentsStore
     .getState()
@@ -109,7 +114,7 @@ export const createSessionNavigationSlice: StateCreator<
         )
       : []
     const newCurrentConversation = shouldClearCurrent
-      ? userConversations[0] || null
+      ? (userConversations.find((c) => !c.startedByAgent) ?? null)
       : currentConversation
 
     set(
@@ -173,9 +178,7 @@ export const createSessionNavigationSlice: StateCreator<
 
     maybeDiscardAbandonedUploadOnlySession(get, currentConversation?.id)
 
-    const layoutState = useLayoutStore.getState()
-    const defaultEnabledDataSourceIds = getDefaultEnabledDataSourceIds()
-    layoutState.setEnabledDataSources(defaultEnabledDataSourceIds)
+    resetDraftDataSources()
 
     set(
       {
@@ -187,6 +190,7 @@ export const createSessionNavigationSlice: StateCreator<
         currentUserMessageId: null,
         pendingInteraction: null,
         pendingMessagesFor: null,
+        draftsStarted: get().draftsStarted + 1,
       },
       false,
       'startNewSessionDraft'
@@ -203,12 +207,9 @@ export const createSessionNavigationSlice: StateCreator<
       return undefined
     }
 
-    const layoutState = useLayoutStore.getState()
-    const defaultEnabledDataSourceIds = getDefaultEnabledDataSourceIds()
-    layoutState.setEnabledDataSources(defaultEnabledDataSourceIds)
     const newConversation: Conversation = {
       ...createNewConversation(currentUserId, projectId ?? null, get().composerSubject, get().composerTemporary),
-      enabledDataSourceIds: defaultEnabledDataSourceIds,
+      enabledDataSourceIds: [...useLayoutStore.getState().enabledDataSourceIds],
     }
     set(
       (state) => ({
@@ -264,17 +265,24 @@ export const createSessionNavigationSlice: StateCreator<
 
   restoreSessionState: (conversation: Conversation) => {
     const turnState = turnStateFor(get().turns, conversation.id)
-    set(turnState, false, 'restoreSessionState')
+    const running = runningTurnIn(get().turns, conversation.id)
+    const resumed = running && running.turnId !== get().currentUserMessageId
+    set(
+      { ...turnState, ...(resumed && { currentUserMessageId: running.turnId, currentTurnStartedAt: null }) },
+      false,
+      'restoreSessionState'
+    )
     if (turnState.isStreaming || turnState.pendingInteraction) return
 
     const meaningfulTypes = new Set(['user', 'assistant', 'agent_response', 'error', 'prompt'])
     const last = conversation.messages.findLast((m) => meaningfulTypes.has(m.messageType ?? ''))
     const mine = !last?.authorUserId || last.authorUserId === get().currentUserId
+    const isAskedOf = ({ promptFor }: ChatMessage): boolean => !promptFor || promptFor === get().currentUserId
     const turnId =
       last?.messageType === 'user' && mine && !last.unsent
         ? last.id
         : last?.messageType === 'prompt'
-          ? last.promptParentId
+          ? (last.promptParentId ?? (last.isPromptResponded && isAskedOf(last) ? turnStartedBy(conversation.id, last) : undefined))
           : undefined
     if (turnId) set({ resumableTurn: { conversationId: conversation.id, turnId } }, false, 'restoreSessionState:resumable')
     else if (answeredSince(conversation, get().resumableTurn)) set({ resumableTurn: null }, false, 'restoreSessionState:answered')

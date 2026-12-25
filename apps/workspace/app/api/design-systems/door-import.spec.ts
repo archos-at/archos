@@ -2,7 +2,7 @@
 /**
  * @vitest-environment node
  *
- * design-system-import through the door (docs/design/file-design-system.md, slice 7):
+ * design-system-import through the door:
  * an outside agent sends the office's own letterhead, template and a past PDF, built
  * here, or names the documents the office keeps them as, and gets a proposal that
  * design-system-check accepts as it is and design-system-create saves unchanged. The
@@ -19,12 +19,14 @@ const tables = vi.hoisted(() => ({
   rows: new Map<string, Record<string, unknown>>(),
   documents: new Map<string, { organizationId: string }>(),
   stored: new Map<string, Uint8Array>(),
+  sources: [] as ReadonlyMap<string, Uint8Array>[],
 }))
 const OWN_PROJECT = 'proj-1'
 const HR_FOLDER = 'folder-hr'
 
 vi.mock('@/lib/document-design/repository', () => ({
-  insertDesignSystem: async (organizationId: string, values: Record<string, unknown>) => {
+  insertDesignSystem: async (organizationId: string, values: Record<string, unknown>, write: { source: ReadonlyMap<string, Uint8Array> }) => {
+    tables.sources.push(write.source)
     const row = { ...values, id: randomUUID(), organizationId, createdAt: new Date(), updatedAt: new Date() }
     tables.rows.set(row.id, row)
     return row
@@ -98,7 +100,7 @@ type Imported = {
   sources: Source[]
   lifted: { slot: string; from: string; to: string }[]
   faces: { slot: string; family: string; source: string; files: string[] }[]
-  files: { kind: string; path: string | null; slot: string | null; family?: string; weight?: number; embedding?: string; contentBase64: string }[]
+  files: { kind: string; path: string | null; slot: string | null; family?: string; weight?: number; embedding?: string; documentId: string | null; contentBase64: string | null }[]
   notes: string[]
 }
 
@@ -287,6 +289,7 @@ beforeEach(() => {
   tables.rows.clear()
   tables.documents.clear()
   tables.stored.clear()
+  tables.sources.length = 0
   vi.mocked(recordDocumentAccess).mockClear()
   vi.mocked(files.bytes).mockClear()
   vi.mocked(findOrganization).mockResolvedValue({ workosOrganizationId: 'org-1', homeCountry: 'DE' } as Organization)
@@ -374,14 +377,11 @@ describe('design-system-import proposes the office’s look from its own files',
     await savedUnchanged(proposal)
   })
 
-  it('lifts a brand colour too light for a line or a bar, and records the office’s own', async () => {
+  it('keeps a light brand colour as the accent and lifts a series colour too light for a bar', async () => {
     const pale = { ...OFFICE_BLUE, accent1: 'FFD54F', accent2: 'A0E0FF' }
     const proposal = await imported([asFile('Briefpapier hell.docx', await letterhead(pale))])
-    const accent = sourceOf(proposal, 'color.accent')
-    expect(accent?.original).toBe('#ffd54f')
-    expect(accent?.value).not.toBe('#ffd54f')
-    expect(proposal.design.color.accent.value).toBe(accent?.value)
-    expect(proposal.lifted).toContainEqual({ slot: 'color.accent', from: '#ffd54f', to: accent?.value })
+    expect(proposal.design.color.accent.value).toBe('#ffd54f')
+    expect(proposal.lifted.map(({ slot }) => slot)).not.toContain('color.accent')
     expect(proposal.lifted).toContainEqual(expect.objectContaining({ slot: 'color.series.0', from: '#a0e0ff' }))
     await savedUnchanged(proposal)
   })
@@ -401,6 +401,50 @@ describe('design-system-import proposes the office’s look from its own files',
       'download',
     )
     await savedUnchanged(proposal)
+  })
+
+  it('takes the logo, face and template of a stored document into the saved system by name, no bytes sent or answered', async () => {
+    const document = kept(await letterhead(), { filename: 'Briefpapier.docx' })
+    const proposal = await imported([document])
+    expect(proposal.files.map((file) => [file.path, file.documentId, file.contentBase64])).toEqual(
+      expect.arrayContaining(['assets/logo.svg', 'fonts/SourceCodePro-400.ttf', 'templates/report.dotx'].map((path) => [path, document.documentId, null])),
+    )
+    const design = structuredClone(proposal.design) as unknown as { assets: Record<string, string>; templates: Record<string, string> }
+    design.assets.logo = 'assets/logo.svg'
+    design.templates.docx = 'templates/report.dotx'
+    const fromDocuments = ['assets/logo.svg', 'templates/report.dotx'].map((path) => ({ ...document, path }))
+
+    const without = await call('design-system-check', { body: { design } }, member)
+    expect(without.body).toMatchObject({ accepted: false })
+    expect((await call('design-system-check', { body: { design, fromDocuments } }, member)).body).toMatchObject({ accepted: true, problems: [] })
+
+    const created = await call('design-system-create', { body: { design, fromDocuments } })
+    expect(created.status).toBe(201)
+    const source = tables.sources.at(-1) as ReadonlyMap<string, Uint8Array>
+    expect(Buffer.from(source.get('assets/logo.svg') as Uint8Array).toString('utf8')).toBe(LOGO)
+    expect(source.has('templates/report.dotx')).toBe(true)
+  })
+
+  it('answers the logo of a stored document before a save takes it, and only to who may see the document', async () => {
+    const document = kept(await letterhead(), { filename: 'Briefpapier.docx' })
+    const read = (documentId: string) => call('design-system-get', { params: { id: 'platform-default' }, query: { path: 'assets/logo.svg', documentId } }, member)
+    const answered = await read(document.documentId)
+    expect(answered.status).toBe(200)
+    const unseen = kept(await letterhead(), { filename: 'Briefpapier.docx', projectId: 'proj-other' })
+    expect((await read(unseen.documentId)).status).toBe(404)
+    expect(tables.rows.size).toBe(0)
+  })
+
+  it('refuses a file the document does not hold, and a document the caller may not see, saving nothing', async () => {
+    const document = kept(await letterhead(), { filename: 'Briefpapier.docx' })
+    const { design } = await imported([document])
+    const missing = await call('design-system-create', { body: { design, fromDocuments: [{ ...document, path: 'assets/other.svg' }] } })
+    expect(missing.status).toBe(422)
+    expect(JSON.stringify(missing.body)).toContain('Briefpapier.docx holds no assets/other.svg; it holds')
+    const unseen = kept(await letterhead(), { filename: 'Briefpapier.docx', projectId: 'proj-other' })
+    const refused = await call('design-system-create', { body: { design, fromDocuments: [{ ...unseen, path: 'assets/logo.svg' }] } })
+    expect(refused.status).toBe(404)
+    expect(tables.rows.size).toBe(0)
   })
 
   it('answers a document the caller may not see as one that does not exist, and reads and records nothing', async () => {

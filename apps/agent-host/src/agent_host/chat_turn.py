@@ -9,6 +9,8 @@ from collections.abc import AsyncIterator
 from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
+from datetime import UTC
+from datetime import datetime
 from typing import Any
 
 from agent.common import files_grant
@@ -43,9 +45,13 @@ from agent.turn.streaming import TurnTextFold
 from agent_host.after_terminal_writes import in_background
 from agent_host.chat_wire import TurnWire
 from agent_host.chat_wire import _now_ms
+from agent_host.internal_api import MessageWrite
+from agent_host.internal_api import SaveOutcome
 from agent_host.internal_api import post_internal_conversation_message
 from agent_host.internal_api import post_internal_turn_outcome
 from agent_host.internal_api import post_internal_turn_steps
+from agent_host.late_answers import TurnSteps
+from agent_host.late_answers import late_answers
 from agent_host.socket_identity import may_act_for
 from agent_host.turn_fence import TurnFence
 from agent_host.turn_outcome_notice import turn_outcome_report
@@ -68,17 +74,30 @@ async def persist_turn_result(
     guard: WriteFence | None = None,
     turn_id: str | None = None,
     step_frames: Sequence[dict[str, Any]] = (),
+    envelope: SignedEnvelope | None = None,
 ) -> bool:
+    finished_at = datetime.now(UTC).isoformat()
     metadata = turn_row_metadata(finished)
-    if metadata is None:
+    if metadata is None and not finished.result.interrupted:
         return False
-    if turn_tagged(LICENSED_TRACE_TAG):  # read licensed text: the distiller takes no vote on it (E44, ADR-0164)
-        metadata["licensed_text"] = True
     try:
         check_write(guard)
     except TurnFenced:
         logger.warning("Turn %s lost its conversation: its outcome is not persisted", finished.result.message_id)
         return False
+    if metadata is None:
+        if turn_id:
+            in_background(
+                post_internal_turn_steps(conversation_id, organization_id, turn_id, step_frames, interrupted=True)
+            )
+        return False
+    if turn_tagged(LICENSED_TRACE_TAG):  # read licensed text: the distiller takes no vote on it (E44, ADR-0164)
+        metadata["licensed_text"] = True
+    steps = TurnSteps(turn_id, step_frames) if turn_id and step_frames else None
+
+    def keep_for_later(write: MessageWrite, outcome: SaveOutcome) -> None:
+        late_answers().keep(write, steps, outcome)
+
     written = await post_internal_conversation_message(
         conversation_id=conversation_id,
         organization_id=organization_id,
@@ -87,6 +106,9 @@ async def persist_turn_result(
         text=finished.result.text,
         message_type="prompt" if finished.outcome == "awaiting_input" else "agent_response",
         metadata=metadata,
+        created_at=finished_at,
+        envelope=envelope,
+        on_unsaved=keep_for_later if envelope is not None else None,
     )
     if written and turn_id and step_frames:  # the Herleitung, on the question; nothing waits on it (`turn_record`)
         in_background(post_internal_turn_steps(conversation_id, organization_id, turn_id, step_frames))
@@ -94,7 +116,11 @@ async def persist_turn_result(
 
 
 def _persist_in_background(
-    wire: TurnWire, organization_id: str | None, finished: RunFinishedBody, guard: WriteFence | None = None
+    wire: TurnWire,
+    organization_id: str | None,
+    finished: RunFinishedBody,
+    guard: WriteFence | None = None,
+    envelope: SignedEnvelope | None = None,
 ) -> asyncio.Task[Any]:
     return in_background(
         persist_turn_result(
@@ -104,6 +130,7 @@ def _persist_in_background(
             guard=guard,
             turn_id=wire.turn_id,
             step_frames=wire.step_frames(),
+            envelope=envelope,
         )
     )
 
@@ -205,6 +232,7 @@ class RunningTurn:
     envelope: SignedEnvelope | None = None
     envelope_user_id: str | None = None
     persisting: asyncio.Task[Any] | None = None
+    interrupted: bool = False
     origin: answer_finished.TurnOrigin = answer_finished.TYPED_IN_CHAT
     reply: Reply | None = None
     started_at: float = field(default_factory=time.monotonic)
@@ -239,7 +267,7 @@ class RunningTurn:
             logger.warning("Turn %s already ended; a second terminal is dropped", self.wire.turn_id)
             return
         await self.wire.send(finished)
-        self.persisting = _persist_in_background(self.wire, self.organization_id, finished, self.guard)
+        self.persisting = _persist_in_background(self.wire, self.organization_id, finished, self.guard, self.envelope)
 
     def after_terminal(self) -> None:
         if self._followed or self.wire.terminal is None:
@@ -307,9 +335,16 @@ class RunningTurn:
             return "not_asker"
         if shown is not None:
             self.shown = shown
-        if self.task is not None:
-            self.task.cancel()
+        self.stop()
         return None
+
+    def interrupt(self) -> None:
+        self.interrupted = self.stop() or self.interrupted
+
+    def stop(self) -> bool:
+        if self.task is None or self.task.done() or self.task.cancelling():
+            return False
+        return self.task.cancel()
 
     async def finish_cancelled(self) -> None:
         kept = self.fold.stopped(self.shown)
@@ -320,5 +355,6 @@ class RunningTurn:
             cards=kept.cards,
             answer_meta=kept.answer_meta,
             reasoning_effort=self.reasoning_effort,
+            interrupted=self.interrupted,
         )
         await self.finish(RunFinishedBody(outcome="cancelled", result=result))

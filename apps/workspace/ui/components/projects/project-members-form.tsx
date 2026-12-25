@@ -8,6 +8,7 @@ import { z } from 'zod'
 import { Lock, Search, UserPlus, Users } from 'lucide-react'
 import { collectPages } from '@/lib/api/offset-page'
 import { cn } from '@/lib/utils'
+import { Arrival } from '@/components/motion/height-arrival'
 import { useAppForm } from '@/components/form'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -39,6 +40,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { membersCopy } from '@/i18n/namespaces/members'
+import { InviteToOffice } from './project-members-form/invite-to-office'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { MemberAvatar } from './project-members-form/member-avatar'
 import type { Member, ProjectRole } from './project-members-form/member-types'
@@ -48,6 +50,7 @@ import { RoleSelectField } from './project-members-form/role-select-field'
 interface ProjectMembersFormProps {
   projectId: string
   canManage: boolean
+  canInvite?: boolean
   currentMembershipId?: string | null
 }
 
@@ -75,11 +78,14 @@ const searchSchema = z.object({
 export function ProjectMembersForm({
   projectId,
   canManage,
+  canInvite = false,
   currentMembershipId = null,
 }: ProjectMembersFormProps): JSX.Element {
   const t = useTranslations(membersCopy)
   const tCommon = useTranslations(commonCopy)
   const roleLabel = (role: ProjectRole): string => t(`roles.${role}`)
+  const withoutRole = (member: Member): string =>
+    t(member.officeAccess ? 'roster.officeAccess' : 'roster.noAccessOption')
   const roleDescription = (role: ProjectRole): string => t(`roleDescriptions.${role}`)
   const roleOptions = ROLE_VALUES.map((value) => ({
     value,
@@ -98,6 +104,7 @@ export function ProjectMembersForm({
   const [loadError, setLoadError] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const [inviteError, setInviteError] = useState<string | null>(null)
+  const [stranger, setStranger] = useState<string | null>(null)
   const [pendingConfirm, setPendingConfirm] = useState<PendingRoleConfirm | null>(null)
   const [isConfirming, setIsConfirming] = useState(false)
 
@@ -185,7 +192,7 @@ export function ProjectMembersForm({
   const handleRosterRoleChange = (member: Member, nextRole: ProjectRole | ''): void => {
     const isSelf =
       currentMembershipId != null && member.organizationMembershipId === currentMembershipId
-    if (!isSelf) {
+    if (!isSelf || member.officeAccess) {
       void assignRole(member.organizationMembershipId, nextRole)
       return
     }
@@ -218,13 +225,15 @@ export function ProjectMembersForm({
     validators: { onChange: inviteSchema },
     onSubmit: async ({ value, formApi }) => {
       setInviteError(null)
+      setStranger(null)
       const email = value.email.trim().toLowerCase()
       const match = membersRef.current.find(
         (member) => (member.email ?? '').toLowerCase() === email
       )
 
       if (!match) {
-        setInviteError(t('invite.notFound'))
+        if (canInvite) setStranger(email)
+        else setInviteError(t('invite.notFound'))
         return
       }
 
@@ -267,7 +276,7 @@ export function ProjectMembersForm({
     return haystack.includes(query.toLowerCase())
   })
 
-  const activeCount = members.filter((member) => member.role).length
+  const activeCount = members.filter((member) => member.role || member.officeAccess).length
 
   if (isLoading) {
     return (
@@ -316,6 +325,7 @@ export function ProjectMembersForm({
                         placeholder={t('invite.searchPlaceholder')}
                         members={members}
                         roleLabel={roleLabel}
+                        canInvite={canInvite}
                         containerClassName="flex-1"
                       />
                     )}
@@ -331,7 +341,10 @@ export function ProjectMembersForm({
                   </inviteForm.AppField>
                 </div>
 
-                {inviteError && <FieldError>{inviteError}</FieldError>}
+                <Arrival>
+                  {inviteError && <FieldError>{inviteError}</FieldError>}
+                </Arrival>
+                {stranger && <InviteToOffice key={stranger} email={stranger} />}
 
                 <div className="flex justify-end">
                   <inviteForm.AppForm>
@@ -349,12 +362,14 @@ export function ProjectMembersForm({
           </Alert>
         )}
 
-        {actionError && (
-          <Alert variant="destructive">
-            <AlertTitle>{t('errors.actionTitle')}</AlertTitle>
-            <AlertDescription>{actionError}</AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {actionError && (
+            <Alert variant="destructive">
+              <AlertTitle>{t('errors.actionTitle')}</AlertTitle>
+              <AlertDescription>{actionError}</AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
 
         <Card className="gap-0 overflow-hidden py-0">
           <CardHeader className="[.border-b]:pb-4 gap-3 border-b py-4">
@@ -435,6 +450,9 @@ export function ProjectMembersForm({
                           )}
                         </ItemTitle>
                         <ItemDescription>{member.email ?? member.userId}</ItemDescription>
+                        {member.officeAccess && (
+                          <ItemDescription data-testid="office-access">{t('roster.officeAccessNote')}</ItemDescription>
+                        )}
                       </ItemContent>
                       <ItemActions className="ml-0 w-full justify-end sm:ml-auto sm:w-auto sm:min-w-[220px]">
                         {canManage ? (
@@ -465,12 +483,12 @@ export function ProjectMembersForm({
                                 <SelectValue>
                                   {member.role
                                     ? roleLabel(member.role)
-                                    : t('roster.noAccessOption')}
+                                    : withoutRole(member)}
                                 </SelectValue>
                               </SelectTrigger>
                               <SelectContent>
                                 <SelectItem value={NO_ACCESS}>
-                                  {t('roster.noAccessOption')}
+                                  {withoutRole(member)}
                                 </SelectItem>
                                 {roleOptions.map((option) => (
                                   <SelectItem key={option.value} value={option.value}>
@@ -491,7 +509,7 @@ export function ProjectMembersForm({
                           </Chip>
                         ) : (
                           <span className="text-muted-foreground shrink-0 text-xs">
-                            {t('roster.noAccess')}
+                            {member.officeAccess ? t('roster.officeAccess') : t('roster.noAccess')}
                           </span>
                         )}
                       </ItemActions>

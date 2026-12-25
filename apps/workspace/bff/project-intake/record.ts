@@ -15,11 +15,11 @@ import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
 import {
   isMeaningfulValue,
   pointerSegment,
-  sameProfileValue,
   suggestedAssumption,
   withAlternative,
   withEvidence,
 } from './profile-edits'
+import { fullerStatement, sameStatement } from './same-statement'
 import { computeNeeds, needOptionsFor, openedNeeds, questionForKey, recordableKey, type ComputeNeedsOptions } from './needs'
 import type {
   DismissedValue,
@@ -57,7 +57,7 @@ function outsideVocabulary(value: RecordValue, definition: ProjectIntakeDefiniti
 export function staticRefusal(value: RecordValue, screen: RecordScreen): RecordRefusalReason | null {
   if (outsideVocabulary(value, screen.definition)) return 'vocabulary'
   const dismissed = screen.dismissed.some(
-    (entry) => entry.key === value.key && sameProfileValue(entry.value, value.value)
+    (entry) => entry.key === value.key && sameStatement(value.key, entry.value, value.value)
   )
   if (dismissed) return 'dismissed'
   if (!screen.readableFiles.has(value.evidence.fileName)) return 'unreadable-file'
@@ -90,7 +90,7 @@ function applyValue(
   if (isBuildingClassKey(key)) return { profile, result: { key, outcome: 'refused', reason: 'unknown-key' } }
   const fact = profile.facts[key]
   if (fact) {
-    const corroborates = sameProfileValue(fact.value, value)
+    const corroborates = sameStatement(key, fact.value, value)
     const next = corroborates
       ? { ...fact, evidence: withEvidence(fact.evidence, evidence) }
       : { ...fact, alternatives: withAlternative(fact.alternatives, value, evidence, now) }
@@ -103,9 +103,9 @@ function applyValue(
 
   const assumption = profile.assumptions[key]
   if (assumption) {
-    const corroborates = sameProfileValue(assumption.value, value)
+    const corroborates = sameStatement(key, assumption.value, value)
     const next = corroborates
-      ? { ...assumption, evidence: withEvidence(assumption.evidence, evidence) }
+      ? { ...assumption, value: fullerStatement(key, assumption.value, value), evidence: withEvidence(assumption.evidence, evidence) }
       : { ...assumption, alternatives: withAlternative(assumption.alternatives, value, evidence, now) }
     return {
       profile: { ...profile, assumptions: { ...profile.assumptions, [key]: next } },

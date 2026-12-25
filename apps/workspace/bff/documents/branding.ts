@@ -3,7 +3,7 @@ import { AI_GENERATOR_NAME } from '@/lib/ai-provenance'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { defaultLocale, isLocale, locales, type Locale } from '@/i18n/config'
 import { translatorFor } from '@/i18n/namespace'
-import { answerExportCopy } from '@/i18n/namespaces/answer-export'
+import { aiDisclosureCopy } from '@/i18n/namespaces/ai-disclosure'
 import { getOrgSettings } from '@/lib/organizations/service'
 
 export const ORGANIZATION_BRANDING_SETTINGS_KEY = 'documentBranding'
@@ -126,7 +126,7 @@ function fillTemplate(template: string, values: TemplateValues): string {
 }
 
 function aiDisclosureOf(locale: Locale, organization: string | undefined): string {
-  const disclose = translatorFor(answerExportCopy, locale, 'aiDisclosure')
+  const disclose = translatorFor(aiDisclosureCopy, locale)
   return organization ? disclose('withOrganization', { organization }) : disclose('withoutOrganization')
 }
 

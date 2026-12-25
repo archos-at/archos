@@ -19,7 +19,9 @@ import { isBrokenRunStatus } from '@/lib/tasks/run-display'
 import { stripCardMarkers } from '@/lib/text/card-markers'
 import { RunBlock } from '@/features/runs/components/RunBlock'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
+import { HiddenBasis } from './hidden-basis'
 import { useTaskRun, type RunReport } from '../hooks/use-task-run'
+import { runProblem } from '../lib/run-problem'
 import { versionsAsOf } from '../lib/grounding-diff'
 import { isActiveTask, taskResultTarget, taskThreadHref, type TaskRunView } from '../lib/task-view'
 import { RunState } from './run-state'
@@ -46,7 +48,7 @@ export function RunResult({ projectId, run, label, onShowLatest }: RunResultProp
   const when = formatAbsoluteTime(run.createdAt, locale)
   const target = taskResultTarget(projectId, run)
   const threadHref = taskThreadHref(projectId, run)
-  const hasRead = Boolean(run.grounding && run.grounding.documents.length + run.grounding.guidelines.length > 0)
+  const hasRead = Boolean(run.grounding && run.grounding.documents.length + run.grounding.guidelines.length + (run.grounding.hiddenDocuments ?? 0) > 0)
 
   return (
     <section
@@ -152,15 +154,19 @@ function ResultBody({
       </p>
     )
   } else if (isBrokenRunStatus(run.status) || run.status === 'skipped') {
+    const problem = runProblem(run)
     body = (
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-2">
         <p className="text-sm" data-testid="run-result-failed">
-          {t('result.failed')}
+          {t(problem.copyKey)}
         </p>
-        {run.error && (
-          <p className={run.status === 'skipped' ? 'text-muted-foreground text-sm' : 'text-error text-sm'} data-testid="run-result-error">
-            {run.error}
-          </p>
+        {problem.technical && (
+          <details className="text-muted-foreground text-xs">
+            <summary className="cursor-pointer">{t('result.technical')}</summary>
+            <p className="mt-1 break-words" data-testid="run-result-error">
+              {problem.technical}
+            </p>
+          </details>
         )}
       </div>
     )
@@ -200,7 +206,8 @@ function ReadVersions({ run }: { run: TaskRunView }): JSX.Element | null {
   const t = useTranslations(tasksCopy)
   const { locale } = useLocale()
   const grounding = run.grounding ?? null
-  if (!grounding || grounding.documents.length + grounding.guidelines.length === 0) return null
+  if (!grounding) return null
+  if (grounding.documents.length + grounding.guidelines.length === 0) return <HiddenBasis count={grounding.hiddenDocuments} />
   const asOf = formatShortDay(localCalendarDay(new Date(versionsAsOf(run))), locale)
   return (
     <>
@@ -220,6 +227,7 @@ function ReadVersions({ run }: { run: TaskRunView }): JSX.Element | null {
           </li>
         ))}
       </ul>
+      <HiddenBasis count={grounding.hiddenDocuments} />
     </>
   )
 }

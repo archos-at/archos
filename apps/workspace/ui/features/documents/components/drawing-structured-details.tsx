@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
@@ -19,11 +20,8 @@ export function DrawingStructuredDetails({ structured }: { structured: DrawingSt
   }
 
   return (
-    <div className="mt-1.5">
-      <button data-attr="files-open"
-        type="button"
-        onClick={() => setOpen((value) => !value)}
-        aria-expanded={open}
+    <Collapsible open={open} onOpenChange={setOpen} className="mt-1.5">
+      <CollapsibleTrigger data-attr="files-open"
         className="touch-target text-muted-foreground duration-snap hover:text-foreground flex items-center gap-1 text-[11px] font-medium transition-colors ease-out motion-reduce:transition-none"
       >
         {t('preview.visualDetails.structured.toggle')}
@@ -34,9 +32,9 @@ export function DrawingStructuredDetails({ structured }: { structured: DrawingSt
           )}
           aria-hidden
         />
-      </button>
+      </CollapsibleTrigger>
 
-      {open && (
+      <CollapsibleContent>
         <dl className="mt-1.5 space-y-1 pl-2.5 text-[11px] leading-relaxed">
           {segment.entityGroups.map((group) => (
             <Row key={group.category} label={term('categories', group.category)}>
@@ -113,8 +111,8 @@ export function DrawingStructuredDetails({ structured }: { structured: DrawingSt
             </Row>
           )}
         </dl>
-      )}
-    </div>
+      </CollapsibleContent>
+    </Collapsible>
   )
 }
 

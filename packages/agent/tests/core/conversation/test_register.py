@@ -9,8 +9,8 @@ from agent.common.claim_judge import Check
 from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import Passage
 from agent.common.turn_admission import TurnAdmissionError
+from agent.common.wire_steps import StatusStep
 from agent.common.wire_v2 import RunFinishedBody
-from agent.common.wire_v2 import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import UserMessage
 from agent.core import conversation_register as register_mod
@@ -115,10 +115,6 @@ class TestRun:
         (facts,) = harness["scheduled"]
         assert facts.confidence is None
 
-    async def test_the_request_envelope_is_parsed_once_per_turn(self, harness):
-        await harness["turn"](_ask("Was gilt?"))
-        assert harness["from_context"] == 1
-
     async def test_a_refused_turn_delivers_one_refused_terminal_and_no_stage(self, harness, monkeypatch):
         async def refuse(agent, state, **_kwargs):
             yield TurnOutcome(state=None, refusal=TurnRefusal("Gerade zu viele Anfragen.", 15))
@@ -202,9 +198,9 @@ class TestTurnLedgers:
 
 class TestTheInventoryFactsReachTheAnswer:
     async def test_the_families_and_the_cap_drops_are_bound_for_the_agent(self, harness, monkeypatch):
-        from agent.knowledge.inventory import get_inventory_drops
-        from agent.knowledge.inventory import get_norm_families
         from agent.knowledge.schema import AvailableDocument
+        from agent.knowledge.turn_inventory import get_inventory_drops
+        from agent.knowledge.turn_inventory import get_norm_families
 
         monkeypatch.setenv("AVAILABLE_DOCUMENTS_MAX", "3")
         names = ["oib-rl_2_ausgabe_mai_2023.pdf", "oib-rl_2.1_ausgabe_mai_2023.pdf"]

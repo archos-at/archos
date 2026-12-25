@@ -130,6 +130,7 @@ describe("the CMS, switched on", () => {
       WEBSITE_REVALIDATE_URL: `http://web.${appNs()}.svc.cluster.local:4321/api/cms/revalidate`,
       WEBSITE_PUBLIC_URL: "https://dev.example.test",
     });
+    expect(env).not.toHaveProperty("CMS_WRITE_AT");
     const deployment = find("kubernetes:apps/v1:Deployment", "cms").spec;
     expect(deployment.strategy).toEqual({ type: "Recreate" });
     expect(deployment.replicas).toBe(1);
@@ -204,6 +205,16 @@ describe("the CMS, with its image set by hand", () => {
 
   it("runs that image", () => {
     expect(podOf("kubernetes:apps/v1:Deployment", "cms").containers[0].image).toBe("registry.example.test/owner/cms:sha-feedfeedfeedfeedfeedfeedfeedfeedfeedfeed");
+  });
+});
+
+describe("a CMS that only proves changes", () => {
+  beforeAll(async () => {
+    await build({ [key("cmsEnabled")]: "true", [key("cmsWriteAt")]: "https://cms.example.test" });
+  }, 120_000);
+
+  it("names the one the posts are written in", () => {
+    expect(envOf(podOf("kubernetes:apps/v1:Deployment", "cms").containers[0])).toMatchObject({ CMS_WRITE_AT: "https://cms.example.test" });
   });
 });
 

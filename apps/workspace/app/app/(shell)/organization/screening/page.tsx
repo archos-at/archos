@@ -6,6 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { PageHeader } from '@/components/ui/page-header'
 import { UploadScreeningCard } from '@/features/organization/components/upload-screening-card'
 import { DeletedFolderContentCard } from '@/features/organization/components/deleted-folder-content-card'
+import type { UploadScreeningState } from '@/adapters/api/upload-screening-client'
+import { SUGGESTED_SCREENING_POLICY } from '@/lib/upload-screening/policy'
+import { getUploadScreeningPolicy, hasSavedUploadScreeningPolicy } from '@/lib/upload-screening/service'
 import { getDeletedFolderContentPolicy } from '@/lib/organizations/deleted-folder-content'
 import { ConfidentialReleaseCard } from '@/features/organization/components/confidential-release-card'
 import { confidentialReleaseForbidden } from '@/lib/organizations/confidential-release'
@@ -29,7 +32,10 @@ export default async function OrganizationScreeningPage(): Promise<JSX.Element> 
             <CardDescription>{t('screening.description')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <UploadScreeningCard canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)} />
+            <UploadScreeningCard
+              canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)}
+              initial={await screeningOf(session.organizationId)}
+            />
           </CardContent>
         </Card>
 
@@ -67,4 +73,14 @@ export default async function OrganizationScreeningPage(): Promise<JSX.Element> 
       </div>
     )
   })
+}
+
+async function screeningOf(organizationId: string): Promise<UploadScreeningState | undefined> {
+  try {
+    const [policy, saved] = await Promise.all([getUploadScreeningPolicy(organizationId), hasSavedUploadScreeningPolicy(organizationId)])
+    return { policy, suggested: !saved, suggestion: SUGGESTED_SCREENING_POLICY }
+  } catch (error) {
+    console.error('[upload-screening] the rules could not be read for the page:', error)
+    return undefined
+  }
 }

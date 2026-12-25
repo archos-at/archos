@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -46,17 +47,21 @@ copy lower/ ./lower/
     ]
 
 
-def test_copying_the_whole_context_makes_the_whole_context_an_input(mod):
-    assert mod.copy_sources("FROM node\nCOPY . .\n") == ["."]
-
-
 def test_the_backend_image_watches_what_its_dockerfile_copies(mod):
     backend = next(image for image in mod.IMAGES if image.name == "backend")
     inputs = mod.inputs(backend)
 
-    assert "packages/ifc-spatial-py" in inputs
-    assert {"apps/agent-host/Dockerfile", "apps/agent-host", "packages/agent", "uv.lock"} <= set(inputs)
+    assert "packages/ifc-spatial-py/src" in inputs
+    assert {"apps/agent-host/Dockerfile", "apps/agent-host/src", "packages/agent/src", "uv.lock"} <= set(inputs)
     assert "tests" not in inputs and "docs" not in inputs
+
+
+def test_a_test_or_a_readme_of_a_package_does_not_rebuild_the_backend_image(mod):
+    backend = next(image for image in mod.IMAGES if image.name == "backend")
+    listed = mod._git("ls-files", "--", *mod.inputs(backend)).splitlines()
+    unused = [path for path in listed if "/tests/" in path or re.fullmatch(r"(packages|apps)/[^/]+/README\.md", path)]
+
+    assert unused == [], "apps/agent-host/Dockerfile copies these: COPY the package's src/, not the package"
 
 
 def test_every_image_names_only_inputs_this_commit_tracks(mod):
@@ -248,7 +253,7 @@ def test_a_pull_request_builds_the_images_it_changes(mod, repo):
 
 
 def test_a_release_note_renames_the_app_and_website_images_on_push_only(mod, repo):
-    write(repo, {"releasenotes/notes/a.yaml": "features:\n  - one\n", "scripts/release_notes.py": "pass\n"})
+    write(repo, {"releasenotes/notes/a.yaml": "features:\n  - one\n", "scripts/release_notes/cli.py": "pass\n"})
     base = git(repo, "rev-parse", "HEAD")
     pushed = mod.hashes("HEAD", week=WEEK)
     git(repo, "checkout", "-q", "-b", "note")
@@ -258,7 +263,7 @@ def test_a_release_note_renames_the_app_and_website_images_on_push_only(mod, rep
     assert [name for name in after if after[name] != pushed[name]] == ["frontend", "web"]
     assert mod.plan_pull_request(base, week=WEEK)[0] == [], "a note alone builds no image on a pull request"
 
-    write(repo, {"scripts/release_notes.py": "print()\n"})
+    write(repo, {"scripts/release_notes/cli.py": "print()\n"})
     assert [entry["name"] for entry in mod.plan_pull_request(base, week=WEEK)[0]] == ["frontend", "web"]
 
 

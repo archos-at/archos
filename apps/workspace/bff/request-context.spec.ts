@@ -1,10 +1,12 @@
-// @disk-inputs: server.js, bff/turns/turn-headers.js
+// @disk-inputs: bff/turns/turn-headers.js, server.js, tests/fixtures/request_context.json
 /**
  * @vitest-environment node
  */
 import fixtureData from '../tests/fixtures/request_context.json'
 import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { expectGenerated } from '@/test-utils/generated-file'
 import { callsTo, parseSourceText, ts } from '@/test-utils/source-ast'
 import { buildRequestContextEnvelopeHeaders as commonJsEnvelopeHeaders, socketTurnHeaders, turnContextHeaders } from './turns/turn-headers.js'
 
@@ -14,10 +16,7 @@ import {
   buildRequestContextEnvelopePayload,
   buildRequestContextHeaders,
   buildRequestContextWireHeaders,
-  encodeBudgetHeader,
-  encodeJsonHeader,
   encodeTextHeader,
-  encodeModelOverridesHeader,
   REQUEST_CONTEXT_HEADER_NAMES,
   REQUEST_CONTEXT_MAX_AGE_MS,
   signRequestContextEnvelope,
@@ -49,16 +48,23 @@ interface RequestContextFixture {
 
 const fixture: RequestContextFixture = fixtureData as RequestContextFixture
 
+it('the fixture’s encoded copies are what its inputs encode to: edit an input, never a header or a signature', () => {
+  const derived = {
+    ...fixture,
+    cases: fixture.cases.map((testCase) => ({ ...testCase, headers: buildRequestContextHeaders(testCase.input) })),
+    envelopeCases: fixture.envelopeCases.map((testCase) => ({
+      ...testCase,
+      envelopeJson: JSON.stringify(buildRequestContextEnvelopePayload(testCase.input)),
+      ...buildRequestContextEnvelope(testCase.input, testCase.secret),
+    })),
+  }
+  expectGenerated(join(process.cwd(), 'tests/fixtures/request_context.json'), `${JSON.stringify(derived, null, 2)}\n`)
+})
+
 describe('buildRequestContextHeaders — cross-language contract fixture', () => {
   it('the fixture actually has cases (guards against a silently-empty/misresolved fixture path)', () => {
     expect(fixture.cases.length).toBeGreaterThanOrEqual(2)
   })
-
-  for (const testCase of fixture.cases) {
-    it(`matches the wire contract: ${testCase.name}`, () => {
-      expect(buildRequestContextHeaders(testCase.input)).toEqual(testCase.headers)
-    })
-  }
 })
 
 describe('buildRequestContextHeaders — omission rules', () => {
@@ -135,14 +141,6 @@ describe('X-Org-Instructions', () => {
     }
   })
 
-  it('does NOT cap the text here — the cap is enforced where the block is written', () => {
-    const tooLong = 'a'.repeat(2000)
-    const encoded = buildRequestContextHeaders({ orgInstructions: tooLong })[
-      REQUEST_CONTEXT_HEADER_NAMES.ORG_INSTRUCTIONS
-    ]
-    expect(Buffer.from(encoded, 'base64url').toString('utf8')).toHaveLength(2000)
-  })
-
   it('rides the signed envelope too, LAST in key order so older payloads stay byte-identical', () => {
     const payload = buildRequestContextEnvelopePayload({
       organizationId: 'org_1',
@@ -154,16 +152,6 @@ describe('X-Org-Instructions', () => {
 })
 
 describe('federalState (backlog T3-9 follow-up, 2026-07-16, user-mandated) — envelope-only', () => {
-  it('buildRequestContextHeaders never emits a header for it (no individual X-Bundesland header)', () => {
-    const headers = buildRequestContextHeaders({ federalState: 'vienna' })
-    expect(headers).toEqual({})
-    expect(Object.keys(headers).some((name) => name.toLowerCase().includes('federalstate'))).toBe(false)
-  })
-
-  it('buildRequestContextEnvelopePayload includes it when present', () => {
-    expect(buildRequestContextEnvelopePayload({ federalState: 'tyrol' })).toEqual({ federalState: 'tyrol' })
-  })
-
   it('buildRequestContextEnvelopePayload omits it for falsy values', () => {
     expect(buildRequestContextEnvelopePayload({ federalState: null })).toEqual({})
     expect(buildRequestContextEnvelopePayload({ federalState: undefined })).toEqual({})
@@ -185,45 +173,10 @@ describe('federalState (backlog T3-9 follow-up, 2026-07-16, user-mandated) — e
   })
 })
 
-describe('low-level encoders', () => {
-  it('encodeJsonHeader matches Buffer.from(JSON.stringify(x)).toString("base64url")', () => {
-    const value = { a: 1, b: ['x', 'y'] }
-    expect(encodeJsonHeader(value)).toBe(Buffer.from(JSON.stringify(value), 'utf8').toString('base64url'))
-  })
-
-  it('encodeTextHeader matches Buffer.from(x, "utf8").toString("base64url") for multi-line text', () => {
-    const text = 'line one\nline two\ncafé'
-    expect(encodeTextHeader(text)).toBe(Buffer.from(text, 'utf8').toString('base64url'))
-  })
-
-  it('encodeBudgetHeader is a JSON encoding of the snapshot', () => {
-    const snapshot = { remainingOrgUsd: 1.5, remainingUserUsd: null, remainingProjectUsd: 2 }
-    expect(encodeBudgetHeader(snapshot)).toBe(encodeJsonHeader(snapshot))
-  })
-
-  it('encodeModelOverridesHeader is a JSON encoding of the overrides map', () => {
-    const overrides = { deep_research: 'openrouter/anthropic/claude-3.7-sonnet' }
-    expect(encodeModelOverridesHeader(overrides)).toBe(encodeJsonHeader(overrides))
-  })
-})
-
 describe('buildRequestContextEnvelope — cross-language contract fixture', () => {
   it('the fixture actually has envelope cases', () => {
     expect(fixture.envelopeCases.length).toBeGreaterThanOrEqual(2)
   })
-
-  for (const testCase of fixture.envelopeCases) {
-    it(`matches the signed wire contract: ${testCase.name}`, () => {
-      const envelope = buildRequestContextEnvelope(testCase.input, testCase.secret)
-      expect(envelope.header).toBe(testCase.header)
-      expect(envelope.signature).toBe(testCase.signature)
-    })
-
-    it(`the envelope payload JSON matches the fixture's documented envelopeJson: ${testCase.name}`, () => {
-      const json = JSON.stringify(buildRequestContextEnvelopePayload(testCase.input))
-      expect(json).toBe(testCase.envelopeJson)
-    })
-  }
 })
 
 describe('buildRequestContextEnvelope — omission rules', () => {

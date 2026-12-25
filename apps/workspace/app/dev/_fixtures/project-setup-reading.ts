@@ -54,8 +54,18 @@ export const READING_SITE_SEARCHING: IntakeView = {
   readingProgress: progress(3, 23, { federalState: null, municipality: null, address: null, source: null, confirmed: false }),
 }
 
+const START: NonNullable<IntakeView['start']> = {
+  starters: [
+    { kind: 'conditions', documentName: 'Baubescheid Lacknergasse.pdf' },
+    { kind: 'requirements', documentName: 'Brandschutzkonzept.pdf' },
+    { kind: 'shown', documentName: 'Einreichplan EG–DG.pdf' },
+  ],
+  unreadableDocuments: 0,
+}
+
 export const READING_READY: IntakeView = {
   ...INTAKE_READY,
+  start: START,
   counts: { ...INTAKE_READY.counts, contradictions: 6, decisiveOpen: 9 },
   readingProgress: progress(23, 23),
 }
@@ -64,6 +74,14 @@ export const READING_READY_WITH_REST: IntakeView = {
   ...READING_READY,
   counts: { ...READING_READY.counts, documentsRead: 21, unreadDocuments: 2 },
   readingProgress: progress(21, 23),
+}
+
+export const READING_READY_SITE_UNKNOWN: IntakeView = {
+  ...READING_READY,
+  location: null,
+  start: { starters: START.starters.slice(0, 2), unreadableDocuments: 2 },
+  counts: { ...READING_READY.counts, documentsRead: 21, unreadDocuments: 2 },
+  readingProgress: progress(21, 23, { federalState: null, municipality: null, address: null, source: null, confirmed: false }),
 }
 
 export const READING_FAILED: IntakeView = {
@@ -87,6 +105,7 @@ export const READING_FIXTURES = {
   siteSearching: READING_SITE_SEARCHING,
   ready: READING_READY,
   readyWithRest: READING_READY_WITH_REST,
+  siteUnknown: READING_READY_SITE_UNKNOWN,
   failed: READING_FAILED,
   completed: READING_COMPLETED,
 } as const satisfies Record<string, IntakeView>

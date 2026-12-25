@@ -1,9 +1,10 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { JSX, Ref } from 'react'
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react'
 import { Library, MoreHorizontal, Pencil, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
+import { PresentRows } from '@/components/motion/presence-list'
 import { useHeightGlide } from '@/components/motion/height-glide'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
@@ -30,6 +31,7 @@ import {
   type SkillScope,
 } from '@/adapters/api/skills-client'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import type { SkillsInReach } from '../lib/skills-in-reach'
 import { SkillCategoryManager } from './skill-category-manager'
 import { SkillDetail } from './skill-detail'
 import { SkillEditorDialog } from './skill-editor-dialog'
@@ -38,16 +40,17 @@ export interface SkillsSectionProps {
   holder: SkillScope
   projectId?: string
   canWrite: boolean
+  initial?: SkillsInReach
 }
 
 function rowKey(skill: SkillListItem): string {
   return skill.id ?? `platform:${skill.name}`
 }
 
-export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProps): JSX.Element {
+export function SkillsSection({ holder, projectId, canWrite, initial }: SkillsSectionProps): JSX.Element {
   const t = useTranslations(skillsCopy)
-  const [skills, setSkills] = useState<SkillListItem[] | null>(null)
-  const [categories, setCategories] = useState<SkillCategoryListItem[]>([])
+  const [skills, setSkills] = useState<SkillListItem[] | null>(initial?.skills ?? null)
+  const [categories, setCategories] = useState<SkillCategoryListItem[]>(initial?.categories ?? [])
   const [error, setError] = useState(false)
   const [editor, setEditor] = useState<{ open: boolean; skill: SkillListItem | null; key: number }>({
     open: false,
@@ -69,9 +72,10 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
       .catch(() => setError(true))
   }, [projectId])
 
+  const known = initial !== undefined
   useEffect(() => {
-    load()
-  }, [load])
+    if (!known) load()
+  }, [known, load])
 
   const own = useMemo(() => (skills ?? []).filter((skill) => skill.scope === holder), [skills, holder])
   const offers = useMemo(
@@ -174,18 +178,20 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
             <div className="flex flex-col gap-6">
               {own.length > 0 ? (
                 <ul className="divide-y" aria-label={t(`section.${holder}.title`)}>
-                  {own.map((skill) => (
-                    <SkillRow
-                      key={rowKey(skill)}
-                      skill={skill}
-                      editable={skill.canEdit}
-                      busy={busy.includes(rowKey(skill))}
-                      onOpen={() => setSelected(rowKey(skill))}
-                      onToggle={(next) => void toggle(skill, next)}
-                      onEdit={() => openEditor(skill)}
-                      onDelete={() => setConfirm(skill)}
-                    />
-                  ))}
+                  <PresentRows>
+                    {own.map((skill) => (
+                      <SkillRow
+                        key={rowKey(skill)}
+                        skill={skill}
+                        editable={skill.canEdit}
+                        busy={busy.includes(rowKey(skill))}
+                        onOpen={() => setSelected(rowKey(skill))}
+                        onToggle={(next) => void toggle(skill, next)}
+                        onEdit={() => openEditor(skill)}
+                        onDelete={() => setConfirm(skill)}
+                      />
+                    ))}
+                  </PresentRows>
                 </ul>
               ) : (
                 <p className="text-muted-foreground text-sm" data-testid="skills-empty">
@@ -295,6 +301,7 @@ export function SkillsSection({ holder, projectId, canWrite }: SkillsSectionProp
 }
 
 function SkillRow({
+  ref,
   skill,
   editable,
   showHolder = false,
@@ -304,6 +311,7 @@ function SkillRow({
   onEdit,
   onDelete,
 }: {
+  ref?: Ref<HTMLLIElement>
   skill: SkillListItem
   editable: boolean
   showHolder?: boolean
@@ -315,6 +323,7 @@ function SkillRow({
 }): JSX.Element {
   const t = useTranslations(skillsCopy)
   const rowRef = useRef<HTMLLIElement>(null)
+  useImperativeHandle(ref, () => rowRef.current as HTMLLIElement)
   const note = !skill.enabled
     ? t('toolbox.origin.disabled')
     : skill.shadowedBy
@@ -339,7 +348,7 @@ function SkillRow({
           type="button"
           onClick={onOpen}
           data-attr="skill-open"
-          className="max-w-full truncate rounded-sm text-left font-mono text-sm font-medium hover:underline focus-visible:outline-none focus-visible:ring-2"
+          className="max-w-full truncate rounded-sm text-left font-mono text-sm font-medium hover:underline focus-visible:ring-2"
           aria-label={t('toolbox.actions.openAria', { name: skill.name })}
         >
           <span aria-hidden className="text-muted-foreground">

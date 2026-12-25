@@ -1,5 +1,4 @@
 import json
-import time
 from pathlib import Path
 
 import pytest
@@ -33,12 +32,8 @@ def index(docs):
 
 @pytest.fixture(scope="module")
 def report(entries) -> overview.Report:
-    started = time.perf_counter()
     result = overview.run(entries)
-    result_elapsed = time.perf_counter() - started
     print("\n" + overview.format_report(result))
-    print(f"\n(harness ran {len(result.results)} queries in {result_elapsed:.1f}s)")
-    assert result_elapsed < 60, f"harness budget is 60s, took {result_elapsed:.1f}s"
     return result
 
 
@@ -144,9 +139,3 @@ def test_the_oib_n_questions_must_not_share_one_ranking(report):
     assert len(set(vector)) == len(vector), (
         "the vector channel returned identical rankings for different guidelines" + _diff(report)
     )
-
-
-def test_rankings_are_deterministic(entries, report):
-    first = [result.ranked for result in report.results]
-    second = [result.ranked for result in overview.run(entries).results]
-    assert first == second

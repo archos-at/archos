@@ -56,6 +56,13 @@ _CARDS_DOCTRINE = (
 
 CATALOG_SOURCE = (SKILLS_ROOT, "Office")
 
+EXPLAINED_BY_EXECUTE = frozenset({"code-mode"})
+
+
+def _explained_by_a_tool(skill: Skill) -> bool:
+    return skill.name in EXPLAINED_BY_EXECUTE and skill.delivery is not None
+
+
 _NAMED_SKILL = re.compile(re.escape(RUN_SKILLS_ROOT) + r"([A-Za-z0-9][A-Za-z0-9_-]*)/")
 _SCRIPT_SUFFIXES = (".js", ".mjs", ".ts", ".py")
 
@@ -67,6 +74,10 @@ def named_skills(text: str) -> list[str]:
 def imported_skills(files: dict[str, bytes]) -> list[str]:
     scripts = (body.decode("utf-8", "replace") for path, body in files.items() if path.endswith(_SCRIPT_SUFFIXES))
     return named_skills("\n".join(scripts))
+
+
+def _mounted(backend: SkillsBackend) -> CompositeBackend:
+    return CompositeBackend(default=backend, routes={SKILLS_ROOT: backend})
 
 
 def skills_middleware(backend: Any) -> SkillsMiddleware:
@@ -103,16 +114,17 @@ class SkillRuntime:
         return tuple(self._by_name.values())
 
     def mounted(self) -> CompositeBackend:
-        return CompositeBackend(default=self.backend, routes={SKILLS_ROOT: self.backend})
+        return _mounted(self.backend)
 
     @functools.cached_property
     def catalog(self) -> str | None:
         return self.catalog_block()
 
     def catalog_block(self) -> str | None:
-        if not self._by_name:
+        listed = [skill for skill in self.skills if not _explained_by_a_tool(skill)]
+        if not listed:
             return None
-        middleware = skills_middleware(self.mounted())
+        middleware = skills_middleware(_mounted(SkillsBackend(listed)))
         loaded = middleware.before_agent({}, None, None) or {}  # ty: ignore[invalid-argument-type]
         request = ModelRequest(model=None, messages=[], state=dict(loaded))  # ty: ignore[invalid-argument-type]
         message = middleware.modify_request(request).system_message

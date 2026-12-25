@@ -2,9 +2,9 @@ import 'server-only'
 import { markParticipants } from '@/lib/annotations/attention'
 import {
   comparedFacts,
-  insertRevisionChanges,
   planRevisionChanges,
   planRevisionTold,
+  queueRevisionChanges,
   tellOf,
   type RevisionChangesJob,
   type RevisionFound,
@@ -16,7 +16,9 @@ import { isOpenItem } from '@/lib/annotations/types'
 import { listAssignmentsForResources } from '@/lib/assignments/repository'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
+import type { DocumentVersion } from '@/lib/db/schema/document-versions'
 import type { Document } from '@/lib/db/schema/documents'
+import { isPage } from '@/lib/pages/page-document'
 import {
   DEFAULT_UPLOAD_BATCH_EFFECTS,
   type UploadBatchRevisionNotice,
@@ -27,7 +29,7 @@ import { recipientsHoldingGroup } from '@/lib/inbox/repository'
 import { emitInboxItems } from '@/lib/inbox/service'
 import { collectionFileRef } from './collection-file-ref'
 import { SCREENED_ONLY } from './document-reader'
-import { documentDisplayName, splitDocumentName, type NamedDocument } from './display-name'
+import { documentTitle, splitDocumentName, type NamedDocument } from './display-name'
 import { revisionCounterpartOf } from './name-match'
 import {
   claimRevisionAnnouncement,
@@ -52,6 +54,8 @@ const SETTLE_LOOKUP_LIMIT = 50
 export interface NewRevisionAnnouncement {
   organizationId: string
   actorUserId: string | null
+  /** Released it, so they know: not told, and not named as the one who uploaded it. */
+  approvedBy?: string | null
   newerId: string
   olderId: string
   versionId?: string | null
@@ -72,7 +76,7 @@ export function firstSummaryLine(summary: string | null | undefined): string | n
 }
 
 function nameWithoutExtension(document: NamedDocument): string {
-  const name = documentDisplayName(document)
+  const name = documentTitle(document)
   const { extension } = splitDocumentName(document.filename)
   if (extension === '' || !name.toLowerCase().endsWith(extension.toLowerCase())) return name
   const stem = name.slice(0, -extension.length).trimEnd()
@@ -87,7 +91,7 @@ export function revisionRowNames(
   const subject = nameWithoutExtension(follow)
   const related = nameWithoutExtension(newer)
   if (subject.toLowerCase() === related.toLowerCase()) {
-    return { subject: documentDisplayName(follow), related: documentDisplayName(newer) }
+    return { subject: documentTitle(follow), related: documentTitle(newer) }
   }
   return { subject, related }
 }
@@ -176,7 +180,7 @@ function claimWithChanges(
   return withTenant({ organizationId: claim.organizationId }, () =>
     getDb().transaction(async (tx) => {
       if (!(await claimRevisionAnnouncement(claim, tx))) return false
-      if (changes) await insertRevisionChanges(changes, tx)
+      if (changes) await queueRevisionChanges(changes, tx)
       if (told) await insertJobIfAbsent(told, tx)
       return true
     })
@@ -208,7 +212,7 @@ export async function writeRevisionItems(
     participantIds: marks.flatMap((mark) => markParticipants(mark)),
     actorUserId: announcement.actorUserId,
     audience: announcement.audience,
-  })
+  }).filter((userId) => userId !== announcement.approvedBy)
   if (candidates.length === 0) return 0
 
   const mayOpenNewer = await mayOpenDocument({ organizationId }, newer, candidates)
@@ -297,13 +301,15 @@ function changeAgainst(
   return revisionCounterpartOf(olders, change.basis)?.id === older.id ? change.text : null
 }
 
+const isWrittenInPlace = (document: Document, version: DocumentVersion): boolean => isPage(document) && version.origin === 'filing'
+
 async function announceSettledVersion(
   organizationId: string,
   document: Document,
   audience: UploadBatchRevisionNotice
 ): Promise<void> {
   const version = await findPublishedVersion(document.id, organizationId)
-  if (!version || version.versionNumber < 2) return
+  if (!version || version.versionNumber < 2 || isWrittenInPlace(document, version)) return
   const previous = await findPreviousVersion(document.id, organizationId, version.versionNumber)
   await announceNewRevision({
     organizationId,

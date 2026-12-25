@@ -1,13 +1,12 @@
 import 'server-only'
 import { getAccessibleDocument } from '@/lib/documents/access'
-import { hasPassedScreening, SCREENED_ONLY } from '@/lib/documents/document-reader'
+import { hasPassedScreening, SCREENED_ONLY, screenedFor } from '@/lib/documents/document-reader'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, findHitDocuments, hydrateProjectHits, joinHitsToFiles, planProjectSearch, projectsWithinCollectionCap, type BackendSearchHit, type ProjectSearchPlan, type SearchedDocument } from '@/lib/documents/semantic-search'
-import { findDocumentsByIds } from '@/lib/documents/repository'
-import { OFFICE_SHELF } from '@/lib/documents/shelf'
+import { findDocumentsByFilenames, findDocumentsByIds } from '@/lib/documents/repository'
+import { OFFICE_SHELF, personalShelf, type OfficeShelf, type PersonalShelf } from '@/lib/documents/shelf'
 import type { ListedDocument } from '@/lib/documents/shelf-listing'
 import { toListedDocuments } from '@/lib/documents/shelf-listing'
 import { officeShelfCollectionName } from '@/lib/office-shelf/collection'
-import { findOfficeShelfDocumentsByFilenames } from '@/lib/office-shelf/repository'
 import { BadRequestError, ServiceUnavailableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { getBackendUrl } from '@/lib/backend-proxy'
@@ -42,6 +41,7 @@ interface ResolvedSource {
   fileName: string
   documentId: string | null
   projectId: string | null
+  ownShelf: PersonalShelf | null
 }
 
 async function resolveSource(
@@ -49,13 +49,13 @@ async function resolveSource(
   document: SimilarPassagesRequest['document']
 ): Promise<ResolvedSource> {
   if (document.kind === 'base') {
-    return { collection: baseCollectionName(), fileName: document.fileName, documentId: null, projectId: null }
+    return { collection: baseCollectionName(), fileName: document.fileName, documentId: null, projectId: null, ownShelf: null }
   }
   const row = await getAccessibleDocument(session, document.documentId)
   if (!hasPassedScreening(row)) {
     throw new BadRequestError('This document has not passed screening yet', { reason: 'held' })
   }
-  return { collection: row.collectionName, fileName: row.filename, documentId: row.id, projectId: row.projectId }
+  return { collection: row.collectionName, fileName: row.filename, documentId: row.id, projectId: row.projectId, ownShelf: row.scope === 'personal' ? personalShelf(session.userId) : null }
 }
 
 async function mapBounded<T, R>(items: readonly T[], limit: number, work: (item: T) => Promise<R>): Promise<R[]> {
@@ -138,15 +138,17 @@ export function asSearchHits(documents: readonly BackendSimilarDocument[]): Back
   )
 }
 
-async function hydrateOfficeShelfHits(
+async function hydrateShelfHits(
   session: AuthorizedSession,
+  shelf: OfficeShelf | PersonalShelf,
   hits: BackendSearchHit[]
 ): Promise<Array<SearchedDocument<ListedDocument>>> {
   if (hits.length === 0) return []
+  const reader = shelf.kind === 'personal' ? screenedFor(shelf.userId) : SCREENED_ONLY
   const rows = await findHitDocuments(
     hits,
-    (ids) => findDocumentsByIds(OFFICE_SHELF, session.organizationId, ids, { reader: SCREENED_ONLY }),
-    (names) => findOfficeShelfDocumentsByFilenames(session.organizationId, names, { reader: SCREENED_ONLY })
+    (ids) => findDocumentsByIds(shelf, session.organizationId, ids, { reader }),
+    (names) => findDocumentsByFilenames(shelf, session.organizationId, names, { reader })
   )
   return joinHitsToFiles(hits, await toListedDocuments(session, rows, SCREENED_ONLY))
 }
@@ -206,7 +208,11 @@ export async function findSimilarPassages(
     (project) => planProjectSearch(session, project.id).catch(() => null)
   )
   const candidates = [currentPlan, ...planned].filter((plan): plan is ProjectSearchPlan => plan !== null)
-  const projectCap = BACKEND_SEARCH_MAX_COLLECTIONS - 1
+  const shelves = [
+    ...(source.ownShelf ? [{ shelf: source.ownShelf, collection: source.collection }] : []),
+    { shelf: OFFICE_SHELF, collection: officeShelfCollectionName(session.organizationId) },
+  ]
+  const projectCap = BACKEND_SEARCH_MAX_COLLECTIONS - shelves.length
   const plans = candidates.slice(
     0,
     projectsWithinCollectionCap(
@@ -214,8 +220,7 @@ export async function findSimilarPassages(
       projectCap
     )
   )
-  const officeShelf = officeShelfCollectionName(session.organizationId)
-  const collections = [...new Set([...plans.flatMap((plan) => plan.collections).slice(0, projectCap), officeShelf])]
+  const collections = [...new Set([...plans.flatMap((plan) => plan.collections).slice(0, projectCap), ...shelves.map(({ collection }) => collection)])]
 
   const backend = await fetchSimilarFromBackend(session.organizationId, source, request.passage, collections)
   const hits = asSearchHits(backend.documents)
@@ -229,12 +234,15 @@ export async function findSimilarPassages(
     if (documents.length === 0) return null
     return { plan, documents }
   })
-  const officeShelfDocuments = foldDocuments(
-    await hydrateOfficeShelfHits(
-      session,
-      hits.filter((hit) => hit.collection === officeShelf)
-    ).catch(joinFailed),
-    source.documentId
+  const shelfGroups = await Promise.all(
+    shelves.map(async ({ shelf, collection }) => {
+      const found = await hydrateShelfHits(
+        session,
+        shelf,
+        hits.filter((hit) => hit.collection === collection)
+      ).catch(joinFailed)
+      return { shelf, documents: foldDocuments(found, source.documentId) }
+    })
   )
 
   const ranked: Array<{ rank: number; group: SimilarGroup }> = []
@@ -250,10 +258,11 @@ export async function findSimilarPassages(
       },
     })
   }
-  if (officeShelfDocuments.length > 0) {
+  for (const { shelf, documents } of shelfGroups) {
+    if (documents.length === 0) continue
     ranked.push({
-      rank: bestRank(officeShelfDocuments),
-      group: { kind: 'office_shelf', project: null, documents: officeShelfDocuments.map((document) => document.document) },
+      rank: shelf === source.ownShelf ? -1 : bestRank(documents),
+      group: { kind: shelf.kind, project: null, documents: documents.map((document) => document.document) },
     })
   }
   ranked.sort((a, b) => a.rank - b.rank)

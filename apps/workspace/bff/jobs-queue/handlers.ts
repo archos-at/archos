@@ -2,6 +2,7 @@ import 'server-only'
 import type { ZodType } from 'zod'
 import { resolvePinnedRequesterSession, resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { runModelPictureJob } from '@/lib/bim/model-picture-store'
 import { runBimExtractJob } from '@/lib/documents/model-extraction-job'
 import { runReingestFailedSlice } from '@/lib/documents/ingest-recovery'
 import { runReindexSlice } from '@/lib/documents/reindex'
@@ -15,6 +16,7 @@ import { runAgentWakeStop } from '@/lib/annotations/wake-stop-job'
 import { runIntakeReadSlice } from '@/lib/project-intake/service'
 import { runFilingReviewSlice } from '@/lib/filing/job'
 import { endRunOfDepartedRequester, runRootSortSlice } from '@/lib/filing/root-sort-run'
+import { runInboxReturn } from '@/lib/inbox/inbox-return'
 import { runInboxPush } from '@/lib/push/inbox-push-job'
 import { runDueRemindersSlice } from '@/lib/annotations/due-reminders'
 import { runRevisionChanges } from '@/lib/drawing-reviews/changes-job'
@@ -40,7 +42,9 @@ import {
   eraseConversationsPayloadSchema,
   filingReviewPayloadSchema,
   inboxPushPayloadSchema,
+  inboxReturnPayloadSchema,
   mailImportPayloadSchema,
+  modelPicturePayloadSchema,
   agentWakePayloadSchema,
   agentWakeStopPayloadSchema,
   projectIntakeReadPayloadSchema,
@@ -146,6 +150,7 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   copy_items: handler(documentCopyRunPayloadSchema, runCopyItemsSlice),
   remove_copied_items: handler(documentCopyRunPayloadSchema, runRemoveCopiedItemsSlice),
   bim_extract: systemHandler(bimExtractPayloadSchema, runBimExtractJob),
+  model_picture: systemHandler(modelPicturePayloadSchema, runModelPictureJob),
   mail_import: mailImportHandler,
   piloti_wake: agentWakeHandler,
   piloti_wake_stop: systemHandler(agentWakeStopPayloadSchema, runAgentWakeStop),
@@ -155,6 +160,7 @@ export const JOB_HANDLERS: Record<BffJobKind, JobHandler> = {
   inbox_push: systemHandler(inboxPushPayloadSchema, async (organizationId, payload, attempt) => {
     await runInboxPush(organizationId, payload, attempt)
   }),
+  inbox_return: systemHandler(inboxReturnPayloadSchema, runInboxReturn),
   annotation_due_reminders: systemSliceHandler(annotationDueRemindersPayloadSchema, runDueRemindersSlice),
   revision_changes: systemHandler(revisionChangesPayloadSchema, runRevisionChanges),
   revision_told: systemHandler(revisionToldPayloadSchema, runRevisionTold),

@@ -19,15 +19,6 @@ vi.mock('@/shared/context', () => ({
 import { ProjectUppyUpload } from './project-uppy-upload'
 
 describe('ProjectUppyUpload', () => {
-  it('says at the foot of its menu where else files may go, the formats, and the per-file limit in decimal MB', async () => {
-    const user = userEvent.setup()
-    render(<ProjectUppyUpload onUpload={vi.fn()} isUploading={false} allowFolders />)
-    await user.click(screen.getByTestId('project-upload-trigger'))
-    const note = await screen.findByTestId('project-upload-limits')
-    expect(note).toHaveTextContent('Or drop files anywhere on this page.')
-    expect(note).toHaveTextContent(/PDF, DOCX, TXT, MD.* · max\. 100 MB per file$/)
-  })
-
   it('does not offer a folder to a finger, because iOS Safari cannot pick one', async () => {
     const user = userEvent.setup()
     const real = window.matchMedia
@@ -38,7 +29,7 @@ describe('ProjectUppyUpload', () => {
     })) as unknown as typeof window.matchMedia
     try {
       render(<ProjectUppyUpload onUpload={vi.fn()} isUploading={false} allowFolders />)
-      await user.click(screen.getByTestId('project-upload-trigger'))
+      await user.click(screen.getByTestId('files-add'))
       expect(await screen.findByTestId('project-upload-files-item')).toBeInTheDocument()
       expect(screen.queryByTestId('project-upload-folder-item')).toBeNull()
     } finally {

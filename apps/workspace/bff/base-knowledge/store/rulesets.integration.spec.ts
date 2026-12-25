@@ -1,11 +1,11 @@
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 /**
  * @vitest-environment node
  *
  * Rulesets against a REAL Postgres (migration 0204, ADR-0166), through the
  * restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/store/rulesets.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/store/rulesets.integration.spec.ts
  *
  * What the SQL must hold: an office reads its own ruleset in force and another
  * office reads none of it (with a positive control); a platform ruleset only once

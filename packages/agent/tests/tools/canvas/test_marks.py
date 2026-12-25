@@ -133,11 +133,6 @@ class TestWhatItSays:
 
         assert "earlier Fassung" in await run_marks()
 
-    async def test_an_empty_document_says_so(self, monkeypatch, calls) -> None:
-        answering(monkeypatch, calls, {**LIST_BODY, "annotations": []})
-
-        assert "no annotations on" in await run_marks()
-
 
 class TestObservability:
     async def test_every_call_tags_the_turn_and_records_counts_not_text(self, monkeypatch, calls) -> None:

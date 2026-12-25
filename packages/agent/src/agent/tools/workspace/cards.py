@@ -26,6 +26,7 @@ class OperationProposal:
     proposal_id: str
     operation: str
     summary: str
+    awaited: bool = False
 
 
 def _stated_proposal(records: dict[str, Any], structured: dict[str, Any] | None) -> dict[str, Any]:
@@ -48,7 +49,7 @@ def proposal_from(records: dict[str, Any], structured: dict[str, Any] | None) ->
         return None
     if not operation.strip() or not summary.strip():
         return None
-    return OperationProposal(proposal_id=proposal_id, operation=operation, summary=summary)
+    return OperationProposal(proposal_id, operation, summary, awaited=stated.get("awaited") is True)
 
 
 def emit_operation_proposal_card(proposal: OperationProposal, call_input: dict[str, Any] | None) -> bool:

@@ -4,11 +4,13 @@ import { exportUsageToPosthog } from '@/lib/analytics/usage-export'
 import { enqueueDueReminders } from '@/lib/annotations/due-reminders'
 import { sweepOrphanedCollaborationRows } from '@/lib/collaboration/cleanup'
 import { pruneExpiredInboxItems } from '@/lib/collaboration/retention'
+import { readDirectorySources } from '@/lib/connectors/directory/reading'
 import { reconcileStalePending } from '@/lib/documents/stale-pending'
 import { recoverStuckProcessing } from '@/lib/documents/stuck-processing'
 import { sweepInboundMail, type InboundMailSweepResult, type SweepCounts } from '@/lib/inbound-mail/sweep'
 import { sweepStaleMailImports } from '@/lib/mail-import/job'
 import { runScheduledLessonSweep } from '@/lib/platform-lessons/service'
+import { settleQuietPages } from '@/lib/pages/settle'
 import { sweepCollectionPlacement } from '@/lib/projects/placement-sweep'
 import { reconcileStaleRuns } from '@/lib/runs/reconcile'
 import { sweepUploadBatches } from '@/lib/upload-batches/sweep'
@@ -32,6 +34,7 @@ import {
 import { report } from './log'
 import { runSourceMonitor } from '@/lib/base-knowledge/platform/monitor'
 import { sweepNewEditionNotices } from '@/lib/base-knowledge/office/new-edition-notice'
+import { endInboxItemsOfProjectsAwaitingPurge } from '@/lib/projects/deletion-repository'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_ROUNDS = 20
@@ -90,6 +93,11 @@ export async function sweepUploads(): Promise<void> {
   }
 }
 
+export async function settlePages(): Promise<void> {
+  const counts = await settleQuietPages(new Date())
+  if (counts.settled > 0 || counts.failed > 0) report(`page settling: ${JSON.stringify(counts)}`)
+}
+
 export async function sweepUploadLinks(): Promise<void> {
   const counts = await sweepExpiredUploadLinks(new Date())
   if (counts.deleted > 0 || counts.failed > 0) report(`upload link sweep: ${JSON.stringify(counts)}`)
@@ -101,6 +109,11 @@ export async function sweepSourceMonitors(): Promise<void> {
     const { checked, changed, failed, opened } = outcome.run
     report(`source monitor: ${JSON.stringify({ checked, changed, failed, opened })}`)
   }
+}
+
+export async function sweepConnectorDirectory(): Promise<void> {
+  const reading = await readDirectorySources()
+  report(`connector directory: ${JSON.stringify(reading)}`)
 }
 
 export async function sweepNewEditions(): Promise<void> {
@@ -164,16 +177,17 @@ export async function sweepDownloadLogRetention(): Promise<void> {
 }
 
 export async function sweepCollaborationRetention(): Promise<void> {
-  const deleted = { expired: 0, grants: 0, requests: 0, inboxItems: 0 }
+  const settled = { expired: 0, grants: 0, requests: 0, inboxItems: 0, endedWithTheirProject: 0 }
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const [retention, orphans] = await Promise.all([pruneExpiredInboxItems(), sweepOrphanedCollaborationRows()])
     if (retention.deleted + orphans.grants + orphans.requests + orphans.inboxItems === 0) break
-    deleted.expired += retention.deleted
-    deleted.grants += orphans.grants
-    deleted.requests += orphans.requests
-    deleted.inboxItems += orphans.inboxItems
+    settled.expired += retention.deleted
+    settled.grants += orphans.grants
+    settled.requests += orphans.requests
+    settled.inboxItems += orphans.inboxItems
   }
-  if (Object.values(deleted).some((count) => count > 0)) report(`collaboration retention: ${JSON.stringify(deleted)}`)
+  settled.endedWithTheirProject = await endInboxItemsOfProjectsAwaitingPurge()
+  if (Object.values(settled).some((count) => count > 0)) report(`collaboration retention: ${JSON.stringify(settled)}`)
 }
 
 export async function sweepPlatformLessons(): Promise<void> {

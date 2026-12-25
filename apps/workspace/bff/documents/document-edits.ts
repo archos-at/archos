@@ -11,6 +11,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Document } from '@/lib/db/schema/documents'
 import { documentShelf } from './shelf'
 import { publishShelfChanged } from './shelf-live'
+import { publishNameChanged } from './standing-live'
 import {
   deleteShelfDocumentRow,
   findFreeDocumentName,
@@ -21,6 +22,7 @@ import {
 import { RenameConflictError, nameConflictWith } from './name-conflict'
 import { refuseUnseenHolder } from './name-holder'
 import { documentDisplayName, validateDocumentName } from './display-name'
+import { isPage } from '@/lib/pages/page-document'
 import { findDocumentForSession, getAccessibleDocument } from './access'
 import { eraseDocument } from './forget'
 import { declareOrLeaveToReconcile } from './declare-changed'
@@ -63,28 +65,42 @@ export async function updateDocumentTags(
   return topics === undefined ? { id: doc.id, tags } : { id: doc.id, tags, topics }
 }
 
+const NAMING_ATTEMPTS = 4
+
+async function showUnder(session: AuthorizedSession, doc: Document, place: DocumentNamePlace, wanted: string, onConflict?: 'keep_both'): Promise<string | null> {
+  const { organizationId } = session
+  let name = wanted
+  for (let attempt = 1; ; attempt += 1) {
+    const displayName = name === doc.filename ? null : name
+    const holder = await setDocumentDisplayNameInFolder(organizationId, place, doc.id, displayName, name)
+    if (!holder) return displayName
+    if (onConflict !== 'keep_both' || attempt === NAMING_ATTEMPTS) return refuseNameTaken(session, doc, place, holder, name)
+    name = await findFreeDocumentName(organizationId, place, wanted, { excluding: doc.id })
+  }
+}
+
 export async function renameDocument(
   session: AuthorizedSession,
   documentId: string,
   requestedName: string | null,
-  request: Request
+  request: Request | undefined,
+  onConflict?: 'keep_both'
 ): Promise<{ id: string; filename: string; displayName: string | null }> {
   const doc = await getAccessibleDocument(session, documentId, 'write')
 
-  let displayName: string | null = null
+  let wanted = doc.filename
   if (requestedName !== null) {
-    const validated = validateDocumentName(requestedName)
+    const validated = validateDocumentName(requestedName, { isTitle: isPage(doc) })
     if (!validated.ok) {
       throw new BadRequestError('The document name is not usable', { reason: validated.reason })
     }
-    displayName = validated.value === doc.filename ? null : validated.value
+    wanted = validated.value
   }
-  const shownName = displayName ?? doc.filename
   const place: DocumentNamePlace =
     doc.folderId === null ? { folderId: null, collectionName: doc.collectionName } : { folderId: doc.folderId }
-  const holder = await setDocumentDisplayNameInFolder(session.organizationId, place, documentId, displayName, shownName)
-  if (holder) await refuseNameTaken(session, doc, place, holder, shownName)
+  const displayName = await showUnder(session, doc, place, wanted, onConflict)
   publishShelfChanged(session.organizationId, documentShelf(doc))
+  publishNameChanged(documentId)
 
   await declareOrLeaveToReconcile(session.organizationId, [documentId], 'rename')
 

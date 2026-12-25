@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import asyncio
 import json
+import re
+from dataclasses import replace
 from typing import Any
 from unittest.mock import MagicMock
 
@@ -86,6 +88,8 @@ class TestTheEvidenceIsData:
             build_messages(
                 _evidence(
                     records=["tasks-list (read): ..."],
+                    refused_calls=["issue-get: needs a project"],
+                    lookup_notes=["§ 63, version of 2026-07-15"],
                     measurements=["2,70 m"],
                     readings=["Gangbreite 1,10 m"],
                     quotes_found=["mindestens 1,20 m"],
@@ -96,6 +100,8 @@ class TestTheEvidenceIsData:
 
         assert data["records"] == ["tasks-list (read): ..."] and data["measurements"] == ["2,70 m"]
         assert data["readings_off_drawings"] == ["Gangbreite 1,10 m"]
+        assert data["refused_calls"] == ["issue-get: needs a project"]
+        assert data["lookup_notes"] == ["§ 63, version of 2026-07-15"]
         assert data["quotations_found_verbatim"] == ["mindestens 1,20 m"]
         assert data["quotations_not_found_in_their_passage"] == ["zwei Fenster"]
 
@@ -136,6 +142,12 @@ class TestThePassagesGoInWhole:
 
 class TestTheReply:
     ANSWER = "Die Treppe ist 1,50 m breit [1]. Laut OIB-RL 4 genügen 1,20 m."
+    READ = Evidence(
+        question="Wie breit ist die Treppe?",
+        answer=ANSWER,
+        passages=[Passage("[1] Schnitt A-A", "Treppenlauf, lichte Breite 1,10 m", cited=True)],
+        records=['project-approvals-list (read): {"projectId": "p1"} -> {"items": [{"status": "pending"}]}'],
+    )
 
     def test_the_findings_are_read_and_the_level_is_derived_from_them(self):
         reply = {
@@ -145,6 +157,7 @@ class TestTheReply:
                     "problem": "contradicted",
                     "citation": "[1]",
                     "regulation": "none",
+                    "evidence_says": "lichte Breite 1,10 m",
                     "reason": "1,10 m im Schnitt",
                     "source": "[1]",
                 },
@@ -159,7 +172,7 @@ class TestTheReply:
             ],
         }
 
-        check = parse_reply(json.dumps(reply), self.ANSWER)
+        check = parse_reply(json.dumps(reply), self.READ)
 
         assert check is not None and check.level == "low"
         assert [f.to_wire() for f in check.findings] == [
@@ -172,13 +185,17 @@ class TestTheReply:
             ([], "high"),
             ([{"problem": "unbacked", "citation": "[1]", "source": "[1]"}], "medium"),
             ([{"problem": "unbacked", "citation": "none", "regulation": "OIB-RL 4 Mindestbreite"}], "medium"),
+            ([{"problem": "omitted", "citation": "[1]"}], "high"),
+            ([{"problem": "omitted", "citation": "[1]"}, {"problem": "unbacked", "citation": "[1]"}], "medium"),
             ([{"problem": "unbacked", "citation": "[1]"}, {"problem": "contradicted", "citation": "[1]"}], "low"),
         ],
     )
-    def test_the_level_is_high_without_findings_medium_with_any_low_with_a_contradiction(self, findings, level):
-        full = [{"statement": "s", "reason": "r", "source": "[1]", **f} for f in findings]
+    def test_the_level_is_high_when_all_held_medium_with_a_doubt_low_with_a_contradiction(self, findings, level):
+        full = [
+            {"statement": "s", "reason": "r", "source": "[1]", "evidence_says": "Breite 1,10 m", **f} for f in findings
+        ]
 
-        assert parse_reply(json.dumps({"findings": full}), self.ANSWER).level == level
+        assert parse_reply(json.dumps({"findings": full}), self.READ).level == level
 
     def test_an_uncited_statement_that_names_no_regulation_is_no_finding(self):
         about_the_person = {
@@ -190,7 +207,7 @@ class TestTheReply:
             "source": "none",
         }
 
-        check = parse_reply(json.dumps({"findings": [about_the_person]}), self.ANSWER)
+        check = parse_reply(json.dumps({"findings": [about_the_person]}), self.READ)
 
         assert check.findings == () and check.level == "high"
 
@@ -212,11 +229,12 @@ class TestTheReply:
             "problem": "contradicted",
             "citation": "[1]",
             "regulation": "none",
+            "evidence_says": "1,10 m",
             "reason": "1,10 m",
             "source": "[1] Schnitt",
         }
 
-        check = parse_reply(json.dumps({"findings": [*memory, cited]}), answer)
+        check = parse_reply(json.dumps({"findings": [*memory, cited]}), replace(self.READ, answer=answer))
 
         assert [f.statement for f in check.findings] == ["1,50 m breit"]
 
@@ -230,7 +248,7 @@ class TestTheReply:
             "source": "[7]",
         }
 
-        assert parse_reply(json.dumps({"findings": [ghost]}), self.ANSWER).findings == ()
+        assert parse_reply(json.dumps({"findings": [ghost]}), self.READ).findings == ()
 
     def test_an_uncited_contradiction_stands_only_with_the_evidence_that_contradicts_it(self):
         bare = {
@@ -241,10 +259,10 @@ class TestTheReply:
             "reason": "r",
             "source": "none",
         }
-        named = {**bare, "source": "project-approvals-list"}
+        named = {**bare, "source": "project-approvals-list", "evidence_says": '"status": "pending"'}
 
-        assert parse_reply(json.dumps({"findings": [bare]}), self.ANSWER).findings == ()
-        assert len(parse_reply(json.dumps({"findings": [named]}), self.ANSWER).findings) == 1
+        assert parse_reply(json.dumps({"findings": [bare]}), self.READ).findings == ()
+        assert len(parse_reply(json.dumps({"findings": [named]}), self.READ).findings) == 1
 
     def test_a_cited_finding_without_a_source_is_checked_against_its_marker(self):
         silent = {
@@ -256,15 +274,41 @@ class TestTheReply:
             "source": "none",
         }
 
-        [finding] = parse_reply(json.dumps({"findings": [silent]}), self.ANSWER).findings
+        [finding] = parse_reply(json.dumps({"findings": [silent]}), self.READ).findings
 
         assert finding.source == "[1]" and claim_judge.finding_kind(finding) == "source_silent"
 
-    def test_the_prompt_counts_an_omitted_condition_as_a_contradiction(self):
+    def _judged(self, **fields) -> tuple[str, str]:
+        base = {"statement": "s", "problem": "contradicted", "citation": "[1]", "reason": "r", "source": "[1]"}
+        check = parse_reply(json.dumps({"findings": [{**base, **fields}]}), self.READ)
+        [finding] = check.findings
+        return finding.problem, check.level
+
+    def test_a_contradiction_stands_on_words_the_evidence_holds(self):
+        assert self._judged(evidence_says="„Treppenlauf, … Breite 1,10\u00a0m“") == ("contradicted", "low")
+
+    def test_a_contradiction_that_copies_no_words_is_a_condition_left_out_and_lowers_nothing(self):
+        assert self._judged() == ("omitted", "high") and self._judged(evidence_says="none") == ("omitted", "high")
+
+    def test_a_contradiction_whose_words_stand_nowhere_is_unproven(self):
+        assert self._judged(evidence_says="lichte Breite 0,90 m") == ("unbacked", "medium")
+
+    def test_the_prompt_calls_a_condition_left_out_a_note_and_says_when_it_is_none(self):
         prompt = claim_judge.SYSTEM_PROMPT
 
-        assert "leaving out a condition, exception, footnote, limit or scope" in prompt
-        assert "makes the statement contradicted" in prompt
+        assert "This is a note, never a contradiction" in prompt
+        assert "or says that conditions, exceptions or limits apply" in prompt
+
+    def test_the_prompt_names_no_language_and_no_country(self):
+        assert not re.search(r"german|austria|deutsch|österreich|§", claim_judge.SYSTEM_PROMPT, re.IGNORECASE)
+
+    def test_notes_never_push_a_doubt_out_of_the_bounded_list(self):
+        note = {"statement": "n", "problem": "omitted", "citation": "[1]", "reason": "r", "source": "[1]"}
+        doubt = {**note, "statement": "d", "problem": "unbacked"}
+
+        check = parse_reply(json.dumps({"findings": [note] * claim_judge.MAX_FINDINGS + [doubt]}), self.READ)
+
+        assert check.findings[0].statement == "d" and len(check.findings) == claim_judge.MAX_FINDINGS
 
     def test_a_long_reason_is_kept_up_to_the_finding_limit(self):
         reason = (
@@ -285,7 +329,7 @@ class TestTheReply:
             "open_points": [],
         }
 
-        [finding] = parse_reply(json.dumps(reply), self.ANSWER).findings
+        [finding] = parse_reply(json.dumps(reply), self.READ).findings
 
         assert len(finding.reason) == claim_judge.MAX_FINDING_REASON_CHARS
         assert finding.reason.startswith("Fußnote 5 erlaubt R 60")
@@ -304,47 +348,97 @@ class TestTheReply:
             for i in range(20)
         ]
 
-        check = parse_reply(json.dumps({"findings": many}), self.ANSWER)
+        check = parse_reply(json.dumps({"findings": many}), self.READ)
 
         assert len(check.findings) == claim_judge.MAX_FINDINGS
+
+    @pytest.mark.parametrize(
+        ("named", "checked", "level"),
+        [
+            ([], 0, None),
+            (["tasks-list"], 0, None),
+            (["project-approvals-list"], 1, "high"),
+            (["project-approvals-list (read)", "measurements", "readings_off_drawings"], 2, "high"),
+        ],
+    )
+    def test_without_a_citation_only_what_was_read_and_bears_the_answer_out_gives_a_level(self, named, checked, level):
+        uncited = replace(self.READ, passages=[], measurements=["2,70 m"])
+
+        check = parse_reply(json.dumps({"findings": [], "borne_out_by": named}), uncited)
+
+        assert (check.sources_checked, check.level) == (checked, level)
+
+    @pytest.mark.parametrize(
+        ("read_in", "not_read", "found"),
+        [
+            (["project-approvals-list (read)"], "none", []),
+            (["[1] Schnitt A-A"], "none", []),
+            (["project-approvals-list"], "Das Prüfprotokoll", [("Das Prüfprotokoll", "project-approvals-list")]),
+            ([], "none", [("", "none")]),
+            (["a list nobody read"], "none", [("", "none")]),
+        ],
+    )
+    def test_an_absence_is_proven_only_by_something_that_was_read_and_covers_it(self, read_in, not_read, found):
+        absence = {"statement": "Sonst ist nichts offen.", "read_in": read_in, "not_read": not_read}
+
+        check = parse_reply(json.dumps({"absences": [absence], "findings": []}), self.READ)
+
+        assert [(f.reason, f.source) for f in check.findings] == found
+        assert check.level == ("medium" if found else "high")
+        assert {f.problem for f in check.findings} <= {"uncovered"}
+
+    def test_a_block_of_the_evidence_is_no_source_a_reader_could_open(self):
+        finding = {"statement": "s", "problem": "unbacked", "citation": "[1]", "reason": "r", "source": "lookup_notes"}
+
+        [read] = parse_reply(json.dumps({"findings": [finding]}), self.READ).findings
+
+        assert read.source == "[1]"
+
+    def test_a_record_a_finding_was_held_against_counts_as_checked(self):
+        finding = {"statement": "s", "problem": "contradicted", "citation": "none", "reason": "r"}
+        named = {**finding, "source": "project-approvals-list", "evidence_says": '"status": "pending"'}
+
+        check = parse_reply(json.dumps({"findings": [named]}), replace(self.READ, passages=[]))
+
+        assert (check.level, check.sources_checked) == ("low", 1)
 
     def test_the_open_points_are_read_trimmed_and_bounded(self):
         points = ["Bindung nicht an der Quelle geprüft", "  ", *(f"Punkt {i}" for i in range(9))]
 
-        check = parse_reply(json.dumps({"findings": [], "open_points": points}))
+        check = parse_reply(json.dumps({"findings": [], "open_points": points}), self.READ)
 
         assert check.open_points[0] == "Bindung nicht an der Quelle geprüft"
         assert len(check.open_points) == claim_judge.MAX_OPEN_POINTS and "" not in check.open_points
 
     def test_a_reply_without_open_points_names_none(self):
-        check = parse_reply('{"findings": []}')
+        check = parse_reply('{"findings": []}', self.READ)
 
         assert check is not None and check.open_points == ()
 
     @pytest.mark.parametrize("value", [None, "Bindung nicht geprüft", [None, 3, {"x": 1}]])
     def test_open_points_that_are_no_list_of_strings_name_none(self, value):
-        check = parse_reply(json.dumps({"findings": [], "open_points": value}))
+        check = parse_reply(json.dumps({"findings": [], "open_points": value}), self.READ)
 
         assert check is not None and check.level == "high" and check.open_points == ()
 
     def test_the_strings_among_mixed_open_points_are_kept(self):
-        check = parse_reply(json.dumps({"findings": [], "open_points": [1, "offen: Bindung"]}))
+        check = parse_reply(json.dumps({"findings": [], "open_points": [1, "offen: Bindung"]}), self.READ)
 
         assert check.open_points == ("offen: Bindung",)
 
     def test_a_reply_that_is_no_such_object_is_none(self):
-        assert parse_reply("Alles belegt.") is None
-        assert parse_reply('{"findings": [{"statement": "s", "problem": "wrong"}]}') is None
-        assert parse_reply('{"level": "high"}') is None
+        assert parse_reply("Alles belegt.", self.READ) is None
+        assert parse_reply('{"findings": [{"statement": "s", "problem": "wrong"}]}', self.READ) is None
+        assert parse_reply('{"level": "high"}', self.READ) is None
 
 
 class TestTheCall:
     async def test_one_structured_call_at_temperature_zero(self):
         model = _Model()
 
-        check = await llm_judge(model)(_evidence())
+        check = await llm_judge(model)(_evidence(Passage("[1] OIB", "1,50 m", cited=True)))
 
-        assert check is not None and check.level == "high"
+        assert not isinstance(check, Unavailable) and check.level == "high"
         assert {"temperature": 0, "max_tokens": claim_judge.MAX_OUTPUT_TOKENS} in model.bound
         assert any("response_format" in kwargs for kwargs in model.bound)
         assert model.one_shot is True
@@ -407,7 +501,7 @@ class TestTheCall:
         assert {"answer_check_elapsed_ms", "answer_check_evidence_chars", "answer_check_answer_chars"} <= set(metadata)
 
     async def test_a_long_exception_class_name_fits_the_wire(self):
-        from agent.common.wire_v2 import ConfidenceCheck
+        from agent.common.wire_confidence import ConfidenceCheck
 
         long_error = type("E" * 150, (RuntimeError,), {})
         outcome = await llm_judge(_Model(error=long_error("x")))(_evidence())
@@ -541,7 +635,7 @@ async def test_a_provider_that_refuses_the_cache_switch_still_gets_judged():
 
     check = await llm_judge(model)(_evidence())
 
-    assert check is not None and check.level == "high"
+    assert not isinstance(check, Unavailable) and check.findings == ()
     assert model.one_shot is False
 
 

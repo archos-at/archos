@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import pytest
 from public_sources.lookup import Locus
 
 from agent.knowledge.law_lookup.address import _first_section
@@ -7,6 +8,7 @@ from agent.knowledge.law_lookup.address import _list_from
 from agent.knowledge.law_lookup.locus import compile_grammar
 from agent.knowledge.law_lookup.sections import split_sections
 from agent.knowledge.law_lookup.sections import subsection_body
+from agent.knowledge.law_lookup.sections import subsection_numbers
 
 _LOCUS = Locus(
     units=({"sign": "Art", "forms": ("Article", "Art"), "dot": True},),
@@ -35,8 +37,30 @@ def test_a_part_after_a_provision_is_a_qualifier_not_a_provision():
     assert _GRAMMAR.subsection.search("Article 5 paragraph 2").group(1) == "2"
 
 
-def test_a_german_sign_is_nothing_to_this_grammar():
-    assert _first_section("§ 63 Abs 1", _GRAMMAR) == ("", "", -1)
+@pytest.mark.parametrize(
+    ("mark", "inserted", "text"),
+    [
+        ("({number})", "2a", "Article 3. (1) One.\n(2) Two of 1 kind.\n(2a) Inserted.\nArticle 4. (1) Next."),
+        ("{number} ", "2bis", "Article 3. 1 One.\n2 Two of 1 kind.\n2bis Inserted.\nArticle 4. 1 Next."),
+        ("{number}. ", "2-bis", "Article 3. 1. One.\n2. Two of 1 kind.\n2-bis. Inserted.\nArticle 4. 1. Next."),
+    ],
+)
+def test_the_record_says_how_a_subsection_number_is_written(mark, inserted, text):
+    grammar = compile_grammar(
+        _LOCUS.model_copy(update={"subsection_mark": mark, "inserted_suffixes": ("bis", "-bis", "ter", "-ter")})
+    )
+    article, _next = split_sections(text, grammar)
+
+    assert subsection_numbers(article.body, grammar) == ["1", "2", inserted]
+    assert subsection_body(article, "2", grammar)[0].endswith("Two of 1 kind.")
+    assert subsection_body(article, inserted, grammar)[0].endswith("Inserted.")
+
+
+@pytest.mark.parametrize("line", ["2.5 metres is the least height.", "2nd floors count.", "12 metres"])
+def test_a_figure_that_opens_a_line_is_no_mark_with_a_full_stop(line):
+    grammar = compile_grammar(_LOCUS.model_copy(update={"subsection_mark": "{number}. "}))
+
+    assert subsection_numbers(f"Article 3. 1. One.\n{line}", grammar) == ["1"]
 
 
 def test_the_text_splits_on_the_records_sign():

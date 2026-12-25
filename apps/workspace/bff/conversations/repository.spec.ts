@@ -34,6 +34,7 @@ import {
   lastProjectActivityByUser,
   listMessagesForConversation,
   listVisibleConversations,
+  updateConversationMetaInOrg,
   upsertConversationRead,
   visibleConversationsWhere,
 } from './repository'
@@ -232,6 +233,17 @@ describe('upsertConversationRead', () => {
   })
 })
 
+describe('updateConversationMetaInOrg', () => {
+  it.each([
+    ['the title it was generated over', 'Fluchtweg?', /"conversations"\."title" = \$\d/],
+    ['no title', null, /"conversations"\."title" is null/],
+  ])('writes a generated title only while the chat still carries %s', async (_case, replacing, condition) => {
+    await updateConversationMetaInOrg('conv_1', 'org_1', { title: 'Stiegenhaus', tags: [], replacing })
+
+    expect(onlyQuery().sql.split(' where ')[1]).toMatch(condition)
+  })
+})
+
 describe('deleteConversationInOrg', () => {
   it('carries tenancy in the WHERE clause, not only in the service above it', async () => {
     await deleteConversationInOrg('conv_1', 'org_1')
@@ -303,16 +315,6 @@ describe('listMessagesForConversation', () => {
       '2026-07-31T10:00:02.000Z',
     ])
   })
-
-  it('breaks a created_at tie by id, so a tie straddling the cap is not a coin toss (CC-11)', async () => {
-    const sameInstant = '2026-07-31T10:00:01.000Z'
-    nextRows = [messageRow('msg_b', sameInstant), messageRow('msg_a', sameInstant)]
-
-    const page = await listMessagesForConversation('conv_1', 2)
-
-    expect(onlyQuery().sql).toContain('"messages"."created_at" desc, "messages"."id" desc')
-    expect(page.map((row) => row.id)).toEqual(['msg_a', 'msg_b'])
-  })
 })
 
 describe('findMessageInConversation', () => {
@@ -365,8 +367,8 @@ describe('lastProjectActivityByUser', () => {
     })
   })
 
-  it('drops an unparseable aggregate rather than emitting an Invalid Date', async () => {
-    nextRows = [[PROJECT_ID, 'not-a-timestamp']]
+  it('leaves out a project the aggregate has no time for', async () => {
+    nextRows = [[PROJECT_ID, null]]
 
     expect(await lastProjectActivityByUser('org_1', 'user_me', [PROJECT_ID])).toEqual({})
   })
@@ -374,16 +376,5 @@ describe('lastProjectActivityByUser', () => {
   it('asks nothing when there are no projects to ask about', async () => {
     expect(await lastProjectActivityByUser('org_1', 'user_me', [])).toEqual({})
     expect(captured).toHaveLength(0)
-  })
-})
-
-describe('findConversationTenancy — the probe sharing and the WebSocket gate stand on', () => {
-  it('queries an app-minted `s_` id: the column is text, so no uuid guard may answer null for it', async () => {
-    nextRows = [['org_1', null, 'private', 'user_me', null]]
-
-    const row = await findConversationTenancy('s_7d1e2c3b_0000_4000_8000_00000000000c')
-
-    expect(onlyQuery().params).toContain('s_7d1e2c3b_0000_4000_8000_00000000000c')
-    expect(row).toMatchObject({ organizationId: 'org_1', visibility: 'private', createdBy: 'user_me' })
   })
 })

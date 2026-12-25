@@ -5,6 +5,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { BookOpen, CheckCircle2, ChevronDown, FileText, XCircle } from 'lucide-react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import {
   AnimatePresence,
   motion,
@@ -243,8 +244,9 @@ export function RunBlock({
         : t('review.rejectedAnon')
 
   const rounds = stepsInPhase(ledger, 'researching')
-  const reached = RUN_PHASES.filter((phase) => phaseState(ledger, phase) === 'done').length
-  const halted = !live && status !== 'done' && reached < RUN_PHASES.length
+  const reached =
+    status === 'done' ? RUN_PHASES.length : RUN_PHASES.filter((phase) => phaseState(ledger, phase) === 'done').length
+  const halted = !live && reached < RUN_PHASES.length
   const closing = before !== null || reviewLine !== null
 
   return (
@@ -272,7 +274,7 @@ export function RunBlock({
                   the title — and the state is on the section's own label. */}
               <button
                 type="button"
-                className="duration-snap focus-visible:ring-ring/60 group flex min-w-0 flex-1 basis-40 cursor-pointer items-center gap-2 rounded-md pointer-coarse:min-h-11 text-left outline-none transition-colors ease-out focus-visible:ring-2 motion-reduce:transition-none"
+                className="duration-snap focus-visible:ring-ring/60 group flex min-w-0 flex-1 basis-40 cursor-pointer items-center gap-2 rounded-md pointer-coarse:min-h-11 text-left transition-colors ease-out focus-visible:ring-2 motion-reduce:transition-none"
               >
                 <RunStatusGlyph status={status} size="sm" delay={landing?.glyph ?? 0} />
                 <span
@@ -348,16 +350,18 @@ export function RunBlock({
           {/* A refused or failed „Unterlage hinzufügen", where it was pressed:
               the picker has closed, and a document that silently never reached
               the run reads as one the run is about to read. */}
-          {addDocumentFailure && (
-            <p
-              className="text-error flex items-start gap-1.5 text-xs leading-[1.5]"
-              role="alert"
-              data-testid="run-add-document-failure"
-            >
-              <XCircle className="mt-0.5 size-3 shrink-0" aria-hidden />
-              <span>{addDocumentFailure}</span>
-            </p>
-          )}
+          <Arrival>
+            {addDocumentFailure && (
+              <p
+                className="text-error flex items-start gap-1.5 text-xs leading-[1.5]"
+                role="alert"
+                data-testid="run-add-document-failure"
+              >
+                <XCircle className="mt-0.5 size-3 shrink-0" aria-hidden />
+                <span>{addDocumentFailure}</span>
+              </p>
+            )}
+          </Arrival>
         </div>
 
         {/* The body grows out of the stand — height plus opacity, a
@@ -415,7 +419,7 @@ export function RunBlock({
                             <button
                               type="button"
                               onClick={() => onOpenDocument(row.doc)}
-                              className="focus-visible:ring-ring/60 max-w-full rounded-overlay text-left focus-visible:outline-none focus-visible:ring-2"
+                              className="focus-visible:ring-ring/60 max-w-full rounded-overlay text-left focus-visible:ring-2"
                               aria-label={t('documents.open', { name: label })}
                             >
                               <SourceSignalChip

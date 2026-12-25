@@ -49,7 +49,7 @@ import { ensureDocumentThread } from './document-thread'
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
 import { cornersOfBox, spansAnArea, type PagePoint } from './measure-shapes'
 import { markRegion } from './region'
-import { MAX_WAKE_WAITS, runAgentWake, waitAfter, WAKE_REQUIRES } from './wake-job'
+import { MAX_WAKE_WAITS, runAgentWake, waitAfter } from './wake-job'
 import { countWakes, findWake, handBackDelegation, settleWake } from './wake-repository'
 import { delegationEventId, documentThreadConversationId, wakeTurnId } from './wake-ids'
 
@@ -152,7 +152,13 @@ describe('a wake that runs', () => {
     const request = sentRequest()
     expect(request.url).toBe('ws://aiq-agent:8000/websocket')
     expect(request.conversationId).toBe(THREAD)
-    expect(request.requires).toEqual(WAKE_REQUIRES)
+    expect([...request.requires].sort()).toEqual([
+      'user_message.focus_region',
+      'user_message.focus_region.points',
+      'user_message.if_idle',
+      'user_message.reply_in_thread',
+      'user_message.trigger',
+    ])
     expect(request.message).toEqual({
       type: 'user_message',
       conversation_id: THREAD,
@@ -171,6 +177,28 @@ describe('a wake that runs', () => {
     expect(settleWake).toHaveBeenCalledWith('org_1', WAKE_ID, { status: 'started' })
   })
 
+  it('hands an Anmerkung on words over as those words, and names its thread by what woke it', async () => {
+    vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...MARK, shape: 'point', anchor: 'passage', passageExact: 'Die Tür ist breit' })
+    await runAgentWake('org_1', PAYLOAD, NOT_LAST)
+
+    const { message, requires } = sentRequest()
+    expect(message).toMatchObject({
+      focus_passage: { text: 'Die Tür ist breit' },
+      reply_in_thread: true,
+      trigger: { annotation_id: MARK_ID },
+    })
+    expect(message).not.toHaveProperty('focus_region')
+    expect(requires).toContain('user_message.focus_passage')
+    expect(requires).not.toContain('user_message.focus_region')
+  })
+
+  it('waits for an agent host that takes the thread from what woke it: an older one would not withhold restricted sources there', async () => {
+    vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...MARK, anchor: 'passage', passageExact: 'Die Tür ist breit' })
+    await runAgentWake('org_1', PAYLOAD, NOT_LAST)
+
+    expect(sentRequest().requires).toContain('user_message.reply_in_thread.trigger')
+  })
+
   it('hands a free-shape Anmerkung over as its own outline, and a pin as the box around it', async () => {
     const outline: PagePoint[] = [
       [0.1, 0.2],
@@ -179,6 +207,7 @@ describe('a wake that runs', () => {
     ]
     vi.mocked(findDocumentAnnotation).mockResolvedValue({ ...MARK, shape: 'polygon', points: outline, w: null, h: null })
     await runAgentWake('org_1', PAYLOAD, NOT_LAST)
+    expect(vi.mocked(ensureDocumentThread).mock.calls[0]?.[2]).toEqual({ startedByAgent: true })
     expect(sentRequest().message.focus_region).toEqual({ page: 2, points: outline, annotation_id: MARK_ID })
 
     vi.mocked(runHeadlessTurn).mockClear()
@@ -501,13 +530,14 @@ describe('a wake that ends without an answer', () => {
     log.mockRestore()
   })
 
-  it('tells nobody when another end settled the wake first', async () => {
+  it('tells nobody and records nothing when another end settled the wake first', async () => {
     vi.mocked(settleWake).mockResolvedValue(false)
     vi.mocked(resolveTurnContext).mockRejectedValue(new TurnBudgetExhaustedError('user'))
 
     await runAgentWake('org_1', PAYLOAD, NOT_LAST)
 
     expect(onWakeEnded).not.toHaveBeenCalled()
+    expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 })
 
@@ -576,15 +606,6 @@ describe('the audit trail of a wake the job ended', () => {
     log.mockRestore()
     expect(audited()).toHaveLength(1)
     expect(audited()[0].metadata).toMatchObject({ handedBack: false })
-  })
-
-  it('records nothing when another end settled the wake first', async () => {
-    vi.mocked(settleWake).mockResolvedValue(false)
-    vi.mocked(resolveTurnContext).mockRejectedValue(new TurnBudgetExhaustedError('user'))
-
-    await runAgentWake('org_1', PAYLOAD, NOT_LAST)
-
-    expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
   it('keeps agent.wake.suppressed for a wake held before the agent was asked', async () => {

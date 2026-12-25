@@ -33,6 +33,8 @@ import {
   pruneResolvedAssumptions,
   pruneResolvedUnknowns,
 } from './patch-engine'
+import { getLocale } from '@/i18n/server'
+import { intakeDefinitionIn } from './intake-words'
 import { projectIntakeDefinitionV1 } from './intake-definition'
 import type { ProjectIntakeDefinition } from './intake-types'
 import { validateProfilePatchVocabulary } from './intake-vocabulary'
@@ -182,7 +184,7 @@ export async function getProjectIntakeDefinition(
   projectId: string
 ): Promise<ProjectIntakeDefinition> {
   await requireProjectAccess(session, projectId, 'project:view')
-  return projectIntakeDefinitionV1
+  return intakeDefinitionIn(await getLocale())
 }
 
 interface BackendConsistencyFinding {

@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
-import { NextRequest } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { artImage } from '@/lib/art'
 
 const mockMiddleware = vi.fn()
@@ -35,8 +35,10 @@ describe('AuthKit v4 proxy', () => {
             '/auth/error',
             '/api/internal/(.*)',
             '/api/mcp',
+            '/api/mcp/server-card',
             '/api/a2a',
             '/api/platform/mcp',
+            '/api/connectors/client-metadata',
             '/api/webhooks/posthog-support',
             '/.well-known/(.*)',
             '/api/documents/(.*)/image',
@@ -133,9 +135,9 @@ function locationOf(response: ProxyResponse): URL {
 }
 
 describe('a redirect that cannot complete', () => {
-  test('is replaced by our sign-in route when a client-side navigation asks for the page', async () => {
+  test('is replaced by our sign-in route, without the router’s own query, when a browser opens an address the router fetched', async () => {
     const request = new NextRequest('https://app.dev.piloti.at/app/projects/abc/chat?_rsc=1x&tab=files', {
-      headers: { accept: 'text/x-component', rsc: '1' },
+      headers: { accept: 'text/html' },
     })
 
     const response = await throughProxy(request, authkitRedirect())
@@ -147,7 +149,7 @@ describe('a redirect that cannot complete', () => {
 
   test('names the sign-in route by an absolute URL on the public origin', async () => {
     vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.dev.piloti.at/api/auth/callback')
-    const request = new NextRequest('http://frontend:3000/app/projects', { headers: { accept: 'application/json' } })
+    const request = new NextRequest('http://frontend:3000/app/projects', { headers: { accept: 'text/html' } })
 
     const location = (await throughProxy(request, authkitRedirect()))?.headers.get('location') ?? ''
 
@@ -160,7 +162,7 @@ describe('a redirect that cannot complete', () => {
   test('falls back to the request origin when no redirect URI is configured', async () => {
     vi.stubEnv('WORKOS_REDIRECT_URI', '')
     vi.stubEnv('NEXT_PUBLIC_WORKOS_REDIRECT_URI', '')
-    const request = new NextRequest('https://app.dev.piloti.at/app/projects', { headers: { accept: 'application/json' } })
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects', { headers: { accept: 'text/html' } })
 
     const location = (await throughProxy(request, authkitRedirect()))?.headers.get('location') ?? ''
 
@@ -193,6 +195,57 @@ describe('a redirect that cannot complete', () => {
 
     expect(response?.headers.getSetCookie()).toEqual([clearing])
     expect(response?.headers.get('cache-control')).toBe('no-store')
+  })
+})
+
+describe('a page the open app fetches after the session has ended', () => {
+  const fetched = (path: string, dest: string) =>
+    new NextRequest(`https://app.dev.piloti.at${path}`, { headers: { 'sec-fetch-dest': dest } })
+
+  test('is refused in place, so Next opens the address instead of waiting for a connection', async () => {
+    const response = await throughProxy(fetched('/app/projects?_rsc=1x', 'empty'), authkitRedirect())
+
+    expect(response?.status).toBe(401)
+    expect(response?.headers.get('location')).toBeNull()
+    expect(response?.headers.get('content-type')).toBe('text/plain')
+    expect(response?.headers.get('cache-control')).toBe('no-store')
+  })
+
+  test('says the words on which AuthKit reloads a tab the person comes back to', async () => {
+    const response = await throughProxy(fetched('/app/projects', 'empty'), authkitRedirect())
+    expect(await response?.text()).toBe('Failed to fetch')
+  })
+
+  test.each([
+    ['a page fetch', { accept: '*/*' }],
+    ['a server action', { accept: 'text/x-component', 'next-action': 'a1' }],
+  ])('refuses %s in place too when the browser does not say what it fetches for', async (_kind, headers) => {
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects', { headers })
+    expect((await throughProxy(request, authkitRedirect()))?.status).toBe(401)
+  })
+
+  test('leads a browser that does not say so to the sign-in when it opens the address', async () => {
+    const request = new NextRequest('https://app.dev.piloti.at/app/projects', { headers: { accept: 'text/html,application/xhtml+xml,*/*;q=0.8' } })
+    expect(locationOf(await throughProxy(request, authkitRedirect())).pathname).toBe('/api/auth/signin')
+  })
+
+  test('still leads to the sign-in when the browser itself opens the address', async () => {
+    const response = await throughProxy(fetched('/app/projects', 'document'), authkitRedirect())
+
+    expect(locationOf(response).pathname).toBe('/api/auth/signin')
+  })
+
+  test.each(['/app/projects', '/api/documents'])('marks the refusal of %s, so the page knows the session is over', async (path) => {
+    const response = await throughProxy(fetched(path, 'empty'), authkitRedirect())
+
+    expect(response?.status).toBe(401)
+    expect(response?.headers.get('x-signed-out')).toBe('1')
+  })
+
+  test('passes a signed-in answer through', async () => {
+    const response = await throughProxy(fetched('/app/projects?_rsc=1x', 'empty'), NextResponse.next())
+
+    expect(response?.status).toBe(200)
   })
 })
 
@@ -372,5 +425,97 @@ describe('the signed_in cookie for the website', () => {
     const response = await throughProxy(request('wos-session=sealed'), passThrough())
 
     expect(signedInCookie(response)).toBeNull()
+  })
+})
+
+describe('the root address', () => {
+  beforeEach(() => {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.dev.piloti.at/api/auth/callback')
+    vi.stubEnv('LANDING_URL', 'https://dev.piloti.at')
+  })
+  afterEach(() => vi.unstubAllEnvs())
+
+  const root = (query = '', headers: Record<string, string> = {}) =>
+    new NextRequest(`https://app.dev.piloti.at/${query}`, { headers: { 'sec-fetch-dest': 'document', ...headers } })
+  const answering = (...cookies: string[]) => {
+    const headers = new Headers()
+    for (const cookie of cookies) headers.append('set-cookie', cookie)
+    return new Response(null, { status: 200, headers })
+  }
+
+  test('asks a person whose session ran out to sign in, instead of showing the website', async () => {
+    const response = await throughProxy(root('', { cookie: 'wos-session=stale' }), answering('wos-session=; Path=/; Max-Age=0'))
+
+    expect(response?.status).toBe(307)
+    expect(locationOf(response).pathname).toBe('/api/auth/signin')
+    expect(response?.headers.getSetCookie()).toContain('wos-session=; Path=/; Max-Age=0')
+  })
+
+  test('leads a visitor who asked to sign in there with an HTTP redirect, before any page is streamed', async () => {
+    const response = await throughProxy(root('?sign-in'), answering())
+
+    expect(response?.status).toBe(307)
+    expect(response?.headers.get('location')).toBe('https://app.dev.piloti.at/api/auth/signin')
+  })
+
+  test('shows any other signed-out visitor the website, or the sign-in where there is none', async () => {
+    expect((await throughProxy(root(), answering()))?.headers.get('location')).toBe('https://dev.piloti.at')
+
+    vi.stubEnv('LANDING_URL', undefined)
+    expect(locationOf(await throughProxy(root(), answering())).pathname).toBe('/api/auth/signin')
+  })
+
+  test('is left to the page for a person whose session was refreshed, and without required sign-in', async () => {
+    const refreshed = await throughProxy(root('?sign-in', { cookie: 'wos-session=old' }), answering('wos-session=new; Path=/'))
+    expect(refreshed?.status).toBe(200)
+
+    vi.stubEnv('REQUIRE_AUTH', 'false')
+    expect((await throughProxy(root(), answering()))?.status).toBe(200)
+  })
+
+  test('still redirects a monitor, which says neither what it fetches for nor that it wants HTML', async () => {
+    const monitor = new NextRequest('https://app.dev.piloti.at/?sign-in', { headers: { accept: '*/*' } })
+
+    expect((await throughProxy(monitor, answering()))?.status).toBe(307)
+  })
+
+  test.each(['/', '/?sign-in', '/api/auth/signin'])(
+    'answers a script that fetches %s signed out, so the router opens it as a document and no verifier is minted',
+    async (path) => {
+      const fetched = new NextRequest(`https://app.dev.piloti.at${path}`, { headers: { rsc: '1', 'sec-fetch-dest': 'empty' } })
+
+      const response = await throughProxy(fetched, answering())
+
+      expect(response?.status).toBe(401)
+      expect(response?.headers.get('x-signed-out')).toBe('1')
+      expect(response?.headers.getSetCookie()).toEqual([])
+    }
+  )
+})
+
+describe('a /dev preview asked for in a language', () => {
+  const localeOf = async (url: string, cookie = ''): Promise<string | undefined> => {
+    const { inPreviewLanguage } = await import('./proxy')
+    const request = new NextRequest(url, { headers: { 'accept-language': 'en-US', ...(cookie ? { cookie } : {}) } })
+    return inPreviewLanguage(request).cookies.get('locale')?.value
+  }
+
+  beforeEach(() => vi.resetModules())
+  afterEach(() => vi.unstubAllEnvs())
+
+  test('is drawn in it, whatever the capture browser sends or an earlier visit left', async () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    expect(await localeOf('http://localhost:3311/dev/atoms?lang=de')).toBe('de')
+    expect(await localeOf('http://localhost:3311/dev/atoms?lang=en', 'locale=de')).toBe('en')
+  })
+
+  test('leaves every other request’s language to its own cookie', async () => {
+    vi.stubEnv('NODE_ENV', 'development')
+    expect(await localeOf('http://localhost:3311/dev/atoms', 'locale=de')).toBe('de')
+    expect(await localeOf('http://localhost:3311/dev/atoms?lang=xx')).toBeUndefined()
+    expect(await localeOf('http://localhost:3311/app/projects?lang=de')).toBeUndefined()
+    vi.stubEnv('NODE_ENV', 'production')
+    expect(await localeOf('http://localhost:3311/dev/atoms?lang=de')).toBeUndefined()
   })
 })

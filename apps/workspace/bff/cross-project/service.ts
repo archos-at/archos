@@ -10,6 +10,7 @@ import type { Project } from '@/lib/db/schema/projects'
 import type { ListedDocument } from '@/lib/documents/document-listing'
 import { BACKEND_SEARCH_MAX_COLLECTIONS, fetchGroupedSemanticHits, hydrateProjectHits, planProjectSearch, projectsWithinCollectionCap, type GroupedSearchFilters, type ProjectSearchPlan, type SearchedDocument } from '@/lib/documents/semantic-search'
 import { similarityBoostOf } from './project-facts-mirror'
+import { withoutSettledSpellings } from '@/lib/project-intake/same-statement'
 import { buildProjectPromptView } from '@/lib/project-profile/prompt-view'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { askedInProject, audienceReach, personReach, type AudienceReach } from './audience-reach'
@@ -228,7 +229,7 @@ export async function readProjectBrief(
   if (!project) throw new NotFoundError()
   let facts = ''
   try {
-    facts = buildProjectPromptView(project.profile)
+    facts = buildProjectPromptView(withoutSettledSpellings(project.profile))
   } catch {
     // A profile that does not parse has no facts to tell; the name and summary still do.
   }

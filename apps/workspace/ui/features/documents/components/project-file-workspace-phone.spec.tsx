@@ -193,15 +193,6 @@ describe('ProjectFileWorkspace — on a phone', () => {
     expect(screen.queryByTestId('files-upload-fab')).toBeNull()
   })
 
-  it('offers no Outlook import of its own behind ⋯: an archive goes through Hochladen', async () => {
-    const user = userEvent.setup()
-    renderWorkspace(phoneWorkspace({ mailImportEnabled: true, initialRootAccess: 'write' }))
-    await user.click(screen.getByTestId('files-more'))
-    await screen.findByTestId('files-view-list')
-    expect(screen.queryByTestId('mail-import-trigger')).toBeNull()
-    expect(within(screen.getByTestId('files-upload-fab')).getByTestId('project-upload-input').getAttribute('accept')).toMatch(/\.pst/)
-  })
-
   it('files several photos into a folder in one gesture, as one server run, with one message', async () => {
     const user = userEvent.setup()
     const started: Array<{ items: Array<{ kind: string; id: string }>; folderId: unknown }> = []
@@ -271,11 +262,32 @@ describe('ProjectFileWorkspace — on a phone', () => {
     await waitFor(() => expect(useFilePreviewStore.getState().file?.id).toBeDefined())
   })
 
-  it('lets a reader who may only read select (to download a ZIP), but offers no new folder', async () => {
+  it('ends the selection from the menu entry that began it, and leaves the focus on the menu', async () => {
+    const user = userEvent.setup()
+    renderWorkspace(phoneWorkspace())
+    const more = await screen.findByTestId('files-more')
+    const entries = (): string[] => Array.from(screen.getByRole('menu').querySelectorAll('[role^=menuitem]')).map((entry) => entry.textContent ?? '')
+    await user.click(more)
+    await screen.findByTestId('selection-start')
+    const before = entries()
+    await user.click(screen.getByTestId('selection-start'))
+
+    await user.click(more)
+    expect(await screen.findByTestId('selection-start')).toHaveTextContent('Done')
+    expect(entries().map((entry) => (entry === 'Done' ? 'Select' : entry))).toEqual(before)
+    await user.click(screen.getByTestId('selection-start'))
+    await waitFor(() => expect(screen.queryByTestId('selection-bar')).toBeNull())
+
+    await startPicking(user)
+    await user.click(screen.getByTestId('selection-done'))
+    expect(more).toHaveFocus()
+  })
+
+  it('lets a reader who may only read select (to download a ZIP), but add nothing', async () => {
     const user = userEvent.setup()
     renderWorkspace(phoneWorkspace({ initialRootAccess: 'read' }))
     await user.click(await screen.findByTestId('files-more'))
     expect(await screen.findByTestId('selection-start')).toBeInTheDocument()
-    expect(screen.queryByTestId('files-new-folder')).toBeNull()
+    expect(screen.queryByTestId('files-add')).toBeNull()
   })
 })

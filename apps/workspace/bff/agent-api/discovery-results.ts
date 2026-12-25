@@ -17,11 +17,12 @@ import {
   isRedirectBody,
 } from './dispatch'
 import { refusalResult } from './door-problem'
-import { EVIDENCE_KEY, evidenceOf } from './evidence-record'
+import { EVIDENCE_KEY, MAX_EVIDENCE_CHARS, evidenceOf } from './evidence-record'
 import { isRecord } from './json-record'
 import { withLinks } from './links'
 import { type AgentOperation, annotationsOf } from './operation'
-import { type Asked, type Receipt, callOfRoute, printAnswer, printReceipt, printText } from './print'
+import { RECORDS_META_KEY } from './records-meta'
+import { type Asked, type Receipt, callOfRoute, printAnswer, printOutsideAnswer, printReceipt, printText } from './print'
 
 type Structured = Record<string, unknown>
 
@@ -107,6 +108,12 @@ export function fromOperationResult(
   if (isRedirectBody(result.body)) return redirectResult(op.name, result.body.location)
   const body = withLinks(op, input, result.body, origin)
   const asked = { call: callOfRoute(op.name, input), page }
+  const outside = op.outsideAnswer?.(result.body)
+  if (outside) {
+    const printed = printOutsideAnswer(asked, outside, input.idempotencyKey !== undefined)
+    const answered = said(printed, result.body)
+    return outside.failed ? answered : withRecords(answered, { [EVIDENCE_KEY]: printed.slice(0, MAX_EVIDENCE_CHARS) })
+  }
   const text = annotationsOf(op).readOnlyHint ? printAnswer(op, asked, body) : printReceipt(asked, { op, input, body, ...receipt })
   const answer = said(text, body)
   const evidence = evidenceOf(result.body)
@@ -121,13 +128,11 @@ export function sourcesOf(op: BackendOperation, body: unknown): readonly Record<
   return Array.isArray(sources) ? sources.filter(isRecord) : []
 }
 
-export const RECORDS_META_KEY = 'workspace/records'
-
 export function withRecords(answer: CallToolResult, records: Records): CallToolResult {
   return { ...answer, _meta: { ...answer._meta, [RECORDS_META_KEY]: records } }
 }
 
-export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'looks', 'literal', 'grounding', EVIDENCE_KEY] as const
+export const RECORD_KEYS = ['reads', 'measurements', 'read', 'data', 'counts', 'looks', 'literal', 'grounding', 'plan', EVIDENCE_KEY] as const
 
 const SIGNED_TURN_KEYS = ['collections', 'spans'] as const
 

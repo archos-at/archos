@@ -26,6 +26,8 @@ export interface Scenario {
   project?: boolean
   script: TimedBody[]
   afterAnswer?: TimedBody[]
+  /** The turn a reply starts once the asking one has ended. */
+  goesOn?: TimedBody[]
   afterCancel?: (sentText: string) => TimedBody[]
   stopAt?: number
   runMessageAfterMs?: number

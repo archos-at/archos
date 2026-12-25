@@ -57,6 +57,12 @@ beforeEach(() => {
 })
 
 describe('skills live on the page of who holds them (ADR-0203)', () => {
+  test('a section stands with the skills the server read, and asks nothing', () => {
+    render(<SkillsSection holder="user" canWrite initial={{ skills: [PERSONAL, OFFICE], categories: [] }} />)
+    expect(screen.getAllByTestId('skill-row')).toHaveLength(1)
+    expect(listSkillsMock).not.toHaveBeenCalled()
+  })
+
   test('a person’s section lists their own skills only, as rows they may switch', async () => {
     render(<SkillsSection holder="user" canWrite />)
     const section = await screen.findByTestId('skills-section-user')

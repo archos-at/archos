@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { pagePictureParamsSchema, pagePictureQuerySchema } from '@/lib/documents/page-picture-wire'
 import { archiveRequestSchema } from '@/lib/documents/lifecycle-types'
 import { byNameRequestSchema } from '@/lib/documents/by-name-types'
 import {
@@ -117,8 +118,8 @@ export const documentsOperations = [
     summary: 'Move a document to its shelf’s bin',
     description:
       'Deletes a document of a project, the office shelf or the caller’s own shelf restorably: out of every listing and every answer, ' +
-      'in its shelf’s bin until `purgeAfter`. Undo with `act: restore`. A norm leaves through the base knowledge, and a legal hold ' +
-      'refuses it (each 409).',
+      'in its shelf’s bin until `purgeAfter`. The pages inside a page, at every depth, go with it (`subpages` counts them); one the ' +
+      'caller may not delete stays, one level up, named in `stayed`: tell the person both. Undo with `act: restore`. A norm leaves through the base knowledge, and a legal hold refuses it (each 409).',
     method: 'POST',
     path: '/api/documents/[id]/bin',
     params: documentParams,
@@ -130,8 +131,8 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Restore a deleted document from the bin',
     description:
-      'Undoes `act: bin`: brings it back to the folder it came from, and reads it again. One that ' +
-      'went with its folder is refused (409, `details.folderId`): use folder-change with `act: restore`.',
+      'Undoes `act: bin`: brings it back to the folder it came from, and reads it again. A page brings the pages that went with it (`subpages`). ' +
+      'Refused (409): one that went with its folder, or lay in one with its own access list that is deleted too (`details.folderId`: folder-change `act: restore`) or with the page it lies in (`details.documentId`: restore that).',
     method: 'POST',
     path: '/api/documents/[id]/restore',
     params: documentParams,
@@ -155,7 +156,7 @@ export const documentsOperations = [
       'Starts a run that moves the given documents (`documentIds`) and folders (`folderIds`, each with everything in it), all of one ' +
       'shelf, to that shelf’s bin, one by one on the server; a person’s own shelf has a bin of its own. Answers at once with the run in ' +
       '`binning`; follow it with file-run-get `kind: bin`. Files the caller may not delete are listed in `refused` with their reason, ' +
-      'never skipped silently. Undo with file-run-change `act: undo-bin`.',
+      'never skipped silently. The pages inside a page go with it. Undo with file-run-change `act: undo-bin`.',
     method: 'POST',
     path: '/api/documents/bin-runs',
     body: startDocumentBinRunSchema,
@@ -168,7 +169,7 @@ export const documentsOperations = [
     summary: 'Read one multi-document delete run',
     description:
       'The run’s `status` (binning, binned, restoring, restored, failed), `done` of `total`, the documents `binned`, those ' +
-      '`refused` with a reason, and `restorableUntil`. Only its starter reads it.',
+      '`refused` with a reason, `subpages` (pages gone with the page they lie in), and `restorableUntil`. Only its starter reads it.',
     method: 'GET',
     path: '/api/documents/bin-runs/[runId]',
     params: fileRunParams('bin'),
@@ -195,7 +196,8 @@ export const documentsOperations = [
       'Starts a run moving `items` (`{ kind: document | folder, id }`, one shelf) into folder `folderId` (null: top' +
       ' level), one by one: a folder with everything below it. Answers at once in `moving`; follow with ' +
       'file-run-get `kind: move`. A folder into itself or below itself, and what the caller may not move, is in ' +
-      '`refused` with the reason; name clashes are in `conflicts`, for file-run-change `act: resolve-move`. Undo: ' +
+      '`refused` with the reason; name clashes are in `conflicts`, for file-run-change `act: resolve-move`. A folder move that changes who can open it ' +
+      'needs the person’s own yes. Undo: ' +
       'file-run-change `act: undo-move`.',
     method: 'POST',
     path: '/api/documents/move-runs',
@@ -291,9 +293,10 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Undo a copy run',
     description:
-      'Deletes every copy the run made; a copy that replaced another document as its new version stays. Answers at once with the ' +
+      'Deletes every copy the run made for good, not into the bin, also one changed since; a copy that replaced another document as its new version stays. Answers at once with the ' +
       'run in `removing`; follow it with file-run-get `kind: copy`. What could not be deleted is in `removeFailed`.',
     method: 'POST',
+    destructive: true,
     path: '/api/documents/copy-runs/[runId]/undo',
     params: fileRunParams('copy'),
     load: () => import('@/app/api/documents/copy-runs/[runId]/undo/route'),
@@ -505,6 +508,21 @@ export const documentsOperations = [
     load: () => import('@/app/api/documents/[id]/file/route'),
   },
   {
+    name: 'document-page-picture-get',
+    domain: 'documents',
+    summary: 'Read one page of a document as a picture',
+    description:
+      'One page of the current file (`page`, from 1), drawn as a JPEG, as an attached resource (base64 `blob`): for a caller that ' +
+      'shows the page. `longSide` is its longer side in pixels. 404 for a page the file does not have or that cannot be drawn. ' +
+      'Records the access.',
+    method: 'GET',
+    path: '/api/documents/[id]/pages/[page]/picture',
+    params: pagePictureParamsSchema,
+    query: pagePictureQuerySchema,
+    binaryResponse: ['image/jpeg'],
+    load: () => import('@/app/api/documents/[id]/pages/[page]/picture/route'),
+  },
+  {
     name: 'run-file-rendition-get',
     domain: 'documents',
     summary: 'Read a file a script-run returned as pages, to look at it',
@@ -536,8 +554,9 @@ export const documentsOperations = [
     domain: 'documents',
     summary: 'Get a document’s thumbnail link',
     description:
-      'A time-limited URL of the document’s first-page thumbnail image, `{ url }`, with `url: null` when it has none (not drawn ' +
-      'yet, or the file is held by the upload screening). The link expires; no bytes are sent here.',
+      'A time-limited URL of the document’s thumbnail image, `{ url }`: its first page, or for an IFC model its building. ' +
+      '`url: null` when it has none (the file is held by the upload screening, or cannot be drawn), with `pending: true` while ' +
+      'it is still being drawn. A page has no image: `opening` holds its first blocks. The link expires; no bytes are sent here.',
     method: 'GET',
     path: '/api/documents/[id]/thumbnail',
     params: documentParams,
@@ -546,7 +565,7 @@ export const documentsOperations = [
   {
     name: 'document-upload',
     domain: 'documents',
-    summary: 'Upload a file to a project or the office shelf',
+    summary: 'Upload a file to a project, the office shelf or the caller’s own shelf',
     description:
       `Stores one file on a shelf, optionally in a folder, and ingests it. ${SIZE_NOTE} Send \`body.files[0]\` as ` +
       '{ name, mimeType, contentBase64 } and the `shelf`. A file sent through an ' +
@@ -557,6 +576,7 @@ export const documentsOperations = [
     body: uploadBody,
     bodyEncoding: 'multipart',
     shelfSelector: { in: 'fields', required: true },
+    links: 'document',
     examples: [projectUploadExample, stagedUploadExample],
     load: () => import('@/app/api/documents/upload/route'),
   },

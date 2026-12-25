@@ -1,5 +1,5 @@
 import type { Properties } from 'hast'
-import type { Data, Parent, Root, RootContent, Text } from 'mdast'
+import type { Data, Nodes, Paragraph, Parent, Root, RootContent, Text } from 'mdast'
 import type { ContainerDirective, LeafDirective, TextDirective } from 'mdast-util-directive'
 import {
   ENERGY_CLASS_DIRECTIVE,
@@ -11,6 +11,19 @@ import {
   isProjectKey,
   placeLetter,
 } from '@/lib/text/answer-directives'
+import {
+  CALLOUT_DIRECTIVE,
+  COLUMNS_DIRECTIVE,
+  COLUMN_DIRECTIVE,
+  CONTENTS_DIRECTIVE,
+  MAX_COLUMNS,
+  OPEN_POINTS_DIRECTIVE,
+  PERSON_DIRECTIVE,
+  calloutTone,
+  isCardDirective,
+} from '@/lib/text/page-directives'
+import { CITE_DIRECTIVE, citationOf, type PageCitation } from '@/lib/text/page-citations'
+import { pageIconIn } from '@/lib/pages/page-icon'
 
 type Directive = ContainerDirective | LeafDirective | TextDirective
 
@@ -24,8 +37,12 @@ export const ANSWER_MARKER_TAG = 'answer-marker'
 export const ANSWER_ENERGY_TAG = 'answer-energy'
 export const ANSWER_PROJECT_TAG = 'answer-project'
 export const ANSWER_PLACE_TAG = 'answer-place'
+export const CALLOUT_TAG = 'page-callout'
+export const COLUMNS_TAG = 'page-columns'
+export const COLUMN_TAG = 'page-column'
+export const UNTITLED_CARD_TAG = 'page-untitled-card'
 
-const isDirective = (node: RootContent): node is Directive =>
+const isDirective = (node: Nodes): node is Directive =>
   node.type === 'containerDirective' || node.type === 'leafDirective' || node.type === 'textDirective'
 
 function sourceOf(node: Directive, source: string): string {
@@ -38,6 +55,51 @@ function sourceOf(node: Directive, source: string): string {
 
 const setElement = (node: { data?: Data }, tagName: string, properties: Properties) => {
   node.data = { ...node.data, hName: tagName, hProperties: properties }
+}
+
+const plainText = (nodes: readonly Nodes[], source: string): string =>
+  nodes
+    .map((node) => {
+      if (isDirective(node)) return sourceOf(node, source)
+      return 'value' in node ? node.value : 'children' in node ? plainText(node.children, source) : ''
+    })
+    .join('')
+
+const paragraph = (value: string): Paragraph => ({ type: 'paragraph', children: [{ type: 'text', value }] })
+
+function leafContent(node: LeafDirective, source: string): RootContent[] {
+  const label = plainText(node.children, source).trim()
+  const { href, project } = node.attributes ?? {}
+  if (isCardDirective(node.name) && href) {
+    const title: Text = { type: 'text', value: label }
+    if (!label) setElement(title, UNTITLED_CARD_TAG, { dataCard: node.name })
+    return [{ type: 'paragraph', children: [{ type: 'link', url: href, children: [title] }] }]
+  }
+  if (node.name === CONTENTS_DIRECTIVE && !label) return []
+  if (node.name === OPEN_POINTS_DIRECTIVE && (label || project)) return label ? [paragraph(label)] : []
+  return [paragraph(sourceOf(node, source))]
+}
+
+const isColumn = (node: Nodes): node is ContainerDirective => node.type === 'containerDirective' && node.name === COLUMN_DIRECTIVE
+
+function layoutElement(node: ContainerDirective): boolean {
+  if (node.name === CALLOUT_DIRECTIVE) {
+    setElement(node, CALLOUT_TAG, { dataTone: calloutTone(node.attributes?.tone), dataIcon: pageIconIn(node.attributes?.icon) ?? undefined })
+    return true
+  }
+  const count = node.children.length
+  if (node.name === COLUMNS_DIRECTIVE && count >= 2 && count <= MAX_COLUMNS && node.children.every(isColumn)) {
+    setElement(node, COLUMNS_TAG, { dataCount: String(count) })
+    for (const column of node.children) setElement(column, COLUMN_TAG, {})
+    return true
+  }
+  return node.data?.hName === COLUMN_TAG
+}
+
+function citationInWords({ label, url }: PageCitation): RootContent[] {
+  if (url === null) return [{ type: 'text', value: ` (${label})` }]
+  const link: RootContent = { type: 'link', url, children: [{ type: 'text', value: label }] }
+  return [{ type: 'text', value: ' (' }, link, { type: 'text', value: ')' }]
 }
 
 function transform(node: Directive, source: string): RootContent[] {
@@ -54,6 +116,10 @@ function transform(node: Directive, source: string): RootContent[] {
       node.children = [{ type: 'text', value: key }]
       return [node]
     }
+    const person = node.name === PERSON_DIRECTIVE && node.attributes?.user ? plainText(node.children, source).trim() : ''
+    if (person) return [{ type: 'text', value: `@${person}` } satisfies Text]
+    const citation = node.name === CITE_DIRECTIVE ? citationOf(plainText(node.children, source), node.attributes ?? {}) : null
+    if (citation) return citationInWords(citation)
     const letter = node.name === PLACE_DIRECTIVE ? placeLetter(label) : null
     if (letter) {
       setElement(node, ANSWER_PLACE_TAG, { dataLetter: letter })
@@ -68,9 +134,8 @@ function transform(node: Directive, source: string): RootContent[] {
     }
     return [{ type: 'text', value: sourceOf(node, source) } satisfies Text]
   }
-  if (node.type === 'leafDirective') {
-    return [{ type: 'paragraph', children: [{ type: 'text', value: sourceOf(node, source) }] }]
-  }
+  if (node.type === 'leafDirective') return leafContent(node, source)
+  if (layoutElement(node)) return [node]
   if (!isDirectiveBlock(node.name)) {
     return node.children as RootContent[]
   }

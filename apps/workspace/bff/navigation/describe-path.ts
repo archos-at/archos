@@ -30,6 +30,7 @@ const APP_SECTIONS: Record<string, PathLabel> = {
   organization: { namespace: 'nav', key: 'returnTargets.organization' },
   platform: { namespace: 'nav', key: 'returnTargets.platform' },
   profile: { namespace: 'nav', key: 'returnTargets.profile' },
+  'profile/connectors': { namespace: 'nav', key: 'returnTargets.connectors' },
   chat: { namespace: 'nav', key: 'sections.chat' },
 }
 
@@ -48,5 +49,5 @@ export function describeAppPath(path: string): PathLabel | null {
     return EXTRA_PROJECT_SEGMENTS[segment] ?? { namespace: 'nav', key: 'returnTargets.project' }
   }
 
-  return APP_SECTIONS[segments[1] ?? ''] ?? null
+  return APP_SECTIONS[segments.slice(1, 3).join('/')] ?? APP_SECTIONS[segments[1] ?? ''] ?? null
 }

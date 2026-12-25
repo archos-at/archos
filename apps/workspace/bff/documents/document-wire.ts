@@ -4,15 +4,20 @@ import { nameConflictResolutionSchema } from './name-conflict'
 import { documentSummaryFilterSchema } from './list-query'
 import { shelfSelectorFields } from './shelf-scope'
 import { MAX_TAGS, MAX_TOPICS, MAX_TOPIC_LENGTH } from './tag-vocabulary'
-import type { RevisionBasis, RevisionLinks } from './revision-links'
+import type { RevisionBasis, RevisionDoubt, RevisionLinks } from './revision-links'
 
 export const renameDocumentSchema = z.object({
   displayName: z.string().max(MAX_DOCUMENT_NAME_LENGTH).nullable(),
+  onConflict: nameConflictResolutionSchema
+    .extract(['keep_both'])
+    .optional()
+    .describe('When another document in the folder has the name: `keep_both` takes the next free one („Besprechung 2“). Without it the rename is refused.'),
 })
 
 export const moveDocumentSchema = z.object({
   folderId: z.guid().nullable(),
   onConflict: nameConflictResolutionSchema.optional(),
+  expectedFolderId: z.guid().nullable().optional().describe('Where the document is believed to be: a document moved elsewhere since is left there and the move refused.'),
 })
 
 export const updateTagsSchema = z.object({
@@ -23,13 +28,20 @@ export const updateTagsSchema = z.object({
 export const revisionLinkSchema = z.object({
   older: z.guid(),
   linked: z.boolean(),
+  reopen: z
+    .boolean()
+    .optional()
+    .describe('With `linked: false`: undo. Takes back the link or the refusal, and the pair is asked about again; without it the pair is refused for good.'),
 })
 
-export const REVISION_QUESTION_ANSWERS = ['yes', 'no'] as const
+export const REVISION_QUESTION_ANSWERS = ['yes', 'no', 'reversed'] as const
 
 export const revisionQuestionAnswerSchema = z.object({
   older: z.guid().describe('The earlier revision the question named (older.id from document-revision-get `view: question`); a question that names another one now answers 409.'),
-  answer: z.enum(REVISION_QUESTION_ANSWERS).describe('yes links every sheet of the question; no refuses them, and they are not asked again.'),
+  answer: z.enum(REVISION_QUESTION_ANSWERS).describe(
+    'yes links every pair of the question. no refuses the pairs of this sheet, which are not asked again; other sheets of the upload stay open. ' +
+      'reversed, only where the question is `reversible`: the same sheet, but `older` is the newer state.',
+  ),
 })
 export type RevisionQuestionAnswerInput = z.infer<typeof revisionQuestionAnswerSchema>
 
@@ -43,7 +55,17 @@ export interface RevisionQuestion {
   /** `upload`: the person chose `older` at the upload, and that link did not go through. */
   basis: RevisionBasis | 'upload'
   reason: string
+  doubts: RevisionDoubt[]
+  reversible: boolean
+  series: RevisionQuestionSeries[]
   sheets: RevisionQuestionPair[]
+}
+
+export interface RevisionQuestionSeries {
+  number: string | null
+  title: string | null
+  count: number
+  newest: { id: string; filename: string; index: string | null }
 }
 
 export interface RevisionQuestionAnswer {

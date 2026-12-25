@@ -1,4 +1,4 @@
-import { unzipSync } from 'fflate'
+import { unzipNamed } from '@/shared/utils/unzip-named'
 import { bevEntry, bevLookups, csvRecords, type BevLookups, type RegisterEntry } from './bev'
 
 const TABLES = ['GEMEINDE.csv', 'ORTSCHAFT.csv', 'STRASSE.csv', 'ADRESSE.csv', 'Aktualitaetsstand.txt'] as const
@@ -30,11 +30,11 @@ function referenceDateOf(file: Uint8Array | undefined): string | null {
 }
 
 export function readBevArchive(zip: Uint8Array): BevArchive {
-  const files = unzipSync(zip, { filter: (file) => TABLES.some((name) => file.name.endsWith(name)) })
+  const files = unzipNamed(zip, (file) => TABLES.some((name) => file.name.endsWith(name)))
   const table = (name: string): Uint8Array => {
-    const found = Object.entries(files).find(([path]) => path.endsWith(name))
+    const found = files.find((file) => file.name.endsWith(name))
     if (!found) throw new Error(`The archive has no ${name}.`)
-    return found[1]
+    return found.bytes
   }
   const lookups = bevLookups({
     municipalityRows: csvRecords(linesOf(table('GEMEINDE.csv'))),
@@ -43,7 +43,7 @@ export function readBevArchive(zip: Uint8Array): BevArchive {
   })
   let skipped = 0
   return {
-    referenceDate: referenceDateOf(Object.entries(files).find(([path]) => path.endsWith('Aktualitaetsstand.txt'))?.[1]),
+    referenceDate: referenceDateOf(files.find((file) => file.name.endsWith('Aktualitaetsstand.txt'))?.bytes),
     lookups,
     *entries() {
       skipped = 0

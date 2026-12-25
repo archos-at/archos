@@ -67,6 +67,13 @@ describe('FileReferenceLink', () => {
     vi.restoreAllMocks()
   })
 
+  it('names a page by its title, never by the file it is stored as', () => {
+    const page = file({ filename: 'Bemusterung.md', displayName: 'Bemusterung Fassade.md', contentType: 'text/markdown', authoredBy: 'user' })
+    renderReference({ href: fileReferenceHref('Bemusterung.md'), label: 'Bemusterung', resolve: () => stored({ file: page }) })
+    const named = screen.getByRole('button', { name: /Bemusterung Fassade/ })
+    expect(named.getAttribute('aria-label')).not.toContain('.md')
+  })
+
   it('renders a resolved filename as a chip carrying the answer’s own spelling', () => {
     renderReference({ href: fileReferenceHref('PD8280-2.PDF'), label: 'PD8280-2.PDF' })
     const chip = screen.getByTestId('file-reference')

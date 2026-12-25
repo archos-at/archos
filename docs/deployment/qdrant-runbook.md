@@ -3,13 +3,12 @@
 How to operate the self-hosted Qdrant cluster (ADR-0115): see that it is
 healthy, get it back when it is not, change its shape, upgrade it and rotate
 its key. The manifests are
-`deploy/pulumi/src/data/qdrant.ts`; the reasoning behind every setting is
-[`qdrant-retrieval-design.md`](../architecture/qdrant-retrieval-design.md) §9.
+`deploy/pulumi/src/data/qdrant.ts`.
 
 Every procedure here says whether it was **drilled** and how long it took.
 The drill ran on 2026-10-13 against real `qdrant/qdrant:v1.19.2` containers
-in the shape the StatefulSet creates; [Drill log](#drill-log) says what it
-was, how it differed from a cluster, and what it found. A step marked
+in the shape the StatefulSet creates;  [the drill log](https://github.com/archos-at/archos/blob/3e77c8f956a0dc5e958162446c9cb105e7352f5d/docs/deployment/qdrant-runbook.md#drill-log)
+says what it was, how it differed from a cluster, and what it found. A step marked
 **undrilled** has never been run; read it twice and do it on a copy first.
 
 ## Secrets and settings to set before the first deploy
@@ -52,8 +51,8 @@ dashboard reuses the platform WorkOS Connect application.
 
 The one new step is in the WorkOS dashboard, not a secret: add
 `https://qdrant.<baseDomain>/oauth2/callback` as a redirect URI on that
-application (`https://qdrant.dev.piloti.at/oauth2/callback` for staging,
-`https://qdrant.piloti.at/oauth2/callback` for prod). The dashboard is on by
+application (`https://qdrant.dev.archos.tech/oauth2/callback` for staging,
+`https://qdrant.archos.tech/oauth2/callback` for prod). The dashboard is on by
 default, so do it before the deploy ([Dashboard](#on-a-public-host)).
 
 **Check before deploying**, without printing a value:
@@ -262,8 +261,7 @@ the flag to `true` explicitly without them fails the plan. Per environment:
 
 1. **WorkOS first, before the deploy that brings it.** Register
    `https://qdrant.<baseDomain>/oauth2/callback` as a redirect URI on the
-   platform Connect application, the one Langfuse uses
-   ([`kubernetes.md` §9](kubernetes.md#the-platform-connect-application)).
+   platform Connect application, the one Langfuse uses.
    Do not create a second application. Skip it and the login dies at WorkOS
    with `invalid_redirect_uri`; nothing else breaks.
 2. **Nothing to set.** The flag is on by default. To keep a stack without the
@@ -301,9 +299,7 @@ bearer token`. `Invalid API key or JWT` instead means a bearer token reached
 Qdrant, and the strip is not working.
 
 Then sign in as a user who holds neither platform permission (a tenant user):
-the edge must answer `403 RBAC: access denied`. That is the open question
-[`kubernetes.md` §9b](kubernetes.md#giving-analysts-read-only-access) step 3
-records for the shared gate. If the user gets in, `pulumi config set
+the edge must answer `403 RBAC: access denied`.  If the user gets in, `pulumi config set
 grid-oib:qdrantDashboardEnabled false` and deploy: Qdrant's key would still refuse
 them every API call, but the host would be open to anyone with a WorkOS
 account.
@@ -513,8 +509,7 @@ replicas silently lack those writes (546 of 600 in the same drill). Move such a
 collection to 1 with `q -X PATCH -d '{"params":{"write_consistency_factor":1}}'
 "$P0/collections/<name>"`, and after
 any outage it went through while ingestion ran, **resync the returning peer's
-replicas** (next section). [`qdrant-retrieval-design.md`](../architecture/qdrant-retrieval-design.md)
-§12 has the reasoning.
+replicas** (next section).
 
 ### Resync replicas after a peer outage
 
@@ -603,7 +598,7 @@ by then), then lower `qdrantReplicas`. The StatefulSet removes the
 highest ordinal, so empty that one; its PVC is `Retain`ed.
 
 The corpus collection is created with RF 2 by the backend; the design wants
-it on every peer (§9). Drilled in 4 s:
+it on every peer. Drilled in 4 s:
 
 ```sh
 q -X POST -d '{"replicate_shard":{"shard_id":0,"from_peer_id":<holder>,"to_peer_id":<the peer without it>}}' "$P0/collections/piloti_corpus_v1/cluster"
@@ -614,7 +609,7 @@ q -X PATCH -d '{"params":{"replication_factor":3}}' "$P0/collections/piloti_corp
 
 A different shard count or replication shape is a new collection: Qdrant
 cannot reshard. `init_from` is no shortcut: 1.19.2 accepts it and ignores it
-(drilled: the new collection stayed at 0 points). `scripts/qdrant_rebuild.py`
+(drilled: the new collection stayed at 0 points). `scripts/maintenance/qdrant_rebuild.py`
 creates the next `_vN` in the live collection's shape (or the one you ask
 for), copies every point with both stored vectors and its payload, and moves
 the alias in one atomic request; the old collection stays, and switching back
@@ -624,10 +619,10 @@ shards, RF 2 kept, 1,500 points in 8 s; switch and rollback, each instant.**
 
 ```bash
 kubectl -n grid create job --from=cronjob/qdrant-snapshot qdrant-snapshot-pre-rebuild-$(date +%s)
-kubectl -n grid exec deploy/aiq-api -- python scripts/qdrant_rebuild.py office --copy-to piloti_office_v2 --shards 12
-kubectl -n grid exec deploy/aiq-api -- python scripts/qdrant_rebuild.py office --switch-to piloti_office_v2
+kubectl -n grid exec deploy/api -- python scripts/maintenance/qdrant_rebuild.py office --copy-to piloti_office_v2 --shards 12
+kubectl -n grid exec deploy/api -- python scripts/maintenance/qdrant_rebuild.py office --switch-to piloti_office_v2
 # Rollback, any time while _v1 exists:
-kubectl -n grid exec deploy/aiq-api -- python scripts/qdrant_rebuild.py office --switch-to piloti_office_v1
+kubectl -n grid exec deploy/api -- python scripts/maintenance/qdrant_rebuild.py office --switch-to piloti_office_v1
 ```
 
 Writes during the copy land in the old collection only, and with Chroma gone
@@ -655,24 +650,19 @@ a deployment as part of the change that added it.**
 Measured from the chunking constants, before any deployment was read: a
 640-token section chunk is about 210 BM25 tokens, a full 1,024-token split about
 310, a median 128-token OIB Punkt about 41. Expect the office collection near the
-default and the corpus well below it. Read the real numbers first; nothing is
-written:
+default and the corpus well below it. The copy measures the live collection and
+logs the real numbers before it writes the new one; the live one stays as it is.
 
-```bash
-kubectl -n grid exec deploy/aiq-api -- python scripts/qdrant_chunk_length_stats.py
-# office: 5000 chunks, mean …, p50 …, p90 …, written with {...}; a rebuild would write {...}
-```
-
-Then schedule it like any rebuild above (snapshot, stop ingestion, copy, check,
+Schedule it like any rebuild above (snapshot, stop ingestion, copy, check,
 switch). The copy log says `BM25 length … (recomputed)` or `(copied as stored)`.
 `--bm25-avg-len`, `--bm25-k` and `--bm25-b` set the values outright (a parity
 sweep's result, `evals/oib-retrieval`); `--keep-bm25` copies the
 lexical vectors untouched.
 
 ```bash
-kubectl -n grid exec deploy/aiq-api -- python scripts/qdrant_rebuild.py corpus --copy-to piloti_corpus_v2
-kubectl -n grid exec deploy/aiq-api -- python scripts/qdrant_rebuild.py corpus --switch-to piloti_corpus_v2
-kubectl -n grid rollout restart deploy/aiq-api deploy/folder-cards-worker
+kubectl -n grid exec deploy/api -- python scripts/maintenance/qdrant_rebuild.py corpus --copy-to piloti_corpus_v2
+kubectl -n grid exec deploy/api -- python scripts/maintenance/qdrant_rebuild.py corpus --switch-to piloti_corpus_v2
+kubectl -n grid rollout restart deploy/api deploy/folder-cards-worker
 ```
 
 Every process reads a collection's BM25 length from its metadata and trusts it
@@ -794,14 +784,14 @@ answered 200, the cluster stayed at three peers throughout, 57 s in all.**
 ```bash
 NEW=$(openssl rand -base64 32)
 # 1. Peers accept NEW as well. Backends keep sending OLD.
-pulumi config set --secret grid-oib:qdrantAltApiKey "$NEW" && npm run up
+pulumi env set matthiasbigl/grid-oib/<stack> pulumiConfig.grid-oib:qdrantAltApiKey "$NEW" --secret && npm run up
 # 2. Swap: NEW is the key, OLD the alternate. Peers and every backend tier roll;
 #    a peer on either side of the roll accepts both.
 OLD=$(pulumi config get grid-oib:qdrantApiKey)
-pulumi config set --secret grid-oib:qdrantApiKey "$NEW"
-pulumi config set --secret grid-oib:qdrantAltApiKey "$OLD" && npm run up
+pulumi env set matthiasbigl/grid-oib/<stack> pulumiConfig.grid-oib:qdrantApiKey "$NEW" --secret
+pulumi env set matthiasbigl/grid-oib/<stack> pulumiConfig.grid-oib:qdrantAltApiKey "$OLD" --secret && npm run up
 # 3. Retire OLD.
-pulumi config rm grid-oib:qdrantAltApiKey && npm run up
+pulumi env rm matthiasbigl/grid-oib/<stack> pulumiConfig.grid-oib:qdrantAltApiKey && npm run up
 ```
 
 Skipping step 2's alternate (going straight from 1 to "NEW, no alternate")
@@ -829,50 +819,3 @@ before the move, deployed by tag under today's program, has no Qdrant code: it
 falls back to an empty per-pod store and loses every upload. Nothing checks for
 that any more, so never roll back, on staging or prod, to a tag built before
 2026-10-18.
-
-## Drill log
-
-Run 2026-10-13 by an agent, against Docker, not a cluster:
-
-- **Shape**: three `qdrant/qdrant:v1.19.2` containers on one network, started
-  in parallel with the exact bootstrap script and env Pulumi renders
-  (`bootstrapScript`, `qdrantEnv`), uid 1000, read-only root with tmpfs where
-  the pod has emptyDirs, DNS aliases equal to the headless names, keys and
-  `ENFORCE_INTERNAL_AUTH` as in the pod; `chrislusf/seaweedfs:3.80` with the
-  `grid-qdrant` identity; the CronJob's script run as rendered in
-  `curlimages/curl:8.16.0` as uid 100; the pinned collector image with the
-  rendered collector config; `prom/prometheus:v3.5.0` loading the rendered rules.
-  Collections created and filled by the backend's own code
-  (`ensure_collection`, `QdrantStore.upsert`; 1,500 office and 300 corpus
-  points of 256 dimensions), the backfill and rebuild by the scripts in `scripts/`.
-- **Differences**: the data directories were on tmpfs (the host disk was shared
-  and nearly full), WAL segments were 2 MB and `default_segment_number` 1 to
-  fit, each container had a 3 GB memory limit, the data was small, and
-  there were no NetworkPolicies (Docker has none). Timings scale with data;
-  the order of steps and every API call do not.
-
-| Drill | Result |
-|---|---|
-| Bootstrap | three peers Ready in 2 to 9 s, one leader, `ENFORCE_INTERNAL_AUTH` on |
-| Snapshot pass | 3 peers × 2 collections in 10.8 s; aliases recorded; objects as described above. With `RETENTION_DAYS=0`: every older snapshot, shard snapshot and alias record expired. An empty cluster: "no collections", exit 0 (before this change `names` ended in a `grep` that exits 1 on no match, which under `pipefail` read as "cannot list collections" and failed the Job) |
-| Restore one collection | 28 s, counts and text identical, three replicas trimmed |
-| Restore after losing every peer | fresh cluster 8 s, office 12.5 s, corpus 7.1 s |
-| Restore one shard | 9.8 s from both replicas Dead to both Active |
-| Peer down, volume intact | back in 8 s; writes failed while down; replicas diverged after |
-| `write_consistency_factor` 1 vs 2 | 1: write succeeded, replicas marked Dead, self-healed, 600/600. 2: write failed, no Dead mark, 546/600 after return |
-| Resync | 6 shards in 19 s |
-| Peer and volume lost | replacement pod panics until the dead peer is removed; then Ready in 10 s, RF 2 in 18 s |
-| Add / remove a node | join 4 s, five moves 17 s, scale-down 8 s |
-| Rebuild behind the alias | `init_from` ignored; script: 1,500 points in 8 s, switch, verify, rollback |
-| Backfill `--prune --verify` | 149 drifted points pruned, in step, exit 0, 6 s |
-| Key rotation | three rolls, no failed write, 57 s |
-| low_memory_mode | read, reported, served reads; bad value refused at start; OOM not reproduced |
-| Quotas | 507 and `quota_exceeded{resource="disk"}` 1 |
-| Metrics and alerts | keyless 6336 (200), 6333 without key (401); collector export 482 series; QdrantPeerDown pending 46 s, firing 156 s, cleared ~60 s after return |
-
-**Not drilled**: the upgrade across a minor (no second minor available), an
-actual OOM kill, `PUT /quotas` on a running cluster, NetworkPolicies (they
-need a CNI), PVC expansion, and every step that needs a Kubernetes cluster:
-the deploys of the flag flip, `kubectl` itself, and the StatefulSet's own
-rolling update. The disk alert's kubelet series were not available to the
-drill's Prometheus.

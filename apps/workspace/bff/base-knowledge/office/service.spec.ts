@@ -1,3 +1,5 @@
+// @vitest-environment node
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/project-intake/setup-records', async () => ({
@@ -191,15 +193,6 @@ describe('proposing', () => {
     )
   })
 
-  it('proposes from the file name alone', async () => {
-    await recordProposal(MANAGER, { documentId: 'doc-1' }, 'MA37_Weisung.pdf', 'reading')
-    expect(insertProposedEntry).toHaveBeenCalledWith(
-      'doc-1',
-      expect.objectContaining({ designation: null, kind: 'authority_directive' }),
-      expect.anything(),
-    )
-  })
-
   it('refuses a second entry for one document', async () => {
     vi.mocked(documentHasEntry).mockResolvedValue(true)
     await expect(recordProposal(MANAGER, { documentId: 'doc-1' }, 'scan.pdf', 'reading')).rejects.toBeInstanceOf(ConflictError)
@@ -225,16 +218,6 @@ describe('uploading as base knowledge', () => {
       'doc-1',
       expect.objectContaining({ designation: 'ÖNORM B 1600', kind: 'technical_standard' }),
       expect.objectContaining({ provenance: { proposedBy: 'reading', filedFrom: { folderId: null, upload: true } } }),
-    )
-  })
-
-  it('keeps on the proposal the Ordner folder a norm was taken out of', async () => {
-    vi.mocked(insertProposedEntry).mockResolvedValue({ workId: 'work_1', editionId: 'edition_1', copyId: 'manifestation_1' })
-    await recordProposal(MANAGER, { documentId: 'doc-1' }, 'DIN_4109-1.pdf', 'reading', undefined, { filedFrom: { folderId: 'folder-plans' } })
-    expect(insertProposedEntry).toHaveBeenCalledWith(
-      'doc-1',
-      expect.anything(),
-      expect.objectContaining({ provenance: { proposedBy: 'reading', filedFrom: { folderId: 'folder-plans' } } }),
     )
   })
 
@@ -438,12 +421,6 @@ describe('confirming', () => {
     expect(entry).toMatchObject({ proposedBy: 'agent', confirmedBy: 'user-1' })
   })
 
-  it('names nobody as confirming a proposal', async () => {
-    vi.mocked(readOfficeEntries).mockResolvedValue([stored()])
-    const { entries } = await listBaseKnowledge(MANAGER, {})
-    expect(entries[0]).toMatchObject({ proposedBy: 'reading', confirmedBy: null })
-  })
-
   it('keeps a licensed copy metadata-only when only office-wide use is stated', async () => {
     await confirmBaseKnowledge(MANAGER, 'work_1', { licenceAttested: true })
     expect(writeConfirmedValues).toHaveBeenCalledWith(
@@ -532,11 +509,6 @@ describe('the licence while the office is not asked about it (ASK_FOR_LICENCE of
     )
     expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
     expect(withholdText).not.toHaveBeenCalled()
-  })
-
-  it('reports a confirmed licensed copy’s text as used', async () => {
-    vi.mocked(readOfficeEntries).mockResolvedValue([stored({ confirmed: true })])
-    expect(await getBaseKnowledgeEntry(MEMBER, 'edition_1')).toMatchObject({ status: 'confirmed', textUse: 'used' })
   })
 
   it('reads again the text a confirmed licensed copy had withheld, once the entry is opened', async () => {

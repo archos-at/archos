@@ -14,15 +14,6 @@ after(async () => {
   await renderer?.stop();
 });
 
-const timings = {};
-
-async function timed(name, body) {
-  const started = Date.now();
-  const answer = await runner.run(body);
-  timings[name] = Date.now() - started;
-  return answer;
-}
-
 const MERMAID = `
 import puppeteer from "@cloudflare/puppeteer";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -50,7 +41,7 @@ export default async function () {
 
 describe("the browser", () => {
   test("HTML and CSS become a PDF", async () => {
-    const { http, body } = await timed("htmlToPdf", {
+    const { http, body } = await runner.run({
       source: `
         import puppeteer from "@cloudflare/puppeteer";
         import { writeFile } from "node:fs/promises";
@@ -74,14 +65,14 @@ describe("the browser", () => {
   });
 
   test("a Mermaid diagram becomes SVG and PNG", async () => {
-    const { body } = await timed("mermaid", { source: MERMAID });
+    const { body } = await runner.run({ source: MERMAID });
     assert.equal(body.status, "ok", body.stderr);
     assert.match(returned(body, "/workspace/out/ablauf.svg").toString(), /<svg[\s\S]*Einreichung/);
     assert.deepEqual([...returned(body, "/workspace/out/ablauf.png").subarray(1, 4)], [0x50, 0x4e, 0x47]);
   });
 
   test("a screenshot of HTML is a PNG of the asked size", async () => {
-    const { body } = await timed("screenshot", {
+    const { body } = await runner.run({
       source: `
         import puppeteer from "@cloudflare/puppeteer";
         import { writeFile } from "node:fs/promises";
@@ -201,10 +192,6 @@ describe("the browser", () => {
     assert.equal(third.http, 503);
     assert.deepEqual(third.body, { error: "busy" });
     for (const { body } of await Promise.all(holding)) assert.equal(body.value, "held", body.stderr);
-  });
-
-  test("timings", () => {
-    console.log(JSON.stringify({ browserTimingsMs: timings }));
   });
 });
 

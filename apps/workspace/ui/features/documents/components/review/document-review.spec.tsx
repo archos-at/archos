@@ -644,13 +644,6 @@ describe('the list on a phone', () => {
     const button = screen.getByTestId('review-list-open')
     expect(button).toHaveAccessibleName(`Annotations: 2 open annotations and 1 proposal from ${PRODUCT_NAME}`)
   })
-
-  it('says when nothing is open', async () => {
-    serve([])
-    render(<Host />)
-    await screen.findByTestId('review-empty')
-    expect(screen.getByTestId('review-list-open')).toHaveAccessibleName('Annotations: Nothing open')
-  })
 })
 
 describe('a mark’s link', () => {

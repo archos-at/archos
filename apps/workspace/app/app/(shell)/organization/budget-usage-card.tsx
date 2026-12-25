@@ -4,6 +4,7 @@ import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'reac
 import { Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -196,7 +197,7 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
             {/* Organization limits */}
             <div>
               <p className="text-sm font-medium">{t('budgets.limitsTitle')}</p>
-              <p className="text-muted-foreground mt-0.5 text-xs">
+              <p className="text-muted-foreground mt-0.5 max-w-2xl text-pretty text-xs">
                 {t(onOwnKey ? 'budgets.limitsDescriptionTokens' : 'budgets.limitsDescription')}
               </p>
               <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -212,7 +213,9 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                     placeholder={t('budgets.noLimitPlaceholder')}
                     aria-invalid={!orgDailyInput.ok || undefined}
                   />
-                  {!orgDailyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
+                  <Arrival>
+                    {!orgDailyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
+                  </Arrival>
                 </Field>
                 <Field className="flex-1 sm:max-w-40">
                   <FieldLabel htmlFor="budget-monthly">
@@ -226,7 +229,9 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
                     placeholder={t('budgets.noLimitPlaceholder')}
                     aria-invalid={!orgMonthlyInput.ok || undefined}
                   />
-                  {!orgMonthlyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
+                  <Arrival>
+                    {!orgMonthlyInput.ok && <FieldError>{t('budgets.limitInvalid')}</FieldError>}
+                  </Arrival>
                 </Field>
                 <Button
                   className="w-full sm:w-auto"
@@ -242,7 +247,7 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
             {/* Member usage & limits table */}
             <div>
               <p className="text-sm font-medium">{t('budgets.membersTitle')}</p>
-              <p className="text-muted-foreground mt-0.5 text-xs">
+              <p className="text-muted-foreground mt-0.5 max-w-2xl text-pretty text-xs">
                 {t('budgets.membersDescription')}
               </p>
               <ItemList as="ul" className="mt-3">
@@ -319,7 +324,7 @@ export const BudgetUsageCard: FC<{ isAdmin: boolean }> = ({ isAdmin }) => {
             {/* Project limits */}
             <div>
               <p className="text-sm font-medium">{t('budgets.scopedTitle')}</p>
-              <p className="text-muted-foreground mt-0.5 text-xs">
+              <p className="text-muted-foreground mt-0.5 max-w-2xl text-pretty text-xs">
                 {t('budgets.scopedDescription')}
               </p>
               <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">

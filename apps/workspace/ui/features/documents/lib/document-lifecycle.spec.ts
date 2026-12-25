@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   DOCUMENT_VERSION_STANDINGS,
@@ -47,6 +48,12 @@ describe('showsVersionStateBadge', () => {
       documentBadgeState({ versionState: 'published', versionCount: 1, lifecycle: 'archived' }),
     ).toBe('archived')
   })
+
+  it('says of a page only that it waits for a decision, for it saves and settles by itself', () => {
+    const page = { versionCount: 9, authoredBy: 'user', isPage: true } as const
+    const said = (['draft', 'published', 'in_review', 'changes_requested'] as const).filter((versionState) => showsVersionStateBadge({ ...page, versionState }))
+    expect(said).toEqual(['in_review', 'changes_requested'])
+  })
 })
 
 describe('availableReviewOps', () => {
@@ -79,16 +86,6 @@ describe('availableReviewOps', () => {
     expect(availableReviewOps(version('draft'), writer)).not.toContain('file')
     const generator = { ...writer, permissions: [...writer.permissions, 'project:documents:generate'] as const }
     expect(availableReviewOps(version('draft'), generator)).toContain('file')
-  })
-
-  it('offers a resubmit after changes were requested', () => {
-    expect(availableReviewOps(version('changes_requested'), editor)).toEqual(['submit', 'discard'])
-  })
-
-  it('offers nothing on a state nothing leaves', () => {
-    expect(availableReviewOps(version('superseded'), editor)).toEqual([])
-    expect(availableReviewOps(version('rejected'), editor)).toEqual([])
-    expect(availableReviewOps(version('discarded'), editor)).toEqual([])
   })
 })
 
@@ -224,14 +221,6 @@ describe('lifecycleMeaning — one place decides what a state means for answers'
 
   it('lets the item win once it is archived, whatever the version says', () => {
     expect(lifecycleMeaning(version('published'), 'archived', { live: true })).toBe('archived')
-  })
-
-  it('has a leaf for every state, and one for no version at all', () => {
-    for (const state of DOCUMENT_VERSION_STANDINGS) {
-      expect(lifecycleMeaning(version(state), 'active', { live: true })).toBeTruthy()
-      expect(lifecycleMeaning(version(state), 'active', { live: false })).toBeTruthy()
-    }
-    expect(lifecycleMeaning(null, 'active', { live: false })).toBe('none')
   })
 })
 

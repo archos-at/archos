@@ -32,7 +32,7 @@ export function RecentChatsSection({ chats, onOpen }: { chats: readonly RailChat
                 onClick={() => onOpen(chat.id)}
                 aria-current={chat.current ? 'page' : undefined}
                 title={chat.temporary ? t('temporaryChatTitle', { title: chat.title }) : chat.title}
-                className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control text-sm outline-none after:absolute after:inset-0 after:content-[''] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
+                className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-control text-sm after:absolute after:inset-0 after:content-[''] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50"
               >
                 <span className={cn('min-w-0 flex-1 truncate', chat.current ? 'font-medium' : 'text-foreground')}>{chat.title || t('newChat')}</span>
                 {chat.shared && (

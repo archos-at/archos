@@ -8,7 +8,7 @@ export const GROUPED_MAX_W = 420
 
 const COL_GAP = 14
 
-export const ROW_GAP = 20
+export const ROW_GAP = 14
 
 export const GUTTER = 28
 

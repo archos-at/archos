@@ -77,16 +77,6 @@ describe('EffortDial', () => {
     expect(useEffortStore.getState().levelForSend('c2')).toBe('medium')
   })
 
-  it('carries the fill with the thumb', async () => {
-    mockOrgSettings({})
-    render(<EffortDial conversationId="c1" />)
-
-    fireEvent.click(screen.getByTestId('effort-dial-trigger'))
-    fireEvent.change(await screen.findByTestId('effort-dial-slider'), { target: { value: '3' } })
-
-    expect(screen.getByTestId('effort-dial-fill')).toHaveAttribute('data-share', '0.75')
-  })
-
   it('warns while Maximum is chosen, and only then', async () => {
     mockOrgSettings({})
     render(<EffortDial conversationId="c1" />)

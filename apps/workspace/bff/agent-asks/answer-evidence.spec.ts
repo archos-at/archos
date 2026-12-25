@@ -17,6 +17,7 @@ import { parseCitationLink } from '@/features/chat/lib/citations/deep-link'
 import { answerEvidence } from './answer-evidence'
 
 const THREAD = 's_11111111_1111_4111_8111_111111111111'
+const STORED = '55555555-5555-4555-8555-555555555555'
 const PROJECT = '44444444-4444-4444-8444-444444444444'
 const createdAt = new Date('2026-10-21T09:00:30.000Z')
 
@@ -64,6 +65,35 @@ const at = (seconds: number) => new Date(createdAt.getTime() + seconds * 1_000)
 const read = (metadata: unknown, now = at(5)) => answerEvidence({ metadata, createdAt }, { conversationId: THREAD, projectId: null }, now)
 
 describe('answerEvidence', () => {
+  it('carries the passage behind each number, where it stands, and what nothing backs', () => {
+    const [cited] = stored.citations.sources
+    const region = { box: [0.1, 0.4, 0.5, 0.42] }
+    const sources = [
+      { ...cited, stored_document_id: STORED, content: 'Laufbreite mindestens 1,20 m', regions: [region] },
+      { ...cited, stored_document_id: STORED, number: 4 },
+    ]
+    const evidence = read({ ...stored, citations: { v: 1, sources } })
+    expect(evidence.sources).toHaveLength(1)
+    expect(evidence.sources?.[0]).toMatchObject({ numbers: [1, 4], quote: 'Laufbreite mindestens 1,20 m', regions: [region] })
+    const unstored = read({ ...stored, citations: { v: 1, sources: [{ ...cited, content: 'Laufbreite' }] } }).sources?.[0]
+    expect(unstored?.kind).toBe('building_law')
+    expect(unstored).not.toHaveProperty('quote')
+    expect(evidence.doubts).toEqual([{ statement: 'Höchstens 40 m.', reason: 'Seite 3 nennt keinen Wert.' }])
+  })
+
+  it('keeps the passages of a text file apart, though none of them has a page', () => {
+    const page = { ...stored.citations.sources[0], file_name: 'Baubesprechung.md', stored_document_id: STORED }
+    const sources = [
+      { ...page, page: 1, number: 1, snippet: 'Frist am 3. Mai' },
+      { ...page, page: 2, number: 2, snippet: 'Statik beauftragt' },
+    ]
+    const found = read({ ...stored, citations: { v: 1, sources } }).sources ?? []
+    expect(found.map(({ numbers, quote, page }) => ({ numbers, quote, page }))).toEqual([
+      { numbers: [1], quote: 'Frist am 3. Mai', page: undefined },
+      { numbers: [2], quote: 'Statik beauftragt', page: undefined },
+    ])
+  })
+
   it('lists the cited sources with a link that opens the cited page, and the stored confidence', () => {
     const evidence = answerEvidence(
       { metadata: stored, createdAt },
@@ -120,6 +150,22 @@ describe('answerEvidence', () => {
     expect(read(waiting)).toEqual({ confidencePending: true })
     expect(read(waiting, at(600))).toEqual({})
     expect(read({ ...waiting, stages: { confidence: { confidenceCheck: { status: 'unavailable', findings: [] } } } })).toEqual({})
+  })
+
+  it('names a condition the answer left out as that, never as a doubt or as the reason for the level', () => {
+    const left = { statement: 'At most 40 m.', problem: 'omitted', reason: 'Only if the room is not subdivided.', source: '[1] Guideline' }
+    const confidenceCheck = { status: 'judged', level: 'high', findings: [left], sourcesChecked: 1 }
+
+    expect(read({ stages: { confidence: { answerConfidence: 'high', confidenceCheck } } })).toEqual({
+      confidence: { level: 'high' },
+      conditionsNotMentioned: [{ statement: left.statement, reason: left.reason }],
+    })
+  })
+
+  it('states no confidence for an answer nothing was checked in, also when an old one was stored as high', () => {
+    const confidenceCheck = { status: 'judged', level: 'high', findings: [], sourcesChecked: 0 }
+
+    expect(read({ stages: { confidence: { answerConfidence: 'high', confidenceCheck } } })).toEqual({})
   })
 
   it('reads no level from the provenance, where no answer stores one', () => {

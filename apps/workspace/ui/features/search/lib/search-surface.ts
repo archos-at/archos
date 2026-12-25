@@ -10,7 +10,7 @@ export type SearchSurface =
 export function surfaceScope(surface: SearchSurface, state: Pick<SearchUrlState, 'projectId'>): SearchScopeQuery {
   switch (surface.kind) {
     case 'office':
-      return state.projectId ? { scope: 'project', projectId: state.projectId } : {}
+      return state.projectId ? { scope: 'project', projectId: state.projectId } : { scope: 'office_and_own' }
     case 'project':
       return { scope: 'project', projectId: surface.projectId, ...(surface.folderId ? { folderId: surface.folderId } : {}) }
     case 'office_shelf':

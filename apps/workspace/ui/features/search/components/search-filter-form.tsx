@@ -3,6 +3,7 @@
 import type { JSX, KeyboardEvent } from 'react'
 import { useId, useState } from 'react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { DateInput } from '@/components/ui/date-input'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
@@ -10,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SuggestInput, type SuggestOption } from '@/components/ui/suggest-input'
 import { Switch } from '@/components/ui/switch'
-import { useLocale, useTranslations } from '@/i18n'
+import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { DOSSIER_FACT_KEYS, type DossierFactKey } from '@/lib/documents/dossier'
 import { DOCUMENT_REFERENCE_KINDS } from '@/lib/documents/dossier'
@@ -252,9 +253,7 @@ function DateRange({
   testId?: string
 }): JSX.Element {
   const t = useTranslations(searchCopy, 'filters')
-  const { locale } = useLocale()
   const id = useId()
-  const tokens = { day: t('dateTokens.day'), month: t('dateTokens.month'), year: t('dateTokens.year') }
   const change = (patch: { from?: string; to?: string }): void => {
     const next = { ...value, ...patch }
     const from = next.from || undefined
@@ -267,8 +266,6 @@ function DateRange({
       <FieldStack>
         <DateInput
           id={`${id}-from`}
-          locale={locale}
-          tokens={tokens}
           placeholderPrefix={t('from')}
           aria-label={`${label} ${t('from')}`}
           value={value?.from ?? ''}
@@ -277,8 +274,6 @@ function DateRange({
           data-testid={testId ? `${testId}-from` : undefined}
         />
         <DateInput
-          locale={locale}
-          tokens={tokens}
           placeholderPrefix={t('to')}
           aria-label={`${label} ${t('to')}`}
           value={value?.to ?? ''}
@@ -323,7 +318,9 @@ function NumberRange({
         <Input id={`${id}-min`} inputMode="decimal" placeholder={t('min')} aria-label={`${label} ${t('min')}`} value={draftMin} onChange={(event) => setDraftMin(event.target.value)} onBlur={commit} onKeyDown={onKeyDown} />
         <Input inputMode="decimal" placeholder={t('max')} aria-label={`${label} ${t('max')}`} aria-invalid={invalid || undefined} value={draftMax} onChange={(event) => setDraftMax(event.target.value)} onBlur={commit} onKeyDown={onKeyDown} />
       </FieldPair>
-      {invalid ? <FieldError>{t('rangeInvalid')}</FieldError> : null}
+      <Arrival>
+        {invalid ? <FieldError>{t('rangeInvalid')}</FieldError> : null}
+      </Arrival>
     </Field>
   )
 }
@@ -449,8 +446,12 @@ function FactAdder({ onAdd }: { onAdd: (fact: { key: DossierFactKey; equals?: st
           data-testid="filter-fact-value"
         />
       )}
-      {inverted ? <FieldError>{t('rangeInvalid')}</FieldError> : null}
-      {missing ? <FieldError>{numeric ? t('factBoundMissing') : t('factValueMissing')}</FieldError> : null}
+      <Arrival>
+        {inverted ? <FieldError>{t('rangeInvalid')}</FieldError> : null}
+      </Arrival>
+      <Arrival>
+        {missing ? <FieldError>{numeric ? t('factBoundMissing') : t('factValueMissing')}</FieldError> : null}
+      </Arrival>
       <Button type="button" variant="secondary" size="sm" className="self-start" onClick={() => add()} data-testid="filter-fact-add">
         {t('add')}
       </Button>

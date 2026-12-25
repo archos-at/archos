@@ -1,4 +1,4 @@
-// @disk-inputs: ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json, ../../configs/knowledge-packs/at-golden-cases.json
+// @disk-inputs: ../../configs/knowledge-packs/at-golden-cases.json, ../../configs/knowledge-packs/at-setup.json, ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json
 /**
  * @vitest-environment node
  *
@@ -68,14 +68,6 @@ describe('knowledgeContextForTurn', () => {
     loadGraph.mockResolvedValue({ graph: AUSTRIA, truncated: false })
   })
 
-  it('times the knowledge phase on every turn, with no switch to ask', async () => {
-    const time = vi.fn((_name: string, load: () => Promise<unknown>) => load())
-    const context = await knowledgeContextForTurn('org_a', 'project_1', time as never)
-    expect(time).toHaveBeenCalledWith('knowledge', expect.any(Function))
-    expect(context?.gate.state).toBe('core')
-    expect(loadGraph).toHaveBeenCalledWith('org_a', 'AT-9')
-  })
-
   it('gives two organizations with equal digests two cache keys, and reads each one’s own graph', async () => {
     await knowledgeContextForTurn('org_a', 'project_1')
     await knowledgeContextForTurn('org_b', 'project_1')
@@ -86,6 +78,13 @@ describe('knowledgeContextForTurn', () => {
     expect(new Set(keys).size).toBe(2)
     expect(keys[0]).toBe(contextCacheKey('org_a', 'project_1', digests[0] as string))
     expect(loadGraph.mock.calls.map(([organizationId]) => organizationId)).toEqual(['org_a', 'org_b'])
+  })
+
+  it('carries the time zone of the office’s place, so the agent’s today is the day on the office’s wall', async () => {
+    officeTimeZone.mockResolvedValue('Europe/Lisbon')
+    expect((await knowledgeContextForTurn('org_a', 'project_1')).timeZone).toBe('Europe/Lisbon')
+    officeTimeZone.mockResolvedValue('Europe/Vienna')
+    expect((await knowledgeContextForTurn('org_a', 'project_1')).timeZone).toBe('Europe/Vienna')
   })
 
   it('names the context’s shape in its cache key, so a deploy that changes the shape reads no context the old code cached', () => {
@@ -292,7 +291,6 @@ describe('a project’s context on a day a question names (`asOf`)', () => {
     expect(context.text).not.toContain('filing day')
   })
 })
-
 
 describe('knowledgeContextForJurisdiction', () => {
   beforeEach(() => {

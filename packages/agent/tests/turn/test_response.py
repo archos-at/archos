@@ -1,19 +1,25 @@
 import uuid
 
+import pytest
+from agent_testing.turn_decision import signed_decision
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
 
 from agent.common.canned_replies import NO_RESPONSE_TEXT
+from agent.common.turn_decision import bind_turn_decision
+from agent.common.turn_decision import reset_turn_decision
 from agent.common.wire_v2 import RunHandoff
 from agent.common.wire_v2 import card_key
 from agent.common.wire_v2 import stamp
 from agent.common.wire_v2 import to_frame
 from agent.core.models import ConversationState
 from agent.stages import TurnFacts
+from agent.turn.response import answer_a_tool_works_for
 from agent.turn.response import answer_message_id
 from agent.turn.response import build_result
 from agent.turn.response import finished
 from agent.turn.response import post_answer_turn_facts
+from agent.turn.response import turn_answer_message_id
 
 
 def _state(**fields) -> ConversationState:
@@ -218,3 +224,26 @@ class TestPostAnswerTurnFacts:
             available_documents=[{"collection": restricted, "file_name": "prompt.pdf", "summary": "s"}],
         )
         assert [doc.name for doc in self._facts(state).restriction.documents] == ["prompt.pdf"]
+
+
+class TestTheAnswerAToolWorksFor:
+    @pytest.fixture
+    def decided(self):
+        tokens = []
+        yield lambda **said: tokens.append(bind_turn_decision(signed_decision(**said)))
+        for token in reversed(tokens):
+            reset_turn_decision(token)
+
+    def test_is_the_one_the_turn_was_decided_for(self, decided):
+        decided(answerMessageId="8a1f0c2d-6b3e-4f57-9c80-1d2e3f4a5b6c")
+        assert answer_a_tool_works_for("s_conv_1") == "8a1f0c2d-6b3e-4f57-9c80-1d2e3f4a5b6c"
+
+    @pytest.mark.parametrize(
+        "said", [{"answerMessageId": None}, {"conversationId": "s_conv_2", "answerMessageId": "a"}]
+    )
+    def test_is_the_turns_own_where_the_decision_names_none_for_this_chat(self, decided, said):
+        decided(**said)
+        assert answer_a_tool_works_for("s_conv_1") == turn_answer_message_id("s_conv_1")
+
+    def test_is_the_turns_own_without_a_decision(self):
+        assert answer_a_tool_works_for("s_conv_1") == turn_answer_message_id("s_conv_1")

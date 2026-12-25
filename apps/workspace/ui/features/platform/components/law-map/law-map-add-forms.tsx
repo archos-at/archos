@@ -3,6 +3,7 @@
 import type { JSX, ReactNode } from 'react'
 import { useId, useState } from 'react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
@@ -67,15 +68,17 @@ function FormShell({ title, children, problems, onCancel, busy, submit, onSubmit
     <Unfold>
       <p className="text-base font-medium">{title}</p>
       <div className="grid gap-3 sm:grid-cols-2">{children}</div>
-      {problems.length > 0 ? (
-        <FieldError>
-          {problems.map((problem, index) => (
-            <span key={`${problem.key}-${index}`} className="block">
-              {problem.text}
-            </span>
-          ))}
-        </FieldError>
-      ) : null}
+      <Arrival>
+        {problems.length > 0 ? (
+          <FieldError>
+            {problems.map((problem, index) => (
+              <span key={`${problem.key}-${index}`} className="block">
+                {problem.text}
+              </span>
+            ))}
+          </FieldError>
+        ) : null}
+      </Arrival>
       <div className="flex flex-wrap items-center gap-3">
         <BusyButton size="sm" busy={busy} busyLabel={t('adding')} disabled={disabled} onClick={onSubmit}>
           {submit}

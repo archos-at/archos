@@ -9,6 +9,7 @@ from typing import Literal
 from typing import get_args
 
 from agent.common import decisions
+from agent.common.pdfium import open_pdf
 from agent.drawings.sheet_types import inert
 from agent.knowledge import revision_crops as crops
 from agent.knowledge import revision_geometry
@@ -288,14 +289,8 @@ def _followed(found: dict[str, Any], entry: Asked) -> dict[str, Any]:
 
 
 def page_counts(older_pdf: bytes, newer_pdf: bytes) -> tuple[int, int]:
-    import pypdfium2 as pdfium
-
-    older, newer = pdfium.PdfDocument(older_pdf), pdfium.PdfDocument(newer_pdf)
-    try:
+    with open_pdf(older_pdf) as older, open_pdf(newer_pdf) as newer:
         return len(older), len(newer)
-    finally:
-        older.close()
-        newer.close()
 
 
 async def _compared(older_pdf: bytes, newer_pdf: bytes, page: int) -> revision_geometry.GeometricChanges | None:

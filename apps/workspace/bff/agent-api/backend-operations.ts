@@ -108,14 +108,15 @@ const ENTRIES = [
       '`|` is alternation; for example `MA 37/\\d{6}`); it needs one literal whole word or number it must contain (`MA ?37` has ' +
       'none), or a `folder`, `file_name` or `doc_class` to read in, and a pattern that backtracks is refused. A regex answer also ' +
       'lists every distinct matched string with its count, files and pages. `shelf` reads one shelf ' +
-      'only: a project id (from project-list), `office_shelf`, `personal` or `base` (the shared corpus, no `projectId` needed); omitted, every shelf the call can reach is read, the OIB corpus included (with a `projectId` the project’s documents too, without one the office shelf and the shared corpus), so pass the project id for whether something is in the ' +
+      'only: a project id (from project-list), `office_shelf`, `personal` or `base` (the shared corpus, no `projectId` needed); omitted, every shelf the call can reach is read, the OIB corpus included (with a `projectId` the project’s documents too, without one the person’s own shelf, the office shelf and the shared corpus), so pass the project id for whether something is in the ' +
       'project’s own documents; an exact or regex answer states per shelf how many documents were searched and how many matched. `context` (0 to 3, exact and regex only) adds the lines around every hit as an index. ' +
       '`document_type` (a type key such as `fire_safety_concept`) and `refers_to` (a norm, a law, a plan number or a kind of ' +
       'document) narrow to the documents the reading of each upload found to be that kind or to refer to that, inside the search. ' +
       'A search that stops at its limit says its counts are lower bounds. `group_by: "document"` (ranked search only) returns one ' +
       'entry per document, its best passage and how many passages of the ranked pool it held, for which documents deal with a topic. ' +
-      'Returns the platform’s configured number of hits (16 unless raised, at most 50; the first line counts them), under one line per document (id, title, where its edition binds), each as `[n]` with clause and page, its text in lines that start with `> `. ' +
+      'Returns the platform’s configured number of hits (16 unless raised; the first line counts them) or at most `limit` (1 to 50), under one line per document (id, title, where its edition binds), each as `[n]` with clause and page, its text in lines that start with `> `. ' +
       `In a ranked search the first ${DEFAULT_EXCERPTS} carry their text and the rest are listed by clause and page; \`excerpts\` sets how many carry it. ` +
+      'An answer that says its coverage is insufficient lists every hit by place, without text. ' +
       'A `folder` line after them is a folder whose summary matches: a pointer to look inside with `folder`, never a source. ' +
       'A hit marked as a document the agent wrote is knowledge the office approved, never a source for a normative value. When you know ' +
       'which document holds the answer, read that document instead; for the law itself call law-lookup. Never invent a ' +
@@ -178,7 +179,7 @@ const ENTRIES = [
       'Work through the office’s documents as files under mounts, the way a coding agent works through a repository: ' +
       'list a folder, see its tree and a document’s revisions, find files by name, grep the wording inside documents, read a ' +
       'document by its path. `/project/` holds ' +
-      'the project’s documents (pass `projectId`), `/office/` the office shelf, `/chat/` the files dropped into the ' +
+      'the project’s documents (pass `projectId`), `/office/` the office shelf, `/personal/` the person’s own shelf, `/chat/` the files dropped into the ' +
       'conversation and `/law/…` the shared building-law corpus; `how: "list"` with `path: "/"` shows the mounts there are. ' +
       '`how` picks what it does. `list`: one folder (`path`), its subfolders with document counts and its files with pages, ' +
       'document type, revision mark and date; `depth` 2 to 4 returns the tree below, each folder with its summary. `shelf`, ' +
@@ -218,10 +219,11 @@ const ENTRIES = [
       'photo or a chart; where something lies on a drawing is read off the image, not off the text. `document` is a file ' +
       'name from the file listing or a hit’s citation (not the display title), a document id, or a draft’s path ' +
       '(`/drafts/…`), `@v3` added for a version; empty means the document open on the canvas, then the conversation’s ' +
-      'subject. `page` starts at 1. `region: [x, y, w, h]` (shares of the page as shown, 0 to 1, origin top left, never ' +
+      'subject. A page people write here (a `.md` file) is shown as they see it, as it stands now: icon, pictures, columns, ' +
+      'tables, tick boxes; its formulas and diagrams stand as their source. `page` starts at 1. `region: [x, y, w, h]` (shares of the page as shown, 0 to 1, origin top left, never ' +
       'pixels; a hit’s Region line gives its place) shows that box, sharper, outlined in blue in its lightened ' +
       'surroundings. `run_file` instead of `document`: the `stagedFileId` of a file a script-run returned (PDF, Word, Excel, ' +
-      'PowerPoint, PNG or JPEG), while its link lives (an hour). Without `projectId` it reads the conversation’s own files, the office shelf and the shared building-law corpus. `contact_sheet: true` tiles up ' +
+      'PowerPoint, PNG or JPEG), while its link lives (an hour). Without `projectId` it reads the person’s own shelf, the conversation’s own files, the office shelf and the shared building-law corpus. `contact_sheet: true` tiles up ' +
       'to 16 pages of a draft or a run’s file from `page` on into one numbered image: check every slide of a deck you made. ' +
       '`question`: a second reader, the office’s vision model, answers it from the same crop in lines starting ' +
       '`Gelesen:`, a reading, never a measurement, and costs no look. On a large sheet look at the whole page once, then ' +
@@ -276,10 +278,10 @@ const ENTRIES = [
     feature: FEATURE_FLAGS.drawingMeasure,
     statedKinds: ['pdf'],
     domain: 'documents',
-    summary: 'Read and measure a page of a project’s PDF drawing',
+    summary: 'Read and measure a page of a PDF drawing',
     description:
-      'Read and measure a page of a project’s PDF drawing (a floor plan, a section, a site plan plotted from CAD) from the ' +
-      'file itself: its printed figures as text, its linework as geometry. Places are shares of the page as shown, 0 to 1, ' +
+      'Read and measure a page of a PDF drawing (a floor plan, a section, a site plan plotted from CAD), a project’s or one on the ' +
+      'person’s own shelf, from the file itself: its printed figures as text, its linework as geometry. Places are shares of the page as shown, 0 to 1, ' +
       'origin top left, as a look’s `region`: look at the page first to see where things are, then pass points as [x, y]. ' +
       '`sheet` first, once per page: size, format, whether it is a scan, each region’s scale with its state, the unit ' +
       'convention. `figures`: printed figures in `region`, filtered by `query` or `kind`. `rooms`: the room stamps as printed. ' +
@@ -297,17 +299,19 @@ const ENTRIES = [
       'annotation-create (shape `line`, `path` or `polygon`) on the points answered. No number and undecidable are answers: ' +
       'report the reason and the remedy as given, never work a length out from a printed scale, and quote every number with ' +
       'its interval and provenance. In a script-run `read` holds the document, the page and the measured shape (points, ' +
-      'value, unit, basis, scale); `counts` the places a count found, as regions of the page.',
-    reads: 'project',
+      'value, unit, basis, scale); `data.content` holds every row of `rooms_detected` (`rooms`: `name`, `stamp`, `printedArea`, ' +
+      '`points` and the `measurement` with value, low, high, provenance and `printedCheck`), `figures`, `rooms` and `count`; ' +
+      '`counts` the places a count found, as regions of the page.',
+    reads: 'documents',
     answersWithRecords: true,
   },
   {
     name: 'dxf-measure',
     tool: 'dxf_measure',
     domain: 'documents',
-    summary: 'Measure parcels, buildings, setbacks and layers in a project’s DXF drawing',
+    summary: 'Measure parcels, buildings, setbacks and layers in a DXF drawing',
     description:
-      'Measure a project’s DXF drawing as geometry, not as a picture, above all an Austrian cadastral extract (BEV ' +
+      'Measure a DXF drawing, a project’s or one on the person’s own shelf, as geometry, not as a picture, above all an Austrian cadastral extract (BEV ' +
       'Katastralmappe). `overview` first, once per file: what the drawing is (cadastral map or not, KG, coordinate system, ' +
       'unit), how many parcels and buildings, its layers. `parcels`: every parcel as a row (KG, cadastre, area, built-up area ' +
       'and coverage, neighbours); `parcels` names some. `parcel` (with `parcel`): area, perimeter, enclosing rectangle, ' +
@@ -317,13 +321,13 @@ const ENTRIES = [
       'floor-area ratio such as 1.2) allow; pass these from the zoning plan or the building code (look them up first), the ' +
       'drawing holds none. `distance`: the shortest distance between two things in `between` (parcel numbers or `building N`). ' +
       '`texts`: labels containing `query`, with layer, position and parcel. `layers`: what each layer holds. `document` is the ' +
-      'file name as the project’s file listing shows it; empty means the document open on the canvas or the conversation’s subject; ' +
+      'file name as the file listing shows it; empty means the document open on the canvas or the conversation’s subject; ' +
       '`building_layers` names the layers of building outlines in a DXF that is not a cadastral map. Name parcels as the ' +
       'drawing does (`123/4`, `.57`). Tax-cadastre boundaries are graphic, not legally binding: quote each answer’s accuracy ' +
       'note with its number. An undecidable answer is a finding about the file: report what is missing and the remedy. ' +
       'Quote every number as returned, never recomputed, rounded or converted. In a script-run `reads` names the file and ' +
       'what was measured; `read.status` is `error` for an undecidable answer.',
-    reads: 'project',
+    reads: 'documents',
     answersWithRecords: true,
   },
   {
@@ -335,7 +339,7 @@ const ENTRIES = [
       'Reads a law at its official source by explicit citation; it never parses a question. `view`: "passages" (default) fetches a law and returns the addressed provisions; ' +
       '"editions" reads the base knowledge’s binding data for a work in a state without a search. `instrument`: the law’s title, a document number or an official URL; for editions the work’s title or designation. Put sections in `provisions`, not here. ' +
       '`provisions`: explicit citations in the law’s language, up to six (e.g. `§ 63`, `§ 63 Abs 1` or `§§ 75 and 81`); each is cut out by number and subsection; omitted with a law that has sections returns its table of contents as an index, never a guess; a provision not printed is named with why. ' +
-      '`query`: search terms only, when the law is not named or not addressable; never parsed for a section, date or state. `jurisdiction`: the state or province (a full name, alias or territory id); omitted, this turn’s project site or the office’s default; an unknown or ambiguous value is refused with the names it accepts. ' +
+      '`query`: search words, answered with the text of the provisions that hold every one of them, in `instrument` when it is named and else in all law in force; one word the law itself uses finds most, and it is never parsed for a section, date or state. `jurisdiction`: the state or province, or the country for national law (a full name, alias or territory id); omitted, this turn’s project site or the office’s default; an unknown or ambiguous value is refused with the names it accepts. ' +
       '`as_of`: YYYY-MM-DD, the version in force that day; today or later reads today’s text and says so, a past day reads only that day’s versions (a miss rather than today’s text). `application`: only for case law, gazettes, drafts or decrees, by the database’s collection id; default statutes. ' +
       'Returns numbered passages under their law, each with its id, clause, version day and whether it is in force today, and text in lines that start with `> `; a script-run `sources` holds the same records. "editions" answers with the binding rows and periods for that state and day. A miss says what was searched, which state was assumed and from where, what matched but was not read, and one concrete retry.',
     reads: 'law',
@@ -347,7 +351,7 @@ const ENTRIES = [
 
 export type BackendOperationName = (typeof ENTRIES)[number]['name']
 
-export const ENGLISH_GLOSSES: readonly (readonly [RegExp, string])[] = [
+const ENGLISH_GLOSSES: readonly (readonly [RegExp, string])[] = [
   [/OIB 2 \(Brandschutz\)/g, 'OIB 2 (fire safety)'],
   [/OIB 6 \(Wärmeschutz\)/g, 'OIB 6 (thermal protection)'],
   [/the Gebäudeklasse hangs on/g, 'the building class hangs on'],
@@ -357,15 +361,10 @@ export const ENGLISH_GLOSSES: readonly (readonly [RegExp, string])[] = [
   [/Brüstungs- und Sturzhöhe/g, 'sill and head height'],
   [/lichte Raumhöhe/g, 'clear room height'],
   [/a Raumhöhennachweis/g, 'a room-height check'],
-  [/the LICHTE Breite and Höhe/g, 'the CLEAR width and height'],
   [/the Lichteinfallswinkel/g, 'the light-incidence angle'],
-  [/the BESTIMMUNG/g, 'the PROVISION'],
   [/the lateral Verschwenkung/g, 'the lateral swivel'],
-  [/a lichte Breite/g, 'a clear width'],
-  [/a lichte Höhe/g, 'a clear height'],
   [/\(Achsabstand\)/g, '(centre to centre)'],
   [/a Fluchtweglänge/g, 'an escape-route length'],
-  [/the NUTZBREITE/g, 'the USABLE WIDTH'],
   [/a Wendekreis check/g, 'a turning-circle check'],
   [/the Bestimmung/g, 'the provision'],
 ]
@@ -511,6 +510,7 @@ export async function callBackendOperation(
     turn?: ForwardedTurn
     traceparent?: string
     looks?: LooksSpent & { readonly period: LookPeriod }
+    ownShelf?: boolean
     licensedText?: true
   },
 ): Promise<OperationResult> {
@@ -546,20 +546,21 @@ export async function callBackendOperation(
   if (!secret) return refusal(503, 'backend_not_configured', 'The BFF cannot sign a request to the backend')
 
   const tenant = { organizationId: session.organizationId, userId: session.userId }
-  let signed: { readonly envelope: Record<string, string>; readonly knowledgeContext?: KnowledgeContext }
+  let signed: { readonly envelope: Record<string, string>; readonly knowledgeContext?: KnowledgeContext; readonly jurisdiction?: string }
   try {
     signed = await withTenant(tenant, async () => {
       if (projectId) await requireProjectAccess(session, projectId, CHAT_PERMISSIONS)
       const envelope = turn
         ? forwardedHeaders(turn.signed)
-        : await signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind })
+        : await signedEnvelopeHeaders(session, secret, { projectId, kind: options.kind, ...(options.ownShelf ? { ownShelf: true } : {}) })
       if (!op.readsKnowledgeContext) return { envelope }
       const turnContext = await knowledgeContextForTurn(session.organizationId, projectId ?? null, undefined, null, 'operation')
       const token = op.resolvesJurisdiction && typeof args.jurisdiction === 'string' ? args.jurisdiction.trim() : ''
       if (!token) return { envelope, knowledgeContext: turnContext }
       const resolved = resolveJurisdiction(await releasedJurisdictions(session.organizationId), turnContext, token)
       if (!resolved.ok) throw new JurisdictionRefusal(resolved.message)
-      return { envelope, knowledgeContext: await contextForJurisdiction(session.organizationId, projectId ?? null, turnContext, resolved.jurisdiction.territoryId) }
+      const jurisdiction = resolved.jurisdiction.territoryId
+      return { envelope, jurisdiction, knowledgeContext: await contextForJurisdiction(session.organizationId, projectId ?? null, turnContext, jurisdiction) }
     })
   } catch (error) {
     if (error instanceof JurisdictionRefusal)
@@ -574,7 +575,10 @@ export async function callBackendOperation(
 
   const { projectId: _project, idempotencyKey: _doorKey, ...given } = args
   const doorOnly = new Set(op.doorArguments ?? [])
-  const toolArguments = Object.fromEntries(Object.entries(given).filter(([key]) => !doorOnly.has(key)))
+  const toolArguments = {
+    ...Object.fromEntries(Object.entries(given).filter(([key]) => !doorOnly.has(key))),
+    ...(signed.jurisdiction ? { jurisdiction: signed.jurisdiction } : {}),
+  }
   const editions = !op.carriesEditions ? [] : signed.knowledgeContext ? (signed.knowledgeContext.editions ?? []) : await editionsFor(session, projectId ?? null)
 
   try {

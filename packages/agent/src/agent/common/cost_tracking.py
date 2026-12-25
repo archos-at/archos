@@ -604,6 +604,6 @@ def track_llm_costs(
             tracker.log_prompt_cache_summary()
         if tracker is not None and inline_flush:
             try:
-                tracker.flush(wait=True)
+                tracker.flush(wait=not bff_http.on_event_loop())
             except Exception:
                 logger.warning("Failed to flush usage events at end of turn", exc_info=True)

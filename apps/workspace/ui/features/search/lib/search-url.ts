@@ -25,6 +25,7 @@ export interface SearchUrlState {
   dir: SortDirection | null
   filters: DocumentFilters
   projectId: string | null
+  nearProjectId?: string | null
   columns: RegisterColumn[] | null
 }
 
@@ -34,7 +35,7 @@ export const EMPTY_SEARCH_STATE: SearchUrlState = {
   kinds: null,
   sort: null,
   dir: null,
-  filters: {},
+  filters: { currentOnly: true },
   projectId: null,
   columns: null,
 }
@@ -69,6 +70,7 @@ export const SEARCH_PARAMS = {
   pagesMax: 'pagesMax',
   archived: 'archived',
   project: 'project',
+  nearProject: 'near',
   columns: 'cols',
 } as const
 
@@ -191,6 +193,7 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
   const sort = oneOf(SEARCH_SORTS, params.get(P.sort))
   const dir = oneOf(['asc', 'desc'] as const, params.get(P.dir))
   const project = params.get(P.project)
+  const near = params.get(P.nearProject)
   const pagesMin = count(params.get(P.pagesMin))
   const pagesMax = count(params.get(P.pagesMax))
   const current = params.get(P.current)
@@ -202,7 +205,7 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
     planIndex: list(params, P.planIndex, (value) => shortText(value) ?? null, 20),
     planDate: range(day(params.get(P.planFrom)), day(params.get(P.planTo))),
     scale: list(params, P.scale, (value) => shortText(value) ?? null, 20),
-    currentOnly: (view === 'register' ? current !== '0' : current === '1') ? true : undefined,
+    currentOnly: current !== '0' ? true : undefined,
     parties: (() => {
       const parties = params.getAll(P.party).flatMap((value) => {
         const party = parsePartyParam(value)
@@ -241,6 +244,7 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
     dir,
     filters,
     projectId: project !== null && UUID.test(project) ? project : null,
+    ...(near !== null && UUID.test(near) ? { nearProjectId: near } : {}),
     columns: parseColumnsParam(params.get(P.columns)),
   }
 }
@@ -254,15 +258,8 @@ export function parseColumnsParam(value: string | null): RegisterColumn[] | null
   return named.length > 0 ? normalizeRegisterColumns(named) : null
 }
 
-export function currentOnlyDefault(view: SearchView): boolean {
-  return view === 'register'
-}
-
-export function withView(state: SearchUrlState, view: SearchView): SearchUrlState {
-  if (view === state.view) return state
-  const current = Boolean(state.filters.currentOnly)
-  const currentOnly = current === currentOnlyDefault(state.view) ? currentOnlyDefault(view) : current
-  return { ...state, view, filters: compactFilters({ ...state.filters, currentOnly: currentOnly || undefined }) }
+export function withOlderRevisions(state: SearchUrlState, shown: boolean): SearchUrlState {
+  return { ...state, filters: compactFilters({ ...state.filters, currentOnly: !shown }) }
 }
 
 export function writeSearchParams(state: SearchUrlState, base: URLSearchParams = new URLSearchParams()): URLSearchParams {
@@ -283,6 +280,7 @@ export function writeSearchParams(state: SearchUrlState, base: URLSearchParams =
   set(P.sort, state.sort)
   set(P.dir, state.dir)
   set(P.project, state.projectId)
+  set(P.nearProject, state.nearProjectId)
   add(P.documentType, f.documentTypes)
   add(P.tag, f.tags)
   set(P.planNumber, f.planNumber)
@@ -290,9 +288,7 @@ export function writeSearchParams(state: SearchUrlState, base: URLSearchParams =
   set(P.planFrom, f.planDate?.from)
   set(P.planTo, f.planDate?.to)
   add(P.scale, f.scale)
-  if (state.view === 'register') {
-    if (!f.currentOnly) set(P.current, 0)
-  } else if (f.currentOnly) set(P.current, 1)
+  if (!f.currentOnly) set(P.current, 0)
   add(P.party, f.parties?.map(writePartyParam))
   set(P.place, f.place)
   add(P.fact, f.facts?.map(writeFactParam))
@@ -330,6 +326,10 @@ export interface SearchBodyOptions {
   facets?: boolean
 }
 
+export function preferredProject(state: SearchUrlState): string | null {
+  return effectiveSort(state).sort === 'relevance' && state.projectId === null ? (state.nearProjectId ?? null) : null
+}
+
 export function toSearchBody(state: SearchUrlState, options: SearchBodyOptions = {}): SearchBody {
   const text = state.text.trim()
   const filters = compactFilters(state.filters)
@@ -337,8 +337,10 @@ export function toSearchBody(state: SearchUrlState, options: SearchBodyOptions =
   const order = state.view === 'register' ? effectiveSort(state) : null
   const sort = order && order.sort !== 'relevance' ? order.sort : state.sort === 'relevance' && text === '' ? null : state.sort
   const dir = order && order.sort !== 'relevance' ? order.dir : state.dir
+  const near = preferredProject(state)
   return {
     ...(text !== '' ? { text } : {}),
+    ...(near ? { nearProjectId: near } : {}),
     ...(kinds ? { kinds } : {}),
     ...(Object.keys(filters).length > 0 ? { filters } : {}),
     ...(sort ? { sort } : {}),
@@ -360,14 +362,16 @@ export function fromSearchBody(body: SearchBody, projectId: string | null = null
     dir: body.dir ?? null,
     filters: compactFilters(body.filters ?? {}),
     projectId,
+    ...(body.nearProjectId ? { nearProjectId: body.nearProjectId } : {}),
     columns: null,
   }
 }
 
 export function activeFilterCount(state: SearchUrlState): number {
-  let total = state.projectId ? 1 : 0
+  const olderShown = !state.filters.currentOnly && state.view === 'list'
+  let total = Number(state.projectId !== null) + Number(olderShown)
   for (const [key, value] of Object.entries(compactFilters(state.filters))) {
-    if (key === 'currentOnly' && state.view === 'register') continue
+    if (key === 'currentOnly') continue
     total += Array.isArray(value) ? value.length : 1
   }
   return total
@@ -380,7 +384,6 @@ const READ_FILTER_FIELDS: ReadonlyArray<keyof DocumentFilters> = [
   'planIndex',
   'planDate',
   'scale',
-  'currentOnly',
   'parties',
   'place',
   'municipalities',

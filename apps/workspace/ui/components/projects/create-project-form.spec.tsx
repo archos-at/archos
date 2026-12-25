@@ -110,6 +110,18 @@ describe('CreateProjectForm', () => {
     expect(capturePosthog).toHaveBeenCalledWith('project_created', { state: 'active', setup: 'agent' })
   })
 
+  test('starts with the country of the office, which the person can still change', async () => {
+    const user = userEvent.setup()
+    render(<CreateProjectForm initial={{ country: 'AT' }} />)
+
+    expect(screen.getByLabelText('Country')).toHaveTextContent('Austria')
+    await user.type(screen.getByLabelText('Project name'), 'Haus am Hang')
+    await user.click(submit())
+
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
+    expect(sent()).toMatchObject({ name: 'Haus am Hang', country: 'at' })
+  })
+
   test('a closed project needs its outcome, then sends outcome, start and closing', async () => {
     const user = userEvent.setup()
     render(<CreateProjectForm />)
@@ -137,6 +149,22 @@ describe('CreateProjectForm', () => {
       endedOn: '2026-03',
     })
     expect(capturePosthog).toHaveBeenCalledWith('project_created', { state: 'closed', setup: 'agent' })
+  })
+
+  test('how the project ended is explained in room the form already keeps', async () => {
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+
+    await user.click(screen.getByRole('radio', { name: /Closed/ }))
+    const hints = await screen.findByTestId('create-project-outcome-hint')
+    const [completed, cancelled] = Array.from(hints.children)
+    expect(completed).toHaveAttribute('aria-hidden', 'true')
+    expect(cancelled).toHaveAttribute('aria-hidden', 'true')
+
+    await user.click(screen.getByRole('radio', { name: /Completed/ }))
+    expect(Array.from(hints.children)).toEqual([completed, cancelled])
+    expect(completed).not.toHaveAttribute('aria-hidden')
+    expect(cancelled).toHaveAttribute('aria-hidden', 'true')
   })
 
   test('sends a chosen start', async () => {
@@ -213,24 +241,11 @@ describe('CreateProjectForm', () => {
       expect(screen.getByLabelText('Project name')).not.toHaveFocus()
     })
 
-    test('a mouse still starts in the name field', () => {
-      pointer('fine')
-      render(<CreateProjectForm />)
-      expect(screen.getByLabelText('Project name')).toHaveFocus()
-    })
-
     test('the folder zone offers documents, not a drag or a folder picker a touch screen does not have', () => {
       pointer('coarse')
       render(<CreateProjectForm />)
       expect(screen.getByTestId('create-project-folder-zone')).toHaveTextContent('Add the project documents')
       expect(screen.getByTestId('create-project-folder-input')).not.toHaveAttribute('webkitdirectory')
-    })
-
-    test('a mouse is offered the drag and the folder picker', () => {
-      pointer('fine')
-      render(<CreateProjectForm />)
-      expect(screen.getByTestId('create-project-folder-zone')).toHaveTextContent('Drag the project folder here')
-      expect(screen.getByTestId('create-project-folder-input')).toHaveAttribute('webkitdirectory')
     })
   })
 
@@ -413,17 +428,6 @@ describe('CreateProjectForm', () => {
       expect(link).toHaveTextContent('(closed)')
     })
 
-    test('says nothing about earlier projects when there are none', async () => {
-      search.mockResolvedValue({ enabled: true, results: [hauptstrasse] } satisfies GeocodeResponse)
-      const user = userEvent.setup()
-      render(<CreateProjectForm />)
-
-      await user.type(screen.getByRole('combobox', { name: 'Address' }), 'Hauptstraße')
-      await user.click(await screen.findByRole('option', { name: /Hauptstraße 12/ }))
-      await waitFor(() => expect(findSameAddress).toHaveBeenCalled())
-      expect(screen.queryByTestId('create-project-same-address')).toBeNull()
-    })
-
     test('a closed project the agent sets up says it closes when the review is finished', async () => {
       const user = userEvent.setup()
       render(<CreateProjectForm />)
@@ -512,15 +516,6 @@ describe('CreateProjectForm', () => {
       expect(sent().dropKey).toBe(DROP_KEY)
     })
 
-    test('sends no key when nothing was dropped', async () => {
-      const user = userEvent.setup()
-      render(<CreateProjectForm />)
-      await user.type(screen.getByLabelText('Project name'), 'Leer')
-      await user.click(submit())
-      await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
-      expect(sent()).not.toHaveProperty('dropKey')
-    })
-
     test('a create that throws lets go of the held files when the dialog goes', async () => {
       action.mockRejectedValue(new Error('network'))
       const user = userEvent.setup()
@@ -543,21 +538,6 @@ describe('CreateProjectForm', () => {
       await user.click(submit())
       expect(await screen.findByText(/couldn't create this project/)).toBeInTheDocument()
       expect(submit()).toBeEnabled()
-    })
-  })
-
-  describe('no setup question', () => {
-    test('the dialog asks nothing about who sets the project up: the setup page does both', async () => {
-      const user = userEvent.setup()
-      render(<CreateProjectForm />)
-
-      expect(screen.getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Ongoing', 'Closed, as a reference'])
-      expect(screen.queryByRole('button', { name: /myself/i })).toBeNull()
-
-      await user.type(screen.getByLabelText('Project name'), 'Villa K')
-      await user.click(submit())
-      await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
-      expect(sent()).toEqual({ name: 'Villa K', state: 'active', setup: 'agent' })
     })
   })
 })

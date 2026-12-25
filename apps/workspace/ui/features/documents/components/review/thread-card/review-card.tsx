@@ -47,7 +47,7 @@ export function ReviewCard({
         data-placement="docked"
         data-review-card
         tabIndex={-1}
-        className="text-popover-foreground w-full outline-none"
+        className="text-popover-foreground w-full"
       >
         {children}
       </div>
@@ -65,7 +65,7 @@ export function ReviewCard({
       aria-labelledby={labelledBy}
       aria-label={labelledBy ? undefined : label}
       className={cn(
-        'focus-visible:ring-ring/60 outline-none focus-visible:ring-2',
+        'focus-visible:ring-ring/60 focus-visible:ring-2',
         'bg-popover text-popover-foreground animate-in fade-in-0 zoom-in-95 duration-base ease-entrance motion-reduce:animate-none w-[28rem] rounded-overlay shadow-xl',
         'flex max-h-(--card-max-height) flex-col',
         PLACEMENT_CLASSES[placement]

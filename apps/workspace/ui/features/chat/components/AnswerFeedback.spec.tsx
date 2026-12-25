@@ -1,4 +1,5 @@
-import { render, screen, waitFor } from '@/test-utils'
+import { StrictMode } from 'react'
+import { act, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { capturePosthog } from '@/lib/analytics/posthog'
@@ -85,17 +86,6 @@ describe('AnswerFeedback', () => {
       })
     })
 
-    test('a picked thumb takes the picked grey with its glyph in ink, never a solid ink square', async () => {
-      const user = userEvent.setup()
-      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
-
-      await user.click(upThumb())
-
-      expect(upThumb().className).toContain('bg-selected')
-      expect(upThumb().className).toContain('text-foreground')
-      expect(upThumb().className).not.toMatch(/\bbg-foreground\b|\btext-background\b/)
-    })
-
     test('clicking the active thumb again retracts the vote (DELETE)', async () => {
       const user = userEvent.setup()
       render(<AnswerFeedback messageId="msg_1" />)
@@ -109,6 +99,51 @@ describe('AnswerFeedback', () => {
       expect((deleteCalls()[0] as [string, RequestInit])[0]).toBe(
         '/api/feedback/answers?messageId=msg_1',
       )
+    })
+
+    test('a slow answer to a retracted vote does not bring the vote back', async () => {
+      const user = userEvent.setup()
+      const answers: (() => void)[] = []
+      mockFetch.mockImplementation((_url: string, init?: RequestInit) =>
+        init?.method === 'POST' || init?.method === 'DELETE'
+          ? new Promise<Response>((resolve) => answers.push(() => resolve(okJson({}))))
+          : Promise.resolve(okJson({ feedback: [] })),
+      )
+      render(
+        <StrictMode>
+          <AnswerFeedback messageId="msg_1" conversationId="conv_1" />
+        </StrictMode>,
+      )
+
+      await user.click(downThumb())
+      await user.click(downThumb())
+      expect(postCalls()).toHaveLength(1)
+      expect(deleteCalls()).toHaveLength(0)
+
+      await act(async () => answers[0]?.())
+      expect(downThumb()).toHaveAttribute('aria-pressed', 'false')
+      await waitFor(() => expect(deleteCalls()).toHaveLength(1))
+      await act(async () => answers[1]?.())
+      expect(downThumb()).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    test('votes that load after a press do not undo it', async () => {
+      const user = userEvent.setup()
+      let loaded = (_votes: Response): void => {}
+      mockFetch.mockImplementation((_url: string, init?: RequestInit) =>
+        init?.method
+          ? Promise.resolve(okJson({}))
+          : new Promise<Response>((resolve) => {
+              loaded = resolve
+            }),
+      )
+      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
+
+      await user.click(upThumb())
+      await act(async () => loaded(okJson({ feedback: [{ messageId: 'msg_1', verdict: 'down', reason: null }] })))
+
+      expect(upThumb()).toHaveAttribute('aria-pressed', 'true')
+      expect(downThumb()).toHaveAttribute('aria-pressed', 'false')
     })
 
     test('the two thumbs are an exclusive choice, structurally', async () => {

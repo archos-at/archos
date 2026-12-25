@@ -9,8 +9,7 @@
  * change request when the source changes. Every call goes through the real MCP
  * door handler, catalog, dispatcher and route handlers, against a REAL Postgres:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/agent-api/synthetic-country-door.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/agent-api/synthetic-country-door.integration.spec.ts
  *
  * Faked, because they are outside the door: WorkOS (the platform organization,
  * the operator's permissions, the flags), the audit trail, the secret store's

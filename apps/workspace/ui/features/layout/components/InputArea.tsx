@@ -2,6 +2,9 @@
 
 import { type FC, memo } from 'react'
 import { useChatStarted } from '../hooks/use-chat-started'
+import { useComposerRest } from '../hooks/use-composer-rest'
+import { useHeightGlide } from '@/components/motion/height-glide'
+import { useKeyboardUp } from '@/components/shell/use-keyboard-up'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
 
@@ -17,9 +20,10 @@ import { ComposerSearchPicker } from '@/features/search'
 import { useInputAreaController } from './input-area/use-input-area-controller'
 import { useComposerArriving } from '../hooks/use-composer-arrival'
 import type { InputAreaProps } from './input-area/use-input-area-controller'
-import { ComposerAboveField } from './input-area/composer-above-field'
+import { ComposerAboveField, ComposerApproval } from './input-area/composer-above-field'
 import { ComposerField } from './input-area/composer-field'
 import { ComposerControls } from './input-area/composer-controls'
+import { composerHoldsMaterial, composerSaysSomething } from './input-area/composer-contents'
 
 import { useTemporarySwitch } from '@/features/chat/conversation-privacy'
 export type { ConnectionMode } from './input-area/use-input-area-controller'
@@ -29,6 +33,14 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
   const chatStarted = useChatStarted()
   const arriving = useComposerArriving(props.isAuthenticated ?? false)
   const temporary = useTemporarySwitch(controller.currentConversationId).pressed
+  const keyboardUp = useKeyboardUp()
+  const { resting, engage } = useComposerRest(controller.composerRef, {
+    chatStarted,
+    message: controller.message,
+    holdsMaterial: composerHoldsMaterial(controller),
+    saysSomething: composerSaysSomething(controller),
+  })
+  useHeightGlide(controller.composerRef, resting)
 
   return (
     <div
@@ -46,7 +58,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
           spanning its full width — the Slack/Linear placement. Caret-pixel tracking
           inside a textarea is fragile and buys nothing here. */}
       <Popover
-        open={controller.mentionPickerOpen || controller.slash.open || controller.reference.open}
+        open={!controller.coversField && (controller.mentionPickerOpen || controller.slash.open || controller.reference.open)}
         onOpenChange={(open) => {
           if (open) return
           controller.setMentionDismissed(true)
@@ -58,9 +70,14 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
           <div
             ref={controller.composerRef}
             data-temporary={temporary || undefined}
+            data-resting={resting || undefined}
+            onFocus={(event) => {
+              if (event.target instanceof HTMLTextAreaElement) engage()
+            }}
             className={cn(
-              '@container bg-card/90 supports-[backdrop-filter]:bg-card/85 relative flex flex-col rounded-xl px-3 py-2.5 backdrop-blur-md @min-[40rem]/chat:px-4',
+              'group/composer @container bg-card/90 supports-[backdrop-filter]:bg-card/85 phone:py-1.5 relative flex flex-col rounded-xl px-3 py-2.5 backdrop-blur-md @min-[40rem]/chat:px-4',
               // Solid on a phone: Safari's blur is not a cover the thread can be trusted under.
+              'phone:data-resting:flex-row phone:data-resting:items-end phone:data-resting:py-1',
               'max-md:bg-card max-md:supports-[backdrop-filter]:bg-card max-md:backdrop-blur-none',
               'outline-1 -outline-offset-1 outline-dashed transition-[outline-color,box-shadow] duration-quick ease-out motion-reduce:transition-none',
               temporary ? 'outline-foreground shadow-none' : 'outline-transparent shadow-md',
@@ -68,14 +85,17 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
               controller.isDisabledByAuth && 'opacity-60'
             )}
           >
-            <ComposerAboveField controller={controller} />
-            <ComposerField controller={controller} />
-            <ComposerControls controller={controller} />
+            <ComposerApproval controller={controller} />
+            <div className={controller.coversField ? 'hidden' : 'contents'} data-testid="composer-writing">
+              <ComposerAboveField controller={controller} />
+              <ComposerField controller={controller} resting={resting} />
+              <ComposerControls controller={controller} />
 
-            {/* Single hint slot: the first applicable helper line, announced
-                politely. The Deep-Research intent echo was deleted — the pill's
-                title carries it — so an armed pill shows no line at all. */}
-            <div aria-live="polite">{controller.composerHint}</div>
+              {/* Single hint slot: the first applicable helper line, announced
+                  politely. The Deep-Research intent echo was deleted — the pill's
+                  title carries it — so an armed pill shows no line at all. */}
+              <div aria-live="polite">{controller.composerHint}</div>
+            </div>
           </div>
         </PopoverAnchor>
 
@@ -83,6 +103,7 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
             nothing but placement and width. Focus must NOT move here: the user is
             typing, and the textarea forwards the navigation keys. */}
         <PopoverContent
+          anchoredOnPhone
           side="top"
           align="start"
           sideOffset={8}
@@ -136,13 +157,14 @@ export const InputArea: FC<InputAreaProps> = memo(function InputArea(props) {
         className={cn(
           'text-muted-foreground mt-1.5 px-2 text-center text-xs leading-snug',
           'transition-opacity duration-quick ease-out motion-reduce:transition-none',
-          !chatStarted && 'opacity-0'
+          !chatStarted && 'opacity-0 max-md:opacity-100',
+          keyboardUp && 'phone:hidden'
         )}
-        aria-hidden={chatStarted ? undefined : true}
         data-testid="ai-disclosure"
         data-shown={chatStarted || undefined}
       >
-        {controller.t('inputArea.aiDisclosure')}
+        <span className="phone:hidden">{controller.t('inputArea.aiDisclosure')}</span>
+        <span className="phone:inline hidden">{controller.t('inputArea.aiDisclosureShort')}</span>
       </p>
 
       {/* Manage-files dialog — one controlled instance shared by the desktop

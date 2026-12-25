@@ -3,7 +3,7 @@
  * @vitest-environment node
  */
 
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { dirname, join, relative } from 'node:path'
@@ -214,6 +214,33 @@ describe('API authorization coverage', () => {
         !route.file.startsWith('platform/answer-feedback/')
     ).map((route) => `${route.file} [${route.method}] uses ${route.factory}`)
 
+    expect(offenders).toEqual([])
+  })
+
+  it('the proxy lets a request without a session through to every publicApiRoute', async () => {
+    const authkitMiddleware = vi.fn((_: { middlewareAuth: { unauthenticatedPaths: string[] } }) => vi.fn())
+    vi.doMock('@workos-inc/authkit-nextjs', () => ({ authkitMiddleware }))
+    const { config } = await import('../../proxy')
+    const open = authkitMiddleware.mock.calls[0]![0].middlewareAuth.unauthenticatedPaths.map((path) => new RegExp(`^${path}$`))
+    const guarded = new RegExp(`^${config.matcher[0]}$`)
+    const needsASignInWithoutAnOffice = ['/api/organizations']
+
+    const paths = ROUTES.filter((route) => route.factory === 'publicApiRoute').map((route) =>
+      `/api/${route.file.replace('/route.ts', '')}`.replaceAll(/\[[^\]]+\]/g, 'x')
+    )
+    const turnedAway = paths.filter((path) => guarded.test(path) && !open.some((pattern) => pattern.test(path)))
+
+    expect(paths.length).toBeGreaterThan(5)
+    expect([...new Set(turnedAway)]).toEqual(needsASignInWithoutAnOffice)
+  })
+
+  it('internal routes go through internalApiRoute, which refuses a caller without the service token', () => {
+    const internal = ROUTES.filter((route) => route.file.startsWith('internal/'))
+    const offenders = internal
+      .filter((route) => route.factory !== 'internalApiRoute' && !(route.file in HAND_ROLLED))
+      .map((route) => `${route.file} [${route.method}] uses ${route.factory}`)
+
+    expect(internal.length).toBeGreaterThan(20)
     expect(offenders).toEqual([])
   })
 })

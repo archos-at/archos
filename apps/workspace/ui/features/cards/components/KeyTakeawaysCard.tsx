@@ -64,7 +64,7 @@ const TakeawayRow: FC<{ item: AnswerMetaTakeaway; index: number }> = ({ item, in
         className={cn(
           ROW,
           'group pointer-coarse:py-3 rounded-control transition-colors duration-quick ease-out hover:bg-hover',
-          'focus-visible:ring-ring/60 focus-visible:outline-none focus-visible:ring-2',
+          'focus-visible:ring-ring/60 focus-visible:ring-2',
         )}
       >
         <RowBody index={index} text={item.text} />

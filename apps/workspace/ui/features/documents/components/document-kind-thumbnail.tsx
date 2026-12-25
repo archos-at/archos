@@ -1,6 +1,6 @@
 import type { JSX } from 'react'
 import type { ReactNode, SVGProps } from 'react'
-import { ImageIcon, ImageOff } from 'lucide-react'
+import { ImageIcon, NotebookText } from 'lucide-react'
 import type { DocumentKind } from '../document-kind'
 import { cn } from '@/lib/utils'
 
@@ -134,6 +134,7 @@ function TextSketch(props: SvgProps) {
 }
 
 const SKETCHES: Record<DocumentKind, (props: SvgProps) => JSX.Element> = {
+  page: TextSketch,
   floorplan: FloorPlanSketch,
   section: SectionSketch,
   siteplan: SitePlanSketch,
@@ -245,19 +246,10 @@ function NoticeFill() {
 function ModelFill() {
   return (
     <FillSvg>
-      <path d="M100 8 168 42v38L100 114 32 80V42z" strokeWidth={1.6} strokeOpacity={0.85} />
-      <path d="M100 8v42l68 30M100 50 32 42" strokeWidth={1.5} strokeOpacity={0.5} />
-      <path d="M32 62l68 34 68-34" strokeWidth={1.3} strokeOpacity={0.3} strokeDasharray="4 4" />
-      <rect
-        x={86}
-        y={66}
-        width={28}
-        height={26}
-        fill="currentColor"
-        fillOpacity={0.07}
-        strokeWidth={1.4}
-        strokeOpacity={0.55}
-      />
+      <path d="M100 6l56 22v38l-56 22-56-22V28z" strokeWidth={1.6} strokeOpacity={0.85} />
+      <path d="M44 28l56 22 56-22M100 50v38" strokeWidth={1.5} strokeOpacity={0.5} />
+      <path d="M44 47l56 22 56-22" strokeWidth={1.3} strokeOpacity={0.3} strokeDasharray="4 4" />
+      <path d="M118 81V65l14-5.5v16z" fill="currentColor" fillOpacity={0.07} strokeWidth={1.4} strokeOpacity={0.55} />
     </FillSvg>
   )
 }
@@ -290,7 +282,20 @@ function TextFill() {
   )
 }
 
+function PageFill() {
+  return (
+    <div className="absolute inset-0 flex flex-col gap-[6px] px-[18px] py-[15px]">
+      <NotebookText className="mb-[5px] size-5 opacity-50" strokeWidth={1.75} />
+      <div className="mb-[3px] h-[7px] w-[52%] rounded-full bg-current opacity-45" />
+      {[100, 92, 58].map((w, i) => (
+        <div key={i} className="h-[4px] rounded-control bg-current opacity-20" style={{ width: `${w}%` }} />
+      ))}
+    </div>
+  )
+}
+
 const FILLS: Record<DocumentKind, () => JSX.Element> = {
+  page: PageFill,
   floorplan: FloorPlanFill,
   section: SectionFill,
   siteplan: SitePlanFill,
@@ -303,6 +308,7 @@ const FILLS: Record<DocumentKind, () => JSX.Element> = {
 }
 
 const FILL_PADDED: Record<DocumentKind, boolean> = {
+  page: false,
   floorplan: true,
   section: true,
   siteplan: true,
@@ -330,34 +336,16 @@ export function DocumentKindThumbnail({
   failedLabel?: string
 }) {
   if (variant === 'fill') {
-    if (failed) {
-      return (
-        <div
-          aria-hidden
-          data-kind={kind}
-          data-testid="document-kind-thumbnail"
-          data-state="failed"
-          title={failedLabel}
-          className={cn(
-            'absolute inset-0 flex flex-col items-center justify-center bg-sheet text-muted-foreground',
-            className
-          )}
-        >
-          {/* The glyph alone, at the 16px of every glyph on the tile: a centred sentence on grey made it the
-              loudest tile in the grid, and the tile's name already says what the file is. The words stay as its title. */}
-          <ImageOff className="size-4 opacity-60" aria-hidden />
-          {failedLabel && <span className="sr-only">{failedLabel}</span>}
-        </div>
-      )
-    }
-
+    const state = failed ? 'failed' : 'placeholder'
+    const said = failed && failedLabel ? <span className="sr-only">{failedLabel}</span> : null
     if (kind === 'photo') {
       return (
         <div
           aria-hidden
           data-kind={kind}
           data-testid="document-kind-thumbnail"
-          data-state="placeholder"
+          data-state={state}
+          title={failed ? failedLabel : undefined}
           className={cn(
             'absolute inset-0 flex flex-col items-center justify-center gap-2 bg-sheet text-muted-foreground',
             className
@@ -371,6 +359,7 @@ export function DocumentKindThumbnail({
               {formatLabel}
             </span>
           )}
+          {said}
         </div>
       )
     }
@@ -381,7 +370,8 @@ export function DocumentKindThumbnail({
         aria-hidden
         data-kind={kind}
         data-testid="document-kind-thumbnail"
-        data-state="placeholder"
+        data-state={state}
+          title={failed ? failedLabel : undefined}
         className={cn(
           'absolute inset-0 text-muted-foreground',
           FILL_PADDED[kind] && 'px-[18px] py-[14px]',
@@ -389,6 +379,7 @@ export function DocumentKindThumbnail({
         )}
       >
         <Fill />
+        {said}
       </div>
     )
   }

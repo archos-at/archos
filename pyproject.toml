@@ -9,7 +9,25 @@ testpaths = [
     "packages/tavily-web-search/tests",
 ]
 addopts = "--import-mode=importlib -m 'not live and not code_runner'"
-pythonpath = [".", "packages/agent/src", "apps/agent-host/src", "evals/oib-retrieval/src", "evals/revision-diff/src", "packages/knowledge-layer/testing", "packages/ris-adapter/testing", "packages/public-sources/testing", "packages/agent/tests/testing"]
+pythonpath = [
+    ".",
+    "evals/turn-shapes",
+    "scripts",
+    "scripts/checkout",
+    "ci/checks",
+    "packages/agent/src",
+    "packages/knowledge-layer/src",
+    "packages/public-sources/src",
+    "packages/ris-adapter/src",
+    "packages/tavily-web-search/src",
+    "apps/agent-host/src",
+    "evals/oib-retrieval/src",
+    "evals/revision-diff/src",
+    "packages/knowledge-layer/testing",
+    "packages/ris-adapter/testing",
+    "packages/public-sources/testing",
+    "packages/agent/tests/testing",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "session"
 markers = [
@@ -24,8 +42,8 @@ line-length = 120
 target-version = "py314"
 [tool.ruff.per-file-target-version]
 "ci/**/*.py" = "py312"
-"scripts/check_*.py" = "py312"
-"scripts/release_notes*.py" = "py312"
+"ci/checks/*.py" = "py312"
+"scripts/release_notes/*.py" = "py312"
 
 [tool.ruff.lint]
 
@@ -37,6 +55,7 @@ select = [
   "PL",
   "UP",
   "TID251",
+  "A005",
 ]
 
 extend-ignore = [
@@ -74,6 +93,19 @@ extend-ignore = [
 [tool.ruff.lint.per-file-ignores]
 "docs/notebooks/*.ipynb" = ["E501", "E402"]
 "packages/agent/src/agent/common/files_contract.py" = ["PLC2401"]
+"apps/agent-host/src/agent_host/mail/calendar.py" = ["A005"]
+"packages/agent/src/agent/drawings/site.py" = ["A005"]
+"packages/agent/src/agent/knowledge/folder_cards/queue.py" = ["A005"]
+"packages/agent/src/agent/knowledge/law_lookup/trace.py" = ["A005"]
+"packages/agent/src/agent/tokenomics/profile.py" = ["A005"]
+"packages/agent/src/agent/tools/bim/trace.py" = ["A005"]
+"packages/agent/src/agent/tools/execute/trace.py" = ["A005"]
+"packages/knowledge-layer/src/knowledge_layer/estate/glob.py" = ["A005"]
+"packages/knowledge-layer/src/knowledge_layer/vector_store/selectors.py" = ["A005"]
+"packages/ris-adapter/src/ris_adapter/lookup/trace.py" = ["A005"]
+
+[tool.ruff.lint.flake8-builtins]
+strict-checking = true
 
 [tool.ruff.lint.isort]
 combine-as-imports = true
@@ -108,6 +140,15 @@ allow_indirect_imports = true
 ignore_imports = ["knowledge_layer.vector_store.** -> qdrant_client"]
 
 [[tool.importlinter.contracts]]
+id = "pdfium-confined"
+name = "Only agent.common.pdfium imports pypdfium2: PDFium is not thread-safe, so a PDF is opened through its open_pdf"
+type = "forbidden"
+source_modules = ["agent", "agent_host", "knowledge_layer"]
+forbidden_modules = ["pypdfium2"]
+allow_indirect_imports = true
+ignore_imports = ["agent.common.pdfium -> pypdfium2"]
+
+[[tool.importlinter.contracts]]
 id = "agent-api-seam"
 name = "agent never imports agent_host: the API tier hosts the agent, not the reverse"
 type = "forbidden"
@@ -116,7 +157,7 @@ forbidden_modules = ["agent_host"]
 
 [[tool.importlinter.contracts]]
 id = "agent-knowledge-port"
-name = "agent reaches knowledge_layer only through the retriever and ingestor port (ADR-0072)"
+name = "agent reaches knowledge_layer only through the retriever and ingestor port (ADR-0115)"
 type = "forbidden"
 source_modules = ["agent"]
 forbidden_modules = ["knowledge_layer"]
@@ -170,7 +211,7 @@ dev = [
     "knowledge-layer[all]",
     "agent-host",
     "oib-retrieval",
-    "pytest-xdist>=3.8.0",
+    "pytest-xdist[psutil]>=3.8.0",
     "pytest-split>=0.11.0",
     "pytest-testmon>=2.2.0",
     "import-linter>=2.15",

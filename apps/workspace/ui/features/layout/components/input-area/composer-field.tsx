@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { UploadAnywayButton } from '@/features/documents'
 import { Textarea } from '@/components/ui/textarea'
@@ -9,16 +10,19 @@ import { ChatScreeningNotice } from '@/features/chat/components/ChatScreeningNot
 import { OtherProjectsNotice } from '@/features/chat/components/OtherProjectsNotice'
 import { LiveDictationStrip } from '@/features/dictation'
 import { InvokedSkillChip } from '@/features/skills/components/InvokedSkillChip'
+import { PHONE_QUERY } from '@/hooks/phone-on-its-side'
+import { useMediaQuery } from '@/hooks/use-media-query'
 import { useEnterSends } from '../../hooks/use-enter-sends'
 import type { InputAreaController } from './use-input-area-controller'
 
-export function ComposerField({ controller }: { controller: InputAreaController }) {
+export function ComposerField({ controller, resting = false }: { controller: InputAreaController; resting?: boolean }) {
   const enterSends = useEnterSends()
+  const phone = useMediaQuery(PHONE_QUERY)
   return (
     <>
       <Textarea
         ref={controller.textareaRef}
-        className="max-h-80 min-h-10 resize-none border-0 bg-transparent px-1.5 py-1 text-sm leading-[1.5] shadow-none outline-none! focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:text-base"
+        className="max-h-80 min-h-10 resize-none border-0 bg-transparent px-1.5 py-1 text-sm leading-[1.5] shadow-none outline-none! focus-visible:ring-0 pointer-coarse:min-h-11 pointer-coarse:text-base phone:group-data-resting/composer:w-0 phone:group-data-resting/composer:flex-1 phone:group-data-resting/composer:overflow-hidden phone:group-data-resting/composer:py-2.5 phone:group-data-resting/composer:whitespace-nowrap"
         value={controller.message}
         onChange={(e) => controller.handleValueChange(e.target.value, e.target.selectionStart)}
         onKeyDown={(e) => {
@@ -33,8 +37,8 @@ export function ComposerField({ controller }: { controller: InputAreaController 
         onPaste={controller.handlePaste}
         onSelect={controller.rememberDictationCaret}
         onBlur={controller.rememberDictationCaret}
-        placeholder={controller.getPlaceholder()}
-        disabled={controller.draftLocked}
+        placeholder={resting && phone ? controller.restingPlaceholder : controller.getPlaceholder()}
+        disabled={controller.fieldLocked}
         aria-describedby={controller.typingAhead ? controller.typeAheadHintId : undefined}
         rows={1}
         enterKeyHint={enterSends ? 'send' : 'enter'}
@@ -88,18 +92,22 @@ export function ComposerField({ controller }: { controller: InputAreaController 
                 still holds the text as typed. */}
       {/* A chat that drew on another project (ADR-0094): which, and what that
                 closes, where the reader is about to share or ask for more. */}
-      {controller.otherProjects.length > 0 && !controller.screeningHold && (
-        <OtherProjectsNotice projects={controller.otherProjects} />
-      )}
+      <Arrival>
+        {controller.otherProjects.length > 0 && !controller.screeningHold && (
+          <OtherProjectsNotice projects={controller.otherProjects} />
+        )}
+      </Arrival>
 
-      {controller.screeningHold && (
-        <ChatScreeningNotice
-          findings={controller.screeningHold.masked.findings}
-          maskedText={controller.screeningHold.masked.text}
-          onSendMasked={controller.sendScreenedMasked}
-          onEdit={controller.editScreened}
-        />
-      )}
+      <Arrival>
+        {controller.screeningHold && (
+          <ChatScreeningNotice
+            findings={controller.screeningHold.masked.findings}
+            maskedText={controller.screeningHold.masked.text}
+            onSendMasked={controller.sendScreenedMasked}
+            onEdit={controller.editScreened}
+          />
+        )}
+      </Arrival>
 
       {/* The skill this message invokes, if any. Under the textarea and above
                 the control row, where the file chips sit: both answer "what is
@@ -130,7 +138,7 @@ export function ComposerField({ controller }: { controller: InputAreaController 
                   type="button"
                   onClick={controller.clearError}
                   aria-label={controller.t('dismissError')}
-                  className="focus-visible:ring-ring/60 duration-quick inline-flex shrink-0 items-center justify-center rounded-md p-1 opacity-70 transition-opacity ease-out hover:opacity-100 focus-visible:ring-2 focus-visible:outline-none pointer-coarse:-m-2.5 pointer-coarse:size-11"
+                  className="focus-visible:ring-ring/60 duration-quick inline-flex shrink-0 items-center justify-center rounded-md p-1 opacity-70 transition-opacity ease-out hover:opacity-100 focus-visible:ring-2 pointer-coarse:-m-2.5 pointer-coarse:size-11"
                 >
                   <X className="size-4" aria-hidden="true" />
                 </button>
@@ -165,7 +173,7 @@ export function ComposerField({ controller }: { controller: InputAreaController 
               type="button"
               onClick={() => controller.setComposerNote(null)}
               aria-label={controller.tCapture('dictation.dismiss')}
-              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex size-6 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none pointer-coarse:size-11"
+              className="text-muted-foreground hover:text-foreground focus-visible:ring-ring/50 inline-flex size-6 shrink-0 items-center justify-center rounded-md focus-visible:ring-2 pointer-coarse:size-11"
             >
               <X className="size-3.5" aria-hidden="true" />
             </button>

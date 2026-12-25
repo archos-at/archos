@@ -1,9 +1,6 @@
 import { useState } from 'react'
 
-import { useDelayedFlag } from '@/hooks/use-transient-flag'
-import { Check, ChevronsUpDown, Loader2, Sparkles } from 'lucide-react'
-
-import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
+import { Check, ChevronsUpDown, Sparkles } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 
@@ -17,46 +14,6 @@ import type { ProjectIntakeStage } from '@/lib/project-profile/intake-types'
 import { useTranslations } from '@/i18n'
 import type { Translator } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
-
-export function SaveIntakeButton({ working, saved, label }: { working: boolean; saved: boolean; label: string }) {
-  const showBusy = useDelayedFlag(working && !saved)
-  const glyph = useIconSwapTransition()
-  return (
-    <Button
-      type="submit"
-      data-attr="intake-save"
-      aria-disabled={working || saved || undefined}
-      aria-busy={(working && !saved) || undefined}
-      className="aria-disabled:cursor-default min-w-36 max-sm:flex-1"
-    >
-      <span className="relative inline-flex size-4 items-center justify-center" aria-hidden>
-        <AnimatePresence mode="popLayout" initial={false}>
-          {saved ? (
-            <motion.span
-              key="saved"
-              className="inline-flex"
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1, transition: glyph.enter }}
-            >
-              <Check className="size-4" />
-            </motion.span>
-          ) : showBusy ? (
-            <motion.span
-              key="busy"
-              className="inline-flex"
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: glyph.enter }}
-              exit={{ opacity: 0, transition: glyph.exit }}
-            >
-              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
-            </motion.span>
-          ) : null}
-        </AnimatePresence>
-      </span>
-      {label}
-    </Button>
-  )
-}
 
 export function ModuleRail({
   stages,
@@ -113,7 +70,7 @@ export function ModuleList({
               onClick={() => onSelect(index)}
               aria-current={state === 'current' ? 'step' : undefined}
               className={cn(
-                'duration-quick focus-visible:ring-ring/40 group flex w-full items-center gap-2.5 rounded-control px-2 py-2 text-left outline-none transition-colors ease-out focus-visible:ring-2 motion-reduce:transition-none',
+                'duration-quick focus-visible:ring-ring/40 group flex w-full items-center gap-2.5 rounded-control px-2 py-2 text-left transition-colors ease-out focus-visible:ring-2 motion-reduce:transition-none',
                 touch && 'min-h-12 px-3',
                 state === 'current' ? 'bg-muted' : 'hover:bg-hover'
               )}
@@ -184,14 +141,9 @@ export function ModulePicker({
           type="button"
           data-testid="intake-module-picker"
           aria-label={t('intake.modulePickerAria', { module: stage.id, title: stage.title })}
-          className="border-border bg-card focus-visible:ring-ring/40 mb-3 flex min-h-11 w-full items-center gap-3 rounded-control border px-3.5 text-left outline-none focus-visible:ring-2 lg:hidden"
+          className="border-border bg-card focus-visible:ring-ring/40 mb-3 flex min-h-11 w-full items-center gap-3 rounded-control border px-3.5 text-left focus-visible:ring-2 lg:hidden"
         >
-          {/* Two spans: the content header below `lg` carries the same „Modul B“
-              as one text node, and a screen that has the bar and the header at
-              once (a tablet in portrait, a test) should find it once. */}
-          <span className="text-primary font-mono text-xs">
-            <span>Modul</span> <span>{stage.id}</span>
-          </span>
+          <span className="text-sm font-medium">{t('intake.moduleName', { module: stage.id })}</span>
           <span className="text-muted-foreground flex-1 text-xs tabular-nums">
             {currentStep + 1}/{stages.length}
           </span>
@@ -229,7 +181,7 @@ export function QuickStartToggle({
   t: Translator
 }) {
   return (
-    <div className="flex items-start gap-3">
+    <>
       <Button
         type="button"
         variant={enabled ? 'default' : 'secondary'}
@@ -237,14 +189,15 @@ export function QuickStartToggle({
         onClick={onToggle}
         aria-pressed={enabled}
         aria-describedby="intake-schnellstart-hint"
+        title={enabled ? t('intake.quickStartOff') : t('intake.quickStartOn')}
         className="shrink-0"
       >
         <Sparkles className="size-4" aria-hidden />
         {t('intake.quickStart')}
       </Button>
-      <p id="intake-schnellstart-hint" className="text-muted-foreground max-w-[24rem] text-xs leading-snug sr-only sm:[@media(min-height:32rem)]:not-sr-only">
+      <p id="intake-schnellstart-hint" className="sr-only">
         {enabled ? t('intake.quickStartOn') : t('intake.quickStartOff')}
       </p>
-    </div>
+    </>
   )
 }

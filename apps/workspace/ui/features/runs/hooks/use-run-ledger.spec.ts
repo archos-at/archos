@@ -56,6 +56,17 @@ describe('useRunLedger', () => {
     expect(fetchRunView).not.toHaveBeenCalled()
   })
 
+  it('keeps the ledger it holds when a render hands over an equal copy, so an effect cannot loop', () => {
+    const stored = ledger({ status: 'done', finishedAt: '2026-09-16T08:10:00.000Z' })
+    const { result, rerender } = renderHook(({ runLedger }) => useRunLedger({ message: { id: 'msg-1', runLedger }, projectId: 'p1' }), {
+      initialProps: { runLedger: stored },
+    })
+
+    rerender({ runLedger: { ...stored } })
+
+    expect(result.current.ledger).toBe(stored)
+  })
+
   it('takes the fetched ledger when it is newer', async () => {
     const finished = ledger({
       status: 'failed',

@@ -18,7 +18,7 @@ export async function blobsKeptWithDocument(organizationId: string, documentId: 
       .from(annotationViewpoints)
       .where(and(eq(annotationViewpoints.organizationId, organizationId), eq(annotationViewpoints.documentId, documentId)))
     const models = await db
-      .select({ a: bimModels.indexFileId, b: bimModels.sourceFileId, c: bimModels.digestFileId })
+      .select({ a: bimModels.indexFileId, b: bimModels.sourceFileId, c: bimModels.digestFileId, d: bimModels.shapeFileId, e: bimModels.pictureFileId })
       .from(bimModels)
       .where(and(eq(bimModels.organizationId, organizationId), eq(bimModels.documentId, documentId)))
     return [...photos, ...views, ...models].flatMap((row) => Object.values(row))

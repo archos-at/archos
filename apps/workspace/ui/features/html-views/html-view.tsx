@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { Code, Maximize2, TriangleAlert } from 'lucide-react'
+import { WhileOpen } from '@/components/ui/while-open'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
@@ -172,20 +173,22 @@ export function HtmlView({
           <span className="truncate">{t('htmlView.scriptError')}</span>
         </p>
       )}
-      {expanded && (
-        <HtmlViewDialog
-          open
-          initialMode={expanded}
-          onClose={() => setExpanded(false)}
-          title={title}
-          source={source}
-          trust={trust}
-          appearance={appearance}
-          loadSource={loadSource}
-          download={download}
-          onAsk={ask ?? undefined}
-        />
-      )}
+      <WhileOpen value={expanded}>
+        {(mode, open) => (
+          <HtmlViewDialog
+            open={open}
+            initialMode={mode}
+            onClose={() => setExpanded(false)}
+            title={title}
+            source={source}
+            trust={trust}
+            appearance={appearance}
+            loadSource={loadSource}
+            download={download}
+            onAsk={ask ?? undefined}
+          />
+        )}
+      </WhileOpen>
     </div>
   )
 }

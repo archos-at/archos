@@ -81,6 +81,22 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
     email: IN_APP_ONLY,
     push: { category: 'access', urgency: 'normal' },
   },
+  'project.member_added': {
+    actionable: false,
+    grouping: 'collapse',
+    retentionDays: 60,
+    gate: 'operational',
+    email: IN_APP_ONLY,
+    push: { category: 'access', urgency: 'normal' },
+  },
+  'project.role_changed': {
+    actionable: false,
+    grouping: 'collapse',
+    retentionDays: 60,
+    gate: 'operational',
+    email: IN_APP_ONLY,
+    push: { category: 'access', urgency: 'normal' },
+  },
   'resource.ownership_taken': {
     actionable: false,
     grouping: 'collapse',
@@ -120,6 +136,30 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
     gate: 'operational',
     email: { send: 'if-unread', afterMinutes: 60 },
     push: { category: 'requests', urgency: 'normal' },
+  },
+  'document.review_decided': {
+    actionable: false,
+    grouping: 'per-anchor',
+    retentionDays: 60,
+    gate: 'operational',
+    email: IN_APP_ONLY,
+    push: { category: 'results', urgency: 'normal' },
+  },
+  'drawing_review.response_requested': {
+    actionable: true,
+    grouping: 'per-anchor',
+    retentionDays: 180,
+    gate: 'operational',
+    email: { send: 'if-unread', afterMinutes: 60 },
+    push: { category: 'requests', urgency: 'normal' },
+  },
+  'drawing_review.responded': {
+    actionable: false,
+    grouping: 'per-anchor',
+    retentionDays: 60,
+    gate: 'operational',
+    email: IN_APP_ONLY,
+    push: { category: 'results', urgency: 'normal' },
   },
   'mail_import.completed': {
     actionable: false,
@@ -162,20 +202,20 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
     push: { category: 'activity', urgency: 'low' },
   },
   'document.quarantined': {
-    actionable: false,
+    actionable: true,
     grouping: 'collapse',
-    retentionDays: 30,
+    retentionDays: 60,
     gate: 'operational',
     email: IN_APP_ONLY,
-    push: { category: 'office', urgency: 'normal' },
+    push: { category: 'requests', urgency: 'normal' },
   },
   'document.release_requested': {
-    actionable: false,
+    actionable: true,
     grouping: 'per-anchor',
-    retentionDays: 30,
+    retentionDays: 60,
     gate: 'operational',
     email: IN_APP_ONLY,
-    push: { category: 'office', urgency: 'normal' },
+    push: { category: 'requests', urgency: 'normal' },
   },
   'document.new_revision': {
     actionable: false,
@@ -278,6 +318,12 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
           due_piloti: 'redated',
           due_cleared: 'redated',
           due_cleared_piloti: 'redated',
+          issue: 'assigned',
+          issue_agent: 'assigned',
+          issue_redated: 'redated',
+          issue_redated_agent: 'redated',
+          issue_due_soon: 'due_soon',
+          issue_overdue: 'overdue',
         },
       },
     },
@@ -300,11 +346,24 @@ export const INBOX_TYPE_DEFINITIONS: Record<InboxItemType, InboxTypeDefinition> 
           reopened: 'reopened',
           created: 'created',
           created_piloti: 'created',
+          issue_reply: 'reply',
+          issue_reply_agent: 'reply',
+          issue_closed: 'resolved',
+          issue_resolved: 'resolved',
+          issue_dismissed: 'dismissed',
         },
       },
     },
   },
   'annotation.mentioned': {
+    actionable: true,
+    grouping: 'per-anchor',
+    retentionDays: 180,
+    gate: 'operational',
+    email: { send: 'if-unread', afterMinutes: 60 },
+    push: { category: 'requests', urgency: 'high' },
+  },
+  'document.mentioned': {
     actionable: true,
     grouping: 'per-anchor',
     retentionDays: 180,
@@ -345,6 +404,8 @@ export const PROPOSAL_ANCHORED_INBOX_TYPES: readonly InboxItemType[] = ['agent.p
 
 /** The rows telling of a new Fassung: they open it with its change list, and opening it reads them. */
 export const REVISION_INBOX_TYPES: readonly InboxItemType[] = ['document.new_revision', 'document.fire_rating_changed']
+
+export const PASSAGE_INBOX_TYPES: readonly InboxItemType[] = ['document.mentioned']
 
 export const PLATFORM_INBOX_PERMISSION = PLATFORM_PERMISSIONS.settingsView
 

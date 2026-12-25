@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import UTC
+from datetime import datetime
 from typing import TYPE_CHECKING
 from typing import Any
 
@@ -85,6 +87,12 @@ def get_folder_paths_batch(
     store, collection: str, filenames: list[str], *, document_ids: list[str] | None = None
 ) -> dict[str, str]:
     return store._get_column_batch(collection, filenames, "folder_path", document_ids=document_ids)
+
+
+def set_added_at(store, collection: str, filename: str, added: datetime, *, document_id: str | None = None) -> bool:
+    return store._update_column(
+        collection, filename, "created_at", added.astimezone(UTC).isoformat(), document_id=document_id
+    )
 
 
 def set_provenance(

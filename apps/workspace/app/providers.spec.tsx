@@ -34,12 +34,15 @@ const authState = {
 }
 
 vi.mock('@/adapters/auth', () => ({
+  SessionStanding: ({ children }: { children: ReactNode }) => <>{children}</>,
   useAuth: () => ({
     ...authState,
     signIn: vi.fn(async () => {}),
     signOut: vi.fn(async () => {}),
   }),
 }))
+
+vi.mock('@/components/shell/signed-out-dialog', () => ({ SignedOutDialog: () => null }))
 
 vi.mock('@/lib/analytics/posthog', () => ({
   DISABLED_POSTHOG_CONFIG: { host: '', projectToken: '', sessionReplay: false, replaySampleRate: 0, proxy: false },
@@ -139,6 +142,23 @@ describe('Providers', () => {
       )
 
       expect(document.documentElement.classList.contains('dark')).toBe(false)
+    })
+
+    test('turns the page in one step, with no control easing its own colours behind it', () => {
+      const turning: boolean[] = []
+      const root = document.documentElement
+      const toggle = vi.spyOn(root.classList, 'toggle').mockImplementation((name) => {
+        turning.push(root.hasAttribute('data-theme-turning'))
+        root.classList.add(name)
+        return true
+      })
+
+      const { rerender } = render(<Providers config={baseConfig} locale="en">content</Providers>)
+      rerender(<Providers config={baseConfig} locale="en">content</Providers>)
+      toggle.mockRestore()
+
+      expect(turning).toEqual([true])
+      expect(root.hasAttribute('data-theme-turning')).toBe(false)
     })
   })
 

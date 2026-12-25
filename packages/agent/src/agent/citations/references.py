@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Iterator
+from itertools import accumulate
 
 from agent.citations.citation_keys import PAGE_RE
 from agent.citations.citation_keys import SCOPE_QUALIFIER_TOKEN_RE
@@ -52,6 +53,46 @@ REFERENCE_SECTION_RE = re.compile(
 REFERENCE_HEADING_LINE_RE = re.compile(_REFERENCE_HEADING_PATTERN, re.IGNORECASE)
 
 
+_REFERENCE_ENTRY_RE = re.compile(r"[^\S\n]*(?:[-*][^\S\n]*)?(?:\[\^?S?\d+\]:?|\d+[.)])(?=[^\S\n]|$)", re.IGNORECASE)
+
+
+_HEADING_RE = re.compile(r"[^\S\n]{0,3}#{1,6}[^\S\n]")
+
+
+def is_reference_entry(line: str) -> bool:
+    return _REFERENCE_ENTRY_RE.match(line) is not None
+
+
+def ends_reference_section(line: str) -> bool:
+    return _HEADING_RE.match(line) is not None and REFERENCE_HEADING_LINE_RE.fullmatch(line.rstrip()) is None
+
+
+def without_reference_sections(text: str, code: list[tuple[int, int]]) -> str:
+    lines = text.splitlines(keepends=True)
+    starts = accumulate(map(len, lines), initial=0)
+    is_code = [inside(start, code) for start, _ in zip(starts, lines, strict=False)]
+    kept: list[str] = []
+    at = 0
+    while at < len(lines):
+        end = _reference_section_end(lines, is_code, at)
+        if end == at:
+            kept.append(lines[at])
+        at = max(end, at + 1)
+    return "".join(kept)
+
+
+def _reference_section_end(lines: list[str], is_code: list[bool], start: int) -> int:
+    if is_code[start] or not REFERENCE_HEADING_LINE_RE.fullmatch(lines[start].rstrip()):
+        return start
+    below = range(start + 1, len(lines))
+    first = next((at for at in below if lines[at].strip()), None)
+    if first is None:
+        return len(lines)
+    if is_code[first] or not is_reference_entry(lines[first]):
+        return start
+    return next((at for at in below if not is_code[at] and ends_reference_section(lines[at])), len(lines))
+
+
 CITATION_LINE_RE = re.compile(r"^\s*[-*]?\s*\[(\d+)\]\s*(.+)$", re.MULTILINE)
 
 
@@ -67,7 +108,7 @@ INLINE_CITATION_RE = re.compile(r"\[(\d+)\]")
 _GROUPED_CITATION_RE = re.compile(r"(?<!\[)\[([1-9]\d{0,2}(?:\s*[,–-]\s*[1-9]\d{0,2})+)\](?![\](])")
 
 
-_MAX_CITATION_RANGE = 20
+MAX_CITATION_RANGE = 20
 
 
 def expand_grouped_citations(text: str, *, unterminated_fence_is_code: bool = False) -> str:
@@ -83,7 +124,7 @@ def expand_grouped_citations(text: str, *, unterminated_fence_is_code: bool = Fa
                 numbers.append(bounds[0])
                 continue
             low, high = bounds[0], bounds[-1]
-            if len(bounds) != 2 or not 0 < low < high or high - low > _MAX_CITATION_RANGE:
+            if len(bounds) != 2 or not 0 < low < high or high - low > MAX_CITATION_RANGE:
                 return match.group(0)
             numbers.extend(range(low, high + 1))
         return "".join(f"[{number}]" for number in dict.fromkeys(numbers))
@@ -213,12 +254,21 @@ def _locus_end(line_words: str, clause: str) -> int | None:
     return None
 
 
+def _names_whole_section(line_words: str, clause: str) -> bool:
+    words = _locus_words(clause).split()
+    if len(words) < 3:
+        return False
+    end = _locus_end(line_words, " ".join(words[:2]))
+    return end is not None and not line_words[end:].lstrip(" ,").startswith(words[2])
+
+
 def _by_locus(ref_text: str, entries: list[SourceEntry]) -> list[SourceEntry]:
     line_words = _locus_words(ref_text)
     named = [(len(_locus_words(entry.clause or "")), entry) for entry in entries if entry.clause]
     named = [(length, entry) for length, entry in named if _locus_end(line_words, entry.clause or "") is not None]
     if not named:
-        return entries if not re.search(r"§\s*\d", ref_text) else []
+        parts_read = [entry for entry in entries if _names_whole_section(line_words, entry.clause or "")]
+        return parts_read if parts_read or re.search(r"§\s*\d", ref_text) else entries
     longest = max(length for length, _ in named)
     return [entry for length, entry in named if length == longest]
 

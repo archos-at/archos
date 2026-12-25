@@ -120,3 +120,12 @@ def test_a_listed_portal_is_read_and_one_naming_what_it_cannot_serve_is_refused(
         parse_released_source(_listed_portal(search="search"))
     with pytest.raises(SourceError, match="regions"):
         parse_released_source(_listed_portal(territory={"argument": "region", "table": "regions"}))
+
+
+@pytest.mark.parametrize("mark", ["number", "{number}", "{number}{number} ", "({nr})"])
+def test_a_subsection_mark_says_where_its_number_ends(mark):
+    raw = _listed_portal()["lookup"]
+    raw["locus"]["subsection_mark"] = mark
+
+    with pytest.raises(ValueError, match="subsection_mark"):
+        Lookup.model_validate(raw)

@@ -1,3 +1,4 @@
+import { isUuid } from '@/lib/ids'
 import type { Shelf, SourceKind, SourceSignal } from '@/lib/source-kinds'
 import { modernizeLane } from '@/lib/source-kinds'
 import { modernizeTurnEventKey, modernizeTurnEventValueName } from './legacy-turn-event'
@@ -17,6 +18,7 @@ export const STEP_KINDS = [
   'clarification',
   'look',
   'action',
+  'todos',
 ] as const
 export type StepKind = (typeof STEP_KINDS)[number]
 
@@ -34,13 +36,24 @@ export const ACTION_VERBS = [
 ] as const
 export type ActionVerb = (typeof ACTION_VERBS)[number]
 
+export const TODO_STATUSES = ['pending', 'in_progress', 'completed'] as const
+export type TodoStatus = (typeof TODO_STATUSES)[number]
+
+export interface StoredTodo {
+  text: string
+  status: TodoStatus
+}
+
 export const ACTION_STATUSES = ['running', 'ok', 'empty', 'error'] as const
 export type ActionStatus = (typeof ACTION_STATUSES)[number]
+
+export const ACTION_FAILURES = ['unavailable', 'unreachable', 'busy', 'unclear', 'misfit'] as const
+export type ActionFailure = (typeof ACTION_FAILURES)[number]
 
 export const ACTION_MODES = ['meaning', 'exact', 'regex'] as const
 export type ActionMode = (typeof ACTION_MODES)[number]
 
-export const ACTION_MOUNTS = ['project', 'office', 'chat', 'law', 'estate'] as const
+export const ACTION_MOUNTS = ['project', 'office', 'personal', 'chat', 'law', 'estate'] as const
 export type ActionMount = (typeof ACTION_MOUNTS)[number]
 
 export interface StoredActionCounts {
@@ -49,6 +62,7 @@ export interface StoredActionCounts {
   searched?: number
   files?: number
   folders?: number
+  items?: number
 }
 
 export interface StoredAction {
@@ -57,13 +71,18 @@ export interface StoredAction {
   query?: string
   mode?: ActionMode
   target?: string
+  operation?: string
   title?: string
   documentId?: string
+  connectorId?: string
+  connectorTool?: string
   pages?: string
   shelf?: string
   mount?: ActionMount
   incomplete?: boolean
   missing?: boolean
+  proposed?: boolean
+  failure?: ActionFailure
   counts?: StoredActionCounts
   measure?: StoredMeasure
   elapsedMs?: number
@@ -108,6 +127,7 @@ export interface StoredThinkingStep {
   slot?: string
   detail?: Record<string, StepDetailValue>
   action?: StoredAction
+  todos?: StoredTodo[]
   callId?: string
   subagentRunId?: string
 }
@@ -134,6 +154,7 @@ export interface MessageProvenance {
   citationsRemoved?: { count: number; reasons: string[] }
   researchTruncated?: true
   stopped?: true
+  interrupted?: true
   truncationReason?: TruncationReason
   degradedReasons?: AnswerDegradedReason[]
   deepResearchJobId?: string
@@ -144,6 +165,38 @@ export interface MessageProvenance {
   confidencePending?: true
   lookupFoundNothing?: true
 }
+
+/** What the browser alone knows of a turn; the rest arrives on the wire under these keys. */
+type BrowserProvenance = 'thinkingSteps' | 'answerDurationMs'
+
+export const PROVENANCE_WIRE_KEYS = {
+  answerConfidence: 'answer_confidence',
+  answerConfidenceCappedReason: 'answer_confidence_capped_reason',
+  answerConfidenceReason: 'answer_confidence_reason',
+  routingDecision: 'routing_decision',
+  escalationReason: 'escalation_reason',
+  reasoningEffort: 'reasoning_effort',
+  skillsActivated: 'skills_activated',
+  skillsHidden: 'skills_hidden',
+  citationsRemoved: 'citations_removed',
+  researchTruncated: 'research_truncated',
+  stopped: 'stopped',
+  interrupted: 'interrupted',
+  truncationReason: 'truncation_reason',
+  degradedReasons: 'degraded_reasons',
+  deepResearchJobId: 'deep_research_job_id',
+  retrievalLedger: 'retrieval_ledger',
+  quoteStamps: 'quote_stamps',
+  confidenceCheck: 'confidence_check',
+  answerConfidenceVersion: 'answer_confidence_version',
+  confidencePending: 'confidence_pending',
+  lookupFoundNothing: 'lookup_found_nothing',
+} as const satisfies Record<Exclude<keyof MessageProvenance, BrowserProvenance>, string>
+
+export const ANSWER_PROVENANCE_FIELDS = [
+  ...(Object.keys(PROVENANCE_WIRE_KEYS) as Array<keyof typeof PROVENANCE_WIRE_KEYS>),
+  'answerDurationMs',
+] as const satisfies readonly (keyof MessageProvenance)[]
 
 export const MAX_THINKING_STEPS = 600
 export const MAX_THINKING_STEPS_READ = 4 * MAX_THINKING_STEPS
@@ -156,6 +209,7 @@ const DROP_ORDER: Readonly<Record<StepKind, number>> = {
   look: 1,
   action: 2,
   sources: 2,
+  todos: 2,
 }
 const dropTier = (step: StoredThinkingStep): number =>
   step.kind === 'status' && step.id.startsWith('subagent:') ? DROP_ORDER.action : DROP_ORDER[step.kind]
@@ -171,11 +225,11 @@ const MAX_TURN_EVENT_VALUES = 8
 const MAX_TURN_EVENT_VALUE_KEY_CHARS = 32
 const MAX_TURN_EVENT_VALUE_CHARS = 64
 const MAX_NAME_CHARS = 200
-const MAX_ACTION_QUERY_CHARS = 160
-const MAX_ACTION_TARGET_CHARS = 300
-const MAX_ACTION_PAGES_CHARS = 40
+const ACTION_TEXTS = [['query', 160], ['target', 300], ['operation', 100], ['title', 300], ['documentId', 128], ['connectorTool', 200], ['pages', 40], ['shelf', 40]] as const
 const MAX_CALL_ID_CHARS = 64
 const MAX_SUBAGENT_RUN_ID_CHARS = 64
+const MAX_TODOS = 30
+const MAX_TODO_CHARS = 200
 const MAX_DETAIL_ENTRIES = 16
 const MAX_DETAIL_VALUE_CHARS = 200
 
@@ -250,7 +304,7 @@ function sanitizeDetail(input: unknown): Record<string, StepDetailValue> | undef
   return Object.keys(detail).length > 0 ? detail : undefined
 }
 
-const ACTION_COUNT_KEYS = ['hits', 'documents', 'searched', 'files', 'folders'] as const
+const ACTION_COUNT_KEYS = ['hits', 'documents', 'searched', 'files', 'folders', 'items'] as const
 
 function sanitizeActionCounts(input: unknown): StoredActionCounts | undefined {
   if (!isRecord(input)) return undefined
@@ -265,6 +319,7 @@ function sanitizeActionCounts(input: unknown): StoredActionCounts | undefined {
 const LEGACY_PLACE_ROOTS: ReadonlyArray<readonly [string, ActionMount]> = [
   ['/project/', 'project'],
   ['/office/', 'office'],
+  ['/personal/', 'personal'],
   ['/chat/', 'chat'],
   ['/law/oib/', 'law'],
   ['/law/', 'law'],
@@ -306,24 +361,21 @@ function sanitizeAction(input: unknown): StoredAction | null {
   const verb = oneOf(input.verb, ACTION_VERBS)
   if (!verb) return null
   const action: StoredAction = { verb, status: oneOf(input.status, ACTION_STATUSES) ?? 'ok' }
-  const query = cap(input.query, MAX_ACTION_QUERY_CHARS)
-  if (query) action.query = query
+  for (const [key, limit] of ACTION_TEXTS) {
+    const text = cap(input[key], limit)
+    if (text) action[key] = text
+  }
+  const connectorId = cap(input.connectorId, 128)
+  if (connectorId && isUuid(connectorId)) action.connectorId = connectorId
   const mode = oneOf(input.mode, ACTION_MODES)
   if (mode) action.mode = mode
-  const target = cap(input.target, MAX_ACTION_TARGET_CHARS)
-  if (target) action.target = target
-  const title = cap(input.title, MAX_ACTION_TARGET_CHARS)
-  if (title) action.title = title
-  const documentId = cap(input.documentId, 128)
-  if (documentId) action.documentId = documentId
-  const pages = cap(input.pages, MAX_ACTION_PAGES_CHARS)
-  if (pages) action.pages = pages
-  const shelf = cap(input.shelf, MAX_ACTION_PAGES_CHARS)
-  if (shelf) action.shelf = shelf
   const mount = oneOf(input.mount, ACTION_MOUNTS)
   if (mount) action.mount = mount
   if (input.incomplete === true) action.incomplete = true
   if (input.missing === true && action.status === 'empty') action.missing = true
+  if (input.proposed === true && action.status === 'ok') action.proposed = true
+  const failure = action.status === 'error' ? oneOf(input.failure, ACTION_FAILURES) : undefined
+  if (failure) action.failure = failure
   const counts = sanitizeActionCounts(input.counts)
   if (counts) action.counts = counts
   const measure = verb === 'measure' ? sanitizeMeasure(input.measure) : undefined
@@ -335,6 +387,13 @@ function sanitizeAction(input: unknown): StoredAction | null {
   const placed: StoredAction = { ...action, ...legacy }
   if (!legacy.target) delete placed.target
   return placed
+}
+
+const sanitizeTodo = (input: unknown): StoredTodo[] => {
+  if (!isRecord(input)) return []
+  const text = cap(input.text, MAX_TODO_CHARS)
+  const status = oneOf(input.status, TODO_STATUSES)
+  return text && status ? [{ text, status }] : []
 }
 
 const isTraceLane = (value: unknown): value is TraceLaneCard =>
@@ -386,6 +445,9 @@ function sanitizeStep(input: unknown): StoredThinkingStep | null {
   if (detail) step.detail = detail
   const action = input.kind === 'action' ? sanitizeAction(input.action) : null
   if (action) step.action = action
+  if (input.kind === 'todos' && Array.isArray(input.todos)) {
+    step.todos = input.todos.slice(0, MAX_TODOS).flatMap(sanitizeTodo)
+  }
   const callId =
     input.kind === 'action' || input.kind === 'sources' ? cap(input.callId, MAX_CALL_ID_CHARS) : undefined
   if (callId) step.callId = callId
@@ -500,6 +562,7 @@ export function sanitizeProvenance(input: unknown): MessageProvenance | null {
 
   if (input.researchTruncated === true) out.researchTruncated = true
   if (input.stopped === true) out.stopped = true
+  if (input.interrupted === true) out.interrupted = true
 
   const truncationReason = oneOf(input.truncationReason, TRUNCATION_REASONS)
   if (truncationReason) out.truncationReason = truncationReason

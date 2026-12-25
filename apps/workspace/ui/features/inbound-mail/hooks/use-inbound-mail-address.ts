@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { InboundMailAddressView } from '@/lib/inbound-mail/inbound-mail-wire'
 import { inboundMailAddressClient, type InboundMailAddressClient } from '../lib/client'
 
@@ -19,8 +19,10 @@ export function useInboundMailAddress(
   projectId: string,
   enabled: boolean,
   client: InboundMailAddressClient = inboundMailAddressClient,
+  initial: AddressState = { kind: 'loading' },
 ): UseInboundMailAddress {
-  const [state, setState] = useState<AddressState>({ kind: 'loading' })
+  const [state, setState] = useState<AddressState>(initial)
+  const seeded = useRef(initial.kind !== 'loading')
 
   const reload = useCallback(async () => {
     setState((current) => (current.kind === 'ready' ? current : { kind: 'loading' }))
@@ -32,7 +34,12 @@ export function useInboundMailAddress(
   }, [client, projectId])
 
   useEffect(() => {
-    if (enabled) void reload()
+    if (!enabled) return
+    if (seeded.current) {
+      seeded.current = false
+      return
+    }
+    void reload()
   }, [enabled, reload])
 
   const act = useCallback(

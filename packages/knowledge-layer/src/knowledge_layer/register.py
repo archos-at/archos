@@ -103,7 +103,10 @@ def result_budget(top_k: int, max_per_document: int) -> str:
         )
     else:
         diversity = "ranked purely by relevance, with no per-document diversity cap."
-    return f"Returns up to {top_k} passages, as the result header counts them, {diversity}"
+    return (
+        f"Returns up to {top_k} passages, as the result header counts them, {diversity} "
+        "A commentary among the first of them brings the rule it explains, on top of that number."
+    )
 
 
 BACKEND = "llamaindex"
@@ -471,12 +474,23 @@ _SearchDocumentType = Annotated[
 _SearchRefersTo = Annotated[
     str | None, Field(description="A norm, law, plan number or document kind the document cites.")
 ]
+_SearchLimit = Annotated[
+    int | None,
+    Field(
+        ge=1,
+        le=50,
+        description=(
+            "At most this many passages (1 to 50); omitted, the platform's own number. With `group_by` it caps the "
+            "documents; with `exact` and `regex` the passages shown, never the counts or the list of files."
+        ),
+    ),
+]
 _SearchConclusion = Annotated[str, Field(description=CONCLUSION_DESCRIPTION)]
 _SearchPath = Annotated[
     str | None,
     Field(
         description=(
-            "A place path as files-browse shows it (`/project/…`, `/office/…`, `/chat/…`, `/law/…`): "
+            "A place path as files-browse shows it (`/project/…`, `/office/…`, `/personal/…`, `/chat/…`, `/law/…`): "
             "narrows shelf, folder and file name from that path; a draft or unknown mount is refused."
         )
     ),
@@ -508,6 +522,7 @@ def _search_fn(engine: KnowledgeSearch):
         shelf: _SearchShelf = None,
         document_type: _SearchDocumentType = None,
         refers_to: _SearchRefersTo = None,
+        limit: _SearchLimit = None,
         conclusion: _SearchConclusion = "",
         path: _SearchPath = None,
         jurisdiction: _SearchJurisdiction = None,
@@ -526,6 +541,7 @@ def _search_fn(engine: KnowledgeSearch):
             shelf=shelf,
             document_type=document_type,
             refers_to=refers_to,
+            limit=limit,
             path=path,
         )
 

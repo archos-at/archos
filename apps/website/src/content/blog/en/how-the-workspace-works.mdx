@@ -17,21 +17,20 @@ A typical ARCHOS question looks harmless. “Which escape route widths apply to 
 Getting that right is not a prompt. It is a pipeline with six layers, and this post walks through all of them, including the parts that did not work on the first try.
 
 <IsoStackFigure
-  kicker="FIG. 01"
-  title="THE ANSWER PIPELINE"
+  title="The way to an answer"
   alt="Exploded stack of six layers: sources, ingestion, index, retrieval, verification, answer"
   caption="Every ARCHOS answer falls through this stack. Each layer only trusts what the layer above already cleaned up."
   layers={[
-    { label: 'SOURCES', sublabel: 'LAW · OFFICE · PROJECT · WEB', glyph: 'tiles' },
-    { label: 'INGESTION', sublabel: 'TEXT, TABLES, DRAWINGS', glyph: 'funnel' },
-    { label: 'INDEX', sublabel: 'VECTORS + FULL TEXT, ONE STORE', glyph: 'disc', accent: true },
-    { label: 'RETRIEVAL', sublabel: 'TWO CHANNELS IN PARALLEL', glyph: 'lines' },
-    { label: 'VERIFICATION', sublabel: 'QUOTES CHECKED AGAINST SOURCE', glyph: 'check' },
-    { label: 'ANSWER', sublabel: 'CITED DOWN TO THE PAGE', glyph: 'doc' },
+    { label: 'Sources', sublabel: 'Law, office, project, web', glyph: 'tiles' },
+    { label: 'Ingestion', sublabel: 'Text, tables, drawings', glyph: 'funnel' },
+    { label: 'Index', sublabel: 'Vectors and full text in one store', glyph: 'disc', accent: true },
+    { label: 'Retrieval', sublabel: 'Two channels in parallel', glyph: 'lines' },
+    { label: 'Verification', sublabel: 'Quotes checked against the source', glyph: 'check' },
+    { label: 'Answer', sublabel: 'Cited down to the page', glyph: 'doc' },
   ]}
   satellites={[
-    { layer: 5, side: 'left', label: 'PROJECT MEMORY', sub: 'NOTES, RECALLED PER QUESTION' },
-    { layer: 5, side: 'right', label: 'LESSONS', sub: 'FROM YOUR REPORTS, PLATFORM-WIDE' },
+    { layer: 5, label: 'Project memory', sub: 'Notes, recalled per question' },
+    { layer: 5, label: 'Lessons', sub: 'From your reports, platform-wide' },
   ]}
 />
 
@@ -48,17 +47,16 @@ Two structural facts organize what ARCHOS ingests. The first is what a source *i
 The second fact is the important one, and it is a hierarchy: where a source *lives*. Knowledge sits on four nested levels. At the outermost level, the building law everyone shares. Inside it, your office’s own archive, which no other office can see. Inside that, each project with its documents, visible to its members. Innermost, the single conversation with whatever you attached to it.
 
 <ScopeFigure
-  kicker="FIG. 02"
-  title="FOUR LEVELS, NESTED"
+  title="Four levels, one inside the other"
   alt="Four nested frames: platform with shared building law, office archive, project documents, conversation. An arrow shows a question searching outward from the conversation."
   caption="A question searches outward from where it is asked: its conversation, its project, your office, the shared law. It never searches inward from outside, and never sideways into another office."
   levels={[
-    { label: 'PLATFORM', holds: 'BUILDING LAW, SHARED LESSONS', visible: 'EVERYONE' },
-    { label: 'OFFICE', holds: 'YOUR ARCHIVE, YOUR STANDARDS', visible: 'YOUR OFFICE' },
-    { label: 'PROJECT', holds: 'BRIEFS, PERMITS, DRAWINGS', visible: 'PROJECT MEMBERS' },
-    { label: 'CONVERSATION', holds: 'WHAT YOU ATTACH RIGHT NOW', visible: 'THIS CHAT' },
+    { label: 'Platform', holds: 'Building law, shared lessons', visible: 'Everyone' },
+    { label: 'Office', holds: 'Your archive, your standards', visible: 'Your office' },
+    { label: 'Project', holds: 'Briefs, permits, drawings', visible: 'Project members' },
+    { label: 'Conversation', holds: 'What you attach right now', visible: 'This chat' },
   ]}
-  search="A QUESTION SEARCHES OUTWARD"
+  search="A question searches outward"
 />
 
 The nesting is what makes the answer trustworthy in both directions. Outward, it means one question reaches everything relevant to it at once, from the sketch you attached a minute ago to the OIB guideline everyone shares. Inward, it means the boundary holds: your office’s knowledge improves your office’s answers and nobody else’s.
@@ -82,21 +80,20 @@ Our first retrieval was pure embedding search. It was impressive for a week. Emb
 Then the failure cases arrived. When a planner types “OIB-Richtlinie 4, Punkt 2.1.1”, semantic similarity has no business deciding what comes back. That question has exactly one right document, and an exact match on the reference is the strongest evidence there is. So the retrieval layer runs every question through two channels at once, a semantic one for paraphrase and a lexical one for norm references, section numbers, and defined terms, and the candidates are merged.
 
 <HybridFigure
-  kicker="FIG. 03"
-  title="TWO CHANNELS, ONE CANDIDATE LIST"
+  title="Two channels, one candidate list"
   alt="A question branching into a semantic and a lexical channel, merged into one candidate list with a per-document cap"
   caption="Each channel covers the other's blind spot: embeddings find paraphrase, exact matching finds section numbers. The cap keeps a 200 page guideline from crowding out a two page decree."
   labels={{
-    query: 'QUESTION',
-    querySub: '“ESCAPE ROUTE WIDTH, KINDERGARTEN?”',
-    semantic: 'SEMANTIC CHANNEL',
-    semanticSub: 'FINDS PARAPHRASE',
-    lexical: 'LEXICAL CHANNEL',
-    lexicalSub: 'FINDS “OIB-4 PUNKT 2.1.1”',
-    merge: 'CANDIDATES MERGED',
-    mergeSub: 'BOTH CHANNELS COUNT',
-    cap: 'CAP PER DOCUMENT',
-    capSub: 'NO PDF CROWDS OUT THE REST',
+    query: 'Question',
+    querySub: '“Escape route width, kindergarten?”',
+    semantic: 'Semantic channel',
+    semanticSub: 'Finds paraphrase',
+    lexical: 'Lexical channel',
+    lexicalSub: 'Finds “OIB-4 Punkt 2.1.1”',
+    merge: 'Candidates merged',
+    mergeSub: 'Both channels count',
+    cap: 'Cap per document',
+    capSub: 'No PDF crowds out the rest',
   }}
 />
 

@@ -7,7 +7,7 @@ export const CHECK_STATUSES = ['judged', 'unavailable'] as const
 export type ConfidenceCheckStatus = (typeof CHECK_STATUSES)[number]
 
 const LEVELS = ['low', 'medium', 'high'] as const
-const PROBLEMS = ['unbacked', 'contradicted'] as const
+const PROBLEMS = ['unbacked', 'contradicted', 'omitted', 'uncovered'] as const
 const CAUSES = ['no_judge', 'timeout', 'error', 'unparseable', 'no_reply'] as const
 
 export interface ConfidenceFinding {
@@ -38,14 +38,22 @@ export interface ConfidenceCheck {
 export const checksCitationsOnly = (check: ConfidenceCheck | undefined): boolean =>
   check?.sourcesChecked !== undefined
 
-export type FindingKind = 'contradicted' | 'sourceSilent' | 'lawUncited'
+export const checkedNothing = (check: ConfidenceCheck | undefined): boolean =>
+  check?.status === 'judged' && check.level === undefined
+
+export const levelStands = (check: ConfidenceCheck | undefined, cappedReason: string | null | undefined): boolean =>
+  !checkedNothing(check) || Boolean(cappedReason)
+
+export type FindingKind = 'contradicted' | 'sourceSilent' | 'lawUncited' | 'uncovered' | 'omitted'
 
 export const findingKind = (finding: ConfidenceFinding): FindingKind =>
-  finding.problem === 'contradicted'
-    ? 'contradicted'
+  finding.problem !== 'unbacked'
+    ? finding.problem
     : finding.source === 'none'
       ? 'lawUncited'
       : 'sourceSilent'
+
+export const isDoubt = (finding: ConfidenceFinding): boolean => finding.problem !== 'omitted'
 
 const MAX_FINDINGS = 8
 
@@ -111,10 +119,13 @@ export function sanitizeConfidenceCheck(input: unknown): ConfidenceCheck | undef
     : []
   const level = oneOf(input.level, LEVELS)
   const sourcesChecked = count(input.sourcesChecked ?? input.sources_checked)
-  if (status === 'judged' && level)
+  const nothingFound = !Array.isArray(input.findings) || input.findings.length === 0
+  const levelRests = sourcesChecked !== 0 || !nothingFound
+  const namesNoLevel = (input.level ?? null) === null && sourcesChecked !== undefined
+  if (status === 'judged' && (level || namesNoLevel))
     return {
       status,
-      level,
+      ...(level && levelRests && { level }),
       findings,
       ...(sourcesChecked !== undefined && { sourcesChecked }),
     }

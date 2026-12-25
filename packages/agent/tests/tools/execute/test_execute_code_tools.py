@@ -21,6 +21,7 @@ from agent.tools.execute.turn_scope import bind_to_code
 from agent.tools.execute.turn_scope import bound_to_code
 from agent.tools.execute.turn_scope import in_turn_scope
 from agent.tools.workspace.client import CODE_RUN_META_KEY
+from agent.tools.workspace.client import RUN_ID_HEADER
 from agent.tools.workspace.client import RUN_PROPOSALS_LEFT_HEADER
 from agent.tools.workspace.client import request_headers
 from agent.tools.workspace.client import tools_call_body
@@ -140,14 +141,17 @@ class TestCodeTools:
             "- Confirm OG (call_operation)",
         ]
 
-    async def test_each_call_tells_the_door_how_many_proposals_the_run_has_left(self) -> None:
+    async def test_each_call_names_its_run_and_what_it_has_filed_and_a_read_in_flight_costs_nothing(self) -> None:
         proposal = "6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f"
         envelope = SignedEnvelope(header="c", signature="s")
         sent: list[str | None] = []
+        runs: set[str | None] = set()
         release = asyncio.Event()
 
         async def call(**kwargs: Any) -> str:
-            sent.append(request_headers(envelope).get(RUN_PROPOSALS_LEFT_HEADER))
+            headers = request_headers(envelope)
+            sent.append(headers.get(RUN_PROPOSALS_LEFT_HEADER))
+            runs.add(headers.get(RUN_ID_HEADER))
             if kwargs["storey"] == "held":
                 await release.wait()
                 return "read"
@@ -164,7 +168,9 @@ class TestCodeTools:
         await held
 
         cap = code_tools.RUN_PROPOSAL_CAP
-        assert sent == [str(cap), str(cap - 1), str(cap - 2)]
+        assert sent == [str(cap), str(cap - 1), str(cap - 1)]
+        assert runs == {tools.run_id}
+        assert RUN_ID_HEADER not in request_headers(envelope)
         assert RUN_PROPOSALS_LEFT_HEADER not in request_headers(envelope)
 
     def test_execute_and_the_interactive_tools_are_never_callable_from_a_run(self) -> None:

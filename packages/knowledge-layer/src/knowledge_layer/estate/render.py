@@ -19,6 +19,11 @@ if TYPE_CHECKING:
 
 
 def _settle_listing(row: Any, listing: Listing) -> None:
+    from agent.knowledge.unread_shelves import anything_unread
+
+    if anything_unread() and not (listing.files or listing.folders):
+        row.finish("error")
+        return
     if listing.error:
         row.finish("empty", missing=True)
         return
@@ -82,7 +87,7 @@ def _model_message(file: EstateFile) -> str:
 def _empty_message(file: EstateFile) -> str:
     return (
         f"{file.path} holds no readable text yet: it may still be being read, or nothing could be read from it. "
-        "Not readable here is not the same as not in the project; say it could not be read."
+        "Not readable here is not the same as not there; say it could not be read."
     )
 
 
@@ -145,10 +150,13 @@ def _read_trailer(
 def _older_revision_notice(file: EstateFile) -> str:
     from agent.knowledge.restricted_use import may_name
     from knowledge_layer.read_passage import older_revision_line
+    from knowledge_layer.read_passage import unconfirmed_revision_line
 
     current = file.row.superseded_by
-    if not current or not may_name(file.row.collection):
+    if not may_name(file.row.collection):
         return ""
+    if not current:
+        return unconfirmed_revision_line(file.row.file_name, file.row.newer_read).strip()
     return older_revision_line(file.row.file_name, current).strip()
 
 

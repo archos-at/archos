@@ -18,7 +18,7 @@ import type { FolderDestination } from '../lib/folder-path-label'
 import { FolderCreateContext, insideNewFolderForm, NewFolderButton, NewFolderForm } from './folder-picker-create'
 
 export const FOLDER_ROW =
-  'hover:bg-hover focus-visible:ring-ring duration-snap flex min-h-11 w-full items-center gap-3 rounded-control px-2 py-2 text-left text-sm transition-colors ease-out focus-visible:outline-none focus-visible:ring-2 disabled:pointer-events-none motion-reduce:transition-none'
+  'hover:bg-hover focus-visible:ring-ring duration-snap flex min-h-11 w-full items-center gap-3 rounded-control px-2 py-2 text-left text-sm transition-colors ease-out focus-visible:ring-2 disabled:pointer-events-none motion-reduce:transition-none'
 
 export interface FolderPickerListProps {
   destinations: readonly FolderDestination[]
@@ -152,6 +152,7 @@ export interface FolderPickerSheetProps extends Omit<FolderPickerListProps, 'lis
   onOpenChange: (open: boolean) => void
   title: string
   description?: string
+  failed?: boolean
   onCloseAutoFocus?: (event: Event) => void
 }
 
@@ -160,6 +161,7 @@ export function FolderPickerSheet({
   onOpenChange,
   title,
   description,
+  failed = false,
   onCloseAutoFocus,
   ...list
 }: FolderPickerSheetProps): JSX.Element {
@@ -180,7 +182,7 @@ export function FolderPickerSheet({
           <DialogDescription className="sr-only">{description ?? t('picker.description')}</DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so the search starts empty every time. */}
-        <FolderPickerList {...list} />
+        {failed ? <p className="text-muted-foreground px-2 py-6 text-center text-sm">{t('copyRun.foldersLoadError')}</p> : <FolderPickerList {...list} />}
       </DialogContent>
     </Dialog>
   )

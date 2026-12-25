@@ -90,9 +90,9 @@ vi.mock('@/lib/mentions/repository', () => ({
 vi.mock('@/lib/inbox/repository', () => ({
   INBOX_LIST_LIMIT: 50,
   archiveInboxItem: vi.fn(),
-  countPendingInboxItems: vi.fn(),
+  countInboxBadge: vi.fn(),
   listInboxItems: vi.fn(),
-  countInboxFilters: vi.fn(async () => ({ requests: 0, unread: 0 })),
+  countInboxFilters: vi.fn(async () => ({ requests: 0, news: 0, unread: 0 })),
   markAnchorItemsRead: vi.fn(),
   markInboxItemsUnread: vi.fn(),
   unarchiveInboxItem: vi.fn(),
@@ -149,7 +149,7 @@ import { SHAREABLE_RESOURCE_TYPES, type ResourceRole, type ResourceVisibility, t
 import { publishToUsers } from '@/lib/events/bus'
 import {
   archiveInboxItem,
-  countPendingInboxItems,
+  countInboxBadge,
   listInboxItems,
   upsertInboxItems,
 } from '@/lib/inbox/repository'
@@ -287,6 +287,9 @@ function inboxRow(overrides: Partial<InboxItem> = {}): InboxItem {
     anchorId: 'msg_1',
     actorUserId: 'user_other',
     groupKey: 'mention.requested:conversation:conv_1:msg_1',
+    matterKey: null,
+    askedBy: null,
+    askedAt: null,
     actionable: true,
     count: 1,
     payload: { subject: 'Brandschutz Halle 3', excerpt: 'Ist das Atrium OIB 2.3?' },
@@ -296,6 +299,7 @@ function inboxRow(overrides: Partial<InboxItem> = {}): InboxItem {
     resolvedAt: null,
     archivedAt: null,
     inertAt: null,
+    snoozedUntil: null,
     ...overrides,
   }
 }
@@ -322,7 +326,7 @@ beforeEach(() => {
   stubMyGrant(null)
   vi.mocked(listGrantsForResource).mockResolvedValue([])
   vi.mocked(countGrantsForResource).mockResolvedValue(0)
-  vi.mocked(countPendingInboxItems).mockResolvedValue(0)
+  vi.mocked(countInboxBadge).mockResolvedValue({ pending: 0, unread: 0 })
   vi.mocked(listInboxItems).mockResolvedValue([])
   vi.mocked(listOpenRequestsForResource).mockResolvedValue([])
   vi.mocked(listOpenRequestsForSubject).mockResolvedValue([])

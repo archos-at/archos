@@ -20,7 +20,7 @@ export interface RunFileLink {
 export type LinkedOrNot = { linked: RunFileLink } | { refused: string }
 
 export async function linkRunFile(
-  principal: AgentPrincipal,
+  principal: Pick<AgentPrincipal, 'session'>,
   file: { name: string; bytes: Uint8Array; mimeType: string },
 ): Promise<LinkedOrNot> {
   const { organizationId, userId } = principal.session

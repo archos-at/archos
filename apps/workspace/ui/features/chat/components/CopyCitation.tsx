@@ -1,9 +1,9 @@
 'use client'
 
 import { type FC, type ReactNode } from 'react'
-import { Check, Copy } from 'lucide-react'
+import { Copy } from 'lucide-react'
 import { toast } from 'sonner'
-import { AnimatePresence, motion, useIconSwapTransition } from '@/components/motion'
+import { ReceiptGlyph, ReceiptWord } from '@/components/motion/swap'
 import { cn } from '@/lib/utils'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PRESSABLE } from '@/components/ui/press'
@@ -33,14 +33,14 @@ const copyText = async (text: string, onDone: () => void, failedMessage: string)
 }
 
 export const COPY_ACTION_CLASSES = cn(
-  'inline-flex shrink-0 items-center gap-1 rounded-control px-1.5 py-0.5 text-xs font-medium outline-none',
+  'inline-flex shrink-0 items-center gap-1 rounded-control px-1.5 py-0.5 text-xs font-medium',
   'text-muted-foreground hover:text-foreground pointer-coarse:min-h-11',
   PRESSABLE,
   FOCUS_RING
 )
 
 export const COPY_ICON_CLASSES = cn(
-  'inline-flex size-6 shrink-0 items-center justify-center rounded-control outline-none pointer-coarse:size-11',
+  'inline-flex size-6 shrink-0 items-center justify-center rounded-control pointer-coarse:size-11',
   'text-muted-foreground hover:bg-hover hover:text-foreground',
   PRESSABLE,
   FOCUS_RING
@@ -54,23 +54,13 @@ export const CopyIconAction: FC<{
   copiedLabel: string
   children: (face: ReactNode) => ReactNode
 }> = ({ copied, icon, label, copiedLabel, children }) => {
-  const swap = useIconSwapTransition()
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         {children(
-          <AnimatePresence mode="popLayout" initial={false}>
-            <motion.span
-              key={copied ? 'check' : 'idle'}
-              initial={{ opacity: 0, scale: 0.6 }}
-              animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-              exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-              className="inline-flex"
-              aria-hidden="true"
-            >
-              {copied ? <Check aria-hidden="true" className="size-3.5 pointer-coarse:size-4" /> : icon}
-            </motion.span>
-          </AnimatePresence>
+          <ReceiptGlyph done={copied} checkClassName="size-3.5 pointer-coarse:size-4">
+            {icon}
+          </ReceiptGlyph>
         )}
       </TooltipTrigger>
       <TooltipContent>{copied ? copiedLabel : label}</TooltipContent>
@@ -83,45 +73,14 @@ export const CopyActionFace: FC<{
   icon: ReactNode
   label: string
   copiedLabel: string
-}> = ({ copied, icon, label, copiedLabel }) => {
-  const swap = useIconSwapTransition()
-  return (
-    <>
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={copied ? 'check' : 'idle'}
-          initial={{ opacity: 0, scale: 0.6 }}
-          animate={{ opacity: 1, scale: 1, transition: swap.enter }}
-          exit={{ opacity: 0, scale: 0.6, transition: swap.exit }}
-          className="inline-flex"
-          aria-hidden="true"
-        >
-          {copied ? <Check aria-hidden="true" className="size-3" /> : icon}
-        </motion.span>
-      </AnimatePresence>
-      <span className="grid">
-        <span
-          aria-hidden={copied || undefined}
-          className={cn(
-            'duration-quick col-start-1 row-start-1 transition-opacity ease-out motion-reduce:transition-none',
-            copied && 'opacity-0'
-          )}
-        >
-          {label}
-        </span>
-        <span
-          aria-hidden={!copied || undefined}
-          className={cn(
-            'duration-quick col-start-1 row-start-1 transition-opacity ease-out motion-reduce:transition-none',
-            !copied && 'opacity-0'
-          )}
-        >
-          {copiedLabel}
-        </span>
-      </span>
-    </>
-  )
-}
+}> = ({ copied, icon, label, copiedLabel }) => (
+  <>
+    <ReceiptGlyph done={copied} checkClassName="size-3">
+      {icon}
+    </ReceiptGlyph>
+    <ReceiptWord done={copied} word={label} doneWord={copiedLabel} />
+  </>
+)
 
 export const CopiedAnnouncement: FC<{ copied: boolean }> = ({ copied }) => {
   const t = useTranslations(chatCopy)

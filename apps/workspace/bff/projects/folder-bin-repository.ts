@@ -7,6 +7,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { DELETION_LIFECYCLE } from '@/lib/db/schema/deletion-queue'
 import { documents, type Document } from '@/lib/db/schema/documents'
 import { projectFolders } from '@/lib/db/schema/project-folders'
+import { isPageRow } from '@/lib/pages/page-rows'
 import { binShelfOf, shelfDocumentsOf, shelfFoldersOf, shelfOwnerUserId, shelfProjectId, type DocumentShelf } from '@/lib/documents/shelf'
 import { documentVisibleTo, type DocumentReader } from '@/lib/documents/visibility'
 
@@ -186,7 +187,7 @@ export async function rehomeFolder(
   const escaped = root.path.replace(/([\\%_])/g, '\\$1')
   await tx.execute(sql`
     UPDATE project_folders f
-    SET path = ${home.newPath} || substring(f.path from ${root.path.length + 1}), updated_at = ${home.at.toISOString()}::timestamptz
+    SET path = ${home.newPath} || substring(f.path from char_length(${root.path}::text) + 1), updated_at = ${home.at.toISOString()}::timestamptz
     WHERE ${shelfFolderSql(shelf, organizationId, 'f')} AND f.deleted_at IS NULL AND f.path LIKE ${`${escaped}/%`}
   `)
 }
@@ -254,7 +255,8 @@ export interface BinEntryRow {
   status: string
   documents: number
   folders: number
-  document: { id: string; name: string } | null
+  document: { id: string; name: string; isPage: boolean } | null
+  subpages: number
 }
 
 const LIVE_STATUS_LIST = `(${DELETION_LIFECYCLE.liveStates.map((status) => `'${status}'`).join(', ')})`
@@ -282,15 +284,18 @@ export async function listBinEntries(
   const after = page.cursor
     ? sql`AND (f.deleted_at, f.id) < ((${page.cursor.deletedAt}::timestamp AT TIME ZONE 'UTC'), ${page.cursor.folderId}::uuid)`
     : sql``
+  const ofDocument = (column: SQL) => sql`(SELECT ${column} FROM ${documents}
+               WHERE ${documents.organizationId} = ${organizationId}
+                 AND ${documents.id}::text = q.payload->>'documentId'
+                 AND ${visible})`
   const rows = await withTenant({ organizationId }, () =>
     db.execute(sql`
       SELECT f.id AS folder_id, f.name, f.path, f.deleted_at, f.deleted_by,
              to_char(f.deleted_at AT TIME ZONE 'UTC', ${BIN_CURSOR_TIMESTAMP_FORMAT}) AS deleted_cursor,
              q.purge_after, q.status, q.payload->>'documentId' AS document_id,
-             (SELECT coalesce(${documents.displayName}, ${documents.filename}) FROM ${documents}
-               WHERE ${documents.organizationId} = ${organizationId}
-                 AND ${documents.id}::text = q.payload->>'documentId'
-                 AND ${visible}) AS document_name,
+             coalesce((q.payload->'subpages'->>'pages')::int, 0) AS subpages,
+             ${ofDocument(sql`coalesce(${documents.displayName}, ${documents.filename})`)} AS document_name,
+             ${ofDocument(isPageRow())} AS document_is_page,
              (SELECT count(*) FROM project_folders s
                WHERE s.bin_root_id = f.id AND s.purged_at IS NULL) AS folders,
              (SELECT count(*) FROM ${documents}
@@ -328,8 +333,9 @@ export async function listBinEntries(
       folders: Number(row.folders),
       document:
         row.document_id && row.document_name !== null && row.document_name !== undefined
-          ? { id: String(row.document_id), name: String(row.document_name) }
+          ? { id: String(row.document_id), name: String(row.document_name), isPage: row.document_is_page === true }
           : null,
+      subpages: Number(row.subpages),
     })),
     nextCursor: more && last ? { deletedAt: String(last.deleted_cursor), folderId: String(last.folder_id) } : null,
   }

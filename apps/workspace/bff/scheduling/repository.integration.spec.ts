@@ -6,8 +6,7 @@
  * each due occurrence is taken once, however many fires race for it, and the
  * repair scan finds what is overdue.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/scheduling/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/scheduling/repository.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  */

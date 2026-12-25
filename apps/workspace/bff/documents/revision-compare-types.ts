@@ -188,7 +188,9 @@ export interface RevisionVisualChanges {
   moves?: CompareMove[]
 }
 
-const alignmentSchema = z.object({ matrix: z.array(z.number().finite()).length(6) })
+const matrixSchema = z.array(z.number().finite()).length(6)
+const alreadyParsedSchema = matrixSchema
+const alignmentSchema = z.union([alreadyParsedSchema, z.object({ matrix: matrixSchema }).transform(({ matrix }) => matrix)])
 
 const MAX_REGIONS = 12
 const MAX_SUMMARY_LINES = 8
@@ -210,7 +212,7 @@ export function parseRevisionVisualChanges(raw: unknown): RevisionVisualChanges 
     regions,
     summary: words,
     method: 'geometry',
-    alignment: placed.success ? (placed.data.matrix as CompareAlignment) : null,
+    alignment: placed.success ? (placed.data as CompareAlignment) : null,
     facts: facts.success ? facts.data : null,
     openings: listOf(body.openings, openingSchema, MAX_OPENINGS),
     moves: listOf(body.moves, moveSchema, MAX_MOVES),

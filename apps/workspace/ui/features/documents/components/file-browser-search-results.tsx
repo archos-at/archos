@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { searchCopy } from '@/i18n/namespaces/search'
 import type { FolderItem } from '../file-types'
 import type { SearchHits } from '../hooks/use-search-hits'
 import { CONTENT_MAX } from './file-browser-skeleton'
@@ -21,6 +22,8 @@ interface NameSearchResultsProps {
   view: 'cards' | 'list'
   namesOnly: boolean
   onClear: () => void
+  suggestion: string | null
+  onSuggestion: (text: string) => void
   pending: boolean
   footer: ReactNode
   list: Omit<ComponentProps<typeof FileListView>, 'files' | 'folderRows'>
@@ -29,8 +32,9 @@ interface NameSearchResultsProps {
   whereOf: (folderId: string | null | undefined) => string | undefined
 }
 
-export function NameSearchResults({ hits, query, view, namesOnly, onClear, pending, footer, list, fileCard, folderTile, whereOf }: NameSearchResultsProps): ReactNode {
+export function NameSearchResults({ hits, query, view, namesOnly, onClear, suggestion, onSuggestion, pending, footer, list, fileCard, folderTile, whereOf }: NameSearchResultsProps): ReactNode {
   const t = useTranslations(filesCopy)
+  const tSearch = useTranslations(searchCopy)
   const { files, folders } = hits
   if (files.length === 0 && folders.length === 0 && !pending) {
     return (
@@ -39,11 +43,18 @@ export function NameSearchResults({ hits, query, view, namesOnly, onClear, pendi
           variant="bare"
           icon={Search}
           title={t('browser.noMatch', { query })}
-          description={t(namesOnly ? 'browser.noMatchNamesDescription' : 'browser.noMatchDescription')}
+          description={suggestion ? tSearch('suggestion.ask', { text: suggestion }) : t(namesOnly ? 'browser.noMatchNamesDescription' : 'browser.noMatchDescription')}
           action={
-            <Button variant="secondary" size="sm" onClick={onClear} data-attr="files-search-clear">
-              {t('browser.clearSearch')}
-            </Button>
+            <div className="flex flex-wrap justify-center gap-2">
+              {suggestion ? (
+                <Button size="sm" onClick={() => onSuggestion(suggestion)} data-testid="files-search-suggestion">
+                  {tSearch('suggestion.search', { text: suggestion })}
+                </Button>
+              ) : null}
+              <Button variant="secondary" size="sm" onClick={onClear} data-attr="files-search-clear">
+                {t('browser.clearSearch')}
+              </Button>
+            </div>
           }
         />
       </div>

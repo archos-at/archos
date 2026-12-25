@@ -1,5 +1,5 @@
 from .cleanup_proposal import add_cleanup_proposal_routes
-from .collections import add_collection_routes
+from .collection_routes import add_collection_routes
 from .consistency_check import add_consistency_check_routes
 from .documents import add_document_routes
 from .feedback_digest import add_feedback_digest_routes

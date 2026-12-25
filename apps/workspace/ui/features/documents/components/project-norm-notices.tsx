@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type JSX } from 'react'
 import Link from 'next/link'
 import { Archive } from 'lucide-react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import {
   SuggestionActions,
@@ -145,11 +146,13 @@ function NormOfferPanel({
           </SuggestionButton>
         </SuggestionActions>
       </SuggestionPanelLine>
-      {blocked && (
-        <p role="alert" className="text-xs leading-snug text-warning" data-testid="project-norm-no-decider">
-          {blocked}
-        </p>
-      )}
+      <Arrival>
+        {blocked && (
+          <p role="alert" className="text-xs leading-snug text-warning" data-testid="project-norm-no-decider">
+            {blocked}
+          </p>
+        )}
+      </Arrival>
     </SuggestionPanel>
   )
 }

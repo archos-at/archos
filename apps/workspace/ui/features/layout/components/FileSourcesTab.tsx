@@ -2,6 +2,7 @@
 
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
 import { UploadCloud, X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -46,7 +47,7 @@ const UploadErrorAlert: FC<{ message: string; onClose: () => void; className?: s
         type="button"
         onClick={onClose}
         aria-label={t('dismissError')}
-        className="shrink-0 rounded-xs opacity-70 transition-opacity duration-quick ease-out hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
+        className="shrink-0 rounded-xs opacity-70 transition-opacity duration-quick ease-out hover:opacity-100 focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-ring/60"
       >
         <X className="size-4" aria-hidden="true" />
       </button>
@@ -257,11 +258,13 @@ export const FileSourcesTab: FC<FileSourcesTabProps> = ({ onDeleteFile }) => {
         {/* Show info banner when file upload is not available */}
         {uploadTargetControls}
 
-        {!knowledgeLayerAvailable && (
-          <Alert variant="info" className="mb-6">
-            <AlertDescription>{t('fileSourcesTab.setupBackend')}</AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {!knowledgeLayerAvailable && (
+            <Alert variant="info" className="mb-6">
+              <AlertDescription>{t('fileSourcesTab.setupBackend')}</AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
 
         {/* Crafted empty state when upload is available — the chat file surface
             is often the first place a user attaches a document, so it deserves

@@ -2,23 +2,28 @@ import 'server-only'
 
 import { getUserSession } from '@/lib/auth/session'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { getNavFlags, type NavFlags } from '@/lib/authz/nav'
 import {
   isIfcModelsEnabled,
   isInboundMailEnabled,
   isAutomationEnabled,
+  isSkillsEnabled,
 } from '@/lib/authz/feature-flags'
 import { listProjects } from '@/lib/projects/service'
 import { overviewOrder } from '@/lib/projects/overview-order'
 import { toOverviewProject, type OverviewProject } from '@/lib/projects/overview-project'
 import { lastProjectActivityByUser } from '@/lib/conversations/repository'
+import { listOpenIntakes } from '@/lib/project-intake/repository'
+import type { SetupStep } from '@/lib/project-intake/types'
 import { bestEffort } from '@/lib/best-effort'
 import { getOrganizationDisplayName, switchableOrganizations } from '@/lib/organizations/service'
+import { findOrganization } from '@/lib/organizations/repository'
 import { ensureOrganizationRow } from '@/lib/organizations/home-country-row'
 import type { SwitchableOrganization } from '@/lib/organizations/switchable'
 import { isAuthRequired } from '@/lib/auth/auth-required'
 import { resolveTourEligibility } from '@/lib/onboarding/tour-eligibility'
-import { NO_TOURS, type TourEligibility } from '@/lib/onboarding/product-tour'
+import { NO_TOURS, toursWithoutFirstSteps, type TourEligibility } from '@/lib/onboarding/product-tour'
 import { resolveWhatsNewNotice } from '@/lib/release-notes/summary-notice'
 import type { WhatsNewNoticeState } from '@/lib/release-notes/release-notes-wire'
 import type { SidebarUser } from '@/components/shell/sidebar-user-menu'
@@ -29,8 +34,11 @@ export interface ShellChrome {
   projects: OverviewProject[]
   /** When the viewer last worked in each project, ISO; the overview orders and dates its rows by it. */
   projectActivity: Record<string, string>
+  /** Projects whose setup is unfinished, with the step each was left on: the rail draws it with the first paint. */
+  openSetups: Record<string, SetupStep | null>
   user?: SidebarUser
   organizationName: string | null
+  officeCountry: string | null
   organizations: SwitchableOrganization[]
   navFlags: NavFlags
   showAutomation: boolean
@@ -40,7 +48,16 @@ export interface ShellChrome {
   tours: TourEligibility
   whatsNew: WhatsNewNoticeState | null
   personInks: PersonInks
+  officeLook: OfficeLookRights
 }
+
+export interface OfficeLookRights {
+  canManage: boolean
+  designsInChat: boolean
+  holder: string | null
+}
+
+const NO_OFFICE_LOOK: OfficeLookRights = { canManage: false, designsInChat: false, holder: null }
 
 const EMPTY_NAV_FLAGS: NavFlags = {
   canManageOrganization: false,
@@ -57,8 +74,10 @@ function emptyChrome(): ShellChrome {
   return {
     projects: [],
     projectActivity: {},
+    openSetups: {},
     user: undefined,
     organizationName: null,
+    officeCountry: null,
     organizations: [],
     navFlags: EMPTY_NAV_FLAGS,
     showAutomation: false,
@@ -68,28 +87,35 @@ function emptyChrome(): ShellChrome {
     tours: NO_TOURS,
     whatsNew: null,
     personInks: {},
+    officeLook: NO_OFFICE_LOOK,
   }
 }
 
 interface ShellProjects {
   projects: OverviewProject[]
   activity: Record<string, string>
+  openSetups: Record<string, SetupStep | null>
+  createdProject: boolean
 }
 
 async function loadShellProjects(session: AuthorizedSession): Promise<ShellProjects> {
   try {
     const visible = await listProjects(session)
-    const activity =
-      (await bestEffort('shell project activity', () =>
-        lastProjectActivityByUser(
-          session.organizationId,
-          session.userId,
-          visible.map((project) => project.id)
-        )
-      )) ?? {}
-    return { projects: overviewOrder(visible, activity).map(toOverviewProject), activity }
+    const ids = visible.map((project) => project.id)
+    const [activity, intakes] = await Promise.all([
+      bestEffort('shell project activity', () =>
+        lastProjectActivityByUser(session.organizationId, session.userId, ids)
+      ),
+      bestEffort('shell open setups', () => listOpenIntakes(session.organizationId, ids)),
+    ])
+    return {
+      projects: overviewOrder(visible, activity ?? {}).map(toOverviewProject),
+      activity: activity ?? {},
+      openSetups: Object.fromEntries((intakes ?? []).map((intake) => [intake.projectId, intake.setupStep])),
+      createdProject: visible.some((project) => project.createdBy === session.userId),
+    }
   } catch {
-    return { projects: [], activity: {} }
+    return { projects: [], activity: {}, openSetups: {}, createdProject: false }
   }
 }
 
@@ -112,7 +138,9 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
 
   const shellProjects = session.organizationId
     ? loadShellProjects(session as AuthorizedSession)
-    : Promise.resolve<ShellProjects>({ projects: [], activity: {} })
+    : Promise.resolve<ShellProjects>({ projects: [], activity: {}, openSetups: {}, createdProject: false })
+
+  const office = organizationId ? bestEffort('shell office', () => findOrganization(organizationId)) : null
 
   let navFlags = EMPTY_NAV_FLAGS
   try {
@@ -121,7 +149,7 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     // page that 500s because a capability lookup was slow or down.
   }
 
-  const { projects, activity: projectActivity } = await shellProjects
+  const { projects, activity: projectActivity, openSetups, createdProject } = await shellProjects
 
   let organizationName: string | null = null
   try {
@@ -131,18 +159,21 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     organizationName = null
   }
 
-  const tours = session.organizationId
+  const unseenTours = session.organizationId
     ? await resolveTourEligibility(session as AuthorizedSession)
     : NO_TOURS
+  const tours = toursWithoutFirstSteps(unseenTours, { seesProjects: projects.length > 0, createdProject })
   const whatsNew = session.organizationId
-    ? await resolveWhatsNewNotice(session as AuthorizedSession, tours)
+    ? await resolveWhatsNewNotice(session as AuthorizedSession, unseenTours)
     : null
 
   return {
     projects,
     projectActivity,
+    openSetups,
     user: { name: session.name, email: session.email },
     organizationName,
+    officeCountry: (await office)?.homeCountry ?? null,
     organizations: await switchable,
     navFlags,
     showAutomation: isAutomationEnabled(session),
@@ -152,5 +183,12 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     tours,
     whatsNew,
     personInks: (await personInks) ?? {},
+    officeLook: organizationId
+      ? {
+          canManage: hasPermission(session, ORG_PERMISSIONS.designSystemsManage),
+          designsInChat: isSkillsEnabled(session),
+          holder: `${organizationId}:${userId}`,
+        }
+      : NO_OFFICE_LOOK,
   }
 }

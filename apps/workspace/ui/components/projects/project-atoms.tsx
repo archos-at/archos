@@ -30,7 +30,7 @@ export function ProjectOpenLink({
       href={href}
       aria-label={t('card.open', { name: project.name })}
       className={cn(
-        'after:rounded-surface focus-visible:after:ring-ring/60 block min-w-0 after:absolute after:inset-0 focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-inset',
+        'after:rounded-surface focus-visible:after:ring-ring/60 block min-w-0 after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset',
         className
       )}
     >
@@ -50,7 +50,7 @@ export function ProjectOpenLink({
 }
 
 const LAYERED_LINK =
-  'relative z-10 inline-flex items-center justify-center gap-1.5 rounded-control text-muted-foreground transition-colors duration-quick ease-out hover:bg-hover hover:text-foreground focus-visible:outline-none motion-reduce:transition-none'
+  'relative z-10 inline-flex items-center justify-center gap-1.5 rounded-control text-muted-foreground transition-colors duration-quick ease-out hover:bg-hover hover:text-foreground motion-reduce:transition-none'
 
 export function ProjectSettingsLink({
   project,

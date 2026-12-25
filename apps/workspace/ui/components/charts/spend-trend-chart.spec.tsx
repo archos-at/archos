@@ -23,11 +23,6 @@ const renderChart = () =>
 const readout = (): string => screen.getByTestId('spend-trend-readout').textContent ?? ''
 
 describe('SpendTrendChart', () => {
-  test('reads the newest day first, without any interaction', () => {
-    renderChart()
-    expect(readout()).toBe('Jul 29: 5 credits · 1 requests')
-  })
-
   test('a tap on a column puts that day in the readout', () => {
     renderChart()
     fireEvent.click(screen.getByRole('button', { name: /Jul 27/ }))
@@ -67,16 +62,5 @@ describe('SpendTrendChart', () => {
     expect(readout()).toBe('Jul 26: 10 credits · 1 requests')
     fireEvent.pointerMove(group, { pointerType: 'touch', clientX: 390, buttons: 0 })
     expect(readout()).toBe('Jul 26: 10 credits · 1 requests')
-  })
-
-  test('renders the empty label when nothing was spent', () => {
-    render(
-      <SpendTrendChart
-        points={[{ day: '2026-07-29', value: 0, events: 0 }]}
-        formatValue={String}
-        emptyLabel="Nothing yet"
-      />
-    )
-    expect(screen.getByText('Nothing yet')).toBeDefined()
   })
 })

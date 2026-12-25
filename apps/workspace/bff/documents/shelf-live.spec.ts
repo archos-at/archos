@@ -16,6 +16,8 @@ const SHELF_SQL = /\b(UPDATE|INSERT INTO|DELETE FROM)\s+(documents|project_folde
 const ANNOUNCED_ELSEWHERE: Record<string, string> = {
   'lib/office-shelf/repository.ts': 'the Archiv delete; `lib/office-shelf/service.ts` announces it',
   'lib/projects/folder-bin-repository.ts': 'binning and restoring; `lib/projects/folder-bin.ts` announces them after their transaction',
+  'lib/projects/bin-home.ts': 'the closed folder a restore makes where the old one is gone for good; `lib/projects/document-bin.ts` and `lib/projects/folder-bin.ts` announce the restore',
+  'lib/projects/subpage-bin-repository.ts': 'the pages that go to the bin with their parent and come back with it; `lib/projects/document-bin.ts` announces them after their transaction',
   'lib/projects/cleanup-repository.ts': 'the empty holder folder; `lib/projects/cleanup-service.ts` announces it',
   'lib/documents/version-repository/content-swap.ts': 'a version’s state, its bytes and archiving; `lib/documents/lifecycle.ts` and `lib/documents/version-content.ts` announce them',
   'lib/documents/version-repository/document-lifecycle.ts': 'a version’s state, its bytes and archiving; `lib/documents/lifecycle.ts` and `lib/documents/version-content.ts` announce them',
@@ -25,6 +27,7 @@ const ANNOUNCED_ELSEWHERE: Record<string, string> = {
   'lib/projects/folder-derived-repository.ts': 'a derived report’s source marker; nothing a listing shows',
   'lib/session-documents/repository.ts': 'chat attachments, which are on no shelf',
   'lib/personal-shelf/repository.ts': 'the personal-shelf delete; `lib/personal-shelf/service.ts` announces it',
+  'lib/pages/repository.ts': 'the passed check of a page’s text; `lib/pages/settle.ts` announces a settled page, `lib/documents/shelf-upload.ts` a new one',
 }
 
 const ANNOUNCERS = [
@@ -34,6 +37,7 @@ const ANNOUNCERS = [
   'lib/projects/cleanup-service.ts',
   'lib/documents/lifecycle.ts',
   'lib/documents/version-content.ts',
+  'lib/pages/settle.ts',
 ]
 
 function isTextLiteral(

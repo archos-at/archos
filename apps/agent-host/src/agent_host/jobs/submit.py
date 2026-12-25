@@ -332,8 +332,8 @@ async def submit_agent_job(
 
     get_agent_config(agent_type)
     db_url, config_path, log_level = _job_store_settings()
-    auth_token, project_context, model_overrides = _captured_request_context(
-        auth_token, project_context, model_overrides
+    auth_token, project_context, model_overrides = await asyncio.to_thread(
+        _captured_request_context, auth_token, project_context, model_overrides
     )
     data_sources = _effective_data_sources(data_sources)
 

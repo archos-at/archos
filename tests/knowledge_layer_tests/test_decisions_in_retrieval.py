@@ -23,6 +23,8 @@ def _chunk(text: str, chunk_id: str = "c1", file_name: str = "oib-rl_2.pdf"):
 
 
 def _decision(**nouls: float) -> Decision:
+    if "answers" in nouls:
+        nouls = {"fits": 1.0, **nouls}
     return Decision(answers={k: {"type": "noul", "noul": v} for k, v in nouls.items()})
 
 
@@ -56,13 +58,19 @@ class TestPassageVerdicts:
         states, questions = client.decide_many.call_args.args
         assert states[0]["question"] == "Wie lang?"
         assert states[0]["passage"] == {"source": "oib-rl_2.pdf", "page": 3, "text": "x" * 600}
-        assert set(questions) == {"answers", "injection"}
+        assert set(questions) == {"answers", "fits", "injection"}
         assert client.decide_many.call_args.kwargs["slot"] == "passages"
 
     async def test_sufficient_is_any_passage_over_the_threshold(self, client):
         client.decide_many.return_value = [_decision(answers=0.2, injection=0.0), _decision(answers=0.6, injection=0.0)]
         verdicts = await passage_verdicts("q", [_chunk("a"), _chunk("b", "c2")], threshold=0.55)
         assert verdicts is not None and verdicts.sufficient and verdicts.best == 0.6
+
+    async def test_a_rule_for_another_thing_than_the_one_asked_about_is_no_answer(self, client):
+        client.decide_many.return_value = [_decision(answers=0.92, fits=0.34), _decision(answers=0.3, fits=0.9)]
+        verdicts = await passage_verdicts("Fluchtweglänge für Fledermäuse", [_chunk("a"), _chunk("b", "c2")])
+        assert verdicts is not None and not verdicts.sufficient
+        assert verdicts.answers == (0.34, 0.3)
 
     async def test_no_decision_at_all_is_none(self, client):
         client.decide_many.return_value = [None, None]
@@ -168,7 +176,7 @@ class TestTheCoverageCheck:
     async def test_a_passage_the_decider_did_not_answer_claims_nothing(self, client):
         client.decide_many.return_value = [_decision(answers=0.1), None]
         assert await judge_coverage("q", [_chunk("a"), _chunk("b", "c2")], threshold=0.55, widened=True) is None
-        client.decide_many.return_value = [_decision(answers=0.1), _decision(other=0.9)]
+        client.decide_many.return_value = [_decision(answers=0.1), _decision(fits=0.9)]
         assert await judge_coverage("q", [_chunk("a"), _chunk("b", "c2")], threshold=0.55, widened=True) is None
 
     async def test_no_client_claims_nothing(self):
@@ -179,11 +187,11 @@ class TestTheCoverageCheck:
         assert await judge_coverage("q", [], threshold=0.55, widened=True) is None
         client.decide_many.assert_not_called()
 
-    async def test_it_asks_only_the_answers_question_over_the_whole_delivered_pool(self, client):
+    async def test_it_leaves_the_injection_question_out_over_the_whole_delivered_pool(self, client):
         client.decide_many.side_effect = lambda states, questions, **_: [_decision(answers=0.1)] * len(states)
         gap = await judge_coverage("q", [_chunk(str(i), str(i)) for i in range(16)], threshold=0.55, widened=False)
         states, questions = client.decide_many.call_args.args
-        assert set(questions) == {"answers"}
+        assert set(questions) == {"answers", "fits"}
         assert len(states) == gap.judged == 16
         assert client.decide_many.call_count == 1, "one decider batch"
         assert gap.unjudged == 0 and "none of the 16 shown passages" in gap.reason()

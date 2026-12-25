@@ -7,6 +7,7 @@ import '@radix-ui/themes/styles.css'
 import Link from 'next/link'
 import { Building2, SearchX } from 'lucide-react'
 
+import { WhileOpen } from '@/components/ui/while-open'
 import { LoadError } from '@/components/ui/load-error'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -397,13 +398,16 @@ const OrganizationDirectory: FC<{ overview: OverviewDto }> = ({ overview }) => {
       emptyTitle={t('orgs.empty')}
       emptyDescription={t('overview.emptyHint')}
     >
-      {budgetOrganization ? (
-        <PlatformOrgBudgetDialog
-          key={budgetOrganization.id}
-          organization={budgetOrganization}
-          onClose={() => setBudgetOrganization(null)}
-        />
-      ) : null}
+      <WhileOpen value={budgetOrganization}>
+        {(organization, open) => (
+          <PlatformOrgBudgetDialog
+            key={organization.id}
+            open={open}
+            organization={organization}
+            onClose={() => setBudgetOrganization(null)}
+          />
+        )}
+      </WhileOpen>
       <div className="flex flex-col gap-3">
         <DataToolbar
           searchValue={query}

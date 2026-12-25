@@ -13,6 +13,7 @@ import { bimCopy } from '@/i18n/namespaces/bim'
 import { cn } from '@/lib/utils'
 import { formatMeasure, formatPropertyValue } from '../lib/format-value'
 import { readableElementName } from '../lib/model-menu'
+import { ERROR_FREE_MINIMUM_SCORE } from '@/lib/bim/health-score'
 import type { BimModelSummary } from '@/lib/bim/types'
 import { CopyableValue } from '@/components/ui/copyable-value'
 import type { BimHealth } from '@/lib/bim/validate'
@@ -130,6 +131,11 @@ const SEVERITY_CLASS = {
   info: 'text-muted-foreground',
 } as const
 
+function healthBadgeVariant(score: number): 'destructive' | 'warning' | 'success' {
+  if (score < ERROR_FREE_MINIMUM_SCORE) return 'destructive'
+  return score >= 90 ? 'success' : 'warning'
+}
+
 export function IfcModelHealthPanel({
   health,
   compact = false,
@@ -147,10 +153,15 @@ export function IfcModelHealthPanel({
         <h2 id="bim-health-heading" className="text-sm font-medium">
           {t('health.title')}
         </h2>
-        <Badge variant={health.totals.error > 0 ? 'destructive' : health.score >= 90 ? 'success' : 'warning'}>
+        <Badge variant={healthBadgeVariant(health.score)}>
           {t('health.score', { score: health.score })}
         </Badge>
       </div>
+      {issues.length > 0 && (
+        <p className="text-xs text-muted-foreground">
+          {t('health.scoreRule', { errorFreeMinimum: ERROR_FREE_MINIMUM_SCORE })}
+        </p>
+      )}
       {issues.length === 0 ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
           <CheckCircle2 className="size-4 text-success" aria-hidden="true" />
@@ -484,7 +495,7 @@ export function IfcElementTable({
                     type="button"
                     onClick={() => onSelect(element)}
                     aria-current={element.globalId === selectedGlobalId}
-                    className="w-full rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-my-1 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:py-1"
+                    className="w-full rounded-sm text-left focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:-my-1 pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:py-1"
                   >
                     {readableElementName(element.name) ?? t('elements.unnamed')}
                   </button>

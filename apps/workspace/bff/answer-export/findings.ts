@@ -1,5 +1,6 @@
 import type { DocBlock } from './blocks'
 import { cell } from './blocks'
+import { pageForReader } from '@/lib/documents/text-file-name'
 import { sanitizeFindings } from '@/lib/conversations/message-findings'
 
 type Translator = (key: string, values?: Record<string, string | number>) => string
@@ -8,11 +9,12 @@ export function findingsBlocks(findings: unknown, t: Translator): DocBlock[] {
   const sanitized = sanitizeFindings(findings)
   if (!sanitized) return []
   const rows = sanitized.items.map((item) => {
+    const page = pageForReader(item.reference?.document, item.reference?.page)
     const reference = item.reference
       ? [
           item.reference.document,
           item.reference.section,
-          item.reference.page ? `S. ${item.reference.page}` : undefined,
+          page ? `S. ${page}` : undefined,
         ]
           .filter(Boolean)
           .join(' · ')

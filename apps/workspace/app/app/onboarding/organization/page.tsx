@@ -4,7 +4,7 @@ import { type ReactNode, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/adapters/auth/use-auth'
 import { OrganizationSetup } from '@/features/onboarding/components/organization-setup'
-import { TOUR_START_URL } from '@/lib/onboarding/product-tour'
+import { TOUR_HOME } from '@/lib/onboarding/product-tour'
 import { useTranslations } from '@/i18n'
 import { onboardingCopy } from '@/i18n/namespaces/onboarding'
 import type { HomeCountry } from '@/lib/organizations/home-country'
@@ -42,7 +42,7 @@ const OrganizationOnboardingPage = (): ReactNode => {
       }
 
       setCreatedName(name)
-      setTimeout(() => router.replace(TOUR_START_URL), HANDOFF_DELAY_MS)
+      setTimeout(() => router.replace(TOUR_HOME), HANDOFF_DELAY_MS)
     } catch (err) {
       setError(err instanceof Error ? err.message : t('errors.generic'))
     }

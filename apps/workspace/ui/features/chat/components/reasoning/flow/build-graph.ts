@@ -8,7 +8,6 @@ import {
   isLinked,
   operationStep,
   prefetchRounds,
-  recoveredFailures,
   withActionRounds,
   workKind,
   workRounds,
@@ -70,7 +69,7 @@ const mergeFans = (first: readonly FanCard[], second: readonly FanCard[]): FanCa
   const seen = new Set<string>()
   const out: FanCard[] = []
   for (const slot of [...first, ...second]) {
-    const key = normalizeFileName(slot.card?.fileName ?? slot.name) || slot.key
+    const key = `${normalizeFileName(slot.card?.fileName ?? slot.name) || slot.key}:${slot.connectorId ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
     out.push(slot)
@@ -89,11 +88,11 @@ export function buildGraph(
   layout: FanLayout,
   cards: CitedDocument[],
   folding: SpineFolding = { folded: new Set<number>(), onToggle: () => {} },
-  rounds: RetrievalRound[] = withActionRounds(retrievalRounds(props.steps), props.steps),
+  rounds: RetrievalRound[] = withActionRounds(retrievalRounds(props.steps), props.steps, props.live),
   interaction: GraphInteraction = NO_INTERACTION
 ): BuiltGraph {
-  const work = workRounds(props.steps)
   const live = Boolean(props.live)
+  const work = workRounds(props.steps, live)
   const compact = layout.contentW <= GROUPED_MAX_W
   const { selection } = interaction
   const prefetch = prefetchRounds(props.steps)
@@ -144,7 +143,7 @@ export function buildGraph(
   const degradations = live ? [] : answerDegradations(props.steps)
   const limitLines = limitations(cutoff, degradations, t)
   const basis = live ? null : basisLines(t, cards)
-  const open = live ? [] : openPoints(t, work, cards, recoveredFailures(props.steps))
+  const open = live ? [] : openPoints(t, work, cards)
   const B = 'thinking.node.basis.'
   const basisGroups: FindingsData['basis'] = basis
     ? [
@@ -168,9 +167,6 @@ export function buildGraph(
 
   const framingData: FramingData = {
     label: t('thinking.node.framingTab'),
-    question: props.userQuestion.trim()
-      ? t('thinking.node.framingQuestion', { question: quoteQuery(t, props.userQuestion) })
-      : t('thinking.node.framingTitle'),
     escalation: props.escalationReason?.trim()
       ? t('thinking.escalationNarration', { reason: props.escalationReason.trim() })
       : undefined,
@@ -353,7 +349,13 @@ export function buildGraph(
       data: filesData as unknown as Record<string, unknown>,
     })
   }
-  const framed = !(filesId && visible.length === 0 && cards.length === 0)
+  const alone = nodes.length === 1
+  if (alone) {
+    framingData.question = props.userQuestion.trim()
+      ? t('thinking.node.framingQuestion', { question: quoteQuery(t, props.userQuestion) })
+      : t('thinking.node.framingTitle')
+  }
+  const framed = alone || Boolean(framingData.escalation)
   if (!framed) nodes.splice(nodes.findIndex((node) => node.id === 'framing'), 1)
 
   const spineIds = [

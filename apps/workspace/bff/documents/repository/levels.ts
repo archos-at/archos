@@ -1,14 +1,19 @@
 import 'server-only'
-import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, inArray, isNull, notInArray, or, sql, type AnyColumn, type SQL } from 'drizzle-orm'
 import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
+import { fromDayOn } from '@/lib/db/predicates'
 import { withTenant } from '@/lib/db/tenant-context'
+import { documentVersions } from '@/lib/db/schema/document-versions'
+import { pages } from '@/lib/db/schema/pages'
 import { projectFolders } from '@/lib/db/schema/project-folders'
+import { isPageRow } from '@/lib/pages/page-rows'
 import { shelfFolderWhere, type DocumentShelf } from '../shelf'
-import { type DocumentLevelCursor, type DocumentLevelSort } from '../list-cursor'
+import { CURSOR_TIMESTAMP_FORMAT, type DocumentLevelCursor, type DocumentLevelSort } from '../list-cursor'
 import type { DocumentLevelQuery } from '../list-query'
 import { DOCUMENT_READ_FAMILIES, declaredStatusesIn, type DocumentReadFamily } from '../document-status'
 import { documents } from '@/lib/db/schema/documents'
+import { nameKey } from '@/lib/search/query-syntax'
 import { boundListLimit, cursorCreatedAtColumn, documentListColumns, type DocumentListRow, listingWhere, type ListProjectDocumentsOptions } from './list'
 
 export type ShelfReadFilters = Pick<ListProjectDocumentsOptions, 'authoredBy' | 'includeArchived' | 'hiddenFolderIds' | 'reader'>
@@ -16,12 +21,30 @@ export type ShelfReadFilters = Pick<ListProjectDocumentsOptions, 'authoredBy' | 
 export interface DocumentLevelPage {
   rows: DocumentListRow[]
   nextCursor: DocumentLevelCursor | null
+  suggestion?: string
+}
+
+export type CompleteLevelPage = (
+  page: DocumentLevelPage,
+  shelf: DocumentShelf,
+  organizationId: string,
+  options: ShelfReadFilters & { level: DocumentLevelQuery },
+) => Promise<DocumentLevelPage>
+
+export const asRead: CompleteLevelPage = async (page) => page
+
+function lastEditOfPageOrNewestVersion(): SQL {
+  const page = sql`(SELECT ${pages.editedAt} FROM ${pages} WHERE ${pages.documentId} = ${documents.id} AND ${pages.organizationId} = ${documents.organizationId})`
+  const version = sql`(SELECT ${documentVersions.createdAt} FROM ${documentVersions} WHERE ${documentVersions.documentId} = ${documents.id} AND ${documentVersions.organizationId} = ${documents.organizationId} ORDER BY ${documentVersions.versionNumber} DESC LIMIT 1)`
+  return sql`coalesce(CASE WHEN ${isPageRow()} THEN ${page} END, ${version}, ${documents.createdAt})`
 }
 
 function levelSortKey(sort: DocumentLevelSort): SQL {
   switch (sort) {
     case 'added':
       return sql`${documents.createdAt}`
+    case 'edited':
+      return lastEditOfPageOrNewestVersion()
     case 'name':
       return sql`coalesce(${documents.displayName}, ${documents.filename}) COLLATE "natural_name"`
     case 'size':
@@ -33,6 +56,8 @@ function levelCursorValueColumn(sort: DocumentLevelSort): SQL<string> {
   switch (sort) {
     case 'added':
       return cursorCreatedAtColumn
+    case 'edited':
+      return sql<string>`to_char(${lastEditOfPageOrNewestVersion()} AT TIME ZONE 'UTC', ${CURSOR_TIMESTAMP_FORMAT})`
     case 'name':
       return sql<string>`coalesce(${documents.displayName}, ${documents.filename})`
     case 'size':
@@ -43,6 +68,7 @@ function levelCursorValueColumn(sort: DocumentLevelSort): SQL<string> {
 function levelCursorBound(cursor: DocumentLevelCursor): SQL {
   switch (cursor.sort) {
     case 'added':
+    case 'edited':
       return sql`(${cursor.value}::timestamp AT TIME ZONE 'UTC')`
     case 'name':
       return sql`${cursor.value}::text`
@@ -58,12 +84,16 @@ export function afterDocumentLevelCursor(cursor: DocumentLevelCursor): SQL {
   return sql`(${past} OR (${key} = ${bound} AND ${documents.id} > ${cursor.id}::uuid))`
 }
 
+export const nameWordsOf = (name: SQL | AnyColumn): SQL =>
+  sql`regexp_replace(fold_german(${name}), '[[:space:]_.-]+', ' ', 'g')`
+
 export function nameContains(q: string | undefined): SQL | undefined {
-  const needle = q?.trim() ?? ''
-  if (needle === '') return undefined
+  if ((q?.trim() ?? '') === '') return undefined
+  const needle = nameKey(q ?? '')
+  if (needle === '') return sql`false`
   return or(
-    sql`strpos(fold_german(${documents.filename}), fold_german(${needle})) > 0`,
-    sql`strpos(fold_german(coalesce(${documents.displayName}, '')), fold_german(${needle})) > 0`,
+    sql`strpos(${nameWordsOf(documents.filename)}, ${needle}) > 0`,
+    sql`strpos(${nameWordsOf(sql`coalesce(${documents.displayName}, '')`)}, ${needle}) > 0`,
   )
 }
 
@@ -109,13 +139,14 @@ function folderPlaceWhere(shelf: DocumentShelf, organizationId: string, folderId
   return subtree ? folderSubtreeWhere(shelf, organizationId, folderId) : eq(documents.folderId, folderId)
 }
 
-function levelWhere(shelf: DocumentShelf, organizationId: string, { folderId, subtree, q, states, cursor }: DocumentLevelQuery): SQL[] {
+function levelWhere(shelf: DocumentShelf, organizationId: string, { folderId, subtree, q, states, since, cursor }: DocumentLevelQuery): SQL[] {
   const where: SQL[] = []
   if (folderId !== undefined) where.push(folderPlaceWhere(shelf, organizationId, folderId, subtree === true))
   const named = nameContains(q)
   if (named) where.push(named)
   const family = readFamilyWhere(states)
   if (family) where.push(family)
+  if (since) where.push(fromDayOn(documents.createdAt, since))
   if (cursor) where.push(afterDocumentLevelCursor(cursor))
   return where
 }
@@ -139,6 +170,31 @@ export function readDocumentLevelPage(
     nextCursor:
       hasMore && last ? { sort: level.sort, dir: level.dir, value: String(last.cursorValue), id: last.id } : null,
   }
+}
+
+const NAME_WORDS_MAX = 5_000
+
+export async function listLevelNameWords(
+  shelf: DocumentShelf,
+  organizationId: string,
+  { level, ...filters }: ShelfReadFilters & { level: DocumentLevelQuery },
+  initials: readonly string[],
+): Promise<string[]> {
+  const rows = await withTenant({ organizationId }, () => {
+    const names = getDb()
+      .select({
+        word: sql<string>`regexp_split_to_table(concat_ws(' ', ${documents.filename}, ${documents.displayName}), '[[:space:]_.,;:()/-]+')`.as('word'),
+      })
+      .from(documents)
+      .where(and(listingWhere(shelf, organizationId, filters), ...levelWhere(shelf, organizationId, { ...level, q: undefined })))
+      .as('names')
+    return getDb()
+      .selectDistinct({ word: names.word })
+      .from(names)
+      .where(inArray(sql`lower(left(${names.word}, 1))`, [...initials]))
+      .limit(NAME_WORDS_MAX)
+  })
+  return rows.map((row) => String(row.word))
 }
 
 export async function listDocumentLevelPage(

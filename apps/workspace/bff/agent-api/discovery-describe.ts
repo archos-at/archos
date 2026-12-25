@@ -34,6 +34,8 @@ import {
   withheldValueFeature,
 } from './policy'
 import { renamedTo } from './catalog'
+import type { AgentPrincipal } from './principal'
+import { offersScriptRun } from './script-run-offer'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 
 const describeInput = z.object({
@@ -50,9 +52,9 @@ function schemaView(opName: string, schema: JsonSchemaNode, field: string | unde
   return { shown: { ...(field === undefined ? {} : { field }), ...(layered ? { layered: true } : {}), inputSchema } }
 }
 
-const JSON_ANSWER =
-  'Text to read: what was found or done, then a table or the fields, then what is missing and the call for more. ' +
-  'A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.'
+const TEXT_ANSWER = 'Text to read: what was found or done, then a table or the fields, then what is missing and the call for more.'
+
+const IN_A_SCRIPT = 'A script-run call resolves to the JSON object the operation answers, or { result } for a list or any other value.'
 
 const FILE_ANSWER = 'A file: an MCP resource item (base64, up to 5 MiB) beside a one-line text, or a time-limited resource_link.'
 
@@ -60,7 +62,8 @@ const IMAGE_ANSWER = 'An image the operation returns is an image block in conten
 
 const SCRIPT_TEXT = 'A script-run call resolves to { result'
 
-function backendAnswer(op: BackendOperation): string {
+function backendAnswer(principal: AgentPrincipal, op: BackendOperation): string {
+  if (!offersScriptRun(principal)) return `Text to read. ${IMAGE_ANSWER}`
   const keys = [...(op.answersWithSources ? [SOURCES_KEY] : []), ...(op.answersWithRecords ? RECORD_KEYS : [])]
   const script =
     keys.length === 0
@@ -70,10 +73,13 @@ function backendAnswer(op: BackendOperation): string {
   return `Text to read. ${script} ${IMAGE_ANSWER}`
 }
 
-function answerOf(routes: readonly AgentOperation[]): string {
+function answerOf(principal: AgentPrincipal, routes: readonly AgentOperation[]): string {
   if (routes.every((route) => route.binaryResponse)) return FILE_ANSWER
-  if (routes.some((route) => route.binaryResponse)) return `${JSON_ANSWER} A variant that answers a file: ${FILE_ANSWER}`
-  return JSON_ANSWER
+  return [
+    TEXT_ANSWER,
+    ...(offersScriptRun(principal) ? [IN_A_SCRIPT] : []),
+    ...(routes.some((route) => route.binaryResponse) ? [`A variant that answers a file: ${FILE_ANSWER}`] : []),
+  ].join(' ')
 }
 
 type Described = { described: Record<string, unknown> } | { refusal: CallToolResult }
@@ -108,14 +114,14 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
         domain: op.domain,
         summary: op.summary,
         description: flatWords(descriptionOf(op, values)),
-        annotations: annotationsOf(op),
+        annotations: annotationsOf(op, values),
         ...(when ? { destructiveWhen: when } : {}),
         sensitivity: null,
         discriminator: op.discriminator,
         variants,
         ...marks,
         next: `describe-operation with { name: "${op.name}", variant: <${op.discriminator}> } shows one ${op.discriminator}'s input.`,
-        answer: answerOf(values.flatMap((value) => routesOf(op.variants[value] as VariantRoutes))),
+        answer: answerOf(ctx.principal, values.flatMap((value) => routesOf(op.variants[value] as VariantRoutes))),
         ...view.shown,
       },
     }
@@ -138,7 +144,7 @@ function describedMerged(ctx: McpCallContext, op: MergedOperation, field: string
       description: flatWords(routeDescription(routes)),
       annotations: { ...annotationsOf(route), title: routes.summary },
       sensitivity: route.sensitivity ?? null,
-      answer: answerOf(routesOf(routes)),
+      answer: answerOf(ctx.principal, routesOf(routes)),
       ...codeTierOf(isCodeTier(routes)),
       ...view.shown,
     },
@@ -158,7 +164,7 @@ function described(ctx: McpCallContext, name: string, field: string | undefined,
         description: backend.description,
         annotations: backend.annotations,
         sensitivity: null,
-        answer: backendAnswer(backend),
+        answer: backendAnswer(ctx.principal, backend),
         ...view.shown,
       },
     }
@@ -176,15 +182,15 @@ function described(ctx: McpCallContext, name: string, field: string | undefined,
       description: flatWords(op.description),
       annotations: annotationsOf(op),
       sensitivity: op.sensitivity ?? null,
-      answer: answerOf([op]),
+      answer: answerOf(ctx.principal, [op]),
       ...codeTierOf(op.tier === 'code'),
       ...view.shown,
     },
   }
 }
 
-export function describedForSearch(ctx: McpCallContext, name: string): Record<string, unknown> | null {
-  const found = described(ctx, name, undefined)
+export function describedForSearch(ctx: McpCallContext, name: string, value: string | undefined): Record<string, unknown> | null {
+  const found = described(ctx, name, undefined, value)
   return found && 'described' in found ? found.described : null
 }
 

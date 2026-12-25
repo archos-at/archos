@@ -13,6 +13,7 @@ from typing import Any
 from agent.common.action_outcome import ActionOutcome
 
 from .matches import MAX_MATCH_CHUNKS
+from .matches import MAX_MATCH_PASSAGES
 from .matches import group_matches
 from .matches import label_namesakes
 from .matches import pick_passages
@@ -30,6 +31,7 @@ from .patterns import phrase_pattern
 from .patterns import split_alternatives
 from .patterns import stemmed_pattern
 from .patterns import user_pattern
+from .rows import FileRow
 from .rows import _folder_matches
 from .rows import _in_folder
 from .scope import _STEMMED_NOTE
@@ -39,29 +41,46 @@ from .search import _candidate_counts
 from .search import _collection_filter
 from .search import _has_literal_word
 from .search import entries_on_shelf
+from .search import names_of
+from .search import namesakes_left_out
 from .text import fold
 from .tool import _turn_rows
 from .turn import _entry_shelf
+from .turn import personal_shelf_rows
 
 logger = logging.getLogger("knowledge_layer.browse.tool")
 
 
+@dataclass(frozen=True)
+class _Narrowed:
+    rows: dict[str, list[FileRow]]
+    left_out: list[str]
+
+    def holds(self, row: FileRow) -> bool:
+        return any(chosen.key == row.key for chosen in self.rows.get(row.collection, ()))
+
+
+async def _rows_of(search_config: Any, entries: Sequence[Any]) -> list[Any]:
+    from agent.knowledge.restricted_collections import is_personal_shelf_collection
+
+    if entries and all(is_personal_shelf_collection(entry.collection) for entry in entries):
+        return await personal_shelf_rows(search_config) or []
+    return await _turn_rows(search_config)
+
+
 async def _files_by_collection(
     search_config: Any,
+    entries: Sequence[Any],
     *,
     file_name: str | None,
-    folder: str | None,
     doc_class: str | None,
     title_contains: str | None,
-) -> dict[str, list[str]] | None:
-    if not (file_name or folder or doc_class or title_contains):
+) -> _Narrowed | None:
+    if not (file_name or doc_class or title_contains):
         return None
     from knowledge_layer.search import _file_name_matches
 
-    rows = await _turn_rows(search_config)
-    if folder:
-        resolved = _folder_matches(rows, folder)
-        rows = [row for row in rows if resolved is not None and _in_folder(row, resolved)]
+    every_row = rows = await _rows_of(search_config, entries)
     if file_name:
         wanted = fold(file_name)
         rows = [
@@ -74,20 +93,26 @@ async def _files_by_collection(
     if title_contains:
         needle = fold(title_contains)
         rows = [row for row in rows if needle in fold(f"{row.file_name} {row.display_title or ''}")]
-    names: dict[str, list[str]] = {}
+    chosen: dict[str, list[FileRow]] = {}
     for row in rows:
-        names.setdefault(row.collection, []).append(row.file_name)
-    return names
+        chosen.setdefault(row.collection, []).append(row)
+    return _Narrowed(chosen, namesakes_left_out(every_row, rows))
 
 
-async def _folder_scope(search_config: Any, folder: str) -> tuple[set[str], str | None]:
+async def folder_keys_by_collection(search_config: Any, entries: Sequence[Any], folder: str) -> dict[str, list[str]]:
     from knowledge_layer.vector_store import folder_key
 
-    rows = await _turn_rows(search_config)
+    rows = await _rows_of(search_config, entries)
     resolved = _folder_matches(rows, folder)
     if resolved is None:
-        return set(), None
-    return {row.collection for row in rows if _in_folder(row, resolved)}, folder_key(resolved)
+        return {}
+    depth = len(resolved.split("/"))
+    keys: dict[str, list[str]] = {}
+    for row in rows:
+        key = folder_key("/".join(row.folder.split("/")[:depth])) if _in_folder(row, resolved) else None
+        if key is not None and key not in keys.setdefault(row.collection, []):
+            keys[row.collection].append(key)
+    return {collection: spellings for collection, spellings in keys.items() if spellings}
 
 
 async def exact_search(
@@ -104,6 +129,7 @@ async def exact_search(
     regex_mode: bool = False,
     context: int | str | None = None,
     stemmed: bool = False,
+    limit: int | None = None,
     shelf: str | None = None,
     outcome: ActionOutcome | None = None,
 ) -> str:
@@ -127,16 +153,14 @@ async def exact_search(
     )
     if isinstance(narrowing, str):
         return narrowing
-    entries, narrowed, folder_key = narrowing
-    if regex_mode and not (narrowed is not None or folder_key) and not _has_literal_word(pattern):
+    entries, narrowed, folder_keys = narrowing
+    if regex_mode and not (narrowed is not None or folder_keys) and not _has_literal_word(pattern):
         return _NEEDS_A_ANCHOR
     from knowledge_layer.search import resolve_base_collection
 
     base = resolve_base_collection(search_config)
-    scopes = shelf_scopes(entries, await _searched_documents(search_config, narrowed, folder))
-    outcome = outcome if outcome is not None else ActionOutcome()
-    _note_searched(outcome, scopes)
-    filters_by_collection = _filters_by_collection(entries, base, filters, narrowed, folder_key)
+    scopes = shelf_scopes(entries, await _searched_documents(search_config, entries, narrowed, folder))
+    filters_by_collection = _filters_by_collection(entries, base, filters, narrowed, folder_keys)
     return await _search(
         retriever,
         entries,
@@ -147,30 +171,33 @@ async def exact_search(
         regex_mode=regex_mode,
         context=context_lines,
         stemmed=stemmed and not regex_mode,
+        limit=limit,
         scopes=scopes,
-        outcome=outcome,
+        outcome=_with_searched(outcome or ActionOutcome(), scopes),
     )
 
 
-def _note_searched(outcome: ActionOutcome, scopes: Sequence[ShelfScope]) -> None:
+def _with_searched(outcome: ActionOutcome, scopes: Sequence[ShelfScope]) -> ActionOutcome:
     counted = [scope.documents for scope in scopes if scope.documents is not None]
     outcome.searched = sum(counted) if counted else None
+    return outcome
 
 
 def _filters_by_collection(
     entries: Sequence[Any],
     base: str,
     filters: dict[str, Any] | None,
-    narrowed: dict[str, list[str]] | None,
-    folder_key: str | None,
+    narrowed: _Narrowed | None,
+    folder_keys: Mapping[str, Sequence[str]],
 ) -> dict[str, dict[str, Any] | None]:
     return {
         entry.collection: _collection_filter(
             entry.collection,
             base=base,
             caller_filters=filters,
-            files=None if narrowed is None else narrowed[entry.collection],
-            folder_key=folder_key,
+            files=None if narrowed is None else names_of(narrowed.rows[entry.collection]),
+            folder_keys=folder_keys.get(entry.collection, ()),
+            left_out=() if narrowed is None else narrowed.left_out,
         )
         for entry in entries
     }
@@ -206,32 +233,34 @@ async def _narrowed(
     folder: str | None,
     doc_class: str | None,
     title_contains: str | None,
-) -> tuple[Sequence[Any], dict[str, list[str]] | None, str | None] | str:
+) -> tuple[Sequence[Any], _Narrowed | None, dict[str, list[str]]] | str:
     narrowed = await _files_by_collection(
-        search_config, file_name=file_name, folder=None, doc_class=doc_class, title_contains=title_contains
+        search_config, entries, file_name=file_name, doc_class=doc_class, title_contains=title_contains
     )
-    folder_key: str | None = None
+    folder_keys: dict[str, list[str]] = {}
     if folder:
-        in_folder, folder_key = await _folder_scope(search_config, folder)
-        entries = [entry for entry in entries if entry.collection in in_folder]
+        folder_keys = await folder_keys_by_collection(search_config, entries, folder)
+        entries = [entry for entry in entries if entry.collection in folder_keys]
     if narrowed is not None:
-        entries = [entry for entry in entries if entry.collection in narrowed]
+        entries = [entry for entry in entries if entry.collection in narrowed.rows]
     if (narrowed is not None or folder) and not entries:
         return (
             "No file in scope matches that narrowing (`file_name`, `folder`, `doc_class`, "
             "`title_contains`). `list_files` shows what exists."
         )
-    return entries, narrowed, folder_key
+    return entries, narrowed, folder_keys
 
 
-async def _searched_documents(search_config: Any, narrowed: Mapping[str, Sequence[str]] | None, folder: str | None):
-    rows = await _turn_rows(search_config)
+async def _searched_documents(
+    search_config: Any, entries: Sequence[Any], narrowed: _Narrowed | None, folder: str | None
+) -> dict[str, int]:
+    rows = await _rows_of(search_config, entries)
     resolved = _folder_matches(rows, folder) if folder else None
     counts: dict[str, int] = {}
     for row in rows:
         if resolved is not None and not _in_folder(row, resolved):
             continue
-        if narrowed is not None and row.file_name not in narrowed.get(row.collection, ()):
+        if narrowed is not None and not narrowed.holds(row):
             continue
         counts[row.collection] = counts.get(row.collection, 0) + 1
     return counts
@@ -336,6 +365,7 @@ async def _search(
     regex_mode: bool = False,
     context: int | None = None,
     stemmed: bool = False,
+    limit: int | None = None,
     scopes: Sequence[ShelfScope] = (),
     outcome: ActionOutcome | None = None,
 ) -> str:
@@ -376,6 +406,7 @@ async def _search(
         regex_mode=regex_mode,
         context=context,
         stemmed=stemmed,
+        limit=limit,
         scopes=scopes,
         timeout=timeout,
     )
@@ -393,6 +424,7 @@ async def _matched(
     regex_mode: bool,
     context: int | None,
     stemmed: bool,
+    limit: int | None,
     scopes: Sequence[ShelfScope],
     timeout: Any,
 ) -> str:
@@ -402,7 +434,7 @@ async def _matched(
 
     note_collections_read(group.collection for group in groups)
     await asyncio.to_thread(label_namesakes, groups)
-    passages = pick_passages(groups)
+    passages = pick_passages(groups, limit or MAX_MATCH_PASSAGES)
     query = " | ".join(phrases)
     candidates = await _candidate_counts(retriever, read.capped, pattern, filters_by_collection, regex_mode=regex_mode)
     trailer = match_table(

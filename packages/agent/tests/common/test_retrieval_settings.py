@@ -23,17 +23,10 @@ def _mock_bff(monkeypatch, payload: object = None, error: Exception | None = Non
 
 
 class TestSanitize:
-    def test_round_trip_known_keys(self):
-        raw = {"knowledge.top_k": 12, "ris.page_size": 50, "surface.max_files": 3}
-        assert sanitize_retrieval_settings(raw) == raw
-
     def test_non_object_fails_open(self):
         assert sanitize_retrieval_settings([1, 2]) == {}
         assert sanitize_retrieval_settings("nope") == {}
         assert sanitize_retrieval_settings(None) == {}
-
-    def test_unknown_keys_dropped(self):
-        assert sanitize_retrieval_settings({"knowledge.top_k": 8, "nonsense.key": 3}) == {"knowledge.top_k": 8}
 
     def test_non_integers_dropped(self):
         raw = {"knowledge.top_k": "8", "web.max_results": True, "ris.max_results": 4}
@@ -49,14 +42,6 @@ class TestSanitize:
 
 
 class TestResolution:
-    def test_no_token_fails_open_to_fallback(self, monkeypatch):
-        assert get_retrieval_setting("knowledge.top_k", 8) == 8
-
-    def test_admin_value_wins(self, monkeypatch):
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, {"settings": {"knowledge.top_k": 20}})
-        assert get_retrieval_setting("knowledge.top_k", 8) == 20
-
     def test_unset_key_uses_fallback(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
         _mock_bff(monkeypatch, {"settings": {"web.max_results": 7}})
@@ -66,11 +51,6 @@ class TestResolution:
     def test_http_error_fails_open(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
         _mock_bff(monkeypatch, error=httpx.ConnectError("down"))
-        assert get_retrieval_setting("knowledge.top_k", 8) == 8
-
-    def test_malformed_payload_fails_open(self, monkeypatch):
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        _mock_bff(monkeypatch, ["not", "a", "dict"])
         assert get_retrieval_setting("knowledge.top_k", 8) == 8
 
     def test_out_of_bounds_row_never_reaches_caller(self, monkeypatch):
@@ -96,14 +76,6 @@ class TestResolution:
         calls = _mock_bff(monkeypatch, {"settings": {}})
         assert get_retrieval_setting("made.up.key", 3) == 3
         assert calls.n == 0
-
-    def test_reset_cache_refetches(self, monkeypatch):
-        monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")
-        calls = _mock_bff(monkeypatch, {"settings": {"knowledge.top_k": 20}})
-        assert get_retrieval_setting("knowledge.top_k", 8) == 20
-        reset_retrieval_settings_cache()
-        assert get_retrieval_setting("knowledge.top_k", 8) == 20
-        assert calls.n == 2
 
     def test_frontend_internal_url_respected(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", "tok")

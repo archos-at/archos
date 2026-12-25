@@ -1,4 +1,5 @@
 import 'server-only'
+import { onRoundAnswered } from '@/lib/drawing-reviews/review-notices'
 import { z } from 'zod'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import { directoryNames } from '@/lib/annotations/annotation-views'
@@ -26,7 +27,7 @@ import {
   type ReplyResponse,
   type UpdateAnnotationRequest,
 } from '@/lib/annotations/types'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import { isPagePicture } from '@/lib/documents/preview-types'
 import { streamPagesOf } from '@/lib/documents/document-delivery'
 import { holderOf, raiserOf } from '@/lib/drawing-reviews/holder'
@@ -91,7 +92,7 @@ async function viewOf(guest: GuestContext, annotationId: string) {
 export function guestSession(guest: GuestContext): GuestSessionView {
   return {
     guest: { id: guest.guestId, name: guest.name, label: guest.label },
-    document: { id: guest.document.id, name: documentDisplayName(guest.document), picture: isPagePicture(guest.document.contentType) },
+    document: { id: guest.document.id, name: documentTitle(guest.document), picture: isPagePicture(guest.document.contentType) },
     reviewOpen: guest.review.closedAt === null,
     expiresAt: guest.link.expiresAt.toISOString(),
   }
@@ -268,6 +269,8 @@ export async function respondAsGuest(guest: GuestContext, input: ReviewResponseR
   })
   if (!ok) throw new ForbiddenError('Only who owes a response to this revision gives one.')
   announce(guest, [], 'updated')
+  const round = await findReview(guest.organizationId, guest.document.id)
+  if (round) await onRoundAnswered(guest.document, round, guest.guestId)
   return { review: await roundView(guest) }
 }
 

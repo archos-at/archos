@@ -1,3 +1,4 @@
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 /**
  * @vitest-environment node
  *
@@ -147,7 +148,19 @@ describe('projectLawFor', () => {
     findProjectProfileInOrg.mockResolvedValue(placedWith([]))
     const turn = await knowledgeContextForTurn('org_at', 'project_offen')
     expect(turn.uses.find((use) => use.workId === 'work:oib-rl-2-1')?.applicability).toMatchObject({ verdict: 'check', open: ['uses'] })
-    expect(turn.text).toContain("applies only if the building's uses put it in scope, which the project does not state yet")
+    expect(turn.text).toContain("applies only if the building's uses put it in scope, which nobody has confirmed for the project yet")
+  })
+
+  it('keeps a guideline open while its deciding fact is only an estimate, whichever way the estimate points', async () => {
+    loadGraph.mockResolvedValue({ graph: graphAt('core'), truncated: false })
+    const placed = placedWith([]).profile
+    const { 'uses@bldg1': _uses, ...site } = placed.facts
+    for (const estimate of ['residential', 'production']) {
+      const guess = { value: [estimate], confidence: 'assumption', source: 'onboarding_default', updatedAt: '2026-11-10T00:00:00.000Z' }
+      findProjectProfileInOrg.mockResolvedValue({ profile: { ...placed, facts: site, assumptions: { 'uses@bldg1': guess } } })
+      const law = await projectLawFor('org_at', 'project_schaetzung')
+      expect(law.uses.find((use) => use.workId === 'work:oib-rl-2-1')?.applicability, estimate).toMatchObject({ verdict: 'check', open: ['uses'] })
+    }
   })
 
   it('names nothing where the office is not entitled to the site’s country, and reads no graph', async () => {

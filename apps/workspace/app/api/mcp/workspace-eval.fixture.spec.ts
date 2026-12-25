@@ -9,7 +9,9 @@ import { expectGenerated } from '@/test-utils/generated-file'
 
 vi.mock('@/lib/agent-api/telemetry', () => ({ recordOperationCalled: vi.fn(), recordCapabilityMissing: vi.fn() }))
 
-import { describeOperation, SENSITIVE_MATCH_NOTE, searchOperations } from '@/lib/agent-api/discovery'
+import { summariesOfValues } from '@/lib/agent-api/asked-likeness'
+import { describeOperation, searchOperations } from '@/lib/agent-api/discovery'
+import { searchableValues } from '@/lib/agent-api/discovery-search'
 import {
   annotationsOf,
   descriptionOf,
@@ -125,7 +127,7 @@ function variantsOf(op: DoorOperation) {
 
 function render(): string {
   const operations = visibleOperations(agent).map((op) => {
-    const annotations = annotationsOf(op)
+    const annotations = annotationsOf(op, isMerged(op) ? visibleVariants(agent, op) : undefined)
     return {
       name: op.name,
       domain: op.domain,
@@ -147,11 +149,13 @@ function render(): string {
     ...described(op.name),
   }))
   const search = Object.fromEntries(SEARCH_QUERIES.map((query) => [query, searchNames(query)]))
+  const offered = new Set(searchableValues(agent, { code: true, query: '' }))
   const fixture = {
     comment:
       'Written by app/api/mcp/workspace-eval.fixture.spec.ts from the real catalog; served by ' +
-      'scripts/turn_census/fixture_workspace.py. Regenerate with `task generate`.',
+      'evals/turn_census/fixture_workspace.py. Regenerate with `task generate`.',
     limit: LIMIT,
+    notOffered: Object.fromEntries(summariesOfValues().filter(([value]) => !offered.has(value))),
     operations: [...operations, ...backend],
     search,
   }
@@ -164,16 +168,12 @@ describe('the workspace eval catalog', () => {
     expectGenerated(FILE, rendered)
   })
 
-  it('finds for a German request what the English one finds', () => {
-    expect(searchNames('Mitglied zu Projekt hinzufügen')[0]).toBe('project-update')
-    expect(searchNames('add member project')[0]).toBe('project-update')
+  it('answers a German request as it answers the English one: what fits best is the person’s to do', () => {
+    const answers = ['Mitglied zu Projekt hinzufügen', 'add member project'].map((query) => {
+      const { next } = searchOperations(ctx, { query, limit: LIMIT }).structuredContent as { next: string }
+      return /^What fits best is “(.*?)”, and that is not offered to you/.exec(next)?.[1]
+    })
+    expect(answers[0]).toMatch(/member/)
+    expect(answers[1]).toBe(answers[0])
   })
-
-  it('does not let the people list pass for a project role: its hit says so, and the search says what is hidden', () => {
-    const result = searchOperations(ctx, { query: 'Mitglied zu Projekt hinzufügen', limit: LIMIT })
-    const content = result.structuredContent as { operations: { name: string; summary: string }[]; next: string }
-    expect(content.operations[0]).toMatchObject({ name: 'project-update', summary: expect.stringMatching(/grants no access/) })
-    expect(content.next.startsWith(SENSITIVE_MATCH_NOTE)).toBe(true)
-  })
-
 })

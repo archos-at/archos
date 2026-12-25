@@ -3,9 +3,12 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { useRailChats } from '@/components/shell/rail-chats'
 import { useChatStore } from '@/features/chat/store'
 import { forgetSideLoads } from '@/features/chat/stores/session-server-sync'
+import { markConversationOnServer } from '@/features/chat/conversation-on-server'
+import { addUnsaved, markConfirmed, resetUnsaved } from '@/features/chat/lib/unsaved-chats'
 import type { ChatMessage, Conversation } from '@/features/chat/types'
 import { RailChatsProvider } from './rail-chats-provider'
 
+vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ user: null }) }))
 vi.mock('next/navigation', () => ({ usePathname: () => '', useRouter: () => ({ replace: vi.fn() }) }))
 
 const client = vi.hoisted(() => ({
@@ -84,6 +87,51 @@ describe('Letzte Chats takes a new chat the moment its first message is sent', (
     expect(captured?.items[0]?.activity).toBe('working')
   })
 
+  test('it stays when another chat is opened, although a list read while it was being saved did not hold it yet', () => {
+    show()
+    act(() => {
+      useChatStore.getState().ensureSession()
+      useChatStore.getState().addUserMessage('Gerade gefragt')
+    })
+    const id = useChatStore.getState().currentConversation!.id
+    const readMeanwhile = { 'personal:': { ids: ['older'], since: Date.now() + 1000 } }
+    act(() => {
+      useChatStore.setState({ serverSides: readMeanwhile })
+      useChatStore.getState().selectConversation('older')
+    })
+    expect(rows()?.map((row) => row.id)).toEqual([id, 'older'])
+  })
+
+  test('one deleted elsewhere leaves once a list read after it was saved no longer holds it', () => {
+    show()
+    act(() => {
+      useChatStore.getState().ensureSession()
+      useChatStore.getState().addUserMessage('Gerade gefragt')
+    })
+    const id = useChatStore.getState().currentConversation!.id
+    act(() => {
+      markConfirmed(id)
+      markConversationOnServer(id)
+      useChatStore.setState({ serverSides: { 'personal:': { ids: ['older'], since: Date.now() + 1000 } } })
+      useChatStore.getState().selectConversation('older')
+    })
+    expect(rows()?.map((row) => row.id)).toEqual(['older'])
+  })
+
+  test('it stays after a reload while the server has never had it', async () => {
+    const chatOnlyHere = chat('unsaved', day(7), { messages: [said('q', 'user', 'Nicht gespeichert')] })
+    await addUnsaved(
+      'unsaved',
+      { projectId: null, subjectDocumentId: null },
+      { kind: 'message', message: { id: 'q', role: 'user', content: 'Nicht gespeichert' } },
+      { owner: null, confirmed: false }
+    )
+    useChatStore.setState({ conversations: [chatOnlyHere, chat('older', day(8)), chat('gone', day(6), { messages: [said('g', 'user', 'Weg')] })] })
+    show()
+    expect(rows()?.map((row) => row.id).sort()).toEqual(['older', 'unsaved'])
+    resetUnsaved()
+  })
+
   test('the generated title replaces the first line in place: the row keeps its place and its date', async () => {
     const named = chat('named', day(10), {
       title: 'Wie viele Stellplätze',
@@ -101,6 +149,8 @@ describe('Letzte Chats takes a new chat the moment its first message is sent', (
 
     await waitFor(() => expect(rows()?.[1]).toEqual({ id: 'named', title: 'Stellplatznachweis', provisional: false, current: false }))
     expect(rows()?.[0]?.id).toBe('newer')
+    await act(async () => {})
+    expect(client.updateTitle).not.toHaveBeenCalled()
     expect(useChatStore.getState().conversations.find((c) => c.id === 'named')?.updatedAt).toEqual(day(10))
   })
 
@@ -214,6 +264,28 @@ describe('a provisional title always ends', () => {
     useChatStore.getState()._lockConversation('asking')
     expect(useChatStore.getState().conversations[0]).toMatchObject({ title: '', contentLocked: true })
     expect(useChatStore.getState().conversations[0]?.titleProvisional).toBeUndefined()
+  })
+
+  test('a chat renamed before its first answer keeps that name, also after a reload', async () => {
+    const answered = { messages: [said('q', 'user', 'Frage'), said('a', 'agent_response', 'Antwort')] }
+    useChatStore.setState({
+      conversations: [
+        chat('renamed', day(10), { title: 'Frage', titleProvisional: true, messages: [said('q', 'user', 'Frage')] }),
+        chat('reloaded', day(10), { title: 'Mein Name', ...answered }),
+        chat('unnamed-reloaded', day(10), { title: 'Frage', ...answered }),
+      ],
+      currentConversation: null,
+    })
+    client.generateTitle.mockResolvedValue({ title: 'Generiert' })
+    useChatStore.getState().updateConversationTitle('renamed', 'Mein Name')
+    useChatStore.setState((state) => ({ conversations: state.conversations.map((c) => ({ ...c, ...answered })) }))
+
+    await act(async () => {
+      for (const id of ['renamed', 'reloaded', 'unnamed-reloaded']) useChatStore.getState().maybeGenerateConversationName(id)
+    })
+
+    await waitFor(() => expect(useChatStore.getState().conversations.map((c) => c.title)).toEqual(['Mein Name', 'Mein Name', 'Generiert']))
+    expect(client.generateTitle).toHaveBeenCalledTimes(1)
   })
 
   test('a rename while the name is being generated wins over the generated name', async () => {

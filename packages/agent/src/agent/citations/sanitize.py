@@ -4,10 +4,11 @@ import logging
 import re
 from dataclasses import dataclass
 from dataclasses import field
-from urllib.parse import urlparse
 
 from agent.citations.entries import normalize_url
+from agent.citations.entries import split_url
 from agent.citations.extraction import URL_TRIM_CHARS
+from agent.citations.handed_links import HandedLinks
 from agent.citations.markdown_code import map_outside_code
 from agent.citations.references import CITATION_LINE_RE
 from agent.citations.references import REFERENCE_SECTION_RE
@@ -72,7 +73,7 @@ class ReportSanitizationResult:
     removed_citation_numbers: set[int] = field(default_factory=set)
 
 
-def sanitize_report(report_text: str) -> ReportSanitizationResult:
+def sanitize_report(report_text: str, handed: HandedLinks | None = None) -> ReportSanitizationResult:
     report_text = normalize_citation_syntax(report_text)
 
     ref_match = REFERENCE_SECTION_RE.search(report_text)
@@ -83,7 +84,7 @@ def sanitize_report(report_text: str) -> ReportSanitizationResult:
         body = report_text
         ref_section = ""
 
-    body_urls = _BodyUrls(ref_section)
+    body_urls = _BodyUrls(ref_section, handed or HandedLinks())
     cleaned_body = body_urls.clean(body)
 
     vetted = _vet_source_urls(ref_section)
@@ -111,32 +112,33 @@ def sanitize_report(report_text: str) -> ReportSanitizationResult:
     )
 
 
-def _normalized(raw_url: str) -> str | None:
-    try:
-        return normalize_url(raw_url.rstrip(URL_TRIM_CHARS))
-    except ValueError:
-        return None
+def _normalized(raw_url: str) -> str:
+    return normalize_url(raw_url.rstrip(URL_TRIM_CHARS))
 
 
 class _BodyUrls:
-    def __init__(self, ref_section: str) -> None:
+    def __init__(self, ref_section: str, handed: HandedLinks) -> None:
+        self._handed = handed
         self.removed = 0
         self.replaced = 0
         self._url_to_citation: dict[str, int] = {}
         for m in CITATION_LINE_RE.finditer(ref_section):
             url_m = _BARE_URL_RE.search(m.group(2))
-            normalized = _normalized(url_m.group(0)) if url_m else None
-            if normalized is not None:
-                self._url_to_citation[normalized] = int(m.group(1))
+            if url_m:
+                self._url_to_citation[_normalized(url_m.group(0))] = int(m.group(1))
 
     def clean(self, body: str) -> str:
         cleaned = map_outside_code(
             body,
-            lambda segment: _MD_LINK_RE.sub(r"\1", segment),
+            lambda segment: self._handed.around(segment, lambda beside: _MD_LINK_RE.sub(r"\1", beside)),
             include_inline=False,
             unterminated_fence_is_code=False,
         )
-        cleaned = map_outside_code(cleaned, self._clean_prose, unterminated_fence_is_code=False)
+        cleaned = map_outside_code(
+            cleaned,
+            lambda segment: self._handed.around(segment, self._clean_prose),
+            unterminated_fence_is_code=False,
+        )
         if self.replaced:
             logger.debug("[ReportSanitize] Replaced %d body URL(s) with citation numbers", self.replaced)
         if self.removed:
@@ -145,7 +147,7 @@ class _BodyUrls:
 
     def _replace_url(self, match: re.Match) -> str:
         normalized = _normalized(match.group(0))
-        if normalized is not None and normalized in self._url_to_citation:
+        if normalized in self._url_to_citation:
             self.replaced += 1
             return f"[{self._url_to_citation[normalized]}]"
         self.removed += 1
@@ -172,11 +174,7 @@ def _url_problem(line: str, url_match: re.Match) -> tuple[str, str] | None:
     url = url_match.group(0).rstrip(URL_TRIM_CHARS)
     if _SUSPICIOUS_SCHEMES_RE.search(line):
         return "unsafe", url
-    try:
-        parsed = urlparse(url)
-    except ValueError:  # an IPv6 literal the URL pattern cut at its bracket
-        return "unsafe", url_match.group(0)
-    bare_domain = parsed.netloc.lower().split(":")[0]
+    bare_domain = split_url(url).netloc.lower().split(":")[0]
     if bare_domain.startswith("www."):
         bare_domain = bare_domain[4:]
     if bare_domain in _SHORTENER_DOMAINS:

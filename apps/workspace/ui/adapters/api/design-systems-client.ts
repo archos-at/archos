@@ -55,7 +55,7 @@ export interface DesignSystemDetail {
   readonly scope: string
   readonly revision: string
   readonly design: DesignJson
-  readonly readme: string | null
+  readonly readme: string
   readonly manifest: { readonly fonts: ManifestFont[] }
   readonly files: DesignSystemFile[]
 }
@@ -98,6 +98,9 @@ const systemUrl = (id: string): string => `${ENDPOINT}/${encodeURIComponent(id)}
 const fileUrl = (id: string, path: string): string =>
   `${systemUrl(id)}/files/${path.split('/').map(encodeURIComponent).join('/')}`
 
+export const designSystemFileUrl = (id: string, path: string, documentId?: string): string =>
+  `${systemUrl(id)}?path=${encodeURIComponent(path)}${documentId ? `&documentId=${encodeURIComponent(documentId)}` : ''}`
+
 export interface ResolvedDesignSystem {
   readonly id: string
   readonly name: string
@@ -126,6 +129,7 @@ export async function getDesignSystem(id: string): Promise<DesignSystemDetail> {
 
 export async function createDesignSystem(input: {
   projectId?: string
+  name?: string
   from?: string
 }): Promise<SavedDesignSystem> {
   const response = await fetch(ENDPOINT, {
@@ -139,7 +143,7 @@ export async function createDesignSystem(input: {
 
 export async function updateDesignSystem(
   id: string,
-  input: { design: DesignJson; readme: string }
+  input: { design: DesignJson; readme: string; revision: string }
 ): Promise<SavedDesignSystem> {
   const response = await fetch(systemUrl(id), {
     method: 'PATCH',

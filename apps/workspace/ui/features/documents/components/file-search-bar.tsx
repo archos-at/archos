@@ -1,6 +1,7 @@
 'use client'
 
 import { Sparkles, X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { SearchField } from '@/components/ui/search-field'
 import { Spinner } from '@/components/ui/spinner'
@@ -111,7 +112,7 @@ export function FileSearchBanner({
 }: FileSearchBannerProps) {
   return (
     <div
-      className="flex min-h-9 shrink-0 items-center gap-2 bg-primary/5 px-4 py-2 text-xs animate-in fade-in-0 duration-base ease-out motion-reduce:animate-none"
+      className="flex min-h-9 shrink-0 items-center gap-2 bg-primary/5 px-4 py-2 text-xs"
       role="status"
       data-testid={bannerTestId}
     >
@@ -151,7 +152,9 @@ export function FileSearchBar({ semanticActive, canSearch, runLabel, ...props }:
         />
       </div>
 
-      {semanticActive && <FileSearchBanner {...props} />}
+      <Arrival>
+        {semanticActive && <FileSearchBanner {...props} />}
+      </Arrival>
     </>
   )
 }

@@ -44,6 +44,7 @@ from .fetch import _fetch  # noqa: F401
 from .fetch import _fetch_all  # noqa: F401
 from .fetch import _fetch_query  # noqa: F401
 from .fetch import _structural_fetch  # noqa: F401
+from .labels import missed_place
 from .labels import stored_clause
 from .models import Fetched
 from .models import PassageTarget
@@ -103,6 +104,7 @@ from .revisions import _current_revision  # noqa: F401
 from .revisions import _older_revision_notice  # noqa: F401
 from .revisions import _target_notices
 from .revisions import older_revision_line  # noqa: F401
+from .revisions import unconfirmed_revision_line  # noqa: F401
 from .subclauses import with_subclauses
 from .suggestions import _DID_YOU_MEAN_CUTOFF  # noqa: F401
 from .suggestions import _MAX_DID_YOU_MEAN  # noqa: F401
@@ -217,12 +219,16 @@ class _Shelves:
 
     async def unknown(self, document: str) -> str:
         from agent.knowledge.restricted_use import may_name
+        from agent.knowledge.unread_shelves import noting_unread
+        from agent.knowledge.unread_shelves import with_unread_note
 
         nameable = [entry for entry in self.entries() if may_name(entry.collection)]
-        listings = await asyncio.gather(*(_documents_in(entry.collection) for entry in nameable))
+        with noting_unread() as unread:
+            listings = await asyncio.gather(*(_documents_in(entry) for entry in nameable))
         known = sum(len(docs) for docs in listings)
         scoped = [doc for docs in listings for doc in docs]
-        return _unknown_document_message(document, known, _suggestion_names(document, scoped, limit=1000))
+        message = _unknown_document_message(document, known, _suggestion_names(document, scoped, limit=1000))
+        return with_unread_note(message, unread.values())
 
     async def resolve_or_refuse(self, document: str) -> tuple[list[PassageTarget], str]:
         targets = await _resolve_targets(self.entries(), document)
@@ -381,7 +387,7 @@ async def read_passage(config: ReadPassageConfig, _builder: Builder):
             return await _miss(document, targets, _store_silent_message(query), outcome)
         if not chunks:
             outcome.hits = 0
-            return await _miss(document, targets, _no_passage_message(document, clause, page), outcome)
+            return await _miss(document, targets, await missed_place(targets, document, clause, page), outcome)
 
         subtree = await with_subclauses(targets, document, clause, chunks, query)
         merged = _passage_result(joined_tables(subtree.chunks), query)

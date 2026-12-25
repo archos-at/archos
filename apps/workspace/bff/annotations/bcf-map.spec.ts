@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { dueOnOf, kindOf, statusOf, textOf, topicKey } from './bcf-map'
 import { MAX_ANNOTATION_BODY } from './types'

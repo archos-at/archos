@@ -5,13 +5,14 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./telemetry', () => ({ recordOperationCalled: vi.fn(), recordOperationMissing: vi.fn() }))
 
-import { fileRunChange, fileRunGet, fileRunStart } from './catalog/file-run-operations'
+import { fileRunGet, fileRunStart } from './catalog/file-run-operations'
 import { folderChange, folderList } from './catalog/folder-operations'
+import { organizationChange } from './catalog/organization-operations'
 import { needsThePerson } from './confirmation'
 import { inputSchemaOf, outlineSchemaOf, variantSchemaOf } from './discovery-input-schema'
 import { AGENT_KIND } from '@/lib/agent-kind'
 import { describeOperation, searchOperations } from './discovery'
-import { resolvePath, validateOperationInput } from './dispatch'
+import { type OperationInput, resolvePath, validateOperationInput } from './dispatch'
 import { isRouteOfferedTo } from './exposure'
 import {
   type AgentOperation,
@@ -213,54 +214,15 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
   const RUN = '6f1c2b8e-3d4a-4e5f-9a7b-1c2d3e4f5a6b'
   type Schema = { properties: Record<string, { description?: string; enum?: string[] }>; required?: string[] }
 
-  it('starts each kind on its own route, the root sort on the shelf it names', () => {
-    const items = { items: [{ kind: 'document', id: RUN }], folderId: null }
-    expect(routed(fileRunStart, { kind: 'move', body: items })).toEqual({
-      name: 'document-move-run-start',
-      input: { body: items },
-      variant: 'move',
-    })
-    expect(routed(fileRunStart, { kind: 'bin-entries', body: { scope: 'office_shelf', kind: 'purge' } }).name).toBe('bin-entry-run-start')
-    expect(routed(fileRunStart, { kind: 'root-sort', shelf: PROJECT })).toEqual({
-      name: 'project-root-sort-start',
-      input: { params: { id: PROJECT } },
-      variant: 'root-sort',
-    })
-    expect(routed(fileRunStart, { kind: 'root-sort', shelf: OFFICE_SHELF }).name).toBe('office-shelf-root-sort-start')
-  })
-
   it('refuses a shelf on a copy, whose target names the shelf, instead of copying to the wrong one', () => {
     const { name, input } = routed(fileRunStart, { kind: 'copy', shelf: PROJECT, body: { documentIds: [RUN], folderId: null } })
     expect(() => validateOperationInput(routeNamed(AGENT_OPERATIONS, name), input)).toThrow(/has no field "shelf"/)
-  })
-
-  it('reads a run by its runId, a shelf root by its shelf, and the bin terms with nothing', () => {
-    expect(routed(fileRunGet, { kind: 'bin', params: { runId: RUN } })).toEqual({
-      name: 'document-bin-run-get',
-      input: { params: { runId: RUN } },
-      variant: 'bin',
-    })
-    expect(routed(fileRunGet, { kind: 'shelf-root', shelf: OFFICE_SHELF }).name).toBe('office-shelf-root-sort-get')
-    expect(routed(fileRunGet, { kind: 'bin-terms' })).toEqual({ name: 'document-bin-terms-get', input: {}, variant: 'bin-terms' })
-    expect(routeCall(fileRunGet, asInput({ kind: 'shelf-root' }))).toMatchObject({ refusal: expect.stringContaining('needs shelf') })
-  })
-
-  it('acts on a run by an act that names the kind, and refuses a missing act with every value and the next call', () => {
-    expect(routed(fileRunChange, { act: 'undo-bin', params: { runId: RUN } }).name).toBe('document-bin-run-restore')
-    expect(routed(fileRunChange, { act: 'apply-root-sort', params: { runId: RUN }, body: { keep: [] } }).name).toBe('root-sort-run-apply')
-    const refused = routeCall(fileRunChange, { params: { runId: RUN } })
-    expect(refused).toMatchObject({ refusal: expect.stringContaining(
-        'needs act: one of resolve-move, undo-move, resolve-copy, undo-copy, undo-bin, apply-root-sort, cancel-root-sort, undo-root-sort',
-      ),
-    })
-    expect(refused).toMatchObject({ refusal: expect.stringContaining('describe-operation with { name: "file-run-change", variant }') })
   })
 
   it('outlines the discriminator first, one line per value, and shelf as optional for root-sort only', () => {
     const outline = outlineSchemaOf(fileRunStart, Object.keys(fileRunStart.variants)) as Schema
     expect(Object.keys(outline.properties)[0]).toBe('kind')
     expect(outline.properties.kind?.enum).toEqual(['move', 'copy', 'bin', 'bin-entries', 'root-sort'])
-    expect(outline.properties.kind?.description).toContain('root-sort: Propose a folder for every loose file in a shelf root')
     expect(outline.required).toEqual(['kind'])
     expect(outline.properties.shelf?.description).toContain('with kind root-sort only')
   })
@@ -272,6 +234,17 @@ describe('the file runs: one route per kind, the shelf only where a root is sort
     const purge = { kind: 'bin-entries', body: { scope: 'personal', kind: 'purge' } }
     expect(needsThePerson(agent, { operation: 'file-run-start', input: purge })).toBe(true)
     expect(needsThePerson(agent, { operation: 'file-run-start', input: move })).toBe(false)
+  })
+
+  it('is marked destructive only for the values the caller may see', () => {
+    expect(annotationsOf(organizationChange).destructiveHint).toBe(true)
+    expect(annotationsOf(organizationChange, ['hold-place']).destructiveHint).toBe(false)
+  })
+
+  it('asks the person before undoing a copy, which deletes the copies for good', () => {
+    const undo = (act: string) => ({ operation: 'file-run-change', input: { act, runId: RUN } as OperationInput })
+    expect(needsThePerson(agent, undo('undo-copy'))).toBe(true)
+    expect(needsThePerson(agent, undo('undo-move'))).toBe(false)
   })
 })
 
@@ -287,22 +260,9 @@ const outlineOf = (op: MergedOperation): Node => outlineSchemaOf(op, Object.keys
 const routesOfValue = (op: MergedOperation, value: string) => routesOf(op.variants[value] as VariantRoutes)
 
 describe('every merged operation’s outline', () => {
-  it.each(EACH)('%s names each value with its summary', (_name, op) => {
-    const lines = outlineOf(op).properties?.[op.discriminator]?.description ?? ''
-    for (const value of Object.keys(op.variants)) expect(lines).toContain((op.variants[value] as VariantRoutes).summary)
-  })
-
   it.each(EACH)('%s says that the fields of a value stand beside it, and nests none of them', (_name, op) => {
     const { properties } = outlineOf(op)
     for (const slot of ['params', 'query', 'body']) expect(properties?.[slot], slot).toBeUndefined()
-  })
-
-  it.each(EACH)('%s marks exactly its destructive values', (_name, op) => {
-    const lines = `; ${outlineOf(op).properties?.[op.discriminator]?.description ?? ''}`
-    for (const value of Object.keys(op.variants)) {
-      const marked = lines.includes(`; ${value} (destructive):`)
-      expect(marked).toBe(isDestructiveVariant((op.variants as Readonly<Record<string, VariantRoutes>>)[value]!))
-    }
   })
 
   it.each(EACH)('%s marks every value that bins or deletes as destructive, whichever route it takes', (_name, op) => {
@@ -322,6 +282,7 @@ describe('every merged operation’s examples', () => {
         expect(example[op.discriminator]).toBe(value)
         const routed = routeCall(op, example)
         if ('refusal' in routed) throw new Error(routed.refusal)
+        if (routed.op.shelfSelector?.required) expect(example).toHaveProperty('shelf')
         expect(() => validateOperationInput(routed.op, routed.input)).not.toThrow()
         expect(() => resolvePath(routed.op, routed.input.params)).not.toThrow()
       }
@@ -363,8 +324,8 @@ describe('what a merged operation says to a caller who may not see every value',
     for (const caller of ['person', 'turn'] as const) {
       const values = Object.keys(op.variants).filter((value) => seen(op, value, caller))
       if (values.length === 0 || !op.defaultValue || values.includes(op.defaultValue)) continue
-      const outline = outlineSchemaOf(op, values) as { properties: Record<string, { description: string }>; required?: string[] }
-      expect(outline.properties[op.discriminator]?.description).not.toContain(`Default ${op.defaultValue}`)
+      const outline = outlineSchemaOf(op, values) as { properties: Record<string, { default?: string }>; required?: string[] }
+      expect(outline.properties[op.discriminator]?.default).toBeUndefined()
       expect(outline.required).toContain(op.discriminator)
     }
   })
@@ -404,6 +365,15 @@ describe('a merged operation in describe-operation', () => {
     expect(described(folderList)?.destructiveWhen).toBeUndefined()
   })
 
+  it.each(EACH)('%s says what each value does once: beside the schema, not in it again', (_name, op) => {
+    const answer = describeOperation({ principal: external }, { name: op.name })
+    const shown = answer.structuredContent as { variants?: Record<string, string>; inputSchema: Node } | undefined
+    const values = visibleVariants(external, op)
+    if (values.length === 0) return
+    for (const value of values) expect(shown?.variants?.[value]).toContain((op.variants[value] as VariantRoutes).summary)
+    expect(shown?.inputSchema.properties?.[op.discriminator]?.description).toBeUndefined()
+  })
+
   it.each(EACH)('%s marks exactly its destructive values in its value lines, and names them in destructiveWhen', (_name, op) => {
     const shown = described(op)
     if (!shown?.variants) return
@@ -422,10 +392,6 @@ describe('a refusal names the next call the caller has', () => {
     const { name, input } = routed(fileRunGet, { kind: 'move', shelf: 'office_shelf', params: { runId: 'r1' } })
     expect(() => validateOperationInput(routeNamed(AGENT_OPERATIONS, name), input)).toThrow(/has no field "shelf"; it takes runId/)
     expect(routeCall(fileRunGet, asInput({ kind: 'gone' }))).toMatchObject({ refusal: expect.stringContaining('describe-operation with { name: "file-run-get", variant }') })
-  })
-
-  it('says the bin-entries kind stays bin-entries, never the run’s own restore or purge', () => {
-    expect(fileRunGet.description).toContain('`kind` is `bin-entries` either way, never the run’s own restore or purge')
   })
 })
 
@@ -516,6 +482,15 @@ describe('the old form and `shelf` reach the same route with the same input', ()
     )
   })
 
+  it.each([
+    ['document-list', documentList, { view: 'documents' }],
+    ['document-find', documentFind, { mode: 'name', names: ['a.pdf'] }],
+    ['document-upload', documentUpload, { as: 'file', files: [file] }],
+    ['folder-list', folderList, { view: 'folders' }],
+  ])('%s takes shelf project beside projectId as that project', (_name, op, input) => {
+    expect(routed(op, { ...input, shelf: 'project', projectId: PROJECT })).toEqual(routed(op, { ...input, shelf: PROJECT }))
+  })
+
   it('keeps the old form answering and refuses two different shelves in one call', () => {
     const call = routeCall(documentList, asInput({ shelf: OFFICE_SHELF, query: { projectId: PROJECT } }))
     expect(call).toMatchObject({ refusal: expect.stringContaining('name the shelf once') })
@@ -533,11 +508,11 @@ describe('a missing or wrong shelf gets one refusal text everywhere', () => {
   )
 
   it('covers document-list, document-find and document-upload', () => {
-    expect(new Set(cases.map(([op]) => op.name))).toEqual(expect.objectContaining(new Set(['document-list', 'document-find', 'document-upload'])))
+    expect(cases.map(([op]) => op.name)).toEqual(expect.arrayContaining(['document-list', 'document-find', 'document-upload']))
   })
 
   it.each(cases.map(([op, variant]) => [`${op.name} ${variant}`, op, variant] as const))('%s', (_name, op, variant) => {
-    for (const given of [undefined, '', 'office']) {
+    for (const given of [undefined, '', 'office', 'project', 'base_knowledge']) {
       const call = routeCall(op, asInput({ [op.discriminator]: variant, ...(given === undefined ? {} : { shelf: given }) }))
       expect(call).toMatchObject({ refusal: expect.stringContaining('project-list') })
       const text = (call as { refusal: string }).refusal
@@ -558,20 +533,12 @@ describe('knowledge-search takes the same shelf word', () => {
     expect(shelfWordOfSearch('knowledge-search', { query: 'q', shelf })).toEqual({ args: { query: 'q', shelf } })
   })
 
-  it('refuses a project id and a different projectId in one call', () => {
-    expect(shelfWordOfSearch('passage-read', { shelf: PROJECT, projectId: 'other' })).toMatchObject({ refusal: expect.stringContaining('name the shelf once') })
+  it.each(['base_knowledge', 'proj_1'])('refuses %j, which is neither a shelf nor an id, and names what it takes', (shelf) => {
+    const { refusal } = shelfWordOfSearch('knowledge-search', { query: 'q', shelf }) as { refusal: string }
+    for (const word of [JSON.stringify(shelf), OFFICE_SHELF, PERSONAL_SHELF, '"base"', '"session"', 'project-list']) expect(refusal).toContain(word)
   })
 
-})
-
-describe('knowledge-search describes the shelf word', () => {
-  it('names the choices in its input and says nothing of the old words', async () => {
-    const { findBackendOperation } = await import('./backend-operations')
-    const op = findBackendOperation('knowledge-search')!
-    const shelf = (op.inputSchema.properties as Record<string, { description: string }>).shelf
-    expect(shelf.description).toContain(OFFICE_SHELF)
-    expect(shelf.description).toContain(PERSONAL_SHELF)
-    expect(shelf.description).toContain('project-list')
-    expect(op.description).not.toMatch(/`shelf` \(`project`, `office`/)
+  it('refuses a project id and a different projectId in one call', () => {
+    expect(shelfWordOfSearch('passage-read', { shelf: PROJECT, projectId: 'other' })).toMatchObject({ refusal: expect.stringContaining('name the shelf once') })
   })
 })

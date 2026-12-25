@@ -21,7 +21,6 @@ BOUNDARIES_ONLY = FIXTURES / "floor-slab-and-window.ifc"
 ATTIC_GALLERY = FIXTURES / "attic-gallery.ifc"
 FZK_ATTIC = "273g3wqLzDtfYIl7qqkgcO"
 FZK_GROUND_FLOOR = "2eyxpyOx95m90jmsXLOuR0"
-GALERIE = "2dQFggKBb1fOc1CqZDIDlx"
 
 GROUND_FLOOR = "1o0c33arXF9AEePDYchjCY"
 ROOF_STOREY = "1o0c33arXF9AEePDYchj2Z"
@@ -526,12 +525,6 @@ class TestTheStoreyNameIsATieBreakerAndNotAVeto:
     @classmethod
     def model(cls) -> SpatialModel:
         return SpatialModel(str(ATTIC_GALLERY))
-
-    def test_the_veto_would_still_fire_if_it_were_still_there(self, model: SpatialModel) -> None:
-        assert "dach" in fire.NOT_OCCUPIED_TERMS
-        assert fire._matching_term("Dachgeschoss") == "dach"
-        rooms = {room.global_id: room.kind for room in classify_rooms(model)}
-        assert rooms.get(GALERIE) is None, "the lexicon now places „Galerie“; this fixture no longer reproduces"
 
     def test_the_gallery_storey_is_counted_and_the_answer_is_three_seven(self, model: SpatialModel) -> None:
         answer = fire.escape_level(model)

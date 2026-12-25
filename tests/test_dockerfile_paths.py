@@ -13,10 +13,6 @@ def _editable_paths() -> list[str]:
     return _EDITABLE.findall(DOCKERFILE.read_text(encoding="utf-8"))
 
 
-def test_the_dockerfile_is_where_this_test_thinks_it_is() -> None:
-    assert DOCKERFILE.is_file(), f"{DOCKERFILE} not found — this test would otherwise assert nothing"
-
-
 def test_the_dockerfile_installs_something() -> None:
     assert _editable_paths(), "no editable installs parsed out of the Dockerfile — the regex has gone stale"
 

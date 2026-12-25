@@ -5,6 +5,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import {
   CalendarDays,
+  CircleHelp,
   ClipboardList,
   FileText,
   Lock,
@@ -29,6 +30,7 @@ import { projectsCopy } from '@/i18n/namespaces/projects'
 import { settingsCopy } from '@/i18n/namespaces/settings'
 import { formatBytes, formatDate } from '@/lib/format'
 import type { ProjectOverviewData } from '../../types'
+import type { MemoryGlance } from '../../lib/memory-glance'
 import { settingsSectionHref } from '../../lib/settings-sections'
 import { ProjectDeleteDialog } from '../project-delete-dialog'
 import { ProjectLifecycleCard } from '../project-lifecycle-card'
@@ -52,12 +54,16 @@ export interface ProjectOverviewAccess {
 export interface OverviewSetupProgress {
   status: IntakeStatus
   counts: IntakeCounts | null
+  openQuestions: number
+  /** The profile is open to changes on any day, so nothing in it waits to be reviewed. */
+  profileStays?: boolean
 }
 
 export interface ProjectOverviewProps {
   data: ProjectOverviewData
   activity: ProjectActivityView
   usage: ProjectUsageView | null
+  memory: MemoryGlance | null
   projectRecord?: ProjectRecordView
   similar?: ReactNode
   setupOpen?: boolean
@@ -70,6 +76,7 @@ export function ProjectOverview({
   data,
   activity,
   usage,
+  memory,
   projectRecord,
   similar,
   setupOpen = false,
@@ -88,7 +95,7 @@ export function ProjectOverview({
           data={data}
           activity={activity}
           access={access}
-          setupOpen={setupOpen || setupProgress !== undefined}
+          setupOpen={setupOpen || (setupProgress !== undefined && setupProgress.status !== 'completed')}
           setupProgress={setupProgress}
         />
         <DocumentsTile
@@ -97,7 +104,7 @@ export function ProjectOverview({
           recent={data.recentDocuments}
           href={settingsSectionHref(id, 'documents')}
         />
-        <MemoryTile projectId={id} href={settingsSectionHref(id, 'memory')} />
+        <MemoryTile memory={memory} href={settingsSectionHref(id, 'memory')} />
         {/* Where people look at the project, so the address is handed out where the work starts (WOW §3.5). A row of its own. */}
         {inboundMailAddress}
         {usage && (
@@ -129,12 +136,10 @@ export function ProjectOverview({
   )
 }
 
-export function setupOpenNote({ status, counts }: OverviewSetupProgress, tSetup: Translator): string | undefined {
+export function setupOpenNote({ status, counts, openQuestions, profileStays }: OverviewSetupProgress, tSetup: Translator): string | undefined {
   if (status === 'reading') return tSetup('overview.reading')
-  if (!counts) return undefined
-  if (counts.decisiveOpen > 0) return tSetup('overview.questions', { count: counts.decisiveOpen })
-  if (counts.contradictions > 0) return tSetup('overview.contradictions', { count: counts.contradictions })
-  return counts.suggested > 0 ? tSetup('overview.review') : undefined
+  if (openQuestions > 0) return tSetup('overview.questions', { count: openQuestions })
+  return !profileStays && counts && counts.suggested > 0 ? tSetup('overview.review') : undefined
 }
 
 function HeroTile({
@@ -231,7 +236,7 @@ function HeroTile({
       icon={CalendarDays}
       span="hero"
       action={menu}
-      bodyClassName="gap-4 p-6 md:p-8"
+      bodyClassName="gap-4 p-6 md:p-8 phone:p-4"
       data-testid="overview-hero"
     >
       <div className="flex min-w-0 flex-col gap-3">
@@ -288,6 +293,22 @@ function HeroTile({
         {/* One way into the profile at a time: while the setup is open it is
             where the profile is filled, and a second button to the wizard read
             as a second, different thing to do. */}
+        {access.editProfile && setupProgress?.status === 'completed' && setupProgress.profileStays && (
+          <Button asChild variant="secondary" data-testid="overview-project-details">
+            <Link href={`${projectPath}/setup?step=profile`}>
+              <ClipboardList className="size-4" aria-hidden />
+              {tSetup('overview.profile')}
+            </Link>
+          </Button>
+        )}
+        {access.editProfile && setupProgress?.status === 'completed' && !setupProgress.profileStays && setupProgress.openQuestions > 0 && (
+          <Button asChild variant="secondary" data-testid="overview-open-questions">
+            <Link href={`${projectPath}/setup?step=questions`}>
+              <CircleHelp className="size-4" aria-hidden />
+              {tSetup('overview.questions', { count: setupProgress.openQuestions })}
+            </Link>
+          </Button>
+        )}
         {access.editProfile && !setupOpen && (
           <Button asChild variant="secondary">
             <Link href={`${projectPath}/intake`}>

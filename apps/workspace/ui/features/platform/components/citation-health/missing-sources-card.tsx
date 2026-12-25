@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import Link from 'next/link'
 import { CircleHelp, CircleSlash, FileSearch, Plus, type LucideIcon } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -53,14 +54,16 @@ export function MissingSourcesCard({
         description={t('citations.missingDescription')}
       />
       <CardContent className="flex flex-col gap-3">
-        {inventoryKnown ? null : (
-          <Alert variant="warning" role="status">
-            <CircleHelp aria-hidden />
-            <AlertDescription className="text-current">
-              {t('citations.missingInventoryUnknown')}
-            </AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {inventoryKnown ? null : (
+            <Alert variant="warning" role="status">
+              <CircleHelp aria-hidden />
+              <AlertDescription className="text-current">
+                {t('citations.missingInventoryUnknown')}
+              </AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">

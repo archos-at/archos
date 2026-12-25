@@ -21,6 +21,7 @@ import { binOperations } from './bins'
 import { collaborationOperations } from './collaboration'
 import { consultOperations } from './consult'
 import { crossProjectOperations } from './cross-project'
+import { connectorOperations } from './connectors'
 import { conversationsOperations } from './conversations'
 import { designSystemOperations } from './design-systems'
 import { documentRoomOperations } from './document-rooms'
@@ -30,6 +31,7 @@ import { personalShelfOperations } from './personal-shelf'
 import { knowledgeOperations } from './knowledge'
 import { mailOperations } from './mail'
 import { organizationOperations } from './organization'
+import { organizationInvitationOperations } from './organization-invitations'
 import { platformOperations } from './platform'
 import { platformKnowledgeOperations } from './platform-knowledge'
 import { platformSkillOperations } from './platform-skills'
@@ -38,6 +40,7 @@ import { projectIntakeReadingOperations } from './project-intake-reading'
 import { projectsOperations } from './projects'
 import { releaseNotesOperations } from './release-notes'
 import { reviewOperations } from './review'
+import { pageOperations } from './pages'
 import { versionDraftOperations } from './version-drafts'
 import { annotationPhotoOperations } from './annotation-photos'
 import { modelMarkOperations } from './model-marks'
@@ -47,6 +50,7 @@ import { drawingReviewOperations } from './drawing-reviews'
 import { reviewMeetingOperations } from './review-meetings'
 import { sitePhotoOperations } from './site-photos'
 import { savedSearchOperations } from './saved-searches'
+import { projectIssueOperations } from './project-issues'
 import { skillsOperations } from './skills'
 import { tasksOperations } from './tasks'
 
@@ -55,12 +59,14 @@ export type OperationName = (
   | typeof projectIntakeReadingOperations
   | typeof documentsOperations
   | typeof savedSearchOperations
+  | typeof projectIssueOperations
   | typeof foldersOperations
   | typeof binOperations
   | typeof personalShelfOperations
   | typeof mailOperations
   | typeof reviewOperations
   | typeof versionDraftOperations
+  | typeof pageOperations
   | typeof annotationPhotoOperations
   | typeof reviewGuestOperations
   | typeof sheetRevisionOperations
@@ -69,6 +75,7 @@ export type OperationName = (
   | typeof reviewMeetingOperations
   | typeof sitePhotoOperations
   | typeof conversationsOperations
+  | typeof connectorOperations
   | typeof consultOperations
   | typeof crossProjectOperations
   | typeof collaborationOperations
@@ -81,6 +88,7 @@ export type OperationName = (
   | typeof bimOperations
   | typeof modelMarkOperations
   | typeof organizationOperations
+  | typeof organizationInvitationOperations
   | typeof designSystemOperations
   | typeof releaseNotesOperations
   | typeof platformOperations
@@ -94,12 +102,14 @@ const unordered: readonly AgentOperation[] = [
   ...projectIntakeReadingOperations,
   ...documentsOperations,
   ...savedSearchOperations,
+  ...projectIssueOperations,
   ...foldersOperations,
   ...binOperations,
   ...personalShelfOperations,
   ...mailOperations,
   ...reviewOperations,
   ...versionDraftOperations,
+  ...pageOperations,
   ...annotationPhotoOperations,
   ...reviewGuestOperations,
   ...sheetRevisionOperations,
@@ -108,6 +118,7 @@ const unordered: readonly AgentOperation[] = [
   ...reviewMeetingOperations,
   ...sitePhotoOperations,
   ...conversationsOperations,
+  ...connectorOperations,
   ...consultOperations,
   ...crossProjectOperations,
   ...collaborationOperations,
@@ -120,6 +131,7 @@ const unordered: readonly AgentOperation[] = [
   ...bimOperations,
   ...modelMarkOperations,
   ...organizationOperations,
+  ...organizationInvitationOperations,
   ...designSystemOperations,
   ...releaseNotesOperations,
   ...platformOperations,

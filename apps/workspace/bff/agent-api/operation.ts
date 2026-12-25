@@ -68,6 +68,19 @@ export interface AgentOperation {
   readonly tier?: OperationTier
   readonly shelfSelector?: ShelfSelector
   readonly flatNames?: FlatNames
+  readonly outsideFields?: readonly string[]
+  readonly outsideAnswer?: (body: unknown) => OutsideAnswer | null
+}
+
+export const MAX_OUTSIDE_ANSWER_CHARS = 200_000
+
+/** What a service outside the workspace said when the operation ran: other people's words, never the workspace's own. */
+export interface OutsideAnswer {
+  readonly from: string
+  readonly tool: string
+  readonly text: string
+  readonly failed: boolean
+  readonly cut: boolean
 }
 
 export type FlatNames = { readonly [place in `${'params' | 'query' | 'body'}.${string}`]?: string }
@@ -166,8 +179,8 @@ export function variantRoutesOf(op: MergedOperation): readonly AgentOperation[] 
   return Object.values(op.variants).flatMap(routesOf)
 }
 
-export function annotationsOf(op: DoorOperation): ToolAnnotations {
-  if (isMerged(op)) return mergedAnnotations(op)
+export function annotationsOf(op: DoorOperation, values?: readonly string[]): ToolAnnotations {
+  if (isMerged(op)) return mergedAnnotations(op, values)
   return routeAnnotations(op)
 }
 
@@ -201,8 +214,8 @@ export function destructiveWhen(op: MergedOperation, values: readonly string[]):
   return destructive.length > 0 && destructive.length < values.length ? `${op.discriminator}: ${destructive.join(', ')}` : undefined
 }
 
-function mergedAnnotations(op: MergedOperation): ToolAnnotations {
-  const each = variantRoutesOf(op).map(routeAnnotations)
+function mergedAnnotations(op: MergedOperation, values: readonly string[] = Object.keys(op.variants)): ToolAnnotations {
+  const each = values.flatMap((value) => routesOf(op.variants[value] as VariantRoutes)).map(routeAnnotations)
   return {
     title: op.summary,
     readOnlyHint: each.every((annotations) => annotations.readOnlyHint),

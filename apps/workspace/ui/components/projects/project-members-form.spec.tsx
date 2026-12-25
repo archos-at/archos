@@ -56,6 +56,31 @@ describe('ProjectMembersForm', () => {
     expect(screen.getByText('No access')).toBeDefined()
   })
 
+  test('someone who manages the office always has access, and is counted so', async () => {
+    vi.stubGlobal('fetch', mockFetch(true, { members: [members[0], { ...members[1], officeAccess: true }] }))
+    render(<ProjectMembersForm projectId="p1" canManage />)
+    expect(await screen.findByLabelText('Project role for Grace Hopper')).toHaveTextContent('Always has access')
+    expect(screen.getByTestId('office-access')).toBeInTheDocument()
+    expect(screen.getByText(/^2 with access to this project/)).toBeInTheDocument()
+  })
+
+  test('an address outside the office is offered an invitation by who may send one', async () => {
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) =>
+      init?.method === 'POST'
+        ? { ok: true, status: 201, json: async () => ({ invitation: { id: 'inv_1', email: 'maria@studio.at', roleSlug: 'member', expiresAt: '2027-01-01T00:00:00.000Z' } }) }
+        : { ok: true, json: async () => ({ members }) }
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<ProjectMembersForm projectId="p1" canManage canInvite />)
+    await user.type(await screen.findByLabelText('Member'), 'maria@studio.at')
+    await user.click(screen.getByRole('button', { name: 'Add member' }))
+    await user.click(await screen.findByRole('button', { name: 'Invite to the office' }))
+    expect(await screen.findByTestId('office-invitation-sent')).toHaveTextContent('Invitation sent to maria@studio.at')
+    const sent = fetchMock.mock.calls.find(([url]) => url === '/api/organization/invitations')
+    expect(JSON.parse(String(sent?.[1]?.body))).toMatchObject({ email: 'maria@studio.at' })
+  })
+
   test('suggests the org roster on focus, members without access first', async () => {
     const user = userEvent.setup()
     render(<ProjectMembersForm projectId="p1" canManage />)

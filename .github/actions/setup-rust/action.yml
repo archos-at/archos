@@ -1,0 +1,38 @@
+name: Setup Rust
+description: >-
+  The pinned toolchain of apps/files, its locked crates and what they compiled
+  to. Clippy and the tests compile the same crates to different files, so each
+  keeps its own, and a job restores only what it reads.
+
+inputs:
+  kept:
+    description: Whose compiled crates to restore, "lint" or "tests".
+    required: true
+
+outputs:
+  key:
+    description: The key a push saves them under.
+    value: ${{ steps.crates.outputs.cache-primary-key }}
+  save:
+    description: '"true" where the job is to save them: a push that found none.'
+    value: ${{ github.event_name == 'push' && steps.crates.outputs.cache-hit != 'true' }}
+
+runs:
+  using: composite
+  steps:
+    - uses: ./.github/actions/setup-task
+    - name: Restore the crates and what they compiled to
+      id: crates
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          ~/.cargo/registry/index
+          ~/.cargo/registry/cache
+          ~/.cargo/git/db
+          apps/files/target
+        key: files-crates-${{ inputs.kept }}-${{ runner.os }}-${{ hashFiles('apps/files/rust-toolchain.toml', 'apps/files/Cargo.toml') }}-${{ hashFiles('apps/files/Cargo.lock') }}
+        # A push that saves starts empty: restored crates of older lockfiles would be saved along, again and again.
+        restore-keys: ${{ github.event_name != 'push' && format('files-crates-{0}-{1}-{2}-', inputs.kept, runner.os, hashFiles('apps/files/rust-toolchain.toml', 'apps/files/Cargo.toml')) || '' }}
+    - name: Install the pinned toolchain and fetch the locked crates
+      shell: bash
+      run: task files:install

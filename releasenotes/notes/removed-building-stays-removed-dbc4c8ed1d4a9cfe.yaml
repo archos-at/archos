@@ -1,0 +1,7 @@
+---
+# area: projects
+# date: 2026-12-22
+fixes:
+  - >
+    A building you remove from the project brief stays removed. Before, open
+    suggestions for it could bring it back when you saved.

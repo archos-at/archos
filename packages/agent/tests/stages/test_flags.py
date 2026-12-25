@@ -27,10 +27,10 @@ def _internal_token(monkeypatch):
     monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://frontend:3000")
 
 
-class TestFetchEnabledStages:
+class TestFetchingTheFlags:
     def test_the_organization_is_asked_for_by_id(self):
         with patch.object(bff_http._opener, "open", return_value=_body({"enabled": []})) as urlopen:
-            flags.fetch_enabled_stages(organization_id="org_1")
+            flags.fetch_turn_flags(organization_id="org_1")
         assert "organizationId=org_1" in urlopen.call_args.args[0].full_url
 
     def test_the_project_is_asked_for_too_so_a_closed_one_can_withdraw_research(self):
@@ -46,13 +46,13 @@ class TestFetchEnabledStages:
     def test_a_malformed_body_raises_so_the_caller_can_fall_back(self):
         with patch.object(bff_http._opener, "open", return_value=_body({"stages": ["memory_reflection"]})):
             with pytest.raises(ValueError):
-                flags.fetch_enabled_stages(organization_id="org_1")
+                flags.fetch_turn_flags(organization_id="org_1")
 
     def test_no_service_token_raises_rather_than_calling_unauthenticated(self, monkeypatch):
         monkeypatch.delenv("INTERNAL_API_TOKEN", raising=False)
         with patch.object(bff_http._opener, "open", return_value=_body({"enabled": []})) as urlopen:
             with pytest.raises(RuntimeError):
-                flags.fetch_enabled_stages(organization_id="org_1")
+                flags.fetch_turn_flags(organization_id="org_1")
         assert urlopen.call_count == 0, "the endpoint was called without the service token"
 
 
@@ -90,20 +90,9 @@ class TestFetchTurnFlags:
         with patch.object(bff_http._opener, "open", return_value=_body({"enabled": [], "features": features})):
             assert flags.fetch_turn_flags(organization_id="org_1").folder_cards_allowed is expected
 
-    def test_the_two_capabilities_are_read_independently(self):
-        payload = {"enabled": [], "features": {"deepResearch": True, "tasks": False}}
-        with patch.object(bff_http._opener, "open", return_value=_body(payload)):
-            resolved = flags.fetch_turn_flags(organization_id="org_1")
-        assert resolved.tasks_allowed is False
-
     def test_an_older_bff_keeps_tasks_too(self):
         with patch.object(bff_http._opener, "open", return_value=_body({"enabled": []})):
             assert flags.fetch_turn_flags(organization_id="org_1").tasks_allowed is True
-
-    def test_both_halves_come_from_one_request(self):
-        with patch.object(bff_http._opener, "open", return_value=_body({"enabled": [], "features": {}})) as urlopen:
-            flags.fetch_turn_flags(organization_id="org_1")
-        assert urlopen.call_count == 1
 
 
 class TestResolveTurnFlags:

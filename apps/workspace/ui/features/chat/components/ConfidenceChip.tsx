@@ -9,7 +9,10 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import {
   checksCitationsOnly,
   findingKind,
+  isDoubt,
+  levelStands,
   type ConfidenceCheck,
+  type ConfidenceFinding,
 } from '@/lib/conversations/confidence-check'
 import type { AnswerConfidenceCappedReason } from '@/lib/conversations/message-provenance'
 
@@ -76,11 +79,28 @@ export const ConfidenceChip: FC<ConfidenceChipProps> = ({
       </Tooltip>
     )
   }
+  if (!levelStands(check, cappedReason)) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Chip asChild variant="muted" size="sm" interactive>
+            <button data-attr="confidence-not-checked" type="button" data-testid="confidence-not-checked">
+              <Gauge aria-hidden="true" />
+              {t('confidence.againstRead.notChecked')}
+            </button>
+          </Chip>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-xs text-pretty">
+          {t('confidence.againstRead.notCheckedTooltip')}
+        </TooltipContent>
+      </Tooltip>
+    )
+  }
   if (confidence !== 'low' && confidence !== 'medium' && confidence !== 'high') {
     return null
   }
   if (check?.status === 'judged' && checksCitationsOnly(check)) {
-    return <CitedChip confidence={confidence} check={check} cappedReason={cappedReason} />
+    return <AgainstReadChip confidence={confidence} check={check} cappedReason={cappedReason} />
   }
   if (check?.status === 'judged') {
     return <CheckedChip confidence={confidence} cappedReason={cappedReason} />
@@ -176,57 +196,69 @@ const LevelChip: FC<{ confidence: AnswerConfidence; ariaLabel: string; children:
   )
 }
 
-const CitedChip: FC<{
+const RECORD_NAMES = /^[a-z]+(?:[-_][a-z]+)*(?: \([^)]*\))?(?:, [a-z]+(?:[-_][a-z]+)*(?: \([^)]*\))?)*$/
+
+const namesAPlace = (source: string): boolean => !RECORD_NAMES.test(source)
+
+const FindingList: FC<{ label: string; findings: ConfidenceFinding[]; testId: string }> = ({
+  label,
+  findings,
+  testId,
+}) => {
+  const t = useTranslations(chatCopy)
+  if (findings.length === 0) return null
+  return (
+    <span className="mt-2 block" data-testid={testId}>
+      <span className="text-background/70 block">{label}</span>
+      {findings.map((finding) => (
+        <span key={`${finding.problem}-${finding.statement}`} className="mt-1.5 block">
+          <span className="block">„{finding.statement}“</span>
+          <span className="block font-normal">
+            {t(`confidence.againstRead.problems.${findingKind(finding)}`)}
+            {finding.reason ? `: ${finding.reason}` : null}
+          </span>
+          {namesAPlace(finding.source) ? (
+            <span className="text-background/70 block font-normal">
+              {t('confidence.againstRead.checkedAgainst', { source: finding.source })}
+            </span>
+          ) : null}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+const AgainstReadChip: FC<{
   confidence: AnswerConfidence
   check: ConfidenceCheck
   cappedReason: AnswerConfidenceCappedReason | null | undefined
 }> = ({ confidence, check, cappedReason }) => {
   const t = useTranslations(chatCopy)
-  const levelLabel = t(`confidence.levels.${confidence}`)
   const sources = check.sourcesChecked ?? 0
-  const ownLevel = sources === 0 && check.findings.length === 0
   return (
     <LevelChip
       confidence={confidence}
-      ariaLabel={t('confidence.cited.ariaLabel', { level: levelLabel })}
+      ariaLabel={t('confidence.againstRead.ariaLabel', { level: t(`confidence.levels.${confidence}`) })}
     >
-      <span className="block">
-        {ownLevel ? t('confidence.cited.ownLevel') : t(`confidence.cited.levelMeanings.${confidence}`)}
-      </span>
+      <span className="block">{t(`confidence.againstRead.levelMeanings.${confidence}`)}</span>
       <CappedNote cappedReason={cappedReason} />
-      {check.findings.length > 0 ? (
-        <span className="mt-2 block" data-testid="confidence-check-findings">
-          <span className="text-background/70 block">{t('confidence.cited.findingsLabel')}</span>
-          {check.findings.map((finding) => {
-            const kind = findingKind(finding)
-            return (
-              <span key={`${finding.problem}-${finding.statement}`} className="mt-1.5 block">
-                <span className="block">„{finding.statement}“</span>
-                <span className="block font-normal">
-                  {t(`confidence.cited.problems.${kind}`)}
-                  {finding.reason ? `: ${finding.reason}` : null}
-                </span>
-                {kind === 'lawUncited' ? null : (
-                  <span className="text-background/70 block font-normal">
-                    {t('confidence.cited.checkedAgainst', { source: finding.source })}
-                  </span>
-                )}
-              </span>
-            )
-          })}
-        </span>
-      ) : null}
+      <FindingList
+        label={t('confidence.againstRead.findingsLabel')}
+        findings={check.findings.filter(isDoubt)}
+        testId="confidence-check-findings"
+      />
+      <FindingList
+        label={t('confidence.againstRead.notesLabel')}
+        findings={check.findings.filter((finding) => !isDoubt(finding))}
+        testId="confidence-check-notes"
+      />
       <span className="text-background/70 mt-2 block font-normal">
-        {ownLevel ? null : (
-          <>
-            <span data-testid="confidence-check-scope">
-              {sources > 0
-                ? t('confidence.cited.sourcesChecked', { count: sources })
-                : t('confidence.cited.nothingCited')}
-            </span>{' '}
-          </>
-        )}
-        {t('confidence.cited.tooltip')}
+        <span data-testid="confidence-check-scope">
+          {sources > 0
+            ? t('confidence.againstRead.sourcesChecked', { count: sources })
+            : t('confidence.againstRead.noSource')}
+        </span>{' '}
+        {t('confidence.againstRead.tooltip')}
       </span>
     </LevelChip>
   )

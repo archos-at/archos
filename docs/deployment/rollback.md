@@ -1,7 +1,7 @@
 # Rolling back a deploy
 
 The one procedure for putting staging or production back on the build it ran
-before. Why it works this way: [cd.md, "Rolling back"](cd.md#rolling-back).
+before.
 
 ## When
 
@@ -37,7 +37,7 @@ gh workflow run deploy.yml --ref develop -f target=prod -f imageTag=sha-<40-hex>
 Or in the browser: Actions, **Deploy (staging)**, *Run workflow*, branch
 `develop`, with `target` and `imageTag` filled in.
 
-What happens: GHCR is checked for all three images at that tag, the vector-store
+What happens: GHCR is checked for every image the stack runs at that tag, the vector-store
 floor is checked, the plan is validated (CRD schemas, policy pack), the rollout
 runs with the usual surge and readiness soak, and the smoke check runs again.
 
@@ -81,7 +81,7 @@ A rollback changes the **images**. It keeps the current **program** (what
   built before 2026-10-18 ([qdrant-runbook.md, "Chroma, retired"](qdrant-runbook.md#chroma-retired)).
 - **Not across the move to Hatchet.** An image rollback from a release on
   Hatchet to one before it leaves no scheduler and workers scaled on a backlog
-  the old code never writes ([hatchet.md, "Cutover"](hatchet.md#cutover-from-the-claim-queues)).
+  the old code never writes.
 - **The data tier is never replaced.** `protectDataResources` (on in prod) makes
   Pulumi refuse to delete or replace Postgres and the storage StatefulSets.
 

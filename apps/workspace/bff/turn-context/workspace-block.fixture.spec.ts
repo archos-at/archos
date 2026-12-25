@@ -39,7 +39,7 @@ function render(): string {
   const fixture = {
     comment:
       'Written by bff/turn-context/workspace-block.fixture.spec.ts from office.json; served by ' +
-      'scripts/turn_census/fixture_workspace.py. Regenerate with `task generate`.',
+      'evals/turn_census/fixture_workspace.py. Regenerate with `task generate`.',
     workspace,
     proposalsHeader: withOne.at(-2),
     proposalLine: withOne.at(-1),

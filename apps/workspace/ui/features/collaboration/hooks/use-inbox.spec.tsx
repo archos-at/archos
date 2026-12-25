@@ -2,19 +2,21 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('./use-live-events', () => ({ useLiveEvents: () => ({ connected: false }) }))
+vi.mock('../lib/event-hub', () => ({ announceHere: vi.fn() }))
 vi.mock('@/lib/push/browser', () => ({ closeNotifications: vi.fn(async () => undefined), setAppBadge: vi.fn() }))
 
 import type { InboxClient, ListInboxQuery } from '@/lib/inbox/client'
 import type { InboxItemView, InboxListFilter, InboxListResponse } from '@/lib/inbox/types'
+import { announceHere } from '../lib/event-hub'
 import { useInboxList } from './use-inbox'
 
 const view = (id: string): InboxItemView =>
-  ({ id, type: 'conversation.activity', state: 'unread', archived: false }) as Partial<InboxItemView> as InboxItemView
+  ({ id, type: 'conversation.activity', state: 'unread', archived: false, updatedAt: '2026-12-20T08:00:00.000Z' }) as Partial<InboxItemView> as InboxItemView
 
 const page = (ids: string[], nextCursor: string | null): InboxListResponse => ({
   items: ids.map(view),
   pending: 1,
-  counts: { requests: 1, unread: 2 },
+  counts: { requests: 1, news: 0, unread: 2, later: 0 },
   hasMore: nextCursor !== null,
   nextCursor,
 })
@@ -23,9 +25,10 @@ function client(pages: Record<string, InboxListResponse>): InboxClient {
   const ok = async () => ({ affected: 1, pending: 0 })
   return {
     list: vi.fn(async ({ cursor }: ListInboxQuery = {}) => pages[cursor ?? 'first']),
-    summary: vi.fn(async () => ({ pending: 0 })),
+    summary: vi.fn(async () => ({ pending: 0, unread: 0 })),
     markRead: vi.fn(ok),
     markAllRead: vi.fn(ok),
+    markNewsRead: vi.fn(ok),
     markMarkRead: vi.fn(ok),
     markMarksSetRead: vi.fn(ok),
     markRevisionRead: vi.fn(ok),
@@ -33,12 +36,35 @@ function client(pages: Record<string, InboxListResponse>): InboxClient {
     markUnread: vi.fn(ok),
     archive: vi.fn(ok),
     unarchive: vi.fn(ok),
+    snooze: vi.fn(ok),
+    unsnooze: vi.fn(ok),
     archiveAll: vi.fn(async () => ({ affected: 2, pending: 0, archivedAt: '2026-11-24T10:00:00.000Z' })),
+    archiveMany: vi.fn(async () => ({ affected: 2, pending: 0, archivedAt: '2026-11-24T10:00:00.000Z' })),
+    waitingOn: vi.fn(async () => ({ waiting: [] })),
+    remind: vi.fn(async () => ({ reminded: 1 })),
     unarchiveAll: vi.fn(ok),
   }
 }
 
 describe('useInboxList', () => {
+  it('puts away exactly the items it was given, never what came in meanwhile', async () => {
+    const inbox = client({ first: page(['a', 'b', 'c'], null) })
+    const { result } = renderHook(() => useInboxList(true, 'news', inbox))
+    await waitFor(() => expect(result.current.items).toHaveLength(3))
+    vi.mocked(inbox.list).mockResolvedValue(page(['c'], null))
+    await act(() => result.current.archiveMany(['a', 'b']))
+    expect(inbox.archiveMany).toHaveBeenCalledExactlyOnceWith(['a', 'b'])
+    expect(result.current.items.map((item) => item.id)).toEqual(['c'])
+  })
+
+  it('tells the bell on this page when the live stream does not', async () => {
+    const inbox = client({ first: page(['a'], null) })
+    const { result } = renderHook(() => useInboxList(true, 'news', inbox))
+    await waitFor(() => expect(result.current.items).toHaveLength(1))
+    await act(() => result.current.markRead(['a']))
+    expect(announceHere).toHaveBeenCalledWith({ kind: 'inbox.changed', pending: -1 })
+  })
+
   it('loads older pages below the first, and keeps them when the first is read again', async () => {
     const inbox = client({ first: page(['a', 'b'], 'c1'), c1: page(['c', 'd'], 'c2'), c2: page(['e'], null) })
     const { result } = renderHook(() => useInboxList(true, 'all', inbox))
@@ -117,12 +143,12 @@ describe('useInboxList', () => {
 
   it('empties the list at once and hands back what undoes it', async () => {
     const inbox = client({ first: page(['a', 'b'], null) })
-    const { result } = renderHook(() => useInboxList(true, 'requests', inbox))
+    const { result } = renderHook(() => useInboxList(true, 'news', inbox))
     await waitFor(() => expect(result.current.loading).toBe(false))
     vi.mocked(inbox.list).mockResolvedValue(page([], null))
     let archivedAt: string | null = null
     await act(async () => {
-      archivedAt = await result.current.archiveAll()
+      archivedAt = await result.current.archiveMany(['a', 'b'])
     })
     expect(archivedAt).toBe('2026-11-24T10:00:00.000Z')
     expect(result.current.items).toEqual([])
@@ -132,14 +158,28 @@ describe('useInboxList', () => {
 
   it('puts the list back when emptying it is refused', async () => {
     const inbox = client({ first: page(['a'], null) })
-    vi.mocked(inbox.archiveAll).mockRejectedValueOnce(new Error('refused'))
-    const { result } = renderHook(() => useInboxList(true, 'requests', inbox))
+    vi.mocked(inbox.archiveMany).mockRejectedValueOnce(new Error('refused'))
+    const { result } = renderHook(() => useInboxList(true, 'news', inbox))
     await waitFor(() => expect(result.current.loading).toBe(false))
     let archivedAt: string | null = 'unset'
     await act(async () => {
-      archivedAt = await result.current.archiveAll()
+      archivedAt = await result.current.archiveMany(['a'])
     })
     expect(archivedAt).toBeNull()
     expect(result.current.items.map((item) => item.id)).toEqual(['a'])
+  })
+
+  it('takes a postponed item off the list at once, and puts it back when that is refused', async () => {
+    const inbox = client({ first: page(['a', 'b'], null) })
+    vi.mocked(inbox.snooze).mockRejectedValueOnce(new Error('refused'))
+    const { result } = renderHook(() => useInboxList(true, 'requests', inbox))
+    await waitFor(() => expect(result.current.items).toHaveLength(2))
+    let done: boolean | undefined
+    await act(async () => {
+      done = await result.current.snooze('a', '2026-12-23T07:00:00.000Z')
+    })
+    expect(inbox.snooze).toHaveBeenCalledExactlyOnceWith('a', '2026-12-23T07:00:00.000Z')
+    expect(done).toBe(false)
+    expect(result.current.items.map((item) => item.id)).toEqual(['a', 'b'])
   })
 })

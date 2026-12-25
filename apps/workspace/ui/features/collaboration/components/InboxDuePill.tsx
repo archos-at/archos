@@ -11,11 +11,11 @@ export function InboxDuePill({ due, testId }: { due: InboxDue; testId: string })
     <Chip
       size="sm"
       variant="muted"
-      className={cn(pressing && 'text-foreground')}
+      className={cn(due.urgency === 'soon' && 'text-foreground', due.urgency === 'overdue' && 'text-error font-medium')}
       data-testid={testId}
       data-urgency={due.urgency}
     >
-      <Clock aria-hidden className={cn(pressing && 'text-warning')} />
+      <Clock aria-hidden className={cn(due.urgency === 'overdue' ? 'text-error' : pressing && 'text-warning')} />
       {due.label}
     </Chip>
   )

@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: app/**, ui/**
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -9,8 +10,8 @@ const STYLESHEET = /^@xyflow\/react\/dist\/(style|base)\.css$/
 const isReactFlowElement = (node: ts.Node): node is ts.JsxOpeningElement | ts.JsxSelfClosingElement =>
   (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText() === 'ReactFlow'
 
-const renderSites: [string, ts.SourceFile][] = productionSources(ROOT)
-  .filter((file) => file.endsWith('.tsx') && (file.startsWith('app/') || file.startsWith('ui/')))
+const renderSites: [string, ts.SourceFile][] = productionSources(ROOT, ['app', 'ui'])
+  .filter((file) => file.endsWith('.tsx'))
   .map((file): [string, ts.SourceFile] => [file, parseSource(file, ROOT)])
   .filter(([, source]) => nodesOf(source, isReactFlowElement).length > 0)
 

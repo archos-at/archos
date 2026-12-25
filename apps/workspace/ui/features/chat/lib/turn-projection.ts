@@ -1,3 +1,4 @@
+import { sanitizeQuestions } from '@/lib/conversations/message-prompt'
 import { replaceEqualDeep } from '@tanstack/react-query'
 import { v4 as uuidv4 } from 'uuid'
 import type { StageId, TurnView } from '@/lib/turns/turn-fold'
@@ -18,6 +19,7 @@ import {
   type MessageStages,
 } from '@/lib/conversations/message-stages'
 import { landedConfidence, unavailableConfidence } from './confidence-stage'
+import { turnRowIndex } from './turn-row'
 
 const STAGES: { [K in StageId]: { key: keyof MessageStages; sanitize: (payload: unknown) => MessageStages[keyof MessageStages] | null } } = {
   follow_ups: { key: 'followUps', sanitize: sanitizeFollowUpsStage },
@@ -66,6 +68,7 @@ const resultFields = (view: TurnView): Partial<ChatMessage> => {
     citationsRemoved: result.citations_removed ?? undefined,
     readSources: nonEmpty(citationsFromWireList(result.read_sources)),
     researchTruncated: result.research_truncated ? true : undefined,
+    interrupted: result.interrupted ? true : undefined,
     skillsActivated: nonEmpty(result.skills_activated),
     skillsHidden: nonEmpty(result.skills_hidden),
     retrievalLedger: sanitizeRetrievalLedger(result.retrieval_ledger) ?? undefined,
@@ -147,7 +150,9 @@ const promptOf = (view: TurnView): ChatMessage | undefined => {
     promptParentId: view.turnId,
     promptInputType: request.input,
     promptOptions: nonEmpty(request.options),
+    promptQuestions: sanitizeQuestions(request.questions),
     promptPlaceholder: request.placeholder ?? undefined,
+    ...(request.proposal_id ? { promptProposalId: request.proposal_id } : {}),
     isPromptResponded: false,
   }
 }
@@ -202,7 +207,7 @@ export const projectTurn = (
   const edit = (): ChatMessage[] => (next === messages ? (next = [...messages]) : next)
   const projection: TurnProjection = { messages, stageWrites: [] }
 
-  const question = messages.findIndex((message) => message.id === view.turnId)
+  const question = turnRowIndex(messages, view)
   const stepsMoved = view.steps !== previous?.steps || view.stepOrder !== previous?.stepOrder
   if (question >= 0 && view.stepOrder.length > 0 && stepsMoved) {
     const steps = view.stepOrder.map((id) => view.steps[id]!)
@@ -217,7 +222,7 @@ export const projectTurn = (
   if (run) {
     const runAt = next.findIndex((message) => message.id === run.run_message_id)
     if (runAt < 0) {
-      const asked = question >= 0 ? next[question]!.content : undefined
+      const asked = next.find((message) => message.id === view.turnId)?.content
       const provisional = provisionalRunMessage(run.run_id, run.run_message_id, asked)
       if (answerAt >= 0) edit()[answerAt] = provisional
       else edit().push(provisional)

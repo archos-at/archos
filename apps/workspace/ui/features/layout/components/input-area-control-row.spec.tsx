@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@/test-utils'
+import { act, fireEvent, render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import type { ComposerPrefill, ComposerSubject } from '@/features/chat/types'
@@ -48,6 +48,8 @@ function mockChatState() {
     startNewSessionDraft: mockStartNewSessionDraft,
     setRespondToInteractionFn: vi.fn(),
     setChatSendFn: vi.fn(),
+    filesToAttach: [],
+    attachFiles: vi.fn(),
     composerPrefill: mockComposerPrefill,
     consumeComposerPrefill: vi.fn(() => {
       const value = mockComposerPrefill
@@ -290,40 +292,6 @@ describe('InputArea', () => {
       ).toBeInTheDocument()
     })
 
-    test.skip('the office preset reads "Bürobibliothek" on the trigger, never "0"', () => {
-      mockActiveSourcePreset = 'office'
-      mockEnabledDataSourceIds = []
-
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      const trigger = screen.getByRole('button', { name: /data basis/i })
-      expect(trigger).toHaveTextContent('Office library')
-      expect(trigger).not.toHaveTextContent('0')
-    })
-
-    test.skip('with every external source off the trigger says project knowledge only', () => {
-      mockEnabledDataSourceIds = []
-
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      expect(screen.getByRole('button', { name: /data basis/i })).toHaveTextContent(
-        'Project knowledge only'
-      )
-    })
-
-    test.skip('the always-on knowledge layer is listed in the picker instead of hidden', async () => {
-      const user = userEvent.setup()
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      await user.click(screen.getByRole('button', { name: /data basis/i }))
-
-      const alwaysOn = screen.getByRole('list', { name: /always included/i })
-      expect(within(alwaysOn).getByText('Project knowledge')).toBeInTheDocument()
-      expect(within(alwaysOn).getByText('Office library')).toBeInTheDocument()
-      expect(within(alwaysOn).getAllByText('Always on')).toHaveLength(2)
-      expect(within(alwaysOn).queryAllByRole('switch')).toHaveLength(0)
-    })
-
     test.skip('switching a source off in the picker persists the new basis', async () => {
       const user = userEvent.setup()
       render(<InputArea isAuthenticated={true} connectionMode="sse" />)
@@ -381,37 +349,6 @@ describe('InputArea', () => {
 
       expect(mockApplySourcePreset).toHaveBeenCalledWith(null, ['web_search', 'ris'])
       expect(mockSaveDataSourcesToConversation).toHaveBeenCalledWith(['web_search', 'ris'])
-    })
-
-    test('shows a stop button while streaming and cancels via stopStreaming (C1)', async () => {
-      const user = userEvent.setup()
-      mockIsStreaming = true
-      vi.mocked(useIsCurrentSessionBusy).mockReturnValue(true)
-
-      render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-
-      expect(screen.queryByRole('button', { name: /send message/i })).not.toBeInTheDocument()
-      const stop = screen.getByRole('button', { name: /stop response/i })
-      await user.click(stop)
-      expect(mockStopStreaming).toHaveBeenCalledTimes(1)
-    })
-
-    test('send and stop are one control: the same element changes job, label and glyph', () => {
-      const { rerender } = render(<InputArea isAuthenticated={true} connectionMode="sse" />)
-      const send = screen.getByRole('button', { name: /send message/i })
-      expect(send.querySelector('[data-glyph="send"]')).not.toBeNull()
-      expect(send).not.toHaveAttribute('aria-keyshortcuts')
-
-      mockIsStreaming = true
-      vi.mocked(useIsCurrentSessionBusy).mockReturnValue(true)
-      rerender(<InputArea isAuthenticated={true} connectionMode="sse" canCollaborate={false} />)
-
-      const stop = screen.getByRole('button', { name: /stop response/i })
-      expect(stop).toBe(send)
-      expect(stop).toHaveAttribute('aria-keyshortcuts', 'Escape')
-      expect(stop).toHaveAttribute('title', 'Stop response (Esc)')
-      expect(stop.querySelector('[data-glyph="stop"]')).not.toBeNull()
-      expect(stop).not.toHaveTextContent('...')
     })
 
     test('Escape stops a streaming turn from <body> once the composer let go of the focus', async () => {

@@ -103,7 +103,10 @@ def _field(field: str, condition: Any) -> models.Filter:
 
 def _field_exact(field: str, condition: Any) -> models.Filter:
     if field not in INDEXED_FIELDS or field in TEXT_FIELDS:
-        raise ValueError(f"Filter on {field!r}: not an indexed payload field")
+        raise ValueError(
+            f"Filter on {field!r}: not an indexed payload field; a filter needs its index, so add the field to the "
+            "lists in vector_store/schema.py and to apps/files/service/src/outside/index.rs"
+        )
     if not isinstance(condition, dict):
         return models.Filter(must=[_match(field, condition)])
     if len(condition) != 1 or next(iter(condition)) not in _OPERATORS:

@@ -160,6 +160,7 @@ describe('FileDraftCard — filing', () => {
               sources: [
                 { kind: 'folder', name: 'Verträge' },
                 { kind: 'project', name: 'Wohnbau Nord' },
+                { kind: 'connector' },
               ],
             },
           }),
@@ -175,6 +176,7 @@ describe('FileDraftCard — filing', () => {
     const notice = await screen.findByTestId('draft-confidential-release')
     expect(within(notice).getByTestId('draft-confidential-sources')).toHaveTextContent('Folder “Verträge”')
     expect(within(notice).getByTestId('draft-confidential-sources')).toHaveTextContent('Project “Wohnbau Nord”')
+    expect(within(notice).getByTestId('draft-confidential-sources')).toHaveTextContent('A connector, read with your account')
     expect(filingBody(0)).not.toHaveProperty('release')
 
     await user.click(within(notice).getByTestId('draft-confidential-file'))

@@ -39,7 +39,7 @@ const WRONG_NAMES: readonly WrongCall[] = [
   healed('issueId for annotationId', 'issue-get', { view: 'one', id: DOC, issueId: ISSUE }, { view: 'one', id: DOC, annotationId: ISSUE }),
   healed('a comment for the field note', 'issue-change', { act: 'update', id: DOC, annotationId: ISSUE, status: 'resolved', comment: 'Door is fitted.' }, { act: 'update', id: DOC, annotationId: ISSUE, status: 'resolved', note: 'Door is fitted.' }),
   healed('a text for the body of a reply', 'issue-comment-change', { act: 'add', id: DOC, annotationId: ISSUE, text: 'Seen on site.' }, { act: 'add', id: DOC, annotationId: ISSUE, body: 'Seen on site.' }),
-  healed('a title for a task’s name', 'task-change', { act: 'create', id: PROJECT, title: 'Weekly check', prompt: 'Check the plans.' }, { act: 'create', id: PROJECT, name: 'Weekly check', prompt: 'Check the plans.' }),
+  healed('a title for a task’s name', 'task-change', { act: 'create', projectId: PROJECT, title: 'Weekly check', prompt: 'Check the plans.' }, { act: 'create', projectId: PROJECT, name: 'Weekly check', prompt: 'Check the plans.' }),
   healed('conversationId for id', 'conversation-get', { view: 'messages', conversationId: CHAT }, { view: 'messages', id: CHAT }),
 ]
 
@@ -47,13 +47,12 @@ const WRONG_PLACES: readonly WrongCall[] = [
   healed('an id in the body', 'document-update', { act: 'rename', body: { id: DOC, displayName: 'Site notes' } }, RENAMED, ['"id"']),
   healed('a body field among the params', 'document-update', { act: 'rename', params: { id: DOC, displayName: 'Site notes' } }, RENAMED),
   healed('the act inside the body', 'document-update', { id: DOC, body: { act: 'rename', displayName: 'Site notes' } }, RENAMED, ['act']),
-  healed('a search word in the query string', 'workspace-search', { query: { q: 'fire door' } }, { text: 'fire door' }, ['"q"']),
-  healed('a search word called query', 'workspace-search', { query: 'fire door' }, { text: 'fire door' }, ['"query"']),
+  healed('a search word in the query string', 'workspace-search', { query: { q: 'fire door' } }, { query: 'fire door' }, ['"q"']),
   healed('a body sent as text', 'document-update', { act: 'rename', id: DOC, body: '{"displayName":"Site notes"}' }, RENAMED),
   healed('the whole input sent as text', 'document-update', JSON.stringify(RENAMED), RENAMED),
   healed('a field of the passage beside it', 'annotation-create', { id: DOC, page: 1, shape: 'point', x: 0.5, y: 0.5, body: 'Too narrow.', exact: 'door width' }, { id: DOC, page: 1, shape: 'point', x: 0.5, y: 0.5, body: 'Too narrow.', passage: { exact: 'door width' } }),
   healed('a folder beside the upload’s fields', 'document-upload', { as: 'file', shelf: PROJECT, files: [{ name: 'note.txt', contentBase64: 'aGk=' }], folderId: FOLDER }, { as: 'file', shelf: PROJECT, files: [{ name: 'note.txt', contentBase64: 'aGk=' }], fields: { folderId: FOLDER } }),
-  healed('a filter beside the filters', 'workspace-search', { text: 'fire door', currentOnly: true }, { text: 'fire door', filters: { currentOnly: true } }),
+  healed('a filter beside the filters', 'workspace-search', { query: 'fire door', currentOnly: true }, { query: 'fire door', filters: { currentOnly: true } }),
 ]
 
 const TOO_SIMPLE: readonly WrongCall[] = [
@@ -81,15 +80,17 @@ const WRONG_VALUES: readonly WrongCall[] = [
 ]
 
 const SHELVES: readonly WrongCall[] = [
-  healed('projectId for the shelf', 'folder-change', { act: 'create', projectId: PROJECT, name: 'Details' }, { act: 'create', shelf: PROJECT, name: 'Details' }, ['shelf']),
   healed('the word office for the office shelf', 'folder-list', { view: 'folders', shelf: 'office' }, { view: 'folders', shelf: 'office_shelf' }, ['shelf']),
   healed('a shelf where the id is enough', 'document-update', { ...RENAMED, shelf: PROJECT }, RENAMED, ['"shelf"']),
+  named('a shelf nobody knows in a search', 'knowledge-search', { query: 'stair width', shelf: 'base_knowledge' }, ['base_knowledge', '"base"', 'office_shelf', 'project-list']),
+  named('a shelf nobody knows in a list', 'document-list', { view: 'documents', shelf: 'base_knowledge' }, ['base_knowledge', 'office_shelf', 'project-list']),
   named('no shelf', 'folder-list', { view: 'folders' }, ['shelf', 'project-list', 'office_shelf']),
 ]
 
 const MISSING: readonly WrongCall[] = [
+  healed('a project’s models without the view', 'bim-model-get', { projectId: PROJECT }, { view: 'list', projectId: PROJECT }, ['"modelId"']),
   named('no conversation id', 'conversation-get', { view: 'one' }, ['"id"', 'conversation-get `view: list`']),
-  named('no project id for a list', 'task-get', { view: 'list' }, ['"id"', 'project-list']),
+  named('no project id for a list', 'task-get', { view: 'list' }, ['"projectId"', 'project-list']),
   named('no document id', 'document-update', { act: 'rename', displayName: 'Site notes' }, ['"id"', 'workspace-search']),
   named('no folder to move to', 'document-update', { act: 'move', id: DOC }, ['"folderId"', 'folder-list']),
   named('no note for a change of status', 'issue-change', { act: 'update', id: DOC, annotationId: ISSUE, status: 'resolved' }, ['"note"']),
@@ -115,6 +116,12 @@ const WRONG_OPERATIONS: readonly WrongCall[] = [
   { label: 'a misspelt operation', send: { name: 'document-updat', input: RENAMED }, right: { name: 'document-update', input: RENAMED }, names: ['document-updat'] },
   { label: 'underscores in an operation', send: { name: 'document_update', input: RENAMED }, right: { name: 'document-update', input: RENAMED } },
   { label: 'an operation that became an act', send: { name: 'document-rename', input: { params: { id: DOC }, body: { displayName: 'Site notes' } } }, right: { name: 'document-update', input: RENAMED } },
+  {
+    label: 'a call inside a call',
+    send: { name: 'call-operation', input: { name: 'project-list', input: { answerPage: 2 } } },
+    right: { name: 'project-list', input: { answerPage: 2 } },
+    names: ['inside itself'],
+  },
   { label: 'an operation that does not exist', send: { name: 'spaceship-launch', input: {} }, names: ['search-operations'] },
 ]
 

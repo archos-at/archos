@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { trace, type Span } from '@opentelemetry/api'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { POSTHOG_SESSION_HEADER, browserSessionId, tagSpanWithBrowserSession } from './trace-session'

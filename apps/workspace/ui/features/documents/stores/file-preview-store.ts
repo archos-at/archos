@@ -3,11 +3,13 @@ import { create } from 'zustand'
 import { useChatStore } from '@/features/chat/store'
 import { sideOfThisPage } from '@/components/shell/org-sections'
 import { PHONE_ON_ITS_SIDE_QUERY } from '@/hooks/phone-on-its-side'
+import type { CopyItems } from '../hooks/use-copy-run'
 import type { CanvasQuestion } from '../lib/canvas-turn-client'
 import type { DocumentScope } from '../components/document-actions'
 import type { FileItem } from '../components/project-file-workspace'
 import type { RevisionLinks } from '@/lib/documents/revision-links'
 import type { MarkTally } from '@/lib/annotations/types'
+import type { PageShelfFacts } from '@/lib/pages/shelf-facts-wire'
 import type { PageRegion } from '@/shared/page-region'
 import type {
   DocumentLifecyclePermission,
@@ -93,6 +95,9 @@ export interface FilePreviewContext {
   detailsLead?: ReactNode
   onRenamed?: (fileId: string, displayName: string | null) => void
   onDeleted?: (fileId: string) => void
+  onMoved?: (fileId: string, folderId: string | null) => void
+  onArranged?: (fileId: string, facts: PageShelfFacts) => void
+  onCopy?: CopyItems
   onReingested?: (fileId: string, status: string) => void
   onTagsUpdated?: (fileId: string, tags: string[], topics?: string[]) => void
   onOpenDocument?: (fileId: string) => void
@@ -112,7 +117,15 @@ export interface ViewerTarget {
   key: string
 }
 
+export interface PreviewWalk {
+  files: readonly FileItem[]
+  complete: boolean
+  open: (fileId: string) => void
+}
+
 interface FilePreviewState {
+  walk: PreviewWalk | null
+  steppedTo: string | null
   viewerTarget: ViewerTarget | null
   setViewerTarget: (target: ViewerTarget | null) => void
   file: FileItem | null
@@ -141,6 +154,8 @@ interface FilePreviewState {
 }
 
 export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
+  walk: null,
+  steppedTo: null,
   viewerTarget: null,
   setViewerTarget: (viewerTarget) => set({ viewerTarget }),
   file: null,
@@ -174,6 +189,7 @@ export const useFilePreviewStore = create<FilePreviewState>((set, get) => ({
       mode: 'modal',
       hidden: false,
       keepsSubject: true,
+      steppedTo: null,
       viewerTarget: same ? viewerTarget : null,
       context,
     })

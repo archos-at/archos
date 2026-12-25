@@ -20,6 +20,7 @@ export interface TemporaryChatToggleViewProps {
   pending?: boolean
   disabled?: boolean
   onPressedChange: (pressed: boolean) => void
+  glyphWhenNarrow?: boolean
   className?: string
 }
 
@@ -28,6 +29,7 @@ export function TemporaryChatToggleView({
   pending = false,
   disabled = false,
   onPressedChange,
+  glyphWhenNarrow = false,
   className,
 }: TemporaryChatToggleViewProps): JSX.Element {
   const t = useTranslations(chatCopy)
@@ -63,8 +65,12 @@ export function TemporaryChatToggleView({
         />
       </span>
       <span className="flex h-full items-center gap-1.5 px-[calc((var(--temporary-box)-18px)/2)]">
-        <HatGlasses aria-hidden="true" className="size-[18px] shrink-0 @max-sm:hidden" data-testid="temporary-chat-glyph" />
-        <span aria-hidden="true" data-testid="temporary-chat-word">
+        <HatGlasses
+          aria-hidden="true"
+          className={cn('size-[18px] shrink-0', !glyphWhenNarrow && '@max-sm:hidden')}
+          data-testid="temporary-chat-glyph"
+        />
+        <span aria-hidden="true" className={cn(glyphWhenNarrow && '@max-sm:hidden')} data-testid="temporary-chat-word">
           {t('temporary.label')}
         </span>
       </span>
@@ -75,12 +81,14 @@ export function TemporaryChatToggleView({
 export interface TemporaryChatToggleProps {
   conversationId: string | null | undefined
   disabled?: boolean
+  glyphWhenNarrow?: boolean
   className?: string
 }
 
 export function TemporaryChatToggle({
   conversationId,
   disabled = false,
+  glyphWhenNarrow,
   className,
 }: TemporaryChatToggleProps): JSX.Element | null {
   const t = useTranslations(chatCopy)
@@ -106,6 +114,7 @@ export function TemporaryChatToggle({
       pending={view.pending}
       disabled={disabled}
       onPressedChange={handleChange}
+      glyphWhenNarrow={glyphWhenNarrow}
       className={className}
     />
   )

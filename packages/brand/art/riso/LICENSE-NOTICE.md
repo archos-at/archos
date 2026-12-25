@@ -13,8 +13,8 @@
 
 The code first lived in `tafeln/index.html` and moved to `lib/engine.js` so every work
 shares it, with the same output: the numeral gained an X glyph, and the bake a JOBS table and
-a separation view. Changes from the kit are listed in the header comment of `lib/engine.js`
-and in `tafeln/PRINT.md`. The series look (`lib/piloti.js`), the formats and the drawings
+a separation view. The changes from the kit are listed under
+["Engine changes"](https://github.com/archos-at/archos/blob/3e77c8f956a0dc5e958162446c9cb105e7352f5d/packages/brand/art/riso/tafeln/PRINT.md). The series look (`lib/piloti.js`), the formats and the drawings
 themselves (plates, geometry, props) are original to this repository.
 
 The ink colours are real Riso drum colours; their hex values come from the

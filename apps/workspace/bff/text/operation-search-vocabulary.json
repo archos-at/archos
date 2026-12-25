@@ -1,13 +1,27 @@
 {
-  "comment": "The office's own words for what the agent catalog names in English. Domain data, read by lib/text/operation-search.ts and by scripts/turn_census/fixture_workspace.py. Keys are folded (lower case, ä→ae, ö→oe, ü→ue, ß→ss). A key of five letters or more also matches itself followed by one of the inflections ('mitglieder' is 'mitglied' + 'er'), and no other word it starts: 'Auftraggeber' is not 'Auftrag', 'rechtzeitig' not 'Recht'. A shorter key matches only itself. Values are words the catalog's operation names and summaries use.",
+  "comment": "The office's own words for what the agent catalog names in English. Domain data, read by lib/text/operation-search.ts and by evals/turn_census/fixture_workspace.py. Keys are folded (lower case, ä→ae, ö→oe, ü→ue, ß→ss). A key of five letters or more also matches itself followed by one of the inflections ('mitglieder' is 'mitglied' + 'er'), and no other word it starts: 'Auftraggeber' is not 'Auftrag', 'rechtzeitig' not 'Recht'. A shorter key matches only itself. Values are words the catalog's operation names and summaries use.",
   "inflections": ["", "e", "em", "en", "end", "ens", "er", "ern", "es", "est", "et", "ien", "ieren", "iert", "ierte", "ierten", "in", "innen", "keit", "keiten", "n", "nen", "s", "st", "t", "te", "ten", "ung", "ungen"],
   "phrases": {
+    "neue seite": ["wiki"],
+    "seite anlegen": ["wiki"],
+    "seite schreiben": ["wiki"],
+    "seite ergaenzen": ["wiki"],
+    "new page": ["wiki"],
+    "create a page": ["wiki"],
+    "write a page": ["wiki"],
+    "edit a page": ["wiki"],
+    "our page": ["wiki"],
+    "meeting notes": ["wiki", "minutes"],
+    "link here": ["wiki", "backlinks"],
+    "building code": ["law"],
     "was ist neu": ["overview", "activity"],
     "was gibt es neues": ["overview", "activity"],
     "was ist neues": ["overview", "activity"],
     "what is new": ["overview", "activity"],
     "what s new": ["overview", "activity"],
     "whats new": ["overview", "activity"],
+    "offenen punkt": ["open", "point"],
+    "offener punkt": ["open", "point"],
     "dokument lesen": ["read", "document", "file"]
   },
   "terms": {
@@ -119,7 +133,7 @@
     "modell": ["model", "bim"],
     "gebaeudemodell": ["building", "model"],
     "zuweis": ["assignment"],
-    "zustaendig": ["assignment"],
+    "zustaendig": ["assignment", "settle"],
     "verantwortlich": ["assignment"],
     "vorschlag": ["proposal"],
     "vorschlaeg": ["proposal"],
@@ -137,6 +151,7 @@
     "erwaehn": ["mention"],
     "status": ["status"],
     "zusammenfass": ["summary"],
+    "entwerf": ["draft"],
     "entwurf": ["draft"],
     "entwuerf": ["draft"],
     "einreich": ["submit"],
@@ -317,6 +332,7 @@
     "norm": ["norm", "standard"],
     "pfad": ["path"],
     "ordnerpfad": ["folder", "path"],
+    "ordnerstruktur": ["folder", "structure"],
     "fehlt": ["missing"],
     "geprueft": ["checked", "check"],
     "vermerk": ["record"],
@@ -372,6 +388,12 @@
     "stuetze": ["column"],
     "saeule": ["column"],
     "treppe": ["stair"],
-    "linie": ["line"]
+    "linie": ["line"],
+    "paragraph": ["provision", "law"],
+    "paragraf": ["provision", "law"],
+    "gesetz": ["law"],
+    "planverzeichnis": ["plan", "list"],
+    "laufs": ["run"],
+    "gross": ["large"]
   }
 }

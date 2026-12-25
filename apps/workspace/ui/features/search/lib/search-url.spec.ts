@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
 import { searchBodySchema } from '@/lib/search/search-wire'
@@ -13,7 +14,7 @@ import {
   withoutSearchParams,
   writeFactParam,
   writeSearchParams,
-  withView,
+  withOlderRevisions,
   type SearchUrlState,
 } from './search-url'
 
@@ -101,35 +102,24 @@ describe('the register’s columns in the URL', () => {
   })
 })
 
-describe('„Nur aktuelle Fassung“, each view’s own default', () => {
-  it('is on in the register unless the link says current=0', () => {
-    expect(parseSearchParams(new URLSearchParams('view=register')).filters.currentOnly).toBe(true)
-    expect(parseSearchParams(new URLSearchParams('view=register&current=0')).filters.currentOnly).toBeUndefined()
-    expect(writeSearchParams({ ...EMPTY_SEARCH_STATE, view: 'register', filters: { currentOnly: true } }).toString()).toBe('view=register')
-    expect(writeSearchParams({ ...EMPTY_SEARCH_STATE, view: 'register' }).toString()).toBe('view=register&current=0')
-  })
-
-  it('is off in the list unless the link says current=1', () => {
-    expect(parseSearchParams(new URLSearchParams('')).filters.currentOnly).toBeUndefined()
-    expect(parseSearchParams(new URLSearchParams('current=1')).filters.currentOnly).toBe(true)
-  })
-
-  it('follows the new view’s default when the reader left it alone, and keeps a choice they made', () => {
-    const list = EMPTY_SEARCH_STATE
-    expect(withView(list, 'register').filters.currentOnly).toBe(true)
-    expect(withView(withView(list, 'register'), 'list').filters.currentOnly).toBeUndefined()
-    const listCurrent = { ...list, filters: { currentOnly: true } }
-    expect(withView(listCurrent, 'register').filters.currentOnly).toBe(true)
-    const registerAll = { ...list, view: 'register' as const }
-    expect(withView(registerAll, 'list').filters.currentOnly).toBeUndefined()
+describe('superseded revisions', () => {
+  it.each(['list', 'register'] as const)('are left out of the %s unless the link says current=0', (view) => {
+    const base = view === 'list' ? '' : 'view=register'
+    expect(parseSearchParams(new URLSearchParams(base)).filters.currentOnly).toBe(true)
+    expect(parseSearchParams(new URLSearchParams(`${base}&current=0`)).filters.currentOnly).toBeUndefined()
+    expect(writeSearchParams({ ...EMPTY_SEARCH_STATE, view }).toString()).toBe(base)
+    expect(writeSearchParams(withOlderRevisions({ ...EMPTY_SEARCH_STATE, view }, true)).get('current')).toBe('0')
+    expect(withOlderRevisions(withOlderRevisions(EMPTY_SEARCH_STATE, true), false)).toEqual(EMPTY_SEARCH_STATE)
   })
 })
 
 describe('the phone’s filter count', () => {
-  it('leaves out „Nur aktuelle Fassung“ in the Planliste, where it is the switch above the table', () => {
+  it('counts showing older revisions, not hiding them, and in the Planliste neither: there it is the switch above the table', () => {
     const filters: SearchUrlState['filters'] = { currentOnly: true, documentTypes: ['submission_drawing'] }
-    expect(activeFilterCount({ ...EMPTY_SEARCH_STATE, view: 'register', filters })).toBe(1)
-    expect(activeFilterCount({ ...EMPTY_SEARCH_STATE, view: 'list', filters })).toBe(2)
+    const older: SearchUrlState['filters'] = { documentTypes: ['submission_drawing'] }
+    expect(activeFilterCount({ ...EMPTY_SEARCH_STATE, view: 'register', filters: older })).toBe(1)
+    expect(activeFilterCount({ ...EMPTY_SEARCH_STATE, view: 'list', filters })).toBe(1)
+    expect(activeFilterCount({ ...EMPTY_SEARCH_STATE, view: 'list', filters: older })).toBe(2)
   })
 })
 
@@ -162,17 +152,18 @@ describe('the body a search state asks', () => {
       kinds: ['document'],
       sort: 'plan_number',
       dir: 'asc',
+      filters: { currentOnly: true },
     })
   })
 
   it('asks the register by Plannummer when no column is chosen, and by relevance with words', () => {
-    expect(toSearchBody({ ...EMPTY_SEARCH_STATE, view: 'register' })).toEqual({ kinds: ['document'], sort: 'plan_number', dir: 'asc' })
-    expect(toSearchBody({ ...EMPTY_SEARCH_STATE, view: 'register', text: 'Schnitt' })).toEqual({ text: 'Schnitt', kinds: ['document'] })
+    expect(toSearchBody({ ...EMPTY_SEARCH_STATE, view: 'register' })).toEqual({ kinds: ['document'], sort: 'plan_number', dir: 'asc', filters: { currentOnly: true } })
+    expect(toSearchBody({ ...EMPTY_SEARCH_STATE, view: 'register', text: 'Schnitt' })).toEqual({ text: 'Schnitt', kinds: ['document'], filters: { currentOnly: true } })
   })
 
   it('never asks for relevance without words to be relevant to', () => {
-    expect(toSearchBody({ ...EMPTY_SEARCH_STATE, sort: 'relevance', dir: 'desc' })).toEqual({})
-    expect(toSearchBody({ ...EMPTY_SEARCH_STATE, text: ' Statik ', sort: 'relevance' })).toEqual({ text: 'Statik', sort: 'relevance' })
+    expect(toSearchBody({ ...EMPTY_SEARCH_STATE, sort: 'relevance', dir: 'desc' })).toEqual({ filters: { currentOnly: true } })
+    expect(toSearchBody({ ...EMPTY_SEARCH_STATE, text: ' Statik ', sort: 'relevance' })).toEqual({ text: 'Statik', sort: 'relevance', filters: { currentOnly: true } })
   })
 
   it('comes back from a saved question as the search it was', () => {
@@ -181,5 +172,17 @@ describe('the body a search state asks', () => {
     const list = { ...EMPTY_SEARCH_STATE, text: 'Statik', kinds: ['document' as const] }
     expect(fromSearchBody(toSearchBody(list))).toEqual(list)
     expect(fromSearchBody({ text: 'x' }, PROJECT).projectId).toBe(PROJECT)
+  })
+
+  it('carries the preferred project through the address into the question, only while relevance orders the whole office', () => {
+    const near = 'a1b2c3d4-0000-4000-8000-000000000001'
+    const state = { ...EMPTY_SEARCH_STATE, text: 'Schnitt', nearProjectId: near }
+    expect(parseSearchParams(writeSearchParams(state))).toEqual(state)
+    expect(parseSearchParams(new URLSearchParams('q=Schnitt&near=elsewhere'))).not.toHaveProperty('nearProjectId')
+    expect(toSearchBody(state)).toMatchObject({ nearProjectId: near })
+    expect(fromSearchBody(toSearchBody(state))).toMatchObject({ nearProjectId: near })
+    expect(toSearchBody({ ...state, sort: 'name' })).not.toHaveProperty('nearProjectId')
+    expect(toSearchBody({ ...state, text: '' })).not.toHaveProperty('nearProjectId')
+    expect(toSearchBody({ ...state, projectId: near })).not.toHaveProperty('nearProjectId')
   })
 })

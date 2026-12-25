@@ -130,8 +130,6 @@ async def otelcollector_redaction_telemetry_exporter(
         (PromptLinkProcessor, "prompt_link", "a prompt version"),
         (ProcessingLocationProcessor, "processing_location", "a processing location"),
     ):
-        if processor is None:
-            continue
         try:
             exporter.add_processor(processor(), name=name, position=0)
         except Exception:

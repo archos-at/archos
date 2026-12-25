@@ -112,3 +112,29 @@ describe('the agent’s Rückfrage, by where it is answered', () => {
     )
   })
 })
+
+it('never puts a hidden name into a sentence', () => {
+  const hidden = quarantined({ type: 'document.assigned_to_you', resourceType: 'conversation', href: null, subject: null, variant: null })
+  expect(inboxItemCopy(hidden, t, dictionary)).toEqual({ title: collaborationCopy.messages.de.inbox.inert, body: null })
+})
+
+describe('a page that names the reader', () => {
+  const names = (overrides: Partial<InboxItemView> = {}) =>
+    quarantined({ type: 'document.mentioned', actionable: true, resourceType: 'document', resourceId: 'page-1', subject: 'Jour fixe', excerpt: 'Lift prüft @Jakob Holzer.', variant: null, ...overrides })
+  const english = { collaboration: collaborationCopy.messages.en }
+
+  it('says who mentioned them, on which page, and quotes the line', () => {
+    expect(inboxItemCopy(names(), t, dictionary)).toEqual({
+      title: 'Anna Weber hat Sie auf der Seite „Jour fixe“ erwähnt',
+      body: 'Lift prüft @Jakob Holzer.',
+    })
+    expect(inboxItemCopy(names(), createTranslator(english, 'collaboration'), english).title).toBe('Anna Weber mentioned you on the page “Jour fixe”')
+  })
+
+  it('still says where when the writer or the line is unknown', () => {
+    expect(inboxItemCopy(names({ actorName: null, excerpt: null }), t, dictionary)).toEqual({
+      title: 'Sie wurden auf der Seite „Jour fixe“ erwähnt',
+      body: 'Öffnen Sie die Seite, um die Stelle zu lesen.',
+    })
+  })
+})

@@ -1,17 +1,17 @@
 import 'server-only'
 import { and, eq, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
+import { executeRows } from '@/lib/db/execute-rows'
 import { bffJobQueue } from '@/lib/db/schema/bff-job-queue'
 import { documentBinRuns, type DocumentBinRun } from '@/lib/db/schema/document-bin-runs'
 import { documents } from '@/lib/db/schema/documents'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { withTenant } from '@/lib/db/tenant-context'
+import { shelvedDocumentColumns, type ShelvedDocument } from '@/lib/documents/shelved-document'
 import { documentVisibleTo, memberReader } from '@/lib/documents/visibility'
 import { DOCUMENT_BIN_RUN_LIFECYCLE, type DocumentBinRunStatus } from './types'
 
-export interface BinCandidate {
-  id: string
-  scope: string
+export interface BinCandidate extends ShelvedDocument {
   projectId: string | null
   ownerUserId: string | null
 }
@@ -24,7 +24,7 @@ export async function findBinCandidates(
   if (ids.length === 0) return []
   return withTenant({ organizationId }, () =>
     getDb()
-      .select({ id: documents.id, scope: documents.scope, projectId: documents.projectId, ownerUserId: documents.ownerUserId })
+      .select({ ...shelvedDocumentColumns, projectId: documents.projectId, ownerUserId: documents.ownerUserId })
       .from(documents)
       .where(
         and(
@@ -104,6 +104,25 @@ export async function findDocumentBinRun(organizationId: string, runId: string):
       .limit(1)
   )
   return row ?? null
+}
+
+export async function countPagesBinnedAlong(organizationId: string, documentIds: readonly string[]): Promise<number> {
+  if (documentIds.length === 0) return 0
+  const [row] = executeRows<{ pages: string | number }>(
+    await withTenant({ organizationId }, () =>
+      getDb().execute(sql`
+        SELECT count(*) AS pages
+        FROM deletion_queue q
+        CROSS JOIN LATERAL jsonb_array_elements(coalesce(q.payload->'subpages'->'holders', '[]'::jsonb)) AS holder
+        CROSS JOIN LATERAL jsonb_array_elements_text(holder->'documentIds') AS along(id)
+        WHERE q.organization_id = ${organizationId}
+          AND q.entity_type = 'folder'
+          AND q.status = 'pending'
+          AND q.payload->>'documentId' IN ${[...documentIds]}
+          AND along.id NOT IN ${[...documentIds]}`)
+    )
+  )
+  return Number(row?.pages ?? 0)
 }
 
 export async function updateDocumentBinRun(

@@ -134,6 +134,24 @@ describe('a chat reopened with an older copy in this browser', () => {
     expect(useChatStore.getState().conversations.find((c) => c.id === 's_plan')?.messages).toHaveLength(4)
   })
 
+  it('takes the steps of a turn that ran on after the reader left, and keeps its own when it saw more', async () => {
+    const step = (id: string) => ({ id, userMessageId: 'q1', timestamp: ASKED_AT, isComplete: true, kind: 'tool' as const, tool: 'search' })
+    const [asked, answered] = firstTurnOnServer
+    const stored = (ids: string[]) => [{ ...asked!, metadata: { ...asked!.metadata, provenance: { thinkingSteps: ids.map(step) } } }, answered!]
+    const stepsShown = () => open().messages[0]!.thinkingSteps?.map(({ id }) => id)
+
+    serve(stored(['s1', 's2']))
+    useChatStore.getState().selectConversation('s_plan')
+    await vi.waitFor(() => expect(stepsShown()).toEqual(['s1', 's2']))
+
+    useChatStore.getState().selectConversation('s_other')
+    serve(stored(['s1']))
+    useChatStore.getState().selectConversation('s_plan')
+    await vi.waitFor(() => expect(fetchedFor('s_plan')).toBe(2))
+    await flush()
+    expect(stepsShown()).toEqual(['s1', 's2'])
+  })
+
   it('opens at once from the copy, never as loading, and keeps the rows the reader is on', async () => {
     const server = deferred()
     serve(server.promise)
@@ -152,6 +170,17 @@ describe('a chat reopened with an older copy in this browser', () => {
     expect(pending).not.toContain('s_plan')
     expect(open().messages[0]).toBe(before[0])
     expect(open().messages[1]).toBe(before[1])
+  })
+
+  it('takes an answer whose folder’s traces were removed meanwhile as the server holds it: without its text', async () => {
+    const [question, answer] = firstTurnOnServer
+    const removed = { folderId: 'f1', at: '2026-07-02T08:00:00.000Z' }
+    serve([question, { ...answer, content: '', metadata: { messageType: 'agent_response', sourceRemoved: removed } }])
+
+    useChatStore.getState().selectConversation('s_plan')
+
+    await vi.waitFor(() => expect(open().messages[1]).toMatchObject({ content: '', erasedAt: removed.at }))
+    expect(open().messages[0]?.content).toBe('Wie groß ist Zimmer 1.05?')
   })
 
   it('changes nothing on screen when the server holds nothing newer', async () => {

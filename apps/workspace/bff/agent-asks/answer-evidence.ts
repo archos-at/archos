@@ -1,10 +1,11 @@
 import { buildCitationModel } from '@/features/chat/lib/citations/build'
 import { CITATION_PARAM, encodeCitationLink } from '@/features/chat/lib/citations/deep-link'
-import { citedLoci, isHttpUrl } from '@/features/chat/lib/citations/model'
+import { citedLoci, isHttpUrl, locusNumbers } from '@/features/chat/lib/citations/model'
+import { isTextFileName } from '@/lib/documents/text-file-name'
 import { sourceLabel, sourceTitle } from '@/shared/citation-sources'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { describeResource } from '@/lib/sharing/registry'
-import { gradeMayStillLand } from '@/lib/conversations/confidence-check'
+import { gradeMayStillLand, isDoubt, type ConfidenceFinding } from '@/lib/conversations/confidence-check'
 import { sanitizeProvenance } from '@/lib/conversations/message-provenance'
 import { sanitizeStages } from '@/lib/conversations/message-stages'
 import { type CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
@@ -39,19 +40,29 @@ function sourcesOf(
   for (const document of buildCitationModel({ citations })) {
     const loci = citedLoci(document)
     if (loci.length === 0) continue
-    const places = new Set<string>()
+    // Without a stored copy whose licence can be read, a building-law text is quoted only when it is published.
+    const mayQuote = document.storedDocumentId !== undefined || document.kind !== 'building_law' || document.line?.public_url !== undefined
+    const places = new Map<string, NonNullable<AskAnswerEvidence['sources']>[number]>()
     for (const locus of loci) {
-      const place = `${locus.page ?? ''}|${locus.clause ?? ''}`
-      if (places.has(place)) continue
-      places.add(place)
+      const place = isTextFileName(document.fileName) ? locus.key : `${locus.page ?? ''}|${locus.clause ?? ''}`
+      const numbers = [...locusNumbers(locus)]
+      const held = places.get(place)
+      if (held) {
+        if (numbers.length > 0) held.numbers = [...new Set([...(held.numbers ?? []), ...numbers])]
+        continue
+      }
       const address = document.url ?? (locus.page === undefined ? document.line?.public_url : undefined)
-      sources.push({
+      const source: NonNullable<AskAnswerEvidence['sources']>[number] = {
         documentId: document.id,
+        ...(document.storedDocumentId && { storedDocumentId: document.storedDocumentId }),
         name: sourceTitle(document, UNTITLED_SOURCE),
         ...(locus.page !== undefined && { page: locus.page }),
         ...(locus.clause !== undefined && { clause: locus.clause }),
         kind: document.kind,
         url: address && isHttpUrl(address) ? address : `${base}&${CITATION_PARAM}=${encodeCitationLink({ document, locus })}`,
+        ...(numbers.length > 0 && { numbers }),
+        ...(mayQuote && locus.snippet && { quote: locus.snippet }),
+        ...(locus.regions && { regions: locus.regions }),
         citation: sourceLabel({ document, locus }, { untitled: UNTITLED_SOURCE, now: answeredAt, styles: thread.styles, withUrl: true }),
         ...(document.line?.route?.provision
           ? {
@@ -60,13 +71,21 @@ function sourcesOf(
                 .join(' '),
             }
           : {}),
-      })
+      }
+      places.set(place, source)
+      sources.push(source)
     }
   }
   return sources
 }
 
-function confidenceOf(message: EvidenceMessage, now: Date): Pick<AskAnswerEvidence, 'confidence' | 'confidencePending'> {
+const withReasons = (findings: ConfidenceFinding[]): NonNullable<AskAnswerEvidence['doubts']> =>
+  findings.flatMap(({ statement, reason }) => (statement && reason ? [{ statement, reason }] : []))
+
+function confidenceOf(
+  message: EvidenceMessage,
+  now: Date,
+): Pick<AskAnswerEvidence, 'confidence' | 'confidencePending' | 'doubts' | 'conditionsNotMentioned'> {
   const metadata = isRecord(message.metadata) ? message.metadata : {}
   const provenance = sanitizeProvenance(metadata.provenance)
   const stage = sanitizeStages(metadata.stages)?.confidence
@@ -75,8 +94,14 @@ function confidenceOf(message: EvidenceMessage, now: Date): Pick<AskAnswerEviden
     return provenance?.confidencePending && mayStillLand ? { confidencePending: true } : {}
   }
   if (!stage.answerConfidence) return {}
-  const reason = stage.confidenceCheck.findings.map((finding) => finding.reason || finding.statement).join(' ')
+  const { findings } = stage.confidenceCheck
+  const doubted = findings.filter(isDoubt)
+  const doubts = withReasons(doubted)
+  const conditionsNotMentioned = withReasons(findings.filter((finding) => !isDoubt(finding)))
+  const reason = doubted.map((finding) => finding.reason || finding.statement).join(' ')
   return {
+    ...(doubts.length > 0 && { doubts }),
+    ...(conditionsNotMentioned.length > 0 && { conditionsNotMentioned }),
     confidence: {
       level: stage.answerConfidence,
       ...(reason && { reason }),

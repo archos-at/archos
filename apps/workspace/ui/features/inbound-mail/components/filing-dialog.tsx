@@ -3,6 +3,7 @@
 import type { JSX, KeyboardEvent, RefObject } from 'react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ChevronDown, FileText, Folder, FolderPlus, Info, Lock, Mail, Mails, ShieldAlert, ShieldQuestion } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -150,6 +151,9 @@ export function FilingDialog({
     bodyRef.current?.scrollTo?.({ top: 0 })
     if (!first) titleRef.current?.focus({ preventScroll: true })
   }, [open, step])
+
+  const attachmentsRef = useRef<HTMLElement>(null)
+  useHeightGlide(attachmentsRef, restOpen)
 
   const [changing, setChanging] = useState<string | null>(null)
   const changeAttachment = (partId: string): void => {
@@ -302,7 +306,7 @@ export function FilingDialog({
             <span className="text-foreground min-w-0 truncate font-medium">{t('filing.mailSubject', { subject: displaySubject(view.subject) ?? t('row.noSubject') })}</span>
             {view.sender && <span className="shrink-0">{` ${t('filing.mailFrom', { sender: senderDisplayName(view.sender) })}`}</span>}
           </p>
-          <DialogTitle ref={titleRef} tabIndex={-1} className="text-pane-title leading-snug outline-none [overflow-wrap:anywhere]">
+          <DialogTitle ref={titleRef} tabIndex={-1} className="text-pane-title leading-snug [overflow-wrap:anywhere]">
             {question.title}
           </DialogTitle>
           {question.hint ? <DialogDescription className="text-sm">{question.hint}</DialogDescription> : <DialogDescription className="sr-only">{t('filing.title')}</DialogDescription>}
@@ -347,7 +351,7 @@ export function FilingDialog({
           )}
 
           {step === 'attachments' && (
-            <section className="flex flex-col gap-2" data-testid="filing-step-attachments">
+            <section ref={attachmentsRef} className="flex flex-col gap-2" data-testid="filing-step-attachments">
               {restOpen && selectableIds.length >= 2 && (
                 <AttachmentsHeading
                   bulk

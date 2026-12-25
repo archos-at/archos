@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { AlertCircle, Download, FileArchive, Lock, RotateCw, Save } from 'lucide-react'
 import { toast } from 'sonner'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -241,12 +242,14 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
     <div className="flex flex-col gap-6" data-testid="platform-skill-page">
       <PageHeader crumb={crumb} title={<span className="font-mono">{meta.name}</span>} action={actions} />
 
-      {!canEdit ? (
-        <Alert>
-          <Lock aria-hidden />
-          <AlertDescription>{t('skills.page.readOnly')}</AlertDescription>
-        </Alert>
-      ) : null}
+      <Arrival>
+        {!canEdit ? (
+          <Alert>
+            <Lock aria-hidden />
+            <AlertDescription>{t('skills.page.readOnly')}</AlertDescription>
+          </Alert>
+        ) : null}
+      </Arrival>
 
       <section className="bg-sheet shadow-sm grid gap-6 rounded-lg p-4 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
         <div className="flex min-w-0 flex-col gap-2">
@@ -309,25 +312,29 @@ export function PlatformSkillPage({ skillId }: { skillId: string }): JSX.Element
         </div>
       </section>
 
-      {stale ? (
-        <Alert variant="destructive" data-testid="skill-stale">
-          <AlertCircle aria-hidden />
-          <AlertTitle>{t('skills.page.staleTitle')}</AlertTitle>
-          <AlertDescription className="flex flex-col items-start gap-3">
-            {t('skills.page.staleDescription')}
-            <Button size="sm" variant="secondary" onClick={reload} data-testid="platform-skill-reload">
-              <RotateCw aria-hidden />
-              {t('skills.page.reload')}
-            </Button>
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      <Arrival>
+        {stale ? (
+          <Alert variant="destructive" data-testid="skill-stale">
+            <AlertCircle aria-hidden />
+            <AlertTitle>{t('skills.page.staleTitle')}</AlertTitle>
+            <AlertDescription className="flex flex-col items-start gap-3">
+              {t('skills.page.staleDescription')}
+              <Button size="sm" variant="secondary" onClick={reload} data-testid="platform-skill-reload">
+                <RotateCw aria-hidden />
+                {t('skills.page.reload')}
+              </Button>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+      </Arrival>
 
-      {problems ? (
-        <p className="text-name text-error" role="alert" data-testid="skill-invalid">
-          {t('skills.page.invalid', { count: problems.length })}
-        </p>
-      ) : null}
+      <Arrival>
+        {problems ? (
+          <p className="text-name text-error" role="alert" data-testid="skill-invalid">
+            {t('skills.page.invalid', { count: problems.length })}
+          </p>
+        ) : null}
+      </Arrival>
       <SkillFileProblems
         problems={folderWide.map(({ path, message }) => (path ? `${path}: ${message}` : message))}
         testId="skill-folder-problems"

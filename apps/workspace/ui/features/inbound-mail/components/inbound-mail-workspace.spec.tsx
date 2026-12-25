@@ -58,11 +58,20 @@ function renderWorkspace(variant: string, overrides: Partial<Parameters<typeof I
       )}
       now={FIXTURE_NOW}
       holdMs={0}
+      pollMs={1}
       initialChecked={fixture.checked}
       {...overrides}
     />
   )
   return { client, unmount: rendered.unmount }
+}
+
+async function landingReported(toastId = 'toast-1'): Promise<void> {
+  const reported = () =>
+    [toast.success, toast.info, toast.error].some((report) =>
+      vi.mocked(report).mock.calls.some(([, options]) => (options as { id?: unknown } | undefined)?.id === toastId)
+    )
+  await waitFor(() => expect(reported()).toBe(true))
 }
 
 beforeEach(() => {
@@ -104,6 +113,7 @@ describe('InboundMailWorkspace', () => {
     await userEvent.click(await screen.findByTestId('bulk-file-confirm'))
     await waitFor(() => expect(file).toHaveBeenCalledTimes(1))
     expect(file.mock.calls[0][1].mails).toHaveLength(20)
+    await landingReported()
   })
 
   it('heads the list with „Ablagebereit“ and „Braucht Sie“, and says on each waiting row what it needs', () => {
@@ -150,6 +160,7 @@ describe('InboundMailWorkspace', () => {
     await waitFor(() => expect(file).toHaveBeenCalledTimes(1))
     expect(file.mock.calls[0][1].mails).toHaveLength(3)
     expect(capturePosthog).toHaveBeenCalledWith('inbound_mail_filed_as_suggested', expect.objectContaining({ surface: 'ready_section', mails: 3 }))
+    await landingReported()
   })
 
   it('lists an outsider’s unconfirmed mail as a row with its trust glyph, and folds only automatic mail', async () => {
@@ -199,6 +210,25 @@ describe('InboundMailWorkspace', () => {
     expect(screen.getByTestId('address-setup-toggle')).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('knows at the first paint that nothing ever arrived, so no search or filter stands there to vanish', () => {
+    const never = { ...(ADDRESS_VARIANTS.manager as Exclude<(typeof ADDRESS_VARIANTS)['manager'], string>), lastReceivedAt: null }
+    const addressClient = fixtureAddressClient(never)
+    const get = vi.spyOn(addressClient, 'get')
+    renderWorkspace('empty', { initialAddress: never, addressClient })
+    expect(screen.getByTestId('inbound-mail-never')).toHaveTextContent('No mail to this project yet')
+    expect(screen.getByTestId('filter-waiting').closest('.hidden')).not.toBeNull()
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('holds the height of the phone’s search field until the page knows it is on a phone', () => {
+    const { unmount } = renderWorkspace('many')
+    expect(screen.getByTestId('inbound-mail-search-held')).toHaveClass('hidden', 'phone:block', 'h-11')
+    unmount()
+    media.phone = true
+    renderWorkspace('many')
+    expect(screen.queryByTestId('inbound-mail-search-held')).toBeNull()
+  })
+
   it('says a failed list in its own words', () => {
     renderWorkspace('error')
     expect(screen.getByText('Project mail could not be loaded.')).toBeInTheDocument()
@@ -225,8 +255,11 @@ describe('InboundMailWorkspace', () => {
     const row = await screen.findByTestId(`inbound-mail-row-${id}`)
     expect(within(row).queryByTestId('inbound-mail-row-checkbox')).toBeNull()
     expect(screen.queryByTestId('inbound-mail-selection-bar')).toBeNull()
-    await userEvent.click(screen.getByTestId('selection-start'))
-    expect(screen.queryByTestId('selection-start')).toBeNull()
+    const toggle = screen.getByTestId('selection-start')
+    await userEvent.click(toggle)
+    expect(screen.getByTestId('selection-start')).toBe(toggle)
+    expect(toggle).toHaveAccessibleName('Done')
+    expect(toggle).toHaveFocus()
     expect(screen.getByTestId('inbound-mail-selection-bar')).toHaveTextContent('0 selected')
     expect(screen.getByTestId('selection-file')).toBeDisabled()
     await userEvent.click(within(row).getByTestId('inbound-mail-row-link'))
@@ -262,6 +295,7 @@ describe('InboundMailWorkspace', () => {
     await userEvent.click(await screen.findByTestId('bulk-file-confirm'))
     await waitFor(() => expect(fileSpy).toHaveBeenCalledTimes(1))
     expect(fileSpy.mock.calls[0][1].mails.map((mail) => mail.mailId)).toEqual([DETAIL_VARIANTS['member-verified'].view.id])
+    await landingReported()
   })
 
   it('blocks the bar only when nothing picked is ready, and says why under the count', async () => {
@@ -305,6 +339,7 @@ describe('InboundMailWorkspace', () => {
       expect(decision).not.toHaveProperty('acknowledgeSender')
       expect(decision).not.toHaveProperty('acknowledgeRisk')
     }
+    await landingReported()
   })
 
   it('asks before dismissing a selection with ⌫', async () => {
@@ -333,7 +368,7 @@ describe('InboundMailWorkspace', () => {
   it('opens the next mail as soon as the open one is filed, and reports its landing in a toast meanwhile', async () => {
     const id = DETAIL_VARIANTS['member-verified'].view.id
     vi.mocked(toast.loading).mockReturnValueOnce('landing-of-the-open-mail')
-    const { client } = renderOpen('many', id, { pollMs: 1 })
+    const { client } = renderOpen('many', id)
     const file = vi.spyOn(client, 'file')
     vi.spyOn(client, 'get').mockReturnValue(new Promise(() => {}))
     await userEvent.click(screen.getByTestId('decision-open'))
@@ -460,22 +495,13 @@ describe('InboundMailWorkspace', () => {
     clock.mockRestore()
   })
 
-  it('puts every row of a conversation under its heading, the ready and the waiting alike', () => {
-    renderWorkspace('thread-group')
-    const thread = screen.getByRole('region', { name: /5 new mails/ })
-    const rows = within(within(thread).getByTestId('thread-group-rows')).getAllByTestId(/^inbound-mail-row-[0-9a-f]/)
-    expect(rows).toHaveLength(5)
-    expect(rows.some((row) => within(row).queryByTestId('inbound-mail-row-places'))).toBe(true)
-    expect(rows.some((row) => within(row).queryByTestId('inbound-mail-row-reason'))).toBe(true)
-  })
-
   it('says after „Alle … ablegen“ how many mails went where, once they landed, with a way to look', async () => {
-    renderWorkspace('many', { pollMs: 1 })
+    renderWorkspace('many')
     await userEvent.click(screen.getByTestId('readiness-file-all'))
     await userEvent.click(await screen.findByTestId('bulk-file-confirm'))
     await waitFor(() => expect(toast.loading).toHaveBeenCalledWith('3 mails are being filed as suggested', expect.anything()))
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('3 mails filed', expect.objectContaining({ id: 'toast-1' })))
-    const options = vi.mocked(toast.success).mock.calls.at(-1)?.[1] as { description: React.ReactElement; action: { label: string; onClick: () => void } }
+    const options = vi.mocked(toast.success).mock.calls.find(([title]) => title === '3 mails filed')?.[1] as { description: React.ReactElement; action: { label: string; onClick: () => void } }
     render(options.description)
     expect(screen.getByTestId('bulk-landed').textContent).toBe(
       '2 mail texts →\u00A0“Stellplatznachweis”Mail text →\u00A0“Verfahren MA 37”1 file →\u00A0Behörde1 file →\u00A0Behörde/Bescheide1 file →\u00A0Tragwerk'

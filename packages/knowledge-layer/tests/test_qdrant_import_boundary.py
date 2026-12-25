@@ -7,7 +7,8 @@ import re
 
 REPO = pathlib.Path(__file__).resolve().parents[3]
 ALLOWED = REPO / "packages" / "knowledge-layer" / "src" / "knowledge_layer" / "vector_store"
-SEARCHED = ("src", "packages", "apps/agent-host/src", "scripts")
+SEARCHED = ("packages", "apps/agent-host/src", "scripts", "evals")
+MEASURES_THE_STORE = "evals/oib-retrieval"
 IMPORT = re.compile(r"^\s*(from\s+qdrant_client\b|import\s+qdrant_client\b)", re.MULTILINE)
 
 NOT_OURS = frozenset({".venv", "node_modules", ".git", ".claude", ".agents"})
@@ -44,6 +45,8 @@ def _offenders(repo: pathlib.Path = REPO) -> list[str]:
         relative = path.relative_to(repo)
         test_code = {"tests", "testing"} & set(relative.parts)
         if not any(root in path.parents for root in roots) or allowed in path.parents or test_code:
+            continue
+        if relative.is_relative_to(MEASURES_THE_STORE):
             continue
         if IMPORT.search(path.read_text(encoding="utf-8", errors="ignore")):
             offenders.append(str(relative))
@@ -110,3 +113,36 @@ def test_the_client_check_would_see_a_lookup_by_name(tmp_path):
         'client_of = getattr(retriever, "_get_chroma_client", None)\n',
     )
     assert "scripts/_planted_chroma_client_check.py" in _chroma_users(CHROMA_CLIENT_USE, tmp_path)
+
+
+STORE_ONLY = {
+    re.compile(r"\.(?:query_points|query_points_groups|query_batch_points|search_groups)\("): (
+        "ask through QdrantStore.query, which refuses the shapes Qdrant answers with a wrong ranking; "
+        "group a flat fused ranking in order (search.grouped_search), a group query fuses again per round"
+    ),
+    re.compile(r"\bQdrantClient\("): (
+        "build it with make_client: without cloud_inference the client embeds a BM25 document locally"
+    ),
+}
+
+
+def _past_the_store(repo: pathlib.Path = REPO) -> list[str]:
+    package = repo / "packages" / "knowledge-layer" / "src" / "knowledge_layer" / "vector_store"
+    return [
+        f"{path.relative_to(repo)}: {fix}"
+        for path in sorted(package.rglob("*.py"))
+        if path != package / "store.py"
+        for pattern, fix in STORE_ONLY.items()
+        if pattern.search(path.read_text(encoding="utf-8"))
+    ]
+
+
+def test_every_ranked_query_and_every_client_goes_through_the_store():
+    assert _past_the_store() == []
+
+
+def test_the_store_check_sees_a_group_query_and_a_client_of_its_own(tmp_path):
+    package = "packages/knowledge-layer/src/knowledge_layer/vector_store"
+    _plant(tmp_path, f"{package}/groups.py", "client.query_points_groups(alias, group_by='scope')\n")
+    _plant(tmp_path, f"{package}/own.py", "client = QdrantClient(url)\n")
+    assert [line.split(": ")[0].rsplit("/", 1)[-1] for line in _past_the_store(tmp_path)] == ["groups.py", "own.py"]

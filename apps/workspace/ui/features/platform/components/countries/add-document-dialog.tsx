@@ -3,6 +3,7 @@
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { FilePlus2 } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -228,7 +229,9 @@ export function AddDocumentDialog(props: {
               {field('label')}
               {field('inForceFrom', 'date')}
             </div>
-            {error ? <FieldError data-testid="add-document-error">{error}</FieldError> : null}
+            <Arrival>
+              {error ? <FieldError data-testid="add-document-error">{error}</FieldError> : null}
+            </Arrival>
             <DialogFooter>
               <BusyButton
                 busy={busy}

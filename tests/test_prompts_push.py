@@ -17,7 +17,7 @@ def _load(name: str, relative: str):
     return module
 
 
-push = _load("scripts.prompts_push", "scripts/prompts_push.py")
+push = _load("prompts_push", "scripts/langfuse-sync/prompts_push.py")
 
 
 SHA = "b" * 40
@@ -144,12 +144,6 @@ def test_a_pulled_and_committed_edit_counts_as_reviewed(monkeypatch, committed):
 
     assert _run(monkeypatch, client, "--label", "production", "--apply") == push.EXIT_OK
     assert len(client.created) == 1
-
-
-def test_the_diff_keeps_a_changed_last_line_on_its_own_line(committed):
-    decided = push.plan(FakePrompt("a\nb\nc"), "a\nb\nd\n", label="production")
-
-    assert "-c\n+d" in decided.diff
 
 
 def test_the_git_plumbing_reads_what_the_repository_holds(monkeypatch, tmp_path):

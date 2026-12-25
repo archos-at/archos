@@ -4,8 +4,23 @@ import { getDb } from '@/lib/db'
 import { conversations } from '@/lib/db/schema/conversations'
 import { documents } from '@/lib/db/schema/documents'
 import { inboxItems, type InboxItem, type NewInboxItem } from '@/lib/db/schema/inbox'
+import { projects } from '@/lib/db/schema/projects'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { canonicalItem, canonicalRows, storedItem } from './canonical-rows'
+
+/** What is new wakes the row wherever it was. A muted kind arrives read and done, so it takes both from what comes in. */
+const AS_IT_ARRIVES = {
+  readAt: sql`excluded.read_at`,
+  archivedAt: sql`excluded.archived_at`,
+  resolvedAt: null,
+  inertAt: null,
+  snoozedUntil: null,
+  matterKey: sql`coalesce(excluded.matter_key, ${inboxItems.matterKey})`,
+  askedBy: sql`coalesce(excluded.asked_by, ${inboxItems.askedBy})`,
+  askedAt: sql`case
+    when ${inboxItems.resolvedAt} is null and ${inboxItems.inertAt} is null and (excluded.asked_by is null or excluded.asked_by = ${inboxItems.askedBy}) then ${inboxItems.askedAt}
+    else excluded.asked_at end`,
+}
 
 export async function upsertInboxItem(values: NewInboxItem): Promise<InboxItem> {
   const db = getDb()
@@ -20,10 +35,7 @@ export async function upsertInboxItem(values: NewInboxItem): Promise<InboxItem> 
         actorUserId: values.actorUserId ?? null,
         anchorId: values.anchorId ?? null,
         payload: values.payload ?? {},
-        readAt: null,
-        resolvedAt: null,
-        archivedAt: null,
-        inertAt: null,
+        ...AS_IT_ARRIVES,
       },
     })
     .returning()
@@ -44,10 +56,7 @@ export async function upsertInboxItems(values: NewInboxItem[]): Promise<InboxIte
         actorUserId: sql`excluded.actor_user_id`,
         anchorId: sql`excluded.anchor_id`,
         payload: sql`${inboxItems.payload} || excluded.payload`,
-        readAt: null,
-        resolvedAt: null,
-        archivedAt: null,
-        inertAt: null,
+        ...AS_IT_ARRIVES,
       },
     })
     .returning())
@@ -71,6 +80,12 @@ export async function deleteOrphanedInboxItems(limit = 500): Promise<number> {
             eq(inboxItems.resourceType, 'document'),
             notExists(
               db.select({ one: sql`1` }).from(documents).where(sql`${documents.id}::text = ${inboxItems.resourceId}`),
+            ),
+          ),
+          and(
+            eq(inboxItems.resourceType, 'project'),
+            notExists(
+              db.select({ one: sql`1` }).from(projects).where(sql`${projects.id}::text = ${inboxItems.resourceId}`),
             ),
           ),
         ),

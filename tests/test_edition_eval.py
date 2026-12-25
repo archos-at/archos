@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import answer_checks  # noqa: E402
 import edition_eval  # noqa: E402
@@ -59,23 +59,6 @@ class TestTheSetsShape:
         cells = Counter((row["land"], str(row["guideline"])) for row in _group("r1"))
         assert set(cells) == {(land, str(n)) for land in LANDS for n in range(1, 7)}
         assert set(cells.values()) == {1}
-
-    def test_the_other_groups_are_as_large_as_the_requirements_ask(self):
-        assert len(_group("r3")) == 20
-        assert len(_group("r5")) >= 30
-        assert len(_group("r2")) >= 4
-
-    def test_every_family_names_its_guideline(self):
-        for row in ROWS:
-            assert row["family"] == f"OIB-RL {row['guideline']}", row["id"]
-
-    def test_the_answer_suite_selects_the_set_and_its_groups(self):
-        path = suite.NORM_QUESTIONS["editions"]
-        every, skipped = suite.select_questions(None, False, path)
-        assert _ids(every) == _ids(ROWS) and skipped == []
-        r3, _ = suite.select_questions(["r3"], False, path)
-        assert _ids(r3) == _ids(_group("r3"))
-        assert suite.select_questions(["r9"], False, path) is None
 
 
 class TestEveryValueResolvesAgainstThePack:
@@ -280,17 +263,6 @@ class TestJudgedChecks:
         row = {"id": "q", "family": "OIB-RL 2", "question": "?", "expect": {"edition": "2023"}}
         checks = answer_checks.check(row, _run("Ausgabe 2019"), {"cards": []})
         assert "binding" not in checks and "family_cited" in checks
-
-
-class TestReport:
-    def test_it_counts_runs_whose_judge_could_not_grade(self):
-        runs = [
-            SimpleNamespace(question_id="r1-wien-rl1", error="", checks={"a": True}, signals=[]),
-            SimpleNamespace(
-                question_id="r1-wien-rl2", error="", checks={"a": False}, signals=["judge_unavailable:binding"]
-            ),
-        ]
-        assert "| r1 | 2 | 1/2 (50%) | 1 |" in edition_eval.report_lines(runs)
 
 
 class TestTheRealRunPath:

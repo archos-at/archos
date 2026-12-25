@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type JSX } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { PersonAvatar } from '@/components/ui/avatar-stack'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -76,11 +77,13 @@ export function StartMeetingDialog({
           <DialogDescription>{t('start.description')}</DialogDescription>
         </DialogHeader>
         {state === 'loading' && <p className="text-muted-foreground text-sm">{t('start.loading')}</p>}
-        {state === 'load-failed' && (
-          <p role="alert" className="text-destructive text-sm">
-            {t('start.loadFailed')}
-          </p>
-        )}
+        <Arrival>
+          {state === 'load-failed' && (
+            <p role="alert" className="text-destructive text-sm">
+              {t('start.loadFailed')}
+            </p>
+          )}
+        </Arrival>
         {proposal && state !== 'loading' && state !== 'load-failed' && (
           <>
             <fieldset className="flex flex-col gap-1">
@@ -128,11 +131,13 @@ export function StartMeetingDialog({
             </ul>
           </>
         )}
-        {(state === 'failed' || state === 'running') && (
-          <p role="alert" className="text-destructive text-sm">
-            {state === 'running' ? t('start.running') : t('start.failed')}
-          </p>
-        )}
+        <Arrival>
+          {(state === 'failed' || state === 'running') && (
+            <p role="alert" className="text-destructive text-sm">
+              {state === 'running' ? t('start.running') : t('start.failed')}
+            </p>
+          )}
+        </Arrival>
         <DialogFooter>
           <Button type="button" variant="ghost" onClick={() => onOpenChange(false)} data-attr="start-meeting-cancel">
             {t('start.cancel')}

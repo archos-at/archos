@@ -40,11 +40,40 @@ export const notifications: typeof en.notifications = {
     remove: 'Entfernen',
     removeLabel: '{device} entfernen',
   },
+  rules: {
+    open: 'Was landet hier?',
+    title: 'Was in Ihrem Postfach landet',
+    description: 'Wofür jemand Sie braucht, kommt immer an. Alles andere entscheiden Sie. Was Sie abschalten, geht nicht verloren: Es liegt unter „Erledigt“.',
+    off: 'Aus',
+    inbox: 'Postfach',
+    push: 'Mit Mitteilung',
+    always: 'Kommt immer an',
+    noDevice: 'Auf diesem Gerät sind Mitteilungen noch aus.',
+    loadFailed: 'Ihre Einstellungen konnten nicht geladen werden.',
+  },
+  places: {
+    title: 'Ein Eintrag steht immer an genau einem Ort',
+    todo: {
+      label: 'Zu erledigen',
+      hint: 'Jemand braucht Sie. Verschwindet von selbst, sobald es geklärt ist.',
+    },
+    news: {
+      label: 'Neuigkeiten',
+      hint: 'Gut zu wissen, niemand wartet.',
+    },
+    later: {
+      label: 'Später',
+      hint: 'Von Ihnen verschoben. Kommt zum gewählten Zeitpunkt zurück, oder früher, wenn sich etwas tut.',
+    },
+    done: {
+      label: 'Erledigt',
+      hint: 'Von Ihnen erledigt oder von selbst geklärt. Sie können es zurückholen; tut sich etwas Neues, kommt es wieder.',
+    },
+  },
   categories: {
-    title: 'Worüber {productName} Sie benachrichtigt',
     requests: {
       label: 'Anfragen an Sie',
-      hint: 'Jemand bittet um Ihre Einschätzung, {productName} hat eine Rückfrage, etwas wartet auf Ihre Entscheidung.',
+      hint: 'Jemand fragt Sie oder weist Ihnen eine Anmerkung zu, {productName} hat eine Rückfrage, etwas wartet auf Ihre Entscheidung.',
     },
     results: {
       label: 'Ergebnisse',
@@ -52,15 +81,15 @@ export const notifications: typeof en.notifications = {
     },
     access: {
       label: 'Zugriff und Zuweisungen',
-      hint: 'Ein Chat wird mit Ihnen geteilt, Ihnen wird eine Datei oder eine Anmerkung zugewiesen.',
+      hint: 'Ein Chat wird mit Ihnen geteilt, Sie kommen in ein Projekt, Ihnen wird eine Datei zugewiesen.',
     },
     activity: {
       label: 'Aktivität',
-      hint: 'Neue Nachrichten in Chats, fertige Uploads, neue Fassungen von Dokumenten, denen Sie folgen.',
+      hint: 'Neue Nachrichten in Chats, fertige Uploads, neue Fassungen und Anmerkungen in Dokumenten, denen Sie folgen.',
     },
     office: {
       label: 'Hinweise zum Büro',
-      hint: 'Speicher, zurückgehaltene Dateien und anderes, das Ihr Büro betrifft.',
+      hint: 'Knapper Speicher, Rückmeldungen aus dem Büro, geänderte Brandschutzangaben.',
     },
   },
   preview: {

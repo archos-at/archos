@@ -69,14 +69,13 @@ export function useProjectIntakeSave({
 
   const runSave = useCallback(async () => {
     if (!definition) return
-    setFindings(null)
     setSaving(true)
     setError(null)
     setConflict(false)
     try {
       await deferredUploads.settled()
       const built = buildIntakeProfile(answers, definition, { projectName, buildings })
-      const profile: ProjectProfile = mergeIntakeProfile(built, initialProfile, definition)
+      const profile: ProjectProfile = mergeIntakeProfile(built, initialProfile, definition, { buildings })
       const res = await fetch(`/api/projects/${projectId}/profile`, {
         method: 'PUT',
         headers: {
@@ -129,7 +128,6 @@ export function useProjectIntakeSave({
     STORAGE_KEY,
     completionBeatMs,
     t,
-    setFindings,
     setError,
     setConflict,
     pendingBindsRef,

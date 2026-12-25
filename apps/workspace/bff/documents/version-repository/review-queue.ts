@@ -1,5 +1,6 @@
 import 'server-only'
 import { and, desc, eq, sql } from 'drizzle-orm'
+import { documentTitle } from '@/lib/documents/display-name'
 import { getDb } from '@/lib/db'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
@@ -75,7 +76,7 @@ export async function listReviewQueue(
     .then((rows) =>
       rows.map((row) => ({
         documentId: row.documentId,
-        documentName: row.documentDisplayName?.trim() ? row.documentDisplayName.trim() : row.documentFilename,
+        documentName: documentTitle({ filename: row.documentFilename, displayName: row.documentDisplayName }),
         projectId: row.projectId,
         projectName: row.projectName,
         folderId: row.folderId,

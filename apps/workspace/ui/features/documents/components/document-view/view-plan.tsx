@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { LazyHtmlView as HtmlView } from '@/features/html-views/lazy'
 import { PdfDocumentView } from '@/features/knowledge'
 import { BcfFileActions } from '@/features/bim'
+import { PageDocument, type PageDiscussion } from '../../pages'
 import { EVIDENCE_INK } from '@/shared/cards/look'
 import { isBcfFilename } from '@/lib/bim/types'
 import type { RoomView } from '@/lib/document-rooms/wire'
@@ -22,8 +23,10 @@ import { useSheetMenuHost } from './use-sheet-menu-host'
 import { DeskMenu, type DeskSpot } from './desk-menu'
 import { ChangeMarks, markPins } from './change-marks'
 import { IndexChip } from './index-chip'
+import { hasUnconfirmedNewer } from '../revision-badge'
 import { LinkQuestionLine } from './link-question-line'
 import { PlanRoomSheet, PlanRoomsLayer } from './plan-rooms'
+import { useMarkAboveSheet } from './mark-above-sheet'
 import { useExtentsFit, usePlanStage, useStageFoot } from './stage-fit'
 import { ReviewStageContext } from '../review/review-stage'
 import { RoomsScaleLine, ScaleSuggestion, scaleCheck } from './rooms-scale'
@@ -32,8 +35,10 @@ import { FileTextPage } from '../file-text-page'
 import { PassagePill } from './passage-pill'
 import { PassageMenu } from './passage-menu'
 import { PassageMarksLayer } from './passage-marks-layer'
+import { CitedWords } from './cited-words'
 import { ModelView } from './ifc-viewers'
 import type { DocumentViewState } from './use-document-view-state'
+import { useReturnToPlace } from '../../hooks/use-page-trail'
 import { holds, looking } from '../../lib/file-view-machine'
 import type { ViewMeeting } from './view-round'
 
@@ -58,7 +63,7 @@ export function ViewPlan({ state, meeting, fileMenu }: { state: DocumentViewStat
       data-testid="file-preview-well"
       tabIndex={0}
       className={cn(
-        'bg-desk focus-visible:ring-ring/60 relative flex min-h-0 min-w-0 flex-1 justify-center focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
+        'bg-desk focus-visible:ring-ring/60 relative flex min-h-0 min-w-0 flex-1 justify-center focus-visible:ring-2 focus-visible:ring-inset',
         fillsWell
           ? 'overflow-hidden'
           : 'overflow-y-auto overscroll-contain p-4 pb-[max(1rem,env(safe-area-inset-bottom))] [&>*]:my-auto',
@@ -122,6 +127,7 @@ function PlanContent({
       </div>
     )
   }
+  if (state.opensAsPage) return <PlanPage state={state} well={well} />
   if (loading) {
     const converting = surface.kind === 'pages' && surface.converted
     return <PageMock skeleton caption={converting ? t('preview.renditionPending') : undefined} />
@@ -131,13 +137,24 @@ function PlanContent({
   return <PlanUnavailable state={state} />
 }
 
+function PlanPage({ state, well }: { state: DocumentViewState; well: HTMLElement | null }): JSX.Element {
+  const { askPassage, cited, file, markLinkBase, passageMarks } = state
+  useReturnToPlace(well, file.id)
+  const discussion = useMemo(
+    (): PageDiscussion => ({ marks: passageMarks, markLinkBase, onAsk: askPassage, cited }),
+    [askPassage, cited, markLinkBase, passageMarks]
+  )
+  return <PageDocument key={file.id} documentId={file.id} discussion={discussion} openDocument={state.openLinked} onAbsent={state.showAsText} />
+}
+
 function PlanText({ state, fileMenu }: { state: DocumentViewState; fileMenu: readonly ActionMenuEntry[] }): JSX.Element | null {
-  const { file, passageMarks, previewText, t } = state
+  const { cited, file, passageMarks, previewText, t } = state
   const sourceRef = useRef<HTMLDivElement | null>(null)
   const [frame, setFrame] = useState<HTMLDivElement | null>(null)
   if (!previewText) return null
   return (
     <div ref={setFrame} className="relative h-fit w-full max-w-[720px]" data-testid="passage-frame">
+      {cited && <CitedWords cited={cited} sourceRef={sourceRef} />}
       <FileTextPage
         text={previewText.text}
         truncated={previewText.truncated}
@@ -146,7 +163,7 @@ function PlanText({ state, fileMenu }: { state: DocumentViewState; fileMenu: rea
         passageSource={file.id}
         sourceRef={sourceRef}
       />
-      {passageMarks && <PassageMarksLayer marks={passageMarks} sourceRef={sourceRef} />}
+      {passageMarks && <PassageMarksLayer marks={passageMarks} sourceRef={sourceRef} linkBase={state.markLinkBase} />}
       <PassagePill documentId={file.id} onAsk={state.askPassage} onMark={passageMarks?.mark ?? null} container={frame} />
       <PassageMenu container={frame} documentId={file.id} view={state.fileView.state} onAsk={state.askPassage} onMark={passageMarks?.mark ?? null} file={fileMenu} />
     </div>
@@ -189,6 +206,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
     [annotations, documentId, selectedId, focus, findingFilter, olderShown]
   )
   const asking = interactive && review.revisions.isCurrent && Boolean(state.linkQuestion.question)
+  const questionNamesTheSheet = asking && !measuring && hasUnconfirmedNewer(file)
   const revisionFacts = review.revisionChanges.changes?.revision ?? null
   const wide = state.layout.width === 'wide'
   const narrow = state.layout.width === 'narrow'
@@ -198,6 +216,13 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
   const cardSheet = interactive && !wide && Boolean(review.draft || review.selectedId) && !marks.covered
   const roomSheet = interactive && !wide && rooms.selected !== null
   const coveredFoot = useStageFoot(well, [wide, marks.covered, cardSheet, roomSheet].join('|'))
+  const cardOverPlan = cardSheet || (interactive && wide && state.layout.device !== 'pointer')
+  const opened = cardOverPlan ? (review.draft ?? annotations.find((annotation) => annotation.id === selectedId) ?? null) : null
+  useMarkAboveSheet({
+    well,
+    foot: wide ? 0 : coveredFoot,
+    mark: opened && { key: `${review.draft ? 'draft' : selectedId}:${opened.page}:${opened.x}:${opened.y}`, page: opened.page, x: opened.x, y: opened.y },
+  })
   const stage = usePlanStage(well)
   useExtentsFit({
     well,
@@ -254,7 +279,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
             : undefined
         }
         stageCorner={
-          interactive && !(narrow && (measuring || asking)) ? (
+          interactive && !(narrow && (measuring || asking)) && !questionNamesTheSheet ? (
             <IndexChip file={file} review={review} changes={changes} onOpenDocument={state.onOpenDocument} />
           ) : undefined
         }
@@ -273,7 +298,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
           measuring ? (
             <PlanMeasure review={review} page={viewPage} calibration={calibration} lead={<ScaleSuggestion doubt={rooms.doubtOn(viewPage)} />} />
           ) : asking ? (
-            <LinkQuestionLine state={state.linkQuestion} />
+            <LinkQuestionLine state={state.linkQuestion} file={file} onOpenDocument={state.onOpenDocument} />
           ) : (
             <RoomsScaleLine
               rooms={rooms}
@@ -284,6 +309,7 @@ function PlanPages({ state, meeting, well, fileMenu }: { state: DocumentViewStat
           )
         }
         coveredFootPx={wide ? 0 : coveredFoot}
+        sheetIsAboutFocus={!cardSheet}
         className="evidence-plan size-full"
       />
       {interactive && <PlanCardSheet {...marks} />}

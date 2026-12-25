@@ -13,8 +13,7 @@
 #
 # Mirrors `Taskfile.yml`'s `setup` target step for step, deliberately: when that
 # target changes this file has to change with it, and a reader comparing the two
-# should see the same list in the same order. One step is the hook's own: the
-# git hooks (`prek install`), which AGENTS.md leaves to a contributor.
+# should see the same list in the same order.
 #
 # IDEMPOTENT and cheap on a warm container: each dependency step records a hash
 # of its lockfile and skips itself when the hash and its output are unchanged,
@@ -23,13 +22,14 @@
 # SPLIT OF LABOUR with scripts/cloud-setup.sh. The environment's Setup script
 # installs the slow, global, lockfile-free tools once and is snapshotted. Cloud
 # snapshots do not notice lockfile changes, so everything that follows a
-# lockfile stays here, in the hook. See docs/contributing/agent-skills.md,
-# "Cloud sessions: what is installed and how".
+# lockfile stays here, in the hook.
 set -euo pipefail
 
-# Local runs already have whatever the developer set up, and this would fight
-# their tooling. The web container is the one that starts from nothing.
+# Local runs keep whatever the developer set up; a fresh git worktree, which
+# starts with nothing installed, is only told so (checkout.sh first-session).
+# The web container is the one that starts from nothing.
 if [ "${CLAUDE_CODE_REMOTE:-}" != "true" ]; then
+  bash "${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel)}/scripts/checkout.sh" first-session 2>&1 || true
   exit 0
 fi
 
@@ -121,16 +121,8 @@ if stale venv "$H" .venv/bin/python; then
   mark venv "$H"
 fi
 
-# Git hooks. AGENTS.md leaves `prek install` as a step of its own after
-# `task setup`, and nothing ran it in a cloud session, so `.git/hooks` held only
-# samples and every local hook was silently off. The one that cost a force-push:
-# `merge-release-notes` never saw a merge that edited a release note (#1574), the
-# exact failure it exists to stop. A session gets the hooks a contributor would.
 # Not fatal: CI lints the whole repo either way.
-if ! grep -q "prek" "$(git rev-parse --git-path hooks/pre-commit)" 2>/dev/null; then
-  step "git hooks (prek install)"
-  .venv/bin/prek install --force || step "prek install failed; local hooks are off, CI still lints"
-fi
+bash scripts/checkout.sh hooks || step "the git hooks were not installed; CI still lints"
 
 # Bun, pinned where CI pins it (.github/actions/setup-bun). The container's own
 # Bun is whatever its image shipped, and `bun check` (`task workspace:types`) reports

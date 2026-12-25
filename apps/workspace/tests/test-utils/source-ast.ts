@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import ts from 'typescript-api'
-import { srcEntries, srcPath } from './source-tree'
+import { SOURCE_DIRS, srcEntries, srcPath } from './source-tree'
 
 export { ts }
 
@@ -20,11 +20,27 @@ export function parseSource(file: string, root: string = process.cwd()): ts.Sour
   return parseSourceText(readFileSync(path, 'utf8'), relative(root, path).replace(/\\/g, '/'))
 }
 
-export function productionSources(root: string = process.cwd()): string[] {
-  return srcEntries(root)
+export function productionSources(root: string = process.cwd(), under: readonly string[] = SOURCE_DIRS): string[] {
+  return srcEntries(root, under)
     .filter((key) => SCRIPT.test(key) && !key.endsWith('.d.ts') && !TEST.test(key))
     .map((key) => relative(root, srcPath(key, root)).replace(/\\/g, '/'))
     .sort()
+}
+
+const texts = new Map<string, string>()
+
+function textOf(path: string): string {
+  const text = texts.get(path) ?? readFileSync(path, 'utf8')
+  texts.set(path, text)
+  return text
+}
+
+// Parsing every source costs a guard 5 to 15 s of CPU (measured 2026-12-22).
+export function sourcesNaming(words: readonly string[], root: string = process.cwd()): string[] {
+  return productionSources(root).filter((file) => {
+    const text = textOf(join(root, file))
+    return words.some((word) => text.includes(word))
+  })
 }
 
 export function walk(node: ts.Node, visit: (node: ts.Node) => void): void {

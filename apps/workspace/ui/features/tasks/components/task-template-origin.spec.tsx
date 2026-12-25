@@ -33,7 +33,9 @@ const task: TaskView = {
   updatedAt: '2026-11-20T09:00:00.000Z',
 }
 
-beforeEach(() => updateJob.mockReset())
+beforeEach(() => {
+  updateJob.mockReset()
+})
 
 describe('where a task’s instructions come from', () => {
   test('a task that follows its template says so, and customizing opens the editor', () => {
@@ -56,10 +58,5 @@ describe('where a task’s instructions come from', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Follow the template' }))
     await waitFor(() => expect(onChanged).toHaveBeenCalledWith(back))
     expect(updateJob).toHaveBeenCalledWith('p1', 't1', { followTemplate: true })
-  })
-
-  test('a task from no template shows nothing', () => {
-    render(<TaskTemplateOrigin projectId="p1" task={{ ...task, template: null }} canManage onChanged={vi.fn()} onEdit={vi.fn()} />)
-    expect(screen.queryByTestId('task-template-origin')).toBeNull()
   })
 })

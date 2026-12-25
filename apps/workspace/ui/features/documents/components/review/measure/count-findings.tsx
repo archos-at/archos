@@ -1,5 +1,6 @@
 'use client'
 
+import { UNDO_MS } from '@/components/ui/undo-toast'
 import { useCallback, useEffect, useRef, useState, type JSX } from 'react'
 import { Flag } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -21,7 +22,6 @@ import { NotRaisedEarlier } from './not-raised-earlier'
 import type { PersonKind } from '@/lib/annotations/types'
 import { undoAction } from '../../../lib/last-undo'
 
-export const COUNT_FINDINGS_UNDO_MS = 5000
 
 const KIND_OF: Readonly<Record<FindingState, PersonKind>> = {
   deviation: 'defect',
@@ -65,7 +65,7 @@ export function CountFindings({
   page,
   name,
   onCreate,
-  undoMs = COUNT_FINDINGS_UNDO_MS,
+  undoMs = UNDO_MS,
 }: {
   boxes: readonly Box[]
   page: number
@@ -184,7 +184,7 @@ export function CountFindings({
         </span>
       )}
       {phase.at === 'failed' && (
-        <span role="alert" className="text-destructive" data-testid="measure-count-findings-failed">
+        <span role="alert" className="arrives text-destructive" data-testid="measure-count-findings-failed">
           {t('review.measure.count.findings.failed')}
         </span>
       )}

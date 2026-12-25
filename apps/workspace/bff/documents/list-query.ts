@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { BadRequestError } from '@/lib/api/api-error'
+import { sinceSchema, type DayInZone } from '@/lib/day-bound'
 import { DOCUMENT_AUTHORS, type DocumentAuthor } from './document-authors'
 import { DOCUMENT_READ_FAMILIES, type DocumentReadFamily } from './document-status'
 import { shelfSelectorFields } from './shelf-scope'
@@ -40,6 +41,7 @@ export const documentListFilterSchema = z.object({
     .regex(STATE_LIST)
     .optional()
     .describe('Comma-separated read-state families.'),
+  since: sinceSchema('documents added'),
   limit: z.coerce.number().int().optional(),
 })
 
@@ -58,7 +60,12 @@ export const documentListQuerySchema = documentListFilterSchema.extend({
     .describe('Office shelf: also list the standards folder’s documents, else left to base-knowledge-get `view: list`.'),
 })
 
-export const documentSummaryFilterSchema = documentListFilterSchema.pick({ authoredBy: true, includeArchived: true })
+export const documentSummaryFilterSchema = documentListFilterSchema.pick({ authoredBy: true, includeArchived: true }).extend({
+  includeOlder: z
+    .literal('true')
+    .optional()
+    .describe('Also count a version whose replacement lies in the same folder; without it, as the file list, only the current one.'),
+})
 
 export type DocumentSummaryFilter = z.infer<typeof documentSummaryFilterSchema>
 
@@ -69,6 +76,7 @@ export interface DocumentLevelQuery {
   dir: DocumentLevelDirection
   q?: string
   states?: readonly DocumentReadFamily[]
+  since?: DayInZone
   limit: number
   cursor?: DocumentLevelCursor
 }
@@ -79,11 +87,11 @@ export interface DocumentListOptions {
   level: DocumentLevelQuery
 }
 
-export function documentListOptions(query: DocumentListFilter): DocumentListOptions {
+export function documentListOptions(query: DocumentListFilter, since: DayInZone | null = null): DocumentListOptions {
   return {
     authoredBy: query.authoredBy,
     includeArchived: query.includeArchived === 'true',
-    level: documentLevelQuery(query),
+    level: { ...documentLevelQuery(query), ...(since ? { since } : {}) },
   }
 }
 

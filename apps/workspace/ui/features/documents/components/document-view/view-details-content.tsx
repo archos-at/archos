@@ -12,8 +12,9 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/co
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
+import { isPageFile } from '../../document-kind'
 import { QuarantineFindings } from '../quarantine-findings'
-import { failedWithPreviousVersion, isCitable } from '../document-status'
+import { failedWithPreviousVersion, isReadyToAskAbout } from '../document-status'
 import { AgentReading } from '../agent-reading'
 import { PageReadings } from '../page-readings'
 import { IngestFailureNotice } from '../ingest-failure-notice'
@@ -72,6 +73,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                   versionCount={file.versionCount}
                   lifecycle={file.lifecycle ?? undefined}
                   authoredBy={file.authoredBy}
+                  isPage={isPageFile(file)}
                   className="shrink-0"
                   testId="file-preview-lifecycle-badge"
                 />
@@ -107,7 +109,7 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                     </Item>
                   </InspectorGroup>
                 )}
-                {projectId && canCollaborate && isCitable(file) && (
+                {projectId && canCollaborate && isReadyToAskAbout(file) && (
                   <AskColleagueButton projectId={projectId} file={file} documentId={file.id} />
                 )}
               </div>
@@ -161,18 +163,18 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                 <RoomsDetails rooms={state.rooms} measure={state.takesRooms ? state.takeRoom : null} className="mt-5" />
               )}
 
-              {reviewEnabled && (
+              {state.discussed && (
                 <AnnotationsSummary
-                  review={review}
+                  review={state.discussion}
                   onShowMark={showMark}
-                  earlier={
+                  earlier={reviewEnabled &&
                     <EarlierMarks
                       review={review}
                       documentName={actions.name}
                       revisionLabel={file.versionCount && file.versionCount > 1 ? t('review.revision', { number: file.versionCount }) : null}
                     />
                   }
-                  protocol={exportMenuFor(review.annotations, file.id, state.protocolFiling)}
+                  protocol={exportMenuFor(state.discussion.annotations, file.id, state.protocolFiling)}
                   className="mt-5"
                 />
               )}

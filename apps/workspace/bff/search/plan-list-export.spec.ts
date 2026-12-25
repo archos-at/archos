@@ -54,6 +54,17 @@ const de = { dossier: dossierCopy.messages.de, searchExport: searchExportCopy.me
 beforeEach(() => vi.clearAllMocks())
 
 describe('renderPlanListCsv', () => {
+  it('never lists a plan as current while a newer one was read', () => {
+    const newest = { id: 'd9', filename: 'EP-03_D.pdf', index: 'D', steps: 1 }
+    const csv = renderPlanListCsv(
+      [hit({ newest: { ...newest, standing: 'open' } }), hit({ newest: { ...newest, standing: 'unclear' } }), hit({ superseded: true })],
+      de
+    )
+    const rows = csv.replace('\uFEFF', '').trimEnd().split('\r\n').map((line) => line.split(';').map((cell) => cell.slice(1, -1)))
+    const current = rows[0].indexOf('Aktuelle Fassung')
+    expect(rows.slice(1).map((row) => row[current])).toEqual(['neuere liegt vor, nicht bestätigt', 'unklar', 'nein'])
+  })
+
   it('writes a German-locale CSV: BOM, German headers, semicolons, the register in order', () => {
     const csv = renderPlanListCsv([hit(), hit({ id: 'd2', planNumber: 'EP-04', superseded: true, shelf: 'office_shelf', projectName: null })], de)
     const [header, first, second] = csv.replace('\uFEFF', '').split('\r\n')

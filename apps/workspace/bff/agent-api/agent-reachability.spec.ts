@@ -30,6 +30,14 @@ interface Exemption {
 }
 
 const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
+  'PUT /api/documents/[id]/page': {
+    category: 'ui-state',
+    reason: 'the whole text the page editor saves while a person types; an agent changes the same page by exact edits through wiki-edit',
+  },
+  'POST /api/documents/[id]/page/decision': {
+    category: 'other',
+    reason: 'a person takes back what an agent wrote in a page, or brings it back; the agent changes the page again with wiki-edit instead',
+  },
   'PUT /api/documents/[id]/annotations/[annotationId]/viewpoint/snapshot': {
     category: 'ui-state',
     reason: 'the picture the model viewer renders in the person’s browser as they set a view on a mark; an agent sets no view in a browser, and a BCF file brings its pictures through model-marks-bcf-import',
@@ -41,6 +49,14 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   'GET /api/feedback/team-images/[mediaId]': {
     category: 'other',
     reason: 'the bytes of an image the team put in a PostHog reply, for an <img> in the thread; feedback-thread-get names it by its path, and an agent reads no pixels through the API',
+  },
+  'GET /api/connectors/[id]/icon': {
+    category: 'other',
+    reason: 'the bytes of a connected service’s own picture, for an <img>; connector-overview-get names it by its path, and an agent reads no pixels through the API',
+  },
+  'GET /api/connectors/directory/icon': {
+    category: 'other',
+    reason: 'the bytes of a listed service’s public picture, for an <img>; connector-directory-search names it by its path, and an agent reads no pixels through the API',
   },
   'GET /api/feedback/images/[mediaId]': {
     category: 'other',
@@ -70,6 +86,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
     category: 'other',
     reason: 'the AuthKit OAuth callback; it creates the browser session an agent does not have',
   },
+  'GET /api/connectors/callback': {
+    category: 'other',
+    reason: 'where a connected service sends the person’s browser back after its consent page; an agent has no browser session to finish the sign-in with',
+  },
   '* /api/auth/signin': {
     category: 'other',
     reason: 'the browser sign-in redirect; an agent signs in through MCP OAuth instead',
@@ -81,6 +101,10 @@ const NOT_AN_AGENT_CAPABILITY: Record<string, Exemption> = {
   '* /api/auth/connection-diagnostics': {
     category: 'other',
     reason: 'diagnoses the browser’s own connection to AuthKit; meaningless for an agent',
+  },
+  'GET /api/user/session': {
+    category: 'other',
+    reason: 'tells a signed-out browser tab whether the same person is back; an agent has no browser session',
   },
   '* /api/stream': {
     category: 'other',
@@ -205,6 +229,8 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'POST /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'PATCH /api/sharing/[resourceType]/[resourceId]/grants': 'access',
   'DELETE /api/sharing/[resourceType]/[resourceId]/grants/[subjectUserId]': 'access',
+  'POST /api/organization/invitations': 'access',
+  'POST /api/connectors': 'access',
   'POST /api/organization/roles': 'access',
   'PATCH /api/organization/roles/[slug]': 'access',
   'DELETE /api/organization/roles/[slug]': 'access',
@@ -228,6 +254,9 @@ const SENSITIVE: Record<string, Sensitivity> = {
   'PUT /api/organization/download-log/retention': 'control',
   'PUT /api/organization/deleted-folder-content': 'control',
   'PUT /api/organization/confidential-release': 'control',
+  'PUT /api/organization/connectors': 'control',
+  'PUT /api/connectors/[id]/settings': 'control',
+  'PUT /api/conversations/[id]/connectors': 'control',
   'PUT /api/organization/web-search': 'control',
   'POST /api/projects/[id]/mail-threads/[threadId]/follow': 'control',
 }
@@ -244,6 +273,7 @@ const CONFIG_PATH_PREFIXES = [
   '/api/projects/[id]/upload-screening',
   '/api/organization/deleted-folder-content',
   '/api/organization/confidential-release',
+  '/api/organization/connectors',
   '/api/organization/download-log/retention',
   '/api/organization/audit-portal',
   '/api/skills/curated',
@@ -342,8 +372,7 @@ describe('every person-facing route is agent-reachable (ADR-0122)', () => {
   it('every route has an operation or a stated exemption', () => {
     expect(
       UNCOVERED,
-      'Add an operation to lib/agent-api/catalog/<domain>.ts, or a reason to NOT_AN_AGENT_CAPABILITY. ' +
-        'See docs/architecture/agent-surface.md.',
+      'Add an operation to lib/agent-api/catalog/<domain>.ts, or a reason to NOT_AN_AGENT_CAPABILITY.',
     ).toEqual([])
   })
 

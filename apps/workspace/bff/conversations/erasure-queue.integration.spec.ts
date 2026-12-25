@@ -2,6 +2,7 @@
  * @vitest-environment node
  */
 
+import { randomUUID } from 'node:crypto'
 import { sql } from 'drizzle-orm'
 import postgres from 'postgres'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -131,6 +132,30 @@ describe.skipIf(!url)('chat erasure retry queue against live Postgres (migration
       before + repo.CONVERSATION_ERASURE_RETRY_DELAY_MS - 5_000,
     )
     expect(await claimableIds()).not.toContain(CHAT)
+  })
+
+  it('takes no finished answer into a chat marked deleted or erased, and waits only for one never created', async () => {
+    const { withSystemReader } = await import('@/lib/db/tenant-context')
+    const { persistInternalConversationMessages } = await import('./service')
+    const chat = `s_erase_answer_${STAMP}`
+    const save = (conversationId: string, organizationId = ORG) =>
+      withSystemReader(organizationId, 'agent-host', () =>
+        persistInternalConversationMessages(organizationId, conversationId, [
+          { id: randomUUID(), role: 'assistant', content: 'Nachtrag.' },
+        ]),
+      )
+    await expect(save(chat)).rejects.toMatchObject({ code: 'CONVERSATION_NOT_CREATED' })
+
+    await inOrg(() => db.execute(sql`insert into conversations (id, organization_id, created_by) values (${chat}, ${ORG}, ${USER})`))
+    expect(await save(chat)).toHaveLength(1)
+    await expect(save(chat, `${ORG}_other`)).rejects.toMatchObject({ code: 'NOT_FOUND' })
+
+    await inOrg(() => repo.markConversationDeleting(chat, ORG, USER))
+    await expect(save(chat)).rejects.toMatchObject({ code: 'CONVERSATION_DELETED' })
+
+    await inOrg(() => repo.deleteConversationInOrg(chat, ORG))
+    await inOrg(() => repo.recordConversationErased(chat, ORG))
+    await expect(save(chat)).rejects.toMatchObject({ code: 'CONVERSATION_DELETED' })
   })
 
   it('marks nothing and queues nothing for a chat of another organization', async () => {

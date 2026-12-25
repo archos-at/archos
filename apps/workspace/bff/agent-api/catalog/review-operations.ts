@@ -8,8 +8,10 @@ import { drawingReviewOperations } from './drawing-reviews'
 import { foldersOperations } from './folders'
 import { MERGED_ROUTES } from './merged-routes'
 import { modelMarkOperations } from './model-marks'
+import { pageOperations } from './pages'
 import { reviewOperations } from './review'
 import { reviewMeetingOperations } from './review-meetings'
+import { projectIssueOperations } from './project-issues'
 import { routeNamed } from './route-named'
 import { sheetRevisionOperations } from './sheet-revisions'
 import { sitePhotoOperations } from './site-photos'
@@ -17,6 +19,7 @@ import { versionDraftOperations } from './version-drafts'
 
 const ROUTES = [
   ...reviewOperations,
+  ...pageOperations,
   ...versionDraftOperations,
   ...sheetRevisionOperations,
   ...drawingReviewOperations,
@@ -29,6 +32,7 @@ const ROUTES = [
   ...conversationsOperations,
   ...collaborationOperations,
   ...foldersOperations,
+  ...projectIssueOperations,
 ] as const
 
 type ReviewRouteName = (typeof ROUTES)[number]['name']
@@ -81,7 +85,8 @@ export const documentVersionChange = mergeOperations({
   description:
     'Moves a version of a document (`id`; `versionId` from document-version-get) through drafting. ' +
     '`act`: `fork` starts a draft from the published version (no versionId); `restore` starts one from ' +
-    'an older signed-off version; `edit` replaces a draft’s whole text; `submit` sends a draft to review, asking for ' +
+    'an older signed-off version; `edit` replaces a draft’s whole text; `edit-page` ' +
+    'adds a paragraph to a wiki page or changes its text (no versionId); `submit` sends a draft to review, asking for ' +
     'approval (reviewers from people-list `of: reviewers`); `withdraw` takes it back out of review; `publish` ' +
     'files a draft as the current version; `discard` drops a draft nobody will sign off. A reviewer approves, rejects ' +
     'or asks for changes with document-version-decide. Edits carry `ifMatch`, the `contentHash` last read; a mismatch ' +
@@ -91,6 +96,7 @@ export const documentVersionChange = mergeOperations({
     fork: route(DOCUMENT_VERSION_CHANGE.fork),
     restore: route(DOCUMENT_VERSION_CHANGE.restore),
     edit: route(DOCUMENT_VERSION_CHANGE.edit),
+    'edit-page': route(DOCUMENT_VERSION_CHANGE['edit-page']),
     submit: route(DOCUMENT_VERSION_CHANGE.submit),
     withdraw: route(DOCUMENT_VERSION_CHANGE.withdraw),
     publish: route(DOCUMENT_VERSION_CHANGE.publish),
@@ -144,18 +150,19 @@ export const documentRevisionGet = mergeOperations({
 export const documentRevisionChange = mergeOperations({
   name: 'document-revision-change',
   domain: 'review',
-  summary: 'Link or unlink a sheet revision, answer the revision question, align two revisions, note changes seen',
+  summary: 'Link or unlink a sheet revision, answer the revision question, align or compare two revisions again, note changes seen',
   description:
     'Settles how the revisions of a sheet relate (`id`, the newer document). `act`: `link` states ' +
     'that it replaces `older` (`linked: true`) or takes that back (`linked: false`); `answer` answers ' +
     'document-revision-get `view: question` once the person said yes or no (yes links every sheet it named, compares ' +
     'them and carries open issues over); `align` gives two matching points on a page when two revisions could not be ' +
-    'laid over each other; `seen` notes change items (from `view: changes`) as seen.',
+    'laid over each other; `compare-again` runs a comparison that broke off or never came; `seen` notes change items (from `view: changes`) as seen.',
   discriminator: 'act',
   variants: {
     link: route(DOCUMENT_REVISION_CHANGE.link),
     answer: route(DOCUMENT_REVISION_CHANGE.answer),
     align: route(DOCUMENT_REVISION_CHANGE.align),
+    'compare-again': route(DOCUMENT_REVISION_CHANGE['compare-again']),
     seen: route(DOCUMENT_REVISION_CHANGE.seen),
   },
 })
@@ -163,15 +170,18 @@ export const documentRevisionChange = mergeOperations({
 export const issueGet = mergeOperations({
   name: 'issue-get',
   domain: 'review',
-  summary: 'Read issues (annotations, open points) of a document or project: lists, one with its thread, recheck, site photo checks',
+  summary: 'Read issues (annotations, defects, open points) of a document, a project or every project: what is open for me, one with its thread, recheck, site photo checks, or draft one from an answer',
   description:
     'Issues are the annotations (marks, findings, open points) on the pages of a document or on a ' +
     'building model, each with a thread of replies. `view`: `list` (the default) every issue on one document ' +
-    '(`id`, a document id) with place, status, assignee, replies and proposals; `project-list` a project’s ' +
-    'open points across its documents (`id`, a project id; filter by status, assignee, due; paged by ' +
-    '`cursor`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an ' +
+    '(`id`, a document id) with place, status, assignee, replies and proposals; `project-list` the issues of one project ' +
+    '(`projectId`) or, without it, of every project the person may open, each with its project and a `total`: `assignee: me` is what is ' +
+    'open for the person, `since` (a day, or days back such as -7d) with `status: all` what changed; it lists issues only, and with `assignee: me` ' +
+    '`alsoWaiting` counts the reviews, task runs and other requests that inbox-get `filter: requests` lists. Those handed over from an ' +
+    'answer stand under `issues`; `project-one` one of these with the answer it came from ' +
+    '(`projectId`; `issueId`), `project-chat` those one chat’s answers became (`conversationId`); `one` one issue with its thread (`annotationId` from a list); `recheck` what became of an ' +
     'older revision’s open marks on this one (`older`); `site-photo-check` which marks a site photo was found ' +
-    'to show. Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with ' +
+    'to show; `answer-draft` the annotation an answer would set, drafted but not set. Photos, model views and exports as PDF, Word, Markdown or BCF: issue-file-get. Write issues with ' +
     'annotation-create, issue-change and issue-import, their threads with issue-comment-change.',
   discriminator: 'view',
   defaultValue: 'list',
@@ -183,6 +193,8 @@ export const issueGet = mergeOperations({
     'site-photo-check': route(ISSUE_GET['site-photo-check']),
     'answer-draft': route(ISSUE_GET['answer-draft']),
     'unread-anchors': route(ISSUE_GET['unread-anchors']),
+    'project-one': route(ISSUE_GET['project-one']),
+    'project-chat': route(ISSUE_GET['project-chat']),
   },
 })
 
@@ -196,7 +208,7 @@ export const issueFileGet = mergeOperations({
     viewpoint: '`viewpoint` the camera a mark on a building model was set in, or the one `viewpointId` names.',
     'viewpoint-snapshot': '`viewpoint-snapshot` the picture of that camera (`viewpointId`).',
     export: '`export` a document’s issues (`id`, a document id) as a PDF, Word or Markdown file.',
-    'project-export': '`project-export` a project’s open points (`id`, a project id) the same way.',
+    'project-export': '`project-export` a project’s open points (`projectId`) the same way.',
     bcf: '`bcf` downloads a building model’s marks as a BCF file for Revit, ArchiCAD or Solibri.',
   },
   discriminator: 'view',
@@ -220,7 +232,8 @@ export const issueChange = mergeOperations({
     'changed; `delete` deletes your own for good; `set-aside` closes a finding with a reason so later checks do not ' +
     'raise it again, `set-aside-undo` takes that back; `remind` nudges whoever holds an item; `send-done` hands the ' +
     'items you marked done to `to` to check; `site-photo-check` asks which open marks a site photo shows, ' +
-    '`site-photo-decide` closes a mark it shows fixed or says not yet, only on the person’s word. Place one issue ' +
+    '`site-photo-decide` closes a mark it shows fixed or says not yet, only on the person’s word; `project-update` ' +
+    'reassigns, dates, rewords, resolves or reopens an issue that came from an answer (`projectId`; `issueId`). Place one issue ' +
     'with annotation-create, many or from a BCF file with issue-import; replies and photos: ' +
     'issue-comment-change.',
   discriminator: 'act',
@@ -233,6 +246,7 @@ export const issueChange = mergeOperations({
     'send-done': route(ISSUE_CHANGE['send-done']),
     'site-photo-check': route(ISSUE_CHANGE['site-photo-check']),
     'site-photo-decide': route(ISSUE_CHANGE['site-photo-decide']),
+    'project-update': route(ISSUE_CHANGE['project-update']),
   },
 })
 
@@ -246,12 +260,16 @@ export const issueImport = mergeOperations({
       '`list` places up to 200 issues on a document at once (`id`, a document id), all or none, each like ' +
       'annotation-create.',
     bcf: '`bcf` brings the topics of a BCF file onto a building model.',
+    'answer-to-project':
+      '`answer-to-project` hands an answer, or a finding in it, over as an open point of the project (`projectId`) with an ' +
+      'assignee and a due date, on no document.',
   },
   discriminator: 'from',
   variants: {
     list: route(ISSUE_IMPORT.list),
     bcf: route(ISSUE_IMPORT.bcf),
     answer: route(ISSUE_IMPORT.answer),
+    'answer-to-project': route(ISSUE_IMPORT['answer-to-project']),
   },
 })
 
@@ -263,7 +281,8 @@ export const issueCommentChange = mergeOperations({
     'The thread of one issue (`id`, the document; `annotationId` from issue-get). `act`: `add` ' +
     'replies (a flag or mention that addresses the agent asks it to answer); `reword` and `take-back` change or ' +
     'delete your own reply (`replyId` from issue-get `view: one`) while the issue is live and nobody took it ' +
-    'up; `photo-remove` removes one of your own photos for good.',
+    'up; `photo-remove` removes one of your own photos for good; `project-add` replies on an issue that came from an answer ' +
+    '(`projectId`; `issueId`).',
   discriminator: 'act',
   variants: {
     add: route(ISSUE_COMMENT_CHANGE.add),
@@ -271,6 +290,7 @@ export const issueCommentChange = mergeOperations({
     'take-back': route(ISSUE_COMMENT_CHANGE['take-back']),
     'photo-add': route(ISSUE_COMMENT_CHANGE['photo-add']),
     'photo-remove': route(ISSUE_COMMENT_CHANGE['photo-remove']),
+    'project-add': route(ISSUE_COMMENT_CHANGE['project-add']),
   },
 })
 
@@ -280,7 +300,9 @@ export const reviewGet = mergeOperations({
   summary: 'Read review work: what waits for your review, a drawing’s review round, its meeting and minutes',
   description: 'Reads review work, by `view`. Act with review-change; the BIM check register is bim-check-get.',
   valueText: {
-    queue: '`queue` the versions waiting for the person’s review decision across projects, or sent by them (`role`).',
+    queue:
+      '`queue` the versions waiting for the person’s review decision across projects, or sent by them (`role`). Everything that waits for the ' +
+      'person, reviews, tasks and questions alike, is inbox-get `filter: requests`; their issues are issue-get `view: project-list`, `assignee: me`.',
     round:
       '`round` the newest review round on a drawing (`id`, a document id): who reviews, drafts, responds or ' +
       'follows, their responses, the due day.',
@@ -335,7 +357,7 @@ export const bimCheckGet = mergeOperations({
   domain: 'bim',
   summary: 'Read the BIM check register: the verdicts people recorded on a project’s building rules, or its BCF export',
   description:
-    'The check register of a project’s building models (`id`, a project id). `view`: `list` (the default) ' +
+    'The check register of a project’s building models (`projectId`). `view`: `list` (the default) ' +
     'the verdicts people recorded on the project’s building rules, which rule, which model revision, who; `export` ' +
     'the whole check register of one model as a BCF archive, a topic per finding. Confirm or withdraw a verdict with ' +
     'bim-check-change.',
@@ -352,7 +374,7 @@ export const bimCheckChange = mergeOperations({
   domain: 'bim',
   summary: 'Confirm a building rule as met for a model revision, or withdraw that confirmation',
   description:
-    'A person’s verdict on a building rule of a project (`id`, a project id). `act`: `confirm` records that ' +
+    'A person’s verdict on a building rule of a project (`projectId`). `act`: `confirm` records that ' +
     'the person judged the rule satisfied for a model revision; `withdraw` takes that back. Read the register with ' +
     'bim-check-get.',
   discriminator: 'act',

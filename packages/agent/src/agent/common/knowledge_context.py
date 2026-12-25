@@ -15,8 +15,11 @@ from agent.common.wire_values import day_of
 from agent.common.wire_values import public_url_of
 from agent.common.wire_values import strings_of
 from agent.common.wire_values import text_of
+from agent.common.wire_values import time_zone_of
 
 if TYPE_CHECKING:
+    from zoneinfo import ZoneInfo
+
     from agent.project_context import RequestContext
 
 
@@ -134,6 +137,7 @@ class KnowledgeContext:
     uses: tuple[EditionUse, ...] = ()
     text: str | None = None
     date: str | None = None
+    time_zone: ZoneInfo | None = None
     updated_since_last_answer: tuple[str, ...] = ()
     undetermined: tuple[str, ...] = ()
     sources: tuple[LawSource, ...] = ()
@@ -295,6 +299,7 @@ def parse_knowledge_context(raw: object) -> KnowledgeContext:
         uses=uses,
         text=text[:MAX_TEXT_CHARS] if text else None,
         date=raw.get("date") if isinstance(raw.get("date"), str) else None,
+        time_zone=time_zone_of(raw.get("timeZone")),
         updated_since_last_answer=strings_of(raw.get("updatedSinceLastAnswer"))[:MAX_PACKS],
         undetermined=_undetermined(raw.get("undetermined")),
         sources=_sources(raw.get("sources")),

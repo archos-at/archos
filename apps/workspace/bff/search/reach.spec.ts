@@ -24,7 +24,7 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import type { Project } from '@/lib/db/schema/projects'
 import { BadRequestError, NotFoundError } from '@/lib/api/errors'
 import { listProjects } from '@/lib/projects/service'
-import { reachFor, reachForAudience, reachHiddenFolderIds, reachReader, resolveScope } from './reach'
+import { narrowReach, reachFor, reachForAudience, reachHiddenFolderIds, reachReader, resolveScope } from './reach'
 
 const session = { organizationId: 'org_1', userId: 'user_1' } as AuthorizedSession
 const project = { id: 'p1', name: 'Hubergasse', collectionName: 'proj_a' } as Project
@@ -99,6 +99,18 @@ describe('the personal shelf in search (ADR-0193)', () => {
     expect(reach.personal).toEqual({ collection: expect.stringContaining(session.userId.replace(/[^A-Za-z0-9_-]/g, '_')), userId: session.userId })
     expect(reach.projects).toEqual([])
     expect(reach.officeShelf).toBeNull()
+  })
+
+  it('joins the office where both are asked for, and leaves again once a project is named', async () => {
+    vi.mocked(listProjects).mockResolvedValue([project])
+    expect(resolveScope({ scope: 'office_and_own' })).toEqual({ kind: 'office', withOwn: true })
+
+    const reach = await reachFor(session, { kind: 'office', withOwn: true })
+
+    expect(reach.personal).toMatchObject({ userId: session.userId })
+    expect(reach.projects).toHaveLength(1)
+    expect(narrowReach(reach, ['p1']).personal).toBeNull()
+    expect((await reachFor(session, { kind: 'office' })).personal).toBeUndefined()
   })
 
   it('is never reached for a chat’s audience', async () => {

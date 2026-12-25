@@ -1,3 +1,4 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
 import { act } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
@@ -458,6 +459,49 @@ describe('the review', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  describe('a decision sent early because the tab was hidden', () => {
+    const decideThenHide = async (before: Partial<AnnotationView>, status: 'open' | 'resolved' | 'dismissed') => {
+      const sent: unknown[] = []
+      server.use(
+        http.get('/api/documents/:id/annotations', () => HttpResponse.json({ annotations: [view({ id: 'm', ...before })], canAnnotate: true })),
+        http.patch('/api/documents/:id/annotations/:annotationId', async ({ request }) => {
+          const body = (await request.json()) as { status: AnnotationView['status'] }
+          sent.push(body)
+          return HttpResponse.json({ annotation: view({ id: 'm', status: body.status }) })
+        })
+      )
+      const onFinal = vi.fn()
+      const { transport } = scriptedRoom()
+      const hook = renderHook(() => useDocumentReview('doc_1', { enabled: true, transport }))
+      await waitFor(() => expect(hook.result.current.annotations).toHaveLength(1))
+      act(() => void hook.result.current.decide(hook.result.current.annotations[0], status, { onFinal }))
+      const hidden = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden')
+      act(() => void document.dispatchEvent(new Event('visibilitychange')))
+      hidden.mockRestore()
+      await waitFor(() => expect(sent).toHaveLength(1))
+      return { ...hook, sent, onFinal }
+    }
+
+    it('is reopened by undo, also after the page was left', async () => {
+      const { result, sent, onFinal, unmount } = await decideThenHide({}, 'resolved')
+      unmount()
+      act(() => result.current.undoDecision('m'))
+      await waitFor(() => expect(sent.at(-1)).toEqual({ status: 'open', expectedStatus: 'resolved' }))
+      expect(onFinal).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['a proposal accepted', { status: 'proposed' as const }, 'open' as const],
+      ['a proposal dismissed', { status: 'proposed' as const }, 'dismissed' as const],
+      ['a point somebody had marked done', { doneBy: 'user_2' }, 'resolved' as const],
+    ])('says it is final for %s, which the server cannot put back', async (_what, before, status) => {
+      const { result, sent, onFinal } = await decideThenHide(before, status)
+      expect(onFinal).toHaveBeenCalledTimes(1)
+      await act(async () => result.current.undoDecision('m'))
+      expect(sent).toHaveLength(1)
+    })
   })
 
   it('sends a change asked while a held decision is on its way, rather than taking back a write already sent', async () => {

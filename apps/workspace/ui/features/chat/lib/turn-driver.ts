@@ -64,6 +64,8 @@ interface SentSteer {
 
 const store = () => useChatStore.getState()
 
+/** Turns that show as running while their question still waits to go out: the server cannot be asked for them yet. */
+export const notAskedYet = new Set<string>()
 
 export const createTurnDriver = (conversationId: string, projectId: string | undefined, hooks: DriverHooks): TurnDriver => {
   const unacknowledged = new Map<string, ClientMessage>()
@@ -90,7 +92,7 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
     const now = Date.now()
     return Object.values(store().turns).flatMap((view): OpenTurn[] => {
       if (view.conversationId !== conversationId || unacknowledged.has(view.turnId)) return []
-      if (ending.has(view.turnId)) return []
+      if (ending.has(view.turnId) || notAskedYet.has(view.turnId)) return []
       if (view.phase === 'running') return [{ turnId: view.turnId, lastSeq: view.lastSeq }]
       const finished = finishedAt.get(view.turnId)
       const stagesPending =
@@ -211,7 +213,7 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
       }
       const ended = view.phase !== 'running' && (previous === undefined || previous.phase === 'running')
       if (ended && view.phase === 'finished' && view.outcome === 'answered' && view.text) {
-        void releaseViewerActions(view.messageId)
+        void releaseViewerActions(view.messageId, () => store().currentConversation?.id === conversationId)
       } else if (ended) {
         dropViewerActions(view.messageId)
       }
@@ -322,9 +324,14 @@ export const createTurnDriver = (conversationId: string, projectId: string | und
       for (const turnId of [...unacknowledged.keys()]) forget(turnId)
       socket.close()
     },
-    busy: () => unacknowledged.size > 0 || openTurns().length > 0,
+    busy: () =>
+      unacknowledged.size > 0 ||
+      waiting.length > 0 ||
+      openTurns().length > 0 ||
+      runningTurns().some(({ turnId }) => notAskedYet.has(turnId)),
     ask: (message) => {
       asked.add(message.message_id)
+      notAskedYet.delete(message.message_id)
       unacknowledged.set(message.message_id, message)
       awaitAck(message.message_id)
       if (!socket.send(message)) void socket.connect()

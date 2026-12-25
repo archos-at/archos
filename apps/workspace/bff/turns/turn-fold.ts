@@ -134,6 +134,8 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
     }
     case 'clarification':
       return { detail: { max_turns: step.max_turns } }
+    case 'todos':
+      return { todos: step.todos.map(({ text, status }) => ({ text, status })) }
     case 'look': {
       const [x, y, w, h] = step.region ?? []
       return {
@@ -165,13 +167,18 @@ const storedFields = (step: StepOf<string>, previous?: StoredThinkingStep): Part
           ...some('query', step.query),
           ...some('mode', step.mode),
           ...some('target', step.target),
+          ...some('operation', step.operation),
           ...some('title', step.title),
           ...some('documentId', step.document_id),
+          ...some('connectorId', step.connector_id),
+          ...some('connectorTool', step.connector_tool),
           ...some('pages', step.pages),
           ...some('shelf', step.shelf),
           ...some('mount', step.mount),
           ...(step.incomplete ? { incomplete: true } : {}),
           ...(step.missing ? { missing: true } : {}),
+          ...(step.proposed ? { proposed: true } : {}),
+          ...some('failure', step.failure),
           ...some('counts', actionCountsOf(step.counts)),
           ...measureOf(step.measure),
           ...(step.elapsed_ms === null ? {} : { elapsedMs: step.elapsed_ms }),
@@ -193,6 +200,7 @@ const actionCountsOf = (counts: StepOf<'action'>['counts']): StoredActionCounts 
   ...some('searched', counts?.searched),
   ...some('files', counts?.files),
   ...some('folders', counts?.folders),
+  ...some('items', counts?.items),
 })
 
 const startedAt = (event: Extract<WireEvent, { type: 'STEP_STARTED' | 'STEP_FINISHED' }>, previous?: StoredThinkingStep): string => {

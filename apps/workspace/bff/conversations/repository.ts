@@ -1,5 +1,5 @@
 import 'server-only'
-import { and, desc, eq, exists, inArray, isNotNull, isNull, ne, or, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, exists, inArray, isNotNull, isNull, max, ne, or, sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
 import { stripJsonNullBytes } from '@/lib/text/jsonb'
@@ -136,7 +136,7 @@ export async function lastProjectActivityByUser(
   const rows = await db
     .select({
       projectId: conversations.projectId,
-      lastActivityAt: sql<string | Date>`max(${messages.createdAt})`,
+      lastActivityAt: max(messages.createdAt),
     })
     .from(messages)
     .innerJoin(
@@ -159,9 +159,7 @@ export async function lastProjectActivityByUser(
   const activity: Record<string, string> = {}
   for (const row of rows) {
     if (!row.projectId) continue
-    const at = row.lastActivityAt instanceof Date ? row.lastActivityAt : new Date(row.lastActivityAt)
-    if (Number.isNaN(at.getTime())) continue
-    activity[row.projectId] = at.toISOString()
+    if (row.lastActivityAt) activity[row.projectId] = row.lastActivityAt.toISOString()
   }
   return activity
 }
@@ -229,6 +227,7 @@ export async function insertConversation(values: {
   subjectResourceId?: string | null
   temporary?: boolean
   startedInPersonal?: boolean
+  startedByAgent?: boolean
 }): Promise<Conversation | null> {
   const [row] = await getDb().insert(conversations).values(values).onConflictDoNothing().returning()
   return row ?? null
@@ -242,7 +241,7 @@ export async function updateConversationTitleInOrg(
   const db = getDb()
   const [row] = await db
     .update(conversations)
-    .set({ title, updatedAt: new Date() })
+    .set({ title })
     .where(and(eq(conversations.id, conversationId), eq(conversations.organizationId, organizationId)))
     .returning()
   return row ?? null
@@ -251,13 +250,19 @@ export async function updateConversationTitleInOrg(
 export async function updateConversationMetaInOrg(
   conversationId: string,
   organizationId: string,
-  meta: { title: string; tags: string[] },
+  meta: { title: string; tags: string[]; replacing: string | null },
 ): Promise<Conversation | null> {
   const db = getDb()
   const [row] = await db
     .update(conversations)
-    .set({ title: meta.title, tags: meta.tags, updatedAt: new Date() })
-    .where(and(eq(conversations.id, conversationId), eq(conversations.organizationId, organizationId)))
+    .set({ title: meta.title, tags: meta.tags })
+    .where(
+      and(
+        eq(conversations.id, conversationId),
+        eq(conversations.organizationId, organizationId),
+        meta.replacing === null ? isNull(conversations.title) : eq(conversations.title, meta.replacing),
+      ),
+    )
     .returning()
   return row ?? null
 }

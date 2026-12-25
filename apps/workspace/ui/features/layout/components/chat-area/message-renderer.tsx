@@ -1,7 +1,9 @@
 import { type FC, memo } from 'react'
 import { FileText } from 'lucide-react'
-import { AgentPrompt, AgentResponse, ErrorBanner, UserMessage } from '@/features/chat'
+import { AgentPrompt, AgentResponse, AskedQuestions, ErrorBanner, MessageFiles, UserMessage } from '@/features/chat'
+import { ConnectorCallLine } from '@/features/chat/open-approval'
 import type { ChatMessage } from '@/features/chat/types'
+import type { MessageFile } from '@/features/chat/message-files'
 import type { UserMessageAuthor } from '@/features/chat/components/UserMessage'
 import type { Findings } from '@/lib/conversations/message-findings'
 import { RunBlockMessage } from '@/features/runs/components/RunBlockMessage'
@@ -22,6 +24,7 @@ interface MessageRendererProps {
   currentUserId?: string | null
   promptAddresseeName?: string | null
   previousFindings?: Findings
+  files?: readonly MessageFile[]
 }
 
 const MessageRendererComponent: FC<MessageRendererProps> = ({
@@ -36,6 +39,7 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
   currentUserId,
   promptAddresseeName,
   previousFindings,
+  files,
 }) => {
   const tFileStatus = useTranslations(researchCopy)
   const tCommon = useTranslations(commonCopy)
@@ -52,10 +56,31 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
           mentions={message.mentions}
           currentUserId={currentUserId}
           answerExcerpt={message.answerExcerpt?.text}
+          files={files && <MessageFiles files={files} conversationId={conversationId} />}
         />
       )
 
-    case 'prompt':
+    case 'prompt': {
+      const isAddressee = !message.promptFor || message.promptFor === currentUserId
+      if (message.promptProposalId) {
+        return (
+          <ConnectorCallLine
+            proposalId={message.promptProposalId}
+            summary={message.content}
+            waitsFor={isAddressee ? undefined : { name: promptAddresseeName ?? null }}
+          />
+        )
+      }
+      if (message.promptQuestions) {
+        return (
+          <AskedQuestions
+            questions={message.promptQuestions}
+            answers={message.promptResponse}
+            isAddressee={isAddressee}
+            addresseeName={promptAddresseeName}
+          />
+        )
+      }
       return (
         <AgentPrompt
           content={message.content}
@@ -63,10 +88,11 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
           isResponded={message.isPromptResponded}
           response={message.promptResponse}
           timestamp={message.timestamp}
-          isAddressee={!message.promptFor || message.promptFor === currentUserId}
+          isAddressee={isAddressee}
           addresseeName={promptAddresseeName}
         />
       )
+    }
 
     case 'agent_response': {
       const answer = (
@@ -101,6 +127,7 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
             messageId={message.id}
             isStreaming={message.isStreaming}
             stopped={message.stopped === true}
+            interrupted={message.interrupted === true}
             failed={message.failed === true}
             routingDecision={message.routingDecision}
             retrievalLedger={message.retrievalLedger}
@@ -174,6 +201,9 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
   }
 }
 
+const sameFiles = (a: readonly MessageFile[] = [], b: readonly MessageFile[] = []): boolean =>
+  a.length === b.length && a.every((file, index) => file.fileName === b[index]?.fileName)
+
 const areMessageRendererPropsEqual = (
   prev: MessageRendererProps,
   next: MessageRendererProps
@@ -185,6 +215,7 @@ const areMessageRendererPropsEqual = (
   prev.conversationId === next.conversationId &&
   prev.projectId === next.projectId &&
   prev.previousFindings === next.previousFindings &&
+  sameFiles(prev.files, next.files) &&
   prev.showReasoning === next.showReasoning &&
   prev.grouped === next.grouped &&
   prev.currentUserId === next.currentUserId &&

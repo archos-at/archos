@@ -48,6 +48,8 @@ function mockChatState() {
     startNewSessionDraft: mockStartNewSessionDraft,
     setRespondToInteractionFn: vi.fn(),
     setChatSendFn: vi.fn(),
+    filesToAttach: [],
+    attachFiles: vi.fn(),
     composerPrefill: mockComposerPrefill,
     consumeComposerPrefill: vi.fn(() => {
       const value = mockComposerPrefill
@@ -313,7 +315,9 @@ describe('InputArea', () => {
             steer: mockSteer,
             canSteer: true,
           } as unknown as ReturnType<typeof useWebSocketChat>)
-        beforeEach(() => mockSteer.mockClear())
+        beforeEach(() => {
+          mockSteer.mockClear()
+        })
 
         test('says Enter steers the agent, with a small chip by the field, and keeps Stop', () => {
           offerSteering()

@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0199. ORDER: roll the frontend back first; the newer build writes
 -- `reader_fault_at` and the `sender_unchecked` flag.
 --

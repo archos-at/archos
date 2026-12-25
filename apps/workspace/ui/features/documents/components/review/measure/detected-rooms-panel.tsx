@@ -90,7 +90,7 @@ function RoomRows({
               type="button"
               data-room={index}
               data-testid="detected-room-show"
-              className="text-name block w-full truncate text-left outline-none focus-visible:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+              className="text-name block w-full truncate text-left focus-visible:underline pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               aria-label={t(`${roomKey}.show`, { room: names[index] })}
               aria-current={selected === index || undefined}
               onKeyDown={moveFocus}
@@ -308,7 +308,7 @@ export function DetectedRoomsPanel({
       data-phase={rooms.phase}
       className={
         column
-          ? 'bg-sheet flex w-[22rem] shrink-0 flex-col overflow-hidden border-l max-sm:hidden'
+          ? 'arrives bg-sheet flex w-[22rem] shrink-0 flex-col overflow-hidden border-l max-sm:hidden'
           : 'bg-sheet pointer-events-auto absolute top-12 right-0 flex max-h-[calc(100dvh-12rem)] pointer-coarse:top-[3.75rem] w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-lg shadow-sm'
       }
     >

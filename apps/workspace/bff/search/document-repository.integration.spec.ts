@@ -9,8 +9,7 @@
  * same set. A mocked drizzle handle cannot disagree with the fixture that
  * mocked it; this can.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/search/document-repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/search/document-repository.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  */
@@ -328,6 +327,7 @@ const SORTS: CheckedSort[] = [
 describe.skipIf(!url)('the search documents SQL against Postgres', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
+  let firstSteps: typeof import('./first-steps-repository')
   let repo: typeof import('./document-repository')
   const ids: Record<string, string> = {}
   const keyOf: Record<string, string> = {}
@@ -393,6 +393,7 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
     withTenant = (await import('@/lib/db/tenant-context')).withTenant
     db = (await import('@/lib/db')).getDb()
     repo = await import('./document-repository')
+    firstSteps = await import('./first-steps-repository')
     const { toSearchFacets } = await import('./facets')
     const { upsertSearchFacets } = await import('./facets-repository')
 
@@ -514,11 +515,45 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(unchanged.rows[0].changedFacts).toEqual([])
     })
 
-    it('counts the documents in reach the agent has not read, whatever the filters, and none it may not see', async () => {
-      expect(await repo.countUnreadDocuments(officeReach(), false)).toBe(2)
-      expect(await repo.countUnreadDocuments(officeReach(), true)).toBe(2)
+    it('counts the documents in reach no details are recorded for, whatever the filters, and none it may not see', async () => {
+      expect(await repo.countDocumentsWithoutDetails(officeReach(), false)).toBe(2)
+      expect(await repo.countDocumentsWithoutDetails(officeReach(), true)).toBe(2)
       const p2Only: SearchReach = { ...officeReach(), projects: officeReach().projects.slice(1), officeShelf: null }
-      expect(await repo.countUnreadDocuments(p2Only, false)).toBe(0)
+      expect(await repo.countDocumentsWithoutDetails(p2Only, false)).toBe(0)
+    })
+
+    it('takes spellings and the count of files still being read only from what the reader may open', async () => {
+      const anyInitial = [...'abcdefghijklmnopqrstuvwxyzäöü0123456789']
+      const everyWord = (await firstSteps.listDocumentNameWords(officeReach(), {}, anyInitial)).join(' ')
+      expect((await firstSteps.listDocumentNameWords(officeReach(), {}, ['g'])).every((word) => /^g/i.test(word))).toBe(true)
+      const visible = await found(officeReach(), query())
+      const nameOf = (key: string): string => SEEDS.find((seed) => seed.key === key)!.filename
+      const wordsOf = (key: string): string[] => nameOf(key).split(/[\s_.,;:()/-]+/).filter(Boolean)
+      for (const key of visible) for (const word of wordsOf(key)) expect(everyWord).toContain(word)
+      const allowed = new Set(visible.flatMap(wordsOf))
+      const secret = SEEDS.filter((seed) => !visible.includes(seed.key) && !seed.archived).flatMap((seed) => wordsOf(seed.key)).filter((word) => word.length > 3 && !allowed.has(word))
+      expect(secret.length).toBeGreaterThan(0)
+      const words = new Set(everyWord.split(' '))
+      for (const word of secret) expect(words.has(word)).toBe(false)
+
+      const reading = visible.filter((key) => !SEEDS.find((seed) => seed.key === key)!.held && ['pending', 'processing'].includes(SEEDS.find((seed) => seed.key === key)!.status ?? ''))
+      expect(await firstSteps.countDocumentsStillReading(officeReach(), false)).toBe(reading.length)
+    })
+
+    it('knows plan numbers only where the reader reaches a document that carries one', async () => {
+      expect(await firstSteps.reachesPlanNumbers(officeReach(), false)).toBe(true)
+      const nowhere: SearchReach = { ...officeReach(), projects: [], officeShelf: null }
+      expect(await firstSteps.reachesPlanNumbers(nowhere, false)).toBe(false)
+    })
+
+    it('answers the icon of a page and none for another file', async () => {
+      const { withPlatformAccess } = await import('@/lib/db/tenant-context')
+      await withPlatformAccess('test page icon', () =>
+        db.execute(sql`INSERT INTO pages (document_id, organization_id, edited_by, icon) VALUES (${ids.A1}::uuid, ${ORG}, ${ME}, '📋')`)
+      )
+      const { rows, total } = await repo.searchDocumentPage(officeReach(), query(), ALL)
+      expect(total).toBe(VISIBLE.length)
+      expect(rows.filter(({ pageIcon }) => pageIcon !== null).map(({ id, pageIcon }) => [keyOf[id], pageIcon])).toEqual([['A1', '📋']])
     })
 
     it('shows archived rows only when asked', async () => {
@@ -768,6 +803,19 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(rows.find((row) => keyOf[row.id] === 'A4')?.similarOnly).toBe(true)
     })
 
+    it('puts the project the reader is in first among equally good matches, and keeps the rest', async () => {
+      const text = { text: 'Grundriss', contentKeys: [contentKey('A4'), contentKey('A3')] }
+      const order = async (nearProjectId?: string): Promise<string[]> =>
+        (await repo.searchDocumentPage(officeReach(), query({}, text), { ...ALL, sort: 'relevance', nearProjectId })).rows.map((row) => keyOf[row.id])
+      const plain = await order()
+      const projectOf = (key: string): Where => SEEDS.find((seed) => seed.key === key)!.where
+      for (const [near, id] of [['p1', projectIds.p1], ['p2', projectIds.p2]] as const) {
+        const here = (key: string): boolean => projectOf(key).startsWith(near)
+        const stable = (tier: string[]): string[] => [...tier.filter(here), ...tier.filter((key) => !here(key))]
+        expect(await order(id)).toEqual([...stable(plain.slice(0, 2)), ...stable(plain.slice(2))])
+      }
+    })
+
     it('matches a plan number by its prefix, spaces and hyphens ignored', async () => {
       expect(await found(officeReach(), query({}, { text: 'EP05', contentKeys: [] }))).toEqual(keys('A1', 'A2'))
       expect(await found(officeReach(), query({}, { text: 'ap 1', contentKeys: [] }))).toEqual(keys('A13'))
@@ -880,8 +928,10 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
 
       expect(await write(true)).toBe(1)
       expect(await current()).not.toContain('A4')
+      expect(await repo.findsSupersededDocument(officeReach(), query({ currentOnly: true }, { text: seed.filename, contentKeys: [] }))).toBe(true)
       expect(await write(false)).toBe(1)
       expect(await current()).toContain('A4')
+      expect(await repo.findsSupersededDocument(officeReach(), query({ currentOnly: true }, { text: seed.filename, contentKeys: [] }))).toBe(false)
     })
 
     it('marks a synced shelf stale without unsyncing it, and lets the next search claim its refresh at once', async () => {

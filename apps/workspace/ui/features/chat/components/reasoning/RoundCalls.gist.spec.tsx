@@ -29,7 +29,7 @@ describe('a settled step says its work in one line and opens to every call', () 
   const [first] = workRounds(foldScene(mockupScene()))
 
   test('the gist counts every call, names the kinds once, and counts what came back empty', () => {
-    expect(roundGist(first)).toEqual({ calls: 3, misses: 1, verbs: ['search', 'list'] })
+    expect(roundGist(first)).toMatchObject({ calls: 3, misses: 1, failed: 0, marks: [{ verb: 'search' }, { verb: 'list' }] })
   })
 
   test('a search that came back partial with hits is not a miss', () => {

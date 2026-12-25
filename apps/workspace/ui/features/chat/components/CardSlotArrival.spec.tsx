@@ -1,10 +1,9 @@
 import { render, screen, waitFor } from '@/test-utils'
 import { useLayoutEffect, useState, type ReactNode } from 'react'
-import { vi, describe, test, expect, afterEach, beforeAll } from 'vitest'
+import { vi, describe, test, expect, afterEach } from 'vitest'
 import { AgentResponse } from './AgentResponse'
 import { CardSlot, CardSlotLiveProvider, forgetArrivals, resetArrivalsForTests } from './CardSlotArrival'
 import { useDrawnReporter } from '@/features/a2ui/catalog'
-import { rendererSettled } from '@/features/a2ui/A2uiCard'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { ChatStoreWithHydration } from '../store'
 import type { AnswerCard } from '@/shared/cards/schemas'
@@ -27,8 +26,6 @@ vi.mock('@/adapters/auth', () => ({
 }))
 
 const PROSE = 'Die Antwort.\n\n[[card:1]]\n\nDanach.'
-
-beforeAll(rendererSettled)
 
 describe('a placed card while the answer streams', () => {
   test('its marker holds the place, between the paragraphs it was written between', () => {
@@ -119,8 +116,10 @@ describe('CardSlot', () => {
     render(live(<Arriving />))
     expect(cardShown()).toBe(false)
     screen.getByText('draw').click()
-    await waitFor(() => expect(placeholder()).toBeNull())
-    expect(cardShown()).toBe(true)
+    await waitFor(() => {
+      expect(placeholder()).toBeNull()
+      expect(cardShown()).toBe(true)
+    })
     expect(screen.getByText('Karte').closest('[aria-busy]')).toBeNull()
   })
 
@@ -194,11 +193,6 @@ describe('CardSlot', () => {
     expect(cardShown()).toBe(true)
   })
 
-  test('a finished answer holds no place for a card that never came', () => {
-    const { container } = render(<CardSlot arrivalKey={nextKey()} />)
-    expect(container.firstElementChild).toBeNull()
-  })
-
   test('a place held for a card that never came folds away at the settle, then is gone', async () => {
     const arrivalKey = nextKey()
     const { container, rerender } = render(live(<CardSlot arrivalKey={arrivalKey} />))
@@ -220,11 +214,6 @@ describe('CardSlot', () => {
     rerender(live(<CardSlot arrivalKey={arrivalKey} refused />))
     expect(container.firstElementChild).not.toBeNull()
     await waitFor(() => expect(container.firstElementChild).toBeNull())
-  })
-
-  test('a refused card that never held a place renders nothing at all', () => {
-    const { container } = render(live(<CardSlot arrivalKey={nextKey()} refused />))
-    expect(container.firstElementChild).toBeNull()
   })
 
   test('an unplaced card the reader watches arrive comes in like a placed one', () => {

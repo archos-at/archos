@@ -4,6 +4,7 @@ import { memo, useEffect, useState, type CSSProperties, type JSX, type ReactNode
 import Image from 'next/image'
 import { useSeenOnce } from '@/hooks/use-seen-once'
 import { isOptimizerEligible } from '@/lib/images/optimizable'
+import { isIfcFilename } from '@/lib/bim/types'
 import { isRenditionSource } from '@/lib/documents/preview-types'
 import type { FileItem } from './project-file-workspace'
 import { formatBytes } from '@/lib/format'
@@ -13,15 +14,18 @@ import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { useDocumentDragProps } from '../hooks/use-document-drag'
 import { sourceTint } from '@/lib/ui/source-tint'
-import { fileExtensionLabel, inferDocumentKind } from '../document-kind'
+import { fileExtensionLabel, inferDocumentKind, isPageFile } from '../document-kind'
 import { DocumentKindThumbnail } from './document-kind-thumbnail'
+import { PageThumbnail } from './page-thumbnail'
+import { forgetThumbnail, loadThumbnail } from '../lib/thumbnail-cache'
+import { approvalSubjectOf } from './file-list-columns'
 import { AuthorshipLine } from './authorship-line'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 import { DocumentVersionStateBadge } from './document-version-badge'
-import { RevisionCount, OlderRevisionBadge, isOlderRevisionEntry } from './revision-badge'
+import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, hasUnconfirmedNewer, isOlderRevisionEntry } from './revision-badge'
 import { revisionCount } from '../lib/revision-chain'
 import { documentBadgeState } from '../lib/document-lifecycle'
-import { DocumentStatusBadge, isCitableStatus, isSettlingStatus } from './document-status'
+import { DocumentStatusBadge, isSettlingStatus, showsStatusBadge } from './document-status'
 import { BaseKnowledgeChip } from './base-knowledge-chip'
 import { SemanticMatch } from './semantic-match'
 import { useIngestFailureText } from './ingest-failure-notice'
@@ -29,10 +33,11 @@ import { FileTileBody, FileTileFooter, FileTileMedia, TileShell } from './file-t
 import { FilingSuggestionSlot, useFilingHighlighted } from './filing-suggestion'
 import { HIGHLIGHT_OUTLINE } from '@/components/ui/highlight'
 import { SelectionMark } from './selection-mark'
+import { lastEditOf } from '../lib/file-item'
 import { documentKey } from '../lib/selection-key'
 import { Skeleton } from '@/components/ui/skeleton'
 import { FileName } from './file-name'
-import { OpenMarksChip } from './open-marks-chip'
+import { OpenMarksChip, hasLiveMarks } from './open-marks-chip'
 import { FolderPlace } from './folder-place'
 import { rovingKey, useRovingItem } from '../hooks/use-roving-focus'
 import { MailThreadFileFacts, MailThreadThumbnail, listedFileName, useMailThreadKindLabel } from './mail-thread/mail-thread-file'
@@ -44,55 +49,32 @@ const SOURCE_TINT: Record<'project' | 'office', CSSProperties> = {
 
 type ThumbState = 'loading' | 'ready' | 'none' | 'error'
 
-const thumbnailCache = new Map<string, { url: Promise<string | null>; expiresAtMs?: number }>()
+const PENDING_RETRY_MS = [2_000, 4_000, 8_000, 15_000, 30_000, 60_000]
 
-const EXPIRY_MARGIN_MS = 60_000
-
-export function signedUrlExpiresAtMs(url: string): number | undefined {
-  const exp = Number(new URL(url, 'http://relative.invalid').searchParams.get('exp'))
-  return Number.isFinite(exp) && exp > 0 ? exp * 1000 : undefined
+interface ThumbnailProps {
+  file: FileItem
+  visible?: boolean
+  /** Something stands on its foot, so a page ends above it. */
+  footed?: boolean
 }
 
-export const resetThumbnailCache = (): void => {
-  thumbnailCache.clear()
+export function ThumbnailWithFallback({ file, visible = true, footed = false }: ThumbnailProps): JSX.Element {
+  return isPageFile(file) ? <PageThumbnail file={file} visible={visible} footed={footed} /> : <DrawnThumbnail file={file} visible={visible} />
 }
 
-export function loadThumbnail(fileId: string, provisional = false): Promise<string | null> {
-  const existing = thumbnailCache.get(fileId)
-  if (existing && !(existing.expiresAtMs !== undefined && Date.now() >= existing.expiresAtMs - EXPIRY_MARGIN_MS)) {
-    return existing.url
-  }
-  const entry: { url: Promise<string | null>; expiresAtMs?: number } = { url: Promise.resolve(null) }
-  const promise = fetch(`/api/documents/${fileId}/thumbnail`)
-    .then((r) => {
-      if (!r.ok) {
-        if (r.status === 404) return null
-        throw new Error(`thumbnail ${r.status}`)
-      }
-      return r.json()
-    })
-    .then((data) => (data && typeof data.url === 'string' ? data.url : null))
-    .then((url) => {
-      if (url === null && provisional) thumbnailCache.delete(fileId)
-      if (url) entry.expiresAtMs = signedUrlExpiresAtMs(url)
-      return url
-    })
-  promise.catch(() => thumbnailCache.delete(fileId))
-  entry.url = promise
-  thumbnailCache.set(fileId, entry)
-  return promise
-}
-
-export function ThumbnailWithFallback({ file, visible = true }: { file: FileItem; visible?: boolean }) {
+function DrawnThumbnail({ file, visible }: { file: FileItem; visible: boolean }) {
   const t = useTranslations(filesCopy)
   const kind = inferDocumentKind(file)
+  const isModel = isIfcFilename(file.filename)
   const canHaveThumbnail =
+    isModel ||
     !file.mailThread &&
     file.contentType === 'application/pdf' ||
     (file.contentType ?? '').startsWith('image/') ||
     isRenditionSource(file)
   const [state, setState] = useState<ThumbState>(canHaveThumbnail ? 'loading' : 'none')
   const [imgUrl, setImgUrl] = useState<string | null>(null)
+  const [drawn, setDrawn] = useState<string | null>(null)
 
   useEffect(() => {
     if (!canHaveThumbnail) {
@@ -101,39 +83,45 @@ export function ThumbnailWithFallback({ file, visible = true }: { file: FileItem
     }
     if (!visible) return
     let cancelled = false
+    let retry: ReturnType<typeof setTimeout> | undefined
+    const ask = (tries: number): void => {
+      loadThumbnail(file.id, isSettlingStatus(file.status))
+        .then(({ url, pending }) => {
+          if (cancelled) return
+          if (url) setImgUrl(url)
+          setState(url ? 'ready' : 'none')
+          if (pending && tries < PENDING_RETRY_MS.length) retry = setTimeout(() => ask(tries + 1), PENDING_RETRY_MS[tries])
+        })
+        .catch(() => {
+          if (!cancelled) setState('error')
+        })
+    }
     setState('loading')
-    loadThumbnail(file.id, isSettlingStatus(file.status))
-      .then((url) => {
-        if (cancelled) return
-        if (url) {
-          setImgUrl(url)
-          setState('ready')
-        } else {
-          setState('none')
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setState('error')
-      })
+    ask(0)
     return () => {
       cancelled = true
+      clearTimeout(retry)
     }
   }, [file.id, canHaveThumbnail, file.status, visible])
 
   if (state === 'ready' && imgUrl) {
     return (
+      <>
+      {drawn !== imgUrl && <Skeleton className="absolute inset-0 h-full w-full rounded-none" />}
       <Image
         src={imgUrl}
         alt=""
         fill
         sizes="(min-width: 1280px) 240px, (min-width: 768px) 33vw, 50vw"
         unoptimized={!isOptimizerEligible(imgUrl)}
-        className="object-cover"
+        className={cn('duration-quick transition-opacity ease-out motion-reduce:transition-none', isModel ? 'object-contain' : 'object-cover', drawn !== imgUrl && 'opacity-0')}
+        onLoad={() => setDrawn(imgUrl)}
         onError={() => {
-          thumbnailCache.delete(file.id)
+          forgetThumbnail(file.id)
           setState('none')
         }}
       />
+      </>
     )
   }
 
@@ -198,12 +186,13 @@ export const FileCard = memo(function FileCard({
   const name = listedFileName(file)
   const thread = Boolean(file.mailThread)
   const threadLabel = useMailThreadKindLabel()
-  const ext = thread ? '' : fileExtensionLabel(file.filename)
-  const hasSize = !thread && typeof file.fileSize === 'number'
+  const kindLabel = thread ? threadLabel : isPageFile(file) ? t('preview.formats.page') : null
+  const ext = kindLabel === null ? fileExtensionLabel(file.filename) : ''
+  const hasSize = kindLabel === null && typeof file.fileSize === 'number'
   const isFailed = file.status === 'failed'
   const failureText = useIngestFailureText(isFailed ? file.errorMessage : null)
   const failureReason = isFailed ? (failureText ?? t('ingestFailure.unknown')) : undefined
-  const showStatus = !!file.status && !isCitableStatus(file.status)
+  const showStatus = showsStatusBadge(file)
   const showSummary = !match && !isFailed && Boolean(hideFooter)
   const isAwaitingSummary = showSummary && !file.summary && isSettlingStatus(file.status)
   const [mediaRef, seen] = useSeenOnce<HTMLDivElement>()
@@ -211,6 +200,7 @@ export const FileCard = memo(function FileCard({
   const dragProps = useDocumentDragProps(file.id, file.folderId ?? null, draggable, file)
   const roving = useRovingItem(rovingKey('file', file.id), name)
   const innerTab = roving ? -1 : undefined
+  const parentPage = isPageFile(file) ? (file.pageFacts?.parent ?? null) : null
 
   return (
     <TileShell
@@ -233,15 +223,6 @@ export const FileCard = memo(function FileCard({
       <div className={cn('absolute left-3.5 z-[1] max-w-[calc(100%-1.75rem)]', showStatus ? 'top-[78px]' : 'top-[102px]')}>
         <OpenMarksChip file={file} name={name} className="bg-background hover:bg-desk" tabIndex={innerTab} />
       </div>
-      {actions && !selection && (
-        <div
-          className="absolute right-0.5 top-[133px] z-[1] pointer-coarse:opacity-100 md:opacity-0 md:group-hover/card:opacity-100 group-focus-within/card:opacity-100 has-[[data-state=open]]:opacity-100 transition-opacity duration-quick ease-out motion-reduce:transition-none"
-          onClick={(event) => event.stopPropagation()}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          {actions}
-        </div>
-      )}
       {/* `aria-current`, not `aria-pressed`: pressing this OPENS the file, it
           does not toggle anything. The card used to close the preview when you
           clicked the row you were already looking at — the one surface in the
@@ -258,7 +239,7 @@ export const FileCard = memo(function FileCard({
         aria-label={ariaLabel}
         aria-busy={isBusy}
         data-testid={testId}
-        className={cn("group relative flex w-full min-w-0 flex-col overflow-visible text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50", hideFooter && "flex-1")}
+        className={cn("group relative flex w-full min-w-0 flex-col overflow-visible text-left focus-visible:ring-2 focus-visible:ring-ring/50", hideFooter && "flex-1")}
       >
         {/* The tile is on the page, no white block: a row's leftover height goes
             BELOW the meta line (the footer grows), so every meta line of a row
@@ -271,7 +252,7 @@ export const FileCard = memo(function FileCard({
             ref={mediaRef}
             className="h-[124px]"
           >
-            <ThumbnailWithFallback file={file} visible={seen} />
+            <ThumbnailWithFallback file={file} visible={seen} footed={showStatus || (file.marks ? hasLiveMarks(file.marks) : false)} />
             {showStatus && (
               <DocumentStatusBadge
                 status={file.status}
@@ -299,7 +280,7 @@ export const FileCard = memo(function FileCard({
             {/* Two lines at most, whole and broken between words, else cut in the middle (`FileName`, findings 5 and 17).
                 The first line leaves its end to the ⋯, which stands there; the second has the whole width. */}
             <p className="text-name text-foreground min-w-0">
-              <FileName text={name} lines={2} firstLineInset={actions && !selection ? TILE_ACTIONS_INSET : 0} />
+              <FileName text={name} lines={2} firstLineInset={actions ? TILE_ACTIONS_INSET : 0} />
             </p>
             {/* A byline, directly under the name — who WROTE this. It is not in
                 the footer, because the footer is where the faces and the word
@@ -329,14 +310,19 @@ export const FileCard = memo(function FileCard({
               <div className="mt-1 flex min-h-5 flex-wrap items-center gap-1.5">
                 <OlderRevisionBadge file={file} />
               </div>
+            ) : hasUnconfirmedNewer(file) ? (
+              <div className="mt-1 flex min-h-5 flex-wrap items-center gap-1.5">
+                <UnconfirmedNewerBadge file={file} />
+              </div>
             ) : (
-              (documentBadgeState({ versionState: file.versionState, versionCount: file.versionCount, authoredBy: file.authoredBy }) !== null || revisionCount(file) > 1) && (
+              (documentBadgeState(approvalSubjectOf(file)) !== null || revisionCount(file) > 1) && (
                 <div className="mt-1 flex min-h-5 min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                   {(file.versionCount ?? 0) > 1 && (
                     <DocumentVersionStateBadge
                       versionState={file.versionState}
                       versionCount={file.versionCount}
                       authoredBy={file.authoredBy}
+                      isPage={isPageFile(file)}
                     />
                   )}
                   <RevisionCount file={file} />
@@ -368,6 +354,15 @@ export const FileCard = memo(function FileCard({
           </div>
         </FileTileBody>
       </button>
+      {actions && !selection && (
+        <div
+          className="absolute right-0.5 top-[133px] z-[1] pointer-coarse:opacity-100 md:opacity-0 md:group-hover/card:opacity-100 group-focus-within/card:opacity-100 has-[[data-state=open]]:opacity-100 transition-opacity duration-quick ease-out motion-reduce:transition-none"
+          onClick={(event) => event.stopPropagation()}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          {actions}
+        </div>
+      )}
       {/* The footer is the button's sibling, not its child: it carries
           the agent's filing chip, a button of its own, on the left, and a button
           cannot hold a button. A click on the rest of it opens the file as the
@@ -395,12 +390,17 @@ export const FileCard = memo(function FileCard({
           </span>
           {/* Where it lies, a line of its own over the facts: on one line with them „Berichte“ was cut to „Beric…“. */}
           {where && <FolderPlace place={where} onOpen={onWhere} tabIndex={innerTab} className="order-first basis-full" testId="file-card-where" />}
+          {parentPage && (
+            <span className="order-first block min-w-0 basis-full truncate" title={parentPage.title} data-testid="file-card-in-page">
+              {t('list.inPage', { title: parentPage.title })}
+            </span>
+          )}
           {/* On a 156px card the size and the age are about 125px, so the
               phone's card keeps 10px of padding (the title's too) and a tighter
               gap: the age used to run into the edge the title keeps clear. */}
           <span className="flex min-w-0 max-w-full items-center gap-1" /* the dot's 4px each side: the width of the bound text join (`CLAUSE_JOIN`) */>
             {/* The format in words, with the facts: a type is not a signal, so it is ink like them, never a tinted chip. */}
-            {thread && <span className="font-medium" data-testid="file-card-kind">{threadLabel}</span>}
+            {kindLabel && <span className="font-medium" data-testid="file-card-kind">{kindLabel}</span>}
             {ext !== '' && <span className="shrink-0 font-medium uppercase tracking-wide">{ext}</span>}
             {hasSize && (
               <>
@@ -409,8 +409,14 @@ export const FileCard = memo(function FileCard({
               </>
             )}
             <span className="flex min-w-0 items-center gap-1 group-has-[[data-slot=filing-chip]]/foot:@max-[14rem]/foot:hidden">
-              {(ext !== '' || hasSize || thread) && <FactDot />}
-              <TimeAgo date={file.createdAt} locale={locale} className="min-w-0 truncate tabular-nums" />
+              {(ext !== '' || hasSize || kindLabel) && <FactDot />}
+              <TimeAgo date={lastEditOf(file)} locale={locale} className="min-w-0 shrink-0 truncate tabular-nums" />
+              {file.pageFacts?.editedBy && (
+                <>
+                  <FactDot />
+                  <span className="min-w-0 truncate" data-testid="file-card-edited-by">{file.pageFacts.editedBy}</span>
+                </>
+              )}
             </span>
           </span>
         </FileTileFooter>

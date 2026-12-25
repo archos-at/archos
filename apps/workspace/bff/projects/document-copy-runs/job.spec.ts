@@ -18,6 +18,7 @@ vi.mock('@/lib/office-shelf/service', () => ({
   isUnderStandards: vi.fn(),
   uploadOfficeShelfDocument: vi.fn(),
 }))
+vi.mock('@/lib/pages/working-copy', () => ({ withNewestBytes: vi.fn() }))
 vi.mock('@/lib/base-knowledge/text-guard', () => ({ licenceOfDocument: vi.fn() }))
 
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
@@ -25,6 +26,7 @@ import { getAccessibleDocument } from '@/lib/documents/access'
 import { deleteDocument } from '@/lib/documents/document-edits'
 import { NameConflictError } from '@/lib/documents/name-conflict'
 import { uploadToShelf } from '@/lib/documents/shelf-upload'
+import { withNewestBytes } from '@/lib/pages/working-copy'
 import { licenceOfDocument } from '@/lib/base-knowledge/text-guard'
 import { assertMoveKeepsOutOfStandards, isUnderStandards, uploadOfficeShelfDocument } from '@/lib/office-shelf/service'
 import { IFC_IN_RESTRICTED_FOLDER } from '@/lib/projects/folder-bin-codes'
@@ -103,13 +105,14 @@ const conflict = {
 
 const stored = (documentId: string, filename: string) => ({ documentId, filename, status: 'uploaded' as const })
 
-const storedSource = (id: string, name: string) => ({ name, type: 'application/pdf', size: 2, fileId: `file_${id}` })
+const storedSource = (id: string, name: string) => ({ name, type: 'application/pdf', size: 2, fileId: `file_${id}`, writtenBy: 'human' })
 
 describe('runCopyItemsSlice', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(updateDocumentCopyRun).mockResolvedValue(runRow())
     vi.mocked(getAccessibleDocument).mockImplementation(async (_session, id) => source(id))
+    vi.mocked(withNewestBytes).mockImplementation((document, make) => make({ fileId: `file_${document.id}`, size: 2, writtenBy: 'human' }))
   })
 
   it('hands each stored file on by its file id, never its bytes, as a new document under its run name in the target folder, and records the copy', async () => {
@@ -131,6 +134,14 @@ describe('runCopyItemsSlice', () => {
       { cursor: 0 }
     )
     expect(result.done).toBe(true)
+  })
+
+  it('copies a page with what was written last and who wrote it, not with the text that settled before', async () => {
+    vi.mocked(findDocumentCopyRun).mockResolvedValue(runRow({ items: [{ id: 'page', name: 'Notiz (Kopie).md' }] }))
+    vi.mocked(withNewestBytes).mockImplementation((_document, make) => make({ fileId: 'file_typed', size: 40, writtenBy: 'agent' }))
+    vi.mocked(uploadToShelf).mockResolvedValue(stored('copy_page', 'Notiz (Kopie).md'))
+    await runCopyItemsSlice(session, payload)
+    expect(uploadToShelf).toHaveBeenCalledWith(session, expect.anything(), expect.objectContaining({ file: expect.objectContaining({ fileId: 'file_typed', size: 40, writtenBy: 'agent' }) }))
   })
 
   it('lists a name the target holds as a conflict, a refused write by its reason, and a held file without copying it', async () => {

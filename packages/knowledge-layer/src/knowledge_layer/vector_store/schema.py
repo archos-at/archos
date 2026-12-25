@@ -23,6 +23,7 @@ LEXICAL = "lexical"
 
 BM25_MODEL = "qdrant/bm25"
 BM25_OPTIONS: dict[str, Any] = {"language": "german", "ascii_folding": True}
+BM25_FOLDED_STOPWORDS = frozenset({"daß", "für", "können", "könnte", "über", "während", "würde", "würden"})
 
 BM25_LENGTH_KEY = "bm25_length"
 BM25_DEFAULT_LENGTH: dict[str, float] = {"k": 1.2, "b": 0.75, "avg_len": 256.0}
@@ -311,7 +312,7 @@ def ensure_payload_indexes(client: QdrantClient, collection: str) -> list[str]:
         logger.error(
             "Qdrant collection %s: the %r full-text index was built differently (%s). Phrase and exact-term "
             "matching on numbers (§ 3, 5.1.1) is wrong until it is rebuilt: copy into a new _vN collection and "
-            "switch the alias (scripts/qdrant_rebuild.py, docs/deployment/qdrant-runbook.md)",
+            "switch the alias (scripts/maintenance/qdrant_rebuild.py, docs/deployment/qdrant-runbook.md)",
             collection,
             TEXT_FIELD,
             drift,
@@ -349,7 +350,8 @@ def identity_mismatch(stored: dict[str, Any] | None, identity: dict[str, str]) -
         return None
     return (
         f"embedding mismatch: Qdrant collection was written with {stored.get(EMBED_IDENTITY_KEYS[1])!r}, "
-        f"this process embeds with {identity.get(EMBED_IDENTITY_KEYS[1])!r}"
+        f"this process embeds with {identity.get(EMBED_IDENTITY_KEYS[1])!r}. Set EMBED_MODEL and EMBED_BASE_URL to the "
+        "embedder that wrote it, or on a dev stack drop the Qdrant volume and let the corpus sync ingest again"
     )
 
 

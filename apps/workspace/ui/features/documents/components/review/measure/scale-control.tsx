@@ -194,7 +194,7 @@ function StepBar({
       aria-label={t('review.measure.scale.steps.label')}
       data-testid="calibration-steps"
       data-step={step}
-      className="flex flex-wrap items-center gap-x-3 gap-y-2"
+      className="arrives flex flex-wrap items-center gap-x-3 gap-y-2"
     >
       <p className="flex min-w-0 flex-1 basis-56 flex-col">
         <span className="text-muted-foreground text-meta tabular-nums">
@@ -330,6 +330,7 @@ export function ScaleControl({
         </PopoverTrigger>
         {anchor.shown && <PopoverAnchor virtualRef={anchor.virtualRef} />}
         <PopoverContent
+          anchoredOnPhone
           side={anchor.shown ? anchor.side : 'bottom'}
           align={anchor.shown && anchor.side !== 'bottom' ? 'start' : 'center'}
           sideOffset={anchor.shown ? 16 : 8}

@@ -1,4 +1,4 @@
-import type { ConfidenceCheck } from '@/lib/conversations/confidence-check'
+import { levelStands, type ConfidenceCheck } from '@/lib/conversations/confidence-check'
 import type { StoredConfidenceStage } from '@/lib/conversations/message-stages'
 import type { ChatMessage } from '../types'
 
@@ -29,6 +29,12 @@ export const unavailableConfidence = (): ConfidenceFields => ({
   confidencePending: undefined,
 })
 
+const withoutUncheckedLevel = (message: ChatMessage): ChatMessage => {
+  if (levelStands(message.confidenceCheck, message.answerConfidenceCappedReason)) return message
+  const { answerConfidence: _unchecked, ...rest } = message
+  return rest
+}
+
 const defined = (fields: ConfidenceFields): Partial<ChatMessage> =>
   Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined))
 
@@ -44,7 +50,7 @@ export const settleStoredConfidence = (
 ): ChatMessage => {
   if (message.stages?.confidence)
     return withFields(message, landedConfidence(message.stages.confidence))
-  if (!message.confidencePending) return message
+  if (!message.confidencePending) return withoutUncheckedLevel(message)
   if (message.confidenceCheck) {
     const { confidencePending: _stale, ...landed } = message
     return landed

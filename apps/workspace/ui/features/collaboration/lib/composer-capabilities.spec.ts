@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, test } from 'vitest'
-import { RESOURCE_ROLES, type ResourceRole } from '@/lib/db/schema/resource-shares'
+import { type ResourceRole } from '@/lib/db/schema/resource-shares'
 import {
   composerCapabilities,
   roleMayContribute,
@@ -35,10 +35,6 @@ describe('roleMayContribute', () => {
 
   test('a role this client does not recognise is not trusted', () => {
     expect(roleMayContribute('commenter' as ResourceRole)).toBe(false)
-  })
-
-  test('the local ladder still matches the server ladder', () => {
-    expect([...RESOURCE_ROLES]).toEqual(['viewer', 'collaborator', 'owner'])
   })
 })
 

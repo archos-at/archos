@@ -2,6 +2,7 @@ import type { JSX } from 'react'
 import { useMemo } from 'react'
 import { FilePlus2, FolderPlus, Files, RefreshCw, ShieldCheck } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { StatCardIcon, type StatCardIconTone } from '@/components/ui/stat-card'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -119,8 +120,12 @@ function ConflictSection({
   const inDrop = rows.length - held
   return (
     <DecisionSection icon={Files} title={t('folderUpload.conflicts.title', { count: rows.length })} data-testid="folder-upload-conflicts">
-      {held > 0 && <DecisionNote>{t('folderUpload.conflicts.heldNote', { count: held })}</DecisionNote>}
-      {inDrop > 0 && <DecisionNote>{t('folderUpload.conflicts.dropNote', { count: inDrop })}</DecisionNote>}
+      <Arrival>
+        {held > 0 && <DecisionNote>{t('folderUpload.conflicts.heldNote', { count: held })}</DecisionNote>}
+      </Arrival>
+      <Arrival>
+        {inDrop > 0 && <DecisionNote>{t('folderUpload.conflicts.dropNote', { count: inDrop })}</DecisionNote>}
+      </Arrival>
       <NameConflictList
         rows={rows}
         operation="upload"

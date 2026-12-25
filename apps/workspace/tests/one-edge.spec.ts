@@ -1,4 +1,4 @@
-// @disk-inputs: app/**, ui/**, shared/**
+// @disk-inputs: app/**, shared/**, ui/**
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import postcss from 'postcss'
@@ -17,7 +17,7 @@ import { Toaster } from '@/components/ui/sonner'
 
 const ROOT = join(__dirname, '..')
 
-const RINGED_SHADOW = /^(?:[a-z-]+:|data-\[[^\]]+\]:)*shadow(?:-(?:2xs|xs|sm|md|list|lg|xl|sheet))?$/
+const RINGED_SHADOW = /^(?:[a-z-]+:|data-\[[^\]]+\]:)*shadow(?:-(?:hairline|xs|sm|md|list|lg|xl|sheet))?$/
 const NEUTRAL_BORDER = /^(?:dark:)?border$/
 const SHADOWED_PRIMITIVES = new Set([
   'Card',
@@ -150,8 +150,8 @@ const SHARED_SURFACES: Array<[string, () => Promise<Element>]> = [
 
 describe('a surface draws one edge', () => {
   it('no class string sets a neutral border beside a ringed shadow', () => {
-    const offenders = productionSources()
-      .filter((file) => /^(app|ui|shared)\//.test(file) && !file.startsWith('app/dev/'))
+    const offenders = productionSources(ROOT, ['app', 'ui', 'shared'])
+      .filter((file) => !file.startsWith('app/dev/'))
       .flatMap(offendersIn)
     expect(offenders).toEqual([])
   })

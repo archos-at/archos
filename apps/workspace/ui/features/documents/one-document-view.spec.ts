@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: app/**, ui/**
 import { posix } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -25,7 +26,7 @@ const SHELF_WORKSPACES = [
 
 const ROUTES = 'app/app/'
 
-const sources = productionSources().filter((path) => path.startsWith('app/') || path.startsWith('ui/'))
+const sources = productionSources(process.cwd(), ['app', 'ui'])
 const product = sources.filter((path) => !path.startsWith('app/dev/'))
 const parsed = new Map(product.map((path) => [path, parseSource(path)]))
 

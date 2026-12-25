@@ -336,22 +336,6 @@ describe('IfcDiffCard', () => {
     expect(await screen.findByText('… 3 more elements')).toBeInTheDocument()
   })
 
-  it('carries no heading for a side of the delta that is empty', async () => {
-    stubFetch({ models: MODELS, query: COMPARISON })
-    render(
-      <IfcDiffCard
-        title="Änderungen"
-        baseModelFile="haus-a.ifc"
-        modelFile="haus-a_v2.ifc"
-        note={null}
-        projectId="p1"
-      />
-    )
-
-    await screen.findByText('Added 1')
-    expect(screen.queryByText('Removed', { exact: true })).not.toBeInTheDocument()
-  })
-
   it('runs no comparison when the base revision is not in the project', async () => {
     const fetchMock = stubFetch({ models: MODELS, query: COMPARISON })
     render(

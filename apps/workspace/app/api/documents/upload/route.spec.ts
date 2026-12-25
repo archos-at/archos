@@ -12,7 +12,7 @@ vi.mock('@/lib/auth/require-auth', () => ({
     userId: 'user-1',
     organizationId: 'org-1',
     email: 'test@grid.com',
-    role: 'admin',
+    role: 'member',
     permissions: [],
     featureFlags: null,
   }),
@@ -20,8 +20,13 @@ vi.mock('@/lib/auth/require-auth', () => ({
 vi.mock('@/lib/documents/shelf-upload', () => ({
   uploadDocument: vi.fn(),
 }))
+vi.mock('@/lib/office-shelf/office-pages', () => ({ joinOfficePages: vi.fn() }))
+vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn() }))
+vi.mock('@/lib/conversations/restricted-egress', () => ({ requireMayFileFrom: vi.fn() }))
 vi.mock('@/lib/base-knowledge/office/norm-intake', () => ({ uploadToOfficeShelf: vi.fn() }))
 
+import { joinOfficePages } from '@/lib/office-shelf/office-pages'
+import { uploadToOfficeShelf } from '@/lib/base-knowledge/office/norm-intake'
 import { uploadDocument } from '@/lib/documents/shelf-upload'
 import { POST } from './route'
 
@@ -38,6 +43,26 @@ const post = (fields: Record<string, string>) => {
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(uploadDocument).mockResolvedValue({ documentId: 'd1', status: 'uploaded', filename: 'x.pdf' })
+})
+
+describe('POST /api/documents/upload — from a chat into the office library', () => {
+  const fromChat = () => post({ scope: 'office_shelf', projectId: '', originConversationId: 'conv-1', folderId: 'f-1' })
+
+  it('takes a page or a picture for one from everyone in the office', async () => {
+    vi.mocked(joinOfficePages).mockResolvedValue(true)
+    vi.mocked(uploadToOfficeShelf).mockResolvedValue({ documentId: 'd1', status: 'uploaded', filename: 'x.md' })
+
+    expect((await fromChat()).status).toBe(200)
+    expect(joinOfficePages).toHaveBeenCalledWith('org-1', [expect.objectContaining({ name: 'EG_Grundriss_Index_C.pdf' })], 'f-1')
+    expect(uploadToOfficeShelf).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses any other file of who does not manage the library', async () => {
+    vi.mocked(joinOfficePages).mockResolvedValue(false)
+
+    expect((await fromChat()).status).toBe(403)
+    expect(uploadToOfficeShelf).not.toHaveBeenCalled()
+  })
 })
 
 describe('POST /api/documents/upload — a folder that holds the name', () => {

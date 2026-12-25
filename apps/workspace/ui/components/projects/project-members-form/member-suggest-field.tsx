@@ -18,6 +18,7 @@ interface MemberSuggestFieldProps {
   placeholder: string
   members: Member[]
   roleLabel: (role: ProjectRole) => string
+  canInvite?: boolean
   containerClassName?: string
 }
 
@@ -26,6 +27,7 @@ export function MemberSuggestField({
   placeholder,
   members,
   roleLabel,
+  canInvite = false,
   containerClassName,
 }: MemberSuggestFieldProps): JSX.Element {
   const t = useTranslations(membersCopy)
@@ -108,6 +110,7 @@ export function MemberSuggestField({
           />
         </PopoverAnchor>
         <PopoverContent
+          anchoredOnPhone
           align="start"
           sideOffset={4}
           className="max-h-72 w-[var(--radix-popover-trigger-width)] overflow-y-auto rounded-surface p-1"
@@ -121,7 +124,7 @@ export function MemberSuggestField({
           >
             {suggestions.length === 0 ? (
               <p className="text-muted-foreground px-3 py-2.5 text-sm">
-                {t('invite.noSuggestions')}
+                {t(canInvite ? 'invite.noSuggestionsInvite' : 'invite.noSuggestions')}
               </p>
             ) : (
               suggestions.map((member, index) => (
@@ -146,7 +149,7 @@ export function MemberSuggestField({
                     <span className="text-muted-foreground truncate text-xs">{member.email}</span>
                   </div>
                   <span className="text-muted-foreground shrink-0 text-xs">
-                    {member.role ? roleLabel(member.role) : t('roster.noAccess')}
+                    {member.role ? roleLabel(member.role) : t(member.officeAccess ? 'roster.officeAccess' : 'roster.noAccess')}
                   </span>
                 </div>
               ))

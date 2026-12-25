@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    When the chat asks you a question and you answer it the moment it appears,
+    your answer is no longer turned away.

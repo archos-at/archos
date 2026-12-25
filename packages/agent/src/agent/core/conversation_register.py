@@ -26,18 +26,15 @@ from agent.common.turn_decision import TurnDecision
 from agent.common.turn_decision import TurnFocus
 from agent.common.turn_decision import bind_turn_decision
 from agent.common.turn_decision import fetch_turn_decision
+from agent.common.wire_steps import StatusStep
 from agent.common.wire_v2 import EventBody
 from agent.common.wire_v2 import RunFinishedBody
-from agent.common.wire_v2 import StatusStep
 from agent.common.wire_v2 import StepFinishedBody
 from agent.conversation_context import register_context_appender
 from agent.core.deep.build import build_deep_chat
 from agent.core.deep.harness import DeepChatHarness
+from agent.core.deep.resume import answers_a_question
 from agent.core.models import ConversationState
-from agent.knowledge.inventory import get_turn_documents
-from agent.knowledge.inventory import set_inventory_drops
-from agent.knowledge.inventory import set_norm_families
-from agent.knowledge.inventory import set_turn_documents
 from agent.knowledge.restricted_use import CrossProjectTurn
 from agent.knowledge.restricted_use import bind_cross_project_turn
 from agent.knowledge.restricted_use import bind_restricted_use
@@ -45,6 +42,10 @@ from agent.knowledge.restricted_use import nothing_drawable
 from agent.knowledge.restricted_use import restricted_use_from_decision
 from agent.knowledge.restricted_use import without_restricted
 from agent.knowledge.scoping import get_scoped_collections_from_context
+from agent.knowledge.turn_inventory import get_turn_documents
+from agent.knowledge.turn_inventory import set_inventory_drops
+from agent.knowledge.turn_inventory import set_norm_families
+from agent.knowledge.turn_inventory import set_turn_documents
 from agent.memory.shown_notes import ShownNotes
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
 from agent.observability.turn_outcome import record_turn_facts
@@ -323,7 +324,7 @@ async def _prepare_turn(
     if (waiting := pending_uploads(inventory)) is not None:
         yield StepFinishedBody(step=waiting)
         inventory = await wait_for_uploads(without_restricted(scope), inventory)
-    set_turn_documents(inventory.all_documents or inventory.available_documents)
+    set_turn_documents(inventory.all_documents or inventory.available_documents, unread=inventory.unread)
     set_norm_families(inventory.norm_families)
     set_inventory_drops(inventory.inventory_drops)
     turn_file_kinds.set_stated(context.project_models)
@@ -346,6 +347,7 @@ async def _answer(turn: _Turn, *, message_id: str, stream: bool) -> AsyncIterato
         temporary=turn.context.temporary,
         personal_memory=turn.context.personal_memory,
         answer_message_id=message_id if turn.context.stage_facts.ws_parent_id else None,
+        resumes=answers_a_question(),
     ) as registries:
         answering = answer_turn(
             turn.agent,

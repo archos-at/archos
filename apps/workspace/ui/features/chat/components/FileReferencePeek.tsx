@@ -4,15 +4,16 @@ import type { FC } from 'react'
 import { ArrowUpRight, FileWarning } from 'lucide-react'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
+import { filesCopy } from '@/i18n/namespaces/files'
 import { formatBytes } from '@/lib/format'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import { SectionLabel } from '@/components/ui/section-label'
 import { cn } from '@/lib/utils'
-import { extChipTint, fileExtensionLabel } from '@/features/documents/document-kind'
+import { extChipTint, fileExtensionLabel, isPageFile } from '@/features/documents/document-kind'
 import { isCitable, isFailedStatus, isHeldStatus, isNeverIndexed } from '@/features/documents/components/document-status'
 import { IngestionGlyph } from '@/features/documents/components/ingestion-atoms'
 import type { StoredFile } from '@/features/documents/hooks/use-surfaced-documents'
-import { PEEK_ACTION_CLASSES } from './CitationPeek'
+import { PEEK_ACTION_CLASSES } from './citation-card'
 
 export const FileReferencePeek: FC<{
   stored: StoredFile
@@ -20,10 +21,12 @@ export const FileReferencePeek: FC<{
   onOpen: () => void
 }> = ({ stored, writtenAs, onOpen }) => {
   const t = useTranslations(chatCopy)
+  const filesT = useTranslations(filesCopy)
   const { locale } = useLocale()
   const { file } = stored
-  const name = documentDisplayName(file)
-  const ext = fileExtensionLabel(file.filename)
+  const name = documentTitle(file)
+  const isPage = isPageFile(file)
+  const ext = isPage ? filesT('preview.formats.page') : fileExtensionLabel(file.filename)
   const tint = extChipTint(ext)
 
   const notIndexed = isNeverIndexed(file)
@@ -54,12 +57,12 @@ export const FileReferencePeek: FC<{
         {/* Only when the answer spelled it differently from the file's own name
             — a rename, or a different case. Printing the filename under a name
             that IS the filename would be the same string twice. */}
-        {name !== file.filename && (
+        {!isPage && name !== file.filename && (
           <p className="mt-0.5 truncate text-xs text-muted-foreground" title={file.filename}>
             {file.filename}
           </p>
         )}
-        {writtenAs && writtenAs !== file.filename && writtenAs !== name && (
+        {writtenAs && writtenAs !== file.filename && nameWithoutMarkdownEnding(writtenAs) !== name && (
           <p className="mt-0.5 truncate text-xs text-muted-foreground">
             {t('fileReference.writtenAs', { name: writtenAs })}
           </p>

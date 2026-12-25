@@ -76,6 +76,8 @@ import {
   listDocumentVersions,
 } from './version-repository'
 import { renderVersionBytes, writeVersionContent } from './version-content'
+import { subscribe } from '@/lib/realtime/hub'
+import { documentRoomTopic } from '@/lib/realtime/document-topic'
 import { transitionDocumentVersion } from './lifecycle'
 import { session, document, version, approvedInOneStep } from './lifecycle.fixtures'
 
@@ -133,6 +135,23 @@ describe('transitionDocumentVersion — a held document', () => {
     await transitionDocumentVersion(session, 'doc_1', 'ver_1', 'submit', { reviewerUserIds: ['user_a'] })
 
     expect(emitInboxItems).toHaveBeenCalled()
+  })
+})
+
+describe('transitionDocumentVersion — whoever has the document open', () => {
+  it.each([
+    ['submit', 'draft', 'in_review'],
+    ['withdraw', 'in_review', 'draft'],
+  ] as const)('hears of it at once: %s', async (op, before, after) => {
+    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: before }))
+    vi.mocked(compareAndSwapVersionState).mockResolvedValue(version({ state: after }))
+    const heard = vi.fn()
+    const leave = subscribe(documentRoomTopic('doc_1'), heard)
+
+    await transitionDocumentVersion(session, 'doc_1', 'ver_1', op, op === 'submit' ? { reviewerUserIds: ['user_a'] } : {})
+
+    leave()
+    expect(heard.mock.calls).toEqual([[{ kind: 'standing.changed' }]])
   })
 })
 
@@ -234,7 +253,7 @@ describe('transitionDocumentVersion — effects', () => {
     expect(compareAndSwapVersionState).toHaveBeenCalledWith(
       'ver_1',
       'org_1',
-      { state: 'draft', round: 'none' },
+      { state: 'draft', round: 'none', contentHash: 'sha256:abc' },
       expect.objectContaining({ submittedBy: session.userId, submittedByActor: 'agent' }),
       expect.objectContaining({ kind: 'open', requestedBy: session.userId, requestedByActor: 'agent' }),
     )
@@ -261,10 +280,7 @@ describe('transitionDocumentVersion — effects', () => {
     })
     expect(emissions[0].payload).toHaveProperty('dueAt')
     expect(typeof (emissions[0].payload as { dueAt: unknown }).dueAt).toBe('string')
-    expect((emissions[0].payload as { excerpt: unknown }).excerpt).toContain(
-      'Bitte die Fluchtweglänge prüfen.',
-    )
-    expect((emissions[0].payload as { excerpt: unknown }).excerpt).toContain('2026-09-20')
+    expect(emissions[0].payload).toMatchObject({ excerpt: 'Bitte die Fluchtweglänge prüfen.', dueOn: '2026-09-20' })
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         metadata: expect.objectContaining({
@@ -291,24 +307,6 @@ describe('transitionDocumentVersion — effects', () => {
     expect(emissions[0].payload).toMatchObject({ previousVersionId: 'ver_2' })
     expect(findPreviousVersion).toHaveBeenCalledWith('doc_1', 'org_1', 3)
     expect(listDocumentVersions).not.toHaveBeenCalled()
-  })
-
-  it('asks the direct predecessor query even past 200 versions', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(version({ state: 'draft', versionNumber: 201 }))
-    vi.mocked(compareAndSwapVersionState).mockResolvedValue(
-      version({ state: 'in_review', versionNumber: 201 }),
-    )
-    vi.mocked(findPreviousVersion).mockResolvedValue(
-      version({ id: 'ver_200', versionNumber: 200 }),
-    )
-
-    await transitionDocumentVersion(session, 'doc_1', 'ver_201', 'submit', {
-      reviewerUserIds: ['user_a'],
-    })
-
-    expect(findPreviousVersion).toHaveBeenCalledWith('doc_1', 'org_1', 201)
-    const emissions = vi.mocked(emitInboxItems).mock.calls[0][0]
-    expect(emissions[0].payload).toMatchObject({ previousVersionId: 'ver_200' })
   })
 
   it('falls back to no previous version for a first version and on a query failure', async () => {

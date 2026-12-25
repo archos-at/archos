@@ -13,6 +13,7 @@ import {
   renameBaseKnowledgeFolder,
   type BaseKnowledgeEntry,
 } from '@/adapters/api/base-knowledge-client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadError } from '@/components/ui/load-error'
@@ -375,7 +376,7 @@ export function BaseKnowledgeWorkspace({ trailingActions, organizationName = nul
         data-testid="base-knowledge-scroll"
       >
         <div className="listing-container flex flex-col gap-8 px-4 pb-8 pt-6 md:px-8">
-          {list && !location.entryId && guideOpen && <Guide onClose={() => setGuideChoice(false)} />}
+          <Arrival>{list && !location.entryId && guideOpen && <Guide onClose={() => setGuideChoice(false)} />}</Arrival>
           {body()}
         </div>
       </div>

@@ -14,11 +14,11 @@
 !**/.env.example
 
 # ---- Python ----
-__pycache__/
-*.py[cod]
+**/__pycache__/
+**/*.py[cod]
 *$py.class
 *.so
-*.egg-info/
+**/*.egg-info/
 *.egg
 .eggs/
 build/
@@ -42,10 +42,10 @@ env/
 # ---- IDE ----
 .vscode/
 .idea/
-*.swp
-*.swo
-*~
-.DS_Store
+**/*.swp
+**/*.swo
+**/*~
+**/.DS_Store
 
 # ---- Testing ----
 .pytest_cache/

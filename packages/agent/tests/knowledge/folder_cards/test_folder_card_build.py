@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -91,9 +92,6 @@ class TestValidate:
         with pytest.raises(ValueError):
             build.validate(_reply(abstract="   "), INPUTS)
 
-    def test_the_abstract_hash_ignores_whitespace(self):
-        assert build.abstract_hash("Ein  Ordner.\n") == build.abstract_hash("Ein Ordner.")
-
 
 class TestPrompt:
     def test_the_prompt_lists_children_and_marks_the_data(self):
@@ -156,6 +154,18 @@ class TestGenerate:
         direct_trace._provider.force_flush()
         (span,) = exporter.get_finished_spans()
         assert span.attributes["langfuse.observation.level"] == "ERROR"
+
+    async def test_a_key_fact_in_another_shape_costs_that_fact_and_not_the_card(self, exporter):
+        fact = _fact("Das Gutachten liegt vor.", "Brandschutz.pdf")
+        garbled = json.dumps({"completionState": "done", "type": "fact"})
+        model = FakeModel(
+            lambda _: {"abstract": "Gutachten.", "key_facts": [garbled, json.dumps(fact), {"statement": "?"}]}
+        )
+
+        generation = await build.generate(INPUTS, model)
+
+        assert generation.reply.abstract == "Gutachten."
+        assert [raw.model_dump() for raw in generation.reply.key_facts] == [fact]
 
     async def test_a_reply_cut_off_at_the_output_cap_is_asked_again_with_twice_the_room(self, exporter):
         model = _CutOff(fits_at=build.MAX_OUTPUT_TOKENS * 2)

@@ -57,6 +57,8 @@ const ORG = 'org-1'
 const DIGEST = '00000000-0000-4000-8000-0000000000d1'
 const PUBLISHED = '00000000-0000-4000-8000-0000000000e1'
 
+const ADDED = '2026-10-19T10:49:00.000Z'
+
 function row(document: Partial<Document>, extra: Partial<Omit<DeclarableDocument, 'document'>> = {}): DeclarableDocument {
   return {
     document: makeDocument({
@@ -67,11 +69,13 @@ function row(document: Partial<Document>, extra: Partial<Omit<DeclarableDocument
       status: 'uploaded',
       contentHash: 'sha256:aa',
       authoredBy: 'user',
+      createdAt: new Date(ADDED),
       ...document,
     }),
     inTheBin: false,
     publishedFileId: null,
     publishedContentHash: null,
+    publishedByAgent: false,
     digestFileId: null,
     ...extra,
   }
@@ -105,7 +109,7 @@ describe('declareDocuments', () => {
         folder: 'Pläne',
         wanted: 'searchable',
         round: 0,
-        reading: { priority: 'normal', facts: { filed_mail: false, superseded: false, project: null }, screening: { check: 'off' } },
+        reading: { priority: 'normal', facts: { added: ADDED, filed_mail: false, superseded: false, project: null }, screening: { check: 'off' } },
       },
     ])
     expect(stampDeclarations).toHaveBeenCalledWith(ORG, [
@@ -333,6 +337,30 @@ describe('declareDocuments', () => {
     expect(stampDeclarations).toHaveBeenCalledWith(ORG, [expect.objectContaining({ metadata: expect.objectContaining({ ingestContentHash: 'sha256:pub' }) })])
   })
 
+  describe('a page', () => {
+    const authorshipOfPage = async (document: Partial<Document>, publishedByAgent: boolean, approvedBy: string | null = null) => {
+      vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ filename: 'Bauablauf.md', contentType: 'text/markdown', ...document }, { publishedFileId: PUBLISHED, publishedByAgent })])
+      vi.mocked(findPublishedVersion).mockResolvedValue({ id: 'ver-2', approvedBy } as Awaited<ReturnType<typeof findPublishedVersion>>)
+      vi.mocked(agentProvenance).mockResolvedValue({ approved_by: 'Maria Huber', approved_at: '2026-12-01T00:00:00.000Z', producer: null })
+      await declareDocuments(ORG, ['doc-1'])
+      return declared()[0].reading.facts?.written_by_agent
+    }
+
+    it('whose current text the agent wrote is told as written by it and approved by nobody', async () => {
+      expect(await authorshipOfPage({}, true)).toEqual({ approved_by: null, approved_at: null, producer: null })
+    })
+
+    it('that a person approved in a review names them', async () => {
+      expect(await authorshipOfPage({}, true, 'user_maria')).toMatchObject({ approved_by: 'Maria Huber' })
+    })
+
+    it('that a person edited since is theirs, and so is an uploaded file an agent revised', async () => {
+      expect(await authorshipOfPage({}, false)).toBeUndefined()
+      vi.mocked(files.declareMany).mockClear()
+      expect(await authorshipOfPage({ filename: 'plan.pdf', contentType: 'application/pdf' }, true)).toBeUndefined()
+    })
+  })
+
   it('tells the service a document was filed from a mail, and the facts of its project', async () => {
     vi.mocked(listDeclarableDocuments).mockResolvedValue([row({ projectId: 'proj-1', metadata: { filingChoice: { mailOrigin: { messageId: 'm-1' } } } })])
     const project = {
@@ -343,7 +371,7 @@ describe('declareDocuments', () => {
 
     await declareDocuments(ORG, ['doc-1'])
 
-    expect(declared()[0].reading.facts).toEqual({ filed_mail: true, superseded: false, project })
+    expect(declared()[0].reading.facts).toEqual({ added: ADDED, filed_mail: true, superseded: false, project })
   })
 
   it('tells the service what a person decided: tags, topics, the chosen Dokumentart and that a newer Fassung replaced it', async () => {

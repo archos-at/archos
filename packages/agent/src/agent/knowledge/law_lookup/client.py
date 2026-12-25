@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 import httpx
+from public_sources.access import AccessError
 from public_sources.egress import EgressRefused
 from public_sources.engines import EngineError
 from public_sources.routing import source_transport
@@ -96,8 +97,8 @@ class SourceClient:
         except ValueError as exc:
             raise SourceRequestError(f"{self.law.source.id} returned a non-JSON search answer") from exc
         try:
-            return self.law.engine.search(payload)
-        except EngineError as exc:
+            return self.law.access.hits(payload, self.law.engine)
+        except (AccessError, EngineError) as exc:
             raise SourceRequestError(str(exc)) from exc
 
     async def fetch_document(self, url: str) -> Document:

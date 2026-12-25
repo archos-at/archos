@@ -1,3 +1,4 @@
+import { changeDocuments } from '@/lib/documents/document-changes'
 import { z } from 'zod'
 import {
   BIN_PAGE_MAX,
@@ -41,20 +42,22 @@ export class FolderBinRequestError extends ApiRequestError {
   constructor(
     message: string,
     status: number,
-    readonly reason: string | null
+    readonly reason: string | null,
+    readonly folderName: string | null = null
   ) {
     super(message, status)
   }
 }
 
 async function request<T>(url: string, init: RequestInit, schema: z.ZodType<T>): Promise<T> {
-  const response = await fetch(url, init)
+  const response = await (init.method === 'GET' ? fetch(url, init) : changeDocuments(url, init))
   if (!response.ok) {
     const body: unknown = await response.json().catch(() => null)
-    const record = (body ?? {}) as { error?: unknown; details?: { reason?: unknown } }
+    const record = (body ?? {}) as { error?: unknown; details?: { reason?: unknown; folderName?: unknown } }
     const message = typeof record.error === 'string' ? record.error : `Request failed: ${response.status}`
     const reason = typeof record.details?.reason === 'string' ? record.details.reason : null
-    throw new FolderBinRequestError(message, response.status, reason)
+    const folderName = typeof record.details?.folderName === 'string' ? record.details.folderName : null
+    throw new FolderBinRequestError(message, response.status, reason, folderName)
   }
   return schema.parse(await response.json())
 }

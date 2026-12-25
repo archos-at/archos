@@ -5,7 +5,7 @@ import { Link2 } from 'lucide-react'
 import { capturePosthog } from '@/lib/analytics/posthog'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { RisDocumentDialog } from '@/features/knowledge/components/ris-document-dialog'
+import { LawTextDialog } from '@/features/knowledge/components/ris-document-dialog'
 import { SourceSignalChip } from '@/features/layout/components/SourceSignalChip'
 import type { SourceTint } from '@/lib/source-kinds'
 import { citedAndOpenedPage, citedFileName, resolveCitationTarget, type CitationRef } from '../../lib/citations'
@@ -19,9 +19,10 @@ import { useDocumentPreview } from './use-document-preview'
 import { EMPTY_DOCUMENT_TARGET } from './document-target'
 
 export const SourceDocumentDialog: FC<{
+  open?: boolean
   citation: CitationRef
   onClose: () => void
-}> = ({ citation, onClose }) => {
+}> = ({ open = true, citation, onClose }) => {
   const projectId = useChatStore((s) => s.projectId)
   const conversationId = useConversationId()
   const previewIndex = useSourcePreviewIndex(
@@ -86,10 +87,10 @@ export const SourceDocumentDialog: FC<{
 
   if (isRis && target.kind === 'ris') {
     return (
-      <RisDocumentDialog
-        open
-        onOpenChange={(open) => {
-          if (!open) onClose()
+      <LawTextDialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) onClose()
         }}
         url={target.url}
         title={target.title}

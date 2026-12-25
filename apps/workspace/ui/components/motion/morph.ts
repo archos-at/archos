@@ -33,7 +33,7 @@ const clipOf = (element: Element): Inset => {
   return [top, right, bottom, left]
 }
 
-/** A box that opens grows out of its anchor; why and how: design-language.md, "the morph". */
+/** A box that opens grows out of its anchor. */
 export function useMorph(boxRef: RefObject<HTMLElement | null>, open: boolean, anchor: string): void {
   const transition = useMotionToken(motionDeliberateMove)
   const wasOpen = useRef(open)

@@ -10,11 +10,13 @@ import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import type { DayInZone } from '@/lib/day-bound'
 import type { InboxItemType } from '@/lib/db/schema/inbox'
 import type { TaskRun, TaskRunStatus } from '@/lib/db/schema/task-model'
 import type { TaskKind } from '@/lib/db/schema/task-model'
 import { inboxGroupKey } from '@/lib/inbox/registry'
-import { emitInboxItems } from '@/lib/inbox/service'
+import { emitInboxItems, resolveInboxItemsOfMatter } from '@/lib/inbox/service'
+import { bestEffortInbox } from '@/lib/inbox/best-effort'
 import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
 import {
   replaceVersionContent,
@@ -26,6 +28,7 @@ import { openDraftForRevision } from '@/lib/documents/revision'
 import { endingOfClosedRun } from '@/lib/runs/run-ending'
 import { settleRunLedger } from '@/lib/runs/service'
 import { resolvePeople } from '@/lib/sharing/directory'
+import { readableBasis, sessionBasisReader } from './basis-access'
 import { loadRunSummaries, toTaskRunView } from './list-projection'
 import * as repository from './repository'
 import type { KeysetPage } from './repository'
@@ -226,6 +229,16 @@ export async function recordRunOutcome(
 
   const type: InboxItemType = outcome.status === 'success' ? 'task_run.completed' : 'task_run.failed'
   const anchor = run.backendJobId ?? run.id
+  if (outcome.status === 'success' && run.definitionId) {
+    await bestEffortInbox(`settling failures of task ${run.definitionId}`, run.organizationId, () =>
+      resolveInboxItemsOfMatter({
+        organizationId: run.organizationId,
+        recipientUserId: run.requesterUserId,
+        types: ['task_run.failed'],
+        matterKey: `task:${run.definitionId}`,
+      }),
+    )
+  }
   const emitted = await emitInboxItems([
     {
       organizationId: run.organizationId,
@@ -256,7 +269,7 @@ export async function recordRunOutcome(
 export async function listTaskRuns(
   session: AuthorizedSession,
   projectId: string,
-  query: Pick<TaskRunListQuery, 'limit' | 'taskId' | 'kind' | 'status' | 'review'> & { cursor?: string },
+  query: Pick<TaskRunListQuery, 'limit' | 'taskId' | 'kind' | 'status' | 'review'> & { cursor?: string; since?: DayInZone | null },
 ): Promise<KeysetPage<TaskRun>> {
   await requireProjectAccess(session, projectId, 'project:view')
   const page = await repository.listRunPage(projectId, session.organizationId, {
@@ -266,33 +279,37 @@ export async function listTaskRuns(
     kind: query.kind,
     status: query.status,
     review: query.review,
+    since: query.since,
   })
   return { rows: await withoutUnreadableSubjects(session, projectId, page.rows), next: page.next }
 }
 
 export async function toTaskRunViews(
-  organizationId: string,
+  session: AuthorizedSession,
+  projectId: string,
   runs: readonly TaskRun[],
 ): Promise<TaskRunView[]> {
   if (runs.length === 0) return []
-  const [people, summaries] = await Promise.all([
-    resolvePeople(organizationId, [...new Set(runs.map((run) => run.requesterUserId))]),
+  const [people, summaries, readable] = await Promise.all([
+    resolvePeople(session.organizationId, [...new Set(runs.map((run) => run.requesterUserId))]),
     loadRunSummaries(runs),
+    readableBasis(sessionBasisReader(session, projectId), runs.map((run) => run.plan.groundingSnapshot)),
   ])
   return runs.map((run) =>
-    toTaskRunView(run, people.get(run.requesterUserId)?.name ?? null, summaries.get(run.id) ?? null),
+    toTaskRunView(run, people.get(run.requesterUserId)?.name ?? null, summaries.get(run.id) ?? null, readable),
   )
 }
 
 export async function listTaskRunViews(
   session: AuthorizedSession,
   projectId: string,
-  query: TaskRunListQuery,
+  { since, ...query }: Omit<TaskRunListQuery, 'since'> & { since: DayInZone | null },
 ): Promise<TaskRunPage> {
-  const page = await listTaskRuns(session, projectId, query)
+  const page = await listTaskRuns(session, projectId, { ...query, since })
   return {
-    runs: await toTaskRunViews(session.organizationId, page.rows),
+    runs: await toTaskRunViews(session, projectId, page.rows),
     nextCursor: page.next ? encodeDocumentListCursor(page.next) : null,
+    ...(since ? { since: since.day } : {}),
   }
 }
 

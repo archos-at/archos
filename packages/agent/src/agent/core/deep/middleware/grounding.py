@@ -12,6 +12,8 @@ from dataclasses import field
 from typing import Any
 
 from langchain.agents.middleware import AgentMiddleware
+from langchain.agents.middleware import ModelRequest
+from langchain.agents.middleware import ModelResponse
 from langchain_core.messages import ToolMessage
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.types import Command
@@ -36,8 +38,10 @@ from agent.common.nested_calls import Grounded
 from agent.common.tool_facts import ToolFacts
 from agent.common.tool_facts import collecting_facts
 from agent.common.tool_facts import facts_of
+from agent.common.tool_facts import links_of
 from agent.common.tool_facts import with_facts
 from agent.common.tool_facts import without_citations
+from agent.common.workspace_records import CALL_ARGUMENTS
 from agent.core.deep.stack import BuildContext
 from agent.knowledge.restricted_use import admit_tool_results
 
@@ -73,6 +77,13 @@ def with_full_results(messages: Sequence[Any]) -> list[Any]:
     return out
 
 
+def with_result_replaced(message: ToolMessage) -> ToolMessage:
+    held = _held.get()
+    if held is not None:
+        held.full[message.tool_call_id] = message
+    return _kept(message)
+
+
 def is_measured(message: Any) -> bool:
     return facts_of(message).measured
 
@@ -93,6 +104,12 @@ class GroundingMiddleware(AgentMiddleware):
     def __init__(self, source_tool_names: frozenset[str] | None = None) -> None:
         super().__init__()
         self._source_tool_names = source_tool_names
+
+    async def awrap_model_call(
+        self, request: ModelRequest, handler: Callable[[ModelRequest], Awaitable[ModelResponse]]
+    ) -> ModelResponse:
+        _hand_over_links(request.messages)
+        return await handler(request)
 
     async def awrap_tool_call(
         self,
@@ -133,11 +150,18 @@ class GroundingMiddleware(AgentMiddleware):
         self, message: ToolMessage, names: frozenset[str], handles: Mapping[str, str] | None = None
     ) -> Grounded:
         (admitted,) = await admit_tool_results([message])
+        _hand_over_links([admitted])
         registry = get_session_registry()
         labelled = _captured_sources(admitted, names, registry, handles or {})
         shown = _labelled(admitted, labelled)
         cited = tuple(_cite_as(source, passage_id) for source, passage_id in labelled)
         return Grounded(shown.content, cited, admitted.artifact)
+
+
+def _hand_over_links(messages: Sequence[Any]) -> None:
+    registry = get_session_registry()
+    if registry is not None:
+        registry.handed_links.add([url for message in messages for url in links_of(message)])
 
 
 @dataclass
@@ -149,7 +173,8 @@ class _Nested:
 
     async def ground(self, name: str, text: str, artifact: Any, args: Any = None) -> Grounded:
         call_id = f"{self.parent_id}:{len(self.results) + 1}"
-        message = ToolMessage(content=text, name=name, tool_call_id=call_id, artifact=artifact)
+        asked = {CALL_ARGUMENTS: args} if isinstance(args, dict) else {}
+        message = ToolMessage(content=text, name=name, tool_call_id=call_id, artifact=artifact, additional_kwargs=asked)
         names = self.names if self.names is not None else frozenset({name})
         handle = handle_of(name, args)
         grounded = await self.middleware.ground_nested(message, names, {name: handle} if handle != name else None)

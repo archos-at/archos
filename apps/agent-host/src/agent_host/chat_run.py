@@ -43,6 +43,7 @@ from agent.observability.turn_trace import pinned_trace
 from agent.observability.turn_trace import trace_id_for_message
 from agent.turn.annotation_reply import bind_thread_reply
 from agent.turn.annotation_reply import reset_thread_reply
+from agent.turn.context_client import TurnContextError
 from agent.turn.payload import thread_reply_requested
 from agent.turn.payload import turn_surface
 from agent_host.auth.middleware import build_request_trace_tags
@@ -170,11 +171,18 @@ async def _run_in_session(
 DEADLINE_DETAILS = "turn_deadline_exceeded"
 
 
+_ACCESS_REFUSED = frozenset({403, 404})
+
+
 def _error_for(exc: Exception) -> RunErrorBody:
     if isinstance(exc, InteractionExpired):
         return RunErrorBody(code="interaction_expired", message="The question was not answered in time.")
     if isinstance(exc, AuthError):
         return RunErrorBody(code="auth_error", message=exc.error_code, details=str(exc))
+    if isinstance(exc, TurnContextError) and exc.status in _ACCESS_REFUSED:
+        return RunErrorBody(
+            code="access_lost", message="You no longer have access to this conversation.", details=str(exc)
+        )
     if isinstance(exc, TurnDeadlineExceeded):
         return RunErrorBody(
             code="workflow_error",
@@ -222,8 +230,10 @@ async def _end_turn(turn: RunningTurn, request: UserMessage, **drive: Any) -> No
         async with turn.deadline.running():
             await _drive(turn, request, **drive)
     except asyncio.CancelledError:
-        asyncio.current_task().uncancel()
-        await turn.finish_cancelled()
+        try:
+            await turn.finish_cancelled()
+        finally:
+            asyncio.current_task().uncancel()
     except TurnFenced:
         await turn.finish_cancelled()
     except Exception as exc:  # noqa: BLE001 — every failure ends the turn with a RUN_ERROR the client can act on

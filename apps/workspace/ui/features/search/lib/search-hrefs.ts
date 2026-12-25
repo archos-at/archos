@@ -3,6 +3,7 @@ import { BACK_PARAM, reviewFilesHref, withBack, withReviewBack } from '@/feature
 import { PERSONAL_SHELF_PATH } from '@/components/shell/rail-mode'
 import { appReturnPath } from '@/lib/utils/same-origin-path'
 import { documentHref } from '@/features/uploads/lib/upload-summary'
+import { pageForReader } from '@/lib/documents/text-file-name'
 import type { SavedSearchView } from '@/lib/search/saved-search-client'
 import type {
   AnnotationHit,
@@ -17,7 +18,7 @@ import type {
   SearchShelf,
 } from '@/lib/search/search-wire'
 import { SHELF_SEARCH_MODE, SHELF_SEARCH_MODE_PARAM } from '../hooks/use-shelf-search-mode'
-import { EMPTY_SEARCH_STATE, fromSearchBody, writeSearchParams } from './search-url'
+import { EMPTY_SEARCH_STATE, fromSearchBody, withOlderRevisions, writeSearchParams } from './search-url'
 
 function shelfBase(shelf: SearchShelf, projectId: string | null): string {
   if (shelf === 'project' && projectId) return `/app/projects/${encodeURIComponent(projectId)}/files`
@@ -47,11 +48,11 @@ export function searchReturnPath(pathname: string, search: string): string {
 }
 
 export function documentHitHref(
-  hit: Pick<DocumentHit, 'id' | 'shelf' | 'projectId'> & Partial<Pick<DocumentHit, 'passage'>>,
+  hit: Pick<DocumentHit, 'id' | 'shelf' | 'projectId'> & Partial<Pick<DocumentHit, 'passage' | 'filename'>>,
   { back }: HitReturn = {}
 ): string {
   const href = documentHref({ scope: hit.shelf, projectId: hit.projectId }, hit.id) ?? `/app/office-shelf?doc=${encodeURIComponent(hit.id)}`
-  const at = hit.passage ? withDocumentLocus(href, { page: hit.passage.page, highlight: hit.passage.text }) : href
+  const at = hit.passage ? withDocumentLocus(href, { page: pageForReader(hit.filename, hit.passage.page) ?? null, highlight: hit.passage.text }) : href
   return withBack(at, back)
 }
 
@@ -87,8 +88,15 @@ export function conversationHitHref(hit: Pick<ConversationHit, 'id' | 'projectId
   return hit.projectId ? `/app/projects/${encodeURIComponent(hit.projectId)}/chat${session}` : `/app/chat${session}`
 }
 
-export function searchPageHref(text: string, projectId: string | null = null, kinds: readonly SearchKind[] | null = null): string {
-  const query = writeSearchParams({ ...EMPTY_SEARCH_STATE, text, projectId, kinds: kinds ? [...kinds] : null }).toString()
+export function searchPageHref(
+  text: string,
+  projectId: string | null = null,
+  kinds: readonly SearchKind[] | null = null,
+  olderRevisions = false,
+  nearProjectId: string | null = null
+): string {
+  const state = withOlderRevisions({ ...EMPTY_SEARCH_STATE, text, projectId, kinds: kinds ? [...kinds] : null, nearProjectId }, olderRevisions)
+  const query = writeSearchParams(state).toString()
   return query ? `/app/search?${query}` : '/app/search'
 }
 

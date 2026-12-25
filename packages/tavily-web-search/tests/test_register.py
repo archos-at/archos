@@ -65,22 +65,6 @@ class TestDomainFilterKwargs:
         assert "include_domains" not in kwargs
         assert kwargs["exclude_domains"] == OWN
 
-    async def test_include_domains_set_kwarg_present(self, fake_langchain_tavily):
-        config = TavilyWebSearchToolConfig(include_domains=["ris.bka.gv.at", "eur-lex.europa.eu"])
-        await _run_search(config)
-
-        kwargs = _construction_kwargs(fake_langchain_tavily)
-        assert kwargs["include_domains"] == ["ris.bka.gv.at", "eur-lex.europa.eu"]
-        assert kwargs["exclude_domains"] == OWN
-
-    async def test_exclude_domains_set_kwarg_present(self, fake_langchain_tavily):
-        config = TavilyWebSearchToolConfig(exclude_domains=["spam.example"])
-        await _run_search(config)
-
-        kwargs = _construction_kwargs(fake_langchain_tavily)
-        assert kwargs["exclude_domains"] == ["spam.example", *OWN]
-        assert "include_domains" not in kwargs
-
     async def test_both_domain_lists_set(self, fake_langchain_tavily):
         config = TavilyWebSearchToolConfig(
             include_domains=["a.example"],
@@ -272,7 +256,7 @@ class TestWebIsNoSourceForLaw:
     @pytest.fixture
     def searched(self, fake_langchain_tavily):
         from agent.common.norm_registry import NormFamily
-        from agent.knowledge.inventory import set_norm_families
+        from agent.knowledge.turn_inventory import set_norm_families
 
         set_norm_families([NormFamily(key="2", members=("2",), files=("oib-rl_2_ausgabe_mai_2023.pdf",))])
         fake_langchain_tavily.return_value.ainvoke = AsyncMock(

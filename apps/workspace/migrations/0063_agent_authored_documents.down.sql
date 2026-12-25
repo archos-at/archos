@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0063: documents forget who wrote them, and a project may hold two
 -- folders with the same name again.
 --

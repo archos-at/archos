@@ -21,6 +21,12 @@ export type Dictionary = Pick<FullDictionary, 'dossier' | 'searchExport'>
 type ColumnKey = keyof Dictionary['searchExport']['columns']
 type Cell = string | number | null
 
+function currentWords(hit: DocumentHit, { searchExport }: Dictionary): string {
+  if (hit.superseded) return searchExport.no
+  if (!hit.newest) return searchExport.yes
+  return hit.newest.standing === 'unclear' ? searchExport.unclear : searchExport.unconfirmed
+}
+
 const COLUMNS: ReadonlyArray<{ key: ColumnKey; value: (hit: DocumentHit, dictionary: Dictionary) => Cell; width: number }> = [
   { key: 'planNumber', value: (hit) => hit.planNumber, width: 14 },
   { key: 'planIndex', value: (hit) => hit.planIndex, width: 8 },
@@ -35,13 +41,13 @@ const COLUMNS: ReadonlyArray<{ key: ColumnKey; value: (hit: DocumentHit, diction
     width: 22,
   },
   { key: 'author', value: (hit) => hit.author, width: 22 },
-  { key: 'project', value: (hit, dictionary) => hit.projectName ?? (hit.shelf === 'office_shelf' ? dictionary.searchExport.officeShelf : null), width: 24 },
+  { key: 'project', value: (hit, dictionary) => (hit.shelf === 'project' ? hit.projectName : dictionary.searchExport[hit.shelf === 'personal' ? 'personalShelf' : 'officeShelf']), width: 24 },
   { key: 'folder', value: (hit) => hit.folderPath || null, width: 28 },
   { key: 'documentDate', value: (hit) => hit.documentDate, width: 12 },
   { key: 'uploadedAt', value: (hit) => hit.uploadedAt.slice(0, 10), width: 12 },
   { key: 'uploadedBy', value: (hit) => hit.uploadedBy, width: 20 },
   { key: 'pages', value: (hit) => hit.pageCount, width: 8 },
-  { key: 'current', value: (hit, dictionary) => (hit.superseded ? dictionary.searchExport.no : dictionary.searchExport.yes), width: 10 },
+  { key: 'current', value: currentWords, width: 10 },
   { key: 'status', value: (hit) => hit.status, width: 12 },
 ]
 

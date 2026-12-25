@@ -15,6 +15,7 @@ import { getLocale } from '@/i18n/server'
 import { requireMayFileFrom } from '@/lib/conversations/restricted-egress'
 import { shelfCollectionName } from '@/lib/documents/shelf-collection'
 import { requireShelfWrite } from '@/lib/documents/shelf-authz'
+import { joinOfficePages } from '@/lib/office-shelf/office-pages'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { forgetLinkedUpload, linkedUploadFile, releaseLinkedUpload } from '@/lib/documents/upload-links'
 
@@ -58,7 +59,8 @@ export const POST = apiRoute(
     }
     const { originConversationId } = input
     if (originConversationId) {
-      await requireShelfWrite(session, shelf)
+      const arriving = source instanceof File ? source : { name: source.name, type: '' }
+      await requireShelfWrite(session, shelf, () => joinOfficePages(session.organizationId, [arriving], input.folderId))
       await requireResourceAccess(session, 'conversation', originConversationId, 'viewer')
       await requireMayFileFrom(
         { conversationId: originConversationId, locale: await getLocale() },
@@ -97,7 +99,7 @@ export const POST = apiRoute(
   {
     authz: {
       enforcedBy:
-        'uploadDocument (requireProjectAccess project:documents:write) | uploadToOfficeShelf → uploadOfficeShelfDocument (canManageOfficeShelf) | uploadToPersonalShelf (the caller’s own shelf only: shelfOf names session.userId)',
+        'uploadDocument (requireProjectAccess project:documents:write) | uploadToOfficeShelf → uploadOfficeShelfDocument (canManageOfficeShelf, or any member for a new page or a picture for one) | uploadToPersonalShelf (the caller’s own shelf only: shelfOf names session.userId)',
     },
     limits: { rule: DOCUMENT_UPLOAD_LIMIT },
   }

@@ -4,6 +4,7 @@ import { useState, type FC } from 'react'
 import {
   Calculator,
   ChevronDown,
+  Cog,
   FileImage,
   FileSpreadsheet,
   FileText,
@@ -12,12 +13,11 @@ import {
   TriangleAlert,
   type LucideIcon,
 } from 'lucide-react'
-import { AnimatePresence, motion, motionInstant, motionQuick, motionQuickExit } from '@/components/motion'
+import { WhileOpen } from '@/components/ui/while-open'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { PagePlaceDialog, useOpenPlace, type PagePlace } from '@/features/knowledge'
-import { useReducedMotion } from '@/hooks/use-reduced-motion'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { DraftFileFormat } from '@/lib/conversations/draft-media'
@@ -42,15 +42,17 @@ const FORMAT_ICONS: Partial<Record<DraftFileFormat, LucideIcon>> = {
 }
 
 const iconOf = (work: FileWork): LucideIcon =>
-  work.file ? (work.format && FORMAT_ICONS[work.format]) || FileText : Calculator
+  work.file ? (work.format && FORMAT_ICONS[work.format]) || FileText : work.result ? Calculator : Cog
 
 const vars = (t: Translator, work: FileWork): Record<string, string> => {
   const file = work.file ? fileDisplayName(work.file) : ''
   return { file, format: t(`thinking.files.format.${work.format ?? 'text'}`) }
 }
 
-export const fileWorkHeadline = (t: Translator, work: FileWork): string => {
+export const fileWorkHeadline = (t: Translator, work: FileWork, locale: string): string => {
   const values = vars(t, work)
+  if (work.outcome === 'calculated' && work.result)
+    return t('thinking.files.result', { result: resultText(work.result, locale) })
   if (work.outcome === 'running') {
     const phase = work.phases.at(-1)?.kind ?? (work.file ? 'make' : 'calculate')
     return t(`thinking.files.running.${phase === 'prepare' ? 'make' : phase}`, values)
@@ -84,13 +86,15 @@ const InputLink: FC<{ input: FileRunInput }> = ({ input }) => {
         aria-label={t('thinking.files.openInput', { name: input.name })}
         onClick={open}
         className={cn(
-          'text-foreground rounded-control underline decoration-border underline-offset-2 outline-none transition-colors duration-snap ease-out pointer-fine:hover:decoration-foreground',
+          'text-foreground rounded-control underline decoration-border underline-offset-2 transition-colors duration-snap ease-out pointer-fine:hover:decoration-foreground',
           FOCUS_RING
         )}
       >
         {input.name}
       </button>
-      {dialogOpen && <PagePlaceDialog place={place} open={dialogOpen} onOpenChange={setDialogOpen} />}
+      <WhileOpen value={dialogOpen}>
+        {(_, open) => <PagePlaceDialog place={place} open={open} onOpenChange={setDialogOpen} />}
+      </WhileOpen>
     </>
   )
 }
@@ -174,22 +178,16 @@ const retryPrompt = (t: Translator, work: FileWork): string =>
 export const FileWorkRow: FC<{ work: FileWork; defaultOpen?: boolean }> = ({ work, defaultOpen = false }) => {
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
-  const reducedMotion = useReducedMotion()
   const [open, setOpen] = useState(defaultOpen)
   const Icon = iconOf(work)
-  const headline = fileWorkHeadline(t, work)
+  const headline = fileWorkHeadline(t, work, locale)
   const running = work.outcome === 'running'
   const failed = work.outcome === 'failed'
   const meta = [
     running && work.attempts > 1 ? t('thinking.files.retrying') : null,
     !running && !failed && work.steps > 1 ? t('thinking.files.steps', { count: work.steps }) : null,
-    !running && work.outcome === 'calculated' && work.result
-      ? t('thinking.files.result', { result: resultText(work.result, locale) })
-      : null,
     !running && longEnough(work.elapsedMs) ? formatElapsed(Math.round(work.elapsedMs / 1000)) : null,
   ].filter((part): part is string => Boolean(part))
-  const enter = reducedMotion ? motionInstant : motionQuick
-  const leave = reducedMotion ? motionInstant : motionQuickExit
 
   return (
     <li
@@ -203,14 +201,14 @@ export const FileWorkRow: FC<{ work: FileWork; defaultOpen?: boolean }> = ({ wor
             type="button"
             data-testid="file-work-toggle"
             className={cn(
-              'group -mx-2 grid min-h-10 w-[calc(100%+1rem)] cursor-pointer grid-cols-[16px_minmax(0,max-content)_auto] justify-start items-center gap-x-2.5 rounded-control px-2 py-2 text-left text-[13px] leading-[19px] outline-none transition-[background-color,scale] duration-snap ease-out active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11 pointer-fine:hover:bg-hover',
+              'group -mx-2 grid min-h-10 w-[calc(100%+1rem)] cursor-pointer grid-cols-[16px_minmax(0,max-content)_auto] justify-start items-start gap-x-2.5 rounded-control px-2 py-[10.5px] pointer-coarse:py-[12.5px] text-left text-[13px] leading-[19px] transition-[background-color,scale] duration-snap ease-out active:scale-[0.985] motion-reduce:transition-none pointer-coarse:min-h-11 pointer-fine:hover:bg-hover',
               FOCUS_RING
             )}
           >
             {failed ? (
-              <TriangleAlert aria-hidden strokeWidth={1.8} className="text-foreground size-4" />
+              <TriangleAlert aria-hidden strokeWidth={1.8} className="text-foreground mt-0.5 size-4" />
             ) : (
-              <Icon aria-hidden strokeWidth={1.8} className="text-muted-foreground size-4" />
+              <Icon aria-hidden strokeWidth={1.8} className="text-muted-foreground mt-0.5 size-4" />
             )}
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {running && (
@@ -229,27 +227,16 @@ export const FileWorkRow: FC<{ work: FileWork; defaultOpen?: boolean }> = ({ wor
             <ChevronDown
               aria-hidden
               strokeWidth={1.8}
-              className="text-muted-foreground duration-quick size-4 transition-transform ease-out group-data-[state=open]:rotate-180 motion-reduce:transition-none"
+              className="text-muted-foreground duration-quick mt-0.5 size-4 transition-transform ease-out group-data-[state=open]:rotate-180 motion-reduce:transition-none"
             />
           </button>
         </CollapsibleTrigger>
-        <AnimatePresence initial={false}>
-          {open && (
-            <CollapsibleContent forceMount asChild>
-              <motion.div
-                key="phases"
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0, transition: enter }}
-                exit={{ opacity: 0, transition: leave }}
-              >
-                <PhaseList work={work} />
-                <div className="pl-[26px]">
-                  <Inputs inputs={work.documents} />
-                </div>
-              </motion.div>
-            </CollapsibleContent>
-          )}
-        </AnimatePresence>
+        <CollapsibleContent>
+          <PhaseList work={work} />
+          <div className="pl-[26px]">
+            <Inputs inputs={work.documents} />
+          </div>
+        </CollapsibleContent>
       </Collapsible>
       {failed && (
         <div data-testid="file-work-failed" className="flex flex-col items-start gap-2 pb-2 pl-[26px]">

@@ -1,4 +1,4 @@
-// @disk-inputs: ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json, ../../configs/knowledge-packs/at-scopes.json
+// @disk-inputs: ../../configs/knowledge-packs/at-scopes.json, ../../configs/knowledge-packs/at.json, ../../configs/knowledge-packs/eu.json
 /**
  * @vitest-environment node
  *
@@ -16,8 +16,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { BuildingInputs } from '../rulesets/applicability'
+import { normalizeForQuote } from '../platform/quote'
 import { recordIdOf } from '../platform/records'
-import { validateProposal, type KnownRecord } from '../platform/validate'
+import { claimedLabel, validateProposal, type KnownRecord } from '../platform/validate'
 import { proposeRecordsBodySchema, proposedRecordSchema, type ProposedRecord } from '../platform/wire'
 import { graphFromProposals } from './from-proposals'
 import { resolveChain } from './resolve'
@@ -70,8 +71,17 @@ describe('Austria’s scopes for OIB-RL 2.1, 2.2 and 2.3', () => {
       expect(noTerms).toEqual([])
       expect(scopeTerms).toEqual(record.workKey === 'oib-rl-2-3' ? ['Hochhaus'] : [])
       expect(rest).toEqual(packRest)
-      expect(citations.slice(0, cited.length)).toEqual(cited)
+      expect(citations.slice(0, cited.length).map(({ quote: _quote, ...cites }) => cites)).toEqual(cited)
       expect(appliesWhen?.rows.every((row) => row.provision?.citation.includes('Begriffsbestimmungen'))).toBe(true)
+    }
+  })
+
+  it('quote something in every citation, and the edition’s own name in one, as KC-6 asks of a capture', () => {
+    for (const record of scopeRecords) {
+      const label = normalizeForQuote(claimedLabel(record) ?? '')
+      const quotes = record.citations.map((citation) => normalizeForQuote(citation.quote ?? ''))
+      expect(quotes, recordIdOf(record)).not.toContain('')
+      expect(quotes.some((quote) => quote.includes(label)), recordIdOf(record)).toBe(true)
     }
   })
 
@@ -87,6 +97,11 @@ describe('Austria’s scopes for OIB-RL 2.1, 2.2 and 2.3', () => {
       '2-2': { verdict: 'applies', open: [] },
       '2-3': 'not named',
     })
+  })
+
+  it('leaves 2.2 open for a project that lists no garage: one below the building may only be missing from the list', () => {
+    expect(inVienna({ uses: ['education'], escape_level_m: 9 })).toMatchObject({ '2-2': { verdict: 'check', open: [] } })
+    expect(inVienna({ escape_level_m: 9 })).toMatchObject({ '2-2': { verdict: 'check', open: ['uses'] } })
   })
 
   it('names 2.1 for a production hall, and 2.3 once the escape level passes 22 m', () => {

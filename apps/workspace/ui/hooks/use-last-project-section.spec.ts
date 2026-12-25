@@ -86,12 +86,6 @@ describe('use-last-project-section', () => {
       rerender()
       expect(readLastProjectSection(PID)).toBe('research')
     })
-
-    test('does not record when the pathname is outside the project', () => {
-      mockPathname = '/app/projects'
-      renderHook(() => useRecordProjectSection(PID))
-      expect(readLastProjectSection(PID)).toBeNull()
-    })
   })
 
   describe('useResumeProjectHref', () => {

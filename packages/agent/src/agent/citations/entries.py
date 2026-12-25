@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from dataclasses import field
 from html import unescape
+from urllib.parse import ParseResult
 from urllib.parse import parse_qs
 from urllib.parse import unquote
 from urllib.parse import urlparse
@@ -81,7 +82,7 @@ def merged_citations(removed_citations: Sequence[dict]) -> dict[int, int]:
     return merged
 
 
-_TRACKING_PARAMS = frozenset(
+TRACKING_PARAMS = frozenset(
     {
         "utm_source",
         "utm_medium",
@@ -94,14 +95,20 @@ _TRACKING_PARAMS = frozenset(
 )
 
 
+def split_url(url: str) -> ParseResult:
+    try:
+        return urlparse(url)
+    except ValueError:
+        return ParseResult("", "", url, "", "", "")
+
+
 def normalize_url(url: str) -> str:
-    url = unescape(url).strip()
-    parsed = urlparse(url)
+    parsed = split_url(unescape(url).strip())
     scheme = parsed.scheme.lower()
     netloc = parsed.netloc.lower()
     path = unquote(parsed.path).rstrip("/") or "/"
     qs = parse_qs(parsed.query, keep_blank_values=True)
-    filtered_qs = {k: v for k, v in qs.items() if k.lower() not in _TRACKING_PARAMS}
+    filtered_qs = {k: v for k, v in qs.items() if k.lower() not in TRACKING_PARAMS}
     query_str = "&".join(f"{k}={v[0]}" for k, v in sorted(filtered_qs.items()) if v)
     return urlunparse((scheme, netloc, path, "", query_str, ""))
 

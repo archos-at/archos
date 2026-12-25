@@ -14,19 +14,21 @@ export const bimModelGet = mergeOperations({
   domain: 'bim',
   summary: 'List a project’s BIM (IFC) models, read one model’s summary, or get a link to its IFC file',
   description:
-    'The IFC building models a project can use. `view`: `list` a project’s models (`id`, a ' +
-    'project id), newest first, each with id, name, revision, `shelf` (`project` its own upload or `office` the office ' +
+    'The IFC building models a project can use. `view`: `list` a project’s models (`projectId`), ' +
+    'newest first, each with id, name, revision, `shelf` (`project` its own upload or `office` the office ' +
     'shelf’s, never the project’s building) and a short summary (storeys, totals), paged by `limit` and `cursor`, ' +
     'with `detail: "full"` for every model’s whole summary; `one` (the default) one model’s header and summary (`modelId` ' +
     'from the list): spatial tree, storeys, element type counts and totals; `source` a presigned link to the raw ' +
     '.ifc, valid ten minutes and for this person only: a credential, never stored or shared. Ask exact questions ' +
     '(counts, areas, filters, rule checks) with bim-model-query. `list` and `source` need the ifc-models feature.',
+  valueText: { shape: '`shape` is a model’s triangles part by part, for a program that draws the building.' },
   discriminator: 'view',
   defaultValue: 'one',
   variants: {
     list: route(BIM_MODEL_GET.list),
     one: route(BIM_MODEL_GET.one),
     source: route(BIM_MODEL_GET.source),
+    shape: route(BIM_MODEL_GET.shape),
   },
 })
 

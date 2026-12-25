@@ -1,5 +1,5 @@
 # Trivy ignore file for the `image-scan` job in `.github/workflows/security.yml`
-# (ADR-0029), which scans the digest-pinned observability images and blocks on
+#, which scans the digest-pinned observability images and blocks on
 # fixable HIGH/CRITICAL findings.
 #
 # An entry here is a DELIBERATE, TIME-BOXED exception, not noise tuning. Each one
@@ -25,36 +25,22 @@ vulnerabilities:
   - id: CVE-2026-136270
     expired_at: 2026-12-23
     statement: |
-      glibc 2.36-9+deb12u14 (fixed in deb12u15): OUTPUT_CHARSET is passed to
-      iconv unsanitised. The variable is read from the process environment,
-      which is the pod spec we write; the service sets no OUTPUT_CHARSET and
-      calls no gettext. In the file service's base, distroless cc-debian12
-      sha256:9dac0a79…, still its newest digest on 2026-12-09: bump the FROM
-      digest once distroless rebuilds, then delete both entries.
+      glibc: OUTPUT_CHARSET is passed to iconv unsanitised. The variable is
+      read from the process environment, which is the pod spec we write, and
+      no pod spec here sets it.
 
-      This id also matches three pins, read from a local trivy 0.61.1 scan of
-      each with this file EMPTY on 2026-12-09: pgbouncer 1.26.1 (libc-bin
-      2.41-12+deb13u5, fixed in deb13u6), clickhouse-server (2.35-0ubuntu3.18,
-      fixed in 3.19) and rabbitmq 4.2.9-management (2.39-0ubuntu8.9, fixed in
-      8.13). None of them passes OUTPUT_CHARSET either. Their rebuilds that
-      carry the fix (clickhouse 26.8.59.11 of 2026-12-08, rabbitmq of
-      2026-12-04) are under two weeks old on 2026-12-09. pgbouncer moved to
-      1.26.2-202612161030-trixie on 2026-12-19, which an empty-file scan finds
-      clean. Move the other two pins too before deleting this entry.
+      Read from a local trivy 0.61.1 scan with this file EMPTY on 2026-12-22,
+      it matches five pins. The first clean tag of each:
+      - clickhouse-server: 26.8.67.13 (2026-12-16); 26.8.59.11 to 26.8.66.20
+        still carry it
+      - langfuse and langfuse-worker 4.96.0: 4.101.0 (2026-12-17); 4.97.0 to
+        4.100.0 still carry it
+      - rabbitmq 4.2.9-management: none, the build of 2026-12-04 has libc6
+        2.39-0ubuntu8.12 and the fix is 8.13
+      - agentgateway v1.7.0 (glibc 2.44-r10, fixed in r34): none, v1.8.0 has r31
+      Delete this entry once all five have moved.
 
-      It also matches both Langfuse 4.96.0 images (glibc 2.34-290.el9_9, fixed
-      in el9_9.2; UBI 9), read from a local trivy 0.61.1 scan with this file
-      EMPTY on 2026-12-16. `deploy/pulumi/src/platform/langfuse.ts` sets no
-      OUTPUT_CHARSET either.
-  - id: CVE-2026-84782
-    expired_at: 2026-12-23
-    statement: |
-      libssl3 3.0.20 (fixed in 3.0.22): information disclosure in a DTLS
-      handshake retransmission. The service links no OpenSSL (its TLS is
-      rustls, Cargo.lock has no openssl-sys), and speaks no DTLS; the library
-      only sits in the distroless base.
-
-  # ── OpenTelemetry Collector contrib (ADR-0029) ────────────────────────────
+  # ── OpenTelemetry Collector contrib ────────────────────────────
   #
   # Thirteen entries used to sit here: the Go 1.26.5 standard library (eight),
   # the golang.org/x/mod sumdb pair, golang.org/x/crypto/ssh, and grpc. Every
@@ -277,45 +263,3 @@ vulnerabilities:
   # scan of that digest with this file EMPTY reports no fixable HIGH/CRITICAL.
   # An `id` box matches every image, so a box written for one pin covers them
   # all; scan every pin before trusting that one is empty.
-
-secrets:
-  - id: gcp-service-account
-    paths:
-      - "**/web/.next/**"
-    expired_at: 2026-11-30
-    statement: |
-      Eight CRITICAL "Google (GCP) Service-account" hits across the Next.js
-      build output inside ghcr.io/langfuse/langfuse. Every one is Langfuse's own
-      UI PLACEHOLDER for pasting a Vertex AI credential — the matched text is
-      the empty template, `"project_id": "<project_id>"`,
-      `"client_x509_cert_url": "<client_x509_cert_url>"`, sitting next to
-      `displaySecretKey` in a form component. There is no key material.
-      Confirmed by reading the matched lines in the scan output, not inferred
-      from the rule name.
-
-      Scoped to `**/web/.next/**` rather than suppressing the rule outright, so
-      a genuinely leaked service-account key anywhere else in any scanned image
-      still fails the gate. Only the Langfuse web image has that path among the
-      pinned images.
-
-      The `expired_at` here is a RE-VERIFICATION date, not a wait-for-a-fix
-      date: upstream will never "fix" placeholder text in a form. It is boxed so
-      that someone confirms, after a Langfuse bump, that these matches are still
-      the template and not something that has become real.
-
-  - id: private-key
-    paths:
-      - "**/ssl-cert-snakeoil.key"
-    expired_at: 2026-11-30
-    statement: |
-      ghcr.io/cloudnative-pg/pgbouncer ships Debian's ssl-cert "snakeoil" key,
-      generated at image build by the ssl-cert package that the PGDG pgbouncer
-      package pulls in. It is a self-signed placeholder, identical for every
-      pull of the digest, and nothing here uses it: the CloudNativePG Pooler
-      mounts its own server and client certificates from the cluster's
-      secrets and points pgbouncer's TLS settings at them.
-
-      Scoped to that one filename so a real private key anywhere else in any
-      scanned image still fails the gate. RE-VERIFICATION date, like the
-      Langfuse entry above: confirm after a pgbouncer bump that the match is
-      still the snakeoil file.

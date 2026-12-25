@@ -13,6 +13,7 @@ import { askRegionOf } from '../../../hooks/use-canvas-ask'
 import type { DocumentReview, ReviewDraft } from '../../../hooks/use-document-review'
 import { noteAnswerSet } from '../../../answer-draft'
 import { Composer, type ComposerHandle } from '../composer'
+import { PhotoButton } from '../photos/photo-button'
 import { BallLineView, type Side } from './ball-line'
 import { answerOutdated, answerRefusalOf, answerSetBy, peopleToMention } from './answer-draft-rules'
 import { useReportDraftWritten } from './draft-written'
@@ -35,14 +36,17 @@ export function DraftCard({
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const [holder, setHolder] = useState<Side | null>(null)
-  const [written, setWritten] = useState(Boolean(draft.body?.trim()))
+  const { photos, text, write, turn } = review.draftWork
+  const begun = text()
+  const [written, setWritten] = useState(Boolean((begun?.body ?? draft.body)?.trim()))
   const [edited, setEdited] = useState(false)
   const composer = useRef<ComposerHandle | null>(null)
   const card = useRef<HTMLDivElement | null>(null)
   const share = useShareMentioned()
   const { piloti } = review
   const answer = draft.answer ?? null
-  useReportDraftWritten(review.documentId, answer ? edited : written)
+  const hasPhotos = photos.drafts.length > 0
+  useReportDraftWritten(review.documentId, hasPhotos || (answer ? edited : written))
   const given = draft.body?.trim() ?? ''
   const askAgent = piloti.available
     ? (body: string) => {
@@ -56,8 +60,9 @@ export function DraftCard({
       setWritten(body.trim().length > 0)
       setEdited(body.trim() !== given)
       setHolder(holderNamed(mentions))
+      write({ body, mentions })
     },
-    [given]
+    [given, write]
   )
   const roundPeople = review.round.review?.people
   const people = useMemo(() => peopleToMention(roundPeople ?? [], answer !== null), [answer, roundPeople])
@@ -81,10 +86,13 @@ export function DraftCard({
       <div ref={card} className="px-4 pt-4 pb-3">
         <div className={CARD_CLOSE_CLEARANCE}>
           <Composer
+            key={turn}
             bare
             autoFocus
             pickerAnchor={card}
-            initialBody={draft.body}
+            initialBody={begun?.body ?? draft.body}
+            initialMentions={begun?.mentions}
+            photos={photos}
             handleRef={composer}
             onDraftChange={onDraftChange}
             testId="review-draft-body"
@@ -98,7 +106,7 @@ export function DraftCard({
             onAskAgent={askAgent}
             documentId={review.canMention ? review.documentId : undefined}
             round={{ people, namesAssignee: !holder }}
-            onSubmit={async (body, { mentions }) => {
+            onSubmit={async (body, { mentions, photoIds }) => {
               const shownTo = answer ? [] : await share.confirm(mentions, [])
               const created = await review
                 .create({
@@ -107,6 +115,7 @@ export function DraftCard({
                   mentions,
                   assigneeUserId: raiser ? (holder?.userId ?? raiser) : null,
                   dueOn: null,
+                  ...(photoIds ? { photoIds } : {}),
                   ...(shownTo.length > 0 ? { sharedWith: shownTo } : {}),
                 })
                 .catch((error: unknown) => {
@@ -122,14 +131,23 @@ export function DraftCard({
             }}
           />
         </div>
+        {hasPhotos && !written && (
+          <p className="text-muted-foreground mt-1.5 text-xs leading-4" role="status" data-testid="review-draft-needs-text">
+            {t('review.photos.needsText')}
+          </p>
+        )}
         <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="-ms-1.5 flex items-center pointer-coarse:-ms-2.5">
+            <PhotoButton photos={photos} from="camera" testId="review-draft-camera" />
+            <PhotoButton photos={photos} testId="review-draft-photo" />
+          </div>
           {self && <BallLineView from={self} to={holder ?? self} ask="fix" me={self} />}
           {share.dialog}
           <Button
             type="button"
             size="sm"
             className="ml-auto"
-            disabled={!written}
+            disabled={!written || photos.failed}
             onClick={() => void composer.current?.submit()}
             data-attr="review-draft-add"
             data-testid="review-draft-add"

@@ -176,7 +176,7 @@ class FileInfo(BaseModel):
         None,
         description=(
             "What the ingest read the document to be: document_type, title, summary, parties, dates, place and "
-            "facts with page and quote (docs/architecture/document-dossier.md)."
+            "facts with page and quote."
         ),
     )
     doc_references: list[dict[str, Any]] | None = Field(
@@ -211,6 +211,15 @@ class FileInfo(BaseModel):
             "The agent's open suggestion that this document is a newer Fassung of another: of (the older file name), "
             "confidence (0..1), reason (German, short), basis ('title_block', 'name', 'content' or 'sheet'). "
             "Absent once dismissed."
+        ),
+    )
+    newer_suggestion: dict[str, Any] | None = Field(
+        None,
+        description=(
+            "The next newer state of this document that was read and no person has confirmed or refused yet: by and "
+            "by_id (the newer document), confidence, reason, basis as in revision_suggestion, and doubts, what keeps "
+            "the two from being plainly one sheet ('title', 'type', 'name', 'place', 'number', 'index', 'order', "
+            "'reading'); no doubts, no key."
         ),
     )
     revision_facts: dict[str, Any] | None = Field(

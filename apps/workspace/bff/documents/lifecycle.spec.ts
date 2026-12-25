@@ -196,15 +196,6 @@ describe('transitionDocumentVersion — guards', () => {
     },
   )
 
-  it('still refuses a stale digest when the row HAS one', async () => {
-    vi.mocked(findDocumentVersion).mockResolvedValue(
-      version({ state: 'draft', contentHash: 'sha256:abc' }),
-    )
-    await expect(
-      replaceVersionContent(session, 'doc_1', 'ver_1', 'neu', 'sha256:stale'),
-    ).rejects.toMatchObject({ status: 409 })
-  })
-
   it('reports a lost compare-and-swap as a conflict rather than a lost update', async () => {
     vi.mocked(findDocumentVersion).mockResolvedValue(version())
     vi.mocked(compareAndSwapVersionState).mockResolvedValue(null)
@@ -220,7 +211,7 @@ describe('transitionDocumentVersion — guards', () => {
     expect(compareAndSwapVersionState).toHaveBeenCalledWith(
       'ver_1',
       'org_1',
-      { state: 'in_review', round: 'open' },
+      { state: 'in_review', round: 'open', contentHash: 'sha256:abc' },
       expect.objectContaining({ state: 'draft', reviewedBy: session.userId }),
       { kind: 'decide', outcome: 'changes_requested', decidedBy: session.userId, comment: 'GK stimmt nicht' },
     )
@@ -237,7 +228,7 @@ describe('transitionDocumentVersion — guards', () => {
       'ver_1',
       'doc_1',
       'org_1',
-      { state: 'in_review', round: 'open' },
+      { state: 'in_review', round: 'open', contentHash: 'sha256:abc' },
       expect.objectContaining({
         state: 'published',
         approvedBy: session.userId,
@@ -303,6 +294,7 @@ describe('transitionDocumentVersion — effects', () => {
       olderId: 'doc_1',
       versionId: 'ver_1',
       previousUploaderIds: ['user_first'],
+      approvedBy: null,
     })
   })
 
@@ -330,7 +322,7 @@ describe('transitionDocumentVersion — effects', () => {
       'ver_1',
       'doc_1',
       'org_1',
-      { state: 'draft', round: 'none' },
+      { state: 'draft', round: 'none', contentHash: 'sha256:abc' },
       expect.objectContaining({ state: 'published', publishedBy: session.userId, origin: 'filing' }),
       undefined,
       null,

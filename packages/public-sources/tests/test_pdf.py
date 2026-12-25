@@ -10,6 +10,7 @@ import time
 
 import httpx
 import pytest
+from knowledge_layer_testing.pdf_fixtures import build_pdf
 from public_sources import capture as capture_module
 from public_sources import pdf as pdf_module
 from public_sources import routing
@@ -112,6 +113,15 @@ def test_a_pdf_over_the_page_cap_is_refused():
     with pytest.raises(PdfError) as refused:
         read_pdf(statute_pdf(), max_pages=1)
     assert refused.value.code == "pdf_too_many_pages"
+
+
+def test_a_word_broken_at_the_end_of_a_line_keeps_a_hyphen_a_person_can_quote():
+    line_end = [("R", 11, "Diese Richtlinie gilt nur für den Betriebs-"), ("R", 11, "bau mit mehr als einem Geschoss.")]
+
+    text = read_pdf(build_pdf([line_end])).text or ""
+
+    assert "Betriebs-\nbau" in text
+    assert "\ufffe" not in text
 
 
 @pytest.mark.parametrize(("body", "code"), [(password_pdf(), "pdf_encrypted"), (broken_pdf(), "pdf_malformed")])
@@ -406,8 +416,11 @@ def test_no_more_than_the_allowed_readers_run_at_once(monkeypatch):
 
 
 async def test_a_fixture_run_reads_its_pdf_off_the_event_loop(monkeypatch):
+    turned = threading.Event()
+    seen_turning: list[bool] = []
+
     def slow_read(body, **kwargs):
-        time.sleep(0.5)
+        seen_turning.append(turned.wait(10))
         return PdfText(pages=("Allgemeine Vorschriften für Bauflächen und Baugebiete",), page_count=1)
 
     monkeypatch.setattr("public_sources.engines.pdf_document.read_pdf", slow_read)
@@ -419,6 +432,8 @@ async def test_a_fixture_run_reads_its_pdf_off_the_event_loop(monkeypatch):
         nonlocal ticks
         while not done.is_set():
             ticks += 1
+            if ticks == 20:
+                turned.set()
             await asyncio.sleep(0.01)
 
     async def run():
@@ -429,7 +444,7 @@ async def test_a_fixture_run_reads_its_pdf_off_the_event_loop(monkeypatch):
 
     [result], _ = await asyncio.gather(run(), ticker())
     assert result.ok, result.failures
-    assert ticks >= 20  # the loop kept turning while the PDF was read
+    assert seen_turning == [True], "the loop stood still while the PDF was read"
 
 
 async def test_a_monitor_probe_reads_a_pdf_once(monkeypatch):

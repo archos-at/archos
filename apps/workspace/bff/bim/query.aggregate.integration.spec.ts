@@ -1,11 +1,17 @@
+// @disk-inputs: tests/fixtures/ifc/sample-building.ifc
 /**
  * @vitest-environment node
  */
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { sql } from 'drizzle-orm'
 import { closeDb } from '@/lib/db'
+import { internalRead } from '@/lib/documents/visibility'
+import { healthScore } from './health-score'
 import { bimQuerySchema, runBimQuery } from './query'
-import { seedQueryFixture, type QueryFixture } from './query.fixtures'
+import { platform, seedQueryFixture, type QueryFixture } from './query.fixtures'
+import { listBimModels } from './repository'
+import type { BimHealth } from './validate'
 
 vi.mock('@/lib/base-knowledge/context/service', async () => {
   const { settledContext } = await import('./rule-basis.fixtures')
@@ -115,6 +121,36 @@ describe.skipIf(!url)('BIM aggregates, schedule and take-off against live Postgr
     expect(result.health?.score).toBeGreaterThan(0)
     expect(result.health?.totals.error).toBe(0)
     expect(result.summary).toContain('Modellprüfung')
+  })
+
+  it('scores a stored check by the current rule, whatever score the row carries', async () => {
+    const storedHealth: BimHealth = {
+      score: 98,
+      totals: { error: 1, warning: 0, info: 0 },
+      issues: [
+        {
+          rule: 'spatial-orphan-elements',
+          stage: 'spatial',
+          severity: 'error',
+          count: 291,
+          total: 3735,
+          sampleGlobalIds: [],
+          detail: null,
+        },
+      ],
+    }
+    await platform(
+      'store a check scored by an earlier rule',
+      sql`UPDATE bim_models SET summary = jsonb_set(summary, '{health}', ${JSON.stringify(storedHealth)}::jsonb) WHERE id = ${fx.revisionModelId}`
+    )
+
+    const currentScore = healthScore(storedHealth.issues)
+    expect(currentScore).toBeLessThan(storedHealth.score)
+
+    const asked = await runBimQuery({ op: 'health' }, { modelId: fx.revisionModelId, organizationId: fx.ORG })
+    expect(asked.health?.score).toBe(currentScore)
+    const listed = await listBimModels(fx.ORG, { reader: internalRead('reloaded') })
+    expect(listed.find((model) => model.id === fx.revisionModelId)?.summary?.health?.score).toBe(currentScore)
   })
 
   it('attaches no caveat when the model has nothing to qualify', async () => {

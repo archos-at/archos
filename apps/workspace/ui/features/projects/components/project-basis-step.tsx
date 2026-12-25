@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react'
 import { ChevronDown, Plus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { DOCUMENT_ROLE_DEFINITIONS, recommendedRoles } from '@/lib/project-profile/document-roles'
 import type { DocumentRole } from '@/lib/project-profile/document-roles'
@@ -157,38 +158,33 @@ function CollapsedSlot({
   deferred?: Deferral
 }) {
   const [open, setOpen] = useState(false)
-  const panelId = `grundlage-${slot.key.replace(/[^a-z0-9]/gi, '-')}`
 
   return (
-    <li>
-      <button data-attr="project-open"
-        type="button"
-        onClick={() => setOpen((previous) => !previous)}
-        aria-expanded={open}
-        aria-controls={panelId}
-        className="hover:bg-hover flex w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-quick ease-out motion-reduce:transition-none"
-      >
-        <span className="min-w-0 flex-1 truncate text-sm">{slot.label}</span>
-        {open ? (
-          <ChevronDown className="text-muted-foreground size-4 shrink-0" aria-hidden />
-        ) : (
-          <Plus className="text-muted-foreground size-4 shrink-0" aria-hidden />
-        )}
-      </button>
-      {/* Mounted only once opened. The store means this is no longer about
-          request count — it is about weight: an upload control, a picker and a
-          drop zone for every one of eleven optional slots is the wall this
-          collapse exists to prevent. */}
-      {open && (
-        <div id={panelId} className="border-t px-4 py-3.5">
+    <Collapsible asChild open={open} onOpenChange={setOpen}>
+      <li>
+        <CollapsibleTrigger data-attr="project-open"
+          className="hover:bg-hover flex w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-quick ease-out motion-reduce:transition-none"
+        >
+          <span className="min-w-0 flex-1 truncate text-sm">{slot.label}</span>
+          {open ? (
+            <ChevronDown className="text-muted-foreground size-4 shrink-0" aria-hidden />
+          ) : (
+            <Plus className="text-muted-foreground size-4 shrink-0" aria-hidden />
+          )}
+        </CollapsibleTrigger>
+        {/* Mounted only once opened. The store means this is no longer about
+            request count — it is about weight: an upload control, a picker and a
+            drop zone for every one of eleven optional slots is the wall this
+            collapse exists to prevent. */}
+        <CollapsibleContent className="border-t px-4 py-3.5">
           <DocumentRoleField
             projectId={projectId}
             role={slot.role}
             scopeInstanceId={slot.scopeInstanceId}
             deferred={deferred}
           />
-        </div>
-      )}
-    </li>
+        </CollapsibleContent>
+      </li>
+    </Collapsible>
   )
 }

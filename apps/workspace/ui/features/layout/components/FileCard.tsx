@@ -2,6 +2,7 @@
 
 import { type FC, useState } from 'react'
 import { ChevronDown, FileText } from 'lucide-react'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { cn } from '@/lib/utils'
 import { MarkdownRenderer } from '@/shared/components/MarkdownRenderer'
 import { useLocale, useTranslations } from '@/i18n'
@@ -41,14 +42,14 @@ export const FileCard: FC<FileCardProps> = ({ file }) => {
   const shouldRenderMarkdown = isMarkdownFile(file.filename)
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-surface border bg-muted">
+    <Collapsible
+      open={isExpanded}
+      onOpenChange={setIsExpanded}
+      className="flex flex-col overflow-hidden rounded-surface border bg-muted"
+    >
       {/* Header - always visible */}
-      <button data-attr="chat-toggle-expanded"
-        type="button"
-        onClick={() => setIsExpanded(!isExpanded)}
-        aria-expanded={isExpanded}
-        aria-controls={`file-content-${file.id}`}
-        className="w-full text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
+      <CollapsibleTrigger data-attr="chat-toggle-expanded"
+        className="w-full text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60"
       >
         <div className="flex w-full items-center gap-2 px-3 py-2">
           {/* File Icon */}
@@ -86,39 +87,38 @@ export const FileCard: FC<FileCardProps> = ({ file }) => {
             <ChevronDown className="size-4" />
           </span>
         </div>
-      </button>
+      </CollapsibleTrigger>
 
       {/* Collapsed preview */}
-      {!isExpanded && contentPreview && (
-        <div className="flex border-t px-3 pb-2">
-          <span className="mt-1 truncate font-mono text-sm text-muted-foreground">
-            {contentPreview}
-          </span>
-        </div>
+      {contentPreview && (
+        <Collapsible open={!isExpanded}>
+          <CollapsibleContent className="flex border-t px-3 pb-2">
+            <span className="mt-1 truncate font-mono text-sm text-muted-foreground">
+              {contentPreview}
+            </span>
+          </CollapsibleContent>
+        </Collapsible>
       )}
 
       {/* Expanded content */}
-      {isExpanded && (
-        <div id={`file-content-${file.id}`} className="flex flex-col gap-3 border-t px-3 pb-3">
-          {/* File Content */}
-          {file.content && (
-            <div className="mt-2 flex flex-col gap-1">
-              <span className="text-xs font-medium text-muted-foreground">
-                {t('fileCard.content')}
-              </span>
-              {shouldRenderMarkdown ? (
-                <div className="max-h-96 overflow-auto rounded bg-muted p-2">
-                  <MarkdownRenderer content={file.content} compact />
-                </div>
-              ) : (
-                <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-muted p-2 font-mono text-xs">
-                  {file.content}
-                </pre>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+      <CollapsibleContent className="flex flex-col gap-3 border-t px-3 pb-3">
+        {file.content && (
+          <div className="mt-2 flex flex-col gap-1">
+            <span className="text-xs font-medium text-muted-foreground">
+              {t('fileCard.content')}
+            </span>
+            {shouldRenderMarkdown ? (
+              <div className="max-h-96 overflow-auto rounded bg-muted p-2">
+                <MarkdownRenderer content={file.content} compact />
+              </div>
+            ) : (
+              <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded bg-muted p-2 font-mono text-xs">
+                {file.content}
+              </pre>
+            )}
+          </div>
+        )}
+      </CollapsibleContent>
+    </Collapsible>
   )
 }

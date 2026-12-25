@@ -12,10 +12,11 @@ from pydantic import BaseModel
 from pydantic import ConfigDict
 
 from agent.common.claim_judge import JUDGE_TIMEOUT_S
+from agent.common.claim_judge import Check
 from agent.common.claim_judge import Unavailable
 from agent.common.claim_judge import finding_kind
+from agent.common.wire_confidence import ConfidenceCheck
 from agent.common.wire_v2 import CappedReason
-from agent.common.wire_v2 import ConfidenceCheck
 from agent.core.answer_check import PendingCheck
 from agent.core.markers import CONFIDENCE_RULE_VERSION
 from agent.core.markers import OPEN_POINT_GATE
@@ -75,13 +76,24 @@ def hand_over_check(pending: PendingCheck, gates: tuple[Gate, ...]) -> bool:
     return True
 
 
+def _surfaced(check: Check, settled_gates: tuple[Gate, ...]) -> dict[str, Any]:
+    if check.level is None and not settled_gates:
+        return {}
+    gates = (*settled_gates, OPEN_POINT_GATE) if check.open_points else settled_gates
+    level, capped = held_to(check.level or "high", gates)
+    return {
+        "answer_confidence": level,
+        "answer_confidence_capped_reason": capped,
+        "answer_confidence_version": CONFIDENCE_RULE_VERSION,
+    }
+
+
 async def judge_answer(deferred: DeferredCheck) -> dict[str, Any]:
     pending = deferred.pending
     result = await pending.judge(pending.evidence) if pending.judge is not None else Unavailable("no_judge")
     if isinstance(result, Unavailable):
         unavailable = result.to_wire()
-        scores = [*answer_check_scores(None), *answer_check_unavailable_scores(unavailable)]
-        emit_scores(scores, writer=_ANSWER_WRITER, trace_id=deferred.trace_id)
+        emit_scores(answer_check_unavailable_scores(unavailable), writer=_ANSWER_WRITER, trace_id=deferred.trace_id)
         check = {"status": "unavailable", "unavailable_reason": unavailable}
         return ConfidenceStagePayload.model_validate({"confidence_check": check}).model_dump(
             mode="json", exclude_defaults=True
@@ -90,12 +102,8 @@ async def judge_answer(deferred: DeferredCheck) -> dict[str, Any]:
     emit_scores(
         answer_check_scores(result.level, result.open_points, kinds), writer=_ANSWER_WRITER, trace_id=deferred.trace_id
     )
-    gates = (*pending.gates, OPEN_POINT_GATE) if result.open_points else pending.gates
-    level, capped = held_to(result.level, gates)
     payload = {
-        "answer_confidence": level,
-        "answer_confidence_capped_reason": capped,
-        "answer_confidence_version": CONFIDENCE_RULE_VERSION,
+        **_surfaced(result, pending.gates),
         "confidence_check": {
             "status": "judged",
             "level": result.level,

@@ -85,8 +85,8 @@ updates:
         patterns:
           - "@opentelemetry/*"
     ignore:
-      # ext-apps 2.0.4 and 2.1.0 each add ~125 KiB to proposal-card.html and cross the 2 MiB
-      # budget in view-build.spec.ts. A later release may arrive; that test gates it.
+      # ext-apps 2.0.4 and 2.1.0 each add ~125 KiB to every MCP App view, and there are
+      # five (ADR-0228). A later release may arrive.
       - dependency-name: "@modelcontextprotocol/ext-apps"
         versions: ["2.0.4", "2.1.0"]
       # A2UI is pinned exactly (ADR-0065): nearly every 0.x minor has broken its
@@ -115,14 +115,6 @@ updates:
       # this when a happy-dom release marks the rejection handled.
       - dependency-name: "happy-dom"
         versions: [">=20.12.0"]
-      # @ifc-lite/geometry 7.8.1 spawns a worker it does not ship
-      # ('./geometry.worker.ts'), which fails `next build`, and every renderer
-      # from 6.3.0 to 6.4.0 requires it. Exact versions only, so a release that
-      # fixes the path still arrives (docs/contributing/gotchas.md).
-      - dependency-name: "@ifc-lite/geometry"
-        versions: ["7.8.1"]
-      - dependency-name: "@ifc-lite/renderer"
-        versions: ["6.3.0", "6.3.1", "6.3.2", "6.3.3", "6.4.0"]
       # `typescript-api` is TypeScript 6 under an npm alias, for the specs that
       # parse source with the compiler API TypeScript 7.0 does not ship
       # (ADR-0103). Moving it to 7 removes that API. It goes when 7.1's lands.

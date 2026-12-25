@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { documentAskQuestion, documentQuestionArrival, documentQuestionHref } from './document-question'
 
@@ -38,6 +39,14 @@ describe('a question about a document outside a project', () => {
       ask: 'Was steht drin?',
       subject: { resourceType: 'document', resourceId: DOC, filename: 'Notiz.pdf', title: 'Notiz.pdf', shelf: 'personal' },
     })
+  })
+
+  it('arrives as a question alone where the link names no document', () => {
+    expect(documentQuestionArrival(new URLSearchParams({ new: '1', ask: 'Gestalte unser Erscheinungsbild.' }))).toEqual({
+      ask: 'Gestalte unser Erscheinungsbild.',
+      subject: null,
+    })
+    expect(documentQuestionArrival(new URLSearchParams({ new: '1' }))).toBeNull()
   })
 
   it('takes no subject from a link without a shelf outside a project or with a malformed id', () => {

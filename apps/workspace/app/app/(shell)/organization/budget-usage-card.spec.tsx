@@ -154,7 +154,7 @@ describe('BudgetUsageCard — spend visualization', () => {
     stubFetch(usageBody([]))
     render(<BudgetUsageCard isAdmin={false} />)
 
-    expect(await screen.findByText('No LLM usage recorded in this window yet.')).toBeDefined()
+    expect(await screen.findByText('No usage recorded in this period.')).toBeDefined()
     expect(screen.queryByTestId('spend-composition')).toBeNull()
     expect(screen.queryByTestId('spend-table')).toBeNull()
   })

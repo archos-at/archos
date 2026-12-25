@@ -3,21 +3,35 @@
 import type { JSX, ReactNode } from 'react'
 import { createContext, useContext } from 'react'
 import Link from 'next/link'
-import { ChevronLeft, Menu, SquarePen } from 'lucide-react'
+import { usePathname } from 'next/navigation'
+import { ChevronDown, ChevronLeft, Menu, SquarePen } from 'lucide-react'
 
+import { ActionMenu } from '@/components/ui/action-menu'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { MiddleTruncate } from '@/components/ui/middle-truncate'
 import { PRESSABLE } from '@/components/ui/press'
 import { useTranslations } from '@/i18n'
+import { collaborationCopy } from '@/i18n/namespaces/collaboration'
+import { commonCopy } from '@/i18n/namespaces/common'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { TOUR_ANCHORS } from '@/lib/onboarding/product-tour'
 import { cn } from '@/lib/utils'
+import { BackLink } from './back-link'
 import { ConnectionBand } from './connection-band'
+import { PhoneBarActionsSlot, usePhoneBarPlace } from './phone-bar-actions'
+import { phonePageTitle, returnsToLastPage } from './phone-page'
 import { useShellOverlays } from './shell-overlays'
+import type { SectionPlace } from './section-place'
 import { ShellSearchButton } from './shell-search-button'
 
-export const PHONE_FLOAT_BUTTON = cn(
-  'bg-sheet text-foreground shadow-press active:bg-pressed relative flex size-11 shrink-0 items-center justify-center rounded-full outline-none',
+const PHONE_BAR_BUTTON = cn(
+  'text-foreground active:bg-pressed relative flex size-11 shrink-0 items-center justify-center rounded-control bg-transparent shadow-none',
+  PRESSABLE,
+  FOCUS_RING
+)
+
+const TITLE_BUTTON = cn(
+  'arrives pointer-events-auto flex h-11 max-w-full min-w-0 flex-col justify-center rounded-control px-1.5 text-left',
   PRESSABLE,
   FOCUS_RING
 )
@@ -37,6 +51,11 @@ export function PhoneFloatingBar({
   menuMark,
 }: PhoneFloatingBarProps): JSX.Element {
   const t = useTranslations(navCopy)
+  const tCommon = useTranslations(commonCopy)
+  const pathname = usePathname() ?? ''
+  const place = usePhoneBarPlace()
+  const returns = !back && !place && returnsToLastPage(pathname)
+  const inside = back !== null || place !== null || returns
   const menuOpen = useShellOverlays((s) => s.menuOpen)
   const setMenuOpen = useShellOverlays((s) => s.setMenuOpen)
 
@@ -51,50 +70,72 @@ export function PhoneFloatingBar({
         <div
           aria-hidden
           data-slot="phone-floating-scrim"
-          className="from-background absolute inset-x-0 top-0 h-[calc(var(--phone-top-room)+0.75rem)] bg-gradient-to-b from-60% to-transparent"
+          className="from-background absolute inset-x-0 top-0 h-[calc(var(--phone-top-room)+0.75rem)] bg-gradient-to-b from-85% to-transparent"
         />
       )}
-      <div className="relative flex items-center gap-2 pt-[calc(max(0.5rem,env(safe-area-inset-top))+0.125rem)] pr-[max(0.75rem,env(safe-area-inset-right))] pl-[max(0.75rem,env(safe-area-inset-left))]">
-        <button
-          type="button"
-          onClick={() => setMenuOpen(true)}
-          aria-label={t('phoneMenu.open')}
-          aria-haspopup="dialog"
-          aria-expanded={menuOpen}
-          data-testid="phone-menu-button"
-          data-tour={TOUR_ANCHORS.menu}
-          data-tour-placement="below"
-          className={cn(PHONE_FLOAT_BUTTON, 'pointer-events-auto')}
-        >
-          <Menu className="size-5" aria-hidden />
-          {menuMark}
-        </button>
+      <div className="relative flex items-center gap-0.5 pt-[calc(max(0.5rem,env(safe-area-inset-top))+0.125rem)] pr-[max(0.3125rem,env(safe-area-inset-right))] pl-[max(0.3125rem,env(safe-area-inset-left))]">
+        {!inside && (
+          <button
+            type="button"
+            onClick={() => setMenuOpen(true)}
+            aria-label={t('phoneMenu.open')}
+            aria-haspopup="dialog"
+            aria-expanded={menuOpen}
+            data-testid="phone-menu-button"
+            data-tour={TOUR_ANCHORS.menu}
+            data-tour-placement="below"
+            className={cn(PHONE_BAR_BUTTON, 'pointer-events-auto')}
+          >
+            <Menu className="size-[1.375rem]" aria-hidden />
+            {menuMark}
+          </button>
+        )}
         {back && (
           <Link
             href={back.href}
             aria-label={back.label}
             data-testid="phone-back"
-            className={cn(PHONE_FLOAT_BUTTON, 'pointer-events-auto')}
+            className={cn(PHONE_BAR_BUTTON, 'pointer-events-auto')}
           >
-            <ChevronLeft className="size-5" aria-hidden />
+            <ChevronLeft className="size-[1.375rem]" aria-hidden />
           </Link>
         )}
-        <div className="flex min-w-0 flex-1">{!onChat && <PhonePlaceOfShell />}</div>
-        <div className="flex items-center gap-2">
+        {place && (
+          <button
+            type="button"
+            onClick={place.up.onSelect}
+            aria-label={place.up.label}
+            data-testid="page-header-up"
+            className={cn(PHONE_BAR_BUTTON, 'pointer-events-auto')}
+          >
+            <ChevronLeft className="size-[1.375rem]" aria-hidden />
+          </button>
+        )}
+        {returns && (
+          <BackLink
+            appearance="float"
+            fallbackHref="/app"
+            fallbackLabel={tCommon('actions.back')}
+            className={cn(PHONE_BAR_BUTTON, 'pointer-events-auto')}
+          />
+        )}
+        <div className="flex min-w-0 flex-1">{!onChat && (place ? <PhonePlaceTitle place={place} /> : <PhonePageTitle pathname={pathname} />)}</div>
+        {!onChat && <PhoneBarActionsSlot />}
+        <div key={onChat ? 'chat' : 'page'} className="arrives flex items-center empty:hidden">
           {onChat ? (
             <Link
               href={newChatHref}
               aria-label={t('newChat')}
               data-testid="phone-new-chat"
-              className={cn(PHONE_FLOAT_BUTTON, 'pointer-events-auto')}
+              className={cn(PHONE_BAR_BUTTON, 'pointer-events-auto')}
             >
-              <SquarePen className="size-[1.125rem]" aria-hidden />
+              <SquarePen className="size-5" aria-hidden />
             </Link>
-          ) : (
+          ) : place ? null : (
             <ShellSearchButton
               className={cn(
-                PHONE_FLOAT_BUTTON,
-                'text-foreground pointer-events-auto pointer-coarse:size-11'
+                PHONE_BAR_BUTTON,
+                'text-foreground pointer-events-auto pointer-coarse:size-11 [&>svg]:size-5'
               )}
             />
           )}
@@ -109,16 +150,55 @@ const PhonePlaceContext = createContext<string | null>(null)
 
 export const PhonePlaceProvider = PhonePlaceContext.Provider
 
+/** The project a page belongs to; the personal side has none to name. */
+const PhoneProjectContext = createContext<string | null>(null)
+
+export const PhoneProjectProvider = PhoneProjectContext.Provider
+
 export function PhonePlaceOfShell({ className }: { className?: string }): JSX.Element | null {
   const name = useContext(PhonePlaceContext)
-  return name ? <PhonePlacePill name={name} className={className} /> : null
+  return name ? <PhoneTitle title={name} className={className} /> : null
 }
 
-export function PhonePlacePill({
-  name,
+function PhonePageTitle({ pathname }: { pathname: string }): JSX.Element | null {
+  const place = useContext(PhonePlaceContext)
+  const project = useContext(PhoneProjectContext)
+  const tNav = useTranslations(navCopy)
+  const tCollaboration = useTranslations(collaborationCopy)
+  const label = phonePageTitle(pathname)
+  const title = label ? (label.namespace === 'nav' ? tNav(label.key) : tCollaboration(label.key)) : place
+  return title ? <PhoneTitle key={title} title={title} project={project} /> : null
+}
+
+function PhonePlaceTitle({ place }: { place: SectionPlace }): JSX.Element {
+  const t = useTranslations(navCopy)
+  const levels = place.levels ?? []
+  return (
+    <ActionMenu
+      key={place.title}
+      mode="dropdown"
+      align="start"
+      entries={levels.map((level) => ({ type: 'item' as const, ...level }))}
+      trigger={
+        <button type="button" aria-label={t('phoneMenu.levels', { place: place.title })} data-testid="phone-folder" className={TITLE_BUTTON}>
+          <span className="flex w-full items-center gap-1">
+            <MiddleTruncate text={place.title} tail={8} className="text-section min-w-0 leading-5 font-medium" />
+            <ChevronDown className="text-muted-foreground size-4 shrink-0" aria-hidden />
+          </span>
+          {place.count && <span className="text-muted-foreground w-full truncate text-xs leading-4 tabular-nums" data-testid="page-header-count">{place.count}</span>}
+        </button>
+      }
+    />
+  )
+}
+
+function PhoneTitle({
+  title,
+  project = null,
   className,
 }: {
-  name: string
+  title: string
+  project?: string | null
   className?: string
 }): JSX.Element {
   const t = useTranslations(navCopy)
@@ -127,16 +207,15 @@ export function PhonePlacePill({
     <button
       type="button"
       onClick={() => setMenuOpen(true)}
-      aria-label={t('phoneMenu.place', { place: name })}
+      aria-label={t('phoneMenu.place', { place: project ? `${title} ${project}` : title })}
       data-testid="phone-place"
-      title={name}
       className={cn(
-        PHONE_FLOAT_BUTTON,
-        'pointer-events-auto h-11 w-auto max-w-[min(15rem,100%)] min-w-0 px-4 text-sm font-medium',
+        TITLE_BUTTON,
         className
       )}
     >
-      <MiddleTruncate text={name} tail={8} className="min-w-0" />
+      <span className="text-section w-full truncate leading-5 font-medium">{title}</span>
+      {project && <MiddleTruncate text={project} tail={8} className="text-muted-foreground w-full min-w-0 text-xs leading-4" />}
     </button>
   )
 }

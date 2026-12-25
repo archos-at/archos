@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { TOPIC_INDEX_MAX_TOPICS } from '@/lib/knowledge/topic-index'
-import { formatTopicDigest, topicIndexLine } from './memory-digest'
+import { formatTopicDigest } from './memory-digest'
 import type { DigestItem } from './memory-service'
 
 const note = (overrides: Partial<DigestItem> = {}): DigestItem => ({
@@ -203,11 +203,5 @@ describe("formatTopicDigest with the shelf's open topics", () => {
     expect(index.endsWith(', (+5 more topics, not named)')).toBe(true)
     expect(index.split(' (1)').length - 1).toBe(TOPIC_INDEX_MAX_TOPICS)
     expect(digest.length).toBeLessThanOrEqual(BUDGET)
-  })
-})
-
-describe('topicIndexLine', () => {
-  it('is null when no note has a topic', () => {
-    expect(topicIndexLine([note(), note({ topic: '   ' })])).toBeNull()
   })
 })

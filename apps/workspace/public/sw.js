@@ -10,6 +10,9 @@ var READ_PATH = '/api/inbox/read'
 /** How long a tap waits for the read before it opens the item anyway. */
 var READ_WAIT_MS = 400
 
+var REACHABLE_PATH = '/api/healthz'
+var REACHABLE_CHECK_MS = 5000
+
 /** The page-to-worker and worker-to-page message types. */
 var MESSAGE_CLOSE = 'close-notifications'
 var MESSAGE_NAVIGATE = 'navigate'
@@ -199,12 +202,101 @@ async function resubscribe(scope, event) {
   if (!response.ok) await subscription.unsubscribe()
 }
 
+var UNREACHABLE_PAGE = [
+  '<!doctype html><html lang="de"><head><meta charset="utf-8">',
+  '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">',
+  '<title>' + GENERIC_TITLE + '</title><style>',
+  ':root{--paper:#fafaf9;--ink:#0e0e0d;color-scheme:light}',
+  ':root.dark{--paper:#0e0e0d;--ink:#fafaf9;color-scheme:dark}',
+  'body{margin:0;min-height:100dvh;display:grid;place-items:center;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}',
+  'main{max-width:22rem;padding:2rem;text-align:center}h1{font-size:1.25rem;font-weight:600;margin:0 0 .5rem;text-wrap:balance}p{margin:0 0 1.5rem;text-wrap:pretty}',
+  'button{font:inherit;font-weight:500;min-height:44px;padding:0 1.25rem;border:0;border-radius:999px;background:var(--ink);color:var(--paper);cursor:pointer}',
+  'button:focus-visible{outline:2px solid var(--ink);outline-offset:3px}',
+  '</style></head><body><main><h1></h1><p></p><button type="button"></button></main><script>(',
+  function (reachablePath, checkMs) {
+    var copy = {
+      de: ['ARCHOS ist gerade nicht erreichbar', 'Bitte prüfen Sie Ihre Verbindung. Sobald sie wieder da ist, lädt die Seite von selbst.', 'Erneut versuchen'],
+      en: ['ARCHOS cannot be reached right now', 'Please check your connection. The page loads by itself once it is back.', 'Try again'],
+    }
+    var chosen = /(?:^|; )locale=(de|en)/.exec(document.cookie)
+    var language = chosen ? chosen[1] : /^de/i.test(navigator.language) ? 'de' : 'en'
+    var theme
+    try {
+      theme = JSON.parse(localStorage.getItem('layout')).state.theme
+    } catch (error) {
+      theme = 'system'
+    }
+    var dark = theme === 'dark' || (theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+    document.documentElement.classList.toggle('dark', dark)
+    document.documentElement.lang = language
+    var button = document.querySelector('button')
+    document.querySelector('h1').textContent = copy[language][0]
+    document.querySelector('p').textContent = copy[language][1]
+    button.textContent = copy[language][2]
+    button.addEventListener('click', function () {
+      location.reload()
+    })
+    function reloadOnceReachable() {
+      if (document.visibilityState !== 'visible') return
+      fetch(reachablePath, { cache: 'no-store' }).then(
+        function (answer) {
+          if (answer.ok) location.reload()
+        },
+        function () {}
+      )
+    }
+    addEventListener('online', reloadOnceReachable)
+    document.addEventListener('visibilitychange', reloadOnceReachable)
+    setInterval(reloadOnceReachable, checkMs)
+  }.toString(),
+  ')(' + JSON.stringify(REACHABLE_PATH) + ',' + REACHABLE_CHECK_MS + ')</script></body></html>',
+].join('')
+
+function opensAPage(request) {
+  return (
+    request.mode === 'navigate' &&
+    request.method === 'GET' &&
+    request.destination === 'document' &&
+    new URL(request.url).pathname.indexOf('/api/') !== 0
+  )
+}
+
+async function pageOrUnreachable(event) {
+  try {
+    return (await event.preloadResponse) || (await fetch(event.request))
+  } catch (error) {
+    return new Response(UNREACHABLE_PAGE, {
+      status: 503,
+      headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' },
+    })
+  }
+}
+
+var WRITING_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE']
+
+async function sendWritesPastTheWorker(event) {
+  if (!event.addRoutes) return
+  var routes = WRITING_METHODS.map(function (method) {
+    return { condition: { requestMethod: method }, source: 'network' }
+  })
+  await event.addRoutes(routes).catch(function () {})
+}
+
+async function preloadPagesAndClaim(scope) {
+  if (scope.registration.navigationPreload) await scope.registration.navigationPreload.enable()
+  await scope.clients.claim()
+}
+
 function register(scope) {
-  scope.addEventListener('install', function () {
+  scope.addEventListener('install', function (event) {
     scope.skipWaiting()
+    event.waitUntil(sendWritesPastTheWorker(event))
   })
   scope.addEventListener('activate', function (event) {
-    event.waitUntil(scope.clients.claim())
+    event.waitUntil(preloadPagesAndClaim(scope))
+  })
+  scope.addEventListener('fetch', function (event) {
+    if (opensAPage(event.request)) event.respondWith(pageOrUnreachable(event))
   })
   scope.addEventListener('push', function (event) {
     event.waitUntil(showPush(scope, event))
@@ -247,6 +339,7 @@ if (typeof module !== 'undefined' && module.exports) {
     MESSAGE_CLOSE: MESSAGE_CLOSE,
     MESSAGE_NAVIGATE: MESSAGE_NAVIGATE,
     READ_PATH: READ_PATH,
+    UNREACHABLE_PAGE: UNREACHABLE_PAGE,
     notificationOptions: notificationOptions,
     notificationsToClose: notificationsToClose,
     markRead: markRead,

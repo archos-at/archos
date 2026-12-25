@@ -49,6 +49,8 @@ function mockChatState() {
     startNewSessionDraft: mockStartNewSessionDraft,
     setRespondToInteractionFn: vi.fn(),
     setChatSendFn: vi.fn(),
+    filesToAttach: [],
+    attachFiles: vi.fn(),
     composerPrefill: mockComposerPrefill,
     consumeComposerPrefill: vi.fn(() => {
       const value = mockComposerPrefill
@@ -443,15 +445,6 @@ describe('InputArea', () => {
       expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /^manage \d/i })).toBeInTheDocument()
       expect(screen.getByTestId('composer-mention-offer')).toBeInTheDocument()
-    })
-
-    test.skip('the presets outlive onboarding — they are in the picker, not on a chip row', async () => {
-      const user = userEvent.setup()
-      mockConversationMessages = [{ id: 'm1', role: 'user', content: 'hello' }]
-      render(<InputArea isAuthenticated canCollaborate connectionMode="sse" />)
-
-      await user.click(screen.getByRole('button', { name: /data basis/i }))
-      expect(screen.getByRole('radio', { name: /building law & guidelines/i })).toBeInTheDocument()
     })
   })
 })

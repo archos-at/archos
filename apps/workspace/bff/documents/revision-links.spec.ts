@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   REVISION_MAX_REFS,
@@ -41,7 +42,7 @@ describe('parseRevisionLinkNames', () => {
         supersedes: ['ok.pdf', 7, '', null, 'ok.pdf'],
         revision_suggestion: { of: 'a.pdf', confidence: 'high', basis: 'name' },
       }),
-    ).toEqual({ supersededBy: 'Grundriss EG_C.pdf', supersedes: ['ok.pdf'], suggestion: null, change: null })
+    ).toEqual({ supersededBy: 'Grundriss EG_C.pdf', supersedes: ['ok.pdf'], suggestion: null, newer: null, change: null })
   })
 
   it('clamps the confidence to 0..1', () => {
@@ -191,5 +192,21 @@ describe('withComparedChange', () => {
     expect(withComparedChange(kept, 'doc-b', { olderDocumentId: 'doc-b', differences: 0, lines: [] })).toBe(kept)
     expect(withComparedChange(kept, 'doc-b', null)).toBe(kept)
     expect(withComparedChange(null, 'doc-b', null)).toBeNull()
+  })
+})
+
+describe('the newer state a listing names for an older document', () => {
+  const newer = (raw: object) => parseRevisionLinkNames({ newer_suggestion: { by: 'C.pdf', basis: 'title_block', reason: 'x', ...raw } })?.newer
+
+  it('is known by its id where it has one', () => {
+    expect(newer({ by_id: 'doc-c' })).toEqual({ by: 'doc-c', basis: 'title_block', reason: 'x', doubts: [] })
+  })
+
+  it('keeps a doubt this build does not know as a doubt', () => {
+    expect(newer({ doubts: ['title', 'something new'] })?.doubts).toEqual(['title', 'reading'])
+  })
+
+  it('is dropped without a known basis', () => {
+    expect(newer({ basis: 'guess' })).toBeUndefined()
   })
 })

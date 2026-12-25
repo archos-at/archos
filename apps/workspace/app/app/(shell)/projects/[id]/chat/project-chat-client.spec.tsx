@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { render } from '@/test-utils'
+import { noteNavigationStart } from '@/shared/utils/settle-address'
 import { ProjectChatClient } from './project-chat-client'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { ChatStoreWithHydration } from '@/features/chat/store'
@@ -8,9 +9,11 @@ import type { LinkAsk, ServerSideListing } from '@/features/chat/stores/server-s
 
 let mockSearchParams = new URLSearchParams()
 const mockReplace = vi.fn()
+const mockRefresh = vi.fn()
+const router = { replace: mockReplace, push: vi.fn(), refresh: mockRefresh }
 
 vi.mock('next/navigation', () => ({
-  useRouter: () => ({ replace: mockReplace, push: vi.fn(), refresh: vi.fn() }),
+  useRouter: () => router,
   usePathname: () => '/app/projects/p1/chat',
   useSearchParams: () => mockSearchParams,
 }))
@@ -99,6 +102,37 @@ describe('ProjectChatClient ?session= hydration', () => {
     chatState.pendingMessagesFor = null
   })
 
+  test('asks for what is new once a linked chat gives way to an empty one, which the link’s page had left out', () => {
+    mockSearchParams = new URLSearchParams('session=conv-1')
+    chatState.currentConversation = conversation()
+    const arrival = { standing: undefined }
+    const { rerender } = render(<ProjectChatClient {...clientProps} arrival={arrival} />)
+    expect(mockRefresh).not.toHaveBeenCalled()
+
+    mockSearchParams = new URLSearchParams()
+    chatState.currentConversation = null
+    rerender(<ProjectChatClient {...clientProps} arrival={arrival} />)
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
+
+    rerender(<ProjectChatClient {...clientProps} arrival={{ standing: <p>1 new document</p> }} />)
+    expect(mockRefresh).toHaveBeenCalledTimes(1)
+  })
+
+  test('a new chat tidies its address, but never over a tap that already leads elsewhere', () => {
+    mockSearchParams = new URLSearchParams('new=1')
+    window.history.replaceState(null, '', '/app/projects/p1/chat?new=1')
+    const { unmount } = render(<ProjectChatClient {...clientProps} />)
+    expect(window.location.search).toBe('')
+    unmount()
+
+    window.history.replaceState(null, '', '/app/projects/p1/chat?new=1')
+    noteNavigationStart('/app/projects/p1/files/open-points', 'push')
+    render(<ProjectChatClient {...clientProps} />)
+    expect(chatState.startNewSessionDraft).toHaveBeenCalledTimes(2)
+    expect(window.location.search).toBe('?new=1')
+    noteNavigationStart('/', 'replace')
+  })
+
   test('the chat page itself enters its project, and gives the scope back when it leaves', () => {
     const { unmount } = render(<ProjectChatClient {...clientProps} />)
     expect(chatState.enterSide).toHaveBeenCalledWith('p1', null)
@@ -116,16 +150,6 @@ describe('ProjectChatClient ?session= hydration', () => {
     render(<ProjectChatClient {...clientProps} />)
 
     expect(chatState.selectConversation).toHaveBeenCalledWith('conv-job')
-  })
-
-  test('selects an ordinary same-project conversation', () => {
-    const thread = conversation({ id: 'conv-3' })
-    chatState.conversations = [thread]
-    mockSearchParams = new URLSearchParams('session=conv-3')
-
-    render(<ProjectChatClient {...clientProps} />)
-
-    expect(chatState.selectConversation).toHaveBeenCalledWith('conv-3')
   })
 
   test('never activates another project’s session (UX-8)', () => {
@@ -210,9 +234,11 @@ describe('ProjectChatClient review links', () => {
     const { rerender } = render(<ProjectChatClient {...clientProps} />)
 
     mockSearchParams = new URLSearchParams(`session=s1&doc=${DOC}`)
+    window.history.replaceState(null, '', `/app/projects/p1/chat?${mockSearchParams}`)
     rerender(<ProjectChatClient {...clientProps} />)
 
-    expect(mockReplace).toHaveBeenCalledWith('/app/projects/p1/chat?session=s1', { scroll: false })
+    expect(window.location.search).toBe('?session=s1')
+    expect(mockReplace).not.toHaveBeenCalled()
     expect(chatState.setComposerPrefill).not.toHaveBeenCalled()
   })
 
@@ -223,5 +249,25 @@ describe('ProjectChatClient review links', () => {
 
     expect(chatState.setComposerPrefill).toHaveBeenCalled()
     expect(showDocumentBeside).not.toHaveBeenCalled()
+  })
+})
+
+describe('ProjectChatClient ?new=1', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    chatState.currentUserId = 'user-1'
+    chatState.conversations = []
+  })
+
+  test('leaves the URL in the tick the draft starts, with everything else the link asked for already taken', () => {
+    window.history.replaceState(null, '', '/app/projects/p1/chat?new=1&ask=Fluchtweg&run=r1')
+    mockSearchParams = new URLSearchParams(window.location.search)
+
+    render(<ProjectChatClient {...clientProps} />)
+
+    expect(chatState.startNewSessionDraft).toHaveBeenCalledTimes(1)
+    expect(chatState.setComposerPrefill).toHaveBeenCalledWith('Fluchtweg', undefined, undefined)
+    expect(window.location.search).toBe('?run=r1')
+    expect(mockReplace).not.toHaveBeenCalled()
   })
 })

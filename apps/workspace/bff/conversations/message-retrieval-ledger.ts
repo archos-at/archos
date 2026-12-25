@@ -1,3 +1,4 @@
+import { isUuid } from '@/lib/ids'
 import { modernizeTurnEventKey } from './legacy-turn-event'
 
 export interface RetrievalLedgerDoc {
@@ -5,6 +6,7 @@ export interface RetrievalLedgerDoc {
   title?: string
   detail?: string
   shelf?: string
+  connectorId?: string
   repeat?: boolean
 }
 
@@ -71,6 +73,8 @@ function sanitizeDoc(input: unknown): RetrievalLedgerDoc | undefined {
   if (detail !== undefined) doc.detail = detail
   const shelf = cap(input.shelf, MAX_SHELF_CHARS)
   if (shelf !== undefined) doc.shelf = shelf
+  const connectorId = cap(input.connectorId ?? input.connector_id, MAX_NAME_CHARS)
+  if (connectorId && isUuid(connectorId)) doc.connectorId = connectorId
   if (typeof input.repeat === 'boolean') doc.repeat = input.repeat
   return doc
 }
@@ -95,7 +99,7 @@ function sanitizeEntry(input: unknown): RetrievalLedgerEntry | undefined {
     corpora: capList(input.corpora, MAX_CORPORA, MAX_CORPUS_CHARS) ?? [],
     docs,
     newDocs:
-      capList(input.new_docs, MAX_NEW_DOCS, MAX_NAME_CHARS)?.filter((name) => names.has(docKey(name))) ?? [],
+      capList(input.newDocs ?? input.new_docs, MAX_NEW_DOCS, MAX_NAME_CHARS)?.filter((name) => names.has(docKey(name))) ?? [],
     hits: docs.length,
     documents: names.size,
   }

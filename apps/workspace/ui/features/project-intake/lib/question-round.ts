@@ -26,6 +26,16 @@ const requestEntry = (request: DocumentRequest): RoundEntry => ({
   request,
 })
 
+/** Everything not known yet, each once, those that decide something first. */
+export function openGaps(view: IntakeView): Need[] {
+  const round = questionRound(view)
+  const byKey = new Map<string, Need>()
+  for (const need of [...round.questions, ...round.requests.flatMap((request) => request.needs), ...round.more]) {
+    if (need.state === 'open' && !byKey.has(need.key)) byKey.set(need.key, need)
+  }
+  return [...byKey.values()]
+}
+
 export function questionRound(view: IntakeView): QuestionRound {
   const register = view.locationRegister
   const asked = new Map<string, Need>()

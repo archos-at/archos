@@ -36,6 +36,7 @@ from agent.tools.execute.turn_scope import bind_to_code
 from .backend import chat_backend
 from .context import ChatTurnContext
 from .middleware.prompt import sentinel_system_message
+from .middleware.todos import TodosMiddleware
 from .stack import BuildContext
 from .stack import our_middleware
 from .summarization import ChatSummarization
@@ -99,17 +100,24 @@ def compose_deep_chat(
     plain_profile(model)
     bound = tuple(sorted(tools, key=lambda tool: tool.name))
     backend = chat_backend(store)
+    filesystem = chat_filesystem(backend, evict_tokens=EVICT_TOOL_TOKENS)
     build = BuildContext(
-        config=research_config, builder=builder, tools=bound, backend=backend, models=dict(models or {})
+        config=research_config,
+        builder=builder,
+        tools=bound,
+        backend=backend,
+        models=dict(models or {}),
+        evict=filesystem.evicted,
     )
     graph = create_deep_agent(
         model=model,
         tools=list(bound),
         system_prompt=sentinel_system_message(),
         middleware=[
-            chat_filesystem(backend, evict_tokens=EVICT_TOOL_TOKENS),
+            filesystem,
             ChatSummarization(model, backend),
             *our_middleware(build),
+            TodosMiddleware(),
         ],
         skills=None,
         memory=None,

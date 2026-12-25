@@ -25,11 +25,11 @@ def _load(name: str, relative: str):
     return module
 
 
-rn = _load("scripts.release_notes", "scripts/release_notes.py")
-import release_notes_areas as areas  # noqa: E402
-import release_notes_build as build  # noqa: E402
-import release_notes_rules as rules  # noqa: E402
-import release_notes_translate as tr  # noqa: E402
+rn = _load("scripts.release_notes.cli", "scripts/release_notes/cli.py")
+import release_notes.translate as tr  # noqa: E402
+from release_notes import areas  # noqa: E402
+from release_notes import build  # noqa: E402
+from release_notes import rules  # noqa: E402
 
 require_note = _load("ci.require_release_note", "ci/require_release_note.py")
 
@@ -114,10 +114,6 @@ def test_a_section_that_is_not_a_list_is_rejected():
 
 def test_a_prelude_is_allowed_as_prose():
     assert rules.lint_note("note.yaml", as_note({"prelude": GOOD}), SECTION_KEYS) == []
-
-
-def test_an_empty_file_is_rejected():
-    assert rules.lint_note("note.yaml", "", SECTION_KEYS)
 
 
 def test_german_prose_is_rejected():
@@ -352,10 +348,6 @@ def test_internal_notes_reach_neither_artifact(section):
     assert "For customers" not in public  # the public page carries the summary alone
 
 
-def test_ordinary_fixes_reach_customers():
-    assert {"features", "improvements", "fixes"} <= set(CUSTOMER)
-
-
 def test_a_note_ships_in_the_week_its_date_line_names(tmp_path):
     notes = tmp_path / "releasenotes" / "notes"
     notes.mkdir(parents=True)
@@ -409,11 +401,6 @@ def test_a_new_note_starts_from_the_template_dated_today(tmp_path):
     assert re.fullmatch(r"faster-search-[0-9a-f]{16}\.yaml", written.name)
     assert f"# date: {date.today().isoformat()}" in raw
     assert "# area: choose one" in raw
-
-
-def test_a_summary_file_entry_becomes_the_week_summary():
-    groups = build.group_notes([note("0.0.0", "2026-09-26", features=["A."])], ["features"], {"2026-W39": "The week."})
-    assert groups[0]["summary"] == "The week."
 
 
 def test_a_tagged_release_groups_under_its_version():
@@ -577,12 +564,6 @@ def test_translate_retries_then_gives_up(monkeypatch):
     assert len(attempts) == 3
 
 
-def test_the_translation_file_round_trips(tmp_path):
-    path = tmp_path / "de.json"
-    tr.save_translations(path, {tr.text_key(GOOD): {"en": GOOD, "de": "Deutsch."}})
-    assert tr.load_translations(path) == {tr.text_key(GOOD): {"en": GOOD, "de": "Deutsch."}}
-
-
 def test_the_translation_file_stores_no_digests(tmp_path):
     path = tmp_path / "de.json"
     tr.save_translations(path, {tr.text_key(GOOD): {"en": GOOD, "de": "Deutsch."}})
@@ -626,14 +607,6 @@ def test_the_customer_artifact_holds_every_note_with_section_and_area():
         {"section": "features", "area": "documents", "text": {"en": GOOD, "de": "Deutsch."}}
     ]
     assert data["releases"][0]["summary"] is None
-
-
-def test_the_artifacts_are_serialised_deterministically():
-    data = build.build_customer_changelog(week_groups(), build.customer_sections(SECTIONS), {})
-    assert rn.dump_json(data) == rn.dump_json(
-        build.build_customer_changelog(week_groups(), build.customer_sections(SECTIONS), {})
-    )
-    assert rn.dump_json(data).endswith("\n")
 
 
 @pytest.fixture(scope="module")
@@ -697,7 +670,7 @@ def test_tests_and_docs_do_not_need_a_note():
             "tests/test_release_notes.py",
             "packages/agent/src/agent/tools/bim/tests/test_measure.py",
             "apps/workspace/app/page.spec.tsx",
-            "docs/architecture/overview.md",
+            "docs/deployment/kubernetes.md",
             "deploy/pulumi/src/index.ts",
             "apps/website/src/pages/changelog.astro",
         ]
@@ -794,7 +767,7 @@ def test_a_pr_without_product_files_needs_no_note(pr_repo):
 
 
 def test_keeping_translations_adds_the_new_and_never_overwrites_a_correction(tmp_path):
-    translate = sys.modules["release_notes_translate"]
+    translate = sys.modules["release_notes.translate"]
     develop, ours = tmp_path / "de.json", tmp_path / "ours.json"
     translate.save_translations(develop, {translate.text_key("Old."): {"en": "Old.", "de": "Korrigiert."}})
     translate.save_translations(

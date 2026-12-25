@@ -5,6 +5,7 @@ import { type FC, useCallback, useEffect, useMemo, useState } from 'react'
 import { Calculator } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { SaveButton } from '@/components/form/save-button'
@@ -306,7 +307,9 @@ export const PlatformPricingCard: FC<{ onSaved?: () => void }> = ({ onSaved }) =
             </InputGroupAddon>
           ) : null}
         </InputGroup>
-        {problem ? <FieldError id={`${id}-error`}>{problem}</FieldError> : null}
+        <Arrival>
+          {problem ? <FieldError id={`${id}-error`}>{problem}</FieldError> : null}
+        </Arrival>
         <FieldDescription id={`${id}-hint`}>{hint}</FieldDescription>
       </Field>
     )

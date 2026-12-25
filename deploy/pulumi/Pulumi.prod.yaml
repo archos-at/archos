@@ -5,7 +5,7 @@ config:
 
   grid-oib:imageRegistry: ghcr.io/archos-at
 
-  grid-oib:imageTag: sha-d123009126bfb13da3e92a8e46b5732db9ba31e3
+  grid-oib:imageTag: sha-1b0896423f0814b9c1c08a272aaa58d0a28ccb7d
   grid-oib:knowledgeCarry: "true"
 
   grid-oib:storageClass: premium
@@ -108,7 +108,7 @@ config:
   grid-oib:posthogHost: https://eu.i.posthog.com
   grid-oib:posthogProjectToken: phc_CVrz2Nt2hoJSmBQ9duYHDbWSjkdyQkQxKs7GHxDvg27X # pragma: allowlist secret (public project token)
   grid-oib:posthogSessionReplay: "true"
-  grid-oib:cmsEnabled: "false"
+  grid-oib:cmsEnabled: "true"
   grid-oib:cmsAdminEmail: biglmatthias@gmail.com
   grid-oib:mcpGatewayEnabled: "true"
   grid-oib:codeRunnerEnabled: "true"

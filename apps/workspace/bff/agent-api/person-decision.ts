@@ -4,12 +4,15 @@ import { actingDecision } from './acting-session'
 
 export type PersonDecisionSource = 'app' | 'elicitation'
 
+export const PERSON_DECISION_REQUIRED = 'PERSON_DECISION_REQUIRED'
+
 export class PersonDecisionRequiredError extends ApiError {
   constructor(what: string) {
     super(
       403,
-      'PERSON_DECISION_REQUIRED',
+      PERSON_DECISION_REQUIRED,
       `${what} runs only on the person's own yes. Ask them to confirm it when your client asks, or to decide it in the app.`,
+      { decides: what },
     )
   }
 }

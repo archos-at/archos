@@ -69,7 +69,12 @@ const serveReads = (...answers: Array<MemoryProposal | 'down'>) => {
 
 const LOAD_ERROR = 'The state of this proposal could not be loaded.'
 
-const comeBackToTheTab = () => act(() => void window.dispatchEvent(new Event('focus')))
+const untilTheCardListens = () => act(async () => {})
+
+const comeBackToTheTab = async () => {
+  await untilTheCardListens()
+  act(() => void window.dispatchEvent(new Event('focus')))
+}
 
 beforeEach(() => startRecording())
 
@@ -100,11 +105,11 @@ describe('a receipt card whose first read failed', () => {
     )
     expect(await screen.findByText(LOAD_ERROR)).toBeInTheDocument()
 
-    comeBackToTheTab()
+    await comeBackToTheTab()
     await waitFor(() => expect(gets()).toHaveLength(2))
     expect(screen.getByText(LOAD_ERROR)).toBeInTheDocument()
 
-    comeBackToTheTab()
+    await comeBackToTheTab()
 
     expect(await screen.findByRole('button', { name: 'Apply' })).toBeInTheDocument()
     expect(screen.queryByText(LOAD_ERROR)).toBeNull()
@@ -117,9 +122,9 @@ describe('a receipt card whose first read failed', () => {
     )
     expect(await screen.findByText(LOAD_ERROR)).toBeInTheDocument()
 
-    comeBackToTheTab()
+    await comeBackToTheTab()
     expect(await screen.findByTestId('proposal-decided-by')).toHaveTextContent(/^Discarded by Anna Berger · /)
-    comeBackToTheTab()
+    await comeBackToTheTab()
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
     })
@@ -145,7 +150,7 @@ describe('a click that came second, whose re-read failed', () => {
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull()
 
-    comeBackToTheTab()
+    await comeBackToTheTab()
 
     expect(await screen.findByTestId('proposal-decided-by')).toHaveTextContent(/^Discarded by Anna Berger · /)
     expect(screen.getByTestId('proposal-overtaken')).toBeInTheDocument()

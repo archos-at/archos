@@ -17,12 +17,14 @@ export const BFF_JOB_KINDS = [
   'copy_items',
   'remove_copied_items',
   'bim_extract',
+  'model_picture',
   'mail_import',
   'piloti_wake',
   'piloti_wake_stop',
   'project_intake_read',
   'filing_review',
   'inbox_push',
+  'inbox_return',
   'annotation_due_reminders',
   'revision_changes',
   'revision_told',
@@ -99,6 +101,7 @@ export type BinEntryRunPayload = z.infer<typeof binEntryRunPayloadSchema>
 export const documentMoveRunPayloadSchema = z.object({
   runId: z.guid(),
   requester: requesterSchema,
+  byAgent: z.literal(true).optional(),
 })
 export type DocumentMoveRunPayload = z.infer<typeof documentMoveRunPayloadSchema>
 
@@ -130,6 +133,13 @@ export const bimExtractPayloadSchema = z.object({
   priority: filesPrioritySchema.default('normal'),
 })
 export type BimExtractPayload = z.infer<typeof bimExtractPayloadSchema>
+
+export const modelPicturePayloadSchema = z.object({
+  modelId: z.guid(),
+  documentId: z.string().min(1),
+  runId: z.guid().nullable(),
+})
+export type ModelPicturePayload = z.infer<typeof modelPicturePayloadSchema>
 
 export const mailImportPayloadSchema = z.object({
   importId: z.guid(),
@@ -175,6 +185,13 @@ export const inboxPushPayloadSchema = z.object({
   recipientUserId: z.string().min(1),
   stamp: z.string().min(1),
 })
+export const inboxReturnPayloadSchema = z.object({
+  itemId: z.guid(),
+  recipientUserId: z.string().min(1),
+  until: z.iso.datetime(),
+})
+export type InboxReturnPayload = z.infer<typeof inboxReturnPayloadSchema>
+
 export type InboxPushJobPayload = z.infer<typeof inboxPushPayloadSchema>
 
 const dueReminderCountsSchema = z.object({

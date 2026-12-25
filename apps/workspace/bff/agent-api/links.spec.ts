@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { findOperation } from './catalog'
+import { AGENT_OPERATIONS, findOperation } from './catalog'
 import { fromOperationResult } from './discovery'
 import type { OperationInput } from './dispatch'
 import { withLinks } from './links'
@@ -37,6 +37,11 @@ describe('links on door answers', () => {
     })
   })
 
+  it('gives no link to a document whose place the answer does not say', () => {
+    const op = findOperation('document-revision-list')!
+    expect(withLinks(op, { params: { id: 'd1' } }, { documentId: 'd1', revisions: [] }, ORIGIN)).toEqual({ documentId: 'd1', revisions: [] })
+  })
+
   it('opens document-get’s document in the project the answer names', () => {
     expect(link('document-get', { document: { id: 'd1', projectId: 'p1' } }, { params: { id: 'd1' } })).toEqual({
       document: { id: 'd1', projectId: 'p1', url: `${ORIGIN}/app/projects/p1/files?doc=d1` },
@@ -44,6 +49,16 @@ describe('links on door answers', () => {
     expect(link('document-get', { document: { id: 'd1', projectId: null } })).toMatchObject({
       document: { url: `${ORIGIN}/app/office-shelf?doc=d1` },
     })
+  })
+
+  it('opens a file just uploaded, so a page can show it as a card', () => {
+    const stored = { documentId: 'd1', status: 'completed', filename: 'EG.pdf' }
+    const upload = AGENT_OPERATIONS.find(({ name }) => name === 'document-upload')
+    if (!upload) throw new Error('no upload')
+    const opened = (fields: Record<string, string>) => withLinks(upload, { body: { fields } }, stored, ORIGIN)
+    expect(opened({ projectId: 'p1' })).toMatchObject({ url: `${ORIGIN}/app/projects/p1/files?doc=d1` })
+    expect(opened({ scope: 'office_shelf' })).toMatchObject({ url: `${ORIGIN}/app/office-shelf?doc=d1` })
+    expect(opened({ scope: 'personal' })).toMatchObject({ url: `${ORIGIN}/app/personal-shelf?doc=d1` })
   })
 
   it('opens a task run at its block in its thread, the project taken from the path', () => {

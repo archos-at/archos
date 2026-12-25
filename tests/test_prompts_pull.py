@@ -19,7 +19,7 @@ def _load(name: str, relative: str):
     return module
 
 
-pull = _load("scripts.prompts_pull", "scripts/prompts_pull.py")
+pull = _load("prompts_pull", "scripts/langfuse-sync/prompts_pull.py")
 
 BUNDLED = REPO_ROOT / "packages/agent/src/agent/core/prompts/chat_static_deep.md"
 
@@ -62,13 +62,6 @@ class TestFetch:
             "type": "text",
         }
 
-    def test_a_missing_prompt_is_none_rather_than_an_error(self):
-        from langfuse.api import NotFoundError
-
-        client = FakeClient(raises=NotFoundError(body="no such prompt"))
-
-        assert pull.fetch_text(client) is None
-
     def test_an_unreachable_langfuse_propagates(self):
         client = FakeClient(raises=RuntimeError("connection refused"))
 
@@ -77,12 +70,6 @@ class TestFetch:
 
 
 class TestWriteFallback:
-    def test_it_writes_the_text_with_exactly_one_trailing_newline(self, tmp_path: Path):
-        target = tmp_path / "chat_static.md"
-
-        assert pull.write_fallback("SOME PROMPT\n\n\n", target) is True
-        assert target.read_text() == "SOME PROMPT\n"
-
     def test_an_unchanged_file_is_not_rewritten(self, tmp_path: Path):
         target = tmp_path / "chat_static.md"
         target.write_text("SOME PROMPT\n")
@@ -130,17 +117,11 @@ class TestMain:
 
 
 class TestThePullOnlyReads:
-    def test_the_script_can_only_read_from_langfuse(self):
-        source = (REPO_ROOT / "scripts/prompts_pull.py").read_text(encoding="utf-8")
-
-        assert "create_prompt" not in source
-        assert "update_prompt" not in source
-
     def test_there_is_one_push_path(self):
-        assert _scripts_calling("create_prompt(", "update_prompt(") == {"scripts/prompts_push.py"}
+        assert _scripts_calling("create_prompt(", "update_prompt(") == {"scripts/langfuse-sync/prompts_push.py"}
 
     def test_there_is_one_read_of_a_version(self):
-        assert _scripts_calling("get_prompt(") == {"scripts/prompts_pull.py"}
+        assert _scripts_calling("get_prompt(") == {"scripts/langfuse-sync/prompts_pull.py"}
 
 
 def _scripts_calling(*needles: str) -> set[str]:

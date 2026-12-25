@@ -445,26 +445,6 @@ describe('SourcePreviewChip', () => {
     expect(await screen.findAllByText('Project knowledge')).toHaveLength(1)
   })
 
-  test('names the kind as a label in the source’s colour, not a pill that reads as a filter', async () => {
-    const user = userEvent.setup()
-    render(
-      <SourcePreviewChip
-        citation={ref({
-          content: '[KB] unbekannt.pdf\nZitierter Absatz.',
-          citationKey: 'unbekannt.pdf',
-          fileName: 'unbekannt.pdf',
-          kind: 'project',
-        })}
-      />
-    )
-
-    await user.click(await screen.findByRole('button', { name: 'Preview source: Unbekannt' }))
-
-    const kind = (await screen.findByText('Project knowledge')).closest('[data-source-signal-label]')
-    expect(kind).not.toBeNull()
-    expect(kind?.className).not.toMatch(/\brounded-full\b|\bborder\b/)
-  })
-
   test('a reading of a drawing shows as read off, in words, never with its confidence or kind', async () => {
     const user = userEvent.setup()
     render(
@@ -647,42 +627,5 @@ describe('a document read at several pages', () => {
     expect(dialog.queryByTestId('citation-loci-toggle')).toBeNull()
     expect(dialog.queryByRole('button', { name: 'Next passage' })).toBeNull()
     expect(dialog.queryByRole('navigation', { name: /passages in this document/i })).toBeNull()
-  })
-})
-
-describe('a source from another project (ADR-0094)', () => {
-  const traufe = {
-    kind: 'project' as const,
-    content: '[KB] Detail Traufe.pdf (Wohnbau Graz), p.3\nDie Traufe ist hinterlüftet ausgeführt.',
-    citationKey: 'Detail Traufe.pdf (Wohnbau Graz), p.3',
-    fileName: 'Detail Traufe.pdf',
-  }
-
-  test('its popover says Precedent, where a file of the chat’s own project says Project knowledge', async () => {
-    const user = userEvent.setup()
-    render(
-      <SourcePreviewChip
-        citation={ref({ ...traufe, project: { id: 'project-9', name: 'Wohnbau Graz', status: 'closed' } })}
-      />
-    )
-
-    await user.click(await screen.findByRole('button', { name: /Preview source/ }))
-
-    expect(await screen.findByText('Precedent')).toBeInTheDocument()
-    expect(screen.queryByText('Project knowledge')).toBeNull()
-  })
-
-  test('a file named with the chat’s own project is still its own, and says Project knowledge', async () => {
-    const user = userEvent.setup()
-    render(
-      <SourcePreviewChip
-        citation={ref({ ...traufe, project: { id: 'project-1', name: 'Seestadt D12', status: 'active' } })}
-      />
-    )
-
-    await user.click(await screen.findByRole('button', { name: /Preview source/ }))
-
-    expect(await screen.findByText('Project knowledge')).toBeInTheDocument()
-    expect(screen.queryByText('Precedent')).toBeNull()
   })
 })

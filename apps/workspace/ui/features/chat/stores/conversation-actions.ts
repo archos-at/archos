@@ -6,6 +6,7 @@ import { withErrorMessage } from './connection-errors'
 import { errorConcernsTheThread, getErrorMeta } from '../lib/error-registry'
 import { mergeRemoteMessages } from '../lib/remote-message-merge'
 import { withUnseenAnswer } from '../lib/turn-selectors'
+import { endsOnPrompt } from '../lib/turn-row'
 import {
   createNewConversation,
   updateConversationInList,
@@ -42,6 +43,7 @@ export const createConversationActions = (
   | 'setProjectId'
   | 'enterSide'
   | 'retryLastUserMessage'
+  | 'sendOrPrefill'
   | 'insertRemoteMessages'
 > => {
   return {
@@ -50,7 +52,9 @@ export const createConversationActions = (
       if (!currentConversation) return
 
       const updatedMessages = currentConversation.messages.map((msg) =>
-        msg.id === messageId ? { ...msg, promptResponse: response, isPromptResponded: true } : msg
+        msg.id === messageId
+          ? { ...msg, promptResponse: response, isPromptResponded: true, promptRespondedAt: new Date().toISOString() }
+          : msg
       )
 
       const updatedConversation: Conversation = {
@@ -67,6 +71,7 @@ export const createConversationActions = (
           conversations: updatedConversations,
           isLoading: true,
           pendingInteraction: null,
+          ...(updatedMessages.some((msg) => msg.id === messageId && endsOnPrompt(msg)) && { currentTurnStartedAt: Date.now() }),
         },
         false,
         'respondToPrompt'
@@ -81,11 +86,17 @@ export const createConversationActions = (
         enabledDataSources?: string[]
         messageFiles?: Array<{ id: string; fileName: string }>
         answerExcerpt?: AnswerExcerpt
-      }
+        replacesMessageId?: string
+      },
+      conversationId?: string
     ) => {
       const { currentConversation, conversations, currentUserId } = get()
+      const elsewhere =
+        conversationId === undefined || conversationId === currentConversation?.id
+          ? undefined
+          : conversations.find((c) => c.id === conversationId)
 
-      let conversation = currentConversation
+      let conversation = elsewhere ?? currentConversation
       if (!conversation) {
         if (!currentUserId) {
           throw new Error('Cannot create conversation without authenticated user')
@@ -107,6 +118,7 @@ export const createConversationActions = (
         enabledDataSources: metadata?.enabledDataSources,
         messageFiles: metadata?.messageFiles,
         ...(metadata?.answerExcerpt ? { answerExcerpt: metadata.answerExcerpt } : {}),
+        ...(metadata?.replacesMessageId ? { replacesMessageId: metadata.replacesMessageId } : {}),
       }
 
       const updatedConversation: Conversation = {
@@ -126,17 +138,19 @@ export const createConversationActions = (
 
       set(
         {
-          currentConversation: updatedConversation,
           conversations: updatedConversations,
-          isLoading: true,
-          currentUserMessageId: newMessage.id,
-          currentTurnStartedAt: Date.now(),
+          ...(!elsewhere && {
+            currentConversation: updatedConversation,
+            isLoading: true,
+            currentUserMessageId: newMessage.id,
+            currentTurnStartedAt: Date.now(),
+          }),
         },
         false,
         'addUserMessage'
       )
 
-      void get()._appendMessage(newMessage)
+      void get()._appendMessage(newMessage, updatedConversation.id)
       return newMessage
     },
 
@@ -363,8 +377,14 @@ export const createConversationActions = (
       if (last) get().selectConversation(last.id)
     },
 
+    sendOrPrefill: (text) => {
+      const { chatSendFn, setComposerPrefill } = get()
+      if (chatSendFn) chatSendFn(text)
+      else setComposerPrefill(text)
+    },
+
     retryLastUserMessage: () => {
-      const { currentConversation, chatSendFn, setComposerPrefill } = get()
+      const { currentConversation, chatSendFn, currentUserId, setComposerPrefill } = get()
       const messages = currentConversation?.messages
       if (!messages || messages.length === 0) return
       const lastUser = [...messages]
@@ -382,8 +402,11 @@ export const createConversationActions = (
         )
       }
       if (chatSendFn) {
-        if (lastUser?.answerExcerpt) chatSendFn(text, { answerExcerpt: lastUser.answerExcerpt })
-        else chatSendFn(text)
+        const askedByMe = !lastUser?.authorUserId || lastUser.authorUserId === currentUserId
+        chatSendFn(text, {
+          ...(lastUser?.answerExcerpt ? { answerExcerpt: lastUser.answerExcerpt } : {}),
+          ...(lastUser && askedByMe ? { replacesMessageId: lastUser.id } : {}),
+        })
       } else {
         setComposerPrefill(text)
       }

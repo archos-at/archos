@@ -17,7 +17,7 @@ import type {
 
 export type ChatSendFn = (
   content: string,
-  options?: { reasoningEffort?: ChatEffort; answerExcerpt?: AnswerExcerpt }
+  options?: { reasoningEffort?: ChatEffort; answerExcerpt?: AnswerExcerpt; replacesMessageId?: string }
 ) => void
 
 export type MessagesSlice = {
@@ -50,7 +50,9 @@ export type MessagesSlice = {
       enabledDataSources?: string[]
       messageFiles?: Array<{ id: string; fileName: string }>
       answerExcerpt?: AnswerExcerpt
-    }
+      replacesMessageId?: string
+    },
+    conversationId?: string
   ) => ChatMessage
   adoptRunMessage: (conversationId: string, message: ChatMessage) => void
   patchConversationMessage: (
@@ -69,9 +71,11 @@ export type MessagesSlice = {
   setComposerTemporary: (temporary: boolean) => void
   setComposerExcerpt: (excerpt: ComposerExcerpt | null) => void
   replaceComposerText: (text: string) => void
+  askThroughComposer: (text: string, files?: readonly File[]) => void
   consumeComposerPrefill: () => ComposerPrefill | null
   setChatSendFn: (fn: ChatSendFn | null) => void
   retryLastUserMessage: () => void
+  sendOrPrefill: (text: string) => void
 
   insertRemoteMessages: (
     conversationId: string,

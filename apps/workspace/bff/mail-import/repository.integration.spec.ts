@@ -4,8 +4,7 @@
  * The import list's keyset paging and the open-import lookup against a REAL
  * Postgres, through the restricted runtime role (`scripts/rls-test-db.sh`):
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run src/lib/mail-import/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only lib/mail-import/repository.integration.spec.ts
  *
  * The unit specs mock the repository; these prove the SQL: paging the whole
  * list a row at a time returns every import once, newest first, two imports

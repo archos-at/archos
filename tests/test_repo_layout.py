@@ -4,6 +4,8 @@ import re
 import subprocess
 from pathlib import Path
 
+from repo_files import repo_files
+
 ROOT = Path(__file__).resolve().parents[1]
 
 TARGET = frozenset(
@@ -50,19 +52,24 @@ MOVED = {
     "apps/backend/": "apps/agent-host (the API package is agent_host)",
     "frontends/ui/": "apps/workspace (row 9)",
     "deploy/entrypoint.py": "apps/agent-host/entrypoint.py (row 7)",
+    "docs/adr/": "docs/decisions.md, one row per decision",
+    "docs/architecture/": "deleted; the code and its tests say how it works",
+    "docs/contributing/": "deleted; AGENTS.md and the checks in ci/checks hold it",
+    "docs/audit/": "deleted; a measurement goes in the pull request that acts on it",
+    "docs/technical-reference/": "deleted; the code and its tests say how it works",
+    "scripts/turn_census/": "evals/turn_census",
+    "scripts/check_": "ci/checks",
+    "docs/operations/": "docs/deployment",
+    "docs/ux/": "deleted; docs/design/design-language.md holds what is judged by eye",
     "deploy/start_web.py": "apps/agent-host/start_web.py (row 7)",
 }
 
 HISTORY = (
-    ":!docs/adr/",
+    ":!docs/decisions.md",
+    ":!docs/compliance/compliance-audit-2026-07.md",
     ":!releasenotes/",
-    ":!docs/audit/",
     ":!apps/workspace/migrations/",
     ":!.gitleaks.toml",
-    ":!docs/product/seo-geo-audit-2026-09.md",
-    ":!docs/roadmap/continuous-improvement-ledger.md",
-    ":!docs/roadmap/architect-workspace-voice-and-agentic-loop.md",
-    ":!docs/ux/motion.md",
     ":!tests/.test_durations",
     ":(exclude,glob)apps/workspace/**/*.json",
 )
@@ -73,8 +80,7 @@ def _at_path_start(path: str) -> str:
 
 
 def _tracked_top_level() -> set[str]:
-    listed = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True, text=True)
-    return {path.split("/", 1)[0] for path in listed.stdout.split("\0") if "/" in path}
+    return {path.split("/", 1)[0] for path in repo_files(ROOT) if "/" in path}
 
 
 def test_every_top_level_directory_is_a_target_or_waiting_for_its_move():
@@ -98,8 +104,7 @@ def test_the_target_and_the_legacy_names_do_not_overlap():
 
 def test_a_finished_move_leaves_nothing_behind():
     for old, went in MOVED.items():
-        tracked = subprocess.run(["git", "ls-files", old], cwd=ROOT, check=True, capture_output=True, text=True)
-        assert tracked.stdout == "", f"{old} is tracked again; its contents moved to {went}"
+        assert repo_files(ROOT, old) == [], f"{old} is tracked again; its contents moved to {went}"
 
 
 def _names_a_live_directory(file: str, old: str) -> bool:

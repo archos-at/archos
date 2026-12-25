@@ -30,7 +30,8 @@ const LISTING: FolderBinListing = {
       documents: 1,
       folders: 1,
       canRestore: true,
-      document: { id: 'd-grundriss', name: 'Grundriss EG Index C.pdf' },
+      document: { id: 'd-grundriss', name: 'Grundriss EG Index C.pdf', isPage: false },
+      subpages: 0,
     },
     {
       folderId: 'f-vertraege',
@@ -44,6 +45,7 @@ const LISTING: FolderBinListing = {
       folders: 2,
       canRestore: true,
       document: null,
+      subpages: 0,
     },
     {
       folderId: 'f-alt',
@@ -57,6 +59,7 @@ const LISTING: FolderBinListing = {
       folders: 1,
       canRestore: true,
       document: null,
+      subpages: 0,
     },
     {
       folderId: 'f-honorare',
@@ -71,6 +74,7 @@ const LISTING: FolderBinListing = {
       canRestore: false,
       restoreBlocked: 'folder_read_only',
       document: null,
+      subpages: 0,
     },
     {
       folderId: 'f-statik',
@@ -84,6 +88,7 @@ const LISTING: FolderBinListing = {
       folders: 4,
       canRestore: false,
       document: null,
+      subpages: 0,
     },
   ],
 }

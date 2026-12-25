@@ -44,7 +44,7 @@ _OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 
 _NEEDS_THE_KEY = pytest.mark.skipif(
     not os.environ.get("OPENROUTER_API_KEY"),
-    reason="live model eval: needs OPENROUTER_API_KEY (see docs/contributing/testing-and-verification.md)",
+    reason="live model eval: needs OPENROUTER_API_KEY",
 )
 
 

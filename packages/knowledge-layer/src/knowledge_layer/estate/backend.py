@@ -21,14 +21,15 @@ from agent.common.estate_paths import Mount
 from agent.common.estate_paths import PathRefused
 from agent.common.estate_paths import action_place
 from agent.common.estate_paths import asked_document
+from agent.common.estate_paths import mount_of_path
 from agent.common.estate_paths import parse_estate_path
 from agent.common.quoted_lines import one_line
 from agent.common.source_records import SourceVersion
 from agent.common.version_ref import VersionSelector
 from agent.common.version_ref import version_line
+from agent.knowledge.unread_shelves import anything_unread
 from knowledge_layer import stored_pages
 from knowledge_layer.browse import FileRow
-from knowledge_layer.browse import file_rows
 from knowledge_layer.browse import fold
 
 from .constants import _PAGES_ITEM  # noqa: F401
@@ -81,7 +82,11 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-FOLDER_LISTS: dict[Mount, str] = {"project": "project-folder-list", "office": "office-shelf-folder-list"}
+FOLDER_LISTS: dict[Mount, str] = {
+    "project": "project-folder-list",
+    "office": "office-shelf-folder-list",
+    "personal": "personal-shelf-folder-list",
+}
 
 
 class EstateBackend(BackendProtocol):
@@ -113,18 +118,32 @@ class EstateBackend(BackendProtocol):
             )
         )
 
-    async def listable_files(self) -> list[EstateFile]:
-        rows = await (self._rows_loader() if self._rows_loader is not None else self._load_rows())
+    def offers_own_shelf(self) -> bool:
+        from knowledge_layer.browse import own_shelf_entries
+
+        return self._rows_loader is None and bool(own_shelf_entries(self.search_config))
+
+    async def listable_files(self, mount: Mount | None = None) -> list[EstateFile]:
+        """What a listing shows. A chat reads its person's own shelf only when a call names it."""
+        from knowledge_layer.browse import personal_shelf_rows
+
+        if self._rows_loader is not None:
+            rows = await self._rows_loader()
+        elif mount == "personal":
+            rows = await personal_shelf_rows(self.search_config) or []
+        else:
+            rows = await self._load_rows()
         files = [estate_file(row) for row in rows]
         return [file for file in files if file is not None]
 
-    async def readable_files(self) -> list[EstateFile]:
-        listable = await self.listable_files()
+    async def readable_files(self, mount: Mount | None = None) -> list[EstateFile]:
+        listable = await self.listable_files(mount)
         restricted = await (
             self._restricted_loader() if self._restricted_loader is not None else self._load_restricted_rows()
         )
         extra = [estate_file(row, restricted=True) for row in restricted]
-        return listable + [file for file in extra if file is not None]
+        held = {file.row.key for file in listable}
+        return listable + [file for file in extra if file is not None and file.row.key not in held]
 
     async def _load_rows(self) -> list[FileRow]:
         from agent.knowledge.restricted_collections import is_restricted_collection
@@ -157,11 +176,11 @@ class EstateBackend(BackendProtocol):
         return await _rows_of(admitted)
 
     async def resolve(self, parsed: EstatePath) -> Resolution:
-        files = await self.readable_files()
+        files = await self.readable_files(parsed.mount)
         return resolve_in(files, parsed)
 
     async def resolve_versioned(self, parsed: EstatePath) -> tuple[Resolution, VersionSelector | None]:
-        return resolve_versioned(await self.readable_files(), parsed)
+        return resolve_versioned(await self.readable_files(parsed.mount), parsed)
 
     async def read_file(
         self,
@@ -405,7 +424,7 @@ class EstateBackend(BackendProtocol):
         project_id = get_project_id_from_context()
         if operation is None or (mount == "project" and not project_id):
             return {}
-        named = {"id": project_id} if mount == "project" else {}
+        named = {"projectId": project_id} if mount == "project" else {}
         try:
             listed = await read_operation_result(*merged_call(operation, named))
         except Exception:  # noqa: BLE001 - a description is a line beside the counts, never worth the listing
@@ -425,9 +444,9 @@ class EstateBackend(BackendProtocol):
         from .listing import render_readme
         from .listing import stored_folder
 
-        files = await self.listable_files()
         if parsed.mount is None:
             return None
+        files = await self.listable_files(parsed.mount)
         folder = stored_folder(files, parsed.mount, "" if parsed.mount == "law" else parsed.folder)
         if folder is None or has_real_readme(files, parsed.mount, folder):
             return None
@@ -446,9 +465,9 @@ class EstateBackend(BackendProtocol):
             except PathRefused as refusal:
                 row.finish("error")
                 return ToolOutput(str(refusal), status="error")
-            files = await self.listable_files()
+            files = await self.listable_files(parsed.mount)
             if parsed.mount is None and parsed.path == "/":
-                listing = render_root(files, drafts=drafts)
+                listing = render_root(files, drafts=drafts, own_shelf=self.offers_own_shelf())
             else:
                 in_flight = await _in_flight([file for file in files if file.mount == parsed.mount])
                 abstracts, described = await asyncio.gather(
@@ -481,11 +500,12 @@ class EstateBackend(BackendProtocol):
                 except PathRefused as refusal:
                     row.finish("error")
                     return ToolOutput(str(refusal), status="error")
-            listing = render_glob(await self.listable_files(), pattern, path)
+            listing = render_glob(await self.listable_files(mount_of_path(path)), pattern, path)
         except BaseException:
             row.finish("error")
             raise
-        row.finish("ok" if listing.files else "empty", counts={"files": listing.files})
+        nothing = "error" if anything_unread() else "empty"
+        row.finish("ok" if listing.files else nothing, counts={"files": listing.files})
         return ToolOutput(listing.text, status="ok")
 
     async def grep(
@@ -534,11 +554,11 @@ class EstateBackend(BackendProtocol):
         return slice_read_response({"content": body, "encoding": "utf-8"}, offset, limit)
 
     async def als(self, path: str) -> LsResult:
-        files = await self.listable_files()
+        files = await self.listable_files(mount_of_path(path))
         return LsResult(entries=[FileInfo(path=entry, is_dir=entry.endswith("/")) for entry in children(files, path)])
 
     async def aglob(self, pattern: str, path: str | None = None) -> GlobResult:
-        files = await self.listable_files()
+        files = await self.listable_files(mount_of_path(path))
         return GlobResult(matches=[FileInfo(path=file.path) for file in glob_files(files, pattern, path)])
 
     async def agrep(
@@ -578,19 +598,6 @@ def _entry_shelf(entry: Any) -> str | None:
 
 
 async def _rows_of(entries: Sequence[Any]) -> list[FileRow]:
-    if not entries:
-        return []
-    from agent.knowledge import get_available_documents_async
+    from knowledge_layer.browse import listed_rows
 
-    listings = await asyncio.gather(
-        *(get_available_documents_async(entry.collection) for entry in entries), return_exceptions=True
-    )
-    rows: list[dict[str, Any]] = []
-    for entry, docs in zip(entries, listings, strict=True):
-        if isinstance(docs, BaseException):
-            logger.warning("estate: no rows for a collection (%s)", type(docs).__name__)
-            continue
-        for doc in docs:
-            data = doc.model_dump() if hasattr(doc, "model_dump") else dict(doc)
-            rows.append({**data, "collection": entry.collection, "shelf": _entry_shelf(entry)})
-    return file_rows(rows)
+    return await listed_rows(entries) if entries else []

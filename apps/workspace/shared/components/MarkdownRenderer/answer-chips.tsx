@@ -8,6 +8,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { cn } from '@/lib/utils'
 import { ENERGY_CLASSES } from '@/lib/text/answer-directives'
 import { useAnswerData } from './answer-block-context'
+import { scrollTravel } from '@/components/motion/reduced-motion'
 
 export const MarkChip: FC<{ tone?: 'success' | 'muted'; children: ReactNode }> = ({ tone = 'success', children }) => (
   <span
@@ -65,8 +66,7 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
   const chip = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!lit) return
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    chip.current?.scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' })
+    chip.current?.scrollIntoView({ block: 'nearest', behavior: scrollTravel() })
   }, [lit])
   if (places && !places.has(letter)) return <>{letter}</>
   const open = places?.open
@@ -88,7 +88,7 @@ export const PlaceLetterChip: FC<{ letter: string }> = ({ letter }) => {
       className={cn(
         LETTER_CHIP,
         'cursor-pointer transition-colors duration-quick ease-out motion-reduce:transition-none',
-        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50',
+        'focus-visible:ring-2 focus-visible:ring-ring/50',
         'pointer-coarse:size-[1.625rem]',
         lit ? 'bg-foreground text-background border-foreground' : 'text-foreground hover:bg-hover'
       )}
@@ -115,7 +115,7 @@ export const PrefillButton: FC<{ label: string; title: string; onClick: () => vo
     className={cn(
       'inline-flex h-6 shrink-0 items-center gap-1 rounded-control bg-card px-2 text-[11px] font-medium text-muted-foreground shadow-xs',
       'transition-colors duration-quick ease-out motion-reduce:transition-none hover:bg-accent hover:text-foreground',
-      'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:h-11 pointer-coarse:px-3 print:hidden'
+      'focus-visible:ring-2 focus-visible:ring-ring/50 pointer-coarse:h-11 pointer-coarse:px-3 print:hidden'
     )}
   >
     <ListPlus aria-hidden="true" className="size-3 shrink-0" />

@@ -5,7 +5,10 @@ import uuid
 from typing import TYPE_CHECKING
 from typing import Any
 
+from langchain_core.messages import ToolMessage
+
 from agent.common.canned_replies import NO_RESPONSE_TEXT
+from agent.common.turn_decision import current_turn_decision
 from agent.common.wire_v2 import InteractionRequestValue
 from agent.common.wire_v2 import KeyedCard
 from agent.common.wire_v2 import QuoteStamp
@@ -35,11 +38,25 @@ def turn_answer_message_id(conversation_id: str | None) -> str:
     return answer_message_id(conversation_id, get_user_message_id_from_context())
 
 
+def answer_a_tool_works_for(conversation_id: str) -> str:
+    """The answer the turn was decided for: a tool run for the workspace knows no message of the person."""
+    decision = current_turn_decision()
+    if decision is not None and decision.conversation_id == conversation_id and decision.answer_message_id:
+        return decision.answer_message_id
+    return turn_answer_message_id(conversation_id)
+
+
 def answer_text(state: ConversationState) -> str:
-    if not state.messages:
+    said = next((message for message in reversed(state.messages) if not isinstance(message, ToolMessage)), None)
+    if said is None:
         return NO_RESPONSE_TEXT
-    content = state.messages[-1].content
+    content = said.content
     return content if isinstance(content, str) else str(content)
+
+
+def _shown_text(state: ConversationState, cards: list[dict[str, Any]]) -> str:
+    text = answer_text(state)
+    return text if text.strip() or cards or state.run_id or state.job_admission_rejected else NO_RESPONSE_TEXT
 
 
 def _run_handoff(state: ConversationState) -> RunHandoff | None:
@@ -57,7 +74,7 @@ def build_result(state: ConversationState, cards: list[dict[str, Any]], message_
     pending = _pending_interaction(state)
     return TurnResult(
         message_id=message_id,
-        text=pending.text if pending is not None else answer_text(state),
+        text=pending.text if pending is not None else _shown_text(state, cards),
         cards=[KeyedCard(key=card_key(card), card=card) for card in cards],
         sources=list(state.verified_sources or []),
         read_sources=list(state.read_sources or []),

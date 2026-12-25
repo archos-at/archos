@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@/test-utils'
+import { act, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import {
@@ -6,6 +6,7 @@ import {
   type UploadScreeningPolicy,
 } from '@/lib/upload-screening/policy'
 import type { DictationButtonProps } from '@/features/dictation'
+import { useChatStore } from '@/features/chat/store'
 import { InputArea } from './InputArea'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -108,6 +109,26 @@ describe('the composer screens a message against the office’s „Sensible Date
     )
     expect(screen.queryByTestId('chat-screening-notice')).not.toBeInTheDocument()
     await waitFor(() => expect(composer()).toHaveValue(''))
+  })
+
+  test('the notice stays with its chat: another chat neither shows it nor can send its text', async () => {
+    const chat = (id: string) => ({ id, userId: 'u1', projectId: null, title: id, messages: [], createdAt: new Date(), updatedAt: new Date() })
+    const first = chat('s_first')
+    const second = chat('s_second')
+    useChatStore.setState({ currentUserId: 'u1', conversations: [first, second], currentConversation: first })
+    const user = userEvent.setup()
+    render(<InputArea isAuthenticated connectionMode="sse" />)
+    await enter(user, `Konto ${IBAN}`)
+    await user.click(send())
+    await screen.findByTestId('chat-screening-notice')
+
+    act(() => useChatStore.setState({ currentConversation: second }))
+    expect(screen.queryByTestId('chat-screening-notice')).not.toBeInTheDocument()
+
+    act(() => useChatStore.setState({ currentConversation: first }))
+    expect(await screen.findByTestId('chat-screening-notice')).toBeInTheDocument()
+    expect(composer()).toHaveValue(`Konto ${IBAN}`)
+    act(() => useChatStore.setState({ currentConversation: null, conversations: [], composerDrafts: {} }))
   })
 
   test('„Bearbeiten" sends nothing and leaves the text as typed', async () => {

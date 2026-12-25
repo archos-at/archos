@@ -5,8 +5,9 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { MAIL_ENTRY_PARAM } from '../components/mail-thread/mail-thread-model'
 import type { FileItem } from '../file-types'
 import { refreshedFileFields } from '../lib/file-item'
-import type { FileShelf } from '../lib/file-shelf'
+import { mayChangeFile, type FileShelf } from '../lib/file-shelf'
 import { clearDocumentLocus } from '../lib/document-locus'
+import type { PageShelfFacts } from '@/lib/pages/shelf-facts-wire'
 import { backLandsOn } from '@/lib/navigation/history-step'
 import { clearReviewParams, readDocumentBack } from '../lib/open-review'
 import { useFilePreviewStore, type FilePreviewContext } from '../stores/file-preview-store'
@@ -14,6 +15,9 @@ import { useFilePreviewStore, type FilePreviewContext } from '../stores/file-pre
 export interface PreviewHandlers {
   onRenamed: (fileId: string, displayName: string | null) => void
   onDeleted: (fileId: string) => void
+  onMoved: (fileId: string, folderId: string | null) => void
+  onArranged: (fileId: string, facts: PageShelfFacts) => void
+  onCopy: NonNullable<FilePreviewContext['onCopy']>
   onReingested: (fileId: string, status: string) => void
   onTagsUpdated: (fileId: string, tags: string[], topics?: string[]) => void
   onOpenDocument: (fileId: string) => void
@@ -22,13 +26,13 @@ export interface PreviewHandlers {
   onMarksChanged: NonNullable<FilePreviewContext['onMarksChanged']>
 }
 
-function shelfPreviewContext(shelf: FileShelf, handlers: PreviewHandlers): FilePreviewContext {
+function shelfPreviewContext(shelf: FileShelf, handlers: PreviewHandlers, file: FileItem): FilePreviewContext {
   return {
     projectId: shelf.projectId ?? undefined,
     projectName: shelf.projectName,
     scope: shelf.documentScope,
     shelf: shelf.source === 'project' ? 'project' : shelf.source === 'office' ? 'office_shelf' : null,
-    canManage: shelf.canManage,
+    canManage: mayChangeFile(shelf, file),
     canCollaborate: shelf.canCollaborate,
     showModels: shelf.showModels,
     lifecyclePermissions: shelf.lifecyclePermissions,
@@ -49,13 +53,13 @@ export function usePreviewChannel(
   const parkedId = storeParked ? storeFileId : null
   const openId = storeParked ? null : storeFileId
 
-  const context = useCallback((): FilePreviewContext => shelfPreviewContext(shelf, handlers), [shelf, handlers])
+  const context = useCallback((file: FileItem): FilePreviewContext => shelfPreviewContext(shelf, handlers, file), [shelf, handlers])
 
-  const open = useCallback((file: FileItem) => useFilePreviewStore.getState().reveal(file, context()), [context])
+  const open = useCallback((file: FileItem) => useFilePreviewStore.getState().reveal(file, context(file)), [context])
 
   const show = useCallback(() => {
     const held = useFilePreviewStore.getState().file
-    if (held) useFilePreviewStore.getState().reveal(held, context())
+    if (held) useFilePreviewStore.getState().reveal(held, context(held))
   }, [context])
 
   const close = useCallback(() => useFilePreviewStore.getState().close(), [])
@@ -100,11 +104,13 @@ export function useDocParamSync({
   const docParam = searchParams?.get('doc')
   const previousDocRef = useRef<string | null>(null)
   const previousOpenRef = useRef<string | null>(null)
+  const writtenRef = useRef<string[]>([])
 
   useEffect(
     () => () => {
       previousDocRef.current = null
       previousOpenRef.current = null
+      writtenRef.current = []
     },
     []
   )
@@ -114,6 +120,9 @@ export function useDocParamSync({
     const urlMoved = previousDocRef.current !== wanted
     const previewMoved = previousOpenRef.current !== openId
     previousOpenRef.current = openId
+    const written = urlMoved && wanted !== null ? writtenRef.current.indexOf(wanted) : -1
+    if (written !== -1) writtenRef.current = writtenRef.current.slice(written + 1)
+    else if (urlMoved && wanted === null) writtenRef.current = []
 
     if (wanted === openId) {
       previousDocRef.current = wanted
@@ -137,12 +146,19 @@ export function useDocParamSync({
         router.replace(query ? `${path}?${query}` : path, { scroll: false })
       } else {
         params.set('doc', openId)
-        router.push(`${path}?${params.toString()}`, { scroll: false })
+        writtenRef.current.push(openId)
+        const href = `${path}?${params.toString()}`
+        if (useFilePreviewStore.getState().steppedTo === openId) router.replace(href, { scroll: false })
+        else router.push(href, { scroll: false })
       }
       return
     }
 
     if (!urlMoved) return
+    if (written !== -1) {
+      previousDocRef.current = wanted
+      return
+    }
 
     if (wanted === null) {
       previousDocRef.current = wanted

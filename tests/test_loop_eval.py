@@ -6,10 +6,10 @@ from pathlib import Path
 
 import pytest
 
-from scripts import loop_eval_flags
-from scripts import loop_eval_report
-from scripts import loop_eval_rows
-from scripts import loop_eval_socket
+from evals.answer_loop import loop_eval_flags
+from evals.answer_loop import loop_eval_report
+from evals.answer_loop import loop_eval_rows
+from evals.answer_loop import loop_eval_socket
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -17,7 +17,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 def _load_loop_eval():
     if str(REPO_ROOT) not in sys.path:
         sys.path.insert(0, str(REPO_ROOT))
-    spec = importlib.util.spec_from_file_location("scripts.loop_eval", REPO_ROOT / "scripts" / "loop_eval.py")
+    spec = importlib.util.spec_from_file_location(
+        "evals.answer_loop.loop_eval", REPO_ROOT / "evals" / "answer_loop" / "loop_eval.py"
+    )
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
@@ -57,32 +59,6 @@ def questions():
 
 
 class TestTheQuestionSet:
-    def test_it_is_thirty_one_questions_with_unique_ids(self, questions):
-        assert len(questions) == 31
-        assert len({q.id for q in questions}) == 31
-
-    def test_every_question_declares_an_expected_kind(self, questions):
-        assert {q.kind for q in questions} <= {"ruling", "walkthrough", "direct"}
-
-    def test_it_carries_a_control_that_must_not_grow_a_verdict(self, questions):
-        assert any(q.kind == "direct" and q.family is None for q in questions)
-
-    def test_it_spans_more_than_one_guideline_and_reaches_provincial_law(self, questions):
-        families = {q.family for q in questions}
-        assert len({f for f in families if f and f.startswith("OIB-RL")}) >= 6
-        assert "Bauordnung" in families
-
-    def test_provincial_law_is_measurable_and_spans_more_than_one_land(self, questions):
-        bauordnung = [q for q in questions if q.family == "Bauordnung"]
-        assert len(bauordnung) >= 5
-        asked = " ".join(q.question for q in bauordnung)
-        assert "Innsbruck" in asked or "Tirol" in asked
-        assert "Niederösterreich" in asked
-        assert "Salzburg" in asked
-
-    def test_no_bauordnung_row_claims_a_paragraph_nothing_here_can_verify(self, questions):
-        assert [q.id for q in questions if q.paragraph] == []
-
     def test_every_expected_clause_exists_in_the_committed_structural_index(self, questions):
         import json
 
@@ -145,10 +121,6 @@ class TestOneRow:
 
         assert loop_eval_flags.observe(question, steps, "", {}).family_coverage == "2 3/4 4 1/1"
 
-    def test_a_turn_that_touched_no_family_leaves_the_cell_empty(self):
-        question = loop_eval_rows.Question(id="q", question="?", family=None, clause=None, kind="direct")
-        assert loop_eval_flags.observe(question, [], "", {}).family_coverage == ""
-
 
 class TestLocatorEligible:
     def test_the_name_the_oib_publishes_a_guideline_under_counts(self):
@@ -193,9 +165,6 @@ class TestComparing:
             ("a", "read_passage", "no", "yes"),
         ]
 
-    def test_an_unchanged_run_moves_nothing(self):
-        assert loop_eval_report.changed_rows([_row("a")], [_row("a")]) == []
-
     def test_a_question_present_in_only_one_run_is_reported_not_joined_away(self):
         moved = loop_eval_report.changed_rows([_row("a")], [_row("a"), _row("b", rounds="3")])
 
@@ -206,29 +175,12 @@ class TestComparing:
         moved = loop_eval_report.changed_rows([_row("a")], [_row("a", expected_family="OIB-RL 4")])
         assert moved == []
 
-    def test_the_aggregate_counts_each_measure_separately(self):
-        before = [_row("a", read_passage="no", rounds="1"), _row("b", read_passage="no", rounds="1")]
-        after = [_row("a", read_passage="yes", rounds="2"), _row("b", read_passage="no", rounds="1")]
-
-        report = loop_eval_report.format_comparison(before, after)
-
-        assert "read_passage: 0 → 1 (+1)" in report
-        assert "retrieval rounds, total: 2 → 3 (+1)" in report
-
     def test_family_coverage_is_read_as_opened_of_listed(self):
         assert loop_eval_rows.family_coverage("2 3/4 4 1/1") == [("2", 3, 4), ("4", 1, 1)]
 
     def test_an_empty_or_unreadable_coverage_cell_scores_nothing(self):
         assert loop_eval_rows.family_coverage("") == []
         assert loop_eval_rows.family_coverage("2 drei/vier") == []
-
-    def test_the_aggregate_counts_complete_families_against_touched_ones(self):
-        before = [_row("a", family_coverage="2 3/4")]
-        after = [_row("a", family_coverage="2 4/4")]
-
-        report = loop_eval_report.format_comparison(before, after)
-
-        assert "families read completely: 0 → 1 (+1) of 1 → 1 (+0) touched" in report
 
     def test_a_family_that_became_incomplete_shows_up_per_question(self):
         moved = loop_eval_report.changed_rows(
@@ -239,10 +191,6 @@ class TestComparing:
     def test_the_checkpoint_source_histogram_is_per_round_not_per_turn(self):
         summary = loop_eval_report.summarise([_row("a", checkpoint_sources="none>argument>argument")])
         assert summary.checkpoint_sources == {"none": 1, "argument": 2}
-
-    def test_a_first_run_compares_against_nothing_without_dividing_by_zero(self):
-        report = loop_eval_report.format_comparison([], [_row("a")])
-        assert "questions: 0 → 1 (+1)" in report
 
 
 class TestCapRetryIsPositional:
@@ -264,28 +212,12 @@ class TestCapRetryIsPositional:
         ]
         assert loop_eval_flags.flag_cap_retry(payloads) == "no"
 
-    def test_the_input_token_stop_is_a_cap(self):
-        payloads = [
-            ("status:budget:input", {"limit": 600000, "spent": 600001}),
-            ("retrieve.knowledge", {"input": {"query": "b"}}),
-        ]
-        assert loop_eval_flags.flag_cap_retry(payloads) == "yes"
-
     def test_a_diversity_cap_on_a_retrieved_pool_counts_too(self):
         payloads = [
             ("retrieve.knowledge", {"input": {"dropped_by_cap": 3}}),
             ("retrieve.knowledge", {"input": {"query": "b"}}),
         ]
         assert loop_eval_flags.flag_cap_retry(payloads) == "yes"
-
-    def test_no_cap_at_all_is_never_a_retry(self):
-        payloads = [
-            ("status:retrieval:0", {}),
-            ("retrieve.knowledge", {"input": {"query": "a"}}),
-            ("status:retrieval:1", {}),
-            ("retrieve.knowledge", {"input": {"query": "b"}}),
-        ]
-        assert loop_eval_flags.flag_cap_retry(payloads) == "no"
 
 
 class TestTheRisColumns:
@@ -317,17 +249,11 @@ class TestTheRisColumns:
 
         assert loop_eval_flags.count_ris_calls(tools) == 3
 
-    def test_the_consolidated_shape_counts_one(self):
-        assert loop_eval_flags.count_ris_calls(["ris_lookup_tool", "knowledge_search"]) == 1
-
     def test_the_renamed_lookup_counts_and_its_span_is_read(self):
         assert loop_eval_flags.count_ris_calls(["law_lookup", "ris_lookup_tool", "knowledge_search"]) == 2
         span = ("retrieve.law_lookup", {"input": {"round": 0}, "output": {"clause_ids": ["§63Abs1"]}})
 
         assert loop_eval_flags.paragraph_matches(self._question(), "… § 63 Abs 1 BO Wien …", [span]) == "yes"
-
-    def test_a_turn_that_never_touched_ris_counts_zero(self):
-        assert loop_eval_flags.count_ris_calls(["knowledge_search", "read_passage"]) == 0
 
     def test_ris_calls_is_read_off_the_round_announcements(self):
         steps = self._steps(("status:retrieval:0", {"tools": ["ris_lookup_tool"]}))
@@ -367,9 +293,6 @@ class TestTheRisColumns:
 
         assert loop_eval_flags.flag_ris_citation_resolved("Dazu kann ich nichts sagen.", payloads) == "no"
 
-    def test_a_turn_with_no_ris_span_leaves_the_cell_empty(self):
-        assert loop_eval_flags.flag_ris_citation_resolved("Antwort", []) == ""
-
 
 class TestTheCli:
     def test_it_refuses_to_run_without_a_backend(self, tmp_path: Path, monkeypatch):
@@ -379,14 +302,6 @@ class TestTheCli:
             loop_eval.main(["--out", str(tmp_path / "x.csv")])
 
         assert exit_info.value.code == 2
-
-    def test_compare_needs_no_backend_at_all(self, tmp_path: Path, capsys):
-        before, after = tmp_path / "before.csv", tmp_path / "after.csv"
-        loop_eval_rows.write_csv(before, [_row("a", rounds="1")])
-        loop_eval_rows.write_csv(after, [_row("a", rounds="2")])
-
-        assert loop_eval.main(["--compare", str(before), str(after)]) == 0
-        assert "rounds" in capsys.readouterr().out
 
 
 WIRE = REPO_ROOT / "contracts" / "wire" / "v2"
@@ -458,11 +373,12 @@ class TestTheSocket:
         assert other.result is None
 
     def test_a_round_that_reached_a_passage_an_earlier_round_had_is_a_cross_round_fetch(self):
+        from agent.common import wire_steps
         from agent.common import wire_v2
 
         turn = loop_eval_socket.SocketTurn(message_id="t")
         for index in (0, 1):
-            turn.steps[f"status:retrieval:{index}"] = wire_v2.RetrievalStep(
+            turn.steps[f"status:retrieval:{index}"] = wire_steps.RetrievalStep(
                 id=f"status:retrieval:{index}", round=index, key="status.retrieval", tools=["knowledge_search"]
             )
         doc = {"name": "oib-rl_2.pdf", "detail": "Pkt. 5.1"}

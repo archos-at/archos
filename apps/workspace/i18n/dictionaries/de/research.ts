@@ -21,6 +21,7 @@ export const research: typeof en.research = {
       stopped: 'Gestoppt',
       failed: 'Fehlgeschlagen',
       handedOff: 'Aufgabe angelegt',
+      interrupted: 'Antwort unterbrochen',
       refused: 'Nicht bearbeitet',
     },
     loggedOutTitle: '{productName} wird verfügbar, sobald Ihre Organisation verifiziert ist.',
@@ -169,8 +170,6 @@ export const research: typeof en.research = {
     uploadTo: 'Hochladen nach',
     targetProject: 'Projektwissen',
     targetSession: 'Private Sitzung',
-    targetProjectLower: 'das Projektwissen',
-    targetSessionLower: 'die private Sitzung',
     availableInProject: 'In diesem Projekt verfügbar.',
     projectFilesManagedInFiles: 'Projektdateien löschen Sie in den Projektdateien.',
     preparingCorpus: 'Projektwissen wird vorbereitet...',
@@ -179,7 +178,8 @@ export const research: typeof en.research = {
     checkingFiles: 'Dateien werden geprüft...',
     setupBackend: 'Dateien stehen erst zur Verfügung, wenn die Verbindung zu {productName} steht.',
     noAttachedFiles: 'Keine angehängten Dateien',
-    filesGoTo: 'Hier hochgeladene Dateien gelangen in {target}, sofern nicht entfernt.',
+    filesGoToProject: 'Dateien von hier liegen in der Projektablage, für alle im Projekt.',
+    filesGoToSession: 'Dateien von hier gehören nur zu diesem Chat.',
     filesCount: '{target} – Dateien ({count})',
     loadingFilesEllipsis: 'Dateien werden geladen...',
     addFiles: 'Dateien hinzufügen',
@@ -187,10 +187,18 @@ export const research: typeof en.research = {
     addFile: '+ Datei hinzufügen',
   },
 
+  waitingText: {
+    onItsWay: 'Ihr Text kommt in den Chat, sobald er offen ist.',
+    kept: 'Dieser Text ist noch in keinem Chat. Er kommt hinein, wenn Sie den Chat wieder öffnen, für den Sie ihn geschrieben haben.',
+    copy: 'Kopieren',
+    copied: 'Kopiert',
+    discard: 'Verwerfen',
+  },
   inputArea: {
     subjectCleared: 'Frage bezieht sich nicht mehr auf diese Datei.',
     subjectClearedUndo: 'Rückgängig',
     showFileFailed: 'Die Datei lässt sich gerade nicht öffnen.',
+    aiDisclosureShort: '{productName} ist eine KI und kann irren. Quellen prüfen.',
     aiDisclosure:
       '{productName} ist ein KI-System — Antworten können falsch sein; prüfen Sie sie anhand der zitierten Unterlagen.',
     placeholderDefault: 'Datenquellen prüfen und eine Recherchefrage stellen...',
@@ -216,6 +224,7 @@ export const research: typeof en.research = {
     dropRefusedReadOnly: 'Sie können diesen Chat lesen, aber keine Dateien hinzufügen.',
     dropRefusedAnswering: '{productName} antwortet gerade. Dateien können Sie anhängen, sobald die Antwort fertig ist.',
     dropRefusedQuestion: 'Beantworten Sie zuerst die Rückfrage von {productName}, dann können Sie Dateien anhängen.',
+    dropRefusedApproval: 'Entscheiden Sie zuerst, was {productName} tun darf, dann können Sie Dateien anhängen.',
     dropRefusedUploading: 'Warten Sie, bis der laufende Upload abgeschlossen ist.',
     selectFiles: 'Dateien zum Hochladen auswählen',
     sendResponse: 'Antwort senden',
@@ -289,8 +298,7 @@ export const research: typeof en.research = {
     filterAll: 'Alle',
     filterChats: 'Chats',
     filterResearch: 'Deep Research',
-    noRuns: 'Noch keine Deep-Research-Durchläufe',
-    noRunsDescription: 'Deep-Research-Durchläufe aus diesem Projekt erscheinen hier.',
+    startedByAgent: 'Von {productName}',
   },
 
 

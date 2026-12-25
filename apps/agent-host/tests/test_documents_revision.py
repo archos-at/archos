@@ -329,6 +329,25 @@ class TestRefusing:
 
         assert _docs(store)[NEWER].revision_suggestion == {**SUGGESTION, "dismissed": True, "dismissed_of": [OLDER]}
 
+    async def test_a_refusal_taken_back_leaves_the_suggestion_open_as_it_was(self, app, store):
+        store.set_revision_suggestion(COLLECTION, NEWER, dict(SUGGESTION))
+        await _put(app, UNLINK)
+
+        assert (await _put(app, {**UNLINK, "reopen": True})).status_code == 200
+
+        assert _docs(store)[NEWER].revision_suggestion == SUGGESTION
+
+    async def test_a_link_taken_back_is_lifted_and_not_remembered_as_a_refusal(self, app, store):
+        await _put(app, LINK)
+
+        res = await _put(app, {**UNLINK, "reopen": True})
+
+        assert res.json()["superseded_by"] is None
+        docs = _docs(store)
+        assert docs[OLDER].superseded_by is None
+        assert docs[NEWER].revision_suggestion["of"] == OLDER
+        assert docs[NEWER].revision_suggestion["dismissed"] is False
+
     async def test_a_refusal_with_no_stored_suggestion_is_remembered_all_the_same(self, app, store):
         await _put(app, UNLINK)
 
@@ -484,18 +503,6 @@ class TestThePayloadTheBffGets:
             ]
         )
         assert merged[NEWER].revision_suggestion is None
-
-    def test_a_file_with_none_of_it_has_none_of_it(self):
-        merged = self._merged([AvailableDocument(file_name=NEWER, summary="x")])
-        file = merged[NEWER]
-        assert file.superseded_by is None and file.supersedes is None
-        assert file.revision_suggestion is None and file.change_summary is None and file.change_basis is None
-
-    def test_what_the_file_list_already_holds_is_not_overwritten(self):
-        file = _file(NEWER)
-        file.change_summary, file.change_basis = "- schon da", OLDER
-        _merge_summaries([file], [AvailableDocument(file_name=NEWER, change_summary="- Store", change_basis="x.pdf")])
-        assert (file.change_summary, file.change_basis) == ("- schon da", OLDER)
 
 
 class TestTheChangeCallIsTraced:

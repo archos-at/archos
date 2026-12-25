@@ -182,14 +182,20 @@ describe('the exposure config', () => {
     }
   })
 
-  it('names a turn need only where a row is one credential’s alone: an ask, a decision on a card, a turn’s own record, a link a turn must not mint', () => {
+  it('names a turn need only where a row is one credential’s alone: an ask, a decision on a card, a turn’s own record, a connector the person switched on for our agent, a link a turn must not mint, a page or a model drawn for a view, a check of an outside agent’s own quotes', () => {
     const needs = Object.entries(entries).filter(([, exposure]) => exposure.needs?.turn).map(([name, exposure]) => `${name} ${exposure.needs?.turn}`)
     expect(needs.sort()).toEqual(
       [
         'agent-ask#ask never',
         'agent-ask#cancel never',
         'agent-ask-get never',
+        'bim-model-get#shape never',
+        'document-find#quotes never',
+        'document-get#page-picture never',
         'document-upload#link never',
+        'preference-change#connector-call only',
+        'preference-change#connector-tools-refresh only',
+        'preference-get#connector-tools only',
         'project-get#intake-needs only',
         'project-intake-change#reading-propose only',
         'project-intake-change#reading-record only',

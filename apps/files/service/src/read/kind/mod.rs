@@ -1,12 +1,18 @@
 mod notes;
+mod package;
+mod page_words;
 mod sheet;
 mod text;
+mod widen;
 
 use reader::{Block, Ink, Line, Page, Rect, Table, TextBlock};
 
 pub(crate) use notes::notes;
-pub(crate) use sheet::sheet_pages;
+#[cfg(test)]
+pub(crate) use sheet::tests::workbook;
+pub(crate) use sheet::{ListedSheet, RowEnd, listed_sheets, sheet_pages};
 pub(crate) use text::text_pages;
+pub(crate) use widen::widened;
 
 pub(crate) const PAGE_WIDTH: f32 = 595.0;
 pub(crate) const PAGE_HEIGHT: f32 = 842.0;

@@ -46,10 +46,11 @@ class ParsedDocument:
 class Engine:
     name: ClassVar[str]
     config_model: ClassVar[type[EngineConfig]]
-    in_force_from: ClassVar[str] = ""
-    in_force_until: ClassVar[str] = ""
+    in_force_from: ClassVar[str] = "in_force_from"
+    in_force_until: ClassVar[str] = "in_force_until"
     territory_field: ClassVar[str] = ""
     provision_field: ClassVar[str] = ""
+    opens_as_page: ClassVar[bool] = True
 
     def __init__(self, config: EngineConfig | dict | None = None) -> None:
         if isinstance(config, EngineConfig):
@@ -69,7 +70,10 @@ class Engine:
     def text(self, markup: str) -> tuple[str, str]:
         parsed = self.document(markup.encode("utf-8"))
         lines: list[str] = []
+        main_part: dict[str, Passage] = {}
         for passage in parsed.passages:
+            if passage.number and main_part.setdefault(passage.number, passage) is not passage:
+                continue
             if passage.heading:
                 lines.append(passage.heading)
             lines.append(f"{passage.number}. {passage.text}" if passage.number else passage.text)

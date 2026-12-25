@@ -2,6 +2,7 @@
 
 import { useId, useState, type JSX, type ReactNode } from 'react'
 import { Check, Link2, MoreHorizontal, Pencil, RotateCcw, Ruler, Scale, Sparkles, Trash2, Undo2, X } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { ActionMenu, type ActionMenuEntry } from '@/components/ui/action-menu'
 import { AgentGlyph } from '@/components/ui/agent-glyph'
 import { Button } from '@/components/ui/button'
@@ -43,6 +44,7 @@ import { foundByAgent, isChange, waitsOn } from '../../lib/review-balls'
 import { markWordKey } from '../../lib/mark-word'
 import { markInk } from './review-page-layer'
 import { toggleDelegation } from './thread-card/delegation'
+import { markRef, pinFace } from '../../lib/mark-ref'
 
 export { DraftCard } from './thread-card/draft-card'
 
@@ -266,7 +268,7 @@ export function ThreadCard({
           <CommentPin
             as="span"
             aria-hidden
-            number={annotation.number}
+            number={pinFace(annotation)}
             color={markInk(annotation)}
             proposed={proposed}
             found={foundByAgent(annotation)}
@@ -278,7 +280,7 @@ export function ThreadCard({
         <span id={headerId} className="flex min-w-0 shrink-0 items-center gap-1.5">
           <span className="text-muted-foreground truncate text-[13px]">
             {isChange(annotation) ? <ChangeKindLine annotation={annotation} /> : t(markWordKey(annotation))}
-            <span className="sr-only">{` #${annotation.number}`}</span>
+            <span className="sr-only">{isChange(annotation) ? null : ` #${annotation.number}`}</span>
             {!annotation.onCurrentRevision && annotation.revisionNumber !== null && ` · ${t('review.fromRevision', { number: annotation.revisionNumber })}`}
           </span>
           {proposed && (
@@ -364,7 +366,7 @@ export function ThreadCard({
             <Composer
               autoFocus
               testId="thread-edit-body"
-              placeholder={t('review.editLabel', { number: annotation.number })}
+              placeholder={t('review.editLabel', { number: markRef(annotation) })}
               submitLabel={t('review.save')}
               documentId={review.canMention ? review.documentId : undefined}
               initialBody={annotation.body}
@@ -487,7 +489,9 @@ export function ThreadCard({
             }}
           />
         )}
-        {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
+        <Arrival>
+          {failed && <FieldError>{t('review.actionFailed')}</FieldError>}
+        </Arrival>
       </div>
       {meetingBlock && <div className="border-t px-3 pb-3">{meetingBlock}</div>}
       {share.dialog}
@@ -496,7 +500,7 @@ export function ThreadCard({
       <ConfirmDialog
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
-        title={t('review.deleteConfirm', { number: annotation.number })}
+        title={t('review.deleteConfirm', { number: markRef(annotation) })}
         confirmLabel={t('review.delete')}
         cancelLabel={t('annotations.cancel')}
         onConfirm={() => act(() => review.remove(annotation.id))}

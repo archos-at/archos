@@ -53,5 +53,6 @@ export interface Session {
   hasCompletedReport?: boolean
   contentLocked?: boolean
   temporary?: boolean
+  startedByAgent?: boolean
   activity?: 'working' | 'waiting' | 'answered' | 'failed' | null
 }

@@ -3,6 +3,7 @@
 import { type FC, useCallback, useMemo } from 'react'
 import { AlertTriangle, Layers } from 'lucide-react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Field, FieldDescription } from '@/components/ui/field'
@@ -176,12 +177,14 @@ export const SourceBasisPicker: FC = () => {
             {/* The case the composer's NoSourcesBanner cannot see: it
                 short-circuits on `knowledgeLayerAvailable`, so switching off
                 every external source is completely silent today. */}
-            {nothingExternal && (
-              <Alert variant="warning">
-                <AlertTriangle aria-hidden="true" />
-                <AlertDescription>{t('sourceBasis.noExternalWarning')}</AlertDescription>
-              </Alert>
-            )}
+            <Arrival>
+              {nothingExternal && (
+                <Alert variant="warning">
+                  <AlertTriangle aria-hidden="true" />
+                  <AlertDescription>{t('sourceBasis.noExternalWarning')}</AlertDescription>
+                </Alert>
+              )}
+            </Arrival>
           </>
         )}
       </div>

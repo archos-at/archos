@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from agent.common.wire_v2 import SkillStep
+from agent.common.wire_steps import SkillStep
 from agent.skills.models import Skill
 from agent.skills.runtime import SKILLS_PROMPT
 from agent.skills.runtime import SkillRuntime
@@ -69,13 +69,23 @@ class TestTheCatalog:
         block = _runtime(S1, silent).catalog_block() or ""
         assert "- **submission-check**: Was diesem Bauansuchen noch fehlt." in block
 
-    def test_preferred_cards_cost_nothing_in_the_catalog(self) -> None:
-        assert "Preferred cards" not in (_runtime(S1, CARDS).prompt_block() or "")
-
     def test_one_source_lists_every_skill_at_its_own_folder(self) -> None:
         block = _runtime().catalog_block() or ""
         assert "**Office Skills**: `/skills/`" in block
         assert "/skills/alpha/SKILL.md" in block and "/skills/beta/SKILL.md" in block
+
+    def test_a_method_the_run_tool_explains_is_left_out_of_the_list_and_still_opens(self) -> None:
+        scripts = Skill(name="code-mode", description="One script.", body="one script", delivery="always")
+        runtime = _runtime(S1, scripts)
+
+        assert "code-mode" not in (runtime.catalog_block() or "")
+        assert "- **alpha**" in (runtime.catalog_block() or "")
+        assert "one script" in _read(runtime, "code-mode")
+        assert SkillRuntime((scripts,)).catalog_block() is None
+
+    def test_an_office_method_of_the_same_name_stays_listed(self) -> None:
+        own = Skill(name="code-mode", description="How we script.", body="ours", origin="org")
+        assert "How we script." in (_runtime(S1, own).catalog_block() or "")
 
 
 class TestActivation:
@@ -85,12 +95,6 @@ class TestActivation:
         assert runtime.activated == ()
         assert "beta body" in _read(runtime, "beta")
         assert runtime.activated == ("beta",)
-
-    def test_loading_the_catalog_activates_nothing(self) -> None:
-        runtime = _runtime()
-        runtime.mounted().download_files(["/skills/alpha/SKILL.md", "/skills/beta/SKILL.md"])
-        runtime.catalog_block()
-        assert runtime.activated == ()
 
     def test_what_was_read_is_reported_in_read_order_once(self) -> None:
         runtime = _runtime()

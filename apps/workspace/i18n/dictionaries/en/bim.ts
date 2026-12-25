@@ -50,6 +50,8 @@ export const bim = {
   health: {
     title: 'Model check',
     score: 'Model quality {score}/100',
+    scoreRule:
+      'Below {errorFreeMinimum} points at least one error is open. The more elements a finding affects, the more points it costs.',
     clean:
       'No findings in these checks. Of the elements checked, every one is placed, uniquely identified and named.',
     showElements: 'Show elements',
@@ -317,6 +319,7 @@ export const bim = {
     revision: 'Revision {index}',
     latest: 'Current',
     compare: 'Compare with {previous}',
+    openErrors: '{count, plural, one {# open error} other {# open errors}}',
     noDelta: 'No comparable figures for this revision.',
     delta: {
       elements: 'Elements',

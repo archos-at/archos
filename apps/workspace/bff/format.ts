@@ -53,6 +53,7 @@ export const formatDayRange = (
   const start = new Date(`${from}T00:00:00Z`)
   const end = new Date(`${to}T00:00:00Z`)
   if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) return `${from} – ${to}`
+  // oxlint-disable-next-line grid/no-restricted-syntax -- the one range whose spaces are made plain
   return new Intl.DateTimeFormat(locale, { day: 'numeric', month, year: 'numeric', timeZone: 'UTC' })
     .formatRange(start, end)
     .replace(ICU_RANGE_SPACES, ' ')
@@ -252,8 +253,18 @@ export const OFFICE_TIME_ZONE = 'Europe/Vienna'
 export const calendarDayIn = (timeZone: string, date: Date = new Date()): string =>
   new Intl.DateTimeFormat('en-CA', { timeZone }).format(date)
 
+export const officeDay = (date: Date = new Date()): string => calendarDayIn(OFFICE_TIME_ZONE, date)
+
 export const addCalendarDays = (day: string, days: number): string => {
   const at = new Date(`${day}T00:00:00Z`)
   at.setUTCDate(at.getUTCDate() + days)
   return at.toISOString().slice(0, 10)
+}
+
+export function countryName(countryId: string, locale: string): string {
+  try {
+    return new Intl.DisplayNames([locale], { type: 'region' }).of(countryId) ?? countryId
+  } catch {
+    return countryId
+  }
 }

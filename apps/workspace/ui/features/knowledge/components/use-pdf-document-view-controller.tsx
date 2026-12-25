@@ -22,6 +22,7 @@ import { usePdfQuoteSelection } from '../hooks/use-pdf-quote-selection'
 import { usePdfTextSearch } from '../hooks/use-pdf-text-search'
 import { usePdfRegionFrame } from '../hooks/use-pdf-region-frame'
 import { usePdfFocusFrame } from '../hooks/use-pdf-focus-frame'
+import { useNamedPages } from '../hooks/use-named-pages'
 import { usePdfZoom } from '../hooks/use-pdf-zoom'
 
 import {
@@ -70,6 +71,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   stageOverlay,
   onStageMenu,
   coveredFootPx = 0,
+  sheetIsAboutFocus = true,
   focus,
   onViewport,
   onPainted,
@@ -92,6 +94,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
   const [firstPageWidth, setFirstPageWidth] = useState<number | null>(null)
   const [ping, setPing] = useState(0)
   const [currentPage, setCurrentPage] = useState(1)
+  const namedPages = useNamedPages(doc)
   const [announced, setAnnounced] = useState('')
   const [missed, setMissed] = useState<number[]>([])
   const [quote, setQuote] = useState<QuoteSelection | null>(null)
@@ -222,7 +225,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     zoomRef,
     maxZoomRef,
     setZoom,
-    foot: coveredFootPx,
+    foot: sheetIsAboutFocus ? coveredFootPx : 0,
   })
 
   const position = doc ? t('viewer.pagePosition', { page: currentPage, count: doc.numPages }) : ''
@@ -286,6 +289,10 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
       const action = viewerKeyAction(event, {
         inField: target.closest('input, textarea, [contenteditable="true"]') !== null,
         overflowsSideways: frameNode ? frameNode.scrollWidth > frameNode.clientWidth + 1 : false,
+        atFirstPage: currentPageRef.current <= 1,
+        atLastPage:
+          currentPageRef.current >= doc.numPages ||
+          (frameNode !== null && frameNode.scrollHeight > 0 && frameNode.scrollTop + frameNode.clientHeight >= frameNode.scrollHeight - 1),
       })
       if (!action) return
       event.preventDefault()
@@ -377,6 +384,7 @@ export function usePdfDocumentViewController(props: PdfDocumentViewProps) {
     openSearch,
     page,
     pageIndexes,
+    namedPages,
     pageOverlay,
     pageRefs,
     pageWidths,

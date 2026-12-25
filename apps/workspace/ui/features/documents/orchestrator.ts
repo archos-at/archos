@@ -2,6 +2,7 @@ import { toast } from 'sonner'
 import { getStoreTranslator } from '@/i18n/store-translator'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { listSessionDocuments } from '@/adapters/api/session-documents-client'
+import { wasMintedHere } from '@/features/chat/conversation-on-server'
 import { useDocumentsStore } from './store'
 import { useLayoutStore } from '@/features/layout/store'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
@@ -106,7 +107,9 @@ class UploadOrchestratorImpl {
       return
     }
 
-    if (store.isUploading || store.isPolling) {
+    const uploadingHere =
+      store.isUploading && store.trackedFiles.some((file) => file.status === 'uploading' && file.collectionName === sessionId)
+    if (uploadingHere || store.isPolling) {
       store.setLoadingFiles(false)
       return
     }
@@ -116,7 +119,7 @@ class UploadOrchestratorImpl {
       return
     }
 
-    if (this.currentShelf !== 'session' || !sessionHasKnownCollection(sessionId)) {
+    if (this.currentShelf !== 'session' || (wasMintedHere(sessionId) && !sessionHasKnownCollection(sessionId))) {
       this.lastLoadedSessionId = sessionId
       store.setLoadingFiles(false)
       return

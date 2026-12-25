@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: ../../tests/fixtures/derivation/retrieval_ledger_wire.json
 import { describe, expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -114,6 +115,22 @@ describe('sanitizeRetrievalLedger', () => {
       },
     ])
     expect(ledger?.[0]?.docs.map((doc) => doc.repeat)).toEqual([true, false, undefined, undefined])
+  })
+
+  test('a reading keeps its connector, and only an id', () => {
+    const id = '3c2b1a0f-9e8d-4c7b-a6f5-4e3d2c1b0a9f'
+    const ledger = sanitizeRetrievalLedger([
+      {
+        index: 0,
+        key: 'k',
+        docs: [
+          { name: 'connector-call', connector_id: id },
+          { name: 'connector-call', connector_id: '../organizations' },
+        ],
+      },
+    ])
+    expect(ledger?.[0]?.docs.map((doc) => doc.connectorId)).toEqual([id, undefined])
+    expect(sanitizeRetrievalLedger(ledger)).toEqual(ledger)
   })
 
   test('newDocs is filtered to names that are actually in docs', () => {
