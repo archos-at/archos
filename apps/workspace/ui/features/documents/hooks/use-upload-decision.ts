@@ -37,7 +37,10 @@ async function documentsFor(source: PlanDocumentSource, files: readonly File[]):
   return source([...new Set(files.map((file) => file.name))])
 }
 
-type LandsIn = Map<string, string | null>
+interface OfferAsk {
+  readonly landsIn: Map<string, string | null>
+  readonly files: File[]
+}
 
 async function offersFor(
   source: RevisionOfferSource | undefined,
@@ -46,11 +49,11 @@ async function offersFor(
 ): Promise<ReadonlyMap<File, RevisionCandidateMatch>> {
   const names = new Set(files.map((file) => file.name).filter(continuesASeries))
   if (!source || names.size === 0) return new Map()
-  const asks: { landsIn: LandsIn; files: File[] }[] = []
+  const asks: OfferAsk[] = []
   for (const { file, landsInFolderId = null } of planned) {
     if (!names.has(file.name)) continue
-    const fits = ({ landsIn }: { landsIn: LandsIn }) => !landsIn.has(file.name) || landsIn.get(file.name) === landsInFolderId
-    const ask = asks.find(fits) ?? { landsIn: new Map(), files: [] }
+    const fits = ({ landsIn }: OfferAsk): boolean => !landsIn.has(file.name) || landsIn.get(file.name) === landsInFolderId
+    const ask: OfferAsk = asks.find(fits) ?? { landsIn: new Map(), files: [] }
     if (ask.files.length === 0) asks.push(ask)
     ask.landsIn.set(file.name, landsInFolderId)
     ask.files.push(file)
