@@ -10,13 +10,12 @@
  * cannot exist: before this, the mapping lived inline in `server.js` and the
  * wake would have been its second copy.
  *
- * The envelope builder below DUPLICATES `buildRequestContextEnvelopePayload`
- * in `request-context.ts`, which stays the one canonical definition: this file
- * is plain CommonJS because `server.js` requires it at startup with no build
- * step, and cannot import a TS module. `request-context.spec.ts` pins the two:
- * the field names and their order (the signature is over the bytes), and the
- * signed bytes for every fixture case. The production image copies this file
- * in by path (`deploy/Dockerfile`).
+ * The envelope builder below is the only one; `request-context.ts` mints with
+ * it. It is plain CommonJS because `server.js` requires this file at startup
+ * with no build step. `request-context.spec.ts` pins the field names, their
+ * order (the signature is over the bytes) and the signed bytes for every
+ * fixture case. The production image copies this file in by path
+ * (`deploy/Dockerfile`).
  */
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -58,7 +57,7 @@ const crypto = require('crypto')
  */
 
 /**
- * `requesterOf` in `request-context.ts`: trimmed, empty as null, null when it names nobody.
+ * Who the request is for: trimmed, empty as null, null when it names nobody.
  *
  * @param {Requester | null | undefined} value
  */
@@ -96,11 +95,10 @@ function requesterOf(value) {
 
 /**
  * The signed `X-Request-Context` envelope (and its signature when
- * `secret` is set). Field list, omission rules and key order are those of
- * `buildRequestContextEnvelopePayload` in `request-context.ts`: every
- * field added since `memoryReflectionEnabled` was appended LAST so earlier
- * signed payloads stay byte-identical. `conversationId` and `issuedAt` make it
- * a credential (ADR-0054): which conversation asked, and when it was minted.
+ * `secret` is set). Every field added since `memoryReflectionEnabled` was
+ * appended LAST so earlier signed payloads stay byte-identical.
+ * `conversationId` and `issuedAt` make it a credential (ADR-0054): which
+ * conversation asked, and when it was minted.
  *
  * Fail-open note (dev): with no secret the envelope is still minted and
  * forwarded, unsigned; the backend skips the signature check only when it has
@@ -234,4 +232,4 @@ function socketTurnHeaders(data, options) {
   return turnContextHeaders({ ...data, header: undefined, scope: undefined, scopedCollections: undefined }, options)
 }
 
-module.exports = { buildRequestContextEnvelopeHeaders, hmacHex, socketTurnHeaders, turnContextHeaders }
+module.exports = { buildRequestContextEnvelopeHeaders, hmacHex, requesterOf, socketTurnHeaders, turnContextHeaders }
