@@ -1,11 +1,4 @@
--- 0377: two sentences of the skills were untrue for an agent at the MCP door.
--- `code-mode` sent it to print an answer to learn its fields, which
--- `describe-operation` states; `making-files` promised that a skill read this
--- turn is in the run, where only one the source names is.
---
--- Written as 0346 wrote its edit: only the text below is replaced, in the file
--- and in the skill's body, so an edit made in Platform -> Skills around it is
--- kept.
+-- Reverse 0378.
 
 DO $$
 DECLARE
@@ -15,12 +8,12 @@ DECLARE
 BEGIN
   FOR edit IN
     SELECT "skill", "old", "new" FROM (VALUES
-      ('code-mode', $o0$Not sure of the shape? Return `Object.keys(answer)` and one row
-  first, then write the job.$o0$, $n0$`describe-operation` shows the fields where it can; where it does
-  not, return `Object.keys(answer)` and one row first.$n0$),
-      ('making-files', $o1$- A skill you read this turn is in the run at `/workspace/skills/<name>/`,
-  read-only,$o1$, $n1$- A skill you read this turn (through the door: one the source names by that
+      ('code-mode', $o0$`describe-operation` shows the fields where it can; where it does
+  not, return `Object.keys(answer)` and one row first.$o0$, $n0$Not sure of the shape? Return `Object.keys(answer)` and one row
+  first, then write the job.$n0$),
+      ('making-files', $o1$- A skill you read this turn (through the door: one the source names by that
   path) is in the run at `/workspace/skills/<name>/`,
+  read-only,$o1$, $n1$- A skill you read this turn is in the run at `/workspace/skills/<name>/`,
   read-only,$n1$)
     ) AS "edit" ("skill", "old", "new")
   LOOP
