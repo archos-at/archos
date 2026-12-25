@@ -310,7 +310,7 @@ async def _revisions_answer(
         )
         if pair is None:
             return refusal
-        return await compare_files(pair)
+        return await compare_files(pair, outcome)
     outcome.completed = True
     text = render_revisions(turn.rows, revisions_of or "", shelf=shelf, default_shelves=turn.own_shelves, folder=folder)
     members, refusal = _resolve_chain(
