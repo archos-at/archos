@@ -7,14 +7,16 @@ features:
     it is used and what failed, only what failed, or nothing. It never reports the contents of a model, the
     names or texts in a project, or what you ask and are answered.
   - >
-    When installing ARCHOS in Archicad again fails on a computer that is already connected, the computer now
-    tells ARCHOS why, as far as its IT allows, so we can help without asking you for the installer's log.
+    When installing ARCHOS in Archicad fails, the installer now tells ARCHOS how it ended and why, as far as
+    your office's IT allows, also on a computer that was never connected, so we can help without asking you
+    for the installer's log. This report carries no name, no office and no path or name of the computer.
 improvements:
   - >
     The Archicad palette is never recorded on screen, and in the browser a recording shows a model change and
     a picture of a story as empty boxes, with no names from your model.
 operators:
   - >
-    The IT setting is Telemetry in the machine policy (on, errors, off; on by default), read by the connector
-    and passed on by the add-on. Computer failures reach PostHog only through the connector's reports route,
-    limited per computer; the dashboard Archicad and the alert on computer failures watch them.
+    IT sets Telemetry in the machine policy (on, errors, off; on by default); the connector, the add-on and
+    both installers read it the same, so the palette knows it without a connector. Installers report
+    anonymously to /api/cad/installer/reports; their install id joins the computer once it connects. The
+    dashboard Archicad shows failed first installs by reason.
