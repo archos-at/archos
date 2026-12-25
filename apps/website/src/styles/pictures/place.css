@@ -1,0 +1,21 @@
+/* The dot for a place the agent points at. Asked about, it grows into its words, as in the product's comparison window. */
+.picture-scene .app-place { position: absolute; z-index: 3; display: inline-grid; grid-template-columns: auto 0fr; align-items: center; height: 24px; padding: 2px; border-radius: 99px; background: var(--app-ink); color: var(--app-paper); box-shadow: 0 0 0 1.5px var(--app-paper), var(--app-float); font-size: 12px; font-weight: 500; line-height: 20px; white-space: nowrap; transform-origin: 12px 50%; }
+.app-place > .app-dot { transition: background-color 180ms ease-out, color 180ms ease-out; }
+.app-place-words { min-width: 0; overflow: hidden; opacity: 0; transition: opacity 120ms ease-out; }
+.app-place-words > span { display: block; padding: 0 11px 0 8px; }
+.app-place[data-on] { transition: opacity 180ms ease-out, scale 320ms cubic-bezier(0.2, 1.5, 0.4, 1), visibility 0ms, grid-template-columns 320ms var(--app-settle); }
+.app-place[data-wide] { grid-template-columns: auto 1fr; }
+.app-place[data-wide] > .app-place-words { opacity: 1; transition: opacity 200ms ease-out 60ms; }
+.app-place[data-wide] > .app-dot { background: var(--app-paper); color: var(--app-ink); }
+.app-place.is-left { grid-template-columns: 0fr auto; transform-origin: calc(100% - 12px) 50%; }
+.app-place.is-left[data-wide] { grid-template-columns: 1fr auto; }
+.app-place.is-left > .app-dot { order: 1; }
+.app-place.is-left .app-place-words > span { padding: 0 8px 0 11px; }
+.app-place::before { content: ""; position: absolute; inset: -10px; }
+.picture-scene .app-place.is-fine { background: var(--app-paper); color: var(--app-ink); box-shadow: var(--app-float); }
+.app-place.is-fine > .app-dot { background: none; color: var(--app-muted); }
+.app-place.is-fine > .app-dot > svg { width: 15px; height: 15px; }
+.app-place.is-fine .app-place-words > span { padding-left: 4px; }
+
+.app-pointer { --k: 1; z-index: 12; transition: opacity 260ms ease-out; }
+.app-pointer[data-away] { opacity: 0; }

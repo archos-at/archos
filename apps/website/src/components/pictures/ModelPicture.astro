@@ -7,6 +7,8 @@ import type { Locale } from '../../i18n/paths';
 import { withName } from '../../lib/identity';
 import Icon from './Icon.astro';
 import MovingPicture from './MovingPicture.astro';
+import Place from './Place.astro';
+import Pointer from './Pointer.astro';
 
 interface Props {
   locale: Locale;
@@ -15,12 +17,23 @@ interface Props {
 }
 
 const { locale, alt, class: className } = Astro.props;
-const { model: c, close } = withName(copy[locale]);
-const AROUND = 'M0 0H3710V960H0Z';
-const STOREYS = [
-  'M1892 262 2247 61 2347 111 2358 126V236L2052 408 2006 394V424L1892 358Z',
-  'M1049 717 1403 515 1508 570 1514 585V676L1163 850V893L1062 838 1049 824ZM1515 448 1752 314 1858 370 1864 385V474L1630 610 1515 547Z',
-  'M1075 864 1190 922 1875 510 1890 522V632L1700 722 1600 772 1500 816 1405 840 1300 930 1312 960H1075Z',
+const { model: c } = withName(copy[locale]);
+const ELEMENTS = 1284;
+const [scopeBefore, scopeAfter] = c.scope.split('{count}');
+
+// Traced on the drawing, in its own pixels.
+const BUILDING = 'M790 543 1056 390 1095 412 1143 386 1143 338 1322 236 1362 259V218H1371V252L1428 222V200L1697 45 1775 90 1780 100V178L1761 190V230L1779 241V269L1720 303V332L1690 360 1632 348 1603 372 1428 479 1200 610 970 746H750V700L812 652 791 626Z';
+const MODULES = [
+  'M790 543 1056 390 1138 433 1143 443V511L899 651 878 676 873 674 797 632 791 625Z',
+  'M1143 338 1322 236 1402 282 1407 291V358L1230 461 1143 412Z',
+  'M1428 200 1697 45 1774 90 1780 100V178L1551 309 1515 321 1428 271Z',
+].join('');
+const VEILS = [BUILDING + MODULES, MODULES, BUILDING];
+const WALLS = [
+  { hidden: true, shape: 'M1144 339 1322 237V311L1144 412Z' },
+  { hidden: true, shape: 'M1322 237 1407 288V358L1322 311Z' },
+  { hidden: false, shape: 'M1230 393 1407 291V358L1230 460Z' },
+  { hidden: false, shape: 'M1144 339 1226 385 1230 393V460L1144 412Z' },
 ];
 ---
 
@@ -29,8 +42,11 @@ const STOREYS = [
     <div class="model-space">
       <img src={model.src} width={model.width} height={model.height} alt={c.drawing} draggable="false" />
       <img class="model-marked fades" data-marked src={marked.src} width={marked.width} height={marked.height} alt="" draggable="false" />
-      <svg class="model-veils" viewBox="0 0 3710 960" aria-hidden="true">{STOREYS.map((shape, i) => <path class="fades" data-veil={i} fill-rule="evenodd" d={AROUND + shape} />)}</svg>
-      <button type="button" class="model-dot app-dot app-pops" data-dot aria-label={`${c.finding}, ${c.module}`}>1</button>
+      <svg class="model-shapes" viewBox="0 0 2800 725" aria-hidden="true">
+        {WALLS.map(({ hidden, shape }, i) => <path class:list={['model-wall fades', { 'is-hidden': hidden }]} data-wall-shape={i} d={shape} />)}
+        {VEILS.map((shape, i) => <path class="model-veil fades" data-veil={i} fill-rule="evenodd" d={shape} />)}
+      </svg>
+      <Place index={0} words={c.finding} left />
     </div>
     <div class="app-card model-storeys">
       <p>{c.storeys}</p>
@@ -38,18 +54,20 @@ const STOREYS = [
       {c.levels.map((level, i) => <button type="button" data-storey={i} aria-pressed="false">{level.title}<span>{level.height}</span></button>)}
     </div>
     <div class="app-card model-check">
-      <p class="model-check-title"><strong>{c.title}</strong><small>{c.scope}</small></p>
-      <div class="takes-turns">
-        <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.working}</span></p>
-        <button type="button" class="model-finding fades" data-finding aria-label={`${c.finding}, ${c.show}`}><span class="app-dot" aria-hidden="true">1</span><strong>{c.finding}</strong><span>{c.where}</span></button>
+      <p class="model-check-title"><strong>{c.title}</strong><small>{scopeBefore}<span data-elements={ELEMENTS} data-locale={locale}>{ELEMENTS.toLocaleString(locale)}</span>{scopeAfter}</small></p>
+      <div class="model-result">
+        <div class="takes-turns">
+          <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.working}</span></p>
+          <button type="button" class="model-finding fades" data-finding aria-expanded="false"><span class="app-dot" aria-hidden="true">1</span><strong>{c.finding}</strong><Icon name="chevron-right" /><span>{c.where}</span></button>
+        </div>
+        <div class="grows" data-walls>
+          <div class="model-walls">{c.walls.map((wall, i) => <button type="button" data-wall={i} aria-pressed="false" aria-label={`${wall}, ${c.show}`} tabindex="-1">{wall}<span>{c.empty}</span></button>)}</div>
+        </div>
       </div>
-      <ul>{c.checks.map((check) => <li class="fades" data-check><Icon name="circle-check" />{check}</li>)}</ul>
-    </div>
-    <div class="app-card app-pops model-walls" data-walls>
-      <div class="app-head"><span class="app-dot" aria-hidden="true">1</span><strong>{c.module}</strong><button type="button" class="app-button is-icon is-bare" data-close aria-label={close}><Icon name="x" /></button></div>
-      <ul>{c.walls.map((wall) => <li>{wall}<code>FireRating</code><em>{c.empty}</em></li>)}</ul>
+      <div class="model-passed"><ul>{c.checks.map((check) => <li class="fades" data-check><Icon name="circle-check" />{check}</li>)}</ul></div>
     </div>
   </div>
+  <Pointer />
 </MovingPicture>
 
 <script>

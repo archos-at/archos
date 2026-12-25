@@ -1,83 +1,129 @@
 import { peeksOf } from './peeks'
-import { toggle, type Player, type Scene } from './player'
+import { placesOf } from './places'
+import { say, toggle, type Player, type Scene } from './player'
+import { pointerOf } from './pointer'
 
 const DEVIATION = 0
+/** How many of the points are compared once each measure on the section has been read. */
+const COMPARED = [
+  [1, 4],
+  [2, 8],
+  [3, 11],
+] as const
 
 export function directClearance(player: Player, takePart: () => void): Scene {
-  const { one, all, wait, tween } = player
+  const { one, all, wait, crop } = player
   const { peek, isOpen } = peeksOf(player)
-  const lines = all('[data-line]')
-  const draw = (index: number, share: number): void => lines[index].style.setProperty('--drawn', String(share))
-  const label = (index: number, on: boolean): void => toggle(one(`[data-label="${index}"]`), on)
+  const { mark, tell } = placesOf(player)
+  const pointer = pointerOf(player)
+  const count = one('[data-count]')
+  const [chip] = all('[data-source]')
+  const title = one('.clearance-title')
+  const row = (index: number): HTMLElement => one(`.clearance-check[data-measure="${index}"]`)
+
   const works = (on: boolean): void => toggle(one('[data-working-line]'), on)
+  const compared = (points: number): void => say(count, (count.dataset.of ?? '').replace('{count}', String(points)))
   const words = (on: boolean): void => {
     toggle(one('[data-finding]'), on)
     toggle(one('[data-fine]'), on)
+    for (const line of all('[data-row]')) toggle(line, on)
   }
   const measure = (shown: number | null): void => {
-    lines.forEach((_, index) => {
-      draw(index, index === shown ? 1 : 0)
-      label(index, index === shown)
-    })
+    for (const line of all('[data-line]')) toggle(line, line.dataset.line === String(shown))
+    for (const [index] of COMPARED) mark(index, index === shown)
     for (const button of all('[data-measure]')) button.setAttribute('aria-pressed', String(button.dataset.measure === String(shown)))
+    tell(shown)
   }
+
   for (const button of all('[data-measure]')) {
     button.addEventListener('click', () => {
       const [index, was] = [Number(button.dataset.measure), button.getAttribute('aria-pressed') === 'true']
       takePart()
-      if (index === DEVIATION) return peek(1)
       measure(was ? DEVIATION : index)
     })
   }
-  const passage = (index: number): void => {
-    const was = isOpen(index)
+  one(`[data-place="${DEVIATION}"]`).addEventListener('click', () => {
     takePart()
-    if (!was) peek(index)
+    peek(1)
+  })
+  for (const source of all('[data-source]')) {
+    source.addEventListener('click', () => {
+      const [index, was] = [Number(source.dataset.source), isOpen(Number(source.dataset.source))]
+      takePart()
+      if (!was) peek(index)
+    })
   }
-  for (const chip of all('[data-source]')) chip.addEventListener('click', () => passage(Number(chip.dataset.source)))
   for (const card of all('[data-peek]')) card.addEventListener('click', () => peek(null))
 
   return {
     finish: () => {
+      pointer.away()
       works(false)
       words(true)
       peek(null)
+      mark(DEVIATION, true)
       measure(DEVIATION)
     },
     reset: () => {
+      pointer.away()
       works(false)
       words(false)
       peek(null)
       measure(null)
+      mark(DEVIATION, false)
+      compared(0)
     },
     leave: async () => {
       peek(null)
-      label(DEVIATION, false)
-      await tween(450, (share) => draw(DEVIATION, (1 - share) ** 2))
+      measure(null)
+      await wait(260)
+      mark(DEVIATION, false)
       words(false)
-      await wait(400)
+      await wait(450)
     },
     story: async () => {
-      await wait(300)
       works(true)
-      await wait(900)
-      for (const index of [1, 2, 3]) {
+      await wait(700)
+      for (const [index, points] of COMPARED) {
         measure(index)
-        await wait(1000)
+        await wait(380)
+        compared(points)
+        toggle(row(index), true)
+        await wait(620)
       }
       measure(null)
-      await wait(350)
-      await tween(900, (share) => draw(DEVIATION, 1 - (1 - share) ** 3))
-      label(DEVIATION, true)
-      await wait(500)
+      await wait(300)
+      toggle(one(`[data-line="${DEVIATION}"]`), true)
+      await wait(420)
+      mark(DEVIATION, true)
+      compared(12)
+      await wait(420)
+      measure(DEVIATION)
+      await wait(300)
       works(false)
-      await wait(150)
       words(true)
-      await wait(2200)
+      await wait(1900)
+
+      const beside = crop === 'narrow' ? ([300, 180] as const) : ([crop === 'wide' ? 640 : 520, 270] as const)
+      pointer.enter(beside)
+      await wait(200)
+      await pointer.press(chip, 0.6)
       peek(0)
-      await wait(3200)
+      await wait(2300)
+      await pointer.press(chip, 0.6)
       peek(null)
-      await wait(3200)
+      await wait(250)
+      for (const index of [1, 2]) {
+        await pointer.press(row(index), 0.55)
+        measure(index)
+        await wait(1100)
+      }
+      await pointer.press(title, 0.6)
+      measure(DEVIATION)
+      await wait(900)
+      await pointer.aside(beside)
+      pointer.away()
+      await wait(900)
     },
   }
 }

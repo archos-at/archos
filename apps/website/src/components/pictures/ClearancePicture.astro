@@ -7,6 +7,8 @@ import { withName } from '../../lib/identity';
 import Icon from './Icon.astro';
 import MovingPicture from './MovingPicture.astro';
 import Peek from './Peek.astro';
+import Place from './Place.astro';
+import Pointer from './Pointer.astro';
 import Source from './Source.astro';
 
 interface Props {
@@ -22,35 +24,33 @@ const { clearance: c } = withName(copy[locale]);
 <MovingPicture name="clearance" locale={locale} alt={alt} class={className}>
   <div class="app-window">
     <div class="clearance-words">
-      <div class="takes-turns">
-        <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.working}</span></p>
-        <div class="fades" data-finding>
+      <div class="grows" data-finding>
+        <div class="clearance-finding">
           <p class="clearance-kind">{c.kind}</p>
           <button type="button" class="clearance-title" data-measure="0" aria-pressed="false" aria-label={`${c.title}, ${c.show}`}><span class="app-dot" aria-hidden="true">1</span>{c.title}</button>
           <p class="clearance-text">{c.text}</p>
           <p class="app-sources">{c.sources.map((source, i) => <Source index={i} source={source} />)}</p>
         </div>
       </div>
-      <div class="clearance-fine fades" data-fine>
-        <p class="app-status"><Icon name="circle-check" /><strong>{c.fine}</strong></p>
-        <p class="clearance-checks">{c.checks.map((check, i) => <button type="button" class="clearance-check" data-measure={i + 1} aria-pressed="false" aria-label={`${check.title} ${check.value}, ${c.show}`}>{check.title}<b>{check.value}</b></button>)}</p>
+      <div class="clearance-fine">
+        <div class="takes-turns">
+          <p class="app-status fades" data-working-line><span class="app-spinner"></span><span class="app-shimmer">{c.working}</span><span class="clearance-count" data-count data-of={c.counted}></span></p>
+          <p class="app-status fades" data-fine><Icon name="circle-check" /><strong>{c.fine}</strong></p>
+        </div>
+        {c.checks.map((check, i) => <button type="button" class="clearance-check fades" data-row data-measure={i + 1} aria-pressed="false" aria-label={`${check.title} ${check.value}, ${c.show}`}>{check.title}<b>{check.value}</b></button>)}
       </div>
     </div>
     <div class="clearance-pane">
       <div class="clearance-sheet">
         <img src={section.src} width={section.width} height={section.height} alt={c.drawing} draggable="false" />
-        <span class="clearance-line" data-line="0"><i></i></span>
-        <button type="button" class="clearance-label app-pops" data-label="0" data-measure="0" aria-pressed="false"><span class="app-dot" aria-hidden="true">1</span>{c.label}</button>
-        {c.checks.map((check, i) => (
-          <>
-            <span class="clearance-line is-fine" data-line={i + 1}><i></i></span>
-            <span class="clearance-label is-fine app-pops" data-label={i + 1} aria-hidden="true"><Icon name="circle-check" />{check.title} {check.value}</span>
-          </>
-        ))}
+        {['is-height', 'is-height', 'is-height', 'is-level'].map((kind, i) => <span class:list={['clearance-line', kind]} data-line={i}><i></i></span>)}
+        <Place index={0} words={c.label} />
+        {c.checks.map((check, i) => <Place index={i + 1} words={`${check.title} ${check.value}`} fine />)}
       </div>
     </div>
     {c.sources.map((source, i) => <Peek index={i} source={source} locale={locale} />)}
   </div>
+  <Pointer />
 </MovingPicture>
 
 <script>

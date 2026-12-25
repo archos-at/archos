@@ -1,88 +1,141 @@
-import { toggle, type Player, type Scene } from './player'
+import { placesOf } from './places'
+import { say, toggle, type Player, type Scene } from './player'
+import { pointerOf } from './pointer'
 
 const ALL = 'all'
-const STOREY_OF_FINDING = '1'
+const [UPPER, LOWER, GROUND] = ['0', '1', '2']
+const MARK = 0
+const [NORTH, SOUTH] = [0, 2]
+const CHECK_MS = 850
 
 export function directModel(player: Player, takePart: () => void): Scene {
-  const { one, all, wait } = player
-  const finding = one('[data-finding]')
-  const walls = one('[data-walls]')
+  const { one, all, wait, tween, crop } = player
+  const { mark, tell } = placesOf(player)
+  const pointer = pointerOf(player)
+  const [finding, walls, elements] = [one('[data-finding]'), one('[data-walls]'), one('[data-elements]')]
   const checks = all('[data-check]')
+  const place = one(`[data-place="${MARK}"]`)
+  const button = (kind: 'storey' | 'wall', of: string | number): HTMLElement => one(`[data-${kind}="${of}"]`)
+  const every = Number(elements.dataset.elements)
+  let found = false
 
-  const storey = (shown: string): void => {
-    for (const button of all('[data-storey]')) button.setAttribute('aria-pressed', String(button.dataset.storey === shown))
+  const reveals = (shown: string): void => {
     for (const veil of all('[data-veil]')) toggle(veil, veil.dataset.veil === shown)
-    const visible = shown === ALL || shown === STOREY_OF_FINDING
-    toggle(one('[data-marked]'), visible && finding.hasAttribute('data-on'))
-    toggle(one('[data-dot]'), visible && finding.hasAttribute('data-on'))
+  }
+  const storey = (shown: string): void => {
+    reveals(shown)
+    for (const choice of all('[data-storey]')) choice.setAttribute('aria-pressed', String(choice.dataset.storey === shown))
+    mark(MARK, found && (shown === ALL || shown === UPPER))
   }
   const works = (on: boolean): void => toggle(one('[data-working-line]'), on)
   const finds = (on: boolean): void => {
+    found = on
     toggle(finding, on)
     toggle(one('[data-marked]'), on)
-    toggle(one('[data-dot]'), on)
+    mark(MARK, on)
+  }
+  const read = (share: number): void => say(elements, Math.round(every * share).toLocaleString(elements.dataset.locale))
+  const wall = (shown: number | null): void => {
+    for (const shape of all('[data-wall-shape]')) toggle(shape, shape.dataset.wallShape === String(shown))
+    for (const row of all('[data-wall]')) row.setAttribute('aria-pressed', String(row.dataset.wall === String(shown)))
+    if (shown !== null) tell(MARK, button('wall', shown).firstChild?.textContent ?? '')
   }
   const open = (on: boolean): void => {
+    wall(null)
     toggle(walls, on)
     finding.setAttribute('aria-expanded', String(on))
+    for (const row of all('[data-wall]')) row.tabIndex = on ? 0 : -1
+    tell(on ? MARK : null)
   }
-  for (const button of all('[data-storey]')) {
-    button.addEventListener('click', () => {
+
+  for (const choice of all('[data-storey]')) {
+    choice.addEventListener('click', () => {
       takePart()
-      storey(button.dataset.storey ?? ALL)
+      storey(choice.dataset.storey ?? ALL)
     })
   }
-  for (const button of [finding, one('[data-dot]')]) {
-    button.addEventListener('click', () => {
+  for (const opener of [finding, place]) {
+    opener.addEventListener('click', () => {
       const was = walls.hasAttribute('data-on')
       takePart()
       open(!was)
     })
   }
-  one('[data-close]').addEventListener('click', takePart)
+  for (const row of all('[data-wall]')) {
+    row.addEventListener('click', () => {
+      const was = row.getAttribute('aria-pressed') === 'true'
+      takePart()
+      open(true)
+      if (!was) wall(Number(row.dataset.wall))
+    })
+  }
 
   return {
     finish: () => {
+      pointer.away()
       works(false)
+      read(1)
       finds(true)
       for (const check of checks) toggle(check, true)
       storey(ALL)
       open(false)
     },
     reset: () => {
+      pointer.away()
       works(false)
+      read(0)
       finds(false)
       for (const check of checks) toggle(check, false)
-      storey(ALL)
       open(false)
+      storey(ALL)
+      reveals(GROUND)
     },
     leave: async () => {
       open(false)
-      await wait(200)
+      storey(ALL)
+      await wait(300)
       finds(false)
       for (const check of [...checks].reverse()) toggle(check, false)
-      storey(ALL)
-      await wait(700)
+      await wait(150)
+      reveals(GROUND)
+      await wait(650)
     },
     story: async () => {
-      await wait(300)
       works(true)
       await wait(500)
-      for (const [step, shown] of ['2', '1', '0'].entries()) {
-        storey(shown)
-        await wait(950)
+      for (const [step, shown] of [GROUND, LOWER, ALL].entries()) {
+        reveals(shown)
+        await tween(CHECK_MS, (share) => read((step + share) / checks.length))
         toggle(checks[step], true)
-        await wait(200)
       }
-      storey(ALL)
-      await wait(500)
+      await wait(350)
       works(false)
       finds(true)
       await wait(1500)
+
+      const beside = crop === 'narrow' ? ([200, 240] as const) : ([crop === 'wide' ? 760 : 420, 290] as const)
+      pointer.enter(beside)
+      await wait(200)
+      await pointer.press(finding, 0.5)
       open(true)
-      await wait(3600)
+      await wait(1300)
+      for (const shown of [SOUTH, NORTH]) {
+        await pointer.press(button('wall', shown), 0.4)
+        wall(shown)
+        await wait(1500)
+      }
+      await pointer.press(finding, 0.5)
       open(false)
-      await wait(3200)
+      await wait(500)
+      await pointer.press(button('storey', UPPER), 0.4)
+      storey(UPPER)
+      await wait(1500)
+      await pointer.press(button('storey', ALL), 0.4)
+      storey(ALL)
+      await wait(700)
+      await pointer.aside(beside)
+      pointer.away()
+      await wait(900)
     },
   }
 }
