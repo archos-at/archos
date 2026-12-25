@@ -348,9 +348,8 @@ def test_job_routes_under_auth_through_the_middleware_chain(db_url, auth_on, mon
         _front_end_config=SimpleNamespace(expiry_seconds=86400),
     )
     app = FastAPI()
-    validators = [_TokenValidator()]
-    app.add_middleware(RequestContextEnvelopeMiddleware, require_auth=True, validators=validators)
-    app.add_middleware(AuthMiddleware, validators=validators, require_auth=True)
+    app.add_middleware(RequestContextEnvelopeMiddleware, require_auth=True)
+    app.add_middleware(AuthMiddleware, validators=[_TokenValidator()])
     asyncio.run(jobs_routes.register_job_routes(app, MagicMock(), worker))
     client = TestClient(app)
 

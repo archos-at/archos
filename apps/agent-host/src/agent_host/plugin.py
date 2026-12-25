@@ -92,13 +92,6 @@ CHAT_SOCKET_PATH = "/websocket"
 register_stage_frame_sink(send_stage)
 
 
-_validators: list = []
-
-
-def register_validator(validator) -> None:
-    _validators.append(validator)
-
-
 def _load_validators_from_entry_points() -> list:
     from importlib.metadata import entry_points
 
@@ -253,8 +246,8 @@ def api_routers(llm_configs: Mapping[str, Any]) -> tuple[Callable[[APIRouter], N
 
 
 def _add_request_middleware(app: FastAPI, *, validators: list, require_auth: bool, role: WebRole) -> None:
-    app.add_middleware(RequestContextEnvelopeMiddleware, require_auth=require_auth, validators=validators)
-    app.add_middleware(AuthMiddleware, validators=validators, require_auth=require_auth)
+    app.add_middleware(RequestContextEnvelopeMiddleware, require_auth=require_auth)
+    app.add_middleware(AuthMiddleware, validators=validators)
     app.add_middleware(InFlightMiddleware, role=role.value)
 
 
@@ -298,16 +291,15 @@ class AgentHostWorker(FastApiFrontEndPluginWorker):
         logger.info("%s routes registered", self._role.value)
 
         require_auth = os.getenv("REQUIRE_AUTH", "false").lower() == "true"
-        validators = _validators + _load_validators_from_entry_points()
+        validators = _load_validators_from_entry_points()
         if require_auth and not validators:
             raise RuntimeError(
                 "REQUIRE_AUTH=true but no validators have been registered. "
-                "Either call agent_host.plugin.register_validator() before starting the server, "
-                "or declare an 'agent_host.validators' entry point in your package."
+                "Declare an 'agent_host.validators' entry point in your package."
             )
         _add_request_middleware(app, validators=validators, require_auth=require_auth, role=self._role)
         if self._role is WebRole.CHAT:
-            configure_websocket_auth(validators=validators, require_auth=require_auth)
+            configure_websocket_auth(validators=validators)
         logger.info(
             "AuthMiddleware registered (require_auth=%s, validators=%s)",
             require_auth,

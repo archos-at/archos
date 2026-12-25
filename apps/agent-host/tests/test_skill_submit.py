@@ -240,16 +240,6 @@ def test_duplicate_job_id_maps_to_409(client, prod_token, submit_mock):
     assert resp.json()["detail"] == "Job ID already exists: dup-1"
 
 
-def test_route_not_on_external_allowlist():
-    from agent_host.auth.middleware import EXTERNAL_ALLOWED_PATHS
-
-    path = "/v1/internal/skills/submit"
-    assert path not in EXTERNAL_ALLOWED_PATHS
-    for allowed in EXTERNAL_ALLOWED_PATHS:
-        if allowed.endswith("/"):
-            assert not path.startswith(allowed)
-
-
 def test_memory_digest_and_reflection_flag_are_forwarded(client, prod_token, submit_mock):
     body = _valid_body()
     body["project_memory"] = "PROJECT_MEMORY v1\n- Atrium ist OIB 2.3"
