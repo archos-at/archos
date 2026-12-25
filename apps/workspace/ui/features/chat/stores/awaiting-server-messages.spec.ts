@@ -146,6 +146,23 @@ describe('a conversation the server listed without its messages', () => {
     expect(client.delete).toHaveBeenCalledWith('s_srv')
   })
 
+  it.each([
+    ['the thread of a task, which holds only the report', 's_task', { startedByAgent: true }],
+    ['a chat whose messages are locked for the reader', 's_locked', { contentLocked: true }],
+  ])('is kept when left: %s', async (_kind, id, row) => {
+    client.list.mockResolvedValue([{ ...serverListing[0], ...row, id }])
+    await useChatStore.getState().loadServerConversations()
+    client.listMessages.mockResolvedValue([])
+
+    useChatStore.getState().selectConversation(id)
+    await flush()
+    expect(useChatStore.getState().currentConversation?.id).toBe(id)
+    useChatStore.getState().startNewSessionDraft()
+
+    await flush()
+    expect(client.delete).not.toHaveBeenCalled()
+  })
+
   it('is not discarded while its history is still being fetched', async () => {
     const empty: Conversation = { ...openConversation, id: 's_local', messages: [] }
     useChatStore.setState({ conversations: [openConversation, empty] })
