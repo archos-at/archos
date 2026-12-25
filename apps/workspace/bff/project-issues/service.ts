@@ -46,11 +46,9 @@ import type {
   ProjectIssueView,
   UpdateProjectIssueRequest,
 } from './wire'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 type Directory = ReadonlyMap<string, DirectoryPerson>
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const nameOf = (directory: Directory, userId: string | null): string | null =>
   userId ? (directory.get(userId)?.name ?? null) : null

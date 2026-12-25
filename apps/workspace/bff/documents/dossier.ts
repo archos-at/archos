@@ -1,3 +1,5 @@
+import { isRecord } from '@/lib/agent-api/json-record'
+
 export const DOSSIER_DOCUMENT_TYPES = [
   'submission_drawing',
   'construction_drawing',
@@ -134,9 +136,6 @@ export interface ReadingCoverage {
   notRead: number
   reasons: Partial<Record<CoverageReason, number>>
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const boundedText = (value: unknown, max: number): string | null => {
   if (typeof value !== 'string') return null

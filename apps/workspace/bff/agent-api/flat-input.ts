@@ -1,5 +1,6 @@
 import type { OperationInput } from './dispatch'
-import { type Field, type Fields, fieldsOf, isObject } from './input-fields'
+import { type Field, type Fields, fieldsOf } from './input-fields'
+import { isRecord } from './json-record'
 import type { AgentOperation, FlatNames } from './operation'
 
 export const SLOTS = ['params', 'query', 'body'] as const
@@ -54,7 +55,7 @@ export function flatFieldsOf(op: AgentOperation, input: OperationInput = {}): Fl
 export function withStrayField(op: AgentOperation, input: OperationInput, name: string, value: unknown): OperationInput {
   const slot = straySlot(op)
   const held = input[slot]
-  return { ...input, [slot]: { ...(isObject(held) ? held : {}), [name]: value } }
+  return { ...input, [slot]: { ...(isRecord(held) ? held : {}), [name]: value } }
 }
 
 export type Placed = { readonly input: OperationInput } | { readonly twice: string }
@@ -65,7 +66,7 @@ const isTopWord = (key: string): boolean => (TOP_WORDS as readonly string[]).inc
 
 function holdsSlot(op: AgentOperation, fields: FlatFields, key: string, value: unknown): key is Slot {
   if (!isSlot(key)) return false
-  if (!isObject(value) && !(key === 'body' && Array.isArray(value))) return false
+  if (!isRecord(value) && !(key === 'body' && Array.isArray(value))) return false
   return op[key] !== undefined || !fields.known.has(key)
 }
 
@@ -84,14 +85,14 @@ export function placeFields(op: AgentOperation, given: Given): Placed {
   const top: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(given)) {
     if (value === undefined) continue
-    if (holdsSlot(op, fields, key, value)) slots[key] = isObject(value) ? { ...value } : value
+    if (holdsSlot(op, fields, key, value)) slots[key] = isRecord(value) ? { ...value } : value
     else if (isTopWord(key) && !fields.known.has(key)) top[key] = value
     else flat.push([key, value])
   }
   for (const [name, value] of flat) {
     const { slot, key } = fieldNamed(fields, name) ?? { slot: straySlot(op), key: name }
     const held = slots[slot] ?? {}
-    if (!isObject(held) || (held[key] !== undefined && JSON.stringify(held[key]) !== JSON.stringify(value))) return { twice: name }
+    if (!isRecord(held) || (held[key] !== undefined && JSON.stringify(held[key]) !== JSON.stringify(value))) return { twice: name }
     slots[slot] = { ...held, [key]: value }
   }
   return { input: { ...slots, ...top } as OperationInput }
@@ -108,7 +109,7 @@ export function laidFlat(op: AgentOperation, input: OperationInput): Record<stri
   for (const slot of SLOTS) {
     const held = input[slot]
     if (held === undefined) continue
-    if (!isObject(held)) {
+    if (!isRecord(held)) {
       if (!put(slot, held)) return null
       continue
     }

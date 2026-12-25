@@ -1,4 +1,5 @@
 import names from './legacy-names.json'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 export const LEGACY_PROFILE_KEYS: Readonly<Record<string, string>> = names.keys
 
@@ -50,10 +51,6 @@ export function normalizeProfileValue<T>(key: string, value: T): T {
   if (typeof value === 'string') return normalizeProfileToken(base, value) as T
   if (Array.isArray(value)) return value.map((item) => (typeof item === 'string' ? normalizeProfileToken(base, item) : item)) as T
   return value
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function normalizeEntry(key: string, entry: unknown): unknown {
