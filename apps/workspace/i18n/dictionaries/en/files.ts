@@ -1759,8 +1759,6 @@ export const files = {
     emptyDescription:
       'Another filter brings back every file in this folder.',
     responsible: 'Responsible',
-    discuss: 'Discuss with {productName}',
-    discussShort: 'Discuss',
     askColleague: 'Ask a colleague',
     copyLink: 'Copy link',
     linkCopied: 'Link copied',

@@ -146,7 +146,6 @@
   "ui/features/collaboration/components/AwaitingBanner.tsx": 4,
   "ui/features/collaboration/components/EngagementNotice.tsx": 1,
   "ui/features/collaboration/components/HandbackOffer.tsx": 2,
-  "ui/features/collaboration/components/InboxItemRow.tsx": 3,
   "ui/features/collaboration/components/InboxNormNotice.tsx": 1,
   "ui/features/collaboration/components/InboxOpened.tsx": 1,
   "ui/features/collaboration/components/InboxReviewDecision.tsx": 2,

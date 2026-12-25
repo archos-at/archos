@@ -38,7 +38,7 @@ export function InboxDueBadge({ item }: { item: InboxItemView }): JSX.Element | 
   const { locale } = useLocale()
   const due = inboxDue(item, t, locale)
   if (!due) return null
-  return <InboxDuePill due={due} testId="inbox-entry-due" />
+  return <InboxDuePill due={due} />
 }
 
 export function inboxEntryPlace(item: InboxItemView, personal: string, shown: string): string {
@@ -102,7 +102,7 @@ export function InboxEntry({ item, current = false, onPick, moves, more = 0, cla
       >
         <AttentionDot show={unread} className="absolute left-2 top-6 size-1.5 ring-0" />
         <span className="shrink-0" aria-hidden>
-          <InboxItemFace item={item} size="sm" />
+          <InboxItemFace item={item} />
         </span>
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
           <span className="flex min-w-0 items-baseline gap-3">
