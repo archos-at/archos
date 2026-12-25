@@ -1040,17 +1040,12 @@ export const chat = {
         someone: 'someone',
       },
     },
-    verdictHeader: {
-      confidenceHigh: 'high confidence',
-      confidenceMedium: 'medium confidence',
-      confidenceLow: 'low confidence',
-    },
     schematics: {
       daylight: {
         glassArea: 'Glazed area',
         window: 'Window',
         obstruction: '45° daylight angle — {label}',
-        requiredArea: 'Floor area {floor} m² → required glazed area ≥ {required} m² (10 %).',
+        requiredArea: 'Floor area {floor} m² → required glazed area ≥ {required} m² ({share} %).',
         obstructionPierces: 'The obstruction pierces the 45° daylight cone.',
       },
       egress: {

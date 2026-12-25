@@ -1048,18 +1048,13 @@ export const chat: typeof en.chat = {
         someone: 'jemand',
       },
     },
-    verdictHeader: {
-      confidenceHigh: 'hohe Sicherheit',
-      confidenceMedium: 'mittlere Sicherheit',
-      confidenceLow: 'geringe Sicherheit',
-    },
     schematics: {
       daylight: {
         glassArea: 'Lichteintrittsfläche',
         window: 'Fenster',
         obstruction: 'Lichteinfall 45° — {label}',
         requiredArea:
-          'Bodenfläche {floor} m² → erforderliche Lichteintrittsfläche ≥ {required} m² (10 %).',
+          'Bodenfläche {floor} m² → erforderliche Lichteintrittsfläche ≥ {required} m² ({share} %).',
         obstructionPierces: 'Die Verschattung durchdringt den 45°-Lichteinfallskegel.',
       },
       egress: {

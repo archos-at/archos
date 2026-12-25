@@ -316,73 +316,74 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
 })
 
 describe('DocumentDraftCard — filed by the reader, after a reload', () => {
+  const FILING = {
+    documentId: 'doc-1',
+    versionId: 'ver-1',
+    state: 'published',
+    alreadyFiled: true,
+    folderId: 'f-plan',
+    folderName: 'Planung',
+    outcome: 'unchanged',
+    versionNumber: 1,
+    draftVersion: 3,
+    revisionOf: null,
+  }
+  const draftFiledAt = (filing: Record<string, unknown> | null) => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ path: DRAFT.path, content: '# A', encoding: 'utf-8', version: 3, bytes: 3, filing }),
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     stubbedCardInteractions = {
       'document_draft-0': { decision: 'filed', decidedAt: '2026-09-11T10:00:00.000Z' },
     }
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          status: 201,
-          json: async () => ({ documentId: 'doc-1', versionId: 'ver-1', state: 'published', alreadyFiled: true }),
-        }),
-      ),
-    )
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(draftFiledAt(FILING))))
   })
   afterEach(() => {
     vi.unstubAllGlobals()
     stubbedCardInteractions = undefined
   })
 
-  it('keeps the open link without another press, through the idempotent door', async () => {
+  it('keeps the open link without another press, by reading where the draft is filed', async () => {
     render(<DocumentDraftCard {...DRAFT} />)
 
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/conversations/conv-1/draft/file',
-      expect.objectContaining({ method: 'POST' }),
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe(
+      `/api/conversations/conv-1/draft?path=${encodeURIComponent(DRAFT.path)}`,
     )
-    const [, init] = vi.mocked(fetch).mock.calls[0]
-    expect(JSON.parse((init as RequestInit).body as string)).toEqual({
-      path: DRAFT.path,
-      title: DRAFT.title,
-      force: false,
-    })
-    expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Filed in the project')
     expect(await screen.findByRole('link', { name: 'Open in the project' })).toHaveAttribute(
       'href',
       expect.stringContaining('doc-1'),
     )
+    await waitFor(() => expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Filed in “Planung”'))
+    expect(filingCalls()).toHaveLength(0)
     expect(setCardDecision).not.toHaveBeenCalled()
     expect(screen.queryByRole('button', { name: 'File into the project' })).not.toBeInTheDocument()
   })
 
-  it('names the Files pane when the reference filed and moved on before the reload', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve({
-          ok: false,
-          status: 409,
-          json: async () => ({
-            error: 'This draft has already been filed and is no longer a draft',
-            code: 'CONFLICT',
-            details: { reason: 'already-submitted' },
-          }),
-        }),
-      ),
-    )
+  it('offers the update of a draft written on since, and leaves the press to the person', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(draftFiledAt({ ...FILING, draftVersion: 2 }))))
     render(<DocumentDraftCard {...DRAFT} />)
 
-    await waitFor(() => expect(screen.getByTestId('document-draft-error')).toBeInTheDocument())
-    expect(screen.getByText('This draft has already been filed. Continue in Files.')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Open in the project' })).not.toBeInTheDocument()
-    expect(setCardDecision).not.toHaveBeenCalled()
+    expect(await screen.findByRole('button', { name: 'Update in the project' })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Changed since it was filed'),
+    )
+    expect(filingCalls()).toHaveLength(0)
   })
 
-  it('re-offers the file action when the restore itself fails', async () => {
+  it('offers filing again once the filed document is deleted, and does not bring it back by itself', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(draftFiledAt(null))))
+    render(<DocumentDraftCard {...DRAFT} />)
+
+    expect(await screen.findByRole('button', { name: 'File into the project' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('document-draft-state')).not.toHaveTextContent('Filed'))
+    expect(filingCalls()).toHaveLength(0)
+    expect(screen.queryByRole('link', { name: 'Open in the project' })).not.toBeInTheDocument()
+  })
+
+  it('keeps saying the draft is filed when the reading fails', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() =>
@@ -394,10 +395,11 @@ describe('DocumentDraftCard — filed by the reader, after a reload', () => {
       ),
     )
     render(<DocumentDraftCard {...DRAFT} />)
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
 
-    await waitFor(() => expect(screen.getByTestId('document-draft-error')).toBeInTheDocument())
-    expect(screen.getByText('Filing failed. Please try again.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'File into the project' })).toBeInTheDocument()
+    expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Filed in the project')
+    expect(screen.queryByTestId('document-draft-error')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'File into the project' })).not.toBeInTheDocument()
   })
 
   it('files nothing on mount while the card is still undecided', async () => {

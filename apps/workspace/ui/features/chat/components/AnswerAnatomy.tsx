@@ -38,8 +38,6 @@ export const AnatomyMasthead: FC<{
           verdict={verdict.verdict}
           subject={verdict.subject}
           reference={verdict.reference}
-          confidence={verdict.confidence}
-          confidence_reason={verdict.confidence_reason}
         />
       )}
       {showTopic && topic && <p className="card-headline text-foreground text-balance">{topic}</p>}
