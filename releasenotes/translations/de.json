@@ -72,6 +72,10 @@
     "de": "Eine BCF-Datei, die Sie per E-Mail erhalten oder in die Dateien eines Projekts ziehen, bleibt dort gespeichert. Beim Öffnen übernehmen Sie ihre Themen mit einem Klick in das Projektmodell oder – falls mehrere Modelle vorhanden sind – in das von Ihnen ausgewählte Modell."
   },
   {
+    "en": "A BCF import now tells you everything it shortened or left out, such as comments, views and colours. A topic rejected in a later BCF file closes its annotation instead of failing.",
+    "de": "Ein BCF-Import zeigt Ihnen jetzt alles an, was gekürzt oder ausgelassen wurde, etwa Kommentare, Ansichten und Farben. Wird ein Thema in einer späteren BCF-Datei abgelehnt, wird die zugehörige Annotation geschlossen, statt dass der Import fehlschlägt."
+  },
+  {
     "en": "A CSV file from the agent says why it cannot be filed into the project and offers to ask for an Excel workbook instead.",
     "de": "Die CSV-Datei des Agenten erklärt, warum sie nicht im Projekt abgelegt werden kann, und bietet an, stattdessen eine Excel-Arbeitsmappe anzufordern."
   },
@@ -98,6 +102,10 @@
   {
     "en": "A Grundriss or Schnitt saved as PDF hatches what the cut passes through by element type, walls with diagonal lines and slabs with a concrete pattern, as a printed plan shows them.",
     "de": "Ein als PDF gespeicherter Grundriss oder Schnitt schraffiert die Schnittflächen je nach Bauteiltyp: Wände mit diagonalen Linien, Decken mit einem Betonmuster – wie in einem ausgedruckten Plan."
+  },
+  {
+    "en": "A JPEG that the agent made as a draft now says at once that it cannot be filed, and that a PNG can. Until now the card offered to file it and then failed.",
+    "de": "Ein vom Agenten als Entwurf erstelltes JPEG zeigt jetzt zugleich an, dass es nicht abgelegt werden kann, ein PNG hingegen schon. Bisher bot die Karte an, das JPEG abzulegen, scheiterte dann aber."
   },
   {
     "en": "A JPG, PNG or WebP now opens like a PDF: zoom in, move around, set „Anmerkungen“ and open the review, and its marks show up wherever a PDF's do. A phone photo stands upright, as it was taken.",
@@ -190,6 +198,10 @@
   {
     "en": "A brief connection hiccup while a file was being read no longer leaves it without its page previews, images or thumbnail. Large drawings and long documents no longer lose the document type and key facts {productName} reads from them.",
     "de": "Eine kurze Verbindungsunterbrechung beim Einlesen einer Datei führt nicht mehr dazu, dass Seitenvorschauen, Bilder oder Thumbnails fehlen. Bei großen Plänen und langen Dokumenten bleiben Dokumenttyp und wichtige Fakten erhalten, die {productName} daraus ausliest."
+  },
+  {
+    "en": "A budget limit of more than 99,999,999 is refused with a message that names the highest amount. Until now saving it failed with an error.",
+    "de": "Ein Budgetlimit über 99.999.999 wird mit einer Meldung abgelehnt, die den Höchstbetrag nennt. Bisher schlug das Speichern mit einer Fehlermeldung fehl."
   },
   {
     "en": "A building model in your files now shows a picture of the building itself, drawn like a white architectural model, instead of the same sketch for every model. Models you already have get theirs a moment after you first see them in the list of files.",
@@ -624,6 +636,10 @@
     "de": "Ein Dokument öffnet sich überall gleich, als Seite neben der Leiste oder neben dem Chat, mit seinem Namen, „{productName} fragen“, „Details“ und ⋯ in einer Zeile; „Details“ bleibt zu, bis Sie es öffnen, neben dem Dokument, wenn Platz ist, sonst von unten."
   },
   {
+    "en": "A document returned with a long comment is now revised like any other. If its text cannot be read, you are told that, and nothing is written in its place.",
+    "de": "Ein mit einem ausführlichen Kommentar zurückgegebenes Dokument wird jetzt wie jedes andere überarbeitet. Kann der Text nicht gelesen werden, werden Sie darüber informiert und nichts an seiner Stelle eingetragen."
+  },
+  {
     "en": "A document says how many of its pages were fully read, and why the rest were not, instead of looking complete when a drawing or scan could not be read.",
     "de": "Ein Dokument weist aus, wie viele seiner Seiten vollständig gelesen wurden und warum die übrigen nicht gelesen wurden, statt vollständig zu erscheinen, wenn eine Zeichnung oder ein Scan nicht gelesen werden konnte."
   },
@@ -750,6 +766,10 @@
   {
     "en": "A field over the list finds mail by sender or subject.",
     "de": "Mit einem Feld oberhalb der Liste finden Sie E-Mails nach Absender oder Betreff."
+  },
+  {
+    "en": "A figure written as 1.250 or 1 250 is now found as 1250.",
+    "de": "Eine Zahl, die als 1.250 oder 1 250 geschrieben ist, wird jetzt als 1250 erkannt."
   },
   {
     "en": "A file ARCHOS made opens when you click anywhere on its card, and „Im Projekt öffnen“ takes you to the project's Ablage when the file is already open beside the chat.",
@@ -1052,6 +1072,10 @@
     "de": "Ein Ordner bietet im Menü jetzt wie eine Datei „Link kopieren“ und „In neuem Tab öffnen“. Mit einem Mittelklick auf einen Ordner oder einen Eintrag im Ordnerpfad öffnen Sie ihn in einem neuen Tab."
   },
   {
+    "en": "A folder of the Bürobibliothek with more than 500 files offers all the norms in it, not only those among the first 500.",
+    "de": "Ein Ordner in der Bürobibliothek mit mehr als 500 Dateien zeigt alle darin enthaltenen Normen an, nicht nur die ersten 500."
+  },
+  {
     "en": "A folder shows its number only once it has been counted, not 0 before that.",
     "de": "Ein Ordner zeigt seine Nummer erst an, wenn er gezählt wurde, und nicht schon vorher als 0."
   },
@@ -1160,6 +1184,14 @@
     "de": "Ein Gesetz mit Bundesland im Titel, etwa „Bautechnikverordnung Vorarlberg“, oder mit einer Kurzbezeichnung, die in den verbindlichen Daten hinterlegt ist, wird nun gefunden. Wenn ein Gesetz weiterhin nicht gefunden wird, zeigt die Antwort die Anfrage zum Absenden mit bereits ausgefülltem Titel an."
   },
   {
+    "en": "A law stays among the project's rules when a newer edition of it replaces an earlier one.",
+    "de": "Ein Gesetz bleibt Teil der Projektregeln, auch wenn eine neuere Fassung eine frühere ersetzt."
+  },
+  {
+    "en": "A legal hold on an id that does not exist in the office is refused. Until now it was confirmed although it held nothing.",
+    "de": "Ein Legal Hold für eine ID, die es im Büro nicht gibt, wird abgelehnt. Bisher wurde er bestätigt, obwohl er nichts umfasste."
+  },
+  {
     "en": "A letter in an answer that ARCHOS read on another Fassung than the one on screen opens that Fassung at its place, instead of doing nothing.",
     "de": "Ein Buchstabe in einer Antwort, die ARCHOS in einer anderen Fassung als der angezeigten gelesen hat, öffnet diese Fassung an der entsprechenden Stelle, statt nichts zu tun."
   },
@@ -1182,6 +1214,10 @@
   {
     "en": "A link in the text of a page now opens with one click, a cited document at the quoted passage.",
     "de": "Ein Link im Seitentext öffnet jetzt mit einem Klick das zitierte Dokument direkt an der zitierten Textstelle."
+  },
+  {
+    "en": "A link to a change in a drawing now opens that change.",
+    "de": "Ein Link zu einer Änderung in einer Zeichnung öffnet jetzt diese Änderung."
   },
   {
     "en": "A link to a chat now always opens it where it belongs: a personal chat never opens inside a project, and a project's chat never on the personal side or in another project.",
@@ -1244,6 +1280,10 @@
     "de": "Bei einer als Anhang weitergeleiteten E-Mail werden jetzt im E-Mail-Eingang und im E-Mail-Verlauf auch der Text sowie Absender, Datum und Betreff der weitergeleiteten E-Mail angezeigt und nicht mehr nur deren Anhänge."
   },
   {
+    "en": "A mail forwarded from a German Gmail now keeps the day it was written, instead of the day it was forwarded. When a mail was forwarded twice, the E-Mail-Eingang names the same author as the E-Mail-Verlauf.",
+    "de": "Eine aus einem deutschen Gmail-Konto weitergeleitete E-Mail behält nun das Datum, an dem sie verfasst wurde, statt des Weiterleitungsdatums. Wird eine E-Mail zweimal weitergeleitet, nennt der E-Mail-Eingang denselben Autor wie der E-Mail-Verlauf."
+  },
+  {
     "en": "A mail forwarded to a project's address is now cited by the person who wrote it and the date they wrote it, marked „Domain nicht bestätigt“, with the colleague who forwarded it named beneath, in the E-Mail-Verlauf and in answers that cite its attachments. Forwarded twice, the original is named once; every forward is still kept with its own text and attachments.",
     "de": "Eine an eine Projektadresse weitergeleitete E-Mail wird im E-Mail-Verlauf und in Antworten, die auf ihre Anhänge verweisen, nun mit dem Namen der verfassenden Person und dem Datum des Schreibens zitiert und als „Domain nicht bestätigt“ gekennzeichnet; darunter steht der Name der weiterleitenden Person. Wird die E-Mail zweimal weitergeleitet, wird die ursprüngliche Person nur einmal genannt; jede Weiterleitung bleibt mit eigenem Text und eigenen Anhängen erhalten."
   },
@@ -1258,6 +1298,14 @@
   {
     "en": "A mail sent to a project address whose original could not be read or scanned now waits visibly for a decision, instead of being tried again in the background every two weeks without anyone seeing it.",
     "de": "Eine E-Mail an eine Projektadresse, deren Originaldatei nicht gelesen oder gescannt werden konnte, wartet nun sichtbar auf eine Entscheidung, statt alle zwei Wochen im Hintergrund erneut verarbeitet zu werden, ohne dass jemand davon etwas mitbekommt."
+  },
+  {
+    "en": "A mail thread whose name contains a word your office's name check stops now takes further mails. Until now every reply went back to waiting, and a new revision of a drawing with a released name was refused the same way.",
+    "de": "Ein Mail-Thread, dessen Name ein Wort enthält, das die Namensprüfung Ihres Büros blockiert, nimmt jetzt weitere Mails an. Bisher landete jede Antwort wieder in der Warteschlange, und eine neue Revision einer Zeichnung mit einem freigegebenen Namen wurde auf dieselbe Weise abgelehnt."
+  },
+  {
+    "en": "A mail whose text could not be read is tried again for a day, so a short overload no longer leaves it unreadable for good.",
+    "de": "Eine E-Mail, deren Text nicht ausgelesen werden konnte, wird einen Tag lang erneut ausgelesen, sodass eine kurze Überlastung sie nicht dauerhaft unlesbar macht."
   },
   {
     "en": "A mail with fewer than five days left says so on its row and moves to the top of its section, before an outsider's mail is erased after 14 days.",
@@ -1320,6 +1368,10 @@
     "de": "Eine Modellfrage, die in mehreren Berechnungen hintereinander beantwortet wird, endet nicht mehr mit „Es wurde nichts ausgeführt“, wenn die erste Berechnung viele Elemente abgefragt hat: Diese Abfragen verdrängen frühere Modellergebnisse nicht mehr."
   },
   {
+    "en": "A model you have picked but not saved yet stays picked when you turn „AI providers keep nothing“ on or off. The search for a model always shows the results for what you typed last.",
+    "de": "Ein Modell, das Sie ausgewählt, aber noch nicht gespeichert haben, bleibt ausgewählt, wenn Sie „KI-Anbieter speichern nichts“ ein- oder ausschalten. Die Suche nach einem Modell zeigt immer die Ergebnisse für Ihre letzte Eingabe."
+  },
+  {
     "en": "A name now has to be unique only within its folder: the same name in another folder is a document of its own, with its own Fassungen, so a project folder from your office server arrives whole even when hundreds of files share a name across subfolders.",
     "de": "Ein Name muss jetzt nur noch in seinem Ordner eindeutig sein: Derselbe Name in einem anderen Ordner ist ein eigenes Dokument mit eigenen Fassungen, sodass ein Projektordner von Ihrem Büroserver vollständig ankommt, auch wenn sich Hunderte Dateien in verschiedenen Unterordnern einen Namen teilen."
   },
@@ -1366,6 +1418,10 @@
   {
     "en": "A new conversation your connected agent starts with ARCHOS without naming a project now lands under Persönlich, so you find it in your chats, and ARCHOS can draw on your Meine Ablage for it. Your agent can still keep a question out of Persönlich.",
     "de": "Eine neue Unterhaltung, die Ihr verbundener Agent mit ARCHOS beginnt, ohne ein Projekt zu nennen, wird jetzt unter Persönlich abgelegt. So finden Sie sie in Ihren Chats, und ARCHOS kann dafür auf Meine Ablage zugreifen. Ihr Agent kann eine Frage weiterhin von Persönlich ausnehmen."
+  },
+  {
+    "en": "A new office name shows at once, and two people who save office settings at the same moment both keep their change.",
+    "de": "Ein neuer Büroname wird sofort angezeigt, und wenn zwei Personen gleichzeitig Büroeinstellungen speichern, bleiben beide Änderungen erhalten."
   },
   {
     "en": "A new organization names the country its office is in, and upload screening can now also hold files with German social insurance numbers or tax IDs.",
@@ -1418,6 +1474,10 @@
   {
     "en": "A notice that a document has a new version under another name can no longer be lost when it could not be prepared at that moment.",
     "de": "Ein Hinweis auf eine neue Version eines Dokuments unter anderem Namen geht nicht mehr verloren, wenn er in diesem Moment nicht erstellt werden kann."
+  },
+  {
+    "en": "A notice that a norm is no longer the binding edition names only the projects you may see. It no longer turns unread again every day after someone else took over the Bürobibliothek.",
+    "de": "Ein Hinweis darauf, dass eine Norm nicht mehr die verbindliche Ausgabe ist, nennt nur noch die Projekte, die Sie sehen dürfen. Er wird nicht mehr jeden Tag erneut als ungelesen markiert, nachdem jemand anderes die Bürobibliothek übernommen hat."
   },
   {
     "en": "A number in an answer's table no longer breaks away from its unit.",
@@ -1832,6 +1892,10 @@
     "de": "Ein Zitat aus einer OIB-Änderungsliste zeigt jetzt, was sich gegenüber der früheren Ausgabe geändert hat: Inhaltliche und redaktionelle Änderungen sind im Text gekennzeichnet, und der Agent kann nur die Änderungen einer ganzen Richtlinie oder eines einzelnen Punkts auflisten."
   },
   {
+    "en": "A quote from beyond page 1,000 of a document is now found when an answer is checked. Until now it was called missing.",
+    "de": "Ein Zitat ab Seite 1.001 eines Dokuments wird jetzt bei der Prüfung einer Antwort gefunden. Bisher galt es als fehlend."
+  },
+  {
     "en": "A quote that is not word for word in its source is marked as soon as the answer is finished. A slightly misremembered quote is corrected to the source's wording, but only if the source the sentence names contains it.",
     "de": "Ein Zitat, das im Wortlaut nicht mit seiner Quelle übereinstimmt, wird markiert, sobald die Antwort fertig ist. Ein leicht falsch wiedergegebenes Zitat wird auf den Wortlaut der Quelle korrigiert, aber nur, wenn die im Satz genannte Quelle es enthält."
   },
@@ -1874,6 +1938,10 @@
   {
     "en": "A reply that arrived before its first e-mail was filed is now offered the E-Mail-Verlauf that e-mail started, and is appended if you follow it.",
     "de": "Eine Antwort, die eingegangen ist, bevor ihre ursprüngliche E-Mail abgelegt wurde, wird nun im E-Mail-Verlauf angezeigt, den diese E-Mail begonnen hat, und dort angehängt, wenn Sie dem Verlauf folgen."
+  },
+  {
+    "en": "A report ARCHOS wrote and you approved no longer ends with „Entwurf, nicht freigegeben“.",
+    "de": "Ein von ARCHOS erstellter und von Ihnen freigegebener Bericht endet nicht mehr mit „Entwurf, nicht freigegeben“."
   },
   {
     "en": "A report Piloti writes says so. In the app it carries the label “Created by Piloti”, and the Word export opens with “AI-generated — not reviewed”, so a document that leaves your hands still says what it is.",
@@ -1934,6 +2002,14 @@
   {
     "en": "A results table in a comparison or file note is headed „Ergebnisse“, not „Befunde“, and does not give a verdict that the report did not reach.",
     "de": "Eine Ergebnistabelle in einem Vergleich oder Aktenvermerk heißt „Ergebnisse“ statt „Befunde“ und enthält kein Urteil, zu dem der Bericht nicht gekommen ist."
+  },
+  {
+    "en": "A review no longer offers to remind a guest. The reminder said it was sent, but guests have no inbox and never got it.",
+    "de": "Bei einer Prüfung können Sie Gäste nicht mehr erinnern. Die Erinnerung wird als gesendet angezeigt, aber Gäste haben keinen Posteingang und erhalten sie nie."
+  },
+  {
+    "en": "A revision counts as current from the day it was approved. Corrections done while its draft was waiting are counted for the revision before it.",
+    "de": "Eine Revision gilt ab dem Tag ihrer Freigabe als aktuell. Korrekturen, die während der Wartezeit auf die Freigabe des Entwurfs vorgenommen wurden, werden der vorherigen Revision zugerechnet."
   },
   {
     "en": "A revision that is approved but not yet published now says that {productName} answers from it once it is published, not once it is approved.",
@@ -2036,6 +2112,10 @@
     "de": "Ein Suchschritt zeigt jetzt an, wo {productName} sucht, z. B. „Sucht im Basiswissen“. Die Suchformulierung steht vollständig in einer zurückhaltenderen Zeile darunter, statt mitten im Wort abgeschnitten zu werden."
   },
   {
+    "en": "A search that finds more than it can count now says so and lets you go on. The exported plan list names the status in words and gives the day by your office's clock.",
+    "de": "Eine Suche, die mehr Treffer findet, als sie zählen kann, weist jetzt darauf hin und lässt Sie fortfahren. Die exportierte Planliste gibt den Status in Worten und das Datum in der Zeitzone Ihres Büros an."
+  },
+  {
     "en": "A search that names only an OIB-Richtlinie now opens the whole guideline in more phrasings, such as \"OIB RL 2\", \"Richtlinie Nr. 2\" or with a typo, and only when that guideline is in the library. A question with a topic, like \"Fluchtweglänge in der OIB 2\", is still searched by topic.",
     "de": "Eine Suche, die nur eine OIB-Richtlinie nennt, liefert jetzt die gesamte Richtlinie auch bei unterschiedlichen Formulierungen wie „OIB RL 2“, „Richtlinie Nr. 2“ oder bei einem Tippfehler – allerdings nur, wenn die Richtlinie in der Bibliothek vorhanden ist. Eine Frage zu einem Thema, etwa „Fluchtweglänge in der OIB 2“, wird weiterhin themenbezogen gesucht."
   },
@@ -2098,6 +2178,10 @@
   {
     "en": "A single source that does not answer in time no longer ends a deep research; the run carries on without it.",
     "de": "Eine einzelne Quelle, die nicht rechtzeitig antwortet, beendet die Tiefenrecherche nicht mehr; der Lauf geht ohne sie weiter."
+  },
+  {
+    "en": "A site photo now carries the day it was taken, where the camera wrote it down, and no longer the day of its upload.",
+    "de": "Ein Baustellenfoto zeigt jetzt das Aufnahmedatum, sofern es in den Kameradaten hinterlegt ist, und nicht mehr das Upload-Datum."
   },
   {
     "en": "A site whose building law makes hundreds of technical standards binding now gets its law named in the answer, instead of being told the knowledge base could not be read.",
@@ -2328,8 +2412,24 @@
     "de": "Ein leicht abweichender Begriff wie Wohnungstreppe statt Wohnungstreppen führt jetzt ebenfalls zum nächstgelegenen Eintrag in den OIB-Definitionen."
   },
   {
+    "en": "A terrain or a scanned object with very many points is now drawn in the 3D view. Until now it was missing without a notice.",
+    "de": "Ein Gelände oder ein gescanntes Objekt mit sehr vielen Punkten wird jetzt in der 3D-Ansicht dargestellt. Bisher fehlte es ohne Hinweis."
+  },
+  {
+    "en": "A text from the office library keeps its licence, and with it the limit on how much of it may be quoted, when the licence cannot be read for a moment.",
+    "de": "Ein Text aus der Bürobibliothek behält seine Lizenz und damit die Grenze für zulässige Zitate, wenn die Lizenz vorübergehend nicht ausgelesen werden kann."
+  },
+  {
     "en": "A thumbs-down with a short note helps improve answers.",
     "de": "Eine negative Bewertung mit einer kurzen Notiz hilft, Antworten zu verbessern."
+  },
+  {
+    "en": "A toilet or a storage room such as „WC Wohnung 3“ or „Kinderwagenabstellraum“ is no longer checked against the room height of a living room, and no longer reported as too low.",
+    "de": "Ein WC oder ein Abstellraum wie „WC Wohnung 3“ oder „Kinderwagenabstellraum“ muss nicht mehr die Raumhöhe eines Wohnraums erfüllen und wird nicht mehr als zu niedrig gemeldet."
+  },
+  {
+    "en": "A usage limit can be saved again after an office has switched to its own key or back, and it then replaces the one set before. The usage page no longer counts dictation, which never counted against a limit.",
+    "de": "Ein Nutzungslimit lässt sich erneut speichern, nachdem ein Büro auf den eigenen Schlüssel oder wieder zurück gewechselt hat. Es ersetzt dann das zuvor festgelegte Limit. Auf der Nutzungsseite wird Diktat nicht mehr mitgezählt, da es nie auf ein Limit angerechnet wurde."
   },
   {
     "en": "A version can be submitted for approval: the reviewer gets an inbox entry and can approve, ask for changes or reject, the latter two with a reason. Whoever submitted a version cannot approve it.",
@@ -2492,6 +2592,10 @@
     "de": "Ein Dokument zu einer laufenden Recherche aus deren Dokumentliste hinzuzufügen funktioniert jetzt; bisher erhielt die Recherche es nie."
   },
   {
+    "en": "Adding a file to a standard the office already has no longer empties the details entered for it.",
+    "de": "Wenn Sie einem Standard, den das Büro bereits hat, eine Datei hinzufügen, bleiben die dazu eingegebenen Details erhalten."
+  },
+  {
     "en": "Adding a standard now takes you straight to its form: pick the file with „Grundlage hinzufügen“ (or take one from the Büroablage), check what was proposed, and confirm. Add several at once and „Bestätigen und weiter“ leads through them one after another.",
     "de": "Wenn Sie jetzt einen Standard hinzufügen, gelangen Sie direkt zu seinem Formular: Wählen Sie die Datei über „Grundlage hinzufügen“ aus (oder nehmen Sie eine aus der Büroablage), prüfen Sie die vorgeschlagenen Angaben und bestätigen Sie. Wenn Sie mehrere Standards gleichzeitig hinzufügen, führt Sie „Bestätigen und weiter“ nacheinander durch die Formulare."
   },
@@ -2510,6 +2614,10 @@
   {
     "en": "After a change, a connected agent now reads what changed, from what to what, and how to take it back. Where it cannot be taken back, the answer says so.",
     "de": "Nach einer Änderung liest ein verbundener Agent jetzt aus, was sich geändert hat, von welchem Wert zu welchem und wie sich die Änderung rückgängig machen lässt. Wenn das nicht möglich ist, wird darauf hingewiesen."
+  },
+  {
+    "en": "After a large upload, everybody who follows a drawing hears of its new revision, not only for the first 50 files.",
+    "de": "Nach einem großen Upload werden alle, die einer Zeichnung folgen, über deren neue Revision informiert – nicht nur bei den ersten 50 Dateien."
   },
   {
     "en": "After a new Fassung arrives, the Protokoll still lists every Anmerkung that is open on an earlier Fassung, and each entry says which Fassung it was set on. Before, the default Protokoll left them out, so a Jour fixe run from it missed exactly those points.",
@@ -2672,6 +2780,10 @@
     "de": "Beim Import eines Outlook-Archivs wird oberhalb von Posteingang und Gesendete Elemente kein Ordner mehr angelegt, der nach dem Stammordner des Archivs benannt ist, etwa „Top of Personal Folders“. Bei aktivierter Upload-Prüfung des Büros kann der Ordnername sämtliche Anhänge des Archivs zurückhalten."
   },
   {
+    "en": "An Outlook import gets past a mail with very many or very large attachments; it used to start on that mail again and again. Cancelling an import no longer shows an error when the import was in fact cancelled.",
+    "de": "Ein Outlook-Import bleibt nicht mehr bei einer E-Mail mit sehr vielen oder sehr großen Anhängen hängen; bisher startete er immer wieder bei dieser E-Mail. Beim Abbrechen eines Imports wird kein Fehler mehr angezeigt, wenn der Import tatsächlich abgebrochen wurde."
+  },
+  {
     "en": "An Outlook import whose archive was lost from storage now says so and offers to import the archive again, instead of reporting that the file is not an Outlook archive or stopping after repeated errors.",
     "de": "Ein Outlook-Import, dessen Archiv im Speicher verloren gegangen ist, meldet dies jetzt und bietet an, das Archiv erneut zu importieren, statt zu melden, dass es sich nicht um ein Outlook-Archiv handelt, oder nach wiederholten Fehlern abzubrechen."
   },
@@ -2790,6 +2902,10 @@
   {
     "en": "An annotation can now be a finding of a check: a deviation, undecidable, met, or an area that could not be read. Each state has its own line and sign on the sheet, so it reads in a black-and-white print too, and the list shows the evidence under it.",
     "de": "Eine Annotation kann jetzt ein Prüfergebnis sein: Abweichung, nicht entscheidbar, erfüllt oder ein nicht lesbarer Bereich. Jeder Status hat auf dem Plan eine eigene Linie und ein eigenes Zeichen, sodass er auch im Schwarz-Weiß-Ausdruck erkennbar ist. Die Liste zeigt darunter die Belege."
+  },
+  {
+    "en": "An annotation carried over to a new revision keeps its title and stays marked as done, and whoever it waits on is asked in the inbox. A finding you set aside no longer keeps asking there.",
+    "de": "Eine in eine neue Revision übernommene Anmerkung behält ihren Titel und bleibt als erledigt markiert; die Person, auf deren Rückmeldung sie wartet, erhält eine Anfrage im Posteingang. Ein von Ihnen zurückgestellter Befund erscheint dort nicht mehr wiederholt als Erinnerung."
   },
   {
     "en": "An annotation on a drawing, and every answer in its thread, can now carry photos: pick them with the image button, or paste or drop them onto what you are writing, and the thread shows them small and opens each one large. Exactly who sees the annotation sees its photos, so an office-only one stays in the office and a guest sees only what is shared with them.",
@@ -2996,6 +3112,10 @@
     "de": "Ein Assistent wie Claude oder Cursor, der jetzt Piloti befragt, erhält die Antwort als einfaches Markdown mit intakten Prüf- und Aktionstabellen statt im Piloti-eigenen Darstellungs-Markup."
   },
   {
+    "en": "An assistant that asks for a project's mail address no longer offers to switch off the one the project already had.",
+    "de": "Ein Assistent, der nach der Mailadresse eines Projekts fragt, bietet nicht mehr an, die bisherige Projekt-Mailadresse zu deaktivieren."
+  },
+  {
     "en": "An assistant you connect to ARCHOS gets further when it sends a call wrongly: ARCHOS refuses it, says in one line what is wrong and shows the call that works. Until now some wrong details were ignored, and the answer looked as if they had counted.",
     "de": "Ein Assistent, den Sie mit ARCHOS verbinden, kommt weiter, wenn er einen Aufruf falsch sendet: ARCHOS weist ihn zurück, erklärt in einer Zeile, was nicht stimmt, und zeigt den funktionierenden Aufruf. Bisher wurden manche falschen Details ignoriert, sodass die Antwort den Eindruck erweckte, sie wären berücksichtigt worden."
   },
@@ -3060,8 +3180,16 @@
     "de": "Eine interaktive Ansicht weiter unten in einer langen Antwort zeigte manchmal an, dass sie nicht geladen werden konnte; {productName} lädt sie jetzt und passt ihre Größe an, sobald Sie dorthin scrollen."
   },
   {
+    "en": "An invitation is sent in the language named for it, and otherwise in the language of the office. Until now the office language always won.",
+    "de": "Eine Einladung wird in der dafür festgelegten Sprache versendet, andernfalls in der Sprache des Büros. Bisher hatte immer die Bürosprache Vorrang."
+  },
+  {
     "en": "An office can now give the files ARCHOS makes its own look, with its colours, fonts, logo and templates, and give a project a client's look of its own. So far this is done by asking an assistant, ARCHOS or your own; admins hold the new permission \"Manage design systems\", and project admins choose a project's look.",
     "de": "Ein Büro kann den von ARCHOS erstellten Dateien jetzt mit eigenen Farben, Schriftarten, Logo und Vorlagen ein eigenes Erscheinungsbild geben und Projekten ein eigenes Erscheinungsbild im Stil des jeweiligen Kunden verleihen. Bisher erledigt das eine Assistenzkraft von ARCHOS oder aus dem eigenen Büro. Admins verfügen über die neue Berechtigung „Manage design systems“, und Projekt-Admins wählen das Erscheinungsbild eines Projekts."
+  },
+  {
+    "en": "An office with more than 500 norms under „Normen & Richtlinien“ now sees all of them, also in the chat. Until now the oldest were missing.",
+    "de": "Ein Büro mit mehr als 500 Normen unter „Normen & Richtlinien“ sieht diese jetzt alle, auch im Chat. Bisher fehlten die ältesten."
   },
   {
     "en": "An office without a project now sees the three steps to a first result instead of a tour, and the setup of a project moves on to the reading by itself.",
@@ -3212,6 +3340,10 @@
     "de": "Antworten können jetzt die Ausgabe einer OIB-Richtlinie zitieren, die in Ihrem Bundesland tatsächlich verbindlich ist: die Richtlinien vom April 2019 in Burgenland, Steiermark und Vorarlberg sowie die Ausgaben 2019, 2025 und 2015 der OIB-RL 6, sofern ein Bundesland diese noch anwendet."
   },
   {
+    "en": "Answers exported to Word or PDF keep points nested under their point and no longer show asterisks or tags in headings and tables. They carry today's date also shortly after midnight, and an English export has no German labels.",
+    "de": "In Word oder PDF exportierte Antworten behalten Unterpunkte unter ihrem jeweiligen Oberpunkt und zeigen in Überschriften und Tabellen keine Sternchen oder Tags mehr an. Auch kurz nach Mitternacht tragen sie das heutige Datum, und ein englischer Export enthält keine deutschen Beschriftungen."
+  },
+  {
     "en": "Answers exported to Word, and the reports and diagrams the agent files as PDF, now say in their file properties that AI wrote them, in the standard vocabulary archive and compliance tools recognise. Every document the agent drafts, a letter to an authority included, now opens with a line saying that an AI system wrote it and for which office.",
     "de": "In Word exportierte Antworten sowie Berichte und Diagramme, die der Agent als PDF ablegt, weisen jetzt in ihren Dateieigenschaften mit standardisierten Begriffen, die Archivierungs- und Compliance-Tools erkennen, darauf hin, dass sie von einer KI erstellt wurden. Jedes vom Agenten verfasste Dokument, auch ein Schreiben an eine Behörde, beginnt jetzt mit einer Zeile, die angibt, dass es von einem KI-System erstellt wurde und für welches Büro."
   },
@@ -3318,6 +3450,10 @@
   {
     "en": "Anyone who may file in a project can now file a colleague's mail their domain did not confirm, after checking it is from them. A mail posing as a colleague, which their domain rejected, still only that colleague can file.",
     "de": "Alle, die E-Mails in einem Projekt ablegen dürfen, können jetzt nach Prüfung auch die E-Mail eines Kollegen ablegen, deren Domain die Absenderadresse nicht bestätigt hat. Eine E-Mail, die sich als von einem Kollegen stammend ausgibt und von dessen Domain abgewiesen wurde, kann weiterhin nur dieser Kollege ablegen."
+  },
+  {
+    "en": "Approving a document or archiving a file no longer stops halfway when files cannot be reached for a moment. The entry in the history and the notices are there as usual.",
+    "de": "Das Freigeben eines Dokuments oder Archivieren einer Datei wird nicht mehr mittendrin abgebrochen, wenn Dateien vorübergehend nicht erreichbar sind. Der Verlaufseintrag und die Benachrichtigungen sind wie gewohnt vorhanden."
   },
   {
     "en": "Approving a revision now also makes it the one Piloti answers from. There is no separate publish step any more: an approved document is ready to use.",
@@ -3486,6 +3622,10 @@
   {
     "en": "Asking for a room's clear height in an IFC model now gives the measured height again, instead of saying the calculation failed.",
     "de": "Bei der Abfrage der lichten Höhe eines Raums in einem IFC-Modell wird wieder die gemessene Höhe ausgegeben, statt dass ein Berechnungsfehler gemeldet wird."
+  },
+  {
+    "en": "Asking for a sheet by a short number such as „A1“ or „01“ now finds it.",
+    "de": "Blätter werden jetzt auch über kurze Nummern wie „A1“ oder „01“ gefunden."
   },
   {
     "en": "Asking for a whole OIB-Richtlinie, for example „OIB 2“, now lists every part of it (2, 2.1, 2.2, 2.3) with its Geltungsbereich and Gliederung. Before, the search returned only headings and passages of other Richtlinien.",
@@ -3680,6 +3820,10 @@
     "de": "Wenn Sie die Prüfung eines Blatts ändern, obwohl keine Runde offen ist, wird jetzt angezeigt, dass keine Runde offen ist und was Sie als Nächstes tun können, statt nur „Nicht gefunden“."
   },
   {
+    "en": "Changing two notification settings quickly, or in two windows, now keeps both. Until now one of the two could jump back.",
+    "de": "Wenn Sie zwei Benachrichtigungseinstellungen kurz hintereinander oder in zwei Fenstern ändern, bleiben jetzt beide Änderungen erhalten. Bisher konnte eine davon zurückgesetzt werden."
+  },
+  {
     "en": "Changing your office's highlight colour in the chat no longer leaves a pale red ground under it: wherever you change it, the ground becomes the same pale tint of your own colour.",
     "de": "Wenn Sie die Hervorhebungsfarbe Ihres Büros im Chat ändern, ist der Hintergrund darunter nicht mehr blassrot: Wo immer Sie die Farbe ändern, erhält der Hintergrund denselben blassen Farbton wie Ihre eigene Farbe."
   },
@@ -3812,6 +3956,10 @@
     "de": "Ein Klick auf den Suchbutton öffnet die Suche jetzt mit einem kurzen Fade-in, statt dass das Panel sofort erscheint. Ctrl+K öffnet sie weiterhin sofort."
   },
   {
+    "en": "Closed projects are no longer offered as a place to copy to.",
+    "de": "Geschlossene Projekte werden nicht mehr als Kopierziel angeboten."
+  },
+  {
     "en": "Closing a document or annotation opened from the search returns to the search as you left it, with its words, filters, view and sort.",
     "de": "Wer ein Dokument oder eine Anmerkung aus der Suche öffnet und wieder schließt, kehrt zur Suche zurück, wie sie war: mit Suchbegriff, Filtern, Ansicht und Sortierung."
   },
@@ -3938,6 +4086,10 @@
   {
     "en": "Comparing two versions of a plan now lays the older sheet exactly over the newer one when the drawing was moved on the page. Before, the shift between the sheets showed up as if every wall had changed.",
     "de": "Beim Vergleich zweier Planversionen wird das ältere Blatt jetzt exakt über das neuere gelegt, wenn die Zeichnung auf der Seite verschoben wurde. Bisher erweckt die Verschiebung zwischen den Blättern den Eindruck, dass sich jede Wand geändert hat."
+  },
+  {
+    "en": "Comparing two versions of a very large model no longer reports elements as added or removed that are in both. A check whose elements are gone from the new version is now listed as well, with „nothing left to check“.",
+    "de": "Beim Vergleich zweier Versionen eines sehr großen Modells werden Elemente, die in beiden Versionen vorhanden sind, nicht mehr als hinzugefügt oder entfernt gemeldet. Eine Prüfung, deren Elemente in der neuen Version nicht mehr vorhanden sind, wird nun ebenfalls mit „Nichts mehr zu prüfen“ aufgeführt."
   },
   {
     "en": "Comparison and data tables in chat answers now use normal text size instead of the smallest, and their column headings stand out more clearly.",
@@ -4908,6 +5060,10 @@
     "de": "Wenn Sie im Browser zu einer Seite zurückkehren, auf der ein PDF geöffnet war, wird das PDF jetzt wieder angezeigt. Bisher konnte Safari stattdessen eine Fehlerseite anzeigen."
   },
   {
+    "en": "Guests of a review now see the photos on the annotations they see, and can add photos themselves. Until now they saw a broken picture, and adding one failed.",
+    "de": "Gäste einer Review sehen nun die Fotos zu den Anmerkungen, die ihnen angezeigt werden, und können selbst Fotos hinzufügen. Bisher wurde ihnen ein defektes Bild angezeigt, und das Hinzufügen schlug fehl."
+  },
+  {
     "en": "Hand the agent your letterhead, a Word or PowerPoint template or a few past PDFs, and it proposes your office's design system from them: your colours, type sizes, page and margins, the faces you use and your logo, each with where it came from. Nothing is saved until you accept it.",
     "de": "Geben Sie dem Agenten Ihr Briefpapier, eine Word- oder PowerPoint-Vorlage oder einige frühere PDFs. Daraus schlägt er das Designsystem Ihres Büros vor: Ihre Farben, Schriftgrößen, Seitenformate und Seitenränder, die verwendeten Schriftarten und Ihr Logo – jeweils mit Quellenangabe. Gespeichert wird erst, wenn Sie den Vorschlag annehmen."
   },
@@ -4980,6 +5136,10 @@
     "de": "Steht eine zitierte Textstelle nicht auf der angegebenen Seite, prüft die Dokumentansicht jetzt auch die Seiten davor und danach, denn Titelblatt und Inhaltsverzeichnis verschieben die Seitenzählung oft um zwei Seiten."
   },
   {
+    "en": "If a topic cannot be deleted because a file or a subtopic has the same name one level up, you are told so. A subtopic with the name of the topic itself is no obstacle any more.",
+    "de": "Wenn ein Thema nicht gelöscht werden kann, weil eine Datei oder ein Unterthema eine Ebene darüber denselben Namen hat, werden Sie darüber informiert. Ein Unterthema mit demselben Namen wie das Thema selbst verhindert das Löschen nicht mehr."
+  },
+  {
     "en": "If an agent you connected before this update reports that searching for operations fails, reconnect it once: start a new conversation, or remove and add the ARCHOS connector again.",
     "de": "Wenn ein Agent, den Sie vor diesem Update verbunden haben, meldet, dass die Suche nach Vorgängen fehlschlägt, verbinden Sie ihn einmal neu: Starten Sie eine neue Unterhaltung oder entfernen Sie den ARCHOS-Connector und fügen Sie ihn erneut hinzu."
   },
@@ -4990,6 +5150,10 @@
   {
     "en": "If an open chat was deleted on another device, the page now says so and puts your question back into the field.",
     "de": "Wenn ein offener Chat auf einem anderen Gerät gelöscht wurde, zeigt die Seite das jetzt an und setzt Ihre Frage wieder ins Eingabefeld."
+  },
+  {
+    "en": "If deleting, restoring or moving many files at once is interrupted, it now carries on where it stopped. Until now it could report files as not deleted that were, and leave them in the bin when you undid it.",
+    "de": "Wird das Löschen, Wiederherstellen oder Verschieben vieler Dateien auf einmal unterbrochen, wird der Vorgang nun dort fortgesetzt, wo er angehalten wurde. Bislang konnte der Vorgang Dateien als nicht gelöscht melden, obwohl sie gelöscht waren, und sie beim Rückgängigmachen im Papierkorb belassen."
   },
   {
     "en": "If drawing title, number or order of two plans contradict each other, ARCHOS asks about those two alone and says what differs. You can undo every answer.",
@@ -5006,6 +5170,14 @@
   {
     "en": "If somebody deletes a page you have open, you see it at once and can bring it back from there.",
     "de": "Wenn jemand eine Seite löscht, die Sie geöffnet haben, sehen Sie das sofort und können sie von dort aus wiederherstellen."
+  },
+  {
+    "en": "If the descriptions of a file's pages cannot be loaded, you are told so and can try again. Until now the file looked as if it had none.",
+    "de": "Wenn die Seitenbeschreibungen einer Datei nicht geladen werden können, werden Sie darüber informiert und können es erneut versuchen. Bisher sah es so aus, als hätte die Datei keine."
+  },
+  {
+    "en": "If the only IFC model of a project could not be read, the answer now says so. Until now it said that the model was still being processed.",
+    "de": "Wenn das einzige IFC-Modell eines Projekts nicht gelesen werden kann, weist die Antwort nun darauf hin. Bisher meldet sie, dass das Modell noch verarbeitet wird."
   },
   {
     "en": "If the overview of a Richtlinie family cannot be built, Piloti says so in the Herleitung and opens the parts one by one.",
@@ -5032,8 +5204,28 @@
     "de": "Wenn Sie Ihren eigenen KI-Assistenten mit dem Workspace verbunden haben, funktioniert die Verbindung mindestens noch ein weiteres Release unter den bisherigen Adressen. Wir veröffentlichen zuerst die neuen Verbindungsnamen und nehmen erst danach die alten außer Betrieb."
   },
   {
+    "en": "If you correct a project note by dropping or swapping a word, the corrected text is now saved. If you add and pin a note the agent already had, it stays pinned and confirmed.",
+    "de": "Wenn Sie eine Projektnotiz korrigieren, indem Sie ein Wort löschen oder austauschen, wird der korrigierte Text jetzt gespeichert. Wenn Sie eine Notiz hinzufügen und anheften, die der Agent bereits hatte, bleibt sie angeheftet und bestätigt."
+  },
+  {
+    "en": "If you correct the storeys or the escape level while setting up a project, the building class follows, and finishing confirms the class you see. Until now it could confirm the one from before your correction.",
+    "de": "Wenn Sie beim Einrichten eines Projekts die Geschossanzahl oder das Fluchtniveau korrigieren, wird die Gebäudeklasse angepasst. Beim Abschließen wird nun die angezeigte Klasse bestätigt; bisher konnte noch die Klasse vor der Korrektur bestätigt werden."
+  },
+  {
     "en": "If you drop something where it cannot go, for example into a folder you may only read or onto a folder that already has a folder of that name, you are told why. When some files of a move fail, the message says why.",
     "de": "Wenn Sie etwas an einer Stelle ablegen, an der das nicht möglich ist, etwa in einem Ordner, für den Sie nur Leserechte haben, oder in einem Ordner, in dem bereits ein gleichnamiger Ordner vorhanden ist, wird Ihnen der Grund angezeigt. Wenn das Verschieben einzelner Dateien fehlschlägt, nennt die Meldung den Grund."
+  },
+  {
+    "en": "If you export the checks of two models of one project as BCF, the topics of one no longer replace those of the other. Topics you exported before this update come in as new ones once.",
+    "de": "Wenn Sie die Prüfungen zweier Modelle eines Projekts als BCF exportieren, ersetzen die Topics des einen nicht mehr die des anderen. Topics, die Sie vor diesem Update exportiert haben, werden einmalig als neue Topics importiert."
+  },
+  {
+    "en": "If you file a draft from a personal chat again although nothing in it is different, the card no longer goes on saying „Changed since it was filed“.",
+    "de": "Wenn Sie einen Entwurf aus einem persönlichen Chat erneut ablegen, obwohl sich nichts daran geändert hat, wird auf der Karte nicht mehr „Seit der Ablage geändert“ angezeigt."
+  },
+  {
+    "en": "If you file a mail into a mail thread just after filing without a click had run out there, it is switched on again. Until now the next replies waited in the inbox.",
+    "de": "Wenn Sie eine Mail in einem Mail-Thread ablegen, nachdem die klickfreie Ablage abgelaufen ist, wird der Thread wieder aktiviert. Bisher warteten die nächsten Antworten im Posteingang."
   },
   {
     "en": "If you join a chat later and may not open every source it used, you now see it up to the question that led to such a source, instead of nothing.",
@@ -5056,8 +5248,16 @@
     "de": "Wenn Sie eine Webadresse in die Connector-Suche einfügen, sehen Sie jetzt auch die dazugehörigen Programme in der Liste. Die Adresse selbst können Sie weiterhin hinzufügen."
   },
   {
+    "en": "If you reword a note in your personal memory or in a project's memory, your wording stays. Until now ARCHOS could replace it with its own the next time it came to the same subject.",
+    "de": "Wenn Sie eine Notiz in Ihrem persönlichen Speicher oder im Projektspeicher umformulieren, bleibt Ihre Formulierung erhalten. Bisher konnte ARCHOS sie beim nächsten Mal zum selben Thema durch eine eigene ersetzen."
+  },
+  {
     "en": "If you stop a question before Piloti starts on it, it is no longer sent again when the connection comes back.",
     "de": "Wenn Sie eine Frage stoppen, bevor Piloti mit ihr beginnt, wird sie nicht erneut gesendet, sobald die Verbindung wiederhergestellt ist."
+  },
+  {
+    "en": "If you switch between light and dark right after opening ARCHOS, your choice stays and is saved.",
+    "de": "Wenn Sie direkt nach dem Öffnen von ARCHOS zwischen hellem und dunklem Modus wechseln, bleibt Ihre Auswahl erhalten und wird gespeichert."
   },
   {
     "en": "If you switch to another conversation during an answer and come back, the finished answer appears instead of a half sentence with a blinking cursor.",
@@ -5078,6 +5278,14 @@
   {
     "en": "If your note on an answer cannot be saved, you are told so and the text stays in the field. Until now it was gone.",
     "de": "Wenn Ihre Notiz zu einer Antwort nicht gespeichert werden kann, erfahren Sie das und der Text bleibt im Feld. Bisher ging er verloren."
+  },
+  {
+    "en": "If your office chose „Mit dem Ordner entfernen“, this now also covers answers in chats without a project and in the chats of other projects.",
+    "de": "Wenn Ihr Büro „Mit dem Ordner entfernen“ ausgewählt hat, gilt dies jetzt auch für Antworten in Chats ohne Projekt und in Chats anderer Projekte."
+  },
+  {
+    "en": "If your rights in a project cannot be checked for a moment, its automation page now shows an error. Until now it opened without the controls, as if you were not allowed to use them.",
+    "de": "Wenn Ihre Rechte in einem Projekt vorübergehend nicht überprüft werden können, zeigt die Automatisierungsseite jetzt einen Fehler an. Bisher wurde sie ohne Bedienelemente geöffnet, als dürften Sie diese nicht verwenden."
   },
   {
     "en": "Images inside PDFs are now read as thoroughly as whole drawing pages, so each scanned drawing embedded in a PDF is captured on its own, with its own scale.",
@@ -5272,6 +5480,10 @@
     "de": "In einer Ansicht eines IFC-Modells schneidet Schnitt das Gebäude jetzt vertikal – wie ein Gebäudeschnitt durch die Mitte. Mit dem Schieberegler legen Sie die Schnitttiefe fest. Wenn Sie auf Frei wechseln, bleibt der Schnitt als Schnittperspektive erhalten."
   },
   {
+    "en": "In an office with more than 100 people, everyone is now listed and gets the notices meant for them. A person with two roles is shown with both.",
+    "de": "In einem Büro mit mehr als 100 Personen sind jetzt alle aufgelistet und erhalten die für sie bestimmten Benachrichtigungen. Personen mit zwei Rollen werden mit beiden angezeigt."
+  },
+  {
     "en": "In an open document, ← and → go to the previous and next file of the list it was opened from. A document of several pages turns its pages first.",
     "de": "In einem geöffneten Dokument wechseln Sie mit ← und → zur vorherigen bzw. nächsten Datei in der Liste, aus der Sie es geöffnet haben. Bei mehrseitigen Dokumenten blättern Sie zuerst durch die Seiten."
   },
@@ -5444,6 +5656,10 @@
     "de": "In der Seitenleiste eines geöffneten Dokuments sind Bezeichnungen und Werte wieder korrekt ausgerichtet, Dokumenttypen werden als solche statt als Rohcodes wie „floor_plan“ angezeigt, und die Phasen einer Fassung werden auf Deutsch nicht mehr abgeschnitten."
   },
   {
+    "en": "In the steps behind an answer, the names of the files the agent worked on stay complete after a reload.",
+    "de": "In den Arbeitsschritten zu einer Antwort werden die Dateinamen, mit denen der Agent gearbeitet hat, auch nach dem Neuladen vollständig angezeigt."
+  },
+  {
     "en": "In the tables of the OIB guidelines, a group heading such as \"Wände und Türen\" in Tabelle 5 now stands once instead of being repeated into every value column.",
     "de": "In den Tabellen der OIB-Richtlinien erscheint eine Gruppenüberschrift wie „Wände und Türen“ in Tabelle 5 nun nur einmal, statt in jeder Wertespalte wiederholt zu werden."
   },
@@ -5574,6 +5790,10 @@
   {
     "en": "Letting Piloti file the documents it writes into a project is now a permission of its own. Members without it can still upload, rename and delete their own files.",
     "de": "Dass Piloti die Dokumente, die es schreibt, in einem Projekt ablegen darf, ist jetzt eine eigene Berechtigung. Mitglieder ohne sie können weiterhin eigene Dateien hochladen, umbenennen und löschen."
+  },
+  {
+    "en": "Limits with decimals, such as 12,125, are shown the way you type them in your language, so you can save them again unchanged. A limit you are still typing also stays when you save the one of a member beside it.",
+    "de": "Limits mit Dezimalstellen wie 12,125 werden so angezeigt, wie Sie sie in Ihrer Sprache eingeben, sodass Sie sie unverändert erneut speichern können. Auch ein Limit, das Sie gerade eingeben, bleibt erhalten, wenn Sie das Limit eines danebenstehenden Mitglieds speichern."
   },
   {
     "en": "Lines and tables pasted into a page keep their shape.",
@@ -5726,6 +5946,10 @@
   {
     "en": "Mind maps show their topics without quotation marks, and on a phone only the outline appears instead of an unreadably small tree.",
     "de": "Mindmaps zeigen ihre Themen ohne Anführungszeichen, und auf dem Smartphone erscheint nur die Gliederung statt eines Baums, der zu klein zum Lesen ist."
+  },
+  {
+    "en": "Moving a mail to another thread changes nothing if the move is refused. Until now the mail could already be missing from the document of the thread it came from.",
+    "de": "Wird das Verschieben einer Mail in einen anderen Thread abgelehnt, ändert sich nichts. Bisher konnte die Mail im Dokument des ursprünglichen Threads bereits fehlen."
   },
   {
     "en": "Moving an e-mail into another E-Mail-Verlauf no longer shows the names and folders of its attachments to people who cannot open them.",
@@ -6276,6 +6500,10 @@
     "de": "Offene Anmerkungen, die in eine neue Fassung übernommen wurden, werden im Changelog entsprechend gekennzeichnet; mit „Rückgängig“ ordnen Sie sie wieder der Fassung zu, aus der sie stammen."
   },
   {
+    "en": "Open notes on a drawing now move on to its new version even when the comparison of the two breaks off or the file of the older version is missing.",
+    "de": "Offene Notizen zu einer Zeichnung wechseln jetzt auch dann zu deren neuer Version, wenn der Vergleich der beiden Versionen abbricht oder die Datei der älteren Version fehlt."
+  },
+  {
     "en": "Open points and the Bin keep the same page edges as All files, without boxes or lines, and in the inbox a picked set of mails is filed from the bar alone while the group buttons step back.",
     "de": "Offene Punkte und Papierkorb übernehmen die Seitenränder von Alle Dateien, ohne Kästen oder Linien; im Posteingang lassen sich ausgewählte E-Mails nur über die Leiste ablegen, während die Gruppen-Schaltflächen in den Hintergrund treten."
   },
@@ -6804,6 +7032,10 @@
     "de": "Projektunterlagen, die Sie hochladen oder erneut lesen, werden erneut eingelesen. Seit dem letzten Update blieb jede einzelne mit „abgelehnt“ stehen, sodass Suche, Fakten und Erkenntnisse sie nicht erfassen konnten."
   },
   {
+    "en": "Project mail names every document and folder in a long list, and suggests the folder that most of a sender's files went to even if it is not among the last four. The notice that a mail address is almost full now reaches every project of an office with many addresses.",
+    "de": "Die Projektmail nennt jedes Dokument und jeden Ordner in einer langen Liste und schlägt den Ordner vor, in dem die meisten Dateien eines Absenders gelandet sind – auch wenn er nicht unter den letzten vier ist. Der Hinweis, dass eine E-Mail-Adresse fast voll ist, erreicht jetzt jedes Projekt eines Büros mit vielen Adressen."
+  },
+  {
     "en": "Project mail now keeps only the text a person can see: hidden paragraphs, tracking images and invisible characters that split words or turn a file name around are left out of the mail text and its E-Mail-Verlauf. What you read in a mail is exactly what search and answers work from.",
     "de": "Projekt-Mail enthält jetzt nur noch den Text, den eine Person sehen kann: Ausgeblendete Absätze, Tracking-Bilder und unsichtbare Zeichen, die Wörter trennen oder Dateinamen verdrehen, werden aus dem Mailtext und dem E-Mail-Verlauf entfernt. Was Sie in einer Mail lesen, ist genau die Grundlage für Suche und Antworten."
   },
@@ -6838,6 +7070,10 @@
   {
     "en": "Publishing a new version of an IFC model while the previous one is still being read no longer shows the old file's elements or marks the model as failed.",
     "de": "Beim Veröffentlichen einer neuen Version eines IFC-Modells, während die vorherige noch eingelesen wird, werden die Elemente der alten Datei nicht mehr angezeigt und das Modell nicht mehr als fehlgeschlagen gekennzeichnet."
+  },
+  {
+    "en": "Question and answer stay in their order when a chat is opened again, also when the clock of the computer they were written on is wrong.",
+    "de": "Frage und Antwort bleiben beim erneuten Öffnen eines Chats in ihrer Reihenfolge – auch wenn die Uhr des Computers, auf dem sie verfasst wurden, falsch eingestellt ist."
   },
   {
     "en": "Questions about Austrian law are answered with citable paragraphs from the RIS, and an office can give Piloti standing instructions that apply to every question. Deep research and the Automation section are switched off for now, and an office that needs them can ask us to switch them on.",
@@ -7080,6 +7316,10 @@
     "de": "Beim Speichern von Organisationseinstellungen, dauerhaften Anweisungen oder der Preisliste wird „Gespeichert“ jetzt direkt auf der Schaltfläche statt in einer separaten Meldung angezeigt. Ein Nutzungs- oder Speicher-Panel, das nicht geladen werden kann, bietet direkt dort die Möglichkeit, es erneut zu versuchen."
   },
   {
+    "en": "Saving the project profile no longer turns a figure ARCHOS read from a document into an estimate of yours: its file, page and quote stay with it. Two entries made at the same moment no longer overwrite each other.",
+    "de": "Beim Speichern des Projektprofils wird ein von ARCHOS aus einem Dokument ausgelesener Wert nicht mehr in Ihre eigene Schätzung umgewandelt: Datei, Seite und Zitat bleiben ihm zugeordnet. Zwei gleichzeitig erfasste Einträge überschreiben einander nicht mehr."
+  },
+  {
     "en": "Scanned pages are now checked once the vision model has read them, before anything else uses their text. A file held back for what was found there says that the vision model read those pages.",
     "de": "Gescannte Seiten werden jetzt geprüft, sobald das Vision-Modell sie gelesen hat und bevor etwas anderes ihren Text verwendet. Bei einer Datei, die aufgrund der darin gefundenen Inhalte zurückgehalten wird, steht nun, dass das Vision-Modell diese Seiten gelesen hat."
   },
@@ -7272,6 +7512,10 @@
     "de": "Mehrere ausgewählte Dateien lassen sich jetzt mit „Löschen“ neben „Verschieben“ oder über das Rechtsklick-Menü der Auswahl in einem Schritt löschen. Sie werden gemeinsam in den Papierkorb verschoben. Ein Klick auf „Rückgängig“ stellt alle wieder her."
   },
   {
+    "en": "Sharing a document and assigning a conversation now appear in the audit log.",
+    "de": "Das Teilen eines Dokuments und das Zuweisen einer Konversation werden jetzt im Audit-Log angezeigt."
+  },
+  {
     "en": "Sheets that show several drawings at once, such as two floor plans side by side, are now read drawing by drawing instead of as one merged description. The detail view also says which drawing on the sheet each entry describes.",
     "de": "Zeichnungsblätter, auf denen mehrere Zeichnungen gleichzeitig zu sehen sind, etwa zwei Grundrisse nebeneinander, werden jetzt Zeichnung für Zeichnung gelesen statt als eine zusammengeführte Beschreibung. Die Detailansicht zeigt außerdem, welche Zeichnung des Blatts jeder Eintrag beschreibt."
   },
@@ -7372,6 +7616,10 @@
     "de": "Die Skripte eines solchen Agenten können jetzt die Format-Skills des Büros für PowerPoint, Word, Excel und PDF genauso nutzen wie ARCHOS selbst, sodass die erstellten Dateien denselben Layouts folgen."
   },
   {
+    "en": "Suggested file names are kept when one of the files cannot be read. Undoing a sort takes back every file it moved, also after an interruption.",
+    "de": "Vorgeschlagene Dateinamen bleiben erhalten, wenn eine der Dateien nicht gelesen werden kann. Beim Rückgängigmachen einer Sortierung werden alle verschobenen Dateien wieder an ihren ursprünglichen Platz verschoben, auch nach einer Unterbrechung."
+  },
+  {
     "en": "Suggested follow-up questions now appear under every answer when your office has chosen a model that always thinks before it answers. Before, those suggestions quietly went missing on such models.",
     "de": "Wenn Ihr Büro ein Modell ausgewählt hat, das vor jeder Antwort immer nachdenkt, erscheinen jetzt unter jeder Antwort Folgefragen. Bisher wurden diese Vorschläge bei solchen Modellen nicht angezeigt."
   },
@@ -7442,6 +7690,10 @@
   {
     "en": "Tables without a caption in an uploaded PDF are now found as tables, rather than as scrambled text from the page. Charts in a PDF are now found too: before, they were read and then left out of search.",
     "de": "Tabellen ohne Beschriftung in einem hochgeladenen PDF werden nun als Tabellen statt als unstrukturierter Seitentext erkannt. Auch Diagramme in PDFs werden nun gefunden: Bisher werden sie zwar gelesen, aber bei der Suche ausgelassen."
+  },
+  {
+    "en": "Taking all suggestions at once now also works in a project with more than 60 of them. Until now nothing was taken.",
+    "de": "Das gleichzeitige Übernehmen aller Vorschläge funktioniert jetzt auch in einem Projekt mit mehr als 60 Vorschlägen. Bisher wird dabei keiner übernommen."
   },
   {
     "en": "Taking back a model view Piloti opened works again after you selected another element there, and once you have left the model view the chat no longer offers to take it back.",
@@ -7610,6 +7862,10 @@
   {
     "en": "The Automation section of a project has a new Tasks tab. It lists the work you have handed to Piloti, whether from a chat, a review decision or a schedule, with what was asked, how far it got, how it was judged, and a link to the document or chat where the result ended up.",
     "de": "Der Bereich Automation eines Projekts hat einen neuen Tab „Tasks“. Er listet die Aufgaben auf, die Sie an Piloti übergeben haben, aus einem Chat, aus einer Prüfentscheidung oder aus einem Zeitplan, mit Aufgabenstellung, Fortschritt, Bewertung und einem Link zu dem Dokument oder Chat, in dem das Ergebnis gelandet ist."
+  },
+  {
+    "en": "The BCF file of a meeting's minutes opens in other programs again, also when a point has a person and a date. A correction is listed in the minutes of the revision it was made on.",
+    "de": "Die BCF-Datei eines Besprechungsprotokolls lässt sich wieder in anderen Programmen öffnen, auch wenn einem Punkt eine Person und ein Datum zugeordnet sind. Eine Korrektur wird im Protokoll der Revision angeführt, in der sie vorgenommen wurde."
   },
   {
     "en": "The BCF file of open BIM check items downloads as compliance-checks-<model>-<revision>.bcfzip instead of pruefbuch-….",
@@ -8024,6 +8280,10 @@
     "de": "Der Papierkorb hält seine Liste auf einer gut lesbaren Breite und zeigt fett an, wie lange jedes Element noch im Papierkorb bleibt; auf dem Smartphone wird jedes Element in zwei kurzen Zeilen dargestellt."
   },
   {
+    "en": "The bin no longer offers to restore a folder whose final deletion has already begun.",
+    "de": "Der Papierkorb bietet nicht mehr an, einen Ordner wiederherzustellen, dessen endgültiger Löschvorgang bereits begonnen hat."
+  },
+  {
     "en": "The binding data now holds that Burgenland binds the 2019 editions by § 36 Abs. 1 idF LGBl. 75/2026 since 2026-11-05, and Niederösterreich binds OIB-RL 6 Ausgabe September 2025 since 2026-12-18.",
     "de": "Die Angaben zur Verbindlichkeit weisen nun aus, dass Burgenland die Ausgaben 2019 seit 2026-11-05 gemäß § 36 Abs. 1 idF LGBl. 75/2026 für verbindlich erklärt und Niederösterreich seit 2026-12-18 die OIB-RL 6 Ausgabe September 2025 für verbindlich erklärt."
   },
@@ -8436,6 +8696,14 @@
     "de": "Die Hervorhebung des aktuellen Eintrags in der Seitenleiste, etwa der Bürobibliothek, bleibt nun beim Verbreitern oder Verschmälern der Seitenleiste in derselben Zeile, statt zurückzubleiben."
   },
   {
+    "en": "The history of a document with more than 500 versions now shows the newest ones. Until now it showed only the oldest.",
+    "de": "Die Historie eines Dokuments mit mehr als 500 Versionen zeigt jetzt die neuesten Versionen an. Bisher wurden nur die ältesten angezeigt."
+  },
+  {
+    "en": "The history of an office's keys now writes its dates in the language you chose.",
+    "de": "Die Historie der Schlüssel eines Büros zeigt Datumsangaben jetzt in der von Ihnen gewählten Sprache an."
+  },
+  {
     "en": "The hits of a search can now be picked like the files of a folder and moved, copied, downloaded as a ZIP or deleted together; a hit in a folder you may only read stays where it is.",
     "de": "Suchtreffer können jetzt wie Dateien in einem Ordner ausgewählt und gemeinsam verschoben, kopiert, als ZIP heruntergeladen oder gelöscht werden; ein Treffer in einem Ordner, den Sie nur lesen dürfen, bleibt an seinem Platz."
   },
@@ -8736,8 +9004,20 @@
     "de": "Die Nummern zweier benachbarter Grundstücke liegen im Lageplan nicht mehr übereinander. Vergrößern Sie den Plan, um die fehlende Nummer zu sehen."
   },
   {
+    "en": "The office overview shows a dash when the number of members, the open invitations or the domains could not be read, where it used to say 0 or none.",
+    "de": "In der Büroübersicht wird ein Gedankenstrich angezeigt, wenn die Anzahl der Mitglieder, offenen Einladungen oder Domains nicht ausgelesen werden konnte; bisher wurde 0 oder „keine“ angezeigt."
+  },
+  {
+    "en": "The only admin of a project can give up an additional role. A project can no longer be renamed to an empty name, and a country you type with an address is kept, also when it is Austria.",
+    "de": "Der einzige Admin eines Projekts kann auf eine zusätzliche Rolle verzichten. Ein Projekt kann nicht mehr in einen leeren Namen umbenannt werden, und ein bei einer Adresse eingegebenes Land bleibt erhalten, auch wenn es Österreich ist."
+  },
+  {
     "en": "The open file has „Vorherige Datei“ and „Nächste Datei“ in its header, so you can go through a folder's plans one after the other.",
     "de": "Die geöffnete Datei zeigt in der Kopfzeile „Vorherige Datei“ und „Nächste Datei“ an, sodass Sie die Pläne eines Ordners nacheinander durchgehen können."
+  },
+  {
+    "en": "The organization menu no longer offers „Models“ to an office that has no model settings and no keys of its own. Until now the page behind it told even an administrator to ask one.",
+    "de": "Das Organisationsmenü bietet einem Büro ohne Modelleinstellungen und eigene Schlüssel „Models“ nicht mehr an. Bislang forderte die dahinterliegende Seite sogar Administratoren auf, jemanden darum zu bitten."
   },
   {
     "en": "The organization's audit log now shows what Piloti did and for whom: the Anmerkungen it set, changed or deleted, its proposals and who decided them, and every time it was woken and how that ended, with why when it gave up. Who undid one of Piloti's changes, and who took over or dismissed an Anmerkung it proposed, is in it too.",
@@ -8772,6 +9052,10 @@
     "de": "Die Seite, die meldet, dass Ihr Login abgelaufen ist, leitet Sie nach dem Login nun in den Workspace weiter, statt bei der Fehlermeldung zu bleiben."
   },
   {
+    "en": "The parts of a stair, a curtain wall or a roof in an IFC model now count for their storey, in filters, sums and the model check. This holds for models you upload from now on.",
+    "de": "Die Bauteile einer Treppe, einer Vorhangfassade oder eines Dachs in einem IFC-Modell werden jetzt bei Filtern, Summen und der Modellprüfung dem jeweiligen Geschoss zugerechnet. Das gilt für Modelle, die Sie ab jetzt hochladen."
+  },
+  {
     "en": "The permission reference on the Access tab no longer lists skill-schedule permissions that no role could ever hold. Who may run and change a schedule is decided by the project, as it always was.",
     "de": "Die Berechtigungsübersicht im Tab Zugriff führt keine Berechtigungen für Skill-Zeitpläne mehr auf, die keine Rolle jemals haben konnte. Wer einen Zeitplan ausführen und ändern darf, wird wie bisher durch das Projekt festgelegt."
   },
@@ -8794,6 +9078,10 @@
   {
     "en": "The preview now shows the summary Piloti made of the document, under the document itself. A file without an inline preview offers its download instead.",
     "de": "Die Vorschau zeigt jetzt unter dem Dokument die Zusammenfassung, die Piloti vom Dokument erstellt hat. Eine Datei ohne eingebettete Vorschau bietet stattdessen ihren Download an."
+  },
+  {
+    "en": "The preview of a CSV file says when it shows only the first 500 rows. A file that separates its columns with semicolons and writes numbers with a decimal comma, such as 123,45, now keeps those numbers in one column.",
+    "de": "Die Vorschau einer CSV-Datei zeigt jetzt an, wenn nur die ersten 500 Zeilen angezeigt werden. Bei Dateien, die Spalten mit Semikolons trennen und Zahlen mit Dezimalkomma wie 123,45 schreiben, bleiben solche Zahlen jetzt in einer Spalte."
   },
   {
     "en": "The preview of a held file shows what the content check found and on which page, and opens the document at that page with the listed word marked.",
@@ -8822,6 +9110,10 @@
   {
     "en": "The privacy policy now says exactly what the website measures and stores, with no open placeholders left.",
     "de": "Die Datenschutzerklärung gibt jetzt genau an, was die Website misst und speichert. Es gibt keine offenen Platzhalter mehr."
+  },
+  {
+    "en": "The privacy policy, the terms and the list of subprocessors now say where questions and documents go when your office uses its own AI key.",
+    "de": "Die Datenschutzerklärung, die Nutzungsbedingungen und die Liste der Unterauftragsverarbeiter geben jetzt an, wohin Fragen und Dokumente übermittelt werden, wenn Ihr Büro einen eigenen KI-Schlüssel verwendet."
   },
   {
     "en": "The product image at the top of the home page and of \"comparing plan revisions\" shows the ARCHOS name, and on the comparison page it is no longer cut off at the edges. \"Searching building law\" now shows a building-law question.",
@@ -8860,6 +9152,10 @@
     "de": "Die Projektübersicht verändert ihre Größe nicht mehr sprunghaft, wenn Ihre Projekte geladen werden: Während des Ladens zeigt sie bereits drei Kartenreihen."
   },
   {
+    "en": "The project overview now names the use beside its figures, such as „Fläche der Zone (BGF) · BW1 · Wohnen: 400 m²“, and a suggested change to a building shows its answers in words. Until now both showed internal English names.",
+    "de": "Die Projektübersicht nennt jetzt neben den Zahlen auch die Nutzung, zum Beispiel „Fläche der Zone (BGF) · BW1 · Wohnen: 400 m²“, und bei einem Änderungsvorschlag für ein Gebäude werden die Antworten als Text angezeigt. Bisher wurden in beiden Fällen interne englische Bezeichnungen angezeigt."
+  },
+  {
     "en": "The project overview now opens at once over the page you are on, as search does, from every way in: the header, the project picker, the search palette, G then P and the phone's project list. The page underneath stays exactly as it was while you look, and Escape brings you back to it.",
     "de": "Die Projektübersicht öffnet sich jetzt wie die Suche sofort über der Seite, auf der Sie gerade sind – egal, ob Sie sie über den Header, die Projektauswahl, die Suchpalette, mit G und dann P oder über die Projektliste auf dem Smartphone öffnen. Die Seite darunter bleibt beim Ansehen genau so, wie sie ist, und mit Escape kehren Sie zu ihr zurück."
   },
@@ -8888,6 +9184,10 @@
     "de": "Bei der Projekteinrichtung wird sofort nach dem Bundesland gefragt, noch bevor ein Land ausgewählt wurde, und das Feld wird nur bei Projekten außerhalb Österreichs ausgeblendet."
   },
   {
+    "en": "The project setup no longer says that it checks whether an environmental impact assessment is needed, or that its answers are prefilled. It did neither.",
+    "de": "Beim Projekt-Setup wird nicht mehr angegeben, dass geprüft wird, ob eine Umweltverträglichkeitsprüfung erforderlich ist oder dass die Antworten vorausgefüllt sind. Beides war nicht der Fall."
+  },
+  {
     "en": "The project setup now follows where the project is: an Austrian project is set up as before, while a project elsewhere gets no Austrian documents, building class or OIB model check. Until a project's location is set, the model check leaves the OIB rules open instead of judging them.",
     "de": "Die Projekteinstellungen richten sich jetzt nach dem Projektstandort: Ein österreichisches Projekt wird wie bisher eingerichtet, während für ein Projekt außerhalb Österreichs keine österreichischen Dokumente, Gebäudeklasse oder OIB-Modellprüfung vorgesehen sind. Solange der Standort eines Projekts nicht festgelegt ist, lässt die Modellprüfung die OIB-Regeln offen, statt sie zu bewerten."
   },
@@ -8898,6 +9198,14 @@
   {
     "en": "The project setup now opens over the project instead of in place of it. Close it whenever you like: the chat and the documents stay usable, and {productName} keeps reading in the background.",
     "de": "Das Projekt-Setup öffnet sich jetzt über dem Projekt statt an seiner Stelle. Sie können es jederzeit schließen: Chat und Dokumente bleiben nutzbar, und {productName} liest im Hintergrund weiter."
+  },
+  {
+    "en": "The project setup opens again when a free-text answer is longer than 1,000 characters.",
+    "de": "Das Projekt-Setup öffnet sich wieder, wenn eine Freitextantwort länger als 1.000 Zeichen ist."
+  },
+  {
+    "en": "The project shows again which documents refer to each other, and names a plan or a report that is cited but missing. Since early December these lists had stayed empty.",
+    "de": "Das Projekt zeigt wieder, welche Dokumente aufeinander verweisen, und nennt einen zitierten, aber fehlenden Plan oder Bericht. Seit Anfang Dezember waren diese Listen leer."
   },
   {
     "en": "The project switcher and the search lists for colleagues, members and addresses now have the same corners as the other menus.",
@@ -8998,6 +9306,10 @@
   {
     "en": "The search filters now complete as you type: party names, place, cited norms and drawings, drawing number, revision, scale and stated facts offer the values your documents actually hold, each with how many documents hold it, so you pick the exact spelling instead of guessing it.",
     "de": "Die Suchfilter ergänzen jetzt beim Tippen: Beteiligte, Ort, zitierte Normen und Pläne, Plannummer, Index, Maßstab und Angaben schlagen die Werte vor, die in Ihren Dokumenten tatsächlich stehen, jeweils mit der Zahl der Dokumente, die ihn enthalten. So wählen Sie die genaue Schreibweise, statt sie zu erraten."
+  },
+  {
+    "en": "The search finds documents again by the standard or plan they cite, by the day a photo was taken, and by what a new revision states differently from the one it replaces.",
+    "de": "Die Suche findet Dokumente wieder anhand der zitierten Norm oder des zitierten Plans, des Aufnahmedatums eines Fotos und der Änderungen, die eine neue Revision gegenüber der ersetzten enthält."
   },
   {
     "en": "The search for connectors now finds a program whether you write its name as one word, as two or as a web address. Names with umlauts are found too.",
@@ -9134,6 +9446,10 @@
   {
     "en": "The summary of an image no longer starts with a stray text marker.",
     "de": "Die Zusammenfassung eines Bildes beginnt nicht mehr mit einer störenden Textmarkierung."
+  },
+  {
+    "en": "The summary of an upload now counts every file, also in a folder with more than five hundred. Uploading a large folder a second time stays one upload, however long it takes.",
+    "de": "Die Zusammenfassung eines Uploads zählt jetzt jede Datei, auch in Ordnern mit mehr als fünfhundert Dateien. Beim erneuten Upload eines großen Ordners bleibt es bei einem Upload, unabhängig davon, wie lange er dauert."
   },
   {
     "en": "The tabs of the project settings now look and work like the tabs of the files page: a grey track with the open tab in white. A tab or a view you point at darkens, where only its lettering changed before.",
@@ -9352,6 +9668,10 @@
     "de": "Zwei Dokumente mit demselben Namen in verschiedenen Ordnern werden bei der Suche nach exakten Formulierungen durch {productName} nun auseinandergehalten und liefern jeweils eigene Treffer. Eine Suche, die auf ein einzelnes Dokument beschränkt ist, meldet nicht mehr, dass der Ordner nicht existiert."
   },
   {
+    "en": "Two drafts of one chat with the same file name, such as a room schedule for house A and one for house B, are now filed as two documents. Until now the second became a new version of the first one's document.",
+    "de": "Zwei Entwürfe aus demselben Chat mit demselben Dateinamen, etwa ein Raumverzeichnis für Haus A und eines für Haus B, werden jetzt als zwei Dokumente abgelegt. Bisher wurde der zweite als neue Version des ersten Dokuments abgelegt."
+  },
+  {
     "en": "Two files with the same name from different subfolders no longer silently overwrite each other during a folder upload; both are held back and named in the dialog.",
     "de": "Zwei gleichnamige Dateien aus verschiedenen Unterordnern überschreiben sich beim Ordner-Upload nicht mehr unbemerkt; beide werden zurückgehalten und im Dialog genannt."
   },
@@ -9402,6 +9722,10 @@
   {
     "en": "Typing the first letters of a new chat no longer flashes the loading placeholder: the greeting and the input stay where they are until you send.",
     "de": "Wenn Sie die ersten Buchstaben eines neuen Chats eingeben, blinkt der Ladeplatzhalter nicht mehr: Begrüßung und Eingabefeld bleiben an ihrem Platz, bis Sie die Nachricht senden."
+  },
+  {
+    "en": "Umlauts no longer go missing in a PDF when the text came from a Mac.",
+    "de": "Umlaute gehen in PDFs nicht mehr verloren, wenn der Text von einem Mac stammt."
   },
   {
     "en": "Under \"Bearbeitet\", a mail filed this way says \"Ohne Klick abgelegt\" and names the E-Mail-Verlauf it went into.",
@@ -9504,6 +9828,10 @@
     "de": "Wird dieselbe Datei zweimal hochgeladen, wird sie nicht erneut gelesen, wenn sich nichts geändert hat."
   },
   {
+    "en": "Uploading, chatting and saving no longer stop with „too many requests“ during a disturbance on our side, although you had made only a few.",
+    "de": "Bei einer Störung auf unserer Seite werden Uploads, Chats und Speichervorgänge nicht mehr wegen „zu vieler Anfragen“ abgebrochen, auch wenn Sie nur wenige davon durchgeführt haben."
+  },
+  {
     "en": "Uploads finish sooner. A document the content check turns away no longer spends time reading its tables first.",
     "de": "Uploads sind schneller abgeschlossen. Wird ein Dokument von der Inhaltsprüfung abgelehnt, werden seine Tabellen nicht mehr zuerst ausgelesen."
   },
@@ -9582,6 +9910,10 @@
   {
     "en": "What you add to a list or take out of it now makes and leaves its room smoothly, as do error messages under a field. Windows close the way they opened, and what was still loading, pictures too, fades in once it is there.",
     "de": "Elemente, die Sie zu einer Liste hinzufügen oder daraus entfernen, gleiten jetzt fließend hinein bzw. hinaus – ebenso Fehlermeldungen unter einem Feld. Fenster schließen sich so, wie sie sich geöffnet haben. Noch ladende Inhalte, auch Bilder, werden eingeblendet, sobald sie verfügbar sind."
+  },
+  {
+    "en": "What you decide in the project setup now stays. Until now a building class you had dismissed was suggested again, a contradiction stayed after its figures were corrected, and in older projects a site risk or a text you had taken out came back.",
+    "de": "Was Sie jetzt beim Projektsetup festlegen, bleibt bestehen. Bislang schlägt das System eine von Ihnen verworfene Gebäudeklasse erneut vor, ein Widerspruch bleibt trotz korrigierter Zahlen bestehen, und in älteren Projekten kehren ein Standortrisiko oder ein von Ihnen entfernter Text zurück."
   },
   {
     "en": "What you paste into a page from Word, Excel, Google Docs, Notion or a mail keeps its lists, tables, to-dos and callouts. What you copy out of a page reads as plain text in a mail.",
@@ -9800,6 +10132,10 @@
     "de": "Kommt eine Datei in einen Ordner, der ihren Namen schon enthält, ob beim Hochladen oder beim Verschieben, wählen Sie „Ersetzen“, „Beide behalten“ (sie kommt als „Plan 2.pdf“ hinein) oder „Überspringen“, je Datei oder mit „Für alle anwenden“; {productName} fragt vor jeder vorgeschlagenen Verschiebung genauso und ersetzt nie von sich aus ein Dokument."
   },
   {
+    "en": "When a file is held back by the content check, the people who may release it are told even if that did not work at first. If your request for a release cannot be sent, you now read that, instead of that nobody may decide.",
+    "de": "Wenn eine Datei bei der Inhaltsprüfung zurückgehalten wird, werden die freigabeberechtigten Personen auch dann benachrichtigt, wenn der erste Versuch fehlschlägt. Kann Ihre Freigabeanfrage nicht gesendet werden, wird Ihnen das jetzt angezeigt, statt dass angezeigt wird, dass niemand entscheiden darf."
+  },
+  {
     "en": "When a file is not uploaded because its name contains a sensitive term, the message now offers to upload it anyway; its content is still checked.",
     "de": "Wenn eine Datei nicht hochgeladen wird, weil ihr Name einen sensiblen Begriff enthält, bietet die Meldung nun an, sie trotzdem hochzuladen; der Inhalt wird weiterhin geprüft."
   },
@@ -9814,6 +10150,10 @@
   {
     "en": "When a filter in Dateien matches nothing, the list now names the filter and offers a way back to the full list, instead of saying the project has no documents.",
     "de": "Wenn ein Filter in Dateien nichts findet, nennt die Liste jetzt den Filter und bietet einen Weg zurück zur Gesamtliste an, statt zu melden, das Projekt habe keine Dokumente."
+  },
+  {
+    "en": "When a letterhead or a report is read as the source of your design, a coloured band on the page is no longer taken for the colour of the text.",
+    "de": "Wenn ein Briefkopf oder Bericht als Quelle für Ihren Entwurf gelesen wird, wird ein farbiger Balken auf der Seite nicht mehr mit der Textfarbe verwechselt."
   },
   {
     "en": "When a new revision moves the door or wall a note was about, checking the old notes again now points at where it was moved to, and carrying the note over places it there.",
@@ -9878,6 +10218,10 @@
   {
     "en": "When a resolved point is reopened, it returns to the inbox of those it was waiting on.",
     "de": "Wird ein erledigter Punkt wieder geöffnet, erscheint er wieder im Posteingang der Personen, auf deren Rückmeldung er gewartet hat."
+  },
+  {
+    "en": "When a review is decided, the request disappears from the inbox of everybody who was asked, also of somebody who may no longer review it.",
+    "de": "Wenn über ein Review entschieden wurde, verschwindet die Anfrage aus dem Posteingang aller angefragten Personen, auch jener, die das Review möglicherweise nicht mehr durchführen müssen."
   },
   {
     "en": "When a rule exists in more than one edition, the assistant now finds the passage of the edition that applies at your project's site first, so its answer cites that edition. An older or newer edition is still found when you ask about it.",
@@ -10152,6 +10496,10 @@
     "de": "Wenn der Agent eine Notiz speichert, eine Aufgabe übergibt, zwei Revisionen vergleicht oder eine Annotation ändert, zeigt der Chat wieder das richtige Label und die richtige Karte an – wie vor der Zusammenführung der Tools des Agenten."
   },
   {
+    "en": "When the agent searches your other projects, it no longer counts a project it could not read as searched.",
+    "de": "Wenn der Agent Ihre anderen Projekte durchsucht, zählt er ein Projekt, das er nicht lesen konnte, nicht mehr als durchsucht."
+  },
+  {
     "en": "When the agent works with one of your connectors, the reasoning behind its answer now names what it did there, such as \"Create Notion pages\".",
     "de": "Wenn der Agent mit einem Ihrer Connectoren arbeitet, nennt die Begründung seiner Antwort jetzt, was er dort getan hat, etwa „Notion-Seiten erstellen“."
   },
@@ -10212,6 +10560,10 @@
     "de": "Wenn die Dokumente mehrere Gebäude beschreiben, schlägt die Projekteinrichtung nun jedes Gebäude mit seinem Namen sowie dem Satz und der Seite vor, auf denen es genannt wird. Nur ein Gebäude, das Sie übernehmen, wird hinzugefügt; die dafür gefundenen Werte dienen als Vorschläge. Ein verworfenes Gebäude wird nicht erneut vorgeschlagen."
   },
   {
+    "en": "When the drafts of a deleted chat cannot be deleted at once, the deletion is tried again until they are gone.",
+    "de": "Wenn sich die Entwürfe eines gelöschten Chats nicht auf einmal löschen lassen, wird das Löschen wiederholt, bis sie entfernt sind."
+  },
+  {
     "en": "When the edition before an OIB guideline is in the library, a changed point now also says how its wording differs from that edition: a limit that changed (garages 50 → 250 m² in 3.9.12), a condition that moved under another item, or a dropped sentence. It is marked as our own comparison, because the publisher's colours mark some of these changes as editorial or cannot show them at all.",
     "de": "Wenn die Vorgängerausgabe einer OIB-Richtlinie in der Bibliothek liegt, zeigt ein geänderter Punkt jetzt auch, wie sich sein Wortlaut von dieser Ausgabe unterscheidet: ein geänderter Grenzwert (Garagen: 50 → 250 m² in 3.9.12), eine Bedingung, die zu einem anderen Punkt verschoben wurde, oder ein entfallener Satz. Der Vergleich ist als unser eigener gekennzeichnet, weil die Farben des Herausgebers manche dieser Änderungen als redaktionell markieren oder gar nicht darstellen können."
   },
@@ -10242,6 +10594,10 @@
   {
     "en": "When the search inside documents does not answer, ARCHOS says so, shows what it found by name and offers to try again. It used to read as if nothing had been found.",
     "de": "Wenn die Suche in Dokumenten keine Antwort liefert, weist ARCHOS darauf hin, zeigt die gefundenen Treffer mit Namen an und bietet an, es erneut zu versuchen. Bisher klang es so, als wäre nichts gefunden worden."
+  },
+  {
+    "en": "When the text of a law or guideline is replaced by a corrected one, answers no longer quote the old text beside it.",
+    "de": "Wenn der Text eines Gesetzes oder einer Richtlinie durch eine korrigierte Fassung ersetzt wird, führen Antworten den alten Text nicht mehr daneben an."
   },
   {
     "en": "When the workspace does not answer in time, ARCHOS says a change may have been made and checks, instead of telling you nothing happened.",
@@ -10282,6 +10638,10 @@
   {
     "en": "When you add a member, the form shows what the chosen role can and cannot do, above all that a viewer cannot ask ARCHOS.",
     "de": "Wenn Sie ein Mitglied hinzufügen, zeigt das Formular, was die gewählte Rolle darf und nicht darf – vor allem, dass Viewer ARCHOS keine Fragen stellen können."
+  },
+  {
+    "en": "When you add files after the setup, ARCHOS can again propose a further building it finds in them, and a reading you asked for while another one was stuck now starts.",
+    "de": "Wenn Sie nach der Einrichtung Dateien hinzufügen, kann ARCHOS wieder ein weiteres darin erkanntes Gebäude vorschlagen. Außerdem startet jetzt eine von Ihnen angeforderte Auswertung, auch wenn eine andere gerade festhängt."
   },
   {
     "en": "When you are already signed in, the website's header offers \"App öffnen\" (\"Open app\") instead of \"Login\" and takes you straight into the application, without passing the sign-in page again.",
@@ -10376,12 +10736,20 @@
     "de": "Wenn Sie ein Projekt abschließen, schlägt Piloti jetzt vor, welche Dateien es nicht mehr braucht, etwa Arbeitskopien, ältere Fassungen, Duplikate und temporäre Dateien. Der Vorschlag ist als KI-Vorschlag gekennzeichnet, Sie entscheiden über jede Datei, und was Sie bestätigen, kommt für 14 Tage in den Papierkorb."
   },
   {
+    "en": "When you compare two versions of a drawing set with many pages, the comparison now counts every page and shows up to 200 of them, starting with those that still need you. Until now it stopped after 48 pages, older versions could show no changes at all, and points you set on a later page had no effect.",
+    "de": "Wenn Sie zwei Versionen eines Plansatzes mit vielen Seiten vergleichen, berücksichtigt der Vergleich jetzt alle Seiten und zeigt bis zu 200 davon an – beginnend mit denen, die noch Ihre Aufmerksamkeit erfordern. Bisher endete der Vergleich nach 48 Seiten, ältere Versionen zeigten möglicherweise überhaupt keine Änderungen, und Punkte, die Sie auf einer späteren Seite gesetzt hatten, hatten keine Auswirkungen."
+  },
+  {
     "en": "When you connect Claude, Cursor or another agent to Piloti, it can now read a short guide to your workspace, a glossary of the office's terms and the list of what it may do. It also offers ready workflows (a project briefing, a building-law check, what is on your plate) and your office's own skills by name.",
     "de": "Wenn Sie Claude, Cursor oder einen anderen Agenten mit Piloti verbinden, kann dieser jetzt einen kurzen Leitfaden zu Ihrem Arbeitsbereich, ein Glossar der bürointernen Begriffe und eine Liste der erlaubten Aktionen lesen. Außerdem stellt er fertige Workflows (Projektbriefing, baurechtliche Prüfung, Ihre anstehenden Aufgaben) sowie die Skills Ihres Büros unter ihren jeweiligen Namen bereit."
   },
   {
     "en": "When you connect your own AI assistant to the workspace, the setup steps now suggest the server name „workspace“. Assistants you have already connected keep the name you gave them and need no change.",
     "de": "Wenn Sie Ihren eigenen KI-Assistenten mit dem Workspace verbinden, schlagen die Einrichtungsschritte jetzt den Servernamen „workspace“ vor. Bereits verbundene Assistenten behalten den von Ihnen vergebenen Namen und müssen nicht geändert werden."
+  },
+  {
+    "en": "When you copy a folder and choose what happens to a file whose name is taken, the file now stays in the copied folder. Until now it landed beside it, or replaced another file there.",
+    "de": "Wenn Sie beim Kopieren eines Ordners festlegen, was mit einer Datei passiert, deren Name bereits vergeben ist, bleibt diese Datei jetzt im kopierten Ordner. Bisher wurde sie daneben abgelegt oder ersetzte dort eine andere Datei."
   },
   {
     "en": "When you create a project that is already closed, the button to create it stays in view.",
@@ -10394,6 +10762,10 @@
   {
     "en": "When you draw a box and ask Piloti about it, Piloti answers about that box again, and an @Piloti question in an Anmerkung is answered in its thread. Everyone sees in the thread when Piloti is working on it, also after reloading, and the thread says why when Piloti could not answer.",
     "de": "Wenn Sie ein Rechteck zeichnen und Piloti dazu befragen, antwortet Piloti wieder zu diesem Rechteck. Eine Frage mit @Piloti in einer Anmerkung wird im zugehörigen Thread beantwortet. Alle sehen im Thread, wenn Piloti daran arbeitet – auch nach dem Neuladen. Kann Piloti nicht antworten, steht im Thread, warum."
+  },
+  {
+    "en": "When you drop more than 200 plans at once, every one of them is offered the drawing it replaces. Until now the rest were filed as new documents, without a word.",
+    "de": "Wenn Sie mehr als 200 Pläne auf einmal hochladen, wird Ihnen für jeden Plan die Zeichnung angeboten, die er ersetzt. Bislang werden die übrigen kommentarlos als neue Dokumente abgelegt."
   },
   {
     "en": "When you edit a file while ARCHOS is computing with it, your version stays.",
@@ -10496,6 +10868,10 @@
     "de": "Wenn Sie das Lesen eines Dokuments anhalten, bleibt es jetzt angehalten: Es wird nicht mehr kurzzeitig wieder als gelesen angezeigt, und wenn Sie es sofort erneut starten, beginnt ein neuer Lesevorgang."
   },
   {
+    "en": "When you take an annotation back from ARCHOS while its work is just starting, the work now stops.",
+    "de": "Wenn Sie eine Annotation von ARCHOS zurücknehmen, während die Bearbeitung gerade erst beginnt, wird sie jetzt gestoppt."
+  },
+  {
     "en": "When you take back a vote on an answer right after giving it, it no longer comes back. The buttons under an answer and beside a chat's title stay in place when you vote or rename.",
     "de": "Wenn Sie Ihre Bewertung einer Antwort direkt nach der Abgabe zurücknehmen, wird sie nicht wieder angezeigt. Die Schaltflächen unter einer Antwort und neben dem Titel eines Chats bleiben beim Bewerten oder Umbenennen an ihrer Stelle."
   },
@@ -10506,6 +10882,10 @@
   {
     "en": "When you type „@“ in a comment on a plan, the list of people opens under the card at its width, or above it when there is no room below. It no longer covers „Setzen“ or pushes the line you are typing out of view.",
     "de": "Wenn Sie in einem Kommentar zu einem Plan „@“ eingeben, öffnet sich die Personenliste unterhalb der Karte in deren Breite – oder darüber, wenn darunter kein Platz ist. Sie verdeckt nicht mehr „Setzen“ und schiebt die gerade eingegebene Zeile nicht mehr aus dem sichtbaren Bereich."
+  },
+  {
+    "en": "When you undo a move, a file that „Beide behalten“ had renamed gets its old name back.",
+    "de": "Wenn Sie eine Verschiebung rückgängig machen, erhält eine von „Beide behalten“ umbenannte Datei wieder ihren ursprünglichen Namen."
   },
   {
     "en": "When you upload a file that belongs in another folder, Piloti suggests that folder with a small chip on the file, and a bar above the folder moves several files into one folder together. Nothing moves until you confirm, and the suggestion shows the move and the reason first.",
@@ -10534,6 +10914,10 @@
   {
     "en": "When you walk through a model, walls, railings and furniture now stop you and you slide along them. Doors let you through, and stairs and ramps carry you up and down.",
     "de": "Wenn Sie sich durch ein Modell bewegen, halten Wände, Geländer und Möbel Sie jetzt auf, und Sie gleiten an ihnen entlang. Durch Türen kommen Sie hindurch, Treppen und Rampen bringen Sie hinauf und hinunter."
+  },
+  {
+    "en": "When you watch a colleague's answer being written, it no longer stops halfway because of a short disturbance.",
+    "de": "Wenn Sie mitverfolgen, wie die Antwort eines Kollegen entsteht, bricht sie bei einer kurzen Störung nicht mehr mittendrin ab."
   },
   {
     "en": "When you write @Piloti in an Anmerkung's thread or answer a question Piloti asked there, Piloti answers in that thread even when nobody has the chat open. You can also hand an open Anmerkung to Piloti („An Piloti delegieren“): it stays assigned to its person, and Piloti works it for you and hands it back with its reply.",
@@ -10582,6 +10966,10 @@
   {
     "en": "When your own assistant is connected to Piloti, Piloti's proposals now appear as Piloti's card inside Claude, ChatGPT and VS Code, in your assistant's colours and language. You apply or discard the change there with one press, with your rights, and the assistant keeps the card's buttons from its own model.",
     "de": "Wenn Ihr eigener Assistent mit Piloti verbunden ist, erscheinen die Vorschläge von Piloti jetzt als Piloti-Karte in Claude, ChatGPT und VS Code – in den Farben und der Sprache Ihres Assistenten. Mit einem Klick übernehmen oder verwerfen Sie die Änderung dort, mit Ihren Berechtigungen. Die Schaltflächen auf der Karte stammen weiterhin vom eigenen Modell des Assistenten."
+  },
+  {
+    "en": "When your projects cannot be loaded, the project overview says so and offers to try again. Until now it said that you are in no project yet.",
+    "de": "Wenn Ihre Projekte nicht geladen werden können, weist die Projektübersicht darauf hin und bietet einen erneuten Versuch an. Bisher wurde angezeigt, dass Sie noch keinem Projekt zugeordnet sind."
   },
   {
     "en": "When your sign-in has expired while you save or upload something, the page now says that you are signed out and opens the sign-in in a new tab. What you typed stays, and the save goes through once you are back.",
@@ -10758,6 +11146,10 @@
   {
     "en": "Whoever is responsible for an annotation now sees its due date in their inbox, hears when someone moves it, and is reminded the day before it is due and once it is overdue.",
     "de": "Wer für eine Annotation verantwortlich ist, sieht jetzt das Fälligkeitsdatum im Posteingang, erhält eine Benachrichtigung, wenn jemand sie verschiebt, und wird am Tag vor der Fälligkeit sowie einmal nach Ablauf daran erinnert."
+  },
+  {
+    "en": "Whoever manages the budgets of your office without being an administrator now finds every member and every project on the budgets page and can set their limits. Until now both lists stayed empty.",
+    "de": "Wer die Budgets Ihres Büros verwaltet, ohne Administrator zu sein, findet jetzt auf der Budgetseite alle Mitglieder und Projekte und kann deren Limits festlegen. Bisher waren beide Listen leer."
   },
   {
     "en": "Whole folders can now be uploaded, with Ordner hochladen or by dragging the folder onto the file list, with every level beneath it. Files Piloti cannot read are rejected one by one, not the whole folder.",
@@ -11164,6 +11556,10 @@
     "de": "Wenn Sie nach einer fehlgeschlagenen Antwort auf „Erneut versuchen“ klicken, wird Ihre Frage im Chat nicht mehr wiederholt, und Ihre Zeilenumbrüche bleiben an der eingegebenen Stelle."
   },
   {
+    "en": "„1.234,50“ in one document and „1234,5“ in another are no longer reported as a contradiction.",
+    "de": "„1.234,50“ in einem Dokument und „1234,5“ in einem anderen werden nicht mehr als Widerspruch gemeldet."
+  },
+  {
     "en": "„ARCHOS fragen“ above a document opens your own conversation about it beside the plan, so every question about that document stays in one place.",
     "de": "„ARCHOS fragen“ oberhalb eines Dokuments öffnet einen eigenen Chat dazu neben dem Plan, sodass alle Fragen zu diesem Dokument an einem Ort bleiben."
   },
@@ -11218,6 +11614,10 @@
   {
     "en": "„Ansehen“ on the line saying that documents could not be read seemed to do nothing once their list was open; the line now steps aside while that list is shown and returns when you go back to the folder.",
     "de": "„Ansehen“ in der Zeile mit dem Hinweis, dass Dokumente nicht gelesen werden konnten, schien nichts zu bewirken, sobald deren Liste geöffnet war; jetzt wird die Zeile ausgeblendet, solange die Liste angezeigt wird, und erscheint wieder, wenn Sie zum Ordner zurückkehren."
+  },
+  {
+    "en": "„Ausmisten“ no longer takes „Fenster 1“ or „Zimmer 12“ for an old version of the file with the next number.",
+    "de": "„Ausmisten“ behandelt „Fenster 1“ oder „Zimmer 12“ bei älteren Dateiversionen nicht mehr als nächste Versionsnummer."
   },
   {
     "en": "„Beide behalten“ for „Plan 2.pdf“ now suggests „Plan 3.pdf“ instead of „Plan 2 2.pdf“.",
@@ -11310,6 +11710,10 @@
   {
     "en": "„Temporär“ stands beside the glasses in the composer whether the chat is temporary or not. Beside a plan on a tablet, „Teilen“ is always in the chat's „…“ menu.",
     "de": "„Temporär“ steht im Composer neben dem Brillensymbol, unabhängig davon, ob der Chat temporär ist. Bei einem Plan auf dem Tablet finden Sie „Teilen“ immer im „…“-Menü des Chats."
+  },
+  {
+    "en": "„Try again“ on the error page loads the page anew. Until now it often showed the same error again.",
+    "de": "„Erneut versuchen“ auf der Fehlerseite lädt die Seite neu. Bisher wurde häufig derselbe Fehler erneut angezeigt."
   },
   {
     "en": "„Zitierbar“ no longer appears on every file. A status shows only when it changes what you can do next: a document still being read, one that failed, or a report Piloti wrote and deliberately kept out of search.",
