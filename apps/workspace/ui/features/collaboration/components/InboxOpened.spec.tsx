@@ -129,6 +129,13 @@ function open(item: InboxItemView, props: Partial<InboxOpenedProps> = {}) {
   return handlers
 }
 
+test('says once what a returned decision reads, and asks nobody to confirm it', () => {
+  open(entry({ type: 'decision.confirm_requested', resourceType: 'project', resourceId: 'p1', anchorId: 'p1', variant: 'returned', subject: 'Wohnbau', excerpt: 'Zaun 1,50 m', answerIn: null }))
+  expect(screen.getByTestId('inbox-opened-title')).toHaveTextContent('Anna Weber weiß nichts von einer Entscheidung')
+  expect(screen.getAllByText('Zaun 1,50 m')).toHaveLength(1)
+  expect(screen.queryByText(/Bestätigung/)).toBeNull()
+})
+
 describe('InboxOpened — an entry about a mark', () => {
   test('the reply box answers through the mark client, says so, shows the reply and hands the entry on', async () => {
     const sent = annotation({ replies: [reply('r1', 'Bitte bis Freitag klären.'), reply('r2', 'Ist bestellt.', { createdByName: 'Miriam Hofer' })] })

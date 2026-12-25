@@ -328,7 +328,8 @@ export function requireMayAnswer({ may, standing }: Pick<DecisionView, 'standing
   if (standing !== 'unconfirmed' && !(standing === 'open' && answer === 'no')) {
     throw new ConflictError('Nothing is asked about this decision any more.', { reason: DECISION_REFUSAL.notWaiting })
   }
-  if (answer === 'unsure' ? !may.unsure : !may.answer && !(answer === 'no' && may.withdraw)) throw notYoursToAnswer()
+  const mayToo = { unsure: false, no: may.withdraw, someone_else: may.putRight, yes: false, outdated: false }[answer]
+  if (answer === 'unsure' ? !may.unsure : !may.answer && !mayToo) throw notYoursToAnswer()
   if (replaces && replaces.length > 0 && !may.replace) throw notYoursToCorrect()
 }
 
@@ -376,7 +377,7 @@ async function answerOne(desk: Desk, answer: DecisionAnswerRequest): Promise<Dec
       ...(answer.statement !== undefined && { statement: answer.statement }),
       ...(answer.decidedOn !== undefined && { decidedOn: answer.decidedOn }),
     }, { adds: answer.replaces })
-    if (decided.status === 'unconfirmed') await onConfirmationAsked({ ...row, ...decided }, session.userId)
+    if (decided.status === 'unconfirmed') await onConfirmationAsked({ ...row, ...decided, statement: answer.statement ?? row.statement }, session.userId)
     await onDecisionAnswered(row, decided.status === 'confirmed' ? 'confirmed' : 'passed_on', session.userId)
   }
   await keepWaiting(desk, row)
