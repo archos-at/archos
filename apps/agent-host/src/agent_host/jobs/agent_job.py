@@ -215,7 +215,9 @@ async def _claim(scope: JobScope, request: JobRequest) -> bool:
     return True
 
 
-async def _run(scope: JobScope, request: JobRequest, run: RunContext, *, agent_cls: type, models, tools, chat=None) -> Any:
+async def _run(
+    scope: JobScope, request: JobRequest, run: RunContext, *, agent_cls: type, models, tools, chat=None
+) -> Any:
     from agent.common.cost_tracking import BudgetSnapshot
     from agent.common.cost_tracking import track_llm_costs
     from agent.common.pinned_versions import pin_versions
