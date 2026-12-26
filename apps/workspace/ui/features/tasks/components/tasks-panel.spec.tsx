@@ -197,7 +197,7 @@ describe('loading the lists', () => {
       await Promise.resolve()
     })
     expect(screen.getByText('Aktenvermerk Fluchtwege')).toBeInTheDocument()
-    expect(screen.queryByText('The task list could not be loaded')).not.toBeInTheDocument()
+    expect(screen.queryByText('The automation list could not be loaded')).not.toBeInTheDocument()
     await act(async () => {
       fireEvent.click(screen.getByTestId('task-runs-back'))
     })
@@ -209,7 +209,7 @@ describe('loading the lists', () => {
     renderPanel()
     await settle()
     await openAllRuns()
-    expect(screen.getByText('The task list could not be loaded')).toBeInTheDocument()
+    expect(screen.getByText('The automation list could not be loaded')).toBeInTheDocument()
   })
 })
 

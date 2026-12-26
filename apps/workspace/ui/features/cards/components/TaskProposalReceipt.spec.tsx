@@ -48,7 +48,7 @@ const proposal = (patch: Partial<OperationProposal> = {}): OperationProposal =>
   ({
     ...proposalBase(),
     kind: 'operation',
-    payload: { title: 'Offene Punkte', operation: 'task-create', input },
+    payload: { operation: 'task-create', input, summary: 'Offene Punkte' },
     ...patch,
   }) as OperationProposal
 
