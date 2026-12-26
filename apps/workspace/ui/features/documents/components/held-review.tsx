@@ -10,7 +10,6 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { isFiledMail } from '@/shared/config/project-formats'
-import { cn } from '@/lib/utils'
 import { useHeldDecision } from '../hooks/use-held-decision'
 import { RequestReviewButton } from './request-review-button'
 import { DeleteDocumentDialog, type DocumentActions, type DocumentScope } from './document-actions'
@@ -56,29 +55,33 @@ export function HeldReview({
 
   return (
     <>
-      {!released && said}
-      <div className={cn('flex flex-wrap items-center gap-2', released && 'hidden')} data-testid="preview-held-review">
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => setReleaseOpen(true)}
-          data-testid="preview-held-release"
-        >
-          {tOrg('quarantine.release')}
-        </Button>
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => setDeleteOpen(true)}
-          disabled={actions.isDeleting}
-          data-testid="preview-held-delete"
-        >
-          <Trash2 className="size-4" aria-hidden />
-          {tOrg('quarantine.delete')}
-        </Button>
-      </div>
+      {!released && (
+        <>
+          {said}
+          <div className="flex flex-wrap items-center gap-2" data-testid="preview-held-review">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setReleaseOpen(true)}
+              data-testid="preview-held-release"
+            >
+              {tOrg('quarantine.release')}
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setDeleteOpen(true)}
+              disabled={actions.isDeleting}
+              data-testid="preview-held-delete"
+            >
+              <Trash2 className="size-4" aria-hidden />
+              {tOrg('quarantine.delete')}
+            </Button>
+          </div>
+        </>
+      )}
       <ConfirmDialog
         open={releaseOpen}
         onOpenChange={setReleaseOpen}
