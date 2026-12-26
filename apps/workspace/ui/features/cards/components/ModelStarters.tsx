@@ -14,6 +14,8 @@ import {
   MousePointer2,
   PaintBucket,
   SquareDashed,
+  Stamp,
+  Table2,
   TextSearch,
   type LucideIcon,
 } from 'lucide-react'
@@ -43,6 +45,8 @@ const ICONS: Readonly<Record<ModelQuestion, LucideIcon>> = {
   check: ClipboardCheck,
   change: ListOrdered,
   overview: Layers,
+  lists: Table2,
+  stamps: Stamp,
 }
 
 const FILED_ICONS = { overview: Layers, rooms: SquareDashed } as const
