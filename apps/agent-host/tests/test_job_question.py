@@ -14,10 +14,11 @@ from agent_host.jobs.job_question import own_chat_of
 RUN = "0e1b2c3d-1111-4111-8111-111111111111"
 CHAT = "s_0e1b2c3d_1111_4111_8111_111111111111"
 ASKED = {
-    "prompt_id": "p1",
-    "input_type": "multiple_choice",
+    "interaction_id": "i-1",
+    "input": "choice",
     "text": "Welches Datum gilt?",
-    "options": ["28.", "29."],
+    "options": [{"id": "28", "label": "28. Dezember"}, {"id": "29", "label": "29. Dezember"}],
+    "expires_at": 0,
 }
 
 
