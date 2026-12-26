@@ -36,7 +36,7 @@ export function useOfferUnder(answer: AnswerUnderOffer | undefined): { offer: Of
   const [justTaken, setJustTaken] = useState<Offer>()
   const messageId = answer?.messageId
   const offer = answer && offerUnder(answer.settled, answer, reader)
-  const feature = offer?.feature
+  const feature = justTaken ? undefined : offer?.feature
   useEffect(() => {
     if (feature && messageId) shown(feature, messageId)
   }, [feature, messageId, shown])

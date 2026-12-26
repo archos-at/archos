@@ -13,7 +13,6 @@ export interface ThreadTurns {
   byRow: ReadonlyMap<string, ThreadTurn>
   /** One key for the answer's row, whichever message holds it. */
   rowKeyOf: ReadonlyMap<string, string>
-  /** The question's row, not its answer's. */
   lastRowId: string | null
   lastMessageId: string | null
   lastQuestionId: string | null

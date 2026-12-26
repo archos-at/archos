@@ -1,7 +1,7 @@
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { FeatureOffersProvider } from '@/features/feature-offers/offers-provider'
+import { FeatureOffersInProject, FeatureOffersProvider } from '@/features/feature-offers/offers-provider'
 import { OFFERS, type SettledAnswer } from '@/lib/features/offers'
 import { FollowUpsRail } from './FollowUpsRail'
 
@@ -40,7 +40,7 @@ describe('FollowUpsRail', () => {
 })
 
 describe('FollowUpsRail with an offer', () => {
-  const settled = (over: Partial<SettledAnswer>): SettledAnswer => ({ inProject: true, length: 1200, cards: new Set(), cites: new Set(), ...over })
+  const settled = (over: Partial<SettledAnswer>): SettledAnswer => ({ inProject: true, length: 1200, cards: new Set(), countedOnPlan: false, cites: new Set(), ...over })
   const answer = (over: Partial<SettledAnswer>) => ({
     settled: settled(over), messageId: 'm1', last: true, conversationId: 'c1', projectId: 'p1', inShort: () => 'Das Podest ist zu schmal.',
   })
@@ -70,6 +70,27 @@ describe('FollowUpsRail with an offer', () => {
       { 'offer:automation.tasks': { shownUnder: ['m1'], taken: true } },
     ])
     expect(screen.getByTestId('answer-offer')).toBe(offer)
+  })
+
+  it('counts no other offer as shown once one is taken', async () => {
+    render(
+      <FeatureOffersProvider offers={{ held, standing: {} }}>
+        <FollowUpsRail answer={answer({ kind: 'work', confidence: 'low' })} />
+      </FeatureOffersProvider>
+    )
+    await userEvent.click(within(screen.getByTestId('answer-offer')).getByRole('button'))
+    expect(asked().flatMap(Object.keys)).toEqual(['offer:automation.tasks', 'offer:automation.tasks'])
+  })
+
+  it('offers nothing while it is unknown what was offered before', () => {
+    render(
+      <FeatureOffersProvider offers={null}>
+        <FeatureOffersInProject held={held}>
+          <FollowUpsRail items={items} answer={answer({ kind: 'work' })} />
+        </FeatureOffersInProject>
+      </FeatureOffersProvider>
+    )
+    expect(screen.queryByTestId('answer-offer')).toBeNull()
   })
 
   it('leads to the page of the feature', () => {

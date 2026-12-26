@@ -17,7 +17,7 @@ import { lastProjectActivityByUser } from '@/lib/conversations/repository'
 import { listOpenIntakes } from '@/lib/project-intake/repository'
 import type { SetupStep } from '@/lib/project-intake/types'
 import { bestEffort } from '@/lib/best-effort'
-import { NO_OFFERS, offersTo, type OffersToPerson } from '@/lib/features/offers-of'
+import { offersTo, type OffersToPerson } from '@/lib/features/offers-of'
 import { isSetupOffered } from '@/lib/cad/offer'
 import { getOrganizationDisplayName, switchableOrganizations } from '@/lib/organizations/service'
 import { findOrganization } from '@/lib/organizations/repository'
@@ -53,7 +53,7 @@ export interface ShellChrome {
   cadSetupOffered: boolean
   cadAvailable: boolean
   officeLook: OfficeLookRights
-  featureOffers: OffersToPerson
+  featureOffers: OffersToPerson | null
 }
 
 export interface OfficeLookRights {
@@ -94,7 +94,7 @@ function emptyChrome(): ShellChrome {
     cadSetupOffered: false,
     cadAvailable: false,
     officeLook: NO_OFFICE_LOOK,
-    featureOffers: NO_OFFERS,
+    featureOffers: null,
   }
 }
 
@@ -204,6 +204,6 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
           holder: `${organizationId}:${userId}`,
         }
       : NO_OFFICE_LOOK,
-    featureOffers: (await featureOffers) ?? NO_OFFERS,
+    featureOffers: await featureOffers,
   }
 }

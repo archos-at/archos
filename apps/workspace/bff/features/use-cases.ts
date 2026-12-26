@@ -2,10 +2,7 @@ import type { features } from '@/i18n/dictionaries/en/features'
 import type { Nothing } from './feature'
 import type { FeatureId } from './map'
 
-/**
- * What an office gets done, with the features that help, in the order they are used. Kept wide on purpose: a new
- * feature joins one of these. The first that names a feature is where its page belongs.
- */
+/** Kept wide on purpose: a new feature joins one of these, and the first that names it is where its page belongs. */
 export const USE_CASES = {
   'run-project': [
     'projects.overview',
@@ -104,7 +101,7 @@ export type UseCaseId = keyof typeof USE_CASES
 export const USE_CASE_IDS = Object.keys(USE_CASES) as UseCaseId[]
 
 export const featuresFor = (id: UseCaseId): readonly FeatureId[] => USE_CASES[id]
-export const useCasesOf = (id: FeatureId): UseCaseId[] => USE_CASE_IDS.filter((useCase) => featuresFor(useCase).includes(id))
+export const caseIdsOf = (id: FeatureId): UseCaseId[] => USE_CASE_IDS.filter((useCase) => featuresFor(useCase).includes(id))
 
 export const SERVES_NO_USE_CASE = {
   'chat.feedback': 'tells the team how good an answer was',

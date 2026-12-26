@@ -57,6 +57,7 @@ export const MAIL = {
     proof: 'ui/features/documents/components/mail-thread/topic-chips.spec.tsx',
   },
   'mail.archive_import': {
+    opens: '/app/projects/[id]/files',
     flags: ['mail-import'],
     needs: DOCUMENT_WRITE_PERMISSIONS,
     uses: [{ event: 'document_uploaded', where: { source: ['mail'] } }],

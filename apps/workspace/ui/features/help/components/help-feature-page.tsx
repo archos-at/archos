@@ -1,18 +1,20 @@
+'use client'
+
 import type { JSX } from 'react'
 import Link from 'next/link'
 import { ArrowRight, MessageSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Item, ItemContent, ItemList } from '@/components/ui/item'
 import { PageHeader } from '@/components/ui/page-header'
-import { getTranslations } from '@/i18n/server'
+import { useTranslations } from '@/i18n'
 import { helpCopy } from '@/i18n/namespaces/help'
 import type { FeatureHelp, HelpLink } from '@/lib/features/help'
 import type { StepPart } from '@/lib/features/help-text'
 import { HelpLinks } from './help-links'
 import { HelpSection, Moments } from './help-section'
 
-export async function HelpFeaturePage({ page, askHref }: { page: FeatureHelp; askHref?: string }): Promise<JSX.Element> {
-  const t = await getTranslations(helpCopy)
+export function HelpFeaturePage({ page, askHref }: { page: FeatureHelp; askHref?: string }): JSX.Element {
+  const t = useTranslations(helpCopy)
   const above = page.partOf ? [page.partOf] : page.useCases.slice(0, 1)
   return (
     <article className="[&>*]:max-w-2xl" data-testid="help-feature">
@@ -24,8 +26,8 @@ export async function HelpFeaturePage({ page, askHref }: { page: FeatureHelp; as
         subtitleOnPhone
         action={
           page.opens && (
-            <Button asChild>
-              <Link href={page.opens} data-attr="help-feature-open">
+            <Button asChild data-attr="help-feature-open">
+              <Link href={page.opens}>
                 {t('open')}
                 <ArrowRight aria-hidden />
               </Link>
@@ -101,8 +103,8 @@ function Named({ links }: { links: readonly HelpLink[] }): JSX.Element {
     <ul className="flex flex-wrap gap-2">
       {links.map(({ href, title }) => (
         <li key={href}>
-          <Button asChild variant="secondary" size="sm">
-            <Link href={href} data-attr="help-page-open">
+          <Button asChild variant="secondary" size="sm" data-attr="help-page-open">
+            <Link href={href}>
               {title}
             </Link>
           </Button>

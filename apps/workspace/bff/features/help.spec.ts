@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ORG_PERMISSIONS, PROJECT_PERMISSIONS } from '@/lib/authz/permissions'
-import { asFeatureId, asUseCaseId, featureHelp, helpEntries, otherFeaturesHelp, useCasesHelp } from './help'
+import { asFeatureId, asUseCaseId, featureHelp, helpEntries, otherFeaturesHelp, helpByUseCase } from './help'
 import type { Holder } from './held'
 import { helpOfFeature } from './help-paths'
 import { FEATURE_IDS, featureOf, lineageOf, type FeatureId } from './map'
@@ -10,7 +10,7 @@ const EVERY_FLAG = [...new Set(FEATURE_IDS.flatMap((id) => featureOf(id).flags ?
 const EVERYTHING = [...Object.values(ORG_PERMISSIONS), ...Object.values(PROJECT_PERMISSIONS)]
 const everything: Holder = { featureFlags: EVERY_FLAG, may: new Set(EVERYTHING) }
 const PAGES = FEATURE_IDS.filter((id) => !featureOf(id).retired)
-const page = (id: FeatureId, projectId: string | null = 'p1') => featureHelp(everything, id, { locale: 'de', projectId })!
+const page = (id: FeatureId, inside: Holder | null = everything) => featureHelp(everything, id, { locale: 'de', project: inside && { id: 'p1', holder: inside } })!
 
 beforeEach(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
 afterEach(() => vi.unstubAllEnvs())
@@ -18,14 +18,14 @@ afterEach(() => vi.unstubAllEnvs())
 describe('the pages of the help', () => {
   it('holds one for every feature an office has, and none for one it has not switched on', () => {
     expect(PAGES.filter((id) => !page(id))).toEqual([])
-    expect(featureHelp({ ...everything, featureFlags: [] }, 'docs.measure', { locale: 'de', projectId: null })).toBeUndefined()
-    expect(featureHelp({ ...everything, featureFlags: [] }, 'docs.measure_scale', { locale: 'de', projectId: null })).toBeUndefined()
+    expect(featureHelp({ ...everything, featureFlags: [] }, 'docs.measure', { locale: 'de', project: null })).toBeUndefined()
+    expect(featureHelp({ ...everything, featureFlags: [] }, 'docs.measure_scale', { locale: 'de', project: null })).toBeUndefined()
   })
 
   /** Every link of every page a person can open. */
   const linksFor = (reader: Holder): string[] => {
-    const useCases = useCasesHelp(reader, 'de')
-    const pages = PAGES.flatMap((id) => featureHelp(reader, id, { locale: 'de', projectId: 'p1' }) ?? [])
+    const useCases = helpByUseCase(reader, 'de')
+    const pages = PAGES.flatMap((id) => featureHelp(reader, id, { locale: 'de', project: { id: 'p1', holder: reader } }) ?? [])
     return [
       ...useCases.flatMap(({ href, features }) => [href, ...features.flatMap((each) => [each.href, ...each.parts.map((part) => part.href)])]),
       ...otherFeaturesHelp(reader, 'de').map(({ href }) => href),
@@ -38,7 +38,7 @@ describe('the pages of the help', () => {
     const reader = { ...everything, featureFlags: EVERY_FLAG.filter((each) => each !== flag) }
     const without = PAGES.filter((id) => lineageOf(id).some((each) => featureOf(each).flags?.includes(flag)))
     const links = linksFor(reader)
-    expect(without.filter((id) => links.includes(helpOfFeature(id)) || featureHelp(reader, id, { locale: 'de', projectId: 'p1' }))).toEqual([])
+    expect(without.filter((id) => links.includes(helpOfFeature(id)) || featureHelp(reader, id, { locale: 'de', project: { id: 'p1', holder: reader } }))).toEqual([])
   })
 
   it('names nothing to a person who may only read what others with more rights use', () => {
@@ -46,7 +46,7 @@ describe('the pages of the help', () => {
     const without = PAGES.filter((id) => lineageOf(id).some((each) => featureOf(each).needs))
     const links = linksFor(reader)
     expect(without).toContain('office.admin')
-    expect(without.filter((id) => links.includes(helpOfFeature(id)) || featureHelp(reader, id, { locale: 'de', projectId: 'p1' }))).toEqual([])
+    expect(without.filter((id) => links.includes(helpOfFeature(id)) || featureHelp(reader, id, { locale: 'de', project: { id: 'p1', holder: reader } }))).toEqual([])
   })
 
   it('leads to pages that open, whatever the reader has', () => {
@@ -57,12 +57,12 @@ describe('the pages of the help', () => {
   })
 
   it('has no page for what nobody can start any more', () => {
-    expect(featureHelp(everything, 'chat.research', { locale: 'de', projectId: null })).toBeUndefined()
+    expect(featureHelp(everything, 'chat.research', { locale: 'de', project: null })).toBeUndefined()
   })
 
   it('names a control in a step by the words the app shows on it', () => {
     expect(page('docs.measure').steps.flat()).toContainEqual({ control: 'Messen' })
-    expect(featureHelp(everything, 'docs.measure', { locale: 'en', projectId: null })!.steps.flat()).toContainEqual({ control: 'Measure' })
+    expect(featureHelp(everything, 'docs.measure', { locale: 'en', project: null })!.steps.flat()).toContainEqual({ control: 'Measure' })
   })
 
   it('leads into the open project, and to the projects when none is open', () => {
@@ -70,6 +70,21 @@ describe('the pages of the help', () => {
     expect(page('docs.measure', null).opens).toBe('/app/projects')
     expect(page('memory.personal', null).opens).toBe('/app/memory')
     expect(page('person.help').opens).toBeUndefined()
+  })
+
+  it('leads to the projects rather than into one where the reader may not use it', () => {
+    const readsOnly: Holder = { ...everything, may: new Set(['project:view']) }
+    expect(page('projects.usage', readsOnly).opens).toBe('/app/projects')
+    expect(page('docs.filing', readsOnly).opens).toBe('/app/projects')
+  })
+
+  it('opens the archive import where an office without a project mailbox has it', () => {
+    const reader = { ...everything, featureFlags: EVERY_FLAG.filter((flag) => flag !== 'inbound-mail') }
+    expect(featureHelp(reader, 'mail.archive_import', { locale: 'de', project: { id: 'p1', holder: reader } })?.opens).toBe('/app/projects/p1/files')
+  })
+
+  it('explains the office to whoever may invite people', () => {
+    expect(featureHelp({ featureFlags: [], may: new Set(['org:members:manage']) }, 'office.admin', { locale: 'de', project: null })).toBeDefined()
   })
 
   it('names the whole on the page of a part, and the parts on the page of the whole', () => {
@@ -80,7 +95,7 @@ describe('the pages of the help', () => {
 
   it('lists every held feature under a use case or after them', () => {
     const listed = [
-      ...useCasesHelp(everything, 'de').flatMap(({ features }) => features.flatMap((each) => [each.href, ...each.parts.map(({ href }) => href)])),
+      ...helpByUseCase(everything, 'de').flatMap(({ features }) => features.flatMap((each) => [each.href, ...each.parts.map(({ href }) => href)])),
       ...otherFeaturesHelp(everything, 'de').map(({ href }) => href),
     ]
     expect(PAGES.map((id) => page(id).href).filter((href) => !listed.includes(href))).toEqual([])

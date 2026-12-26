@@ -12,10 +12,9 @@ import type { HelpEntry } from './help-search'
 import { stepParts, type HelpText, type StepPart, type UseCaseText } from './help-text'
 import { areaOf, featureOf, FEATURE_IDS, type FEATURES, lineageOf, parentOf, partsOf, type FeatureId } from './map'
 import { relatedTo } from './related'
-import { featuresFor, USE_CASE_IDS, useCasesOf, type UseCaseId } from './use-cases'
+import { featuresFor, USE_CASE_IDS, caseIdsOf, type UseCaseId } from './use-cases'
 
 export interface HelpLink {
-  /** The feature or use case it is about. */
   page: FeatureId | UseCaseId
   title: string
   summary: string
@@ -43,7 +42,7 @@ const textOf = (id: FeatureId, locale: Locale): HelpText => {
   return area[id.slice(id.indexOf('.') + 1)]!
 }
 
-const useCaseText = (id: UseCaseId, locale: Locale): UseCaseText => helpPagesCopy.messages[locale].useCases[id]
+const textOfUseCase = (id: UseCaseId, locale: Locale): UseCaseText => helpPagesCopy.messages[locale].useCases[id]
 
 const featureLink = (id: FeatureId, locale: Locale): HelpLink => ({
   page: id,
@@ -52,41 +51,49 @@ const featureLink = (id: FeatureId, locale: Locale): HelpLink => ({
   href: helpOfFeature(id),
 })
 
-const useCaseLink = (id: UseCaseId, locale: Locale): HelpLink => ({
+const linkToUseCase = (id: UseCaseId, locale: Locale): HelpLink => ({
   page: id,
   title: translatorFor(featuresCopy, locale)(`useCases.${id}`),
-  summary: useCaseText(id, locale).summary,
+  summary: textOfUseCase(id, locale).summary,
   href: helpOfUseCase(id),
 })
+
+/** The project a page leads into, and what the reader has in it, which may be less than elsewhere. */
+export interface OpenProject {
+  id: string
+  holder: Holder
+}
 
 const PROJECT_IN_ROUTE = '/app/projects/[id]'
 const EVERY_PROJECT = '/app/projects'
 
 /** Where the feature stands in the app: its own first page that opens without further choice, else that of its whole or its area. */
-function placeOf(id: FeatureId, projectId: string | null): string | undefined {
-  const firstOfArea = FEATURE_IDS.find((each) => areaOf(each) === areaOf(id))!
-  const routes = [...lineageOf(id), firstOfArea].flatMap((each): readonly (AppRoute | null)[] => {
+function placeOf(id: FeatureId, held: readonly FeatureId[], project: OpenProject | null): string | undefined {
+  const here = project ? featuresHeldBy(project.holder) : []
+  const inside = project && here.includes(id) ? project : null
+  const firstOfArea = (inside ? here : held).filter((each) => areaOf(each) === areaOf(id)).slice(0, 1)
+  const routes = [...lineageOf(id), ...firstOfArea].flatMap((each): readonly (AppRoute | null)[] => {
     const { opens, visits = [] } = featureOf(each)
     return opens === undefined ? visits : [opens]
   })
   const route = routes.find((each) => !each?.replace(PROJECT_IN_ROUTE, '').includes('['))
   if (!route) return undefined
   if (!route.startsWith(PROJECT_IN_ROUTE)) return route
-  return projectId ? route.replace('[id]', encodeURIComponent(projectId)) : EVERY_PROJECT
+  return inside ? route.replace('[id]', encodeURIComponent(inside.id)) : EVERY_PROJECT
 }
 
 const words = (part: StepPart, locale: Locale): StepPart => ('control' in part ? { control: shownLabel(part.control, locale) ?? '' } : part)
 
-const useCasesHeldBy = (held: ReadonlySet<FeatureId>): UseCaseId[] => USE_CASE_IDS.filter((id) => featuresFor(id).some((feature) => held.has(feature)))
+const heldUseCases = (held: ReadonlySet<FeatureId>): UseCaseId[] => USE_CASE_IDS.filter((id) => featuresFor(id).some((feature) => held.has(feature)))
 
-export function useCasesHelp(reader: Holder, locale: Locale): UseCaseHelp[] {
+export function helpByUseCase(reader: Holder, locale: Locale): UseCaseHelp[] {
   const held = new Set(featuresHeldBy(reader))
-  return useCasesHeldBy(held).map((id) => {
+  return heldUseCases(held).map((id) => {
     const named = featuresFor(id).filter((feature) => held.has(feature))
     const parts = (feature: FeatureId) => partsOf(feature).filter((part) => held.has(part) && named.includes(part))
     return {
-      ...useCaseLink(id, locale),
-      when: useCaseText(id, locale).when,
+      ...linkToUseCase(id, locale),
+      when: textOfUseCase(id, locale).when,
       features: named
         .filter((feature) => !lineageOf(feature).slice(1).some((whole) => named.includes(whole)))
         .map((feature) => ({ ...featureLink(feature, locale), parts: parts(feature).map((part) => featureLink(part, locale)) })),
@@ -94,19 +101,17 @@ export function useCasesHelp(reader: Holder, locale: Locale): UseCaseHelp[] {
   })
 }
 
-/** Every page the reader can open, for the search over all of them. */
 export function helpEntries(reader: Holder, locale: Locale): HelpEntry[] {
   const held = featuresHeldBy(reader)
   return [
-    ...useCasesHeldBy(new Set(held)).map((id) => ({ ...useCaseLink(id, locale), when: useCaseText(id, locale).when })),
+    ...heldUseCases(new Set(held)).map((id) => ({ ...linkToUseCase(id, locale), when: textOfUseCase(id, locale).when })),
     ...held.map((id) => ({ ...featureLink(id, locale), when: textOf(id, locale).when })),
   ]
 }
 
-/** Features no use case names still have a page, listed after the use cases. */
 export function otherFeaturesHelp(reader: Holder, locale: Locale): HelpLink[] {
   return featuresHeldBy(reader)
-    .filter((id) => useCasesOf(id).length === 0)
+    .filter((id) => caseIdsOf(id).length === 0)
     .map((id) => featureLink(id, locale))
 }
 
@@ -116,7 +121,7 @@ export const asUseCaseId = (id: string): UseCaseId | undefined => USE_CASE_IDS.f
 export function featureHelp(
   reader: Holder,
   id: FeatureId,
-  { locale, projectId }: { locale: Locale; projectId: string | null },
+  { locale, project }: { locale: Locale; project: OpenProject | null },
 ): FeatureHelp | undefined {
   const held = featuresHeldBy(reader)
   if (!held.includes(id)) return undefined
@@ -127,11 +132,11 @@ export function featureHelp(
     when,
     steps: steps.map((step) => stepParts(step).map((part) => words(part, locale))),
     ask,
-    useCases: useCasesOf(id).map((useCase) => useCaseLink(useCase, locale)),
+    useCases: caseIdsOf(id).map((useCase) => linkToUseCase(useCase, locale)),
     partOf: parent && featureLink(parent, locale),
     parts: partsOf(id).filter((part) => held.includes(part)).map((part) => featureLink(part, locale)),
     related: relatedTo(id, held).map((other) => featureLink(other, locale)),
-    opens: placeOf(id, projectId),
+    opens: placeOf(id, held, project),
   }
 }
 

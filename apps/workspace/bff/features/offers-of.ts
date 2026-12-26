@@ -9,8 +9,6 @@ export interface OffersToPerson {
   standing: Partial<Record<OfferedFeature, OfferStanding>>
 }
 
-export const NO_OFFERS: OffersToPerson = { held: [], standing: {} }
-
 function offeredTo(holder: Holder): OfferedFeature[] {
   const held: ReadonlySet<string> = new Set(featuresHeldBy(holder))
   return OFFERS.filter((offer: Offer & { needs?: Parameters<typeof mayUse>[1] }) => held.has(offer.feature) && mayUse(holder, offer.needs)).map(

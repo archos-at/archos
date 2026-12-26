@@ -2,7 +2,9 @@ import type { Feature } from '../feature'
 
 export const OFFICE = {
   'office.admin': {
-    needs: ['org:settings:manage'],
+    needs: [
+      'org:settings:manage', 'org:members:manage', 'org:models:manage', 'org:budgets:manage', 'org:audit:view', 'org:downloads:view',
+    ],
     uses: ['organization_created'],
     visits: [
       '/app/organization', '/app/organization/access', '/app/organization/budgets', '/app/organization/cad',

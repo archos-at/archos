@@ -23,7 +23,7 @@ export const KNOWLEDGE = {
       'base-knowledge-edition-as-of', 'classification-evaluate', 'citation-format', 'citation-style-get', 'passage-check',
       'coverage-get', 'knowledge-base-get', 'norm-list', 'knowledge-document-get',
     ],
-    proof: 'ui/features/knowledge/components/ris-document-dialog.spec.tsx',
+    proof: 'bff/passage-check/service.spec.ts',
   },
   'knowledge.web': {
     flags: ['web-search'],

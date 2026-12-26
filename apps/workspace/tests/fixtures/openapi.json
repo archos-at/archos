@@ -45645,15 +45645,14 @@
             "in": "query",
             "required": false,
             "schema": {
-              "default": "en",
-              "description": "The language to answer in: the person’s.",
+              "description": "The language to answer in; omit for the one the person reads the app in.",
               "type": "string",
               "enum": [
                 "en",
                 "de"
               ]
             },
-            "description": "The language to answer in: the person’s."
+            "description": "The language to answer in; omit for the one the person reads the app in."
           }
         ],
         "responses": {

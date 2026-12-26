@@ -6,12 +6,13 @@ import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
 import type { Feature, Nothing } from './feature'
 import type { FEATURES, FeatureId } from './map'
 
-/** What a settled answer holds, as fields the turn already carries. Never its text. */
 export interface SettledAnswer {
   readonly inProject: boolean
   readonly kind?: AnswerKind
   readonly length: number
   readonly cards: ReadonlySet<AnswerCard['type']>
+  /** Symbols counted on a page of a PDF: the surest sign that the page is a plan. */
+  readonly countedOnPlan: boolean
   readonly cites: ReadonlySet<SourceKind>
   readonly confidence?: 'low' | 'medium' | 'high'
 }
@@ -20,11 +21,8 @@ type OperationOf<Id extends FeatureId> = (typeof FEATURES)[Id] extends { readonl
 
 interface OfferOf<Id extends FeatureId> {
   readonly feature: Id
-  /** What taking the offer leads to: one of the feature's own operations. */
   readonly through: OperationOf<Id>
-  /** `ask` fills the message box and the person sends it; `hand-over` opens the dialog of that name. */
   readonly opens: 'ask' | 'hand-over'
-  /** What taking it takes, where that is more than the feature itself needs. */
   readonly needs?: Feature['needs']
   readonly fits: (answer: SettledAnswer) => boolean
 }
@@ -35,13 +33,12 @@ const showsAny = (answer: SettledAnswer, ...types: AnswerCard['type'][]): boolea
 
 const FILE_NOTE_MIN_CHARS = 900
 
-/** The first that fits is offered, so what an answer shows stands before what kind of answer it is. */
 export const OFFERS = [
   {
     feature: 'docs.measure_rooms',
     through: 'document-rooms-read',
     opens: 'ask',
-    fits: (answer) => showsAny(answer, 'look') && !answer.cites.has('measurement'),
+    fits: (answer) => answer.countedOnPlan && !answer.cites.has('measurement'),
   },
   {
     feature: 'model.check',
@@ -76,7 +73,6 @@ export const OFFERS = [
 export type Offer = (typeof OFFERS)[number]
 export type OfferedFeature = Offer['feature']
 
-/** The answers an offer stood under, and whether it was taken. */
 export interface OfferStanding {
   readonly shownUnder: readonly string[]
   readonly taken: boolean
@@ -100,6 +96,16 @@ export function offerUnder(answer: SettledAnswer, at: { messageId: string; last:
 }
 
 export const preferenceOf = (feature: OfferedFeature): `offer:${OfferedFeature}` => `offer:${feature}`
+
+/** Two devices each know a part of what was offered: every showing counts, and what was taken once stays taken. */
+export function withStandingsJoined(stored: Readonly<Record<string, unknown>>, patch: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const before = standingFrom(stored)
+  const joined = Object.entries(standingFrom(patch)).map(([feature, { shownUnder, taken }]) => {
+    const known = before[feature as OfferedFeature] ?? NEVER_OFFERED
+    return [preferenceOf(feature as OfferedFeature), { shownUnder: [...new Set([...known.shownUnder, ...shownUnder])], taken: known.taken || taken }]
+  })
+  return { ...patch, ...Object.fromEntries(joined) }
+}
 
 export function standingFrom(prefs: Readonly<Record<string, unknown>>): Partial<Record<OfferedFeature, OfferStanding>> {
   return Object.fromEntries(

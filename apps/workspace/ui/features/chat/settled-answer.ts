@@ -17,6 +17,7 @@ export function settledAnswer(message: Answer, projectId: string | null | undefi
     kind: message.answerMeta?.kind,
     length: message.content.trim().length,
     cards: new Set((message.cards ?? []).flatMap((card) => (card ? [card.type] : []))),
+    countedOnPlan: (message.cards ?? []).some((card) => card?.type === 'look' && Boolean(card.counts?.length) && /\.pdf$/i.test(card.document.name)),
     cites: new Set((message.citations ?? []).flatMap(({ kind }) => (kind ? [kind] : []))),
     confidence: message.answerConfidence,
   }
