@@ -207,7 +207,20 @@ async def _colors_off_view_kept(instance: Instance) -> None:
     instance.camera.forget()
 
 
+async def end_highlight_of_an_earlier_project_or_connector(instance: Instance) -> None:
+    if instance.colors_known:
+        return
+    try:
+        await _highlight(instance, {})
+    except CallFailed as error:
+        if error.code == "unavailable":
+            instance.colors_known = False
+            raise
+        log.warning("A highlight left in Archicad was not ended: %s", error.code)
+
+
 async def _highlight(instance: Instance, colors: dict[str, list[int]]) -> None:
+    instance.colors_known = True
     asked: dict = {"elements": as_elements(colors), "highlightedColors": list(colors.values())}
     if colors:
         asked["nonHighlightedColor"] = DIMMED
