@@ -328,7 +328,7 @@ export function IntakeSetupView({
               )}
 
               {children}
-              {tray && !uploadStep && !done && <div className="mb-6">{tray}</div>}
+              {tray && !uploadStep && !done && <div className="mb-6 lg:pr-10">{tray}</div>}
 
               {step === 'project' && <ProjectStep {...stepProps} client={participantsClient} />}
               {step === 'filing' && (

@@ -29,6 +29,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { formatBytes } from '@/lib/format'
+import { isFiledUnread } from '@/shared/config/project-formats'
 import { cn } from '@/lib/utils'
 import { FilingSuggestionSlot, useFilingHighlighted } from './filing-suggestion'
 import { FilingViewBar } from './filing-bar'
@@ -276,6 +277,7 @@ function UploadRow({
     file.serverFileId ?? (file.replacesHeld?.ownUpload ? file.replacesHeld.documentId : null) ?? null
   const heldVerdict = isHeldBack ? quarantineVerdictOf(file) : null
   const unchanged = file.unchanged === true && phase === 'ready'
+  const filedUnread = isFiledUnread(file.fileName)
   const canDismiss = (phase === 'canceled' || isFailed || isHeldBack) && onDismiss !== undefined
   const canRetry = isFailed && mayRetryUpload(file)
   const showsSizeInline = phase === 'uploading' || phase === 'queued'
@@ -330,7 +332,7 @@ function UploadRow({
             reading row: the header's sweep is the batch's one loop. */}
         <span
           className={cn(
-            unchanged ? 'sm:min-w-28' : 'sm:w-28',
+            unchanged || filedUnread ? 'sm:min-w-28' : 'sm:w-28',
             'flex shrink-0 items-center text-xs font-medium tabular-nums sm:justify-end'
           )}
           data-testid={unchanged ? 'upload-row-unchanged' : undefined}

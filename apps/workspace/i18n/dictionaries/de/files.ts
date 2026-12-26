@@ -54,7 +54,7 @@ export const files: typeof en.files = {
       unchanged: 'Unverändert – bereits vorhanden',
       held: 'Zurückgehalten',
       stored: 'Abgelegt',
-      filedUnread: 'Abgelegt, {productName} kann diese Datei nicht lesen',
+      filedUnread: 'Abgelegt, nicht lesbar',
       canceled: 'Abgebrochen',
       failed: 'Fehlgeschlagen',
     },

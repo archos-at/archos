@@ -52,7 +52,7 @@ export const files = {
       unchanged: 'Unchanged – already here',
       held: 'Held back',
       stored: 'Filed',
-      filedUnread: 'Filed, {productName} cannot read this file',
+      filedUnread: 'Filed, not readable',
       canceled: 'Canceled',
       failed: 'Failed',
     },
