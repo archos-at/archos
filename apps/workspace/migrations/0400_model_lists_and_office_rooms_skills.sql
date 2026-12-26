@@ -2,7 +2,7 @@
 -- and keeps its door, window and room lists as one workbook that is refreshed with
 -- what people added; `office-rooms` draws a room from the office's favorites.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- model-lists: 6 files, revision ca6b2df2ad3ed58a98444a19544c38f9f50ef2c11b53df960debced152c248a0
+-- model-lists: 6 files, revision c3a1712fb5235162947683bbbb55631a42783c309d95c83f2c4179a1c992fc73
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'model-lists',
@@ -39,7 +39,7 @@ The totals, then only what is wrong: `findings` holds numbers given twice, eleme
 
 A refusal of the script names what the person has to change in their workbook. Pass it on; do not work around it by writing over the file.$s_3e8c627b$,
   $s_540b8a2b${"title":"Counts and lists from the open model"}$s_540b8a2b$::jsonb,
-  true, 'always', 'ca6b2df2ad3ed58a98444a19544c38f9f50ef2c11b53df960debced152c248a0', 'migration'
+  true, 'always', 'c3a1712fb5235162947683bbbb55631a42783c309d95c83f2c4179a1c992fc73', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -173,12 +173,12 @@ export default async function () {
   return follow('IF(D5>2,$D$5*A1,"D5")&SUM(D:D)&Rooms!D5', moved);
 }
 $f_ec08a2a1$, 'UTF8'), 4828, 'ec08a2a13812aa36534b852363ae2f5f741261c510b05888d7cc9f1cddb4d7f3', true),
-  ('scripts/model-lists.js', convert_to($f_7ae8f6c4$import { readFile, writeFile } from "node:fs/promises";
+  ('scripts/model-lists.js', convert_to($f_d149892f$import { readFile, writeFile } from "node:fs/promises";
 import { excelDesign, excelFile, logo, place, title as sheetTitle } from "/workspace/skills/xlsx/scripts/room-schedule.js";
-import { isFilled, keep, letters, markOf, openEarlier, plain } from "./kept-sheets.js";
-import { natural, readModel } from "./read-model.js";
-import { sampleModel } from "./sample-model.js";
-import { WORDS } from "./words.js";
+import { isFilled, keep, letters, markOf, openEarlier, plain } from "/workspace/skills/model-lists/scripts/kept-sheets.js";
+import { natural, readModel } from "/workspace/skills/model-lists/scripts/read-model.js";
+import { sampleModel } from "/workspace/skills/model-lists/scripts/sample-model.js";
+import { WORDS } from "/workspace/skills/model-lists/scripts/words.js";
 
 const TYPES = { doors: "Door", windows: "Window", rooms: "Zone" };
 const COLUMNS = {
@@ -416,8 +416,8 @@ export default async function () {
   const again = await modelLists({ read: sampleModel(), project: "Sample school", before: file });
   return { ...first, upToDate: again.upToDate };
 }
-$f_7ae8f6c4$, 'UTF8'), 15868, '7ae8f6c4464e2c16d978eed1910be235a643f345713b7b8b8cfd48fac36184c4', true),
-  ('scripts/read-model.js', convert_to($f_beebf1f7$import { sampleModel } from "./sample-model.js";
+$f_d149892f$, 'UTF8'), 16012, 'd149892f8710718438f6cda7a1e8a82e7dcc852618044bb44f9d1a96c115f063', true),
+  ('scripts/read-model.js', convert_to($f_fa480a55$import { sampleModel } from "/workspace/skills/model-lists/scripts/sample-model.js";
 
 const BATCH = 500;
 const FLOOR_PLAN = [{ databaseId: { guid: "d5d16dd4-093f-4674-895d-410d634d8c7e" } }];
@@ -604,7 +604,7 @@ export default async function () {
   const { groups, findings, unreadable } = await readModel(sampleModel());
   return { groups: groups.map(({ key, total }) => ({ key, total })), findings, unreadable };
 }
-$f_beebf1f7$, 'UTF8'), 11404, 'beebf1f7db42214099988c562fc0bf8d12ca8cfdd5c705111955f7b32cfe703d', true),
+$f_fa480a55$, 'UTF8'), 11440, 'fa480a55a0b4f6edd5616782df72e30156cebb4cc4c4d7ed01665021273300b4', true),
   ('scripts/sample-model.js', convert_to($f_93e00572$const id = (letter, number) => `${letter}0000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
 const at = (x, y) => ({ x, y });
 const [BRICK, CONCRETE] = [id("A", 1), id("A", 2)];
@@ -670,13 +670,13 @@ export default async function () {
 $f_de9b74a9$, 'UTF8'), 2122, 'de9b74a995df6947beb19d0b1af8719135871b5f7814e4f6d9a0dc09e8260782', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'model-lists'
-  AND "platform_skills"."revision" = 'ca6b2df2ad3ed58a98444a19544c38f9f50ef2c11b53df960debced152c248a0'
+  AND "platform_skills"."revision" = 'c3a1712fb5235162947683bbbb55631a42783c309d95c83f2c4179a1c992fc73'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'model-lists' AND "created_by" = 'migration' AND "revision" = 'ca6b2df2ad3ed58a98444a19544c38f9f50ef2c11b53df960debced152c248a0'
+WHERE "name" = 'model-lists' AND "created_by" = 'migration' AND "revision" = 'c3a1712fb5235162947683bbbb55631a42783c309d95c83f2c4179a1c992fc73'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 -- office-rooms: 2 files, revision 494160955de0d2ac5c8b915f2cfcc6d15e51de5c755369a7af36dd48461617e6
