@@ -55,15 +55,18 @@ export const documentUploadFields = {
     .literal('name')
     .optional()
     .describe('Send "name" only when a reviewer released this file’s name from the upload screening.'),
-  mailRelease: z
-    .literal('project')
-    .optional()
-    .describe('For an .eml or .msg filed in a project: send "project" only when the person said that the whole project may see it. Without it, only the uploader and the project leads do.'),
   uploadBatchId: z
     .string()
     .guid()
     .optional()
     .describe('The batch uuid given to document-upload-batch `act: open`, to file this upload under that batch.'),
+} satisfies Record<string, z.ZodType>
+
+export const mailReleaseField = {
+  mailRelease: z
+    .literal('project')
+    .optional()
+    .describe('For an .eml or .msg filed in a project: send "project" only when the person said that the whole project may see it. Without it, only the uploader and the project leads do.'),
 } satisfies Record<string, z.ZodType>
 
 export const uploadConflictField = {

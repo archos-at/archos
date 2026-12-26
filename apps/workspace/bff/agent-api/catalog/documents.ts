@@ -20,7 +20,7 @@ import { stagedFileIdField, stagedFileNameField, uploadLinkRequestSchema } from 
 import { OLDER_REVISION_CHOICES } from '@/lib/documents/sheet-revisions-wire'
 import { workspaceSearchOperations } from './workspace-search-operations'
 import type { AgentOperation } from '../operation'
-import { MAX_UPLOAD_BYTES, documentUploadFields, uploadBodySchemaWith, uploadConflictField } from '../upload-wire'
+import { MAX_UPLOAD_BYTES, documentUploadFields, mailReleaseField, uploadBodySchemaWith, uploadConflictField } from '../upload-wire'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { fileRunParams } from './file-run-params'
 
@@ -48,6 +48,7 @@ const uploadBody = uploadBodySchemaWith({
   stagedFileId: stagedFileIdField.optional(),
   name: stagedFileNameField.optional(),
   ...documentUploadFields,
+  ...mailReleaseField,
   ...uploadConflictField,
 }, { file: 'optional' })
 const projectUploadExample = {

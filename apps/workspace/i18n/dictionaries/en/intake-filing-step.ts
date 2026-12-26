@@ -73,9 +73,9 @@ export const intakeFilingStep = {
     question: '{count, plural, one {Who may see the e-mail?} other {Who may see the # e-mails?}}',
     why: '{productName} does not read e-mails, so it cannot check whether they say anything confidential.',
     held: 'Only me and the project leads',
-    heldHint: 'A project lead can release them later.',
+    heldHint: '{count, plural, one {A project lead can release it later.} other {A project lead can release them later.}}',
     project: 'Everyone in the project',
-    projectHint: 'Whoever may open the folder sees them at once.',
+    projectHint: '{count, plural, one {Whoever may open the folder sees it at once.} other {Whoever may open the folder sees them at once.}}',
   },
   arrival: {
     eyebrow: 'Arrived',

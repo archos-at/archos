@@ -20,8 +20,8 @@ export function MailReleaseQuestion({
   const id = useId()
   if (count === 0) return null
   const options = [
-    { value: 'held', label: t('mails.held'), hint: t('mails.heldHint') },
-    { value: 'project', label: t('mails.project'), hint: t('mails.projectHint') },
+    { value: 'held', label: t('mails.held'), hint: t('mails.heldHint', { count }) },
+    { value: 'project', label: t('mails.project'), hint: t('mails.projectHint', { count }) },
   ]
   return (
     <FilingCard data-testid="filing-mail-question">
