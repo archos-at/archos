@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { check, index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import type { TemplateCadence, TemplateCategory, TemplateGroundingSlot } from '@/lib/task-templates/wire'
+import type { TaskBrief } from '@/lib/tasks/brief'
 import { projects } from './projects'
 
 export const taskTemplates = pgTable(
@@ -14,6 +15,7 @@ export const taskTemplates = pgTable(
     prompt: text('prompt').notNull(),
     skillName: text('skill_name'),
     grounding: jsonb('grounding').$type<TemplateGroundingSlot>().notNull(),
+    brief: jsonb('brief').$type<TaskBrief>(),
     cadence: text('cadence').$type<TemplateCadence>().notNull(),
     scheduleCron: text('schedule_cron'),
     createdBy: text('created_by').notNull(),

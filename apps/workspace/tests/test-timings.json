@@ -2760,8 +2760,6 @@
   "ui/features/skills/lib/skill-activity.spec.ts": 70,
   "ui/features/skills/lib/skill-document.spec.ts": 14,
   "ui/features/skills/lib/slash-command.spec.ts": 10,
-  "ui/features/tasks/components/run-page.spec.tsx": 510,
-  "ui/features/tasks/components/run-result.spec.tsx": 863,
   "ui/features/tasks/components/task-card-hydration.spec.tsx": 218,
   "ui/features/tasks/components/task-list.spec.tsx": 757,
   "ui/features/tasks/components/task-page.spec.tsx": 667,

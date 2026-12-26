@@ -5,6 +5,7 @@ import { fetchBackendJobOutcome, type BackendJobOutcome } from '@/lib/jobs/backe
 import * as taskRepository from '@/lib/tasks/repository'
 import { recordRunOutcome, type TaskOutcome } from '@/lib/tasks/service'
 import { endingOfClosedRun } from './run-ending'
+import { RUN_STATUSES_WITH_A_JOB } from '@/lib/tasks/task-vocabulary'
 import { runDisplayStatus } from './run-vocabulary'
 import { readRunMessage, settleRunLedger, writeRunReport } from './service'
 
@@ -155,7 +156,7 @@ export async function reconcileRunWithEnding(
   if (decision.kind === 'wait') return { verdict: 'waiting' }
 
   await settleRunMessage(run, decision)
-  const recorded = await recordRunOutcome(run, decision.outcome, { onlyIfActive: true })
+  const recorded = await recordRunOutcome(run, decision.outcome, { onlyIfActive: true, from: RUN_STATUSES_WITH_A_JOB })
   return recorded.closed ? { verdict: 'closed', ending: decision.outcome.status } : { verdict: 'already-closed' }
 }
 

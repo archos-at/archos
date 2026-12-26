@@ -60,7 +60,7 @@ a row is. Edit the file, then save it with `view-update` (it needs the view's
 reads only that day in `query_log`: a lambda (`arrayFirst`) or `person_id`
 in the view makes PostHog read every row.
 
-The three generated views come from [`configs/product-features.yaml`](../../configs/product-features.yaml)
-through `scripts/generate/feature_views.py` (`task generate`). Change the YAML, regenerate,
-then paste each changed view with `view-update`. `tests/test_feature_map.py` fails a product
-event, catalogue row, app route or click label the YAML does not place.
+The three generated views come from the feature map, [`apps/workspace/bff/features`](../../apps/workspace/bff/features/map.ts)
+(`task features` prints it). Change the map, run `task generate`, then paste each changed view with
+`view-update`. The type check fails a product event or app route the map does not place, and a
+feature that serves no use case; `map.spec.ts` fails a click label no control carries.

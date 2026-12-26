@@ -198,7 +198,7 @@ describe('ProjectChatClient ?session= hydration', () => {
   test('leaves a genuinely unknown id alone for stale handling', () => {
     chatState.conversations = [conversation({ id: 'conv-1' })]
     chatState.serverSides = { 'project:p1': { ids: ['conv-1'], since: 2_000 } }
-    chatState.linkAsks = { 'conv-gone': { at: 1_000 } }
+    chatState.linkAsks = { 'conv-gone': { at: 1_000, unanswered: true } }
     mockSearchParams = new URLSearchParams('session=conv-gone')
 
     render(<ProjectChatClient {...clientProps} />)

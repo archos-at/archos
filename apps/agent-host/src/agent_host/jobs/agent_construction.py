@@ -38,6 +38,7 @@ def _create_agent_instance(
     verbose: bool,
     callbacks: list,
     job_id: str | None = None,
+    chat=None,
 ):
     from agent.agents.intake.register import ProjectIntakeAgentConfig
     from agent.core.register import ResearchAgentConfig
@@ -54,6 +55,6 @@ def _create_agent_instance(
         )
 
     if isinstance(fn_config, ResearchAgentConfig):
-        return agent_cls(llm_provider=llm_provider, tools=tools, research_config=fn_config)
+        return agent_cls(llm_provider=llm_provider, tools=tools, research_config=fn_config, chat=chat)
 
     raise TypeError(f"No agent is built from a {type(fn_config).__name__}")

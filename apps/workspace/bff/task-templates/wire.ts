@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { TaskBrief } from '@/lib/tasks/brief'
 import type { GroundingGuideline } from '@/lib/tasks/grounding'
 
 const TEMPLATE_SOURCES = ['builtin', 'office'] as const
@@ -28,6 +29,7 @@ export interface TaskTemplateView {
   skillName: string | null
   prompt: string
   grounding: TemplateGroundingSlot
+  brief?: TaskBrief | null
   cadence: TemplateCadence
   scheduleCron: string | null
   createdByName: string | null

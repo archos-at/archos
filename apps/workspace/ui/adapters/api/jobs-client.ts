@@ -1,5 +1,6 @@
 import type { TaskPage, TaskRunPage, TaskRunView, TaskView } from '@/lib/tasks/task-wire'
-import type { TaskKind } from '@/lib/tasks/task-vocabulary'
+import type { TaskKind, TaskReview } from '@/lib/tasks/task-vocabulary'
+import type { TaskBriefInput } from '@/lib/tasks/brief'
 import type { RerunMode, TaskGrounding } from '@/lib/tasks/grounding'
 import type { EditTemplateInput, SaveAsTemplateInput, TaskTemplatePage, TaskTemplateView } from '@/lib/task-templates/wire'
 import { ApiRequestError } from './api-error'
@@ -17,6 +18,7 @@ export interface CreateJobInput {
   dataSources?: string[] | null
   grounding?: TaskGrounding | null
   templateId?: string | null
+  brief?: TaskBriefInput | null
   enabled?: boolean
   scheduleCron?: string | null
   scheduleTimezone?: string
@@ -38,8 +40,8 @@ export class JobApiError extends ApiRequestError {
   readonly code: string | null
   readonly serverMessage: string | null
 
-  constructor(message: string, status: number, code: string | null, serverMessage: string | null) {
-    super(message, status)
+  constructor(message: string, status: number, code: string | null, serverMessage: string | null, details: Readonly<Record<string, unknown>> | null = null) {
+    super(message, status, null, details)
     this.name = 'JobApiError'
     this.code = code
     this.serverMessage = serverMessage
@@ -54,26 +56,27 @@ const runsBase = (projectId: string): string =>
 
 const parseErrorEnvelope = async (
   response: Response,
-): Promise<{ message: string | null; code: string | null }> => {
+): Promise<{ message: string | null; code: string | null; details?: Readonly<Record<string, unknown>> | null }> => {
   const text = await response.text().catch(() => '')
   if (!text) return { message: null, code: null }
   try {
-    const parsed = JSON.parse(text) as { error?: unknown; code?: unknown }
+    const parsed = JSON.parse(text) as { error?: unknown; code?: unknown; details?: Readonly<Record<string, unknown>> }
     const message = typeof parsed.error === 'string' ? parsed.error : null
     const code = typeof parsed.code === 'string' ? parsed.code : null
-    return { message, code: code ?? null }
+    return { message, code: code ?? null, details: parsed.details }
   } catch {
     return { message: text, code: null }
   }
 }
 
 const throwJobApiError = async (response: Response, context: string): Promise<never> => {
-  const { message, code } = await parseErrorEnvelope(response)
+  const { message, code, details } = await parseErrorEnvelope(response)
   throw new JobApiError(
     `${context}: ${response.status}${message ? ` - ${message}` : ''}`,
     response.status,
     code,
     message,
+    details,
   )
 }
 
@@ -84,6 +87,27 @@ export const listJobs = async (projectId: string): Promise<Job[]> => {
   if (!response.ok) await throwJobApiError(response, 'Failed to list tasks')
   const data = (await response.json()) as Partial<TaskPage>
   return data.tasks ?? []
+}
+
+export const getJob = async (projectId: string, jobId: string): Promise<Job> => {
+  const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}`, { headers: jsonHeaders })
+  if (!response.ok) await throwJobApiError(response, 'Failed to read the task')
+  return (await response.json()) as Job
+}
+
+export interface ReviewConfirmations {
+  release?: boolean
+  intoProjectFiles?: boolean
+}
+
+export const reviewRun = async (projectId: string, runId: string, decision: TaskReview, confirmed: ReviewConfirmations = {}): Promise<JobRun> => {
+  const response = await fetch(`${runsBase(projectId)}/${encodeURIComponent(runId)}/review`, {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify({ decision, ...confirmed }),
+  })
+  if (!response.ok) await throwJobApiError(response, 'Failed to review the run')
+  return ((await response.json()) as { run: JobRun }).run
 }
 
 export const createJob = async (projectId: string, input: CreateJobInput): Promise<Job> => {
@@ -115,6 +139,7 @@ export const deleteJob = async (projectId: string, jobId: string): Promise<void>
   const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}`, {
     method: 'DELETE',
     headers: jsonHeaders,
+    keepalive: true,
   })
   if (!response.ok) await throwJobApiError(response, 'Failed to delete job')
 }

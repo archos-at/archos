@@ -9,6 +9,7 @@ import { requireResourceAccess } from '@/lib/sharing/access'
 import { confirmAcceptedFacts } from '@/lib/project-profile/patch-engine'
 import { patchProjectProfile } from '@/lib/project-profile/profile-service'
 import { addProjectMemoryItem, createOrganizationMemoryItem } from '@/lib/projects/service'
+import type { TaskChoices } from '@/lib/tasks/brief'
 import type { ConfirmedNorm, MemoryPayload, ProjectProfilePayload, ProposedChangeResult } from './types'
 
 export interface ApplyContext {
@@ -21,6 +22,7 @@ export interface ApplyContext {
   proposalId?: string
   norms?: readonly ConfirmedNorm[]
   without?: readonly string[]
+  task?: TaskChoices
 }
 
 const NOTE_LABEL_WORDS = 12

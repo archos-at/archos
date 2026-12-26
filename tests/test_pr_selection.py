@@ -261,7 +261,6 @@ def test_a_script_that_is_gone_forces_the_full_suite(mod):
                 "tests/test_files_adopt_stored_objects.py",
             },
         ),
-        ("scripts/generate/feature_views.py", {"tests/test_feature_map.py"}),
         ("scripts/release_notes/rules.py", {"tests/test_release_notes.py"}),
         ("ci/checks/check_data_flow_register.py", {"tests/test_data_flow_register.py", "tests/test_check_docs.py"}),
         ("ci/checks/repo_files.py", {"tests/test_check_comments.py", "tests/test_check_nesting.py"}),
@@ -451,19 +450,8 @@ def test_the_inputs_the_product_reads_at_run_time_run_every_suite_in_the_real_tr
     assert mod.decide_rls([path], real_specs, code)[0] == "full"
 
 
-def test_the_feature_map_selects_its_own_test_in_the_real_tree(mod, real_tests, real_specs):
-    changed = ["configs/product-features.yaml"]
-    code = mod.run_time_inputs.code_naming(changed)
-
-    mode, extra, reason = mod.decide_python(changed, real_tests, recorded=True, code=code)
-
-    assert mode == "select", reason
-    assert {"tests/test_feature_map.py", "tests/test_data_flow_register.py", "tests/test_check_docs.py"} <= set(extra)
-    assert mod.decide_rls(changed, real_specs, code)[0] == "select"
-
-
 def test_a_view_the_feature_map_generates_selects_the_test_that_reads_every_query(mod, real_tests):
-    changed = ["configs/product-features.yaml", "deploy/posthog/views/feature_events.sql"]
+    changed = ["deploy/posthog/views/feature_events.sql"]
     code = mod.run_time_inputs.code_naming(changed)
 
     assert "tests/test_posthog_alert_sources.py" in mod.decide_python(changed, real_tests, recorded=True, code=code)[1]

@@ -31,7 +31,7 @@ const task: TaskRunView = {
 const row = (): ReactElement => (
   <I18nProvider initialLocale="de">
     <ul>
-      <TaskRunRow task={task} onSelect={() => {}} />
+      <TaskRunRow projectId="p1" task={task} />
     </ul>
   </I18nProvider>
 )
