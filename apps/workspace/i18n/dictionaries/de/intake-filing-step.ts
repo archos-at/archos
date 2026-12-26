@@ -2,13 +2,13 @@ import type { en } from '../en'
 
 export const intakeFilingStep: typeof en.intakeFilingStep = {
   head: {
-    title: 'Welche Ordner soll {productName} lesen?',
-    choose:
-      'Wählen Sie den Projektordner auf dem Büroserver. Bevor etwas hochgeladen wird, sehen Sie ihn als Baum und entscheiden Ordner für Ordner, was {productName} liest.',
-    chosen: '{name} · {count, plural, one {# Datei} other {# Dateien}}. Ausgeschaltetes bleibt auf dem Büroserver.',
+    title: 'Unterlagen ablegen',
+    choose: 'Ziehen Sie den ganzen Projektordner hierher. {productName} lässt Sicherungen, alte Stände und Sensibles weg und zeigt Ihnen vor dem Hochladen, was bleibt.',
+    readyTitle: 'Bereit zum Hochladen',
+    ready: '{productName} hat den Ordner durchgesehen und vorgewählt.',
     other: 'Anderen Ordner wählen',
     uploadingTitle: 'Die Unterlagen sind unterwegs',
-    uploading: 'Prüfen Sie im Dialog, wohin jede Datei kommt. {productName} beginnt zu lesen, sobald sie angekommen sind.',
+    uploading: '{productName} beginnt zu lesen, sobald sie angekommen sind, zuerst das, was für den Steckbrief zählt.',
     arrivedTitle: 'Die Unterlagen sind angekommen',
     arrived: '{productName} bereitet sie zum Lesen vor. Sie können inzwischen weitergehen.',
     inProjectTitle: 'Die Unterlagen sind im Projekt',
@@ -44,11 +44,6 @@ export const intakeFilingStep: typeof en.intakeFilingStep = {
   },
   summary: {
     label: 'Zusammenfassung',
-    reads: '{productName} liest',
-    files: '{count, plural, one {# Datei} other {# Dateien}}',
-    left: '{size} · {what} ausgelassen',
-    leftFolders: '{count, plural, one {# Ordner} other {# Ordner}}',
-    allIn: '{size} · alle Ordner eingeschaltet',
     reasons: {
       backup: 'Sicherungen',
       old: 'alte Stände',
@@ -56,7 +51,36 @@ export const intakeFilingStep: typeof en.intakeFilingStep = {
       system: 'Systemordner',
     },
   },
+  choice: {
+    folders: '{count, plural, one {# Ordner} other {# Ordner}} · {size}',
+    uploading: '{count, plural, one {# Datei wird hochgeladen} other {# Dateien werden hochgeladen}}',
+    nothingStays: 'Sicherungen, alte Stände oder Sensibles hat {productName} nicht gefunden. Es bleibt nichts hier.',
+    stays: '{count, plural, one {# Datei bleibt} other {# Dateien bleiben}} hier: {what}.',
+    offFolders: 'ausgeschaltete Ordner',
+    sensitive: '{count, plural, one {# sensible Datei} other {# sensible Dateien}}',
+    refused: '{count, plural, one {# Datei, die {productName} nicht annimmt} other {# Dateien, die {productName} nicht annimmt}}',
+    adjust: 'Anpassen',
+    close: 'Zuklappen',
+    line: '{count, plural, one {# Datei wird} other {# Dateien werden}} hochgeladen, {staying} {staying, plural, one {bleibt} other {bleiben}} hier',
+    lineAll: '{count, plural, one {# Datei wird} other {# Dateien werden}} hochgeladen, nichts bleibt hier',
+  },
+  unread: {
+    note: '{what} kann {productName} nicht lesen. Sie werden trotzdem abgelegt, damit der Ordner vollständig ist.',
+    mails: '{count, plural, one {# E-Mail} other {# E-Mails}} (.eml, .msg)',
+    drawings: '{count, plural, one {# CAD-Zeichnung} other {# CAD-Zeichnungen}} (.dwg)',
+    others: '{count, plural, one {# Modelldatei} other {# Modelldateien}}',
+    drawingTip: 'Tipp: Legen Sie Zeichnungen auch als DXF oder PDF ab, dann liest {productName} sie mit.',
+  },
+  arrival: {
+    eyebrow: 'Angekommen',
+    of: 'von {total}',
+    label: '{arrived} von {total} Dateien angekommen',
+    noWait: 'Sie müssen nicht warten.',
+    noWaitBody: 'Das Hochladen läuft weiter, während Sie im Projekt arbeiten. Lassen Sie nur diesen Browser-Tab offen.',
+    stay: 'Offen lassen geht auch: Danach zeigt {productName} hier die Auswertung.',
+  },
   actions: {
+    background: 'Im Hintergrund weiter',
     upload: '{count, plural, one {# Datei hochladen} other {# Dateien hochladen}}',
     uploading: 'Wird hochgeladen …',
     nothing: 'Kein Ordner eingeschaltet',

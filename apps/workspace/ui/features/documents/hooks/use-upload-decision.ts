@@ -14,6 +14,7 @@ import {
   continuesASeries,
   isFolderUpload,
   needsUploadDecision,
+  settlesItself,
   type FolderUploadPlan,
   type FolderUploadPlanInput,
   type PlanDocument,
@@ -105,7 +106,7 @@ export interface UploadDecision {
       screeningBasePath?: string | null
     },
     sendDirect: (files: File[]) => void
-  ) => Promise<void>
+  ) => Promise<FolderUploadPlan | null>
   setReleased: (file: File, released: boolean) => Promise<void>
   settle: () => Promise<SettledPlan | null>
   changeRevision: (change: RevisionChange) => void
@@ -118,7 +119,14 @@ export interface UploadDecision {
   setPending: (pending: boolean) => void
 }
 
-export function useUploadDecision(options: { projectId?: string | null } = {}): UploadDecision {
+export interface UploadDecisionOptions {
+  projectId?: string | null
+  /** The folder was already reviewed where it was chosen, so the dialog opens only for what is the person's to settle. */
+  folderReviewed?: boolean
+}
+
+export function useUploadDecision(options: UploadDecisionOptions = {}): UploadDecision {
+  const folderReviewed = options.folderReviewed === true
   const screeningProjectId = options.projectId ?? null
   const [plan, setPlan] = useState<FolderUploadPlan | null>(null)
   const [kind, setKind] = useState<UploadDecisionKind>('files')
@@ -133,12 +141,12 @@ export function useUploadDecision(options: { projectId?: string | null } = {}): 
 
   const propose = useCallback<UploadDecision['propose']>(async (dropped, sendDirect) => {
     const input = { ...dropped, files: dropped.files.filter((file) => !isSystemFile(file.name)) }
-    if (input.files.length === 0) return
+    if (input.files.length === 0) return null
     const current = ++generation.current
     const isFolder = isFolderUpload(input.files)
     const { screeningBasePath, documents: source, revisionOffers: offerSource, ...planInput } = input
     const policy = await loadUploadScreeningPolicy(screeningProjectId)
-    if (current !== generation.current) return
+    if (current !== generation.current) return null
     const screening = { policy, basePath: screeningBasePath ?? null, released: new Set<File>() }
     const screened = buildFolderUploadPlan({ ...planInput, documents: [], screening })
     const admitted = admittedFiles(screened)
@@ -146,7 +154,7 @@ export function useUploadDecision(options: { projectId?: string | null } = {}): 
       documentsFor(source, admitted),
       offersFor(offerSource, admitted, screened.files),
     ])
-    if (current !== generation.current) return
+    if (current !== generation.current) return null
     lastSource.current = source
     lastOfferSource.current = offerSource
     probed.current = new Set(admitted.map((file) => file.name))
@@ -156,17 +164,21 @@ export function useUploadDecision(options: { projectId?: string | null } = {}): 
     if (!isFolder && !needsUploadDecision(first)) {
       lastInput.current = null
       sendDirect([...input.files])
-      return
+      return null
     }
     setKind(isFolder ? 'folder' : 'files')
     setPlan(null)
     setPending(false)
-    setOpen(true)
+    if (!folderReviewed) setOpen(true)
     const digests = await digestFiles(first.hashCandidates)
-    if (current !== generation.current) return
+    if (current !== generation.current) return null
     lastInput.current = { ...base, digests }
-    setPlan(buildFolderUploadPlan(lastInput.current))
-  }, [screeningProjectId])
+    const compared = buildFolderUploadPlan(lastInput.current)
+    setPlan(compared)
+    if (folderReviewed && settlesItself(compared)) return compared
+    setOpen(true)
+    return null
+  }, [screeningProjectId, folderReviewed])
 
   const probe = useCallback(async (files: readonly File[], current: number): Promise<void> => {
     const unasked = files.filter((file) => !probed.current.has(file.name))

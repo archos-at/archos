@@ -342,7 +342,7 @@ function UploadRow({
                 ? t('uploads.row.queued')
                 : findable
                   ? t('uploads.row.findable')
-                  : phaseLabel(phase, percent, t)}
+                  : phaseLabel(phase, percent, t, file.fileName)}
           </IngestionStatusWord>
           {/* The size column is off on a phone, so a file that is still moving
               carries its size here: „42 % · 4,8 MB" says how much is left. */}

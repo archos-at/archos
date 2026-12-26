@@ -4,6 +4,7 @@ export const intakeShell: typeof en.intakeShell = {
   head: {
     eyebrow: 'Einrichtung',
     later: 'Später fortsetzen',
+    laterNote: 'Schließt das Fenster. Die Einrichtung wartet in der Seitenleiste.',
     laterAria: 'Die Einrichtung schließen. Die Auswertung läuft weiter, die Einrichtung wartet in der Seitenleiste.',
     stepMenu: 'Schritt {current} von {total}: {step}. Anderen Schritt wählen',
   },
@@ -20,7 +21,7 @@ export const intakeShell: typeof en.intakeShell = {
     next: 'Weiter zu {step}',
   },
   notes: {
-    documents: '{count, plural, one {# Dokument} other {# Dokumente}}',
+    documents: '{count, plural, one {# Datei} other {# Dateien}}',
     read: '{count} ausgewertet',
     readOf: '{read} von {total} ausgewertet',
     failed: 'unterbrochen',
@@ -38,10 +39,6 @@ export const intakeShell: typeof en.intakeShell = {
     ariaResume: 'Einrichtung fortsetzen',
   },
   resume: {
-    reading: 'Unterlagen werden gelesen',
-    read: 'Unterlagen sind gelesen',
-    startNote: 'Erste Fragen und Angaben zum Projekt',
-    start: 'Öffnen',
     paused: 'Einrichtung: {step}',
     position: 'Schritt {current} von {total}',
     open: 'Einrichtung noch nicht abgeschlossen',

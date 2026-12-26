@@ -108,11 +108,12 @@ export const useFileUpload = (options: UseFileUploadOptions = {}): UseFileUpload
       existingFileCount: presentFiles.length,
       existingFileSizes: new Map(presentFiles.map((f) => [f.fileName, f.fileSize])),
       durableCorpus: Boolean(projectId || officeShelf || personalShelf),
+      projectFolder: shelf === 'project',
     }),
-    [presentFiles, projectId, officeShelf, personalShelf]
+    [presentFiles, projectId, officeShelf, personalShelf, shelf]
   )
 
-  const refusalOf = useCallback((file: File) => uploadRefusal(file, fileUploadConfig), [fileUploadConfig])
+  const refusalOf = useCallback((file: File) => uploadRefusal(file, fileUploadConfig, { projectFolder: shelf === 'project' }), [fileUploadConfig, shelf])
 
   useUploadOrchestrator({ collectionName, projectId, officeShelf, personalShelf, onComplete })
 

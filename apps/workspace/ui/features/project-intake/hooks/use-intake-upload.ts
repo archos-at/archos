@@ -44,6 +44,7 @@ export function useIntakeUpload({ projectId, collectionName, dropKey, onSettled 
     selectedFolderId: null,
     loadFolders: tree.load,
     loadFiles: reloadNothing,
+    folderReviewed: true,
   })
   const { handleUpload } = shelfUpload
 

@@ -16,6 +16,7 @@ import { formatBytes } from '@/lib/format'
 import { useAppConfig } from '@/shared/context'
 import { withZipAccepted } from '../lib/zip-types'
 import { withMailArchivesAccepted } from '../lib/mail-archive'
+import { withProjectFormatsAccepted } from '../validation'
 import { documentsOnlyAccept, photoIntake, prepareSitePhotos } from '../lib/site-photo'
 import { AddMenu } from './add-menu'
 
@@ -37,6 +38,8 @@ interface ProjectUppyUploadProps {
   onImportMailArchive?: () => void
   onImportPages?: () => void
   acceptsMailArchives?: boolean
+  /** The files land in a project, which keeps more formats than it reads. */
+  projectFolder?: boolean
 }
 
 export function ProjectUppyUpload({
@@ -56,6 +59,7 @@ export function ProjectUppyUpload({
   onImportMailArchive,
   onImportPages,
   acceptsMailArchives = false,
+  projectFolder = false,
 }: ProjectUppyUploadProps) {
   const t = useTranslations(filesCopy)
   const tCapture = useTranslations(captureCopy)
@@ -96,7 +100,8 @@ export function ProjectUppyUpload({
   const photos = photoIntake(fileUpload)
   const photoEntries = allowFolders && touch
   const documentsAccept = photoEntries ? documentsOnlyAccept(acceptedTypes) : acceptedTypes
-  const filesAccept = acceptsMailArchives ? withMailArchivesAccepted(documentsAccept) : documentsAccept
+  const shelfAccept = projectFolder ? withProjectFormatsAccepted(documentsAccept) : documentsAccept
+  const filesAccept = acceptsMailArchives ? withMailArchivesAccepted(shelfAccept) : shelfAccept
 
   const handleChange =
     (source: 'camera' | 'picker' = 'picker') =>

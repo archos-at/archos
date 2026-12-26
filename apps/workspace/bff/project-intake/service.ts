@@ -11,6 +11,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { fetchBackendJobOutcome, JobProbeError } from '@/lib/jobs/backend-client'
 import { recordDecisionScore } from '@/lib/langfuse/decision-score'
 import { extractableDocuments, type ExtractableDocument } from '@/lib/project-experience/readable-files'
+import { isFiledUnread } from '@/shared/config/file-upload'
 import { withUnreadableSources } from './source-documents'
 import { getLocale } from '@/i18n/server'
 import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
@@ -104,9 +105,15 @@ async function requireProject(organizationId: string, projectId: string) {
   return project
 }
 
-export async function readableDocuments(organizationId: string, projectId: string): Promise<ExtractableDocument[]> {
+async function filedDocuments(organizationId: string, projectId: string): Promise<{ readable: ExtractableDocument[]; filedUnread: number }> {
   const project = await requireProject(organizationId, projectId)
-  return withTenant({ organizationId }, () => extractableDocuments(organizationId, projectId, project.collectionName))
+  const filed = await withTenant({ organizationId }, () => extractableDocuments(organizationId, projectId, project.collectionName))
+  const readable = filed.filter((document) => !isFiledUnread(document.fileName))
+  return { readable, filedUnread: filed.length - readable.length }
+}
+
+export async function readableDocuments(organizationId: string, projectId: string): Promise<ExtractableDocument[]> {
+  return (await filedDocuments(organizationId, projectId)).readable
 }
 
 export function contentKeyOf(document: Pick<ExtractableDocument, 'contentHash' | 'updatedAt'>): string {
@@ -178,9 +185,9 @@ const intakeCompleted = () =>
 
 export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow): Promise<IntakeView> {
   const { organizationId } = session
-  const [profile, documents, canDecide, canManage, applicableLaw, records, names] = await Promise.all([
+  const [profile, { readable: documents, filedUnread }, canDecide, canManage, applicableLaw, records, names] = await Promise.all([
     loadProfile(organizationId, row.projectId),
-    readableDocuments(organizationId, row.projectId),
+    filedDocuments(organizationId, row.projectId),
     holds(session, row.projectId, PROFILE_WRITE),
     row.mode === 'closing' ? holds(session, row.projectId, 'project:manage') : Promise.resolve(false),
     projectLawFor(organizationId, row.projectId), readSetupRecords(organizationId),
@@ -193,6 +200,7 @@ export async function viewOf(session: AuthorizedSession, row: ProjectIntakeRow):
     row, profile, definition: shown, applicableLaw,
     needs: withUnreadableSources(needsOf(profile, row, records, shown), documents), records,
     unreadDocuments: unread.length,
+    filedUnread,
     readingDocuments: { readable: documents, unread },
     reader: { userId: session.userId, names },
     canDecide,

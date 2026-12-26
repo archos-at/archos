@@ -34,6 +34,7 @@ export function useFileWorkspaceDrop({
     refusal: writableHere ? null : t('workspace.dropRefusedHere'),
     acceptZip: true,
     acceptMailArchives: Boolean(shelf.takeMailArchives),
+    projectFolder: shelf.projectId !== null,
   })
   useEffect(() => {
     fileDraggingRef.current = isDragging

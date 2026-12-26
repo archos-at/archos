@@ -23,6 +23,8 @@ interface UseFileDragDropOptions {
   refusal?: string | null
   acceptZip?: boolean
   acceptMailArchives?: boolean
+  /** The files land in a project, which keeps more formats than it reads. */
+  projectFolder?: boolean
 }
 
 interface UseFileDragDropReturn {
@@ -43,6 +45,7 @@ export function useFileDragDrop({
   refusal = null,
   acceptZip = false,
   acceptMailArchives = false,
+  projectFolder = false,
 }: UseFileDragDropOptions): UseFileDragDropReturn {
   const [isDragging, setIsDragging] = useState(false)
   const [isUnsupportedDrag, setIsUnsupportedDrag] = useState(false)
@@ -67,10 +70,11 @@ export function useFileDragDrop({
       const allSupported = checkDraggedFilesSupported(e.dataTransfer, fileUploadConfig, {
         allowZip: acceptZip,
         allowMailArchives: acceptMailArchives,
+        projectFolder,
       })
       setIsUnsupportedDrag(!allSupported)
     },
-    [disabled, fileUploadConfig, acceptZip, acceptMailArchives]
+    [disabled, fileUploadConfig, acceptZip, acceptMailArchives, projectFolder]
   )
 
   const handleDragLeave = useCallback(

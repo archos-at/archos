@@ -27,7 +27,7 @@ export function SetupRailEntry({ projectId }: { projectId: string | null }): JSX
 function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {
   const tShell = useTranslations(intakeShellCopy)
   const href = useResumeHref(shown)
-  const progress = shown.progress?.start ? null : shown.progress
+  const { progress } = shown
   return (
     <Link
       href={href}
@@ -70,9 +70,7 @@ function RailEntry({ shown }: { shown: ShownSetup }): JSX.Element {
 }
 
 export function setupResumeDetails(progress: SetupProgress, tShell: Translator): string[] {
-  const details = progress.start
-    ? [tShell('resume.startNote')]
-    : [tShell('resume.position', { current: progress.position, total: progress.total })]
+  const details = [tShell('resume.position', { current: progress.position, total: progress.total })]
   if (progress.openQuestions > 0) details.push(tShell('resume.questions', { count: progress.openQuestions }))
   if (progress.documents && progress.documents.read < progress.documents.total) {
     details.push(tShell('resume.documents', { read: progress.documents.read, total: progress.documents.total }))
@@ -100,7 +98,7 @@ function ResumeCard({ shown }: { shown: ShownSetup }): JSX.Element {
     >
       <div className="min-w-0 flex-1">
         <p className="text-foreground truncate text-sm font-medium">
-          {progress?.start ? tShell(`resume.${progress.start}`) : progress ? tShell('resume.paused', { step: tShell(`steps.${progress.step}`) }) : tShell('resume.open')}
+          {progress ? tShell('resume.paused', { step: tShell(`steps.${progress.step}`) }) : tShell('resume.open')}
         </p>
         <p className="text-muted-foreground text-pretty text-[13px]">
           {progress ? setupResumeDetails(progress, tShell).join(' · ') : tShell('resume.openNote')}
@@ -108,7 +106,7 @@ function ResumeCard({ shown }: { shown: ShownSetup }): JSX.Element {
       </div>
       <Button asChild size="sm" variant="secondary" className="shrink-0" data-attr="setup-resume-continue">
         <Link href={href} scroll={false}>
-          {tShell(progress?.start ? 'resume.start' : 'resume.continue')}
+          {tShell('resume.continue')}
           <ArrowRight aria-hidden />
         </Link>
       </Button>

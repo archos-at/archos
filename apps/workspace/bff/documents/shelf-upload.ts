@@ -8,6 +8,7 @@ import { acceptedUploadBatchId } from '@/lib/upload-batches/service'
 import { auditScreeningOverride, type NameGateResult } from '@/lib/upload-screening/service'
 import { assertMayReplaceHeld } from '@/lib/upload-screening/quarantine-reviewers'
 import { recordAuditEvent } from '@/lib/audit/service'
+import { isFiledUnread } from '@/shared/config/file-upload'
 import { declareDocuments } from '@/lib/files/declaration'
 import { leftToTheSweep } from './stale-pending'
 import { admitDocument, copyFile, forgetFile, storeFile, type StoredFile } from '@/lib/storage/admission'
@@ -178,7 +179,8 @@ function namePlace(collectionName: string, folderId: string | null): DocumentNam
 }
 
 function sameBytesReadable(holder: LiveDocumentNameHolder, contentHash: string): boolean {
-  return holder.contentHash === contentHash && documentReadFamily(holder.status) === 'readable'
+  const settled = isFiledUnread(holder.filename) ? 'unindexed' : 'readable'
+  return holder.contentHash === contentHash && documentReadFamily(holder.status) === settled
 }
 
 async function keepTitleBlockBeforeReplacing(session: AuthorizedSession, documentId: string, file: UploadSource, choice: OlderRevisionChoice): Promise<void> {

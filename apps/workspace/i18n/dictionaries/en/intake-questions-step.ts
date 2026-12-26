@@ -1,10 +1,10 @@
 export const intakeQuestionsStep = {
   heading: 'Questions',
-  subtitle: 'Only what changes the classification',
+  subtitle: 'Only what changes the classification. {productName} asks everything else later in the chat, when it is needed.',
   groups: {
     missing: 'Missing from the documents',
-    location: 'Documents for the location',
     contradiction: 'Contradiction',
+    voluntary: 'Optional',
   },
   list: {
     done: 'done',
@@ -28,8 +28,6 @@ export const intakeQuestionsStep = {
   why: {
     decisive: 'decides the building class',
     register: 'sets what the location calls for',
-    location: 'called for by the location in {place}',
-    locationUnknown: 'called for by the location',
     contradiction: 'the documents state different values',
   },
   or: 'or',
@@ -65,10 +63,18 @@ export const intakeQuestionsStep = {
     noise: 'the noise report',
     heritageList: 'the heritage list',
   },
-  request: {
-    sources: 'Basis: {sources}',
-    unknownAria: "{label}: I don't know",
-    documentOnly: 'Hand in the document below, {productName} reads the values from it.',
+  help: {
+    row: 'Documents that would help',
+    title: '{count, plural, one {This document would help} other {These # documents would help}}',
+    lead: 'Chosen for this project in {place}. None of it is required.',
+    leadUnplaced: 'Chosen for this project. None of it is required.',
+    notHave: "I don't have it",
+    notHaveAria: "{label}: I don't have it",
+    notThere: 'not available',
+    together: 'Or drag them all here together.',
+    recognised: '{productName} recognises which document it is.',
+    later: 'If something is missing for an answer later, {productName} asks for it in the chat.',
+    back: 'Back to the questions',
   },
   contradiction: {
     title: '{label}: {values}?',

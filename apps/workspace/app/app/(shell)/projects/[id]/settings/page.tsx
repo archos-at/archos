@@ -21,7 +21,6 @@ import { getSimilarProjects } from '@/lib/references/service'
 import { InboundMailAddressRow } from '@/features/inbound-mail/components/inbound-mail-address'
 import { ProjectOverview } from '@/features/projects/components/overview/project-overview'
 import { questionRound } from '@/features/project-intake/lib/question-round'
-import { startsWithAQuestion } from '@/features/project-intake/lib/start'
 import { SimilarProjectsRow } from '@/features/projects/components/overview/section-rows'
 import { memoryGlanceOf } from '@/features/projects/lib/memory-glance'
 import { settingsSectionHref } from '@/features/projects/lib/settings-sections'
@@ -75,7 +74,7 @@ export default async function ProjectOverviewPage({ params }: PageProps): Promis
             ? {
                 status: setupView.status,
                 counts: setupView.counts,
-                openQuestions: startsWithAQuestion(setupView) ? 0 : questionRound(setupView).openIds.length,
+                openQuestions: questionRound(setupView).openIds.length,
                 profileStays: setupView.mode !== 'closing',
               }
             : undefined

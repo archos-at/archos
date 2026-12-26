@@ -1,6 +1,7 @@
 import 'server-only'
 import { announceIngestStarted } from '../analytics/ingest-events'
 import { isBcfFilename, isIfcFilename } from '../bim/types'
+import { isFiledUnread } from '@/shared/config/file-upload'
 import { heldAmong, copyMarkForIngest } from '../base-knowledge/text-guard'
 import { ingestAllowanceSpent } from '../budgets/ingest-allowance'
 import { projectFactsForIngest } from '../cross-project/project-facts-mirror'
@@ -67,6 +68,7 @@ function wantedOf(row: DeclarableDocument, textHeld: boolean, declaring: Declari
     document.lifecycle === 'archived' ||
     row.inTheBin ||
     isBcfFilename(document.filename) ||
+    isFiledUnread(document.filename) ||
     !mayBeIndexed(row) ||
     document.contentHash === EMPTY_PAGE_HASH ||
     textHeld ||

@@ -8,6 +8,7 @@ import { screenUploadName, type NameMatch } from '@/lib/upload-screening/name-sc
 import type { UploadScreeningPolicy } from '@/lib/upload-screening/policy'
 import { nextFreeDocumentName } from '@/lib/documents/next-free-name'
 import type { ConflictChoice, SentConflictChoice } from './name-conflict'
+import { isFiledUnread } from '@/shared/config/file-upload'
 import type { UploadRefusal } from '../validation'
 
 export type PlannedAction = 'new' | 'update' | 'unchanged' | 'collision' | 'excluded' | 'refused'
@@ -315,7 +316,7 @@ export function buildFolderUploadPlan(input: FolderUploadPlanInput): FolderUploa
     const storedDigest = existing.contentHash ?? null
 
     const family = documentReadFamily(existing.status)
-    const retries = family === 'failed' || family === 'unindexed'
+    const retries = family === 'failed' || (family === 'unindexed' && !isFiledUnread(existing.filename))
 
     if (sameSize && storedDigest && !retries) {
       const digest = digests?.get(file)
@@ -422,6 +423,11 @@ export function countPlan(files: readonly PlannedFile[], folders: readonly Plann
 
 export function needsUploadDecision(plan: Pick<FolderUploadPlan, 'files'>): boolean {
   return plan.files.some((file) => (file.action !== 'new' && file.action !== 'refused') || file.revisionOf !== undefined)
+}
+
+/** A folder whose files are new, already here or screened out: nothing in it is the person's to settle. */
+export function settlesItself(plan: Pick<FolderUploadPlan, 'files'>): boolean {
+  return filesToUpload(plan).length > 0 && plan.files.every((file) => file.conflict === undefined && file.revisionOf === undefined)
 }
 
 export function admittedFiles(plan: Pick<FolderUploadPlan, 'files'>): File[] {
