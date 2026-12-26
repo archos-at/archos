@@ -3,6 +3,6 @@
 # date: 2026-12-26
 features:
   - >
-    The agent can stamp the rooms of a story in your open Archicad model: it works them out from the walls, numbers
-    rooms, flats and doors the way your office does, and asks where a wall leaves a gap. You see everything before
-    anything is set.
+    The agent can stamp the rooms of a story in your open Archicad model: it works them out from the walls, takes
+    columns off the area, and numbers rooms, flats and doors the way your office does. When walls move later, it lays
+    the rooms along them again and tells you the area before and after.

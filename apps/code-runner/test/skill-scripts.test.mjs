@@ -546,6 +546,31 @@ export default async function () {
   assert.match(twice, /twice: D\./);
 });
 
+test("a column leaves the area of its room, and stamped rooms follow a wall that has moved", { skip: folders.has("model-stamps") ? false : "SKILLS_DIR holds no model-stamps skill" }, async () => {
+  const source = `import { followChange, overview, readRooms, stampChange } from "${MOUNT}model-stamps/scripts/stamps.js";
+import { sampleElements, sampleModel } from "${MOUNT}model-stamps/scripts/sample-model.js";
+const read = (elements) => readRooms(sampleModel(elements), { story: 0 });
+const column = { guid: "column", type: "Column", id: "", details: { origin: { x: 2, y: 4 }, width: 0.4, depth: 0.3, height: 2.8, bottomOffset: 0, axisRotationAngle: 0, circleBased: false, zoneRel: "Boundary" } };
+export default async function () {
+  const elements = [...sampleElements(), column];
+  const { zonesData } = stampChange(await read(elements), { names: { R1: "Room", R2: "Room", R3: "Corridor" } }).change.steps[0].params;
+  const zones = zonesData.map(({ name, numberStr, stampPosition, geometry }, index) => ({ guid: "zone" + index, type: "Zone", id: "", details: { isManual: true, name, numberStr, stampPosition, polygonOutline: geometry.polygonCoordinates, holes: geometry.holes ?? [] } }));
+  const wall = elements.find(({ id }) => id === "W6").details;
+  wall.begCoordinate.x = wall.endCoordinate.x = 6;
+  const plan = await read([...elements, ...zones]);
+  const { change, rooms, left } = followChange(plan);
+  for (const { elementId, geometry } of change.steps[0].params.zonesWithDetails) Object.assign(zones.find(({ guid }) => guid === elementId.guid).details, { polygonOutline: geometry.polygonCoordinates, holes: geometry.holes ?? [] });
+  const after = await read([...elements, ...zones]);
+  return { rooms, left, command: change.steps[0].command, fits: [plan, after].map((one) => overview(one).rooms.map(({ stamps }) => stamps[0].fits)), again: followChange(after).change };
+}`;
+  const body = await run("model stamps follow", source, mountOf("model-stamps"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { rooms, ...found } = body.value;
+  assert.deepEqual(rooms.map(({ key, before }) => [key, before]), [["R2", 21.15], ["R1", 20.13]], "the room that shrinks makes way first");
+  assert.ok(rooms[0].after < 21.15 && rooms[1].after > 20.13);
+  assert.deepEqual(found, { left: [], command: "elements_modify_zones", fits: [[false, false, true], [true, true, true]], again: {} });
+});
+
 test("a room from the office's favorites hangs its openings on its own walls, and one that does not fit is refused", { skip: folders.has("office-rooms") ? false : "SKILLS_DIR holds no office-rooms skill" }, async () => {
   const source = `import { roomSteps } from "${MOUNT}office-rooms/scripts/room.js";
 export default async function () {

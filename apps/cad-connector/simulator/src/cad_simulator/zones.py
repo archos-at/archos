@@ -46,7 +46,9 @@ def _create_zone(archicad: Archicad, given: dict) -> str:
         outline = like.details["polygonOutline"]
     named = {name: given[name] for name in ZONE_FIELDS if name in given}
     zone = replace(like, guid=str(uuid4()).upper(), stamp=1, story=int(given.get("floorIndex", like.story)))
-    archicad.put(zone.with_details(**named, polygonOutline=outline, isManual="polygonCoordinates" in geometry))
+    holes = geometry.get("holes", [])
+    manual = "polygonCoordinates" in geometry
+    archicad.put(zone.with_details(**named, polygonOutline=outline, holes=holes, isManual=manual))
     return zone.guid
 
 
