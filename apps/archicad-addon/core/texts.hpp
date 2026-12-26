@@ -23,6 +23,7 @@ struct Texts {
     std::string connectExplanation;
     std::string connectYes;
     std::string connectNo;
+    std::string cannotDock;
 };
 
 const Texts& textsIn (Language language);

@@ -138,7 +138,15 @@ std::string startAddress (const std::string& origin, Language language)
 
 std::string placeAddress (const std::string& origin, WorkspacePlace place, Language language)
 {
-    return place == WorkspacePlace::Installation ? origin + InstallationPlace : startAddress (origin, language);
+    const std::string task = startAddress (origin, language) + "&" + TaskParameter + "=";
+    switch (place) {
+        case WorkspacePlace::Installation: return origin + InstallationPlace;
+        case WorkspacePlace::Lists: return task + ListsTask;
+        case WorkspacePlace::Stamps: return task + StampsTask;
+        case WorkspacePlace::Check: return task + CheckTask;
+        case WorkspacePlace::Start: break;
+    }
+    return startAddress (origin, language);
 }
 
 bool browserAddress (const std::string& origin, const std::string& path, std::string& address)

@@ -75,6 +75,9 @@ void leadsToEachPlace ()
     CHECK_EQUAL (placeAddress (Origin, WorkspacePlace::Start, Language::English), startAddress (Origin, Language::English));
     CHECK_EQUAL (placeAddress (Origin, WorkspacePlace::Installation, Language::German), Origin + InstallationPlace);
     CHECK (isUnderOrigin (Origin, placeAddress (Origin, WorkspacePlace::Installation, Language::English)));
+    CHECK_EQUAL (placeAddress (Origin, WorkspacePlace::Lists, Language::German), Origin + "/app/cad?lang=de&task=lists");
+    CHECK_EQUAL (placeAddress (Origin, WorkspacePlace::Stamps, Language::English), Origin + "/app/cad?lang=en&task=stamps");
+    CHECK_EQUAL (placeAddress (Origin, WorkspacePlace::Check, Language::German), Origin + "/app/cad?lang=de&task=check");
 }
 
 void comparesWholeOrigins ()

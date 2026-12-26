@@ -32,8 +32,16 @@ string (JSON GERMAN_EDITIONS GET "${addonJson}" germanEditions)
 string (REGEX REPLACE "[^A-Z]+" " " GERMAN_EDITIONS "${GERMAN_EDITIONS}")
 file (READ ${CONTRACT} contractJson)
 string (JSON INSTALLATION_PLACE GET "${contractJson}" places installation)
+foreach (key parameter lists stamps check)
+    string (JSON TASK_${key} GET "${contractJson}" places tasks ${key})
+endforeach ()
 file (CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/contract/places.hpp
-    CONTENT "#pragma once\n\nnamespace workspace_panel {\n\nconst char* const InstallationPlace = \"@INSTALLATION_PLACE@\";\n\n}\n" @ONLY)
+    CONTENT "#pragma once\n\nnamespace workspace_panel {\n\n\
+const char* const InstallationPlace = \"@INSTALLATION_PLACE@\";\n\
+const char* const TaskParameter = \"@TASK_parameter@\";\n\
+const char* const ListsTask = \"@TASK_lists@\";\n\
+const char* const StampsTask = \"@TASK_stamps@\";\n\
+const char* const CheckTask = \"@TASK_check@\";\n\n}\n" @ONLY)
 string (JSON PIPE_VERSION GET "${contractJson}" version)
 foreach (field newerExitCode firstStatusSeconds shortRunSeconds shortRunsUntilBad)
     string (JSON START_${field} GET "${contractJson}" start ${field})

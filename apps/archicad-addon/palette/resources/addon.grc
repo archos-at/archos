@@ -30,6 +30,62 @@
 /* [  1] */ "Über {productName} in Archicad^E3^ES^EE^EI^ED^EL^EW^ET^EM"
 }
 
+'STR#' LISTS_MENU_ENGLISH "Menu" {
+/* [   ] */ "{productName}"
+/* [  1] */ "Update lists^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+}
+
+'STR#' STAMPS_MENU_ENGLISH "Menu" {
+/* [   ] */ "{productName}"
+/* [  1] */ "Set stamps^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+}
+
+'STR#' CHECK_MENU_ENGLISH "Menu" {
+/* [   ] */ "{productName}"
+/* [  1] */ "Check model^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+}
+
+'STR#' DOCKING_MENU_ENGLISH "Submenu" {
+/* [   ] */ "{productName}"
+/* [   ] */ "Docking"
+/* [  1] */ "Left^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+/* [  2] */ "Right^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+/* [  3] */ "Floating^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+}
+
+'STR#' RELOAD_MENU_ENGLISH "Menu" {
+/* [   ] */ "{productName}"
+/* [  1] */ "Reload chat^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+}
+
+'STR#' LISTS_MENU_GERMAN "Menu" {
+/* [   ] */ "{productName}"
+/* [  1] */ "Listen aktualisieren^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+}
+
+'STR#' STAMPS_MENU_GERMAN "Menu" {
+/* [   ] */ "{productName}"
+/* [  1] */ "Stempel setzen^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+}
+
+'STR#' CHECK_MENU_GERMAN "Menu" {
+/* [   ] */ "{productName}"
+/* [  1] */ "Modell prüfen^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+}
+
+'STR#' DOCKING_MENU_GERMAN "Submenu" {
+/* [   ] */ "{productName}"
+/* [   ] */ "Andocken"
+/* [  1] */ "Links^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+/* [  2] */ "Rechts^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+/* [  3] */ "Frei^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+}
+
+'STR#' RELOAD_MENU_GERMAN "Menu" {
+/* [   ] */ "{productName}"
+/* [  1] */ "Chat neu laden^E3^ES^EE^EI^ED^EL^EW^ET^EM"
+}
+
 'GDLG' PALETTE Palette | topCaption | close | grow 0 0 400 640 "{productName}" {
 /* [  1] */ Browser 0 0 400 640
 }

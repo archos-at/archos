@@ -9,6 +9,10 @@ credential. Reading and changing the model is the job of the official
 [Tapir add-on](https://github.com/ENZYME-APD/tapir-archicad-automation), which
 the installer puts beside it unmodified.
 
+Its menu in Archicad starts the lists, the stamps and the check of the model: such an item opens the palette with a
+task from the contract (`places.tasks`), and the workspace asks what the tile of the same name in the chat asks. The
+menu also docks the palette left or right of the plan or lets it float, and reloads the chat.
+
 | Folder | What is in it |
 |---|---|
 | `core/` | Protocol, address check, restart policy, dialogs and pages: C++14 without the DevKit, tested on Linux |
