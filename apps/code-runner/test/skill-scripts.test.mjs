@@ -510,6 +510,165 @@ export default async function () {
   assert.deepEqual(body.value, { upToDate: true, doors: ["Breite (m)", "Brandschutz", "Stempel", "Nr."], summed: [3] });
 });
 
+test("rooms come out of walls that do not quite meet, and what is unsure waits for a yes", { skip: folders.has("model-stamps") ? false : "SKILLS_DIR holds no model-stamps skill" }, async () => {
+  const source = `import { overview, readRooms, stampChange } from "${MOUNT}model-stamps/scripts/stamps.js";
+import { sampleElements, sampleModel } from "${MOUNT}model-stamps/scripts/sample-model.js";
+const refusal = (asked) => { try { asked(); return null; } catch (error) { return error.message; } };
+const doorNumber = ({ index }) => "D-0" + index;
+export default async function () {
+  const names = { R1: "Room", R2: "Room", R3: "Corridor" };
+  const plan = await readRooms(sampleModel(), { story: 0 });
+  const whole = stampChange(plan, { names, shared: ["R3"], doorNumber });
+  const elements = sampleElements();
+  elements.find(({ id }) => id === "W6").details.endCoordinate.y = 6.64;
+  const short = await readRooms(sampleModel(elements), { story: 0 });
+  const zones = whole.change.steps[0].params.zonesData.map((zone, index) => ({ guid: "zone" + index, type: "Zone", id: "", details: { name: zone.name, numberStr: zone.numberStr, polygonOutline: zone.geometry.polygonCoordinates } }));
+  const stamped = await readRooms(sampleModel([...sampleElements(), ...zones]), { story: 0 });
+  return {
+    areas: overview(plan).rooms.map(({ area }) => area), leadsTo: overview(plan).rooms.map(({ leadsTo }) => leadsTo),
+    numbers: whole.rooms.map(({ key, number }) => [key, number]), doors: whole.change.properties.map(({ value }) => value),
+    flats: stampChange(stamped, { names, shared: ["R3"], unitProperty: "Flat/Number" }).change.properties,
+    short: { areas: overview(short).rooms.map(({ area }) => area), left: stampChange(short, { names }).left.map(({ key, reason, check }) => [key, reason, check[0].width]), confirmed: stampChange(short, { names, confirmed: ["R1", "R2"] }).left },
+    again: { fits: overview(stamped).rooms.map(({ stamps }) => stamps[0].fits), change: stampChange(stamped, { names }).change },
+    twice: refusal(() => stampChange(plan, { names, doorNumber: () => "D" })),
+  };
+}`;
+  const body = await run("model stamps", source, mountOf("model-stamps"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { twice, ...found } = body.value;
+  assert.deepEqual(found, {
+    areas: [20.25, 21.15, 15.98], leadsTo: [["R3"], ["R3"], ["outside", "R1", "R2"]],
+    numbers: [["R1", "01.1"], ["R2", "02.1"], ["R3", "A.1"]], doors: ["D-01", "D-02", "D-03"],
+    flats: [{ guid: "zone0", property: "Flat/Number", value: "Top 01" }, { guid: "zone1", property: "Flat/Number", value: "Top 02" }],
+    short: { areas: [20.25, 21.15, 15.98], left: [["R1", "to check", 0.06], ["R2", "to check", 0.06]], confirmed: [] },
+    again: { fits: [true, true, true], change: {} },
+  });
+  assert.match(twice, /twice: D\./);
+});
+
+test("a wall that came in as an object divides rooms, and a stamp ended by hand is not stretched without a yes", { skip: folders.has("model-stamps") ? false : "SKILLS_DIR holds no model-stamps skill" }, async () => {
+  const source = `import { followChange, overview, readRooms } from "${MOUNT}model-stamps/scripts/stamps.js";
+import { sampleElements, sampleModel } from "${MOUNT}model-stamps/scripts/sample-model.js";
+const read = (elements) => readRooms(sampleModel(elements), { story: 0 });
+const corners = [[4.9, 2.1], [5.1, 2.1], [5.1, 6.7], [4.9, 6.7]];
+const vertices = [0, 2.8].flatMap((z) => corners.map(([x, y]) => ({ x, y, z })));
+const polygons = [[3, 2, 1, 0], [4, 5, 6, 7], ...[0, 1, 2, 3].map((from) => [from, (from + 1) % 4, 4 + (from + 1) % 4, 4 + from])].map((vertexIds) => ({ vertexIds }));
+const imported = (ifcType, solid) => ({ guid: "imported", type: "Object", id: "", ifcType, bodies: solid ? [{ vertices, polygons }] : [], details: { origin: { x: 5, y: 4 } } });
+const stamp = (corners) => ({ guid: "zone", type: "Zone", id: "", details: { isManual: true, name: "Corridor", numberStr: "1", polygonOutline: corners.map(([x, y]) => ({ x, y })) } });
+export default async function () {
+  const rest = sampleElements().filter(({ id }) => id !== "W6");
+  const areas = async (elements) => { const { rooms, unreadWalls } = overview(await read(elements)); return [rooms.map(({ area }) => area), unreadWalls]; };
+  const short = await read([...sampleElements(), stamp([[0.3, 0.3], [5, 0.3], [5, 2], [0.3, 2]])]);
+  return {
+    wall: await areas([...rest, imported("IfcWall", true)]), chair: await areas([...rest, imported("IfcFurniture", true)]), unread: await areas([...rest, imported("IfcWall", false)]),
+    left: followChange(short).left.map(({ key, check }) => [key, check[0].reason]), confirmed: followChange(short, { confirmed: ["R3"] }).rooms.map(({ key }) => key),
+  };
+}`;
+  const body = await run("model stamps imported", source, mountOf("model-stamps"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { wall, chair, unread, ...stamp } = body.value;
+  assert.equal(wall[0].length, 3);
+  assert.deepEqual([chair[0].length, unread[0].length, wall[1], unread[1]], [2, 2, [], ["imported"]]);
+  assert.deepEqual(stamp, { left: [["R3", "large jump"]], confirmed: ["R3"] });
+});
+
+test("a column leaves the area of its room, and stamped rooms follow a wall that has moved", { skip: folders.has("model-stamps") ? false : "SKILLS_DIR holds no model-stamps skill" }, async () => {
+  const source = `import { followChange, overview, readRooms, stampChange } from "${MOUNT}model-stamps/scripts/stamps.js";
+import { sampleElements, sampleModel } from "${MOUNT}model-stamps/scripts/sample-model.js";
+const read = (elements) => readRooms(sampleModel(elements), { story: 0 });
+const column = { guid: "column", type: "Column", id: "", details: { origin: { x: 2, y: 4 }, width: 0.4, depth: 0.3, height: 2.8, bottomOffset: 0, axisRotationAngle: 0, circleBased: false, zoneRel: "Boundary" } };
+export default async function () {
+  const elements = [...sampleElements(), column];
+  const { zonesData } = stampChange(await read(elements), { names: { R1: "Room", R2: "Room", R3: "Corridor" } }).change.steps[0].params;
+  const zones = zonesData.map(({ name, numberStr, stampPosition, geometry }, index) => ({ guid: "zone" + index, type: "Zone", id: "", details: { isManual: true, name, numberStr, stampPosition, polygonOutline: geometry.polygonCoordinates, holes: geometry.holes ?? [] } }));
+  const wall = elements.find(({ id }) => id === "W6").details;
+  wall.begCoordinate.x = wall.endCoordinate.x = 6;
+  const plan = await read([...elements, ...zones]);
+  const { change, rooms, left } = followChange(plan);
+  for (const { elementId, geometry } of change.steps[0].params.zonesWithDetails) Object.assign(zones.find(({ guid }) => guid === elementId.guid).details, { polygonOutline: geometry.polygonCoordinates, holes: geometry.holes ?? [] });
+  const after = await read([...elements, ...zones]);
+  return { rooms, left, command: change.steps[0].command, fits: [plan, after].map((one) => overview(one).rooms.map(({ stamps }) => stamps[0].fits)), again: followChange(after).change };
+}`;
+  const body = await run("model stamps follow", source, mountOf("model-stamps"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { rooms, ...found } = body.value;
+  assert.deepEqual(rooms.map(({ key, before }) => [key, before]), [["R2", 21.15], ["R1", 20.13]], "the room that shrinks makes way first");
+  assert.ok(rooms[0].after < 21.15 && rooms[1].after > 20.13);
+  assert.deepEqual(found, { left: [], command: "elements_modify_zones", fits: [[false, false, true], [true, true, true]], again: {} });
+});
+
+const NO_BUILD_UPS = { skip: folders.has("build-up-catalogue") ? false : "SKILLS_DIR holds no build-up-catalogue skill" };
+const buildUpMount = () => [...mountOf("build-up-catalogue"), ...designMount];
+
+test("the catalogue of build-ups and the model are compared layer by layer, and a correction comes as a new composite", NO_BUILD_UPS, async () => {
+  const source = `import { check, correction, elementsOf, overview } from "${MOUNT}build-up-catalogue/scripts/build-ups.js";
+import { SAMPLE_ROWS, sampleModel } from "${MOUNT}build-up-catalogue/scripts/sample.js";
+export default async function () {
+  const found = await check({ read: sampleModel(), rows: SAMPLE_ROWS });
+  const { counts, areas } = overview(found);
+  const { change, left } = correction(found, { codes: ["AW01", "DE01"] });
+  const [made] = change.steps[0].params.compositeDataArray;
+  return { counts, areas: areas.map(({ code, count, area }) => [code, count, area]), layers: found.findings.find(({ what }) => what === "differs").layers,
+    made: [made.name, made.skins.map(({ type, thickness }) => [type, thickness]), made.separators.length], moved: change.sets.map(({ value, guids }) => [value, guids]), walls: elementsOf(found, "AW01"), left };
+}`;
+  const body = await run("build-ups compared", source, buildUpMount());
+  assert.equal(body.status, "ok", body.stderr);
+  const { made, moved, walls, layers, ...found } = body.value;
+  assert.deepEqual(found.counts, { differs: 1, missingInCatalogue: 1, withoutMeasure: 1, notApproved: 1 });
+  assert.deepEqual(found.areas, [["AW01", 2, 55.75], ["IW01", 1, 12], ["IW03", 1, 8], ["DE01", 1, 96]]);
+  assert.deepEqual(layers.map(({ what, layer, catalogue, model }) => [what, layer, catalogue, model]), [["thickness", "Mineral wool", 16, 18]]);
+  assert.deepEqual(made, ["AW01 Exterior wall, rendered", [["Other", 0.02], ["Other", 0.16], ["Core", 0.2], ["Other", 0.02]], 5]);
+  assert.deepEqual(moved, [[made[0], walls]]);
+  assert.deepEqual(found.left, [{ code: "DE01", reason: "no fixed measure", layers: ["Impact sound insulation"] }]);
+});
+
+test("a catalogue is read however the office lays it out: units, ranges, dates, layers beside each other, build-ups of build-ups", NO_BUILD_UPS, async () => {
+  const source = `import { readCatalogue } from "${MOUNT}build-up-catalogue/scripts/catalogue.js";
+const read = async (rows) => { const { entries, unit, unitAssumed } = await readCatalogue({ rows }); return { unit, unitAssumed: Boolean(unitAssumed), entries: entries.map(({ code, name, sum, layers, parts }) => ({ code, name, sum, layers: layers.map(({ name: layer, value }) => [layer, value]), parts: parts?.map(({ code: part }) => part) ?? null })) }; };
+export default async function () {
+  return {
+    rowForEachLayer: await read([["Aufbau-ID", "Bezeichnung", "Nr.", "Material", "Dicke [mm]"], ["AW 01", "Wand", 1, "Putz", "12,5"], ["AW 01", "Wand", 2, "Ziegel", "250"]]),
+    blocks: await read([["AW01 Wand"], ["Nr.", "Material", "d [cm]"], [1, "Kies", "5–8"], [2, "Ziegel", "25,0"], [null, "Summe", "33"]]),
+    noUnit: await read([["ID", "Dicke", "Material"], ["W01", 270, "Wand"], [null, 20, "Putz"], [null, 250, "Ziegel"]]),
+    between: await read([["Code", "Stärke (cm)", "Bezeichnung"], ["AW01", 18, "Holzbau"], [null, 16, "Holzriegel"], [null, 16, "dazw. Mineralwolle"], [null, 2, "Schalung"]]),
+    assembly: await read([["Code", "Stärke (cm)", "Bezeichnung"], ["BA04", 20, "Decke"], [null, 20, "Beton"], ["RD02", 10, "Oben"], [null, 10, "XPS"], ["IDE03", 30, "Beides"], [null, 20, "BA04"], [null, 10, "RD02"]]),
+  };
+}`;
+  const body = await run("build-up layouts", source, buildUpMount());
+  assert.equal(body.status, "ok", body.stderr);
+  const { rowForEachLayer, blocks, noUnit, between, assembly } = body.value;
+  const wall = [["Putz", 0.0125], ["Ziegel", 0.25]];
+  assert.deepEqual(rowForEachLayer, { unit: "mm", unitAssumed: false, entries: [{ code: "AW 01", name: "Wand", sum: 0.2625, layers: wall, parts: null }] });
+  assert.deepEqual(blocks.entries, [{ code: "AW01", name: "Wand", sum: null, layers: [["Kies", null], ["Ziegel", 0.25]], parts: null }], "a range is not a measure");
+  assert.deepEqual([noUnit.unit, noUnit.unitAssumed, noUnit.entries[0].sum], ["mm", true, 0.27]);
+  assert.equal(between.entries[0].sum, 0.18, "wool between the studs adds no thickness");
+  assert.deepEqual([assembly.entries[2].parts, assembly.entries[2].layers], [["BA04", "RD02"], [["Beton", 0.2], ["XPS", 0.1]]]);
+});
+
+test("a build-up taken from the model stands in the exported catalogue with its date, and consultants get it without notes", NO_BUILD_UPS, async () => {
+  const source = `import { readFile } from "node:fs/promises";
+import ExcelJS from "exceljs";
+import { check, writeCatalogue } from "${MOUNT}build-up-catalogue/scripts/build-ups.js";
+import { SAMPLE_ROWS, sampleModel } from "${MOUNT}build-up-catalogue/scripts/sample.js";
+const sheetsOf = async (file) => { const book = new ExcelJS.Workbook(); await book.xlsx.load(await readFile(file)); return book.worksheets.map((sheet) => ({ name: sheet.name, text: sheet.getSheetValues().flat().filter((value) => typeof value === "string") })); };
+export default async function () {
+  const read = sampleModel();
+  const found = await check({ read, rows: SAMPLE_ROWS });
+  const given = { project: "Sample house", on: "2026-01-31" };
+  await writeCatalogue(found, { ...given, file: "/workspace/office.xlsx", take: ["IW03", "AW01"] });
+  await writeCatalogue(found, { ...given, file: "/workspace/out.xlsx", audience: "consultants" });
+  const again = await check({ read, file: "/workspace/office.xlsx" });
+  return { left: again.findings.map(({ what }) => what), history: again.catalogue.history.map(({ on, code }) => [on, code]), office: await sheetsOf("/workspace/office.xlsx"), out: await sheetsOf("/workspace/out.xlsx") };
+}`;
+  const body = await run("build-ups exported", source, buildUpMount());
+  assert.equal(body.status, "ok", body.stderr);
+  const { left, history, office, out } = body.value;
+  assert.deepEqual([...left].sort(), ["notApproved", "withoutMeasure"]);
+  assert.deepEqual([...history].sort(), [["2026-01-31", "AW01"], ["2026-01-31", "IW03"]]);
+  assert.deepEqual([office.length, out.length], [3, 1]);
+  assert.ok(office[0].text.includes("U 0.17") && !out[0].text.includes("U 0.17"));
+});
+
 test("a room from the office's favorites hangs its openings on its own walls, and one that does not fit is refused", { skip: folders.has("office-rooms") ? false : "SKILLS_DIR holds no office-rooms skill" }, async () => {
   const source = `import { roomSteps } from "${MOUNT}office-rooms/scripts/room.js";
 export default async function () {

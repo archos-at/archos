@@ -21,7 +21,7 @@ DRAWINGS = frozenset(
 )
 HEIGHTS = ("zCoordinate", "level")
 HEIGHT_POINTS = ("coordinates", "basePoint")
-PLACE_FIELDS = frozenset({*POINT_FIELDS, *HEIGHTS, POSITION, SHIFT, ROTATION, MIRRORED, "floorIndex"})
+PLACE_FIELDS = frozenset({*POINT_FIELDS, "geometry", *HEIGHTS, POSITION, SHIFT, ROTATION, MIRRORED, "floorIndex"})
 
 
 class Placed(NamedTuple):

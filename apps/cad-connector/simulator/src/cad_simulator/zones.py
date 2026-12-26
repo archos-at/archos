@@ -46,7 +46,9 @@ def _create_zone(archicad: Archicad, given: dict) -> str:
         outline = like.details["polygonOutline"]
     named = {name: given[name] for name in ZONE_FIELDS if name in given}
     zone = replace(like, guid=str(uuid4()).upper(), stamp=1, story=int(given.get("floorIndex", like.story)))
-    archicad.put(zone.with_details(**named, polygonOutline=outline, isManual="polygonCoordinates" in geometry))
+    holes = geometry.get("holes", [])
+    manual = "polygonCoordinates" in geometry
+    archicad.put(zone.with_details(**named, polygonOutline=outline, holes=holes, isManual=manual))
     return zone.guid
 
 
@@ -66,6 +68,7 @@ def _work_out_selected(archicad: Archicad) -> None:
         zones = [one for one in chosen if one.kind == "Zone"]
         archicad.zone_updates.append(tuple(one.guid for one in zones))
         for one in zones:
+            archicad.areas_kept.pop(one.guid, None)
             if one.details["isManual"] is False:
                 archicad.put(one.with_details(polygonOutline=outline_between_walls(archicad, one)))
         archicad.selection = ()

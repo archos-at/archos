@@ -2822,6 +2822,20 @@
       "when": 1798288800000,
       "tag": "0402_task_brief_and_waiting_run",
       "breakpoints": true
+    },
+    {
+      "idx": 403,
+      "version": "7",
+      "when": 1798288860000,
+      "tag": "0403_model_stamps_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 404,
+      "version": "7",
+      "when": 1798288920000,
+      "tag": "0404_build_up_catalogue_skill",
+      "breakpoints": true
     }
   ]
 }
