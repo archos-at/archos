@@ -277,7 +277,7 @@ describe('uploadOfficeShelfDocument', () => {
 
     const result = await uploadOfficeShelfDocument(session, makeFile(), request, { onConflict: 'replace' })
 
-    expect(assertUploadTypeAllowed).toHaveBeenCalledWith(session, 'plan.pdf')
+    expect(assertUploadTypeAllowed).toHaveBeenCalledWith(session, 'plan.pdf', null)
     expect(files.upload).toHaveBeenCalledWith('org-1', storedIds()[0], expect.objectContaining({ home: 'office', limit: 50_000 }))
     expect(insertDocument).toHaveBeenCalledWith(
       expect.objectContaining({
