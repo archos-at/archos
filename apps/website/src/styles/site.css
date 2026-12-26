@@ -327,6 +327,12 @@ button.ui-nav-link {
   }
 }
 
+@media (max-width: 767px) {
+  .ui-hero:has(.site-hero-text-lines) { row-gap: var(--space-4); padding-block: var(--space-3) 20px; }
+  .ui-hero-media > .picture { animation-name: ui-arrive; }
+  .site-hero-text-lines { max-width: none; color: var(--ink-muted); font-size: 17px; line-height: 24px; letter-spacing: -0.01em; }
+}
+
 /* Home: the founders' call to action sits at the bottom of its column on a desktop. */
 .home-founders-action {
   display: flex;
