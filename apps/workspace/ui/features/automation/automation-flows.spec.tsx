@@ -1,5 +1,5 @@
 import { Activity, forwardRef, useSyncExternalStore, type AnchorHTMLAttributes, type JSX, type MouseEvent } from 'react'
-import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { automationFetch, AUTOMATION_PROJECT_ID, FIXTURE_TEMPLATES, fixtureTasks } from '@/app/dev/_fixtures/automation'
 
@@ -232,7 +232,7 @@ describe('setting up a template, and the Tasks tab', () => {
     await waitFor(() => expect(shownPage().getByTestId('wizard-step-task')).toBeInTheDocument())
     fireEvent.click(way === 'Cancel' ? shownPage().getByRole('button', { name: way }) : screen.getByTestId(way))
     expect(shownPage().getAllByTestId('template-card').length).toBeGreaterThan(0)
-    fireEvent.click(shownPage().getByRole('link', { name: 'Tasks' }))
+    fireEvent.click(shownPage().getByRole('link', { name: 'Automations' }))
     expect(shownPage().getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
     expect(shownPage().queryByTestId('wizard-step-task')).not.toBeInTheDocument()
   })
@@ -249,7 +249,7 @@ describe('setting up a template, and the Tasks tab', () => {
     render(<PagesKeptMountedWhileHidden />)
     await editTheTask()
     fireEvent.click(shownPage().getByRole('link', { name: 'Recommended' }))
-    fireEvent.click(shownPage().getByRole('link', { name: 'Tasks' }))
+    fireEvent.click(shownPage().getByRole('link', { name: 'Automations' }))
     expect(shownPage().getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
   })
 
@@ -257,7 +257,7 @@ describe('setting up a template, and the Tasks tab', () => {
     window.history.replaceState(null, '', editing)
     render(<AutomationRoutes />)
     await editTheTask()
-    fireEvent.click(placeLink('Tasks'))
+    fireEvent.click(placeLink('Automations'))
     expect(screen.getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
   })
 
@@ -267,7 +267,7 @@ describe('setting up a template, and the Tasks tab', () => {
     expect(screen.getByTestId('task-page-loading')).toBeInTheDocument()
     expect(screen.queryByTestId('task-board')).not.toBeInTheDocument()
     await screen.findByTestId('task-page')
-    fireEvent.click(placeLink('Tasks'))
+    fireEvent.click(placeLink('Automations'))
     expect(screen.getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
   })
 

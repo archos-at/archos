@@ -16,7 +16,7 @@ vi.mock('@/shared/carried-to-chat', async (importOriginal) => ({
 }))
 vi.mock('next/navigation', async (importOriginal) => {
   const router = { push, replace, refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }
-  return { ...(await importOriginal<typeof import('next/navigation')>()), useRouter: () => router }
+  return { ...(await importOriginal<typeof import('next/navigation')>()), useRouter: () => router, useSearchParams: () => new URLSearchParams(window.location.search) }
 })
 
 vi.mock('@/components/shell/project-section-frame', () => ({
