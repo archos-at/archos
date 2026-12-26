@@ -492,6 +492,13 @@ describe('IntakeSetupView', () => {
       expect(onFiles).not.toHaveBeenCalled()
     })
 
+    it('opens the Ablage with the folder dropped while the project was created', async () => {
+      at('?setup=project')
+      setup(PAST_READY, { droppedFolder: [new File(['%PDF'], 'EG.pdf')] })
+      await vi.waitFor(() => expect(shown()).toBe('filing'))
+      expect(screen.getByTestId('setup-step-filing')).toHaveTextContent('folder of 1')
+    })
+
     it('takes no drop on a finished setup', () => {
       setup(PAST_COMPLETED)
       fireEvent.drop(screen.getByTestId('intake-setup'), dataTransfer(new File(['%PDF'], 'EG.pdf', { type: 'application/pdf' })))

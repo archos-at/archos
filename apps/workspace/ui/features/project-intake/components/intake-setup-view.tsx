@@ -201,11 +201,12 @@ export function IntakeSetupView({
     setFolder(files)
     go('filing')
   }
-  const [seenDrop, setSeenDrop] = useState<File[] | null>(null)
-  if (droppedFolder && droppedFolder !== seenDrop) {
-    setSeenDrop(droppedFolder)
-    setFolder(droppedFolder)
-  }
+  const seenDrop = useRef<File[] | null>(null)
+  useEffect(() => {
+    if (!droppedFolder || droppedFolder === seenDrop.current) return
+    seenDrop.current = droppedFolder
+    chooseFrom(droppedFolder)
+  })
   const takeFiles = (files: File[], info?: DropInfo): void => {
     if (isFolderUpload(files)) chooseFrom(files)
     else onFiles(files, info)
