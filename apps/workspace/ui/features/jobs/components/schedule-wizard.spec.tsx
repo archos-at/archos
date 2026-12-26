@@ -177,7 +177,7 @@ describe('step 3 — what will happen, then one button', () => {
     const { user } = wizard()
     await toReview(user)
     expect(screen.getByTestId('wizard-review-sentence')).toHaveTextContent(
-      `Every Monday at 06:00 AM, ${PRODUCT_NAME} writes a report. You then find it on this task.`,
+      `Every Monday at 06:00 AM, ${PRODUCT_NAME} writes a report. You then find it on this automation.`,
     )
     expect(createJob).not.toHaveBeenCalled()
   })
@@ -185,7 +185,7 @@ describe('step 3 — what will happen, then one button', () => {
   test('composes the payload from the answers, once', async () => {
     const { user, onSaved } = wizard()
     await toReview(user)
-    await user.click(screen.getByRole('button', { name: /Create task/ }))
+    await user.click(screen.getByRole('button', { name: /Create automation/ }))
     await waitFor(() => expect(createJob).toHaveBeenCalledTimes(1))
     expect(createJob).toHaveBeenCalledWith(
       'p1',
@@ -206,7 +206,7 @@ describe('step 3 — what will happen, then one button', () => {
     await user.click(next())
     await user.click(screen.getByTestId('cadence-once'))
     await user.click(next())
-    await user.click(screen.getByRole('button', { name: /^Create task$/ }))
+    await user.click(screen.getByRole('button', { name: /^Create automation$/ }))
 
     await waitFor(() => expect(createJob).toHaveBeenCalledTimes(1))
     const payload = createJob.mock.calls[0][1]
@@ -227,7 +227,7 @@ describe('step 3 — what will happen, then one button', () => {
   test('plain save does not fire anything', async () => {
     const { user } = wizard()
     await toReview(user)
-    await user.click(screen.getByRole('button', { name: /^Create task$/ }))
+    await user.click(screen.getByRole('button', { name: /^Create automation$/ }))
 
     await waitFor(() => expect(createJob).toHaveBeenCalledTimes(1))
     expect(runJob).not.toHaveBeenCalled()
@@ -240,7 +240,7 @@ describe('step 3 — what will happen, then one button', () => {
     )
     const { user } = wizard()
     await toReview(user)
-    await user.click(screen.getByRole('button', { name: /^Create task$/ }))
+    await user.click(screen.getByRole('button', { name: /^Create automation$/ }))
 
     await waitFor(() => expect(screen.getByTestId('wizard-step-schedule')).toBeInTheDocument())
     expect(screen.getByText('Minimum interval is 1 hour.')).toBeInTheDocument()
@@ -263,7 +263,7 @@ describe('the rail', () => {
     const { user } = wizard()
     await user.type(screen.getByLabelText(/The request/), 'Brandschutz prüfen')
     await user.click(next())
-    await user.click(screen.getByRole('button', { name: '1. Task' }))
+    await user.click(screen.getByRole('button', { name: '1. Automation' }))
     expect(screen.getByLabelText(/The request/)).toHaveValue('Brandschutz prüfen')
   })
 
@@ -315,7 +315,7 @@ describe('a wizard set up from a template that needs files', () => {
     await user.click(next())
     await user.click(next())
     expect(screen.getByTestId('wizard-review-sentence')).toHaveTextContent(
-      `Each time you press “Run now”, ${PRODUCT_NAME} writes a report. You then find it on this task. ${PRODUCT_NAME} reads only the files you choose. ${PRODUCT_NAME} works with Listen-Abgleich.`,
+      `Each time you press “Run now”, ${PRODUCT_NAME} writes a report. You then find it on this automation. ${PRODUCT_NAME} reads only the files you choose. ${PRODUCT_NAME} works with Listen-Abgleich.`,
     )
     expect(screen.getByTestId('wizard-review-documents')).toHaveTextContent('Raumliste V3.xlsx, Raumliste V4.pdf')
     expect(screen.queryByText('Data sources')).toBeNull()
@@ -396,7 +396,7 @@ describe('by keyboard', () => {
     await user.type(screen.getByLabelText(/The request/), 'Brandschutz prüfen')
     next().focus()
     await user.keyboard('{Enter}')
-    expect(screen.getByRole('heading', { name: 'When should the task run?' })).toHaveFocus()
+    expect(screen.getByRole('heading', { name: 'When should the automation run?' })).toHaveFocus()
     next().focus()
     await user.keyboard('{Enter}')
     expect(screen.getByRole('heading', { name: 'Does this look right?' })).toHaveFocus()

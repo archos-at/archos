@@ -2824,9 +2824,16 @@
       "breakpoints": true
     },
     {
+      "idx": 402,
+      "version": "7",
+      "when": 1798288800000,
+      "tag": "0402_task_brief_and_waiting_run",
+      "breakpoints": true
+    },
+    {
       "idx": 405,
       "version": "7",
-      "when": 1798001220000,
+      "when": 1798288980000,
       "tag": "0405_project_history_and_mail_filing_skills",
       "breakpoints": true
     }

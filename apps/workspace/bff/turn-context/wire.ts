@@ -11,6 +11,7 @@ export const TURN_CONTEXT_PARTS = [
   'decisionLog',
   'proposalDecisions',
   'reviewDecisions',
+  'conversationRun',
   'folderDescriptions',
   'baseKnowledge',
 ] as const
@@ -26,6 +27,7 @@ export const turnContextResponseSchema = z.object({
   decisionLog: z.string().nullable(),
   proposalDecisions: z.string().nullable(),
   reviewDecisions: z.string().nullable(),
+  conversationRun: z.string().nullable(),
   folderDescriptions: z.string().nullable(),
   officeFolderDescriptions: z.string().nullable(),
   orgInstructions: z.string().nullable(),

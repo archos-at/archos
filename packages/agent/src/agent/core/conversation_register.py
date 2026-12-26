@@ -179,6 +179,7 @@ def _turn_state(
         decision_log=context.decision_log,
         proposal_decisions=context.proposal_decisions,
         review_decisions=context.review_decisions,
+        conversation_run=context.conversation_run,
         folder_descriptions=context.folder_descriptions,
         office_folder_descriptions=context.office_folder_descriptions,
         office_standards=context.office_standards,

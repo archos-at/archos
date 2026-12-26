@@ -1,7 +1,29 @@
 // @vitest-environment node
-import { describe, expect, test } from 'vitest'
-import { BadRequestError } from '@/lib/api/errors'
-import { encodedDraftPath } from './draft-backend'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+
+const agentHostFetch = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/agent-host-fetch', () => ({ agentHostFetch }))
+vi.mock('@/lib/internal-auth', async (importActual) => ({
+  ...(await importActual<typeof import('@/lib/internal-auth')>()),
+  internalServiceHeaders: () => ({}),
+}))
+
+import { BadRequestError, UpstreamError } from '@/lib/api/errors'
+import { encodedDraftPath, listDraftPathsInBackend } from './draft-backend'
+
+describe('the drafts of a chat', () => {
+  beforeEach(() => void agentHostFetch.mockReset())
+
+  test('are none when the agent host knows none', async () => {
+    agentHostFetch.mockResolvedValue(Response.json({ detail: 'No drafts for this conversation' }, { status: 404 }))
+    expect(await listDraftPathsInBackend('s_run')).toEqual([])
+  })
+
+  test('are unknown, not none, when it cannot say', async () => {
+    agentHostFetch.mockResolvedValue(Response.json({}, { status: 500 }))
+    await expect(listDraftPathsInBackend('s_run')).rejects.toBeInstanceOf(UpstreamError)
+  })
+})
 
 describe('a draft path sent to the agent host', () => {
   test('stays inside the conversation it names', () => {

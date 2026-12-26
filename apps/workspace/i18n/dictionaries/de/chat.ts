@@ -201,6 +201,7 @@ export const chat: typeof en.chat = {
     evening: 'Guten Abend',
     withName: '{greeting}, {name}.',
   },
+  sentAutomatically: 'Automatisch gesendet · {time}',
   roles: {
     input: 'Eingabe',
     result: 'Ergebnis',
@@ -1173,6 +1174,8 @@ export const chat: typeof en.chat = {
       back: 'Vorige Frage',
       next: 'Nächste Frage',
       skip: 'Überspringen',
+      answerLater: 'Später antworten',
+      runWaits: 'Der Lauf wartet auf Ihre Antwort',
       skipped: 'Entscheiden Sie',
       skipRest: 'Alle Fragen {productName} überlassen',
       upload: 'Datei hochladen',

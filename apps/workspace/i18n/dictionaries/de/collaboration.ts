@@ -637,6 +637,9 @@ export const collaboration: typeof en.collaboration = {
       taskRunWaiting: {
         title: '{productName} hat eine Rückfrage zu „{subject}“',
         body: 'Antworten Sie im Verlauf, dann arbeitet {productName} weiter.',
+        variants: {
+          approval: { title: '„{subject}“ wartet auf Ihre Freigabe', body: 'Das Ergebnis liegt im Verlauf. Geben Sie es frei, dann legt {productName} es ab.' },
+        },
       },
       documentReviewRequested: {
         title: '{actor} bittet Sie um die Freigabe von {subject}',

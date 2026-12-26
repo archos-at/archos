@@ -197,6 +197,7 @@ export const chat = {
     evening: 'Good evening',
     withName: '{greeting}, {name}.',
   },
+  sentAutomatically: 'Sent automatically · {time}',
   roles: {
     input: 'Input',
     result: 'Result',
@@ -1164,6 +1165,8 @@ export const chat = {
       back: 'Previous question',
       next: 'Next question',
       skip: 'Skip',
+      answerLater: 'Answer later',
+      runWaits: 'The run is waiting for your answer',
       skipped: 'You decide',
       skipRest: 'Leave all questions to {productName}',
       upload: 'Upload a file',

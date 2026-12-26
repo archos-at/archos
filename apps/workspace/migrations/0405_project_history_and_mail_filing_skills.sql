@@ -2,7 +2,7 @@
 -- dated and with sources, and marks contradictions and gaps in the record;
 -- `mail-filing` files a project's waiting mails by party, date and matter.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- project-history: 5 files, revision 6fb098fdf87723ba567f8a5f8a25af56927def86afb04702f41734c468c0bd28
+-- project-history: 5 files, revision 92a808004c6def6d46490706c965b053eacf3cc03d6d564c53cf21770efc6868
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'project-history',
@@ -59,7 +59,7 @@ export default async () => chronicle(call, { projectId: "<project id>", language
 
 Offer the next step where there is one: to record the settled value as a decision, to ask the party in a mail, or to put the contradiction on the task list. Each goes to the person as a card first.$s_ce13e5b7$,
   $s_32ae3f0f${"title":"The history of a matter, dated and with sources"}$s_32ae3f0f$::jsonb,
-  true, 'always', '6fb098fdf87723ba567f8a5f8a25af56927def86afb04702f41734c468c0bd28', 'migration'
+  true, 'always', '92a808004c6def6d46490706c965b053eacf3cc03d6d564c53cf21770efc6868', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -574,7 +574,7 @@ export function sampleEntries() {
 
 export default () => sampleEntries().entries.length;
 $f_58f61aab$, 'UTF8'), 5468, '58f61aabfc3a46e11884abd448e28c68164dbb2c5bf9b98f998ff3927b6f4bec', true),
-  ('scripts/values.js', convert_to($f_8b37f2e3$const pad = (number) => String(number).padStart(2, "0");
+  ('scripts/values.js', convert_to($f_f52d9445$const pad = (number) => String(number).padStart(2, "0");
 const lastDay = (year, month) => new Date(Date.UTC(year, month, 0)).getUTCDate();
 const real = (year, month, day) => month >= 1 && month <= 12 && day >= 1 && day <= lastDay(year, month);
 
@@ -643,17 +643,17 @@ export function agree(one, other) {
   return one.low <= other.high + slack && other.low <= one.high + slack;
 }
 
-export default () => ["18 cm", "0,18 m", "≥ 180 mm", "1.200 m²", "REI 90"].map((written) => readValue(written));
-$f_8b37f2e3$, 'UTF8'), 4652, '8b37f2e398bc3b2b6291c07031b0c08c680ad62b1b32920eee6ac564b282f719', true)
+export default () => [["18 cm", "0,18 m"], ["mind. 18 cm", "16 cm"], ["REI 90", "18 cm"]].map(([one, other]) => agree(readValue(one), readValue(other)));
+$f_f52d9445$, 'UTF8'), 4690, 'f52d9445165916d2671c3e16092b299c9d74c89b14d00087c2acb3bbc45fdffa', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'project-history'
-  AND "platform_skills"."revision" = '6fb098fdf87723ba567f8a5f8a25af56927def86afb04702f41734c468c0bd28'
+  AND "platform_skills"."revision" = '92a808004c6def6d46490706c965b053eacf3cc03d6d564c53cf21770efc6868'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'project-history' AND "created_by" = 'migration' AND "revision" = '6fb098fdf87723ba567f8a5f8a25af56927def86afb04702f41734c468c0bd28'
+WHERE "name" = 'project-history' AND "created_by" = 'migration' AND "revision" = '92a808004c6def6d46490706c965b053eacf3cc03d6d564c53cf21770efc6868'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 -- mail-filing: 3 files, revision 5a33488ce9e5c57b414132a00466261936d2a260122575052db106d3e00e1258

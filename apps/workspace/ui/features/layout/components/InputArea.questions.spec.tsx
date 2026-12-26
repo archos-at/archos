@@ -8,6 +8,8 @@ import { AskedQuestions } from '@/features/chat'
 import type { ChatMessage } from '@/features/chat/types'
 import { InputArea } from './InputArea'
 
+const answerLater = vi.hoisted(() => ({ current: null as null | (() => void) }))
+vi.mock('@/features/runs/hooks/use-answer-later', () => ({ useAnswerLater: () => answerLater.current }))
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
     authRequired: true,
@@ -82,6 +84,7 @@ const row = (name: RegExp) => within(panel()).getByRole('button', { name })
 const send = () => screen.getByRole('button', { name: /^send/i })
 
 beforeEach(() => {
+  answerLater.current = null
   respond.mockReset()
   sendMessage.mockReset()
   upload.uploadFiles.mockReset()
@@ -148,6 +151,19 @@ describe('the agent’s questions on the composer', () => {
     expect(respond).toHaveBeenCalledExactlyOnceWith(
       `${COLOR.question}\nYou decide\n\n${USES.question}\nLetters\n\n${FILE.question}\nYou decide`
     )
+  })
+
+  test('a run that waits is left waiting, never skipped', async () => {
+    const user = userEvent.setup()
+    ask([COLOR, USES])
+    answerLater.current = vi.fn()
+    show()
+    expect(panel()).toHaveTextContent('The run is waiting for your answer')
+    expect(screen.queryByRole('button', { name: 'Skip' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Leave all questions/ })).toBeNull()
+    await user.click(screen.getByRole('button', { name: 'Answer later' }))
+    expect(answerLater.current).toHaveBeenCalledOnce()
+    expect(respond).not.toHaveBeenCalled()
   })
 
   test('one question alone has one way past it', async () => {

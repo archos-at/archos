@@ -4,7 +4,7 @@
 // @disk-inputs: ../cad-connector/src/cad_connector/command_policy.json
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, parse } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { validateSkillFolder } from './folder'
@@ -86,16 +86,19 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
     const { routeCall } = await import('@/lib/agent-api/variants')
     const { validateOperationInput } = await import('@/lib/agent-api/dispatch')
     const folder = mkdtempSync(join(tmpdir(), 'skill-scripts-'))
+    writeFileSync(join(folder, 'package.json'), '{"type":"module"}')
+    const scripts = new Map<string, string>()
     await withPlatformAccess('skill calls integration spec', async () => {
       for (const skill of ['project-history', 'mail-filing']) {
-        for (const file of await listPlatformSkillFiles((await findPlatformSkillRowByName(skill))!.id)) {
-          if (!file.path.startsWith('scripts/')) continue
-          const text = Buffer.from(file.content).toString('utf8').replaceAll(`/workspace/skills/${skill}/scripts/`, './').replaceAll('.js"', '.mjs"')
-          writeFileSync(join(folder, file.path.slice('scripts/'.length).replace(/\.js$/, '.mjs')), text)
+        for (const { path, content } of await listPlatformSkillFiles((await findPlatformSkillRowByName(skill))!.id)) {
+          if (!path.startsWith('scripts/')) continue
+          const { name, base } = parse(path)
+          scripts.set(name, pathToFileURL(join(folder, base)).href)
+          writeFileSync(join(folder, base), Buffer.from(content).toString('utf8').replaceAll(`/workspace/skills/${skill}/scripts/`, './'))
         }
       }
     })
-    const script = (name: string) => import(/* @vite-ignore */ pathToFileURL(join(folder, `${name}.mjs`)).href)
+    const script = (name: string) => import(/* @vite-ignore */ scripts.get(name)!)
 
     const asked = new Set<string>()
     const refused: string[] = []

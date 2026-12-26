@@ -28,23 +28,54 @@ const task = (overrides: Partial<TaskRunView> = {}): TaskRunView => ({
 
 function list(props: Partial<React.ComponentProps<typeof TaskList>> = {}) {
   const onFilterChange = vi.fn()
-  const onSelectTask = vi.fn()
   const utils = render(
     <TaskList
+      projectId="p1"
       tasks={[task()]}
       filter={'all' as TaskFilter}
       onFilterChange={onFilterChange}
-      onSelectTask={onSelectTask}
       {...props}
     />,
   )
-  return { ...utils, onFilterChange, onSelectTask }
+  return { ...utils, onFilterChange }
 }
+
+describe('a row of the run list', () => {
+  test('opens the chat of the run', () => {
+    list({ tasks: [task({ conversationId: 's_run_1', runMessageId: 'm-1' })] })
+    expect(screen.getByRole('link', { name: 'Open “Aktenvermerk Fluchtwege”' })).toHaveAttribute(
+      'href',
+      '/app/projects/p1/chat?session=s_run_1&run=task-1#message-m-1',
+    )
+  })
+
+  test('without a chat it says why and opens nothing', () => {
+    list({ tasks: [task({ status: 'error', error: 'HTTP 503' })] })
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    expect(screen.getByTestId('task-row-problem')).toHaveTextContent('This run could not start. Run the automation again.')
+    expect(screen.queryByText(/503/)).not.toBeInTheDocument()
+  })
+
+  test('saves a request as a task, unless it already recurs, has no words or the reader may not', async () => {
+    const user = userEvent.setup()
+    const onSaveAsTask = vi.fn()
+    const asked = task({ id: 'asked' })
+    const { unmount } = list({
+      onSaveAsTask,
+      tasks: [asked, task({ id: 'recurs', trigger: 'schedule' }), task({ id: 'wordless', goal: null })],
+    })
+    await user.click(screen.getByRole('button', { name: 'Save “Aktenvermerk Fluchtwege” as an automation' }))
+    expect(onSaveAsTask).toHaveBeenCalledWith(asked)
+    unmount()
+    list({ tasks: [asked] })
+    expect(screen.queryByTestId('task-row-promote')).not.toBeInTheDocument()
+  })
+})
 
 describe('the filter row', () => {
   const mixed = [
     task({ id: 'a', status: 'running' }),
-    task({ id: 'b', status: 'succeeded', review: null }),
+    task({ id: 'b', status: 'waiting' }),
     task({ id: 'c', status: 'succeeded', review: 'accepted' }),
     task({ id: 'd', status: 'failed', error: 'kaputt' }),
   ]
@@ -53,7 +84,7 @@ describe('the filter row', () => {
     list({ tasks: mixed })
     expect(within(screen.getByTestId('task-filter-all')).getByText('4')).toBeInTheDocument()
     expect(within(screen.getByTestId('task-filter-active')).getByText('1')).toBeInTheDocument()
-    expect(within(screen.getByTestId('task-filter-unreviewed')).getByText('1')).toBeInTheDocument()
+    expect(within(screen.getByTestId('task-filter-waiting')).getByText('1')).toBeInTheDocument()
     expect(within(screen.getByTestId('task-filter-failed')).getByText('1')).toBeInTheDocument()
   })
 
@@ -67,7 +98,7 @@ describe('the filter row', () => {
     const user = userEvent.setup()
     const { onFilterChange } = list({ tasks: [task({ status: 'succeeded', review: 'accepted' })], filter: 'failed' })
     expect(screen.getByText('Nothing has failed')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Show all tasks' }))
+    await user.click(screen.getByRole('button', { name: 'Show all automations' }))
     expect(onFilterChange).toHaveBeenCalledWith('all')
   })
 })
@@ -96,7 +127,7 @@ describe('the three states that are not a list', () => {
     const user = userEvent.setup()
     const onRetry = vi.fn()
     list({ tasks: [], failed: true, onRetry })
-    expect(screen.getByText('The task list could not be loaded')).toBeInTheDocument()
+    expect(screen.getByText('The automation list could not be loaded')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Try again' }))
     expect(onRetry).toHaveBeenCalled()
   })

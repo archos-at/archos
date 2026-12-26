@@ -193,6 +193,12 @@ export const formatAbsoluteTime = (isoDate: string, locale?: string, timeZone?: 
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(date)
 }
 
+export const formatWeekdayTime = (isoDate: string, locale?: string): string => {
+  const date = new Date(isoDate)
+  if (Number.isNaN(date.getTime())) return isoDate
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date)
+}
+
 export const formatMoment = (isoDate: string, locale?: string): string => {
   const time = formatTimeOfDay(isoDate, locale)
   const day = localCalendarDay(new Date(isoDate))
