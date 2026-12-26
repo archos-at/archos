@@ -14,6 +14,7 @@ export interface ThreadTurns {
   /** One key for the answer's row, whichever message holds it. */
   rowKeyOf: ReadonlyMap<string, string>
   lastRowId: string | null
+  lastMessageId: string | null
   lastQuestionId: string | null
 }
 
@@ -42,7 +43,7 @@ export function threadTurns(messages: readonly ChatMessage[], conversationId: st
       rowKeyOf.set(message.id, `answer:${row}`)
     }
   }
-  return { byRow, rowKeyOf, lastRowId: row, lastQuestionId: (question as ChatMessage | null)?.id ?? null }
+  return { byRow, rowKeyOf, lastRowId: row, lastMessageId: messages.at(-1)?.id ?? null, lastQuestionId: (question as ChatMessage | null)?.id ?? null }
 }
 
 /** The question a reply's turn works on, while it is the one the thread stands at: the page does not move for the reply. */

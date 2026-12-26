@@ -9,10 +9,23 @@ import { findSubjectDocumentPlaces, listRunsByIds } from './repository'
 
 export interface WithPlan {
   plan: TaskPlan | null
+  requesterUserId: string
 }
+
+const isOpenTo = (row: WithPlan, userId: string): boolean =>
+  row.plan?.brief?.scope !== 'me' || row.requesterUserId === userId
 
 function subjectOf(row: WithPlan): string | null {
   return row.plan?.subject?.documentId ?? null
+}
+
+async function rowReader(
+  session: AuthorizedSession,
+  projectId: string,
+  rows: readonly WithPlan[],
+): Promise<(row: WithPlan) => boolean> {
+  const mayReadSubject = await subjectReader(session, projectId, rows)
+  return (row) => isOpenTo(row, session.userId) && mayReadSubject(row)
 }
 
 async function subjectReader(
@@ -43,7 +56,7 @@ export async function withoutUnreadableSubjects<T extends WithPlan>(
   projectId: string,
   rows: readonly T[],
 ): Promise<T[]> {
-  const mayRead = await subjectReader(session, projectId, rows)
+  const mayRead = await rowReader(session, projectId, rows)
   return rows.filter(mayRead)
 }
 
@@ -53,7 +66,7 @@ export async function requireMaySeeSubject(
   row: WithPlan,
   message = 'Task not found',
 ): Promise<void> {
-  const mayRead = await subjectReader(session, projectId, [row])
+  const mayRead = await rowReader(session, projectId, [row])
   if (!mayRead(row)) throw new NotFoundError(message)
 }
 
@@ -79,7 +92,7 @@ export async function unreadableRunIds(session: AuthorizedSession, refs: readonl
     byProject.set(ref.projectId, [...(byProject.get(ref.projectId) ?? []), run])
   }
   for (const [projectId, projectRuns] of byProject) {
-    const mayRead = await subjectReader(session, projectId, projectRuns)
+    const mayRead = await rowReader(session, projectId, projectRuns)
     for (const run of projectRuns) {
       if (!mayRead(run)) unreadable.add(run.id)
     }

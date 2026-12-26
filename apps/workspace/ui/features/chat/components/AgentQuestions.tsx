@@ -17,6 +17,7 @@ interface QuestionPanelProps {
   questions: OpenQuestions
   onPick: (option: string) => void
   onGoTo: (index: number) => void
+  waitingRun?: boolean
   onSkipRest?: () => void
   onFiles?: (files: File[]) => void
   acceptedFiles?: string
@@ -42,7 +43,7 @@ const typesElsewhere = (target: EventTarget | null): boolean =>
   target.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"]') !== null
 
 /** The agent's open question on top of the composer, whose field takes the answer in the person's own words. */
-export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles, acceptedFiles, office = NO_OFFICE }: QuestionPanelProps): JSX.Element {
+export function QuestionPanel({ questions, onPick, onGoTo, waitingRun = false, onSkipRest, onFiles, acceptedFiles, office = NO_OFFICE }: QuestionPanelProps): JSX.Element {
   const t = useTranslations(chatCopy)
   const { asked, at, total, draft, files } = questions
   const looks = asked.options.length > 0 && asked.options.every((option) => (option.colors?.length ?? 0) >= 3)
@@ -86,7 +87,11 @@ export function QuestionPanel({ questions, onPick, onGoTo, onSkipRest, onFiles, 
     >
       <header className="flex items-start gap-2 pr-1 pl-2.5 @min-[40rem]/chat:pr-2 @min-[40rem]/chat:pl-3.5">
         <div className="min-w-0 flex-1 py-1.5" aria-live="polite">
-          {asked.header ? <p className="text-muted-foreground truncate text-xs">{asked.header}</p> : null}
+          {waitingRun ? (
+            <p className="text-muted-foreground text-xs">{t('agentPrompt.questions.runWaits')}</p>
+          ) : asked.header ? (
+            <p className="text-muted-foreground truncate text-xs">{asked.header}</p>
+          ) : null}
           <h3 className="text-sm font-medium text-pretty">{asked.question}</h3>
         </div>
         <div className="text-muted-foreground flex shrink-0 items-center">

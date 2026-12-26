@@ -1,18 +1,18 @@
 import type { en } from '../en'
 
 export const jobs: typeof en.jobs = {
-  title: 'Aufgaben',
+  title: 'Automatisierungen',
   backToList: 'Zurück zur Liste',
-  loadError: 'Die Aufgaben konnten nicht geladen werden.',
+  loadError: 'Die Automatisierungen konnten nicht geladen werden.',
   tryAgain: 'Erneut versuchen',
 
   list: {
-    heading: 'Aufgaben',
+    heading: 'Automatisierungen',
     empty: {
-      title: 'Noch keine Aufgaben',
+      title: 'Noch keine Automatisierungen',
       description:
-        'Eine Aufgabe ist Arbeit für {productName}, mit oder ohne Rhythmus. Einmal schreiben, festlegen, wann sie läuft — und {productName} recherchiert und legt den Bericht ab, während Sie woanders sind.',
-      action: 'Neue Aufgabe',
+        'Eine Automatisierung ist Arbeit für {productName}, mit oder ohne Rhythmus. Einmal schreiben, festlegen, wann sie läuft — und {productName} recherchiert und legt den Bericht ab, während Sie woanders sind.',
+      action: 'Neue Automatisierung',
     },
     manualOnly: 'Nur manuell',
     onceOn: 'Einmal am {time}',
@@ -21,9 +21,9 @@ export const jobs: typeof en.jobs = {
     lastRun: 'Letzter {time}',
     neverRun: 'Noch nie gelaufen',
     disabled: 'Pausiert',
-    enableAria: 'Aufgabe „{name}“ fortsetzen',
-    disableAria: 'Aufgabe „{name}“ pausieren',
-    toggleError: 'Die Aufgabe konnte nicht geändert werden.',
+    enableAria: 'Automatisierung „{name}“ fortsetzen',
+    disableAria: 'Automatisierung „{name}“ pausieren',
+    toggleError: 'Die Automatisierung konnte nicht geändert werden.',
     withSkill: 'Skill: {name}',
     noSkill: 'Kein Skill',
     output: {
@@ -57,31 +57,31 @@ export const jobs: typeof en.jobs = {
 
   run: {
     submitted: 'Gestartet.',
-    submittedDetail: 'Er läuft jetzt – verfolgen Sie ihn unter Aufgaben.',
+    submittedDetail: 'Er läuft jetzt – verfolgen Sie ihn unter Automatisierungen.',
     skipped: 'Übersprungen',
     error: 'Das konnte nicht gestartet werden.',
-    disabled: 'Setzen Sie die Aufgabe fort, bevor Sie sie ausführen.',
+    disabled: 'Setzen Sie die Automatisierung fort, bevor Sie sie ausführen.',
   },
 
   deleteDialog: {
-    title: 'Aufgabe löschen',
-    description: 'Löscht „{name}“ und ihren Verlauf dauerhaft. Das lässt sich nicht rückgängig machen.',
-    confirm: 'Aufgabe löschen',
+    title: '„{name}“ löschen?',
+    description: 'Es startet kein neuer Lauf mehr. Die bisherigen Chats bleiben im Projekt.',
+    confirm: 'Löschen',
     cancel: 'Abbrechen',
-    error: 'Die Aufgabe konnte nicht gelöscht werden.',
+    error: 'Die Automatisierung konnte nicht gelöscht werden.',
   },
 
   builder: {
     stepsLabel: 'Schritte',
     stepProgress: 'Schritt {current} von {total}',
     steps: {
-      task: 'Aufgabe',
+      task: 'Automatisierung',
       schedule: 'Wann',
       review: 'Prüfen',
       taskTitle: 'Was soll {productName} tun?',
       taskHint:
         'Schreiben Sie den Auftrag wie eine Nachricht im Chat. Nennen Sie alles Nötige, denn Ihre anderen Chats liest {productName} dabei nicht mit.',
-      scheduleTitle: 'Wann soll die Aufgabe laufen?',
+      scheduleTitle: 'Wann soll die Automatisierung laufen?',
       scheduleHint: 'Einmal, regelmäßig oder nur, wenn Sie sie selbst starten.',
       reviewTitle: 'Passt das so?',
       reviewHint: 'Noch ist nichts gespeichert.',
@@ -89,13 +89,13 @@ export const jobs: typeof en.jobs = {
     next: 'Weiter',
     back: 'Zurück',
     cancel: 'Abbrechen',
-    create: 'Aufgabe anlegen',
-    save: 'Aufgabe speichern',
+    create: 'Automatisierung anlegen',
+    save: 'Automatisierung speichern',
     saving: 'Wird gespeichert…',
 
     nameLabel: 'Name',
     namePlaceholder: 'z. B. Wöchentlicher OIB-Brandschutz-Scan',
-    nameHint: 'So heißt die Aufgabe in der Liste. Bleibt das Feld leer, wird die erste Zeile des Auftrags zum Namen.',
+    nameHint: 'So heißt die Automatisierung in der Liste. Bleibt das Feld leer, wird die erste Zeile des Auftrags zum Namen.',
     nameRequired: 'Ein Name ist erforderlich.',
     nameTooLong: 'Der Name ist zu lang (max. 200 Zeichen).',
 
@@ -117,11 +117,11 @@ export const jobs: typeof en.jobs = {
       'Quellen über die Wissensbasis hinaus. Nichts angehakt heißt: alle verfügbaren Quellen sind erlaubt.',
     sourcesAll: 'Alle verfügbaren Quellen',
     sourcesLoading: 'Quellen werden geladen…',
-    sourcesError: 'Quellen konnten nicht geladen werden — die Aufgabe nutzt alle verfügbaren.',
+    sourcesError: 'Quellen konnten nicht geladen werden — die Automatisierung nutzt alle verfügbaren.',
 
     scheduleSection: 'Wann',
     cadence: {
-      label: 'Wann soll die Aufgabe laufen',
+      label: 'Wann soll die Automatisierung laufen',
       once: 'Einmal',
       onceHint: 'An einem Datum, das Sie festlegen. Danach ist sie erledigt.',
       recurring: 'Wiederkehrend',
@@ -130,7 +130,7 @@ export const jobs: typeof en.jobs = {
       manualHint: 'Läuft nur, wenn Sie „Jetzt ausführen“ drücken.',
     },
     dueAtLabel: 'Datum und Uhrzeit',
-    dueAtHint: 'Nach Ihrer Ortszeit. Die Aufgabe läuft genau einmal.',
+    dueAtHint: 'Nach Ihrer Ortszeit. Die Automatisierung läuft genau einmal.',
     dueAtRequired: 'Datum und Uhrzeit wählen',
     presetLabel: 'Wie oft',
     timeLabel: 'Uhrzeit',
@@ -141,7 +141,7 @@ export const jobs: typeof en.jobs = {
     monthDayLabel: 'Tag im Monat',
     monthDayValue: '{day}.',
     upcomingLabel: 'Nächste Termine',
-    upcomingNone: 'Mit diesen Angaben startet die Aufgabe nie von selbst.',
+    upcomingNone: 'Mit diesen Angaben startet die Automatisierung nie von selbst.',
 
     customCronLabel: 'Eigenen Zeitplan als Cron-Ausdruck schreiben',
     customCronHint: 'Für Rhythmen, die die vier Optionen oben nicht abbilden.',
@@ -150,24 +150,24 @@ export const jobs: typeof en.jobs = {
     cronHint: 'Fünf Felder: Minute Stunde Tag-des-Monats Monat Wochentag.',
     cronInvalid: 'Bitte einen gültigen 5-Feld-Cron-Ausdruck eingeben.',
     timezoneLabel: 'Zeitzone',
-    timezoneHint: 'Die Aufgabe startet nach der Uhr dieser Zeitzone, auch nach der Zeitumstellung.',
+    timezoneHint: 'Die Automatisierung startet nach der Uhr dieser Zeitzone, auch nach der Zeitumstellung.',
 
     enabledLabel: 'Aktiv',
-    enabledHint: 'Eine pausierte Aufgabe startet nicht, auch nicht von Hand.',
+    enabledHint: 'Eine pausierte Automatisierung startet nicht, auch nicht von Hand.',
 
-    reviewSentence: '{cadence} schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Aufgabe.',
-    reviewSentenceOnce: 'Einmal am {dueAt} schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Aufgabe.',
+    reviewSentence: '{cadence} schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Automatisierung.',
+    reviewSentenceOnce: 'Einmal am {dueAt} schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Automatisierung.',
     reviewSentenceManual:
-      'Jedes Mal, wenn Sie „Jetzt ausführen“ drücken, schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Aufgabe.',
+      'Jedes Mal, wenn Sie „Jetzt ausführen“ drücken, schreibt {productName} einen Bericht. Sie finden ihn dann bei dieser Automatisierung.',
     reviewSentenceSkill: 'Dabei arbeitet {productName} mit {skill}.',
 
     createAndRun: 'Anlegen und jetzt ausführen',
     saveAndRun: 'Speichern und jetzt ausführen',
-    runNowFailed: 'Die Aufgabe ist gespeichert, der erste Lauf konnte nicht gestartet werden.',
+    runNowFailed: 'Die Automatisierung ist gespeichert, der erste Lauf konnte nicht gestartet werden.',
 
-    createSuccess: 'Aufgabe angelegt.',
-    updateSuccess: 'Aufgabe gespeichert.',
-    saveError: 'Die Aufgabe konnte nicht gespeichert werden.',
+    createSuccess: 'Automatisierung angelegt.',
+    updateSuccess: 'Automatisierung gespeichert.',
+    saveError: 'Die Automatisierung konnte nicht gespeichert werden.',
 
     preview: {
       title: 'Auftrag ansehen',

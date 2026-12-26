@@ -75,6 +75,7 @@ vi.mock('@/lib/proposals/repository', () => ({
 
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { addResourceAssignment, listAssignmentCandidates } from '@/lib/assignments/service'
+import { findTargetPlace } from '@/lib/agent-api/operation-targets-repository'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { renameDocument } from '@/lib/documents/document-edits'
 import { resolveProjectDocumentsByName } from '@/lib/documents/document-listing'
@@ -492,6 +493,36 @@ const holding = (...held: string[]) =>
     }
     throw new NotFoundError()
   })
+
+describe('an automation proposed for a project', () => {
+  const EDITS = ['project:edit', 'project:documents:write', 'project:memory:write']
+  const automation = (extra: Partial<ProposedChangeRow> = {}) =>
+    row({
+      kind: 'operation',
+      onBehalfOf: 'user_1',
+      payload: { operation: 'task-create', input: { params: { id: PROJECT }, body: { name: 'Offene Punkte', prompt: 'Sammle sie.' } }, summary: 'Offene Punkte' },
+      ...extra,
+    })
+
+  it('says whether this reader may offer it to the whole office', async () => {
+    store.set(ID, automation())
+    vi.mocked(findTargetPlace).mockResolvedValue({ projectId: PROJECT, conversationId: null })
+    holding(...EDITS)
+    expect((await getProposal(ID, run)).proposal).toMatchObject({ canDecide: true, officeWide: false })
+    holding(...EDITS, 'project:skills:manage')
+    expect((await getProposal(ID, run)).proposal).toMatchObject({ canDecide: true, officeWide: true })
+    vi.mocked(findTargetPlace).mockResolvedValue(null)
+  })
+
+  it('asks for the right on the project the automation is for, also from a personal chat', async () => {
+    store.set(ID, automation({ projectId: null, scope: 'organization' }))
+    vi.mocked(findTargetPlace).mockResolvedValue({ projectId: PROJECT, conversationId: null })
+    holding(...EDITS)
+    expect((await getProposal(ID, run)).proposal).toMatchObject({ canDecide: true, officeWide: false })
+    expect(requireProjectAccess).toHaveBeenCalledWith(expect.anything(), PROJECT, 'project:skills:manage')
+    vi.mocked(findTargetPlace).mockResolvedValue(null)
+  })
+})
 
 describe('one gate per kind', () => {
   it('lets a documents-only member decide a file operation, and neither a note nor a profile change', async () => {

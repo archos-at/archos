@@ -71,6 +71,7 @@ CHECKED_CONTEXT = (
     "decision_log",
     "proposal_decisions",
     "review_decisions",
+    "conversation_run",
     "folder_descriptions",
     "office_folder_descriptions",
     "office_standards",

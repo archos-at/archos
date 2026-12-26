@@ -66,7 +66,7 @@ export const nav: typeof en.nav = {
   },
   sectionSubtitles: {
     automation:
-      'Was {productName} erledigt hat, während Sie weg waren, und was als Nächstes ansteht.',
+      '{productName} arbeitet auf Abruf oder nach Zeitplan. Jeder Lauf ist ein Chat.',
     knowledge: 'Was die Wissensbasis derzeit enthält.',
     settings: 'Wo dieses Projekt steht und wie es eingerichtet ist.',
     intake:
@@ -99,6 +99,7 @@ export const nav: typeof en.nav = {
     platform: 'Zurück zur Plattform',
     profile: 'Zurück zu Ihrem Profil',
     connectors: 'Zurück zu Ihren Konnektoren',
+    help: 'Zurück zur Hilfe',
   },
   tabTitle: {
     intake: 'Projekt-Briefing',
@@ -153,6 +154,7 @@ export const nav: typeof en.nav = {
     switchingOrganization: 'Wechselt…',
     switchOrganizationFailed: 'Wechsel fehlgeschlagen. Bitte erneut versuchen.',
     settings: 'Einstellungen',
+    help: 'Hilfe',
     whatsNew: 'Neuerungen',
     whatsNewUnseen: 'Neu',
     productTour: 'Produkttour',

@@ -2,6 +2,7 @@ import 'server-only'
 import type { Locale } from '@/i18n/config'
 import { AGENT_REFUSAL_LOCALE, confinementRefusal } from '@/lib/conversations/restricted-egress'
 import { readableBasis, runBasisReader, sessionBasisReader, withKeptHidden } from '@/lib/tasks/basis-access'
+import { approverNames, briefViewOf, type ApproverNames } from '@/lib/tasks/brief-view'
 import { normalizeGrounding, type TaskGrounding } from '@/lib/tasks/grounding'
 import {
   groundingViewOf,
@@ -19,6 +20,7 @@ export function toTaskView(
   definition: TaskDefinition,
   readable: Readable = new Map(),
   templates: FollowedTemplates = new Map(),
+  approvers: ApproverNames = new Map(),
 ): TaskView {
   const skill = definition.plan.skill
   return {
@@ -39,6 +41,7 @@ export function toTaskView(
     createdAt: definition.createdAt.toISOString(),
     updatedAt: definition.updatedAt.toISOString(),
     grounding: groundingViewOf(definition.plan.grounding, readable),
+    brief: briefViewOf(definition, approvers),
     pinnedAt: definition.pinnedAt?.toISOString() ?? null,
     templateId: definition.plan.templateId ?? null,
     template: templateLinkOf(definition.plan, templates),
@@ -72,9 +75,10 @@ export async function editedGrounding(
 }
 
 export async function taskViewFor(session: AuthorizedSession, definition: TaskDefinition): Promise<TaskView> {
-  const [readable, templates] = await Promise.all([
+  const [readable, templates, approvers] = await Promise.all([
     readableBasis(sessionBasisReader(session, definition.projectId), [definition.plan.grounding]),
     templatesFor(session.organizationId, [definition.plan]),
+    approverNames(session.organizationId, [definition]),
   ])
-  return toTaskView(definition, readable, templates)
+  return toTaskView(definition, readable, templates, approvers)
 }

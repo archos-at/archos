@@ -2364,6 +2364,10 @@
     "de": "Ein Rechtsklick auf ein Bauteil bietet jetzt die Option „Alle Wände isolieren (12)“ für alle Bauteile derselben Klasse über alle Geschosse hinweg. Eine Pill oberhalb der Leiste zeigt an, was isoliert ist; über × werden die übrigen wieder angezeigt."
   },
   {
+    "en": "A room drawn from your Archicad favorites keeps the clear width and depth you asked for, also when the favorite wall has an offset of its own.",
+    "de": "Ein aus Ihren Archicad-Favoriten gezeichneter Raum behält die gewünschte lichte Breite und Tiefe – auch wenn die Favoritenwand selbst einen Versatz hat."
+  },
+  {
     "en": "A room named on two legend lines, such as German and English, now gets both, and every room pointing to the same entry gets the same name.",
     "de": "Ein Raum, der in zwei Legendenzeilen aufgeführt ist, etwa auf Deutsch und Englisch, erhält jetzt beide Bezeichnungen. Alle Räume, die auf denselben Eintrag verweisen, erhalten denselben Namen."
   },
@@ -5774,6 +5778,10 @@
   {
     "en": "Heights, cut levels and quantities that round to zero now read 0,00 instead of -0,00.",
     "de": "Höhen, Schnittebenen und Mengen, die auf null gerundet werden, werden jetzt mit 0,00 statt -0,00 angezeigt."
+  },
+  {
+    "en": "Help in ARCHOS now has a page for every use case and every feature your office has, with what it is for and how to do it. You find it in the menu under your name and in the search.",
+    "de": "Die Hilfe in ARCHOS bietet jetzt eine Seite zu jedem Anwendungsfall und jeder Funktion in Ihrem Büro – mit Informationen dazu, wofür sie gedacht sind und wie Sie sie nutzen. Sie finden sie im Menü unter Ihrem Namen und über die Suche."
   },
   {
     "en": "Hits that only say something similar now come last, under „Nur sinngemäß ähnlich“, and the count names them apart. When there is no file of a type, the search says so in plain words.",
@@ -10668,6 +10676,10 @@
     "de": "Die Raumliste aus „Räume erkennen“ öffnet sich unterhalb der Messleiste, statt deren Skala und Schaltflächen zum Schließen zu verdecken."
   },
   {
+    "en": "The room list no longer adds up doors and windows, because a door between two rooms was counted twice in the total.",
+    "de": "In der Raumliste werden Türen und Fenster nicht mehr doppelt gezählt, da eine Tür zwischen zwei Räumen zuvor zweimal in die Gesamtzahl einging."
+  },
+  {
     "en": "The room schedule check is now called \"Compare with room list\" in English, and its results say \"list\" instead of \"schedule\".",
     "de": "Die Prüfung der Raumliste heißt auf Englisch jetzt „Compare with room list“, und in den Ergebnissen steht „list“ statt „schedule“."
   },
@@ -11274,6 +11286,10 @@
   {
     "en": "Under a longer answer in a project, Als Aktenvermerk schreiben fills the message box with the request, and Piloti then writes a draft into the project files.",
     "de": "Unter einer längeren Antwort in einem Projekt füllt „Als Aktenvermerk schreiben“ das Eingabefeld mit der passenden Bitte, und Piloti schreibt daraufhin einen Entwurf in die Projektdateien."
+  },
+  {
+    "en": "Under an answer, ARCHOS now also suggests one thing it can do next with it, such as filing the answer as a note for the record or handing it to a colleague.",
+    "de": "Nach einer Antwort schlägt ARCHOS jetzt auch vor, was als Nächstes damit geschehen kann, etwa die Antwort als Aktennotiz abzulegen oder an einen Kollegen weiterzugeben."
   },
   {
     "en": "Under „Belegt durch“, each source now appears exactly once, with its reference. Before, the same source could appear twice, once as a chip that led nowhere.",
@@ -12134,6 +12150,10 @@
   {
     "en": "When the agent quotes a file, the source now opens the exact version it quoted, even after a newer version was uploaded. If a newer version exists, the source says so (\"Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung\") and offers a button to open the current one.",
     "de": "Wenn der Agent eine Datei zitiert, öffnet sich in der Quelle jetzt genau die Fassung, aus der zitiert wurde – auch wenn inzwischen eine neuere Fassung hochgeladen wurde. Gibt es eine neuere Fassung, weist die Quelle darauf hin („Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung“) und bietet eine Schaltfläche zum Öffnen der aktuellen Fassung."
+  },
+  {
+    "en": "When the agent refreshes an Excel list from your Archicad model, formulas on your own sheets keep pointing to the same door, window or room. Comments, colours and the columns you chose stay as well.",
+    "de": "Wenn der Agent eine Excel-Liste aus Ihrem Archicad-Modell aktualisiert, verweisen Formeln auf Ihren eigenen Tabellenblättern weiterhin auf dieselbe Tür, dasselbe Fenster oder denselben Raum. Kommentare, Farben und Ihre gewählten Spalten bleiben ebenfalls erhalten."
   },
   {
     "en": "When the agent saves a note, hands a task over, compares two revisions or changes an annotation, the chat shows the right label and card again, as it did before the agent's tools were combined.",

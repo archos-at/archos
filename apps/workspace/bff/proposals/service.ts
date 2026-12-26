@@ -5,8 +5,9 @@ import { defaultLocale, type Locale } from '@/i18n/config'
 import { ConflictError, ForbiddenError, isApiError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
+import { can } from '@/lib/authz/decide'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { dismissOperation, onlyAskerDecides, takesWithout } from './operation-applier'
+import { dismissOperation, onlyAskerDecides, takesChoices, takesWithout } from './operation-applier'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { personalUseChatsHiddenFromAgent } from '@/lib/conversations/shelf-titles'
 import { actingDecision, actingTurn } from '@/lib/agent-api/acting-session'
@@ -320,8 +321,15 @@ async function toView(
   const op = findOperation(typed.payload.operation)
   const targets = op ? await describeTargets(session, op, typed.payload.input, directory) : []
   const decisions = isDecisionOperation(typed.payload.operation) ? await decisionsOf(session, typed.payload.input) : undefined
-  return { ...base, ...typed, projectId, targets, ...(decisions && { decisions }) }
+  const automated = setsUpAnAutomation(typed.payload.operation) ? typed.payload.input.params?.id : undefined
+  const officeWide = canDecide && typeof automated === 'string' ? await mayOfferToOffice(session, automated) : undefined
+  return { ...base, ...typed, projectId, targets, ...(decisions && { decisions }), ...(officeWide === undefined ? {} : { officeWide }) }
 }
+
+const setsUpAnAutomation = (operation: string): boolean => operation === 'task-create' || operation === 'task-update'
+
+const mayOfferToOffice = (session: AuthorizedSession, projectId: string): Promise<boolean> =>
+  can(session, 'project:skills:manage', { type: 'project', id: projectId })
 
 async function decisionsOf(session: AuthorizedSession, input: OperationPayload['input']): Promise<NamedDecision[]> {
   const projectId = input.params?.id
@@ -353,6 +361,12 @@ function requireTakesWithout(row: ProposedChangeRow): void {
   throw new UnprocessableError('Nothing can be left out of this proposal', { reason: 'proposal-takes-no-selection' })
 }
 
+function requireTakesChoices(row: ProposedChangeRow): void {
+  const typed = parseKindPayload(row.kind, row.payload)
+  if (typed.kind === 'operation' && takesChoices(typed.payload)) return
+  throw new UnprocessableError('This proposal is not a task', { reason: 'proposal-is-no-task' })
+}
+
 async function tellOperationDismissed(session: AuthorizedSession, row: ProposedChangeRow): Promise<void> {
   const typed = parseKindPayload(row.kind, row.payload)
   if (typed.kind === 'operation') await dismissOperation(typed.payload, session)
@@ -382,6 +396,7 @@ export async function applyProposal(
   await requireDecider(session, row)
   await requireTargetsOfOperationReadable(session, row)
   if (options.without) requireTakesWithout(row)
+  if (options.task) requireTakesChoices(row)
   const claim = await claimProposedChange(session.organizationId, id, session.userId, staleBefore())
   if (!claim) {
     const now = await findProposedChange(session.organizationId, id)
@@ -398,6 +413,7 @@ export async function applyProposal(
       memoryScope: options.memoryScope,
       norms: options.norms,
       without: options.without,
+      task: options.task,
       proposalId: claim.id,
       onBehalfOf: claim.onBehalfOf,
       ownShelfOf: claim.ownShelfOf,

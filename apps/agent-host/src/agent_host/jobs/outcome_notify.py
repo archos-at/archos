@@ -10,7 +10,7 @@ from ..internal_api import internal_api_configured
 
 logger = logging.getLogger(__name__)
 
-JobOutcomeStatus = Literal["success", "failure", "interrupted"]
+JobOutcomeStatus = Literal["success", "failure", "interrupted", "waiting"]
 
 
 def _organization_id(usage_context: dict | None) -> str | None:
