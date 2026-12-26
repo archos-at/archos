@@ -99,6 +99,7 @@ export const nav: typeof en.nav = {
     platform: 'Zurück zur Plattform',
     profile: 'Zurück zu Ihrem Profil',
     connectors: 'Zurück zu Ihren Konnektoren',
+    help: 'Zurück zur Hilfe',
   },
   tabTitle: {
     intake: 'Projekt-Briefing',
@@ -153,6 +154,7 @@ export const nav: typeof en.nav = {
     switchingOrganization: 'Wechselt…',
     switchOrganizationFailed: 'Wechsel fehlgeschlagen. Bitte erneut versuchen.',
     settings: 'Einstellungen',
+    help: 'Hilfe',
     whatsNew: 'Neuerungen',
     whatsNewUnseen: 'Neu',
     productTour: 'Produkttour',

@@ -462,8 +462,6 @@ export const chat = {
     followUps: {
       eyebrow: 'Ask on',
       groupAria: 'Follow-up questions',
-      fileNote: 'Write this up as a file note',
-      fileNotePrefill: 'Write that up as a file note in my project.',
     },
     workReport: {
       eyebrow: 'Where the work stands',
@@ -1812,6 +1810,7 @@ export const chat = {
         conventionDecide: { doing: 'Decides on an office convention', done: 'Office convention decided', name: 'Decide on an office convention' },
         downloadLogRead: { doing: 'Reads the download log', done: 'Download log read', name: 'Read the download log' },
         storageRead: { doing: 'Reads the storage use', done: 'Storage use read', name: 'Read the storage use' },
+        helpRead: { doing: 'Reads the help', done: 'Help read', name: 'Read the help' },
         releaseNotesRead: { doing: 'Reads what changed in the product', done: 'Release notes read', name: 'Read the release notes' },
         projectBaseConfirm: { doing: 'Confirms the project’s base knowledge', done: 'Project base knowledge confirmed', name: 'Confirm the project’s base knowledge' },
         openPointHandOver: { doing: 'Hands the answer over as an open point', done: 'Answer handed over as an open point', name: 'Hand the answer over as an open point' },

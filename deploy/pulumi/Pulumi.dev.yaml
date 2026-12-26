@@ -67,6 +67,7 @@ config:
   grid-oib:cmsEnabled: "true"
   grid-oib:cmsWriteAt: https://cms.archos.tech
   grid-oib:cmsAdminEmail: biglmatthias@gmail.com
+  grid-oib:cadReleaseUrl: https://github.com/archos-at/archos/releases/download/cad-develop/release.json
   grid-oib:mcpGatewayEnabled: "true"
   grid-oib:mcpGatewayPlatformOrgId: org_01KX06QQJN3KA25R9G2PNFBGXV
   grid-oib:mcpGatewayLangfuseTraceOrgs: "*"

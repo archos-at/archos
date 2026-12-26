@@ -466,8 +466,6 @@ export const chat: typeof en.chat = {
     followUps: {
       eyebrow: 'Weiterfragen',
       groupAria: 'Weiterführende Fragen',
-      fileNote: 'Als Aktenvermerk schreiben',
-      fileNotePrefill: 'Schreib das als Aktenvermerk in mein Projekt.',
     },
     workReport: {
       eyebrow: 'Arbeitsstand',
@@ -1821,6 +1819,7 @@ export const chat: typeof en.chat = {
         conventionDecide: { doing: 'Entscheidet über eine Bürokonvention', done: 'Über Bürokonvention entschieden', name: 'Über eine Bürokonvention entscheiden' },
         downloadLogRead: { doing: 'Liest das Download-Protokoll', done: 'Download-Protokoll gelesen', name: 'Download-Protokoll lesen' },
         storageRead: { doing: 'Liest den Speicherverbrauch', done: 'Speicherverbrauch gelesen', name: 'Speicherverbrauch lesen' },
+        helpRead: { doing: 'Liest in der Hilfe nach', done: 'In der Hilfe nachgelesen', name: 'Hilfe lesen' },
         releaseNotesRead: { doing: 'Liest, was sich im Produkt geändert hat', done: 'Neuerungen gelesen', name: 'Neuerungen lesen' },
         projectBaseConfirm: { doing: 'Bestätigt das Basiswissen des Projekts', done: 'Basiswissen des Projekts bestätigt', name: 'Basiswissen des Projekts bestätigen' },
         openPointHandOver: { doing: 'Übergibt die Antwort als offenen Punkt', done: 'Antwort als offener Punkt übergeben', name: 'Antwort als offenen Punkt übergeben' },

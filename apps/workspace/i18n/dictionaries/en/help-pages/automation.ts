@@ -1,0 +1,36 @@
+import type { HelpText } from '@/lib/features/help-text'
+
+export const automation = {
+  tasks: {
+    summary: 'Describe recurring work once and have {productName} do it on schedule.',
+    when: [
+      'Every Monday the open points of the project should be summed up before the site meeting starts.',
+      'When new drawings arrive from a consultant, you want them compared with the last issue.',
+      'The day before a submission, you want one more check that all documents are there.',
+    ],
+    steps: [
+      'In your project, open [[nav.sections.automation]] and choose [[tasks.create.task]].',
+      'Write the instruction like a chat message and choose [[jobs.builder.next]].',
+      'Decide whether the task runs once, repeatedly or only when you start it.',
+      'Look everything over once more and create the task. Each run is a chat of its own, which you open from the task.',
+      'Only people with the admin role in the project can create and change tasks.',
+    ],
+    ask: 'Every Monday at 7, check the open points in this project and sum them up for me.',
+  },
+  skills: {
+    summary: 'Write down once how a piece of work should be done, so that {productName} follows it every time.',
+    when: [
+      'Your office always writes meeting minutes in the same structure.',
+      'Before every drawing issue you check the same points in the title block.',
+      'A new colleague should prepare fee proposals the way the office usually does.',
+    ],
+    steps: [
+      'In your project, open [[nav.sections.automation]] and choose [[tasks.places.skills]].',
+      'Choose [[skills.toolbox.newSkill]].',
+      'Enter a name and a description, then write the steps as you would explain them to a colleague.',
+      'Have the draft checked with [[skills.editor.review.action]] and save it.',
+      'Your own skills also live in your profile. Only people with the admin role can create skills for a project.',
+    ],
+    ask: 'Turn the way we write meeting minutes into a skill for this project.',
+  },
+} satisfies Record<string, HelpText>

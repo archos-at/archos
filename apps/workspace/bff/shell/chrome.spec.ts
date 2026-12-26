@@ -3,6 +3,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+vi.mock('@/lib/features/offers-of', () => ({ offersTo: vi.fn(async () => ({ held: [], standing: {} })) }))
 vi.mock('@/lib/auth/session', () => ({
   getUserSession: vi.fn(async () => ({
     userId: 'user_1',
