@@ -78,7 +78,7 @@ export const features = {
       plan_rounds: 'Plan reviews',
       review_guests: 'Invite people from outside to a plan',
       decisions: 'Record decisions',
-      review_meetings: 'Review meetings and minutes',
+      review_meetings: 'Review meeting with minutes',
       measure: 'Measure plans',
       measure_scale: 'Set the scale',
       measure_rooms: 'Measure rooms',

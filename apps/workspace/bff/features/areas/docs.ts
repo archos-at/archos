@@ -157,8 +157,8 @@ export const DOCS = {
     proof: 'ui/features/decisions/components/decisions-panel.spec.tsx',
   },
   'docs.review_meetings': {
+    partOf: 'docs.plan_rounds',
     flags: ['review-meetings'],
-    needs: DOCUMENT_WRITE_PERMISSIONS,
     visits: ['/app/minutes/[documentId]'],
     clicks: [
       'meeting-step-previous', 'meeting-step-next', 'meeting-next-sheet', 'meeting-create-minutes', 'meeting-people-open',

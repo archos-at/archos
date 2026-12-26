@@ -111,7 +111,7 @@ export const docs = {
       'Find the people and set who reviews, draws, responds or follows.',
       'Set the day under [[files.review.start.due]] and choose [[files.review.start.submit]].',
       'The list at the plan shows each open point with the person who has to act on it.',
-      'Once every point is settled, choose [[files.review.start.closeRound]].',
+      'Once every point is settled, choose [[files.review.start.invite]] in the same menu and then [[files.review.start.closeRound]].',
     ],
     ask: 'Start a review of the ground floor plan with my project team, due on Friday.',
   },
@@ -151,7 +151,7 @@ export const docs = {
       'Someone from outside the office is present and should not see internal notes.',
     ],
     steps: [
-      'Open one of the plans and choose [[files.review.foot.startMeeting]] with the annotations.',
+      'Open a plan that is in review and choose [[files.review.foot.startMeeting]] in the menu with more actions.',
       'Tick who is present and start.',
       'Use [[reviewMeetings.bar.next]] to go through the list.',
       'Choose [[reviewMeetings.bar.createMinutes]], check the preview and the recipients and then [[reviewMeetings.minutes.side.send]].',

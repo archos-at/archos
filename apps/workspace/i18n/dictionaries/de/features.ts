@@ -80,7 +80,7 @@ export const features: typeof en.features = {
       plan_rounds: 'Planläufe',
       review_guests: 'Externe zum Plan einladen',
       decisions: 'Entscheidungen festhalten',
-      review_meetings: 'Besprechungen und Protokolle',
+      review_meetings: 'Jour fixe mit Protokoll',
       measure: 'Pläne messen',
       measure_scale: 'Maßstab festlegen',
       measure_rooms: 'Räume messen',

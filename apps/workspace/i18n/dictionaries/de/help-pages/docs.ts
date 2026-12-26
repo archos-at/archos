@@ -111,7 +111,7 @@ export const docs: typeof en.helpPages.features.docs = {
       'Suchen Sie die Personen und legen Sie fest, wer prüft, zeichnet, Stellung nimmt oder mitliest.',
       'Geben Sie unter [[files.review.start.due]] an, bis wann, und wählen Sie [[files.review.start.submit]].',
       'Die Liste am Plan zeigt jeden offenen Punkt bei der Person, bei der er liegt.',
-      'Sind alle Punkte erledigt, wählen Sie [[files.review.start.closeRound]].',
+      'Sind alle Punkte erledigt, wählen Sie im selben Menü [[files.review.start.invite]] und dann [[files.review.start.closeRound]].',
     ],
     ask: 'Starte für den Grundriss Erdgeschoß einen Planlauf mit meinem Projektteam bis Freitag.',
   },
@@ -151,7 +151,7 @@ export const docs: typeof en.helpPages.features.docs = {
       'Jemand von außerhalb des Büros sitzt dabei und soll Internes nicht sehen.',
     ],
     steps: [
-      'Öffnen Sie einen der Pläne und wählen Sie bei den Anmerkungen [[files.review.foot.startMeeting]].',
+      'Öffnen Sie einen Plan, zu dem ein Planlauf läuft, und wählen Sie im Menü für weitere Aktionen [[files.review.foot.startMeeting]].',
       'Haken Sie an, wer da ist, und starten Sie.',
       'Mit [[reviewMeetings.bar.next]] gehen Sie die Liste durch.',
       'Wählen Sie [[reviewMeetings.bar.createMinutes]], prüfen Sie die Vorschau und den Verteiler und dann [[reviewMeetings.minutes.side.send]].',
