@@ -321,7 +321,8 @@ async function toView(
   const op = findOperation(typed.payload.operation)
   const targets = op ? await describeTargets(session, op, typed.payload.input, directory) : []
   const decisions = isDecisionOperation(typed.payload.operation) ? await decisionsOf(session, typed.payload.input) : undefined
-  const officeWide = projectId && canDecide && setsUpAnAutomation(typed.payload.operation) ? await mayOfferToOffice(session, projectId) : undefined
+  const automated = setsUpAnAutomation(typed.payload.operation) ? typed.payload.input.params?.id : undefined
+  const officeWide = canDecide && typeof automated === 'string' ? await mayOfferToOffice(session, automated) : undefined
   return { ...base, ...typed, projectId, targets, ...(decisions && { decisions }), ...(officeWide === undefined ? {} : { officeWide }) }
 }
 

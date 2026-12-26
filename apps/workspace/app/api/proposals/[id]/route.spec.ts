@@ -496,11 +496,12 @@ const holding = (...held: string[]) =>
 
 describe('an automation proposed for a project', () => {
   const EDITS = ['project:edit', 'project:documents:write', 'project:memory:write']
-  const automation = () =>
+  const automation = (extra: Partial<ProposedChangeRow> = {}) =>
     row({
       kind: 'operation',
       onBehalfOf: 'user_1',
       payload: { operation: 'task-create', input: { params: { id: PROJECT }, body: { name: 'Offene Punkte', prompt: 'Sammle sie.' } }, summary: 'Offene Punkte' },
+      ...extra,
     })
 
   it('says whether this reader may offer it to the whole office', async () => {
@@ -510,6 +511,15 @@ describe('an automation proposed for a project', () => {
     expect((await getProposal(ID, run)).proposal).toMatchObject({ canDecide: true, officeWide: false })
     holding(...EDITS, 'project:skills:manage')
     expect((await getProposal(ID, run)).proposal).toMatchObject({ canDecide: true, officeWide: true })
+    vi.mocked(findTargetPlace).mockResolvedValue(null)
+  })
+
+  it('asks for the right on the project the automation is for, also from a personal chat', async () => {
+    store.set(ID, automation({ projectId: null, scope: 'organization' }))
+    vi.mocked(findTargetPlace).mockResolvedValue({ projectId: PROJECT, conversationId: null })
+    holding(...EDITS)
+    expect((await getProposal(ID, run)).proposal).toMatchObject({ canDecide: true, officeWide: false })
+    expect(requireProjectAccess).toHaveBeenCalledWith(expect.anything(), PROJECT, 'project:skills:manage')
     vi.mocked(findTargetPlace).mockResolvedValue(null)
   })
 })
