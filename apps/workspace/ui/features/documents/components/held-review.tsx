@@ -9,6 +9,7 @@ import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+import { isFiledMail } from '@/shared/config/project-formats'
 import { useHeldDecision } from '../hooks/use-held-decision'
 import { RequestReviewButton } from './request-review-button'
 import { DeleteDocumentDialog, type DocumentActions, type DocumentScope } from './document-actions'
@@ -82,7 +83,7 @@ export function HeldReview({
         open={releaseOpen}
         onOpenChange={setReleaseOpen}
         title={tOrg('quarantine.releaseTitle', { name: actions.name })}
-        description={tOrg('quarantine.releaseDescription')}
+        description={tOrg(isFiledMail(actions.name) ? 'quarantine.releaseMailDescription' : 'quarantine.releaseDescription')}
         confirmLabel={tOrg('quarantine.release')}
         cancelLabel={tc('actions.cancel')}
         tone="warning"

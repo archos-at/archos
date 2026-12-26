@@ -764,7 +764,10 @@ export const organization: typeof en.organization = {
     releaseTitle: '„{name}“ zulassen?',
     releaseDescription:
       '{productName} liest die Datei dann wie jeden anderen Upload: Sprachmodelle sehen ihren Inhalt, und die Suche findet sie. Ihre Entscheidung wird mit Ihrem Namen protokolliert.',
+    releaseMailDescription:
+      'Danach sehen alle die E-Mail, die auf den Ordner zugreifen können. {productName} liest sie nicht. Ihre Entscheidung wird mit Ihrem Namen protokolliert.',
     released: '„{name}“ ist zugelassen und wird gelesen.',
+    releasedMail: '„{name}“ ist freigegeben.',
     releaseError: 'Die Datei konnte nicht zugelassen werden. Bitte versuchen Sie es erneut.',
     changed: 'Jemand hat diese Datei schon bearbeitet. Die Liste ist jetzt aktuell.',
     delete: 'Löschen',

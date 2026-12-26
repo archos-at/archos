@@ -36,7 +36,8 @@ describe('HeldReview for a filed e-mail', () => {
     expect(await screen.findByText(INTRO)).toBeInTheDocument()
 
     await userEvent.click(screen.getByTestId('preview-held-release'))
-    await userEvent.click(await screen.findByTestId('preview-held-release-confirm'))
+    expect(await screen.findByText(/does not read it/)).toBeInTheDocument()
+    await userEvent.click(screen.getByTestId('preview-held-release-confirm'))
 
     await waitFor(() => expect(onReleased).toHaveBeenCalledWith('stored'))
     expect(screen.queryByText(INTRO)).toBeNull()
