@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef } from 'react'
-import { useLiveEvents } from '@/features/collaboration/hooks/use-live-events'
+import { useLiveEvents } from '@/features/collaboration/live-events'
 import { useChatStore } from '../store'
 
 const RETURN_REREAD_MIN_MS = 30_000

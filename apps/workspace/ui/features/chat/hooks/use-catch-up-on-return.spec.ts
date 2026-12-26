@@ -4,7 +4,7 @@ import { cleanup, renderHook } from '@testing-library/react'
 const hydrate = vi.hoisted(() => vi.fn<(conversationId: string) => Promise<void>>(async () => {}))
 const chats = vi.hoisted(() => ({ list: [] as { id: string; shared?: boolean; messages: unknown[] }[] }))
 const live = vi.hoisted(() => ({ say: (_event: unknown): void => {} }))
-vi.mock('@/features/collaboration/hooks/use-live-events', () => ({
+vi.mock('@/features/collaboration/live-events', () => ({
   useLiveEvents: ({ onEvent }: { onEvent: (event: unknown) => void }) => {
     live.say = onEvent
   },
