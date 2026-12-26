@@ -173,7 +173,7 @@ async function streetsWhere(organizationId: string, query: Omit<PrefixQuery, 'st
         AND ${street}
         ${query.postcode ? sql`AND s.postcode = ${query.postcode}` : sql``}
         ${placeFilter(sql`s.place_keys`, query.placePrefixes)}
-      ORDER BY ${first} DESC, s.address_count DESC, s.street_key
+      ORDER BY ${first} s.address_count DESC, s.street_key
       LIMIT ${MAX_PREFIX_ROWS}`)
   )
   return rows.map((raw) => ({
@@ -192,16 +192,16 @@ async function streetsWhere(organizationId: string, query: Omit<PrefixQuery, 'st
 export async function findStreetsByPrefix(organizationId: string, query: PrefixQuery): Promise<StreetRow[]> {
   if (query.releaseIds.length === 0 || !query.streetPrefix) return []
   if (!query.loosely)
-    return streetsWhere(organizationId, query, sql`s.street_key LIKE ${`${query.streetPrefix}%`}`, sql`(s.street_key = ${query.streetPrefix})`)
+    return streetsWhere(organizationId, query, sql`s.street_key LIKE ${`${query.streetPrefix}%`}`, sql`(s.street_key = ${query.streetPrefix}) DESC,`)
   if (nearSpellings(query.streetPrefix).length === 0) return []
   const narrowed = Boolean(query.postcode || query.placePrefixes?.length)
   const sound = soundOf(query.streetPrefix)
-  return streetsWhere(organizationId, query, near(sql`s.street_key`, query.streetPrefix, narrowed), sql`(${heard(sql`s.street_key`)} = ${sound})`)
+  return streetsWhere(organizationId, query, near(sql`s.street_key`, query.streetPrefix, narrowed), sql`(${heard(sql`s.street_key`)} = ${sound}) DESC,`)
 }
 
 export async function findStreetsIn(organizationId: string, query: Omit<PrefixQuery, 'streetPrefix' | 'loosely'>): Promise<StreetRow[]> {
   if (query.releaseIds.length === 0 || !(query.postcode || query.placePrefixes?.length)) return []
-  return streetsWhere(organizationId, query, sql`true`, sql`true`)
+  return streetsWhere(organizationId, query, sql`true`, sql``)
 }
 
 export interface PlaceQuery {
