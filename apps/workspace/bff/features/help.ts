@@ -5,13 +5,12 @@ import { featuresCopy } from '@/i18n/namespaces/features'
 import { translatorFor } from '@/i18n/namespace'
 import { shownLabel } from '@/i18n/shown-label'
 import type { AppRoute } from '@/lib/navigation/app-routes'
-import type { UserSession } from '@/lib/auth/types'
 import type { Nothing } from './feature'
-import { featuresHeldBy } from './held'
+import { featuresHeldBy, type Holder } from './held'
 import { helpOfFeature, helpOfUseCase } from './help-paths'
 import type { HelpEntry } from './help-search'
 import { stepParts, type HelpText, type StepPart, type UseCaseText } from './help-text'
-import { areaOf, featureOf, FEATURE_IDS, lineageOf, parentOf, partsOf, type FeatureId } from './map'
+import { areaOf, featureOf, FEATURE_IDS, type FEATURES, lineageOf, parentOf, partsOf, type FeatureId } from './map'
 import { relatedTo } from './related'
 import { featuresFor, USE_CASE_IDS, useCasesOf, type UseCaseId } from './use-cases'
 
@@ -78,9 +77,11 @@ function placeOf(id: FeatureId, projectId: string | null): string | undefined {
 
 const words = (part: StepPart, locale: Locale): StepPart => ('control' in part ? { control: shownLabel(part.control, locale) ?? '' } : part)
 
-export function useCasesHelp(session: Pick<UserSession, 'featureFlags'>, locale: Locale): UseCaseHelp[] {
-  const held = new Set(featuresHeldBy(session))
-  return USE_CASE_IDS.map((id) => {
+const useCasesHeldBy = (held: ReadonlySet<FeatureId>): UseCaseId[] => USE_CASE_IDS.filter((id) => featuresFor(id).some((feature) => held.has(feature)))
+
+export function useCasesHelp(reader: Holder, locale: Locale): UseCaseHelp[] {
+  const held = new Set(featuresHeldBy(reader))
+  return useCasesHeldBy(held).map((id) => {
     const named = featuresFor(id).filter((feature) => held.has(feature))
     const parts = (feature: FeatureId) => partsOf(feature).filter((part) => held.has(part) && named.includes(part))
     return {
@@ -94,16 +95,17 @@ export function useCasesHelp(session: Pick<UserSession, 'featureFlags'>, locale:
 }
 
 /** Every page the reader can open, for the search over all of them. */
-export function helpEntries(session: Pick<UserSession, 'featureFlags'>, locale: Locale): HelpEntry[] {
+export function helpEntries(reader: Holder, locale: Locale): HelpEntry[] {
+  const held = featuresHeldBy(reader)
   return [
-    ...USE_CASE_IDS.map((id) => ({ ...useCaseLink(id, locale), when: useCaseText(id, locale).when })),
-    ...featuresHeldBy(session).map((id) => ({ ...featureLink(id, locale), when: textOf(id, locale).when })),
+    ...useCasesHeldBy(new Set(held)).map((id) => ({ ...useCaseLink(id, locale), when: useCaseText(id, locale).when })),
+    ...held.map((id) => ({ ...featureLink(id, locale), when: textOf(id, locale).when })),
   ]
 }
 
 /** Features no use case names still have a page, listed after the use cases. */
-export function otherFeaturesHelp(session: Pick<UserSession, 'featureFlags'>, locale: Locale): HelpLink[] {
-  return featuresHeldBy(session)
+export function otherFeaturesHelp(reader: Holder, locale: Locale): HelpLink[] {
+  return featuresHeldBy(reader)
     .filter((id) => useCasesOf(id).length === 0)
     .map((id) => featureLink(id, locale))
 }
@@ -112,11 +114,11 @@ export const asFeatureId = (id: string): FeatureId | undefined => FEATURE_IDS.fi
 export const asUseCaseId = (id: string): UseCaseId | undefined => USE_CASE_IDS.find((each) => each === id)
 
 export function featureHelp(
-  session: Pick<UserSession, 'featureFlags'>,
+  reader: Holder,
   id: FeatureId,
   { locale, projectId }: { locale: Locale; projectId: string | null },
 ): FeatureHelp | undefined {
-  const held = featuresHeldBy(session)
+  const held = featuresHeldBy(reader)
   if (!held.includes(id)) return undefined
   const { when, steps, ask } = textOf(id, locale)
   const parent = parentOf(id)
@@ -133,9 +135,10 @@ export function featureHelp(
   }
 }
 
+type RetiredId = { [Id in FeatureId]: (typeof FEATURES)[Id] extends { readonly retired: true } ? Id : never }[FeatureId]
 type PagesOf<Copy> = { [Area in keyof Copy & string]: `${Area}.${keyof Copy[Area] & string}` }[keyof Copy & string]
 type Help = (typeof helpPagesCopy)['messages']['en']
 
-export type EveryFeatureHasAPage = Nothing<Exclude<FeatureId, PagesOf<Help['features']>>>
-export type EveryPageIsOfAFeature = Nothing<Exclude<PagesOf<Help['features']>, FeatureId>>
+export type EveryFeatureHasAPage = Nothing<Exclude<FeatureId, PagesOf<Help['features']> | RetiredId>>
+export type EveryPageIsOfAFeature = Nothing<Exclude<PagesOf<Help['features']>, Exclude<FeatureId, RetiredId>>>
 export type EveryUseCaseHasAPage = Nothing<Exclude<UseCaseId, keyof Help['useCases']>>

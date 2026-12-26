@@ -7,11 +7,13 @@ import { helpCopy } from '@/i18n/namespaces/help'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { useCasesHelp } from '@/lib/features/help'
 import { HELP_PATH } from '@/lib/features/help-paths'
+import { holderAnywhere } from '@/lib/features/held'
 
 export default async function HelpUseCase({ params }: { params: Promise<{ useCase: string }> }): Promise<JSX.Element> {
   return withPageSession(async (session) => {
+    const reader = await holderAnywhere(session)
     const { useCase } = await params
-    const page = useCasesHelp(session, await getLocale()).find(each => each.page === useCase)
+    const page = useCasesHelp(reader, await getLocale()).find(each => each.page === useCase)
     if (!page) notFound()
     const t = await getTranslations(helpCopy)
     return (

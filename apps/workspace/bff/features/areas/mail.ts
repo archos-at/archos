@@ -1,8 +1,10 @@
+import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
 import type { Feature } from '../feature'
 
 export const MAIL = {
   'mail.inbox': {
     flags: ['inbound-mail'],
+    needs: DOCUMENT_WRITE_PERMISSIONS,
     uses: [
       'inbound_mail_decided', 'inbound_mail_reported', 'inbound_mail_filed_as_suggested', 'inbound_mail_details_opened',
       'inbound_mail_filed_outcome_opened', 'mail_thread_followed', 'mail_thread_original_downloaded', 'inbound_mail_received',
@@ -30,6 +32,8 @@ export const MAIL = {
     proof: 'ui/features/inbound-mail/components/inbound-mail-address.spec.tsx',
   },
   'mail.parties': {
+    flags: ['inbound-mail'],
+    needs: DOCUMENT_WRITE_PERMISSIONS,
     clicks: ['mail-sender-party-ask', 'mail-sender-party-pick', 'mail-sender-party-create'],
     operations: [
       'project-parties-get', 'project-party-create', 'project-party-update', 'project-party-delete', 'project-party-address-create',
@@ -54,6 +58,7 @@ export const MAIL = {
   },
   'mail.archive_import': {
     flags: ['mail-import'],
+    needs: DOCUMENT_WRITE_PERMISSIONS,
     uses: [{ event: 'document_uploaded', where: { source: ['mail'] } }],
     clicks: ['mail-import-choose'],
     operations: [

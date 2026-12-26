@@ -2,7 +2,8 @@ import type { features } from '@/i18n/dictionaries/en/features'
 import type { AnswerKind } from '@/lib/conversations/message-answer-meta'
 import type { SourceKind } from '@/lib/source-kinds'
 import type { AnswerCard } from '@/shared/cards/schemas'
-import type { Nothing } from './feature'
+import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
+import type { Feature, Nothing } from './feature'
 import type { FEATURES, FeatureId } from './map'
 
 /** What a settled answer holds, as fields the turn already carries. Never its text. */
@@ -23,6 +24,8 @@ interface OfferOf<Id extends FeatureId> {
   readonly through: OperationOf<Id>
   /** `ask` fills the message box and the person sends it; `hand-over` opens the dialog of that name. */
   readonly opens: 'ask' | 'hand-over'
+  /** What taking it takes, where that is more than the feature itself needs. */
+  readonly needs?: Feature['needs']
   readonly fits: (answer: SettledAnswer) => boolean
 }
 
@@ -50,18 +53,21 @@ export const OFFERS = [
     feature: 'automation.tasks',
     through: 'task-create',
     opens: 'ask',
+    needs: ['project:skills:manage'],
     fits: (answer) => answer.inProject && !showsAny(answer, 'task_created') && (answer.kind === 'work' || answer.cites.has('web')),
   },
   {
     feature: 'docs.annotations',
     through: 'project-issue-create',
     opens: 'hand-over',
+    needs: ['project:documents:write'],
     fits: (answer) => answer.inProject && (answer.kind === 'ruling' || answer.confidence === 'low' || showsAny(answer, 'revision_compare')),
   },
   {
     feature: 'docs.agent_authored',
     through: 'conversation-draft-file',
     opens: 'ask',
+    needs: DOCUMENT_WRITE_PERMISSIONS,
     fits: (answer) =>
       answer.inProject && answer.kind === 'walkthrough' && answer.length > FILE_NOTE_MIN_CHARS && !showsAny(answer, 'document_draft', 'page'),
   },

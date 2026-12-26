@@ -11,7 +11,6 @@ export const agents = {
       'Open your profile and find the [[profile.connectAgent.title]] section.',
       'Copy the address shown there and pick your program to see its instructions.',
       'Enter the address in that program and sign in with your account.',
-      'If there is no address, access has not been switched on for your office yet.',
     ],
   },
 } satisfies Record<string, HelpText>

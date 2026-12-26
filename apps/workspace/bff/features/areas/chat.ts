@@ -72,6 +72,7 @@ export const CHAT = {
     proof: 'ui/features/cards/components/ProposalReceipts.spec.tsx',
   },
   'chat.research': {
+    retired: true,
     flags: ['deep-research'],
     uses: [{ event: 'job_run_finished', where: { output: ['deep-research'] } }],
     visits: ['/app/projects/[id]/research'],

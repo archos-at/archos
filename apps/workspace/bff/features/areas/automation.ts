@@ -3,6 +3,7 @@ import type { Feature } from '../feature'
 export const AUTOMATION = {
   'automation.tasks': {
     flags: ['skills', 'task-automation'],
+    needs: ['project:skills:manage', 'project:edit'],
     uses: [
       'job_created', 'job_updated', 'job_enabled_changed', 'job_run_submitted', 'job_deleted',
       { event: 'job_run_finished', where: { output: ['chat', null] } }, 'task_pinned', 'task_template_saved', 'task_template_edited',

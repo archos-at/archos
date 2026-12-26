@@ -308,7 +308,7 @@ export function ChatMessageList({ controller }: { controller: ChatAreaController
                               settled && {
                                 settled,
                                 messageId: message.id,
-                                last: message.id === controller.threadLayout.lastRowId,
+                                last: message.id === controller.threadLayout.lastMessageId,
                                 conversationId: controller.currentConversation?.id ?? null,
                                 projectId: controller.activeProjectId,
                                 inShort: () => answerInShort(message),

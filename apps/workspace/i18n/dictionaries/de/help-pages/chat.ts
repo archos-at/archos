@@ -2,20 +2,19 @@ import type { en } from '../../en'
 
 export const chat: typeof en.helpPages.features.chat = {
   ask: {
-    summary: 'Arbeit an {productName} übergeben, vom Bericht aus Projektunterlagen bis zur wiederkehrenden Aufgabe, und das Ergebnis im Chat bekommen.',
+    summary: 'Arbeit an {productName} übergeben, vom Bericht aus Projektunterlagen bis zur Liste der offenen Punkte, und das Ergebnis im Chat bekommen.',
     when: [
       'Nach der Baubesprechung liegen Notizen und Fotos da, und das Protokoll soll noch heute an alle.',
       'Ein Stapel neuer Pläne und Schreiben ist eingelangt und gehört gelesen und eingeordnet.',
-      'Jeden Freitag braucht der Bauherr einen Überblick über den Stand, und Sie wollen ihn nicht jedes Mal selbst zusammentragen.',
+      'Der Bauherr will bis Freitag einen Überblick über den Stand, und Sie wollen ihn nicht selbst zusammentragen.',
     ],
     steps: [
       'Öffnen Sie im Projekt den [[nav.sections.chat]].',
       'Schreiben Sie in einem Satz, was entstehen soll, woraus und für wen, und legen Sie fehlende Dateien dazu.',
       'Fragt {productName} nach, wählen Sie eine Antwort oder schreiben Sie Ihre eigene.',
       'Prüfen Sie das Ergebnis und sagen Sie im selben Chat, was anders sein soll.',
-      'Soll etwas regelmäßig passieren, sagen Sie dazu, wie oft, und {productName} legt dafür eine Aufgabe an.',
     ],
-    ask: 'Schreib aus den Protokollen der letzten drei Baubesprechungen einen Statusbericht für den Bauherrn und wiederhole das jeden Freitag.',
+    ask: 'Schreib aus den Protokollen der letzten drei Baubesprechungen einen Statusbericht für den Bauherrn.',
   },
   sources: {
     summary: 'Zur Stelle im Dokument oder Plan springen, auf die sich eine Antwort stützt.',
@@ -130,18 +129,5 @@ export const chat: typeof en.helpPages.features.chat = {
       'Bei mehreren Vorschlägen auf einmal gibt es auch [[chat.cards.operationProposal.group.acceptAll]].',
     ],
     ask: 'Schlag mir vor, wie wir die neuen Dateien benennen und in die Ordner einordnen.',
-  },
-  research: {
-    summary: 'Berichte aus früheren Tiefenrecherchen wiederfinden und lesen.',
-    when: [
-      'Sie brauchen einen Bericht, den jemand vor Wochen erstellen ließ.',
-      'Vor einer Entscheidung wollen Sie nachlesen, was damals geprüft wurde.',
-    ],
-    steps: [
-      'Neue Tiefenrecherchen werden nicht mehr gestartet, stellen Sie lange Fragen einfach im Chat.',
-      'Öffnen Sie [[nav.allChats]] in der Seitenleiste.',
-      'Gibt es ältere Recherchen, zeigt der Filter für Deep Research genau diese.',
-      'Öffnen Sie den Chat, um den Bericht zu lesen.',
-    ],
   },
 }

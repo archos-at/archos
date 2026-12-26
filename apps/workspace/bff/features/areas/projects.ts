@@ -12,6 +12,7 @@ export const PROJECTS = {
     proof: 'ui/components/projects/project-overview.spec.tsx',
   },
   'projects.setup': {
+    needs: ['project:memory:write', 'project:edit'],
     uses: ['project_setup_completed'],
     visits: ['/app/projects/[id]/setup', '/app/projects/[id]/intake'],
     clicks: [
@@ -41,6 +42,7 @@ export const PROJECTS = {
     proof: 'ui/features/projects/components/project-lifecycle.spec.tsx',
   },
   'projects.members': {
+    needs: ['project:members:manage', 'project:manage'],
     uses: ['project_member_access_changed'],
     visits: ['/app/projects/[id]/members', '/app/projects/[id]/settings/members'],
     clicks: ['project-member-invite-office'],
@@ -48,6 +50,7 @@ export const PROJECTS = {
     proof: 'ui/components/projects/project-members-form.spec.tsx',
   },
   'projects.usage': {
+    needs: ['org:budgets:manage', 'project:manage'],
     uses: ['usage_notice_dismissed'],
     visits: ['/app/projects/[id]/settings/usage'],
     operations: [

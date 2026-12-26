@@ -1,3 +1,4 @@
+import { DOCUMENT_WRITE_PERMISSIONS } from '@/lib/authz/folder-access-rule'
 import type { Feature } from '../feature'
 
 export const DOCS = {
@@ -114,6 +115,7 @@ export const DOCS = {
   },
   'docs.plan_rounds': {
     flags: ['review-invites'],
+    needs: DOCUMENT_WRITE_PERMISSIONS,
     clicks: [
       'document-view-invite', 'start-review-add', 'start-review-role', 'start-review-remove', 'start-review-close-round',
       'start-review-submit', 'review-response-choice', 'review-response-submit', 'review-response-row',
@@ -156,6 +158,7 @@ export const DOCS = {
   },
   'docs.review_meetings': {
     flags: ['review-meetings'],
+    needs: DOCUMENT_WRITE_PERMISSIONS,
     visits: ['/app/minutes/[documentId]'],
     clicks: [
       'meeting-step-previous', 'meeting-step-next', 'meeting-next-sheet', 'meeting-create-minutes', 'meeting-people-open',
@@ -250,6 +253,7 @@ export const DOCS = {
     proof: 'ui/features/search/components/saved-searches-menu.spec.tsx',
   },
   'docs.filing': {
+    needs: [...DOCUMENT_WRITE_PERMISSIONS, 'org:office_shelf:manage'],
     uses: [{ event: 'proposal_decided', where: { kind: ['file_operation'] } }],
     agentTools: ['write_file', 'edit_file'],
     operations: [

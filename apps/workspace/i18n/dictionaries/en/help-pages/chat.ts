@@ -2,20 +2,19 @@ import type { HelpText } from '@/lib/features/help-text'
 
 export const chat = {
   ask: {
-    summary: 'Hand work to {productName}, from a report out of project documents to a recurring task, and get the result in the chat.',
+    summary: 'Hand work to {productName}, from a report out of project documents to a list of what is still open, and get the result in the chat.',
     when: [
       'After the site meeting you have notes and photos and the minutes should reach everyone today.',
       'A pile of new drawings and letters has arrived and needs reading and sorting.',
-      'Every Friday the client needs an update and you do not want to gather it yourself each time.',
+      'The client wants an update by Friday and you do not want to gather it yourself.',
     ],
     steps: [
       'In the project, open the [[nav.sections.chat]].',
       'Say in one sentence what should come out, from what and for whom, and add any missing files.',
       'If {productName} asks back, pick an answer or write your own.',
       'Check the result and say in the same chat what should be different.',
-      'If something should happen regularly, say how often and {productName} sets up a task for it.',
     ],
-    ask: 'Write a status report for the client from the minutes of the last three site meetings and repeat it every Friday.',
+    ask: 'Write a status report for the client from the minutes of the last three site meetings.',
   },
   sources: {
     summary: 'Jump to the place in a document or drawing that an answer rests on.',
@@ -130,18 +129,5 @@ export const chat = {
       'With several proposals at once there is also [[chat.cards.operationProposal.group.acceptAll]].',
     ],
     ask: 'Propose how we should name the new files and sort them into folders.',
-  },
-  research: {
-    summary: 'Find and read reports from earlier deep research runs.',
-    when: [
-      'You need a report someone had made weeks ago.',
-      'Before a decision you want to read what was checked back then.',
-    ],
-    steps: [
-      'New deep research runs are no longer started, so just ask long questions in the chat.',
-      'Open [[nav.allChats]] in the side bar.',
-      'If there are older research chats, the Deep Research filter shows exactly those.',
-      'Open the chat to read the report.',
-    ],
   },
 } satisfies Record<string, HelpText>

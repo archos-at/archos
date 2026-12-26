@@ -2,6 +2,7 @@ import type { Feature } from '../feature'
 
 export const OFFICE = {
   'office.admin': {
+    needs: ['org:settings:manage'],
     uses: ['organization_created'],
     visits: [
       '/app/organization', '/app/organization/access', '/app/organization/budgets', '/app/organization/cad',
@@ -34,6 +35,7 @@ export const OFFICE = {
     proof: 'app/app/(shell)/organization/org-settings-form.spec.tsx',
   },
   'office.appearance': {
+    needs: ['org:design-systems:manage', 'project:manage'],
     visits: ['/app/organization/design', '/app/projects/[id]/settings/design'],
     clicks: [
       'appearance-system-create', 'appearance-draft-save', 'appearance-draft-discard', 'appearance-accent-pick',

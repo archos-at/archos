@@ -45,3 +45,10 @@ export function FeatureOffersProvider({ offers, children }: { offers: OffersToPe
   }, [offers.held, standing, settle])
   return <FeatureOffersContext.Provider value={value}>{children}</FeatureOffersContext.Provider>
 }
+
+/** Within a project, what may be offered there takes the place of what the office's permissions alone allow. */
+export function FeatureOffersInProject({ held, children }: { held: readonly OfferedFeature[]; children: ReactNode }): JSX.Element {
+  const offers = useFeatureOffers()
+  const value = useMemo(() => ({ ...offers, reader: { ...offers.reader, held: new Set(held) } }), [offers, held])
+  return <FeatureOffersContext.Provider value={value}>{children}</FeatureOffersContext.Provider>
+}

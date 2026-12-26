@@ -26,10 +26,10 @@ export const useCases: typeof en.helpPages.useCases = {
     ],
   },
   'hand-over-work': {
-    summary: 'Arbeit abgeben, die {productName} für Sie erledigt, einmal oder jede Woche.',
+    summary: 'Arbeit abgeben, die {productName} für Sie erledigt, und das Ergebnis prüfen.',
     when: [
-      'Etwas muss jeden Montag gemacht werden, und keiner denkt gern daran.',
-      'Ihr Büro hat einen festen Ablauf, den nicht jeder auswendig kennt.',
+      'Etwas Aufwendiges steht an, und im Büro hat heute niemand Zeit dafür.',
+      'Aus vielen Unterlagen soll eines werden, das man weitergeben kann.',
       'Sie wollen das Ergebnis sehen und freigeben, aber nicht selbst daran sitzen.',
     ],
   },
@@ -50,7 +50,7 @@ export const useCases: typeof en.helpPages.useCases = {
     ],
   },
   'find-answers': {
-    summary: 'Antworten aus Ihren Projekten, dem Wissen Ihres Büros, dem Web und dem Baurecht, jede mit Quelle.',
+    summary: 'Antworten aus Ihren Projekten, dem Wissen Ihres Büros und dem Baurecht, jede mit Quelle.',
     when: [
       'Jemand fragt am Telefon etwas, das in einem von hundert Dokumenten steht.',
       'Sie wollen wissen, wie Ihr Büro das beim letzten Mal gelöst hat.',

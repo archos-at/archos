@@ -26,10 +26,10 @@ export const useCases = {
     ],
   },
   'hand-over-work': {
-    summary: 'Hand over work that {productName} does for you, once or every week.',
+    summary: 'Hand over work that {productName} does for you, and check the result.',
     when: [
-      'Something has to be done every Monday and nobody likes to think of it.',
-      'Your office has a set way of doing things that not everyone knows by heart.',
+      'Something laborious is due and nobody in the office has time for it today.',
+      'Many documents should become one that you can pass on.',
       'You want to see and release the result, but not to sit over it yourself.',
     ],
   },
@@ -50,7 +50,7 @@ export const useCases = {
     ],
   },
   'find-answers': {
-    summary: 'Answers from your projects, your office’s knowledge, the web and building law, each with its source.',
+    summary: 'Answers from your projects, your office’s knowledge and building law, each with its source.',
     when: [
       'Someone on the phone asks something that is in one of a hundred documents.',
       'You want to know how your office solved it last time.',

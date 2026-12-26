@@ -11,7 +11,6 @@ export const agents: typeof en.helpPages.features.agents = {
       'Öffnen Sie Ihr Profil und suchen Sie den Bereich [[profile.connectAgent.title]].',
       'Kopieren Sie die angezeigte Adresse und wählen Sie Ihr Programm aus, um die Anleitung dafür zu sehen.',
       'Tragen Sie die Adresse dort ein und melden Sie sich mit Ihrem Konto an.',
-      'Fehlt die Adresse, ist der Zugang für Ihr Büro noch nicht eingeschaltet.',
     ],
   },
 }
