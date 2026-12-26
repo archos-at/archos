@@ -2,12 +2,16 @@
  * @vitest-environment node
  */
 // @disk-inputs: ../cad-connector/src/cad_connector/command_policy.json
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { pathToFileURL } from 'node:url'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { validateSkillFolder } from './folder'
 
 const url = process.env.TEST_DATABASE_URL
 const { commands } = JSON.parse(readFileSync('../cad-connector/src/cad_connector/command_policy.json', 'utf8')) as { commands: Record<string, { access: string }> }
+const PROJECT = '11111111-1111-4111-8111-111111111111'
 const NAMES_A_COMMAND = new RegExp(`\\b(?:${[...new Set(Object.keys(commands).map((name) => name.split('_')[0]))].join('|')})_[a-z0-9_]+`, 'g')
 
 describe.skipIf(!url)('the skills an agent picks from, against live Postgres', () => {
@@ -26,7 +30,7 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
     const { findPlatformSkillRowByName, listPlatformSkillFiles } = await import('./platform-repository')
     await withPlatformAccess('code-mode skill integration spec', async () => {
       expect(await findPlatformSkillRowByName('execute')).toBeNull()
-      for (const name of ['code-mode', 'making-files', 'docx', 'xlsx', 'pptx', 'pdf', 'document-design', 'office-look', 'open-model', 'model-lists', 'office-rooms', 'model-stamps']) {
+      for (const name of ['code-mode', 'making-files', 'docx', 'xlsx', 'pptx', 'pdf', 'document-design', 'office-look', 'open-model', 'model-lists', 'office-rooms', 'model-stamps', 'project-history']) {
         const row = await findPlatformSkillRowByName(name)
         const files = await listPlatformSkillFiles(row!.id)
         const folder = validateSkillFolder({ name, files: files.map((file) => ({ path: file.path, bytes: file.content })) }, { holder: 'platform' })
@@ -74,5 +78,42 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
       expect(text).toContain('leaves their selection alone.')
       expect(text).toContain('It moves their view only with `zoom: true`')
     })
+  })
+  it('tell a project’s history through calls the workspace takes as they stand', async () => {
+    const { withPlatformAccess } = await import('@/lib/db/tenant-context')
+    const { findPlatformSkillRowByName, listPlatformSkillFiles } = await import('./platform-repository')
+    const { findDoorOperation } = await import('@/lib/agent-api/catalog')
+    const { routeCall } = await import('@/lib/agent-api/variants')
+    const { validateOperationInput } = await import('@/lib/agent-api/dispatch')
+    const folder = mkdtempSync(join(tmpdir(), 'project-history-'))
+    await withPlatformAccess('project-history skill integration spec', async () => {
+      for (const file of await listPlatformSkillFiles((await findPlatformSkillRowByName('project-history'))!.id)) {
+        if (!file.path.startsWith('scripts/')) continue
+        const text = Buffer.from(file.content).toString('utf8').replaceAll('/workspace/skills/project-history/scripts/', './').replaceAll('.js"', '.mjs"')
+        writeFileSync(join(folder, file.path.slice('scripts/'.length).replace(/\.js$/, '.mjs')), text)
+      }
+    })
+    const script = (name: string) => import(/* @vite-ignore */ pathToFileURL(join(folder, `${name}.mjs`)).href)
+    const [{ collect }, { chronicle }, { sampleProject, sampleEntries }] = await Promise.all([script('record'), script('chronicle'), script('sample-project')])
+
+    const id = (name: string) => `00000000-0000-4000-8000-${name.replace(/\D/g, '').padStart(12, '0')}`
+    const answer = sampleProject()
+    const asked = new Set<string>()
+    const refused: string[] = []
+    const call = async (name: string, input: Record<string, unknown>) => {
+      const real = JSON.parse(JSON.stringify(input), (key, value) => (/^(documentId|threadId|id)$/.test(key) ? id(value) : key === 'projectId' || key === 'shelf' ? PROJECT : value))
+      const routed = routeCall(findDoorOperation(name)!, real)
+      if ('refusal' in routed) refused.push(`${name}: ${routed.refusal}`)
+      else validateOperationInput(routed.op, routed.input)
+      asked.add(`${name} ${input.view ?? input.mode ?? ''}`.trim())
+      return answer(name, input)
+    }
+    await collect(call, { projectId: 'p', asks: ['Attika'] })
+    await chronicle(call, { projectId: 'p', ...sampleEntries() })
+    expect(refused).toEqual([])
+    expect([...asked].sort()).toEqual([
+      'bim-model-list', 'document-find quotes', 'document-list documents', 'document-revision-get list', 'mail-get held', 'mail-get thread', 'mail-get threads',
+      'mail-topic-get topics', 'project-get decisions', 'project-get findings', 'workspace-search',
+    ])
   })
 })
