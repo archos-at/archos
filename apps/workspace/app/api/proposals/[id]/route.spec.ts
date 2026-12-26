@@ -75,6 +75,7 @@ vi.mock('@/lib/proposals/repository', () => ({
 
 import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import { addResourceAssignment, listAssignmentCandidates } from '@/lib/assignments/service'
+import { findTargetPlace } from '@/lib/agent-api/operation-targets-repository'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { renameDocument } from '@/lib/documents/document-edits'
 import { resolveProjectDocumentsByName } from '@/lib/documents/document-listing'
@@ -504,10 +505,12 @@ describe('an automation proposed for a project', () => {
 
   it('says whether this reader may offer it to the whole office', async () => {
     store.set(ID, automation())
+    vi.mocked(findTargetPlace).mockResolvedValue({ projectId: PROJECT, conversationId: null })
     holding(...EDITS)
     expect((await getProposal(ID, run)).proposal).toMatchObject({ canDecide: true, officeWide: false })
     holding(...EDITS, 'project:skills:manage')
     expect((await getProposal(ID, run)).proposal).toMatchObject({ canDecide: true, officeWide: true })
+    vi.mocked(findTargetPlace).mockResolvedValue(null)
   })
 })
 
