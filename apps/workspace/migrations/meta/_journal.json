@@ -2808,6 +2808,13 @@
       "when": 1798000920000,
       "tag": "0400_model_lists_and_office_rooms_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 401,
+      "version": "7",
+      "when": 1798000980000,
+      "tag": "0401_model_lists_refresh_keeps_everything",
+      "breakpoints": true
     }
   ]
 }
