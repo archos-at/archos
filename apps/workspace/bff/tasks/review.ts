@@ -16,7 +16,7 @@ import { requireMaySeeSubject } from './subject-access'
 import { isActiveTaskRunStatus } from './task-vocabulary'
 import type { ReviewTaskInput } from './types'
 
-type Filing = Pick<NewTaskRun, 'filingStatus' | 'filingDetail' | 'filedDocumentId' | 'plan'>
+type Filing = Pick<NewTaskRun, 'filingStatus' | 'filingDetail' | 'filedDocumentId'> & Partial<Pick<NewTaskRun, 'plan'>>
 
 async function requireApprover(session: AuthorizedSession, run: TaskRun): Promise<void> {
   const approver = approverOf(run)
