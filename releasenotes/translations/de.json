@@ -2196,6 +2196,10 @@
     "de": "Eine Frage, zu der die Quellen nichts ergeben, erhält jetzt statt einer Fehlermeldung eine entsprechend gekennzeichnete Antwort ohne Urteil."
   },
   {
+    "en": "A question you answered in the browser no longer stays open in the ARCHOS window in Archicad. The same chat in two windows now follows along by itself.",
+    "de": "Eine im Browser beantwortete Frage bleibt im ARCHOS-Fenster in Archicad nicht mehr geöffnet. Derselbe Chat wird jetzt in beiden Fenstern automatisch synchron gehalten."
+  },
+  {
     "en": "A question you stop is no longer sent afterwards, a failed rating or citation export is no longer shown as done, and more error messages appear in your language.",
     "de": "Eine von Ihnen gestoppte Frage wird danach nicht mehr gesendet, ein fehlgeschlagener Export von Bewertungen oder Zitaten wird nicht mehr als erledigt angezeigt, und mehr Fehlermeldungen erscheinen in Ihrer Sprache."
   },
@@ -12494,6 +12498,10 @@
   {
     "en": "When you ask {productName} how many Steckdosen, Türen or WCs a plan shows, the answer now says what a count can miss, such as a legend sample it left out or symbols drawn turned or on top of each other.",
     "de": "Wenn Sie {productName} fragen, wie viele Steckdosen, Türen oder WCs ein Plan zeigt, weist die Antwort jetzt auch darauf hin, was bei der Zählung übersehen werden kann – etwa ein nicht mitgezähltes Symbol in der Legende oder gedrehte bzw. überlagerte Symbole."
+  },
+  {
+    "en": "When you choose the project for an open Archicad model, you can now switch to another of your offices right there. If Archicad is still connected to the office you left, the window offers to connect it to the new one.",
+    "de": "Wenn Sie das Projekt für ein geöffnetes Archicad-Modell auswählen, können Sie jetzt direkt zu einem anderen Ihrer Büros wechseln. Ist Archicad noch mit dem Büro verbunden, das Sie verlassen haben, bietet das Fenster an, Archicad mit dem neuen Büro zu verbinden."
   },
   {
     "en": "When you click an answer that is a number, ARCHOS now takes that number. It could take the option next to it.",
