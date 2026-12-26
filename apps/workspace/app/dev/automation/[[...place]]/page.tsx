@@ -7,6 +7,7 @@ import { I18nProvider } from '@/i18n'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import { RecommendedPanel } from '@/features/automation/components/recommended-panel'
 import { TasksPanel } from '@/features/tasks/components/tasks-panel'
+import { AutomationPreviewLinks } from '../../_fixtures/automation-links'
 import { AUTOMATION_PROJECT_ID, installAutomationShim } from '../../_fixtures/automation'
 
 const BASE = '/dev/automation'
@@ -22,19 +23,21 @@ export default function AutomationDevPage({ params }: { params: Promise<{ place?
   const pathname = recommended ? `${BASE}/recommended` : BASE
   return (
     <I18nProvider initialLocale="de">
-      <main data-testid="automation-preview" className="bg-background text-foreground flex h-dvh flex-col">
-        <ProjectSectionFrame
-          projectId={AUTOMATION_PROJECT_ID}
-          projectName="Wohnbau Seestadt C4"
-          pathname="/app/projects/p1/automation"
-        >
-          {recommended ? (
-            <RecommendedPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs basePath={BASE} pathname={pathname} />
-          ) : (
-            <TasksPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs basePath={BASE} pathname={pathname} />
-          )}
-        </ProjectSectionFrame>
-      </main>
+      <AutomationPreviewLinks>
+        <main data-testid="automation-preview" className="bg-background text-foreground flex h-dvh flex-col">
+          <ProjectSectionFrame
+            projectId={AUTOMATION_PROJECT_ID}
+            projectName="Wohnbau Seestadt C4"
+            pathname="/app/projects/p1/automation"
+          >
+            {recommended ? (
+              <RecommendedPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs basePath={BASE} pathname={pathname} />
+            ) : (
+              <TasksPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs basePath={BASE} pathname={pathname} />
+            )}
+          </ProjectSectionFrame>
+        </main>
+      </AutomationPreviewLinks>
     </I18nProvider>
   )
 }
