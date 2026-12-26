@@ -7,7 +7,7 @@ export interface ProjectMailSection {
 const de = {
   title: 'E-Mails an ein Projekt: der E-Mail-Eingang',
   description:
-    'Jedes Projekt kann eine eigene E-Mail-Adresse haben. Post von berechtigten Mitgliedern wird direkt abgelegt, alles andere wartet auf eine Person im Büro.',
+    'Jedes Projekt kann eine eigene E-Mail-Adresse haben. Post von berechtigten Mitgliedern wird in der Regel direkt abgelegt, alles andere wartet, bis eine Person es ablegt.',
   heading: 'E-Mails an ein Projekt.',
   lede: 'Für Büros, die die Funktion eingeschaltet haben, hat jedes Projekt in {name} eine eigene E-Mail-Adresse. Was ein Mitglied, das im Projekt ablegen darf, von der eigenen Adresse sendet und dessen Domain bestätigt, wird direkt abgelegt. Alles andere wartet im E-Mail-Eingang des Projekts, bis eine Person es ablegt.',
   sections: [
@@ -107,7 +107,7 @@ const de = {
 const en: typeof de = {
   title: 'Mail to a project: Project mail',
   description:
-    'Every project can have its own e-mail address. Mail from members who may file is filed directly; everything else waits until a person files it.',
+    'Every project can have its own e-mail address. Mail from members who may file is usually filed directly; everything else waits until a person files it.',
   heading: 'Mail to a project.',
   lede: 'For offices that have switched it on, every project in {name} has its own e-mail address. What a member who may file in the project sends from their own address, verified by their domain, is filed directly. Everything else waits in the project’s Project mail until a person files it.',
   sections: [
