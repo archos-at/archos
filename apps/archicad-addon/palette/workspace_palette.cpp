@@ -224,9 +224,11 @@ void WorkspacePalette::watchBrowser ()
 {
     browser.onUrlChanged += [this] (const DG::BrowserBase&, const DG::BrowserURLChangeArg& event) {
         page.addressChanged (utf8Text (event.newURL));
+        refuseBluetooth ();
     };
     browser.onLoadingStateChange += [this] (const DG::BrowserBase&, const DG::BrowserLoadingStateChangeArg& event) {
         if (event.isLoading) {
+            refuseBluetooth ();
             return;
         }
         if (stage == Stage::ShowingLoadingPage) {
@@ -245,6 +247,13 @@ void WorkspacePalette::watchBrowser ()
             showUnreachable ();
         }
     };
+}
+
+void WorkspacePalette::refuseBluetooth ()
+{
+    if (!canUseBluetooth ()) {
+        browser.ExecuteJS (uniText (bluetoothRefusal ()));
+    }
 }
 
 void WorkspacePalette::giveBridgeToPage ()
