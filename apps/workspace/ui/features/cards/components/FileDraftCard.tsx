@@ -218,7 +218,8 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
     setSaveOpen(true)
   }
 
-  const canOpen = !life.superseded && Boolean(shownFiled ? filing.href : urls)
+  const hasPreview = type.preview !== 'none'
+  const canOpen = !life.superseded && Boolean(shownFiled ? filing.href : hasPreview && urls)
   const openFile = () => {
     if (shownFiled) {
       if (filing.href && filing.shownDocumentId && filing.projectId) {
@@ -303,9 +304,11 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
       ) : (
         urls && (
           <div className={FILE_ROW}>
-            <Button variant="secondary" size="sm" className={FILE_BUTTON} onClick={() => setViewerOpen(true)}>
-              {t('cards.fileDraft.open')}
-            </Button>
+            {hasPreview && (
+              <Button variant="secondary" size="sm" className={FILE_BUTTON} onClick={() => setViewerOpen(true)}>
+                {t('cards.fileDraft.open')}
+              </Button>
+            )}
             <Button asChild variant="secondary" size="sm" className={FILE_BUTTON}>
               <a href={urls.download} download={name} aria-label={t('cards.fileDraft.downloadName', { name })}>
                 <Download aria-hidden />

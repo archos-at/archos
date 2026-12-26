@@ -2,7 +2,7 @@
 
 import { useState, type FC } from 'react'
 import Image from 'next/image'
-import { FileCode, FileImage, FileSpreadsheet, FileText, Presentation, Sheet, type LucideIcon } from 'lucide-react'
+import { DraftingCompass, FileCode, FileImage, FileSpreadsheet, FileText, Presentation, Sheet, type LucideIcon } from 'lucide-react'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { useFileThumbnailState } from '@/features/knowledge/file-preview'
 import { useSeenOnce } from '@/hooks/use-seen-once'
@@ -20,6 +20,7 @@ const FORMAT_GLYPH: Record<DraftFileFormat, LucideIcon> = {
   powerpoint: Presentation,
   pdf: FileText,
   image: FileImage,
+  drawing: DraftingCompass,
   csv: Sheet,
   markdown: FileText,
   html: FileCode,

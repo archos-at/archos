@@ -1,8 +1,8 @@
 import type { AgentFileContentType } from '@/lib/documents/agent-file-types'
 
-export type DraftFileFormat = 'word' | 'excel' | 'powerpoint' | 'pdf' | 'image' | 'csv' | 'markdown' | 'html' | 'text'
+export type DraftFileFormat = 'word' | 'excel' | 'powerpoint' | 'pdf' | 'image' | 'drawing' | 'csv' | 'markdown' | 'html' | 'text'
 
-export type DraftPreviewKind = 'office' | 'pdf' | 'image' | 'table' | 'html' | 'text'
+export type DraftPreviewKind = 'office' | 'pdf' | 'image' | 'table' | 'html' | 'text' | 'none'
 
 export type DraftFilingMode = 'file' | 'markdown' | 'refused'
 
@@ -43,6 +43,7 @@ const TYPES: readonly (DraftFileType & FileableOnlyAsAccepted)[] = [
   { extension: 'jpg', contentType: 'image/jpeg', format: 'image', preview: 'image', filing: 'refused' },
   { extension: 'jpeg', contentType: 'image/jpeg', format: 'image', preview: 'image', filing: 'refused' },
   { extension: 'svg', contentType: 'image/svg+xml', format: 'image', preview: 'image', filing: 'file' },
+  { extension: 'dxf', contentType: 'application/dxf', format: 'drawing', preview: 'none', filing: 'file' },
   { extension: 'csv', contentType: 'text/csv', format: 'csv', preview: 'table', filing: 'refused' },
   { extension: 'md', contentType: 'text/markdown', format: 'markdown', preview: 'text', filing: 'markdown' },
   { extension: 'txt', contentType: 'text/plain', format: 'text', preview: 'text', filing: 'markdown' },

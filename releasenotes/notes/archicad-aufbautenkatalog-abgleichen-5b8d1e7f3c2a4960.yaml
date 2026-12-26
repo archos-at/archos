@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2026-12-26
+features:
+  - >
+    The agent compares your office's catalogue of build-ups, an Excel file or a PDF, with the walls, slabs and roofs
+    of your open Archicad model and lists what differs, layer by layer. On your yes it corrects the model, and it
+    exports the catalogue, also without your notes for consultants.

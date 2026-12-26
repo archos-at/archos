@@ -402,6 +402,7 @@ export const cad = {
     createNamed: 'Create project “{name}”',
     creating: 'Creating the project',
     newName: 'New project',
+    otherOffice: 'The project is in another office',
     copyingAsked: 'Whether versions of “{model}” are copied into the project, {productName} asks you right after. Until then nothing goes into the project from this computer.',
     copyingOff: 'Your office has switched off copying from Archicad. Nothing of “{model}” goes into the project.',
   },
@@ -435,6 +436,7 @@ export const cad = {
     signIn: 'Sign in',
     switchTo: 'Switch to “{office}”',
     switching: 'Switching',
+    switchFailed: 'Switching did not work. Please try again.',
     install: 'Set up now',
     update: 'Update now',
     without: 'Continue without a model',
@@ -524,6 +526,7 @@ export const cad = {
     description:
       'Connect Archicad on your computer, so {productName} can read, check and change the open model. Every change waits for your yes.',
     here: 'Connect here',
+    withOffice: 'Connect Archicad to “{office}”',
     insideTitle: 'Connect once, and {productName} sees your model.',
     insideAction: 'Connect Archicad',
     insideWaiting: 'Confirm in the Archicad window',

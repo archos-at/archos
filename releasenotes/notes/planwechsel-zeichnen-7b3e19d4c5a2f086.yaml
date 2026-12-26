@@ -1,0 +1,10 @@
+---
+# area: bim
+# date: 2026-12-26
+features:
+  - >
+    ARCHOS compares the approved floor plan with the one of today, from DXF or PDF, and draws the plan of changes for
+    the authority: unchanged grey, removed yellow, new red, with a numbered list. You get a PDF to scale and a DXF
+    for Archicad or AutoCAD, and where something is unsure ARCHOS asks you.
+  - >
+    A DXF drawing that ARCHOS makes in a chat can be downloaded and saved in the project, like a PDF.
