@@ -8612,6 +8612,10 @@
     "de": "Wenn Sie sich über einen neuen Browser oder ein privates Fenster anmelden, kommt es nicht mehr zu endlosen Weiterleitungen, bis der Browser abbricht."
   },
   {
+    "en": "Signing in from the ARCHOS window in Archicad on a Mac no longer closes Archicad. The sign-in page asked for Bluetooth, and macOS ends Archicad for that.",
+    "de": "Bei der Anmeldung über das ARCHOS-Fenster in Archicad auf einem Mac wird Archicad nicht mehr geschlossen. Die Anmeldeseite fordert Bluetooth an, wodurch macOS Archicad beendet."
+  },
+  {
     "en": "Signing in from the Piloti website works again. Visitors who chose Anmelden on piloti.at were shown an error screen instead of the login page and could not reach the app; they now land on the normal sign-in flow as intended.",
     "de": "Die Anmeldung über die Piloti-Website funktioniert wieder. Besucherinnen und Besucher, die auf piloti.at „Anmelden“ gewählt haben, sahen statt der Login-Seite einen Fehlerbildschirm und konnten die App nicht erreichen. Jetzt gelangen sie wie vorgesehen zum regulären Login-Ablauf."
   },
