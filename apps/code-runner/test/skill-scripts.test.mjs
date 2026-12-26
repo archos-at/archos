@@ -899,6 +899,8 @@ export default async function () {
   const moved = { ...shapes, areas: shapes.areas.map((one) => ({ ...one, corners: one.corners.map(go) })), labels: shapes.labels.map((one) => ({ ...one, at: go(one.at), tip: go(one.tip) })) };
   const several = async ([insulation, gravel, facade, slab, top], modern) => (await seen({ modern, solids: built({ facade, slab, top, layers: [["Gravel", 50 + gravel], ["Membrane", 10], ["Insulation", 180 + insulation]] }) })).map((one) => one.split(" | ")).map(([kind, label, , , differs]) => [kind, label.split(" ")[0], differs].join(" ")).sort();
   const refused = async (work) => { try { await work(); return null; } catch (error) { return error.message.split(",")[0].split(":")[0]; } };
+  const air = { layer: "Air", fill: "Air", corners: box(-300, -300, 1800, 0) };
+  const rooms = async (tell = brief) => { const read = sampleModel({ solids: [...built(), { type: "Zone", id: "Z", material: "Air", corners: box(-4000, -2500, 1800, 0) }], details: [["D-04", "Attika", { ...shapes, areas: [...shapes.areas, air] }]] }); return tell(await matched(read, await readDetail({ read, drawing: "D-04" }))); };
   return {
     fits: await seen({ solids: built() }),
     fitsAsOneBody: await seen({ solids: built(), modern: false }),
@@ -907,6 +909,7 @@ export default async function () {
     facade: await seen({ solids: built({ facade: 140 }) }), shifted: await seen({ solids: built({ right: 20 }) }),
     opposite: await seen({ solids: built({ top: 780, layers: [["Gravel", 50], ["Membrane", 10], ["Insulation", 200]] }) }),
     several: await Promise.all([[10, 0, 160, 220, 800], [-10, -40, 120, 220, 800], [0, -20, 160, 240, 780], [-20, 0, 160, 200, 830]].flatMap((change) => [true, false].map((modern) => several(change, modern)))),
+    withRoom: await rooms(), laid: (await rooms(listed)).laid.from,
     unmarked: await refused(() => seen({ marked: false })),
     elsewhere: await refused(() => seen({ solids: [{ type: "Wall", id: "1", material: "Concrete", corners: box(-90, 600, -60, 700) }] })),
   };
@@ -917,6 +920,7 @@ export default async function () {
   const differs = ["thickness | Dämmung 18 cm | 180 | 160 | -20 |  | 1 | model", "edge | Stahlbeton 22 cm |  |  | -50 |  | 1 | detail"];
   assert.deepEqual([result.fits, result.fitsAsOneBody, result.fitsAsOneLayer], [[], [], []]);
   assert.deepEqual([result.differs, result.differsAsOneBody, result.differsWhereMoved], [differs, differs, differs]);
+  assert.deepEqual([result.withRoom, result.laid], [[], "marker"], "the fill of a room is no layer, and a detail lies where its marker cut it out");
   assert.deepEqual(result.facade, ["thickness | WDVS 16 cm | 160 | 140 | -20 | 260:240 | 0 | model"]);
   assert.deepEqual(result.shifted, ["position | Stahlbeton 22 cm |  |  | 20 | 100:120 | 1 | detail"]);
   assert.deepEqual(result.opposite, ["thickness | Dämmung 18 cm | 180 | 200 | 20 |  | 2 | model", "edge | Stahlbeton 22 cm |  |  | -20 |  | 1 | detail"]);
