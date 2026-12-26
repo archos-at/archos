@@ -116,6 +116,10 @@
     "de": "Eine unter Windows aus Excel exportierte CSV- oder Textdatei zeigt in der Vorschau jetzt die Zeichen €, „ “ und den Strich „–“ richtig an."
   },
   {
+    "en": "A DXF drawing that ARCHOS makes in a chat can be downloaded and saved in the project, like a PDF.",
+    "de": "Eine DXF-Zeichnung, die ARCHOS in einem Chat erstellt, kann wie ein PDF heruntergeladen und im Projekt gespeichert werden."
+  },
+  {
     "en": "A Details tab beside the document shows everything the Files view knows about it: Piloti's reading, the document type, Fassungen and release, and its properties.",
     "de": "Ein Details-Tab neben dem Dokument zeigt alles, was die Files-Ansicht darüber weiß: Piloti-Auswertung, Dokumenttyp, Fassungen und Freigabe sowie die Eigenschaften."
   },
@@ -2940,6 +2944,10 @@
     "de": "ARCHOS kann die Seiten einer OIB-Richtlinie sowie der anderen ihm bekannten Gesetze und Standards wieder lesen. Seit gestern erscheint bei einem solchen Leseversuch die Meldung „Darf in dieser Unterhaltung nicht gelesen werden“, sodass sich die Antwort allein auf Suchtreffer stützen muss."
   },
   {
+    "en": "ARCHOS compares the approved floor plan with the one of today, from DXF or PDF, and draws the plan of changes for the authority: unchanged grey, removed yellow, new red, with a numbered list. You get a PDF to scale and a DXF for Archicad or AutoCAD, and where something is unsure ARCHOS asks you.",
+    "de": "ARCHOS vergleicht den genehmigten Grundriss mit dem aktuellen Plan aus DXF oder PDF und erstellt für die Behörde einen Änderungsplan: Unverändertes ist grau, Entferntes gelb und Neues rot markiert, ergänzt durch eine nummerierte Liste. Sie erhalten ein maßstabsgetreues PDF und eine DXF-Datei für Archicad oder AutoCAD. Wenn etwas unklar ist, fragt ARCHOS Sie."
+  },
+  {
     "en": "ARCHOS could call a change it offered a \"Karte\". It now calls it a suggestion, as you see it.",
     "de": "ARCHOS bezeichnet eine angebotene Änderung als „Karte“. Jetzt nennt es sie, wie Sie sehen, einen Vorschlag."
   },
@@ -5050,6 +5058,10 @@
   {
     "en": "Distances, paths and areas can now be measured on a PDF drawing in the review: „Messen“ (M) snaps to the drawing's lines, shows the length as you place points and keeps the measurement on the sheet with its tolerance and the drawing's scale, where the whole team and {productName} can see it. {productName} can keep a measurement on a drawing too, and it is always measured again from the drawing.",
     "de": "Abstände, Wege und Flächen lassen sich jetzt im Review auf einer PDF-Zeichnung messen: „Messen“ (M) rastet an den Linien der Zeichnung ein, zeigt beim Setzen der Punkte die Länge an und hält die Messung samt Toleranz und Maßstab der Zeichnung auf dem Blatt fest, wo das gesamte Team und {productName} sie sehen. Auch {productName} kann eine Messung in einer Zeichnung festhalten; sie wird immer erneut anhand der Zeichnung gemessen."
+  },
+  {
+    "en": "Docking the ARCHOS window left or right of the plan from the ARCHOS menu in Archicad works again. Archicad answered that ARCHOS cannot dock here, although it could.",
+    "de": "Das Andocken des ARCHOS-Fensters links oder rechts neben dem Grundriss über das ARCHOS-Menü in Archicad funktioniert wieder. Archicad meldet, dass ARCHOS hier nicht angedockt werden kann, obwohl es möglich ist."
   },
   {
     "en": "Document cards and lists lead with the title and the review state instead of version counters, and a version history only appears once a second version exists.",
@@ -9318,6 +9330,10 @@
   {
     "en": "The agent can stamp the rooms of a story in your open Archicad model: it works them out from the walls, takes columns off the area, and numbers rooms, flats and doors the way your office does. When walls move later, it lays the rooms along them again and tells you the area before and after.",
     "de": "Der Agent kann die Räume eines Geschosses in Ihrem geöffneten Archicad-Modell stempeln: Er leitet sie aus den Wänden ab, zieht Stützen von der Fläche ab und nummeriert Räume, Wohnungen und Türen so, wie es in Ihrem Büro üblich ist. Wenn Wände später verschoben werden, passt er die Räume erneut an die Wände an und zeigt Ihnen die Fläche davor und danach."
+  },
+  {
+    "en": "The agent compares your office's catalogue of build-ups, an Excel file or a PDF, with the walls, slabs and roofs of your open Archicad model and lists what differs, layer by layer. On your yes it corrects the model, and it exports the catalogue, also without your notes for consultants.",
+    "de": "Der Agent vergleicht den Katalog der Bauteilaufbauten Ihres Büros (Excel-Datei oder PDF) mit den Wänden, Decken und Dächern Ihres geöffneten Archicad-Modells und listet die Abweichungen Schicht für Schicht auf. Nach Ihrer Freigabe korrigiert er das Modell und exportiert den Katalog auch ohne Ihre Notizen für Konsulenten."
   },
   {
     "en": "The agent finds the right tool of a connected app faster. It now sees the names of all of them, also where an app brings dozens.",
