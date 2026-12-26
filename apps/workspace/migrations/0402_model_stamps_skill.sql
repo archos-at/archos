@@ -1,12 +1,12 @@
 -- 0402: the platform skill model-stamps works out the rooms of a story from its
 -- walls and proposes room stamps, flats and door numbers as one change.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- model-stamps: 4 files, revision 1a5f756c55fc3f66ff3ddb391e8da79d7536aae1154a32f01ba7496be98a417f
+-- model-stamps: 4 files, revision ec3ca7816ba8098fcd8785d9276bb132d33e45a691914ec18f58c4ca8142bfcc
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'model-stamps',
   $s_affb16bb$Setting room stamps, flat numbers or door numbers in the model open in Archicad, or walls moved and the rooms no longer fit? Finds the rooms from the walls, also where Archicad's own room search fails.$s_affb16bb$,
-  $s_f5be9e2a$# Room, flat and door stamps from the walls
+  $s_a37d8f04$# Room, flat and door stamps from the walls
 
 Offices trace every room by hand and type every number, because Archicad finds no room where walls do not quite meet. Here the rooms are worked out from the walls, everything goes to the person as one card, and what is unsure is asked. Read `open-model` too: it says how a change to the model is proposed.
 
@@ -54,13 +54,14 @@ const { change, rooms, left } = followChange(await readRooms(read, { story: 0 })
 - `left` names every room that is not in the card, and why. `to check` with a `gap` is a wall that ends short of the next one, with the distance: the area is worked out as if it met. Light the wall up and ask. On a yes the key goes into `confirmed`.
 - A curved, polygonal or curtain wall is to check too: its outline comes from the reference line and is near, not exact.
 - A room that has a stamp keeps it. `fits: false` means that it no longer lies along the walls: that is the section above. `roomless` are stamps that stand in no room at all.
+- `stampsHidden`: the open plan hides every stamp, as Archicad's own "Building Plans" view does. Say so with the card, or the person sees nothing afterwards: Document > Model View > Model View Options, Zone Stamps.
 - Where a stamp shows a little more than `area` and still `fits`, the project counts the floor in its door openings as part of the room (Project Preferences, Zones). Name both numbers when someone compares.
 - A room without a wall towards a stair opening or an open kitchen reaches to the next wall. `large jump` asks before a stamp someone ended there by hand is stretched: over 25 % is not a moved wall as a rule.
 - Walls that came in from an IFC file as an object count as walls. `unreadWalls` are those whose solid could not be read: the rooms beside them may be wrong, so light them up.
 - Columns are taken off the area, also those that stand half in a wall. A clad, slanted or profiled one is to check. An office that counts columns in sets them to no effect on zones in Archicad.
-- Rooms do not move by themselves when a wall does. Say so once, and offer to look again after changes.$s_f5be9e2a$,
+- Rooms do not move by themselves when a wall does. Say so once, and offer to look again after changes.$s_a37d8f04$,
   $s_666ba0b9${"title":"Room, flat and door stamps from the walls"}$s_666ba0b9$::jsonb,
-  true, 'always', '1a5f756c55fc3f66ff3ddb391e8da79d7536aae1154a32f01ba7496be98a417f', 'migration'
+  true, 'always', 'ec3ca7816ba8098fcd8785d9276bb132d33e45a691914ec18f58c4ca8142bfcc', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -68,7 +69,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_89d485de$---
+  ('SKILL.md', convert_to($f_11383a75$---
 name: model-stamps
 description: Setting room stamps, flat numbers or door numbers in the model open in Archicad, or walls moved and the rooms no longer fit? Finds the rooms from the walls, also where Archicad's own room search fails.
 metadata:
@@ -123,12 +124,13 @@ const { change, rooms, left } = followChange(await readRooms(read, { story: 0 })
 - `left` names every room that is not in the card, and why. `to check` with a `gap` is a wall that ends short of the next one, with the distance: the area is worked out as if it met. Light the wall up and ask. On a yes the key goes into `confirmed`.
 - A curved, polygonal or curtain wall is to check too: its outline comes from the reference line and is near, not exact.
 - A room that has a stamp keeps it. `fits: false` means that it no longer lies along the walls: that is the section above. `roomless` are stamps that stand in no room at all.
+- `stampsHidden`: the open plan hides every stamp, as Archicad's own "Building Plans" view does. Say so with the card, or the person sees nothing afterwards: Document > Model View > Model View Options, Zone Stamps.
 - Where a stamp shows a little more than `area` and still `fits`, the project counts the floor in its door openings as part of the room (Project Preferences, Zones). Name both numbers when someone compares.
 - A room without a wall towards a stair opening or an open kitchen reaches to the next wall. `large jump` asks before a stamp someone ended there by hand is stretched: over 25 % is not a moved wall as a rule.
 - Walls that came in from an IFC file as an object count as walls. `unreadWalls` are those whose solid could not be read: the rooms beside them may be wrong, so light them up.
 - Columns are taken off the area, also those that stand half in a wall. A clad, slanted or profiled one is to check. An office that counts columns in sets them to no effect on zones in Archicad.
 - Rooms do not move by themselves when a wall does. Say so once, and offer to look again after changes.
-$f_89d485de$, 'UTF8'), 4909, '89d485deb1034560120d7db5f08134e8115e729313ad63dc2dbec1007129110a', true),
+$f_11383a75$, 'UTF8'), 5124, '11383a75194b073900a9ee75bb41561fe43270ab88821e3754ccf834c2a4f46d', true),
   ('scripts/outline.js', convert_to($f_dff244d0$const TOUCH = 0.0025;
 const PROBE = 0.001;
 const EMBED = 0.02;
@@ -457,7 +459,7 @@ export default async function () {
   return { elements: sampleElements().length };
 }
 $f_bb273eed$, 'UTF8'), 2955, 'bb273eeda830a65e0a6bac6c3be8d1c15b936308f736c35619a2fbb38b0a141e', true),
-  ('scripts/stamps.js', convert_to($f_504ad714$import { columnFootprint, distance, footprint, isInside, middleOf, overlap, sidesOf, slicedAt, spacesBetween, toSide } from "/workspace/skills/model-stamps/scripts/outline.js";
+  ('scripts/stamps.js', convert_to($f_3e713047$import { columnFootprint, distance, footprint, isInside, middleOf, overlap, sidesOf, slicedAt, spacesBetween, toSide } from "/workspace/skills/model-stamps/scripts/outline.js";
 import { sampleModel } from "/workspace/skills/model-stamps/scripts/sample-model.js";
 
 const BATCH = 500;
@@ -543,13 +545,13 @@ export async function readRooms(read, { story }) {
   }
   const elsewhere = elements.filter((one) => !here(one));
   return {
-    story, rooms, doors, roomless, untraced: open.map(xy), unreadWalls: imported.open,
+    story, rooms, doors, roomless, untraced: open.map(xy), unreadWalls: imported.open, stampsHidden: await hidesStamps(read),
     taken: { rooms: elements.filter(({ type }) => type === "Zone").map(({ details }) => details.numberStr).filter(Boolean), doors: elsewhere.filter(({ type }) => type === "Door").map(({ id }) => id).filter(Boolean) },
   };
 }
 
 /** What the model says of each room, short enough to read, without its outline. */
-export function overview({ rooms, doors, roomless, untraced, unreadWalls }) {
+export function overview({ rooms, doors, roomless, untraced, unreadWalls, stampsHidden }) {
   const sides = new Map(doors.map((door) => [door.guid, door]));
   return {
     rooms: rooms.map(({ key, area, stamps, doors: own, windows, stairs, inside, check }) => ({
@@ -558,7 +560,7 @@ export function overview({ rooms, doors, roomless, untraced, unreadWalls }) {
       ...(stairs ? { stairs } : {}), ...(inside.length ? { inside } : {}), ...(check.length ? { check } : {}),
       ...(stamps.length ? { stamps: stamps.map(({ number, name, area: stamped, fits }) => ({ number, name, area: stamped, fits: fits && stamps.length === 1 })) } : {}),
     })),
-    doors: doors.length, withoutRoom: doors.filter((door) => !door.rooms.length).map(({ guid }) => guid), roomless, untraced, unreadWalls,
+    doors: doors.length, withoutRoom: doors.filter((door) => !door.rooms.length).map(({ guid }) => guid), roomless, untraced, unreadWalls, ...(stampsHidden ? { stampsHidden } : {}),
   };
 }
 
@@ -765,6 +767,9 @@ async function listed(read, types, filters) {
   return guids;
 }
 
+/** Whether the plan in front of the person shows no stamp text. Only a hint: a window without such options has none to give. */
+const hidesStamps = (read) => read({ view: "call", name: "navigator_get_view_options", arguments: {} }).then(({ answer }) => answer.viewOptions?.modelViewOptions?.zoneHideZoneStamp === true, () => false);
+
 /** Walls and columns that came in from an IFC file as an object or a morph, cut at `height`; `open` are those without a closed solid. Archicad cuts such a solid to nothing without an error, so it is cut here. */
 async function importedWalls(read, guids, height) {
   const found = [];
@@ -832,14 +837,14 @@ export default async function () {
   const names = { R1: "Room", R2: "Room", R3: "Corridor" };
   return { overview: overview(plan), ...stampChange(plan, { names, shared: ["R3"], doorNumber: ({ index }) => `D-${two(index)}` }) };
 }
-$f_504ad714$, 'UTF8'), 24863, '504ad7142ec97f7ce2208ea674e0a1591041f988d59090ef74456b05d455e22f', true)
+$f_3e713047$, 'UTF8'), 25294, '3e71304780a428325b26dae4c42ade59fc41b83387400b75a53cd2e5728d5ab6', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'model-stamps'
-  AND "platform_skills"."revision" = '1a5f756c55fc3f66ff3ddb391e8da79d7536aae1154a32f01ba7496be98a417f'
+  AND "platform_skills"."revision" = 'ec3ca7816ba8098fcd8785d9276bb132d33e45a691914ec18f58c4ca8142bfcc'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'model-stamps' AND "created_by" = 'migration' AND "revision" = '1a5f756c55fc3f66ff3ddb391e8da79d7536aae1154a32f01ba7496be98a417f'
+WHERE "name" = 'model-stamps' AND "created_by" = 'migration' AND "revision" = 'ec3ca7816ba8098fcd8785d9276bb132d33e45a691914ec18f58c4ca8142bfcc'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");
