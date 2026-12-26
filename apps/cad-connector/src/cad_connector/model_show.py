@@ -207,8 +207,7 @@ async def _colors_off_view_kept(instance: Instance) -> None:
     instance.camera.forget()
 
 
-async def end_left_highlight(instance: Instance) -> None:
-    """Archicad keeps a highlight over a new project and a new connector, which then offers no way to end it."""
+async def end_highlight_of_an_earlier_project_or_connector(instance: Instance) -> None:
     if instance.colors_known:
         return
     try:
