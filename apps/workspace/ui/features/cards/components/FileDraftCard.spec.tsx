@@ -73,6 +73,7 @@ describe('FileDraftCard — a file a script made', () => {
     ['pptx', 'powerpoint', 'PowerPoint presentation'],
     ['pdf', 'pdf', 'PDF document'],
     ['png', 'image', 'Image'],
+    ['dxf', 'drawing', 'CAD drawing'],
   ])('names a .%s by its kind, its name and its size', (extension, format, kind) => {
     render(<FileDraftCard {...XLSX} title={`Datei.${extension}`} path={`/drafts/Datei.${extension}`} />)
 
@@ -94,6 +95,14 @@ describe('FileDraftCard — a file a script made', () => {
       '/api/conversations/conv-1/draft/download?path=%2Fdrafts%2FFl%C3%A4chenaufstellung%20Top%204.xlsx&v=1',
     )
     expect(link).toHaveAttribute('download', 'Flächenaufstellung Top 4.xlsx')
+  })
+
+  it('offers a CAD drawing for download and filing, and does not open it as text', () => {
+    render(<FileDraftCard {...XLSX} title="Planwechsel EG.dxf" path="/drafts/Planwechsel EG.dxf" />)
+
+    expect(screen.getByRole('link', { name: 'Download Planwechsel EG.dxf' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open' })).not.toBeInTheDocument()
+    expect(screen.queryByTestId('file-draft-refusal')).not.toBeInTheDocument()
   })
 
   it('draws the first page of an Office file from its PDF rendition', async () => {

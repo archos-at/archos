@@ -66,6 +66,13 @@ class TestPrepare:
 
         assert body["path"] == DRAFT
 
+    async def test_a_drawing_goes_into_the_project_as_dxf(self, _one_store) -> None:
+        path = f"{DRAFT_ROOT}planwechsel.dxf"
+        backend = DraftBackend(store=_one_store, conversation_id=CONVERSATION)
+        assert (await backend.awrite(path, "0\nEOF\n")).error is None
+
+        assert (await filing_door.prepare(_call(path=path)))["input"]["body"]["path"] == path
+
     @pytest.mark.parametrize("path", ["/tmp/x.md", f"{DRAFT_ROOT}../x.md", f"{DRAFT_ROOT}x.csv"])
     async def test_a_path_that_cannot_be_filed_is_refused_before_the_door(self, path) -> None:
         with pytest.raises(PresenterRefusal):

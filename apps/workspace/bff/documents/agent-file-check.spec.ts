@@ -10,7 +10,7 @@ import { withAiProvenancePdf } from '@/lib/pdf/xmp-metadata'
 import { AgentFileRefusedError, checkAgentFile, type AgentFileRefusal } from './agent-file-check'
 import {
   classicPdf,
-  DOCX,
+  DOCX, dxf,
   latin1,
   libreOfficeLikePdf,
   objectInsideStreamPdf,
@@ -46,6 +46,7 @@ describe('the allowlist', () => {
     ['application/pdf', objectStreamPdf()],
     ['image/png', png()],
     ['image/svg+xml', svg()],
+    ['application/dxf', dxf()],
   ])('accepts a well-formed %s', (contentType, bytes) => {
     expect(refusalOf(() => checkAgentFile(bytes, contentType))).toBe('accepted')
   })
@@ -437,5 +438,24 @@ describe('SVG: the diagram parser’s rules', () => {
     ['an external image', '<image href="https://x.example/a.png"/>', 'external-relationship'],
   ] as const)('refuses %s', (_case, inner, refusal) => {
     expect(refusalOf(() => checkAgentFile(svg(inner), 'image/svg+xml'))).toBe(refusal)
+  })
+})
+
+describe('DXF: a drawing that stands alone', () => {
+  it.each([
+    ['an OLE object', dxf('0\nOLE2FRAME\n8\n0\n'), 'embedded-object'],
+    ['a macro project', dxf('0\nVBA_PROJECT\n5\nA\n'), 'macro'],
+    ['a picture on a disk', dxf('0\nIMAGEDEF\n1\nC:\\plan.png\n'), 'external-relationship'],
+    ['a referenced drawing', dxf('0\nBLOCK\n2\nXREF\n70\n4\n1\nlageplan.dwg\n'), 'external-relationship'],
+    ['a cut-off file', latin1('0\nSECTION\n2\nENTITIES\n'), 'malformed'],
+    ['a DWG', latin1('AC1032\0\0\0\0'), 'not-the-declared-type'],
+    ['nothing', new Uint8Array(), 'not-the-declared-type'],
+  ] as const)('refuses %s', (_case, bytes, refusal) => {
+    expect(refusalOf(() => checkAgentFile(bytes, 'application/dxf'))).toBe(refusal)
+  })
+
+  it('accepts a block of the drawing itself and a layer named like a refused record', () => {
+    const own = '0\nBLOCK\n2\nDOOR\n70\n2\n0\nENDBLK\n0\nLINE\n8\nIMAGEDEF\n'
+    expect(refusalOf(() => checkAgentFile(dxf(own), 'application/dxf'))).toBe('accepted')
   })
 })
