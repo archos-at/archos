@@ -3,7 +3,16 @@ import { render, screen } from '@/test-utils'
 import { TaskBoard } from './task-board'
 
 const board = (loading: boolean) => (
-  <TaskBoard tasks={[]} lastRunOf={() => null} loading={loading} canManage onSelect={vi.fn()} onRerun={vi.fn()} />
+  <TaskBoard
+    projectId="p1"
+    tasks={[]}
+    lastRunOf={() => null}
+    loading={loading}
+    mayManage={() => true}
+    onSelect={vi.fn()}
+    onRun={vi.fn()}
+    onToggle={vi.fn()}
+  />
 )
 
 beforeEach(() => {

@@ -9,10 +9,12 @@ vi.mock('@/lib/conversations/repository', () => ({
   deleteConversationInOrg: vi.fn(),
 }))
 vi.mock('@/lib/conversations/run-chat-rows', () => ({ findRunChatMessages: vi.fn() }))
+vi.mock('./repository', () => ({ findRunById: vi.fn() }))
 
 import { deleteConversationInOrg } from '@/lib/conversations/repository'
 import { findRunChatMessages } from '@/lib/conversations/run-chat-rows'
 import { buildConversationRunBlock, discardRunChat } from './run-chat'
+import { findRunById } from './repository'
 import { RUN_REPORT_MAX_CHARS } from './task-wire'
 import { runAssignmentMessageId, runChatId, runMessageId } from './task-thread'
 
@@ -22,7 +24,10 @@ function stored(contents: Record<string, string>) {
   vi.mocked(findRunChatMessages).mockResolvedValue(new Map(Object.entries(contents)))
 }
 
-beforeEach(() => vi.clearAllMocks())
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(findRunById).mockResolvedValue(null)
+})
 
 describe('buildConversationRunBlock', () => {
   it('states what the run was asked and what it answered', async () => {
@@ -37,6 +42,17 @@ describe('buildConversationRunBlock', () => {
     expect(await buildConversationRunBlock(runChatId(RUN), 'org_1')).toContain('result:\n(no result so far)')
     stored({ [runMessageId(RUN)]: 'x'.repeat(RUN_REPORT_MAX_CHARS * 2) })
     expect((await buildConversationRunBlock(runChatId(RUN), 'org_1'))?.match(/x+/)?.[0]).toHaveLength(RUN_REPORT_MAX_CHARS)
+  })
+
+  it('names the automation, so that a change can be kept for its later runs', async () => {
+    stored({ [runMessageId(RUN)]: 'Drei Pläne.' })
+    const run = { organizationId: 'org_1', definitionId: 'def-1', plan: { brief: null } }
+    vi.mocked(findRunById).mockResolvedValue(run as never)
+    const block = await buildConversationRunBlock(runChatId(RUN), 'org_1')
+    expect(block).toContain('taskId: def-1')
+    expect(block).toContain('Soll diese Änderung auch in künftigen Läufen gelten?')
+    vi.mocked(findRunById).mockResolvedValue({ ...run, organizationId: 'org_2' } as never)
+    expect(await buildConversationRunBlock(runChatId(RUN), 'org_1')).not.toContain('taskId')
   })
 
   it('is nothing in a chat no run opened', async () => {

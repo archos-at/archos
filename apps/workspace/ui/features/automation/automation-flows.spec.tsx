@@ -144,25 +144,21 @@ async function upcomingTimes(previous?: string): Promise<string> {
   return text
 }
 
-function openMenu(trigger: HTMLElement) {
-  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' })
-}
-
 describe('the section nav: Tasks, Recommended, Skills', () => {
   test('moves its one rule to the place opened, and each place renders without a console error', async () => {
     open('tasks')
     await screen.findByTestId('task-board')
     await waitFor(() => expect(boardTaskNames()).toContain('Bauteil B gegen OIB-RL 2 und 4'))
-    expect(markedPlace()).toBe('Tasks')
+    expect(markedPlace()).toBe('Automations')
 
     fireEvent.click(placeLink('Recommended'))
     await screen.findByTestId('recommended-panel')
     await waitFor(() => expect(screen.getAllByTestId('template-card').length).toBeGreaterThan(0))
     expect(markedPlace()).toBe('Recommended')
 
-    fireEvent.click(placeLink('Tasks'))
+    fireEvent.click(placeLink('Automations'))
     await screen.findByTestId('task-board')
-    expect(markedPlace()).toBe('Tasks')
+    expect(markedPlace()).toBe('Automations')
 
     fireEvent.click(placeLink('Recommended'))
     await screen.findByTestId('recommended-panel')
@@ -187,8 +183,8 @@ describe('Recommended: the templates and their filters', () => {
     const filters = screen.getByRole('group', { name: 'Filter templates' })
     const office = screen.getByTestId('recommended-office')
     expect(within(office).getByRole('heading', { name: 'From your office' })).toBeInTheDocument()
-    expect(office).toHaveTextContent('Any task can be saved as a template for every project.')
-    expect(office).toHaveTextContent('Open a task and choose “More” › “Save as a template for every project”.')
+    expect(office).toHaveTextContent('Any automation can be saved as a template for every project.')
+    expect(office).toHaveTextContent('Open an automation and choose “More” › “Save as a template for every project”.')
 
     fireEvent.click(within(filters).getByRole('button', { name: 'Compare' }))
     await waitFor(() => expect(visibleTemplateIds()).toEqual(ofCategory('compare')))
@@ -209,13 +205,14 @@ describe('Recommended: the templates and their filters', () => {
   })
 })
 
-describe('a task from the wizard to its deletion', () => {
-  test('Task → When (Once, Recurring at every rhythm, Manual only) → Review, then its page, then More › Delete', async () => {
+describe('a run saved as an automation, to its deletion', () => {
+  test('Task → When (Once, Recurring at every rhythm, Manual only) → Review, then its page, then Delete', async () => {
     open('tasks')
     await waitFor(() => expect(boardTaskNames()).toHaveLength(fixtureTasks().length))
     const before = boardTaskNames()
 
-    fireEvent.click(screen.getByTestId('tasks-new'))
+    fireEvent.click(screen.getByTestId('task-board-runs'))
+    fireEvent.click((await screen.findAllByTestId('task-row-promote'))[0])
     await screen.findByTestId('wizard-step-task')
     const prompt = document.getElementById('wizard-prompt') as HTMLTextAreaElement
     fireEvent.change(prompt, { target: { value: 'Prüfe die Fluchtwege im Erdgeschoss von Bauteil B.' } })
@@ -244,22 +241,19 @@ describe('a task from the wizard to its deletion', () => {
     const review = await screen.findByTestId('wizard-step-review')
     expect(within(review).getByText('Fluchtwege EG prüfen')).toBeInTheDocument()
     expect(within(review).getByText('Manual only')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create automation' }))
 
     const page = await screen.findByTestId('task-page')
     const header = within(page).getByTestId('task-header')
     expect(within(header).getByRole('heading', { level: 2 })).toHaveTextContent('Fluchtwege EG prüfen')
-    expect(within(header).getAllByRole('button', { name: /^Run/ })).toHaveLength(1)
-    expect(within(header).getByTestId('task-page-rerun-latest')).toHaveTextContent('Run now')
-    expect(within(header).queryByTestId('task-page-rerun-options')).not.toBeInTheDocument()
+    expect(within(header).getByTestId('task-page-run')).toHaveTextContent('Run now')
     expect(within(page).getByTestId('task-basis')).toBeInTheDocument()
     expect(within(page).getByRole('region', { name: 'Runs' })).toBeInTheDocument()
 
-    openMenu(within(header).getByTestId('task-page-more'))
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Delete task' })
+    fireEvent.click(within(header).getByTestId('task-page-delete'))
+    const dialog = await screen.findByRole('dialog', { name: 'Delete “Fluchtwege EG prüfen”?' })
     expect(dialog).toHaveTextContent('Fluchtwege EG prüfen')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete task' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
 
     await waitFor(() => expect(screen.getByTestId('tasks-view')).toHaveAttribute('data-view', 'board'))
     await waitFor(() => expect(boardTaskNames()).toEqual(before))
