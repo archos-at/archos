@@ -461,8 +461,6 @@ export const chat = {
     followUps: {
       eyebrow: 'Ask on',
       groupAria: 'Follow-up questions',
-      fileNote: 'Write this up as a file note',
-      fileNotePrefill: 'Write that up as a file note in my project.',
     },
     workReport: {
       eyebrow: 'Where the work stands',

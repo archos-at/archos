@@ -11,7 +11,7 @@ export const MAIL = {
     clicks: ['decision-file', 'decision-open', 'filing-next'],
   },
   'mail.address': {
-    flags: ['inbound-mail'],
+    partOf: 'mail.inbox',
     uses: [
       'inbound_mail_address_created', 'inbound_mail_address_rotated', 'inbound_mail_address_forwards_changed',
       'inbound_mail_address_copied', 'inbound_mail_address_contact_saved',
@@ -22,7 +22,7 @@ export const MAIL = {
     clicks: ['mail-sender-party-ask', 'mail-sender-party-pick', 'mail-sender-party-create'],
   },
   'mail.topics': {
-    flags: ['inbound-mail'],
+    partOf: 'mail.inbox',
     visits: ['/app/projects/[id]/topics', '/app/projects/[id]/topics/[topicId]'],
     clicks: [
       'topic-chips-add', 'topic-chips-pick', 'topic-chips-create', 'topic-chip-remove', 'topic-chip-open', 'topics-row-edit',

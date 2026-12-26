@@ -2,74 +2,112 @@ import type { features } from '@/i18n/dictionaries/en/features'
 import type { Nothing } from './feature'
 import type { FeatureId } from './map'
 
-/** What an architect wants to get done, with the features that help, in the order they are used. */
+/**
+ * What an office gets done, with the features that help, in the order they are used. Kept wide on purpose: a new
+ * feature joins one of these. The first that names a feature is where its page belongs.
+ */
 export const USE_CASES = {
-  'set-up-project': [
+  'run-project': [
     'projects.overview',
     'projects.setup',
-    'docs.project_files',
     'projects.members',
     'projects.settings',
-    'office.appearance',
-  ],
-  'plan-review': ['docs.preview', 'docs.ask_on_plan', 'docs.measure', 'docs.annotations', 'docs.versions'],
-  'law-question': [
-    'chat.ask',
-    'knowledge.law',
-    'knowledge.office_norms',
-    'chat.sources',
-    'chat.similar_passages',
-    'knowledge.web',
-    'projects.decisions',
-  ],
-  'room-areas': ['docs.measure_scale', 'docs.measure_rooms', 'model.tables'],
-  'meeting-follow-up': [
     'docs.review_meetings',
     'docs.annotations',
     'docs.decisions',
-    'team.mentions_assignments',
-    'docs.agent_authored',
+    'projects.usage',
   ],
-  'project-mail': ['mail.address', 'mail.archive_import', 'mail.inbox', 'mail.parties', 'mail.topics'],
-  'find-document': [
-    'docs.search',
-    'docs.project_files',
-    'docs.office_shelf',
-    'docs.personal_shelf',
+  'plans-and-models': [
     'docs.preview',
-    'docs.download',
+    'docs.ask_on_plan',
+    'docs.measure',
+    'docs.measure_scale',
+    'docs.measure_rooms',
+    'docs.annotations',
+    'docs.versions',
+    'model.viewer',
+    'model.tables',
+    'model.check',
+    'model.marks',
+    'model.in_chat',
+    'model.cad',
   ],
-  'model-check': ['model.viewer', 'model.check', 'model.marks', 'model.in_chat', 'model.cad'],
-  'write-document': [
+  'create-documents': [
+    'chat.ask',
     'chat.attachments',
-    'chat.research',
-    'chat.views',
-    'docs.agent_authored',
     'docs.pages',
+    'docs.agent_authored',
+    'chat.views',
     'office.appearance',
     'chat.export',
+    'docs.download',
   ],
   'hand-over-work': [
+    'chat.ask',
     'automation.tasks',
     'automation.skills',
     'chat.skills',
     'chat.proposals',
     'docs.filing',
-    'team.inbox',
+    'person.connectors',
     'agents.own_agents',
   ],
-  'keep-knowledge': ['memory.project', 'memory.personal', 'docs.decisions', 'docs.office_shelf', 'automation.skills'],
-  'work-as-team': ['team.sharing', 'team.mentions_assignments', 'team.inbox', 'team.push'],
-  'run-office': ['office.admin', 'person.connectors', 'projects.usage', 'office.appearance', 'knowledge.office_norms'],
+  'files-and-mail': [
+    'docs.project_files',
+    'docs.search',
+    'docs.filing',
+    'mail.inbox',
+    'mail.address',
+    'mail.parties',
+    'mail.topics',
+    'mail.archive_import',
+    'docs.office_shelf',
+    'docs.personal_shelf',
+    'docs.bin',
+  ],
+  'work-together': [
+    'team.sharing',
+    'team.mentions_assignments',
+    'team.inbox',
+    'team.push',
+    'projects.members',
+    'docs.annotations',
+    'docs.review_meetings',
+  ],
+  'find-answers': [
+    'chat.ask',
+    'chat.sources',
+    'docs.search',
+    'chat.similar_passages',
+    'knowledge.web',
+    'knowledge.office_norms',
+    'knowledge.law',
+  ],
+  'run-office': [
+    'office.admin',
+    'office.appearance',
+    'memory.project',
+    'memory.personal',
+    'docs.office_shelf',
+    'knowledge.office_norms',
+    'automation.skills',
+    'projects.usage',
+  ],
 } as const satisfies Record<string, readonly [FeatureId, ...FeatureId[]]>
 
 export type UseCaseId = keyof typeof USE_CASES
 
+export const USE_CASE_IDS = Object.keys(USE_CASES) as UseCaseId[]
+
+export const featuresFor = (id: UseCaseId): readonly FeatureId[] => USE_CASES[id]
+export const useCasesOf = (id: FeatureId): UseCaseId[] => USE_CASE_IDS.filter((useCase) => featuresFor(useCase).includes(id))
+
 export const SERVES_NO_USE_CASE = {
   'chat.feedback': 'tells the team how good an answer was',
   'chat.dictation': 'a way to type, in every use case that starts in the chat',
-  'docs.bin': 'takes back a deletion',
+  'chat.research': 'retired; its page still opens the reports written before',
   'person.profile': 'settings',
+  'person.help': 'explains the others',
   'person.whats_new': 'tells what changed in the product',
   'person.onboarding': 'shows the product once',
   'person.product_feedback': 'reaches the team behind the product',

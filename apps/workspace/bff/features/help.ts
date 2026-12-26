@@ -1,0 +1,141 @@
+import 'server-only'
+import type { Locale } from '@/i18n/config'
+import { helpPagesCopy } from '@/i18n/namespaces/help-pages'
+import { featuresCopy } from '@/i18n/namespaces/features'
+import { translatorFor } from '@/i18n/namespace'
+import { shownLabel } from '@/i18n/shown-label'
+import type { AppRoute } from '@/lib/navigation/app-routes'
+import type { UserSession } from '@/lib/auth/types'
+import type { Nothing } from './feature'
+import { featuresHeldBy } from './held'
+import { helpOfFeature, helpOfUseCase } from './help-paths'
+import type { HelpEntry } from './help-search'
+import { stepParts, type HelpText, type StepPart, type UseCaseText } from './help-text'
+import { areaOf, featureOf, FEATURE_IDS, lineageOf, parentOf, partsOf, type FeatureId } from './map'
+import { relatedTo } from './related'
+import { featuresFor, USE_CASE_IDS, useCasesOf, type UseCaseId } from './use-cases'
+
+export interface HelpLink {
+  title: string
+  summary: string
+  href: string
+}
+
+export interface UseCaseHelp extends HelpLink {
+  id: UseCaseId
+  when: readonly string[]
+  features: (HelpLink & { id: FeatureId; parts: HelpLink[] })[]
+}
+
+export interface FeatureHelp extends HelpLink {
+  id: FeatureId
+  when: readonly string[]
+  steps: StepPart[][]
+  ask?: string
+  useCases: HelpLink[]
+  partOf?: HelpLink
+  parts: HelpLink[]
+  related: HelpLink[]
+  opens?: string
+}
+
+const textOf = (id: FeatureId, locale: Locale): HelpText => {
+  const area: Readonly<Record<string, HelpText>> = helpPagesCopy.messages[locale].features[areaOf(id)]
+  return area[id.slice(id.indexOf('.') + 1)]!
+}
+
+const useCaseText = (id: UseCaseId, locale: Locale): UseCaseText => helpPagesCopy.messages[locale].useCases[id]
+
+const featureLink = (id: FeatureId, locale: Locale): HelpLink => ({
+  title: translatorFor(featuresCopy, locale)(`names.${id}`),
+  summary: textOf(id, locale).summary,
+  href: helpOfFeature(id),
+})
+
+const useCaseLink = (id: UseCaseId, locale: Locale): HelpLink => ({
+  title: translatorFor(featuresCopy, locale)(`useCases.${id}`),
+  summary: useCaseText(id, locale).summary,
+  href: helpOfUseCase(id),
+})
+
+const PROJECT_IN_ROUTE = '/app/projects/[id]'
+const EVERY_PROJECT = '/app/projects'
+
+/** Where the feature stands in the app: its own first page that opens without further choice, else that of its whole or its area. */
+function placeOf(id: FeatureId, projectId: string | null): string | undefined {
+  const firstOfArea = FEATURE_IDS.find((each) => areaOf(each) === areaOf(id))!
+  const routes = [...lineageOf(id), firstOfArea].flatMap((each): readonly (AppRoute | null)[] => {
+    const { opens, visits = [] } = featureOf(each)
+    return opens === undefined ? visits : [opens]
+  })
+  const route = routes.find((each) => !each?.replace(PROJECT_IN_ROUTE, '').includes('['))
+  if (!route) return undefined
+  if (!route.startsWith(PROJECT_IN_ROUTE)) return route
+  return projectId ? route.replace('[id]', encodeURIComponent(projectId)) : EVERY_PROJECT
+}
+
+const words = (part: StepPart, locale: Locale): StepPart => ('control' in part ? { control: shownLabel(part.control, locale) ?? '' } : part)
+
+export function useCasesHelp(session: Pick<UserSession, 'featureFlags'>, locale: Locale): UseCaseHelp[] {
+  const held = new Set(featuresHeldBy(session))
+  return USE_CASE_IDS.map((id) => {
+    const named = featuresFor(id).filter((feature) => held.has(feature))
+    const parts = (feature: FeatureId) => partsOf(feature).filter((part) => held.has(part) && named.includes(part))
+    return {
+      ...useCaseLink(id, locale),
+      id,
+      when: useCaseText(id, locale).when,
+      features: named
+        .filter((feature) => !lineageOf(feature).slice(1).some((whole) => named.includes(whole)))
+        .map((feature) => ({ ...featureLink(feature, locale), id: feature, parts: parts(feature).map((part) => featureLink(part, locale)) })),
+    }
+  })
+}
+
+/** Every page the reader can open, for the search over all of them. */
+export function helpEntries(session: Pick<UserSession, 'featureFlags'>, locale: Locale): HelpEntry[] {
+  return [
+    ...USE_CASE_IDS.map((id) => ({ ...useCaseLink(id, locale), when: useCaseText(id, locale).when })),
+    ...featuresHeldBy(session).map((id) => ({ ...featureLink(id, locale), when: textOf(id, locale).when })),
+  ]
+}
+
+/** Features no use case names still have a page, listed after the use cases. */
+export function otherFeaturesHelp(session: Pick<UserSession, 'featureFlags'>, locale: Locale): HelpLink[] {
+  return featuresHeldBy(session)
+    .filter((id) => useCasesOf(id).length === 0)
+    .map((id) => featureLink(id, locale))
+}
+
+export const asFeatureId = (id: string): FeatureId | undefined => FEATURE_IDS.find((each) => each === id)
+export const asUseCaseId = (id: string): UseCaseId | undefined => USE_CASE_IDS.find((each) => each === id)
+
+export function featureHelp(
+  session: Pick<UserSession, 'featureFlags'>,
+  id: FeatureId,
+  { locale, projectId }: { locale: Locale; projectId: string | null },
+): FeatureHelp | undefined {
+  const held = featuresHeldBy(session)
+  if (!held.includes(id)) return undefined
+  const { when, steps, ask } = textOf(id, locale)
+  const parent = parentOf(id)
+  return {
+    ...featureLink(id, locale),
+    id,
+    when,
+    steps: steps.map((step) => stepParts(step).map((part) => words(part, locale))),
+    ask,
+    useCases: useCasesOf(id).map((useCase) => useCaseLink(useCase, locale)),
+    partOf: parent && featureLink(parent, locale),
+    parts: partsOf(id).filter((part) => held.includes(part)).map((part) => featureLink(part, locale)),
+    related: relatedTo(id, held).map((other) => featureLink(other, locale)),
+    opens: placeOf(id, projectId),
+  }
+}
+
+type PagesOf<Copy> = { [Area in keyof Copy & string]: `${Area}.${keyof Copy[Area] & string}` }[keyof Copy & string]
+type Help = (typeof helpPagesCopy)['messages']['en']
+
+export type EveryFeatureHasAPage = Nothing<Exclude<FeatureId, PagesOf<Help['features']>>>
+export type EveryPageIsOfAFeature = Nothing<Exclude<PagesOf<Help['features']>, FeatureId>>
+export type EveryUseCaseHasAPage = Nothing<Exclude<UseCaseId, keyof Help['useCases']>>

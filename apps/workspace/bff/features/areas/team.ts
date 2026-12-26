@@ -3,11 +3,13 @@ import type { Feature } from '../feature'
 export const TEAM = {
   'team.sharing': {
     flags: ['collaboration'],
+    opens: '/app/projects/[id]/chat',
     uses: ['resource_shared'],
     clicks: ['share-open', 'share-invite-add', 'share-escalate', 'share-leave', 'share-link-button'],
   },
   'team.mentions_assignments': {
     flags: ['collaboration'],
+    opens: '/app/projects/[id]/chat',
     uses: ['mention_released', 'task_assigned'],
     clicks: ['mention-someone-open', 'assign-open', 'assign-to-me', 'assign-remove', 'assign-person-pick', 'assign-pick-self'],
     operations: ['assignment-add'],
@@ -21,6 +23,7 @@ export const TEAM = {
     ],
   },
   'team.push': {
+    opens: '/app/profile',
     uses: ['push_device_registered', 'push_device_removed'],
     clicks: ['push-enable', 'push-device-toggle', 'push-device-remove'],
   },

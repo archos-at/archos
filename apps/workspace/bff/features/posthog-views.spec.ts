@@ -19,6 +19,6 @@ it.each([
 })
 
 it('counts the use of a part for the feature it is a part of', () => {
-  expect(featureEvents()).toContain("transform(part, ['docs.measure_scale', 'docs.measure_rooms'], ['docs.measure', 'docs.measure'], part) AS feature")
+  expect(featureEvents()).toMatch(/transform\(part, \['docs\.measure_scale', .*?\], \['docs\.measure', .*?\], part\) AS feature/)
   expect(featureCatalog()).not.toContain('docs.measure_rooms')
 })

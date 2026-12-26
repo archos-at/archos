@@ -11,18 +11,18 @@ export const MODEL = {
     ],
   },
   'model.tables': {
-    flags: ['ifc-models'],
+    partOf: 'model.viewer',
     uses: [{ event: 'report_exported', where: { kind: ['room_schedule'] } }],
     clicks: ['model-schedule-export', 'model-details-tables'],
   },
   'model.check': {
-    flags: ['ifc-models'],
+    partOf: 'model.viewer',
     uses: ['model_check_run', 'model_check_exported'],
     clicks: ['model-check-ask', 'model-check-export-bcf', 'bim-confirm-save', 'model-details-check'],
     operations: ['bim-check-list', 'bim-check-confirm'],
   },
   'model.marks': {
-    flags: ['ifc-models'],
+    partOf: 'model.viewer',
     uses: ['annotations_bcf_exported', 'annotations_bcf_imported'],
     clicks: [
       'model-annotate', 'model-element-annotate', 'model-details-marks', 'model-mark-start', 'model-mark-jump', 'model-marks-bcf-export',
@@ -30,7 +30,8 @@ export const MODEL = {
     ],
   },
   'model.in_chat': {
-    flags: ['ifc-models'],
+    partOf: 'model.viewer',
+    opens: '/app/projects/[id]/chat',
     uses: ['bim_query_executed'],
     agentTools: ['bim_model_query', 'ifc_measure', 'ops__bim_model_query', 'ifc_query'],
     operations: ['bim-model-query'],

@@ -27,10 +27,6 @@ export const PROJECTS = {
     visits: ['/app/projects/[id]/members', '/app/projects/[id]/settings/members'],
     clicks: ['project-member-invite-office'],
   },
-  'projects.decisions': {
-    flags: ['decision-log'],
-    uses: ['project_decision_recorded', 'project_decision_answered'],
-  },
   'projects.usage': {
     uses: ['usage_notice_dismissed'],
     visits: ['/app/projects/[id]/settings/usage'],

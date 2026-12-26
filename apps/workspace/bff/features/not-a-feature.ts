@@ -29,6 +29,8 @@ export const NOT_A_USE = {
   document_page_painted: 'the system drawing a page; how fast, not a use',
   ifc_model_load_failed: 'failure',
   ifc_model_load_stopped: 'failure',
+  feature_offer_shown: 'exposure, not action',
+  feature_offer_taken: 'a way to a feature; what the person then does there is counted',
   usage_notice_shown: 'exposure, not action',
   norm_dialog_shown: 'exposure, not action; its settling is counted',
   document_uploaded: "source web_batch is the browser's copy of the server's upload event",

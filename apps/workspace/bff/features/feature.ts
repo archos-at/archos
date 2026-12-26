@@ -21,6 +21,8 @@ export interface Feature {
   readonly flags?: readonly KnownFeatureFlag[]
   readonly uses?: readonly Use[]
   readonly visits?: readonly AppRoute[]
+  /** Where its help page leads when that is not its first page; `null` leads nowhere. */
+  readonly opens?: AppRoute | null
   readonly clicks?: readonly string[]
   readonly agentTools?: readonly string[]
   readonly operations?: readonly OperationName[]

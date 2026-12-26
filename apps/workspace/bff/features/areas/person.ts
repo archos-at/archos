@@ -17,16 +17,23 @@ export const PERSON = {
     ],
     agentTools: ['ops__connector_tool_find', 'ops__connector_call'],
   },
+  'person.help': {
+    opens: null,
+    visits: ['/app/help', '/app/help/[useCase]', '/app/help/features/[area]/[feature]'],
+    clicks: ['help-page-open', 'help-use-case-open', 'help-feature-open', 'help-feature-ask', 'answer-offer-help'],
+  },
   'person.whats_new': {
     uses: ['whats_new_opened'],
     visits: ['/app/whats-new'],
   },
   'person.onboarding': {
+    opens: null,
     uses: ['product_tour_completed', 'product_tour_skipped'],
     visits: ['/app/onboarding/organization'],
     clicks: ['first-steps-project-create', 'first-steps-colleague-invite'],
   },
   'person.product_feedback': {
+    opens: null,
     uses: ['product_feedback_submitted', 'product_feedback_ticket_opened', 'product_feedback_reply_sent'],
   },
 } as const satisfies Record<`person.${string}`, Feature>

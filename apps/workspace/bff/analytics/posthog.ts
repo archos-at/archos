@@ -70,6 +70,8 @@ export type PostHogEvent =
   | 'saved_search_created'
   | 'saved_search_run'
   | 'search_suggestion_picked'
+  | 'feature_offer_shown'
+  | 'feature_offer_taken'
   | 'usage_notice_shown'
   | 'usage_notice_dismissed'
   | 'viewer_action_outcome'

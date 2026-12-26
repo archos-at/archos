@@ -465,8 +465,6 @@ export const chat: typeof en.chat = {
     followUps: {
       eyebrow: 'Weiterfragen',
       groupAria: 'Weiterführende Fragen',
-      fileNote: 'Als Aktenvermerk schreiben',
-      fileNotePrefill: 'Schreib das als Aktenvermerk in mein Projekt.',
     },
     workReport: {
       eyebrow: 'Arbeitsstand',

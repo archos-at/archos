@@ -2,11 +2,12 @@ import type { Feature } from '../feature'
 
 export const CHAT = {
   'chat.ask': {
+    opens: '/app/projects/[id]/chat',
     uses: ['chat_message_sent', 'answer_completed', 'answer_retry_thorough', { event: 'answer_finished', where: { door: ['chat'] } }],
     visits: ['/app/chat', '/app/personal', '/app/personal/chat', '/app/projects/[id]/chat', '/app/projects/[id]/history'],
     clicks: [
       'effort-dial-trigger', 'project-starter-ask', 'chat-question-choose', 'chat-question-skip', 'chat-question-back',
-      'chat-question-forward', 'chat-question-dismiss', 'chat-question-send',
+      'chat-question-forward', 'chat-question-dismiss', 'chat-question-send', 'follow-up-ask', 'answer-offer-take',
     ],
   },
   'chat.sources': {
