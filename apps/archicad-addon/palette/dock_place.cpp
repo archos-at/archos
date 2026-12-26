@@ -13,7 +13,9 @@ namespace workspace_panel {
 namespace {
 
 /* The DevKit adds a docked palette but moves none, so the move happens in the layout's XML, the format of a saved Work
-   Environment: a "vertical" DockNode lays its children out from left to right, and ratio is a size in 1/4096 pixels. */
+   Environment: a "vertical" DockNode lays its children out from left to right, and ratio is a size in 1/4096 pixels.
+   Its reader skips palettes after split text, which a move leaves behind, so the layout is normalized before it is read.
+   Outside the root node every palette has a second entry, the place where it last floated, which stays while it is docked. */
 using xercesc::DOMElement;
 using Text = std::u16string;
 
@@ -173,6 +175,11 @@ bool movePalette (DOMElement* layout, const Text& guid, DockPlace side, short wi
             removePalette (palette, plan);
         }
     }
+    for (DOMElement* const palette : allBelow (layout, DockedPalette)) {
+        if (valueOf (palette, Guid) == guid) {
+            setValue (palette, Visibility, u"false");
+        }
+    }
     DOMElement* const beside = rowItemOf (plan) != nullptr ? rowItemOf (plan) : rowAround (plan);
     DOMElement* const palette = layout->getOwnerDocument ()->createElement (toXml (DockedPalette));
     setValue (palette, Guid, guid);
@@ -182,6 +189,7 @@ bool movePalette (DOMElement* layout, const Text& guid, DockPlace side, short wi
         setSize (beside, std::max (sizeOf (beside) - sizeOf (palette), SmallestPlan));
     }
     parentOf (beside)->insertBefore (palette, side == DockPlace::Left ? beside : beside->getNextSibling ());
+    layout->normalize ();
     return true;
 }
 
@@ -218,7 +226,6 @@ public:
         if (root == nullptr || scheme.Write (root, 0) != NoError || childrenOf (root).size () != 1) {
             return nullptr;
         }
-        root->normalize ();
         return childrenOf (root).front ();
     }
 
@@ -226,13 +233,11 @@ private:
     xercesc::DOMDocument* document = nullptr;
 };
 
-std::vector<Text> dockedIn (const DG::DialogLayoutScheme& scheme)
+std::vector<Text> guidsBelow (DOMElement* element)
 {
-    LayoutDocument document;
     std::vector<Text> guids;
-    DOMElement* const layout = document.write (scheme);
-    if (layout != nullptr) {
-        for (const DOMElement* const palette : allBelow (layout, DockedPalette)) {
+    if (element != nullptr) {
+        for (const DOMElement* const palette : allBelow (element, DockedPalette)) {
             guids.push_back (valueOf (palette, Guid));
         }
     }
@@ -240,12 +245,24 @@ std::vector<Text> dockedIn (const DG::DialogLayoutScheme& scheme)
     return guids;
 }
 
-bool losesNoPalette (const DG::DialogLayoutScheme& before, const DG::DialogLayoutScheme& after, const Text& moved)
+std::vector<Text> without (std::vector<Text> guids, const Text& moved)
 {
-    std::vector<Text> expected = dockedIn (before);
-    expected.erase (std::remove (expected.begin (), expected.end (), moved), expected.end ());
-    expected.insert (std::upper_bound (expected.begin (), expected.end (), moved), moved);
-    return dockedIn (after) == expected;
+    guids.erase (std::remove (guids.begin (), guids.end (), moved), guids.end ());
+    return guids;
+}
+
+bool movesOnly (const DG::DialogLayoutScheme& before, const DG::DialogLayoutScheme& after, const Text& moved)
+{
+    LayoutDocument documentBefore;
+    LayoutDocument documentAfter;
+    DOMElement* const layoutBefore = documentBefore.write (before);
+    DOMElement* const layoutAfter = documentAfter.write (after);
+    if (layoutBefore == nullptr || layoutAfter == nullptr) {
+        return false;
+    }
+    const std::vector<Text> docked = guidsBelow (onlyOne (layoutAfter, Root));
+    return std::count (docked.begin (), docked.end (), moved) == 1 &&
+           without (guidsBelow (layoutAfter), moved) == without (guidsBelow (layoutBefore), moved);
 }
 
 }
@@ -258,7 +275,7 @@ bool dockBesidePlan (const GS::Guid& palette, DockPlace side, short width)
     DG::dialogLayoutSchemeManager.SaveLayout (&before);
     LayoutDocument document;
     DOMElement* const layout = document.write (before);
-    if (layout == nullptr || !movePalette (layout, guid, side, width) || after.Read (layout) != NoError || !losesNoPalette (before, after, guid)) {
+    if (layout == nullptr || !movePalette (layout, guid, side, width) || after.Read (layout) != NoError || !movesOnly (before, after, guid)) {
         return false;
     }
     after.SetDockState (palette, true);
