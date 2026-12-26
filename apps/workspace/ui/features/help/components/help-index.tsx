@@ -48,8 +48,8 @@ export function HelpIndex({ useCases, others, pages }: HelpIndexProps): JSX.Elem
         )
       ) : (
         <div className="grid gap-4 @2xl/section:grid-cols-2">
-          {useCases.map(({ id, href, title, summary, features }) => (
-            <section key={id} className="rounded-surface bg-card border p-5" data-testid="help-use-case">
+          {useCases.map(({ page, href, title, summary, features }) => (
+            <section key={page} className="rounded-surface bg-card border p-5" data-testid="help-use-case">
               <h2 className="text-section font-medium">
                 <Link href={href} className={LINK} data-attr="help-use-case-open">
                   {title}

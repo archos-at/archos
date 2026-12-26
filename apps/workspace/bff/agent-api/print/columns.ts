@@ -386,6 +386,8 @@ const checkedQuotes: Chosen = (body) => {
   return rows && rows.length > 0 ? { noun: 'checked quotes', rows, columns: QUOTE_COLUMNS } : null
 }
 
+const HELP_COLUMNS = [column('page'), column('title'), column('summary'), column('href')]
+
 export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'bim-model-list': bimModels,
   'bim-model-query': bimElement,
@@ -433,6 +435,7 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-issue-chat-list': list('issues', 'issues', [column('messageId'), ...MARK_COLUMNS]),
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
+  'help-get': list('pages', 'help pages', HELP_COLUMNS, (body) => (isEmpty(body.read) ? {} : { aside: ['read'] })),
   'organization-model-sharing-get': modelSharing,
   'organization-computers-get': connectedComputers,
   'organization-cad-updates-get': officeUpdates,

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { findHelp } from './help-search'
 
-const page = (title: string, summary: string, when: string[] = []) => ({ title, summary, when, href: `/${title}` })
+const page = (title: string, summary: string, when: string[] = []) => ({ page: 'docs.bin' as const, title, summary, when, href: `/${title}` })
 const PAGES = [
   page('Papierkorb', 'Gelöschte Pläne zurückholen.'),
   page('Pläne messen', 'Strecken und Flächen messen.', ['Ein Maß fehlt.']),

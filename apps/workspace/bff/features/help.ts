@@ -16,19 +16,19 @@ import { relatedTo } from './related'
 import { featuresFor, USE_CASE_IDS, useCasesOf, type UseCaseId } from './use-cases'
 
 export interface HelpLink {
+  /** The feature or use case it is about. */
+  page: FeatureId | UseCaseId
   title: string
   summary: string
   href: string
 }
 
 export interface UseCaseHelp extends HelpLink {
-  id: UseCaseId
   when: readonly string[]
-  features: (HelpLink & { id: FeatureId; parts: HelpLink[] })[]
+  features: (HelpLink & { parts: HelpLink[] })[]
 }
 
 export interface FeatureHelp extends HelpLink {
-  id: FeatureId
   when: readonly string[]
   steps: StepPart[][]
   ask?: string
@@ -47,12 +47,14 @@ const textOf = (id: FeatureId, locale: Locale): HelpText => {
 const useCaseText = (id: UseCaseId, locale: Locale): UseCaseText => helpPagesCopy.messages[locale].useCases[id]
 
 const featureLink = (id: FeatureId, locale: Locale): HelpLink => ({
+  page: id,
   title: translatorFor(featuresCopy, locale)(`names.${id}`),
   summary: textOf(id, locale).summary,
   href: helpOfFeature(id),
 })
 
 const useCaseLink = (id: UseCaseId, locale: Locale): HelpLink => ({
+  page: id,
   title: translatorFor(featuresCopy, locale)(`useCases.${id}`),
   summary: useCaseText(id, locale).summary,
   href: helpOfUseCase(id),
@@ -83,11 +85,10 @@ export function useCasesHelp(session: Pick<UserSession, 'featureFlags'>, locale:
     const parts = (feature: FeatureId) => partsOf(feature).filter((part) => held.has(part) && named.includes(part))
     return {
       ...useCaseLink(id, locale),
-      id,
       when: useCaseText(id, locale).when,
       features: named
         .filter((feature) => !lineageOf(feature).slice(1).some((whole) => named.includes(whole)))
-        .map((feature) => ({ ...featureLink(feature, locale), id: feature, parts: parts(feature).map((part) => featureLink(part, locale)) })),
+        .map((feature) => ({ ...featureLink(feature, locale), parts: parts(feature).map((part) => featureLink(part, locale)) })),
     }
   })
 }
@@ -121,7 +122,6 @@ export function featureHelp(
   const parent = parentOf(id)
   return {
     ...featureLink(id, locale),
-    id,
     when,
     steps: steps.map((step) => stepParts(step).map((part) => words(part, locale))),
     ask,

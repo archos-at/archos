@@ -45596,6 +45596,100 @@
         }
       }
     },
+    "/api/help": {
+      "get": {
+        "operationId": "help-get",
+        "summary": "Read how something is done in the app, or what the product can do",
+        "description": "The pages members read under Help, one for each feature and use case their office has. Without `page` it lists them as `pages`, each with its `page`, one-sentence summary and `href`; `query` keeps those that mention every word. With `page`, `read` is that page: when it helps, the steps with the names of the controls as the app shows them, `ask`, a message that gets it done in the chat, and `opens`, where it stands in the app. Read a page before telling the person how something is done, and link its `href`.",
+        "tags": [
+          "organization"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "The page to read, as listed: a feature (`docs.measure`) or a use case (`run-project`).",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "The page to read, as listed: a feature (`docs.measure`) or a use case (`run-project`)."
+          },
+          {
+            "name": "query",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "Without `page`: words a page must all mention; omit for every page.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": "Without `page`: words a page must all mention; omit for every page."
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "description": "The project that `opens` leads into.",
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The project that `opens` leads into."
+          },
+          {
+            "name": "locale",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "en",
+              "description": "The language to answer in: the person’s.",
+              "type": "string",
+              "enum": [
+                "en",
+                "de"
+              ]
+            },
+            "description": "The language to answer in: the person’s."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. The body is the route’s JSON answer; no response schema is declared for it yet, so read the operation description for what it contains.",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error400"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error401"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error403"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error404"
+          },
+          "429": {
+            "$ref": "#/components/responses/Error429"
+          }
+        },
+        "x-mcp-annotations": {
+          "title": "Read how something is done in the app, or what the product can do",
+          "readOnlyHint": true,
+          "destructiveHint": false,
+          "idempotentHint": true,
+          "openWorldHint": false
+        }
+      }
+    },
     "/api/organization/office-conventions": {
       "post": {
         "operationId": "office-conventions-decide",

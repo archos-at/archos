@@ -11,7 +11,7 @@ import { HELP_PATH } from '@/lib/features/help-paths'
 export default async function HelpUseCase({ params }: { params: Promise<{ useCase: string }> }): Promise<JSX.Element> {
   return withPageSession(async (session) => {
     const { useCase } = await params
-    const page = useCasesHelp(session, await getLocale()).find(({ id }) => id === useCase)
+    const page = useCasesHelp(session, await getLocale()).find(each => each.page === useCase)
     if (!page) notFound()
     const t = await getTranslations(helpCopy)
     return (
