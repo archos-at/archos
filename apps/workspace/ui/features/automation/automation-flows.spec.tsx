@@ -8,7 +8,6 @@ import { automationFetch, AUTOMATION_PROJECT_ID, FIXTURE_TEMPLATES, fixtureTasks
 const PLACES = {
   tasks: `/app/projects/${AUTOMATION_PROJECT_ID}/automation`,
   recommended: `/app/projects/${AUTOMATION_PROJECT_ID}/automation/recommended`,
-  skills: `/app/projects/${AUTOMATION_PROJECT_ID}/settings/skills`,
 }
 
 const route = vi.hoisted(() => {
@@ -54,7 +53,6 @@ vi.mock('next/link', () => ({
 }))
 
 const { RecommendedPanel } = await import('./components/recommended-panel')
-const { SkillsSection } = await import('@/features/skills/components/skills-section')
 const { TasksPanel } = await import('@/features/tasks/components/tasks-panel')
 const { ProjectSectionFrame } = await import('@/components/shell/project-section-frame')
 
@@ -64,8 +62,6 @@ function AutomationRoutes(): JSX.Element {
     <ProjectSectionFrame projectId={AUTOMATION_PROJECT_ID} projectName="Wohnbau Seestadt C4">
       {pathname === PLACES.recommended ? (
         <RecommendedPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
-      ) : pathname === PLACES.skills ? (
-        <SkillsSection holder="project" projectId={AUTOMATION_PROJECT_ID} canWrite />
       ) : (
         <TasksPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
       )}
@@ -165,10 +161,12 @@ function openMenu(trigger: HTMLElement) {
   fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' })
 }
 
-describe('the section nav: Tasks, Recommended, Skills', () => {
+describe('the section nav: Tasks and Recommended', () => {
   test('moves its one rule to the place opened, and each place renders without a console error', async () => {
     open('tasks')
     await screen.findByTestId('task-board')
+    const links = within(screen.getByTestId('automation-places')).getAllByRole('link')
+    expect(links.map((link) => link.textContent)).toEqual(['Tasks', 'Recommended'])
     await waitFor(() => expect(boardTaskNames()).toContain('Bauteil B gegen OIB-RL 2 und 4'))
     expect(markedPlace()).toBe('Tasks')
 
@@ -184,11 +182,6 @@ describe('the section nav: Tasks, Recommended, Skills', () => {
     fireEvent.click(placeLink('Recommended'))
     await screen.findByTestId('recommended-panel')
     expect(markedPlace()).toBe('Recommended')
-
-    expect(placeLink('Skills')).toHaveAttribute('href', PLACES.skills)
-    fireEvent.click(placeLink('Skills'))
-    const skills = await screen.findByTestId('skills-section-project')
-    expect(await within(skills).findByText('listen-abgleich')).toBeInTheDocument()
 
     expectCleanConsole()
   })

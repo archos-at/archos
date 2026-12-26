@@ -1,0 +1,7 @@
+---
+# area: tasks
+# date: 2026-12-22
+improvements:
+  - >
+    Automation no longer has a Skills tab. It led out of Automation into the
+    project settings, where a project's skills still are, under their own tab.
