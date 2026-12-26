@@ -1,12 +1,12 @@
 -- 0402: the platform skill model-stamps works out the rooms of a story from its
 -- walls and proposes room stamps, flats and door numbers as one change.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- model-stamps: 4 files, revision aa82faa70340dbbc50040fedce6a3a668984cade849d5e92410a7d47f25ec6ae
+-- model-stamps: 4 files, revision 3fc8e6d582afefa240a00dd726cba0d9961ce35dbb5c8c529bca6f04216acc9c
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'model-stamps',
   $s_4b972bb9$Setting room stamps, flat numbers or door numbers in the model open in Archicad? Finds the rooms from the walls, also where Archicad's own room search fails.$s_4b972bb9$,
-  $s_3d633773$# Room, flat and door stamps from the walls
+  $s_903b06d7$# Room, flat and door stamps from the walls
 
 Offices trace every room by hand and type every number, because Archicad finds no room where walls do not quite meet. Here the rooms are worked out from the walls, everything goes to the person as one card, and what is unsure is asked. Read `open-model` too: it says how a change to the model is proposed.
 
@@ -38,8 +38,8 @@ const { change, left } = stampChange(await readRooms(read, { story: 0 }), {
 ```
 
 - `change` goes to `cad-change` `act: preview` as it stands, with a title. Read and propose in one script, so that the keys fit the outlines.
-- Rooms and flats are counted clockwise from their way in. The head of `stampChange` in [`scripts/stamps.js`](scripts/stamps.js) says every option: where counting begins on the next story, the favorite of the stamp, the property that holds the flat.
-- Classifications are a second change, once the rooms stand.
+- Rooms and flats are counted clockwise from their way in. The head of `stampChange` in [`scripts/stamps.js`](scripts/stamps.js) says every option: where counting begins on the next story, the favorite of the stamp.
+- A property that holds the flat, and classifications, need a room that stands. Once the card is carried out, run the same script again with `unitProperty`: that is the second card. Say so with the first.
 
 ## What to say
 
@@ -47,9 +47,9 @@ const { change, left } = stampChange(await readRooms(read, { story: 0 }), {
 - A curved, polygonal or curtain wall is to check too: its outline comes from the reference line and is near, not exact.
 - A room that has a stamp keeps it. `fits: false` means that the stamp says another area than the walls.
 - Columns are not taken off. After the change read the area Archicad gives, and say it when it differs.
-- These rooms keep their outline when a wall moves. Say so once, and offer to look again after changes: `fits` finds them.$s_3d633773$,
+- These rooms keep their outline when a wall moves. Say so once, and offer to look again after changes: `fits` finds them.$s_903b06d7$,
   $s_666ba0b9${"title":"Room, flat and door stamps from the walls"}$s_666ba0b9$::jsonb,
-  true, 'always', 'aa82faa70340dbbc50040fedce6a3a668984cade849d5e92410a7d47f25ec6ae', 'migration'
+  true, 'always', '3fc8e6d582afefa240a00dd726cba0d9961ce35dbb5c8c529bca6f04216acc9c', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -57,7 +57,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_0f2fc0f3$---
+  ('SKILL.md', convert_to($f_bbc2fe17$---
 name: model-stamps
 description: Setting room stamps, flat numbers or door numbers in the model open in Archicad? Finds the rooms from the walls, also where Archicad's own room search fails.
 metadata:
@@ -96,8 +96,8 @@ const { change, left } = stampChange(await readRooms(read, { story: 0 }), {
 ```
 
 - `change` goes to `cad-change` `act: preview` as it stands, with a title. Read and propose in one script, so that the keys fit the outlines.
-- Rooms and flats are counted clockwise from their way in. The head of `stampChange` in [`scripts/stamps.js`](scripts/stamps.js) says every option: where counting begins on the next story, the favorite of the stamp, the property that holds the flat.
-- Classifications are a second change, once the rooms stand.
+- Rooms and flats are counted clockwise from their way in. The head of `stampChange` in [`scripts/stamps.js`](scripts/stamps.js) says every option: where counting begins on the next story, the favorite of the stamp.
+- A property that holds the flat, and classifications, need a room that stands. Once the card is carried out, run the same script again with `unitProperty`: that is the second card. Say so with the first.
 
 ## What to say
 
@@ -106,7 +106,7 @@ const { change, left } = stampChange(await readRooms(read, { story: 0 }), {
 - A room that has a stamp keeps it. `fits: false` means that the stamp says another area than the walls.
 - Columns are not taken off. After the change read the area Archicad gives, and say it when it differs.
 - These rooms keep their outline when a wall moves. Say so once, and offer to look again after changes: `fits` finds them.
-$f_0f2fc0f3$, 'UTF8'), 3443, '0f2fc0f3ae579e3c67959d47f8ee2de666870ca5f9693a3b676e96ae4d4841bc', true),
+$f_bbc2fe17$, 'UTF8'), 3553, 'bbc2fe172948e893307b381dfbea4458311b58d5c92d484568f6f86c35595428', true),
   ('scripts/outline.js', convert_to($f_3ec10a8b$const TOUCH = 0.0025;
 const PROBE = 0.001;
 const EMBED = 0.02;
@@ -376,7 +376,7 @@ export default async function () {
   return { elements: sampleElements().length };
 }
 $f_6fa61f75$, 'UTF8'), 2038, '6fa61f75173c3939e007ee3523fe4d981098155f5b79e7ad70c86e7e501fe371', true),
-  ('scripts/stamps.js', convert_to($f_588e1d89$import { distance, footprint, isInside, sidesOf, spacesBetween, toSide } from "/workspace/skills/model-stamps/scripts/outline.js";
+  ('scripts/stamps.js', convert_to($f_b6829137$import { distance, footprint, isInside, sidesOf, spacesBetween, toSide } from "/workspace/skills/model-stamps/scripts/outline.js";
 import { sampleModel } from "/workspace/skills/model-stamps/scripts/sample-model.js";
 
 const BATCH = 500;
@@ -478,7 +478,8 @@ export function overview({ rooms, doors, untraced }) {
  * roomNumber      ({ unit, index, story }) => number; `unit` is null in a shared room. `doorNumber` gets { index, unit, story, door } and may answer null
  * firstUnit, firstDoor   where counting begins on this story
  * zone            settings for every new room, such as { favoriteName }
- * unitProperty    the GUID of the property that holds the flat; unitName ({ unit, story }) => its value
+ * unitProperty    the key of the property that holds the flat, from cad-read `view: properties`; unitName ({ unit, story }) => its value.
+ *                 It goes only to rooms that already stand in the model
  */
 export function stampChange(plan, { names = {}, shared, confirmed = [], roomNumber, doorNumber, firstUnit = 1, firstDoor = 1, zone = {}, unitProperty, unitName = ({ unit }) => `Top ${two(unit)}` }) {
   const { story, rooms, doors, taken } = plan;
@@ -504,12 +505,11 @@ export function stampChange(plan, { names = {}, shared, confirmed = [], roomNumb
   refuseTwice("rooms", stamped.map(({ number }) => number), taken.rooms);
   refuseTwice("doors", numberedDoors.map(({ number }) => number), taken.doors);
 
-  const flats = unitProperty ? stamped.flatMap(({ unit }, index) => (unit === null ? [] : [{ elementId: { resultOf: { commandIndex: 0, path: `elements[${index}].elementId` } }, propertyId: { guid: unitProperty }, propertyValue: { value: unitName({ unit, story }) } }])) : [];
+  const flats = unitProperty ? walked.filter(({ room, unit }) => unit !== null && room.stamps.length === 1).map(({ room, unit }) => ({ guid: room.stamps[0].guid, property: unitProperty, value: unitName({ unit, story }) })) : [];
   const steps = [
     { command: "elements_create_zones", params: { zonesData: stamped.map(({ name, number, room }) => ({ ...zone, name, numberStr: number, floorIndex: story, stampPosition: xy(room.at), geometry: { polygonCoordinates: room.corners.map(xy), ...(room.holes.length ? { holes: room.holes.map((hole) => ({ polygonOutline: hole.map(xy) })) } : {}) } })) } },
-    { command: "properties_set_property_values_of_elements", params: { elementPropertyValues: flats } },
   ].filter(({ params }) => Object.values(params)[0].length);
-  const properties = numberedDoors.filter(({ id, number }) => id !== number).map(({ guid, number }) => ({ guid, property: "General_ElementID", value: number }));
+  const properties = [...numberedDoors.filter(({ id, number }) => id !== number).map(({ guid, number }) => ({ guid, property: "General_ElementID", value: number })), ...flats];
   return {
     change: { ...(steps.length ? { steps } : {}), ...(properties.length ? { properties } : {}) },
     rooms: stamped.map(({ room, ...entry }) => entry),
@@ -646,14 +646,14 @@ export default async function () {
   const names = { R1: "Room", R2: "Room", R3: "Corridor" };
   return { overview: overview(plan), ...stampChange(plan, { names, shared: ["R3"], doorNumber: ({ index }) => `D-${two(index)}` }) };
 }
-$f_588e1d89$, 'UTF8'), 18011, '588e1d89779268b2be0704765d18cf47b41fa59ba08469fee1773459d5891602', true)
+$f_b6829137$, 'UTF8'), 17981, 'b6829137c9914d0695e685059dff934a108562cd6e0de4ec7f2bc2f05d5b5efb', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'model-stamps'
-  AND "platform_skills"."revision" = 'aa82faa70340dbbc50040fedce6a3a668984cade849d5e92410a7d47f25ec6ae'
+  AND "platform_skills"."revision" = '3fc8e6d582afefa240a00dd726cba0d9961ce35dbb5c8c529bca6f04216acc9c'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'model-stamps' AND "created_by" = 'migration' AND "revision" = 'aa82faa70340dbbc50040fedce6a3a668984cade849d5e92410a7d47f25ec6ae'
+WHERE "name" = 'model-stamps' AND "created_by" = 'migration' AND "revision" = '3fc8e6d582afefa240a00dd726cba0d9961ce35dbb5c8c529bca6f04216acc9c'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");

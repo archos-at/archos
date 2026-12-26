@@ -518,7 +518,7 @@ const doorNumber = ({ index }) => "D-0" + index;
 export default async function () {
   const names = { R1: "Room", R2: "Room", R3: "Corridor" };
   const plan = await readRooms(sampleModel(), { story: 0 });
-  const whole = stampChange(plan, { names, shared: ["R3"], doorNumber, unitProperty: "flat" });
+  const whole = stampChange(plan, { names, shared: ["R3"], doorNumber });
   const elements = sampleElements();
   elements.find(({ id }) => id === "W6").details.endCoordinate.y = 6.64;
   const short = await readRooms(sampleModel(elements), { story: 0 });
@@ -527,7 +527,7 @@ export default async function () {
   return {
     areas: overview(plan).rooms.map(({ area }) => area), leadsTo: overview(plan).rooms.map(({ leadsTo }) => leadsTo),
     numbers: whole.rooms.map(({ key, number }) => [key, number]), doors: whole.change.properties.map(({ value }) => value),
-    flats: whole.change.steps[1].params.elementPropertyValues.map(({ elementId, propertyValue }) => [elementId.resultOf.path, propertyValue.value]),
+    flats: stampChange(stamped, { names, shared: ["R3"], unitProperty: "Flat/Number" }).change.properties,
     short: { areas: overview(short).rooms.map(({ area }) => area), left: stampChange(short, { names }).left.map(({ key, reason, check }) => [key, reason, check[0].width]), confirmed: stampChange(short, { names, confirmed: ["R1", "R2"] }).left },
     again: { fits: overview(stamped).rooms.map(({ stamps }) => stamps[0].fits), change: stampChange(stamped, { names }).change },
     twice: refusal(() => stampChange(plan, { names, doorNumber: () => "D" })),
@@ -539,7 +539,7 @@ export default async function () {
   assert.deepEqual(found, {
     areas: [20.25, 21.15, 15.98], leadsTo: [["R3"], ["R3"], ["outside", "R1", "R2"]],
     numbers: [["R1", "01.1"], ["R2", "02.1"], ["R3", "A.1"]], doors: ["D-01", "D-02", "D-03"],
-    flats: [["elements[0].elementId", "Top 01"], ["elements[1].elementId", "Top 02"]],
+    flats: [{ guid: "zone0", property: "Flat/Number", value: "Top 01" }, { guid: "zone1", property: "Flat/Number", value: "Top 02" }],
     short: { areas: [20.25, 21.15, 15.98], left: [["R1", "to check", 0.06], ["R2", "to check", 0.06]], confirmed: [] },
     again: { fits: [true, true, true], change: {} },
   });
