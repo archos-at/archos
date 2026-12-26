@@ -79,7 +79,7 @@ TAPIR: dict[str, Handler] = {
     "GetCurrentWindowDrawingScale": drawing.drawing_scale,
     "GetCurrentWindowType": viewing.current_window,
     "GetCutPolygonsOfElements": sections.cut_polygons,
-    "GetGridElements": sections.grid_elements,
+    "GetGridElements": sections.axis_lines,
     "GetSectionsAndElevationsDetails": sections.section_details,
     "GetDatabases": windows.databases,
     "GetDatabaseIdFromNavigatorItemId": layout_book.databases_of_items,

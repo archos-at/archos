@@ -2,7 +2,7 @@
 -- plotted PDF or a detail window of the open model, measures it, sets numbered
 -- notes with their source and draws variants.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- detail-review: 10 files, revision 5bd89b59f0143a0da43330b77926a30021dce69128972dfdaf746171d14e3107
+-- detail-review: 10 files, revision dfe37eaacafe62eb1affef864a2518735bf738b4ac358d73bb71bd06b099dad9
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'detail-review',
@@ -80,7 +80,7 @@ const higher = stretched(detail, { through: [1795, 520], direction: [0, 1], by: 
 - Say what was not looked at: the subjects left out, what could not be read, details that were only named.
 - A detail the person wants to use again can be kept: offer to file the checked drawing with the office's documents.$s_6f32f95e$,
   $s_f431a16b${"title":"Look over a construction detail"}$s_f431a16b$::jsonb,
-  true, 'always', '5bd89b59f0143a0da43330b77926a30021dce69128972dfdaf746171d14e3107', 'migration'
+  true, 'always', 'dfe37eaacafe62eb1affef864a2518735bf738b4ac358d73bb71bd06b099dad9', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -287,7 +287,7 @@ export default async function () {
   return { window: window.name, shapes: shapes.length, fills: shapes.filter(({ corners }) => corners).map(({ fill }) => fill) };
 }
 $f_b5bd5d19$, 'UTF8'), 9102, 'b5bd5d1962279be626ebf8bd6638cf60fa61d7d75e1bcf9e5628356b0b88f564', true),
-  ('scripts/check.js', convert_to($f_fbdbac86$import { along, areaOf, boxOf, distance, edgesOf, jointOf, placeIn, round, roundPoint, stretches } from "/workspace/skills/detail-review/scripts/geometry.js";
+  ('scripts/check.js', convert_to($f_f9daa460$import { along, areaOf, boxOf, distance, edgesOf, jointOf, placeIn, round, roundPoint, stretches } from "/workspace/skills/detail-review/scripts/geometry.js";
 import { fits, partOf, readDetail } from "/workspace/skills/detail-review/scripts/detail.js";
 import { sampleDxf, sampleShapes } from "/workspace/skills/detail-review/scripts/sample-detail.js";
 
@@ -333,7 +333,7 @@ function gaps(membranes) {
   const found = [];
   while (groups.length > 1) {
     const near = groups.slice(1).map((other, index) => ({ index: index + 1, ...between(groups[0], other) })).sort((a, b) => a.gap - b.gap)[0];
-    if (near.gap > CLOSED) found.push({ mm: near.gap, at: near.at }); 
+    if (near.gap > CLOSED) found.push({ mm: near.gap, at: near.at });
     groups[0].push(...groups.splice(near.index, 1)[0]);
   }
   return found;
@@ -475,7 +475,7 @@ export default async function () {
   const findings = measured(detail, { roles: Object.fromEntries(keys), limits: { upstand: { min: 150, source: "Sample source" } }, inside: [900, -150], outside: [900, 700] });
   return { layers: sampleShapes().areas.length, findings };
 }
-$f_fbdbac86$, 'UTF8'), 12743, 'fbdbac8611fdbdba62e57326b8410dc6f9b5e809fa367a6a4371173a5e73976a', true),
+$f_f9daa460$, 'UTF8'), 12742, 'f9daa4601aa86824937a382124b4218ed5983d6b99f9ddf6d82a41f8fa408b33', true),
   ('scripts/detail.js', convert_to($f_655fe8be$import { readFile } from "node:fs/promises";
 import { areaOf, boxOf, distance, isInside, jointOf, placeIn, pointsOf, round, roundPoint, stretches, thicknessesOf, toShape } from "/workspace/skills/detail-review/scripts/geometry.js";
 import { shapesOfDxf } from "/workspace/skills/detail-review/scripts/dxf.js";
@@ -1704,11 +1704,11 @@ export default async function () {
 $f_9d2c5540$, 'UTF8'), 13901, '9d2c554024dede456627559cf372ad1dca00d9309a122f446dd23f4eb0fcbac8', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'detail-review'
-  AND "platform_skills"."revision" = '5bd89b59f0143a0da43330b77926a30021dce69128972dfdaf746171d14e3107'
+  AND "platform_skills"."revision" = 'dfe37eaacafe62eb1affef864a2518735bf738b4ac358d73bb71bd06b099dad9'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'detail-review' AND "created_by" = 'migration' AND "revision" = '5bd89b59f0143a0da43330b77926a30021dce69128972dfdaf746171d14e3107'
+WHERE "name" = 'detail-review' AND "created_by" = 'migration' AND "revision" = 'dfe37eaacafe62eb1affef864a2518735bf738b4ac358d73bb71bd06b099dad9'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");

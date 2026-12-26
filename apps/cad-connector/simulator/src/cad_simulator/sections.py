@@ -158,7 +158,7 @@ def section_details(archicad: Archicad, given: dict) -> dict:
     }
 
 
-def grid_elements(archicad: Archicad, given: dict) -> dict:
+def axis_lines(archicad: Archicad, given: dict) -> dict:
     return {"gridElements": [_axis(name, begin, end) for name, (begin, end) in archicad.axes.items()]}
 
 

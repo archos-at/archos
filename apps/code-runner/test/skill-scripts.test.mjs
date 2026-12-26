@@ -801,11 +801,11 @@ import { matchAll } from "${MOUNT}detail-model-match/scripts/all.js";
 import { detailAsModel, detailChange, modelChange, sameBuildUp } from "${MOUNT}detail-model-match/scripts/adjust.js";
 import { sampleModel } from "${MOUNT}detail-model-match/scripts/sample-model.js";
 const box = (left, low, right, high) => [[left, low], [right, low], [right, high], [left, high]];
-const built = ({ facade = 160, right = 0, layers = [["Gravel", 50], ["Membrane", 10], ["Insulation", 180]] } = {}) => [
+const built = ({ facade = 160, right = 0, top = 800, layers = [["Gravel", 50], ["Membrane", 10], ["Insulation", 180]] } = {}) => [
   { type: "Slab", id: "1", material: "Concrete", corners: box(-4000, 0, 2000, 220) },
-  { type: "Wall", id: "2", material: "Concrete", corners: box(1800 + right, 220, 2000 + right, 800) },
+  { type: "Wall", id: "2", material: "Concrete", corners: box(1800 + right, 220, 2000 + right, top) },
   { type: "Wall", id: "3", material: "Concrete", corners: box(1800 + right, -2500, 2000 + right, 0) },
-  { type: "Wall", id: "4", material: "Insulation", corners: box(2000 + right, -2500, 2000 + right + facade, 800) },
+  { type: "Wall", id: "4", material: "Insulation", corners: box(2000 + right, -2500, 2000 + right + facade, top) },
   { type: "Slab", id: "5", layers, corners: box(-4000, 220, 1800, 220 + layers.reduce((sum, [, mm]) => sum + mm, 0)) },
 ];
 const brief = ({ findings }) => findings.map(({ kind, label, detail, model, differs, axis, goesAlong = [], propose }) => [kind, label, detail ?? null, model ?? null, differs, axis ? axis.detail + ":" + axis.model : null, goesAlong.length, propose.side].join(" | "));
@@ -824,6 +824,7 @@ export default async function () {
     fitsAsOneLayer: await seen({ solids: built({ layers: [["Insulation", 240]] }) }),
     differs: await seen(), differsAsOneBody: await seen({ modern: false }), differsWhereMoved: await seen({ details: [["D-04", "Attika", moved]] }),
     facade: await seen({ solids: built({ facade: 140 }) }), shifted: await seen({ solids: built({ right: 20 }) }),
+    opposite: await seen({ solids: built({ top: 780, layers: [["Gravel", 50], ["Membrane", 10], ["Insulation", 200]] }) }),
     unmarked: await refused(() => seen({ marked: false })),
     elsewhere: await refused(() => seen({ solids: [{ type: "Wall", id: "1", material: "Concrete", corners: box(-90, 600, -60, 700) }] })),
   };
@@ -836,6 +837,7 @@ export default async function () {
   assert.deepEqual([result.differs, result.differsAsOneBody, result.differsWhereMoved], [differs, differs, differs]);
   assert.deepEqual(result.facade, ["thickness | WDVS 16 cm | 160 | 140 | -20 | 260:240 | 0 | model"]);
   assert.deepEqual(result.shifted, ["position | Stahlbeton 22 cm |  |  | 20 | 100:120 | 1 | detail"]);
+  assert.deepEqual(result.opposite, ["thickness | Dämmung 18 cm | 180 | 200 | 20 |  | 2 | model", "edge | Stahlbeton 22 cm |  |  | -20 |  | 1 | detail"]);
   assert.match(result.unmarked, /^No marker leads to D-04 Attika/);
   assert.match(result.elsewhere, /^The detail and the model do not lie on each other/);
 });

@@ -2,7 +2,7 @@
 -- against the section of the model they were cut from, names what differs and which
 -- side to correct, and changes the side the person chooses.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- detail-model-match: 6 files, revision 39d0bc0019e92d3757235eaf76579e909769700d04ba8d625037e9521989b801
+-- detail-model-match: 6 files, revision 347cfdb65e1a7dab6cd34093bc1d26d0069e025794cefe48401eaf56904c24f5
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'detail-model-match',
@@ -69,7 +69,7 @@ import { detailAsModel, detailChange, modelChange, sameBuildUp } from "/workspac
 - Say that the comparison sees only what the section cuts at the marker, not the rest of the building.
 - A finding the person leaves on purpose stays: offer to keep it as a note of the project, and look there before the next comparison.$s_df84771d$,
   $s_f8963b09${"title":"Compare details with the model"}$s_f8963b09$::jsonb,
-  true, 'always', '39d0bc0019e92d3757235eaf76579e909769700d04ba8d625037e9521989b801', 'migration'
+  true, 'always', '347cfdb65e1a7dab6cd34093bc1d26d0069e025794cefe48401eaf56904c24f5', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -332,7 +332,7 @@ export default async function () {
   return { differ: differ.map(({ detail, findings }) => [detail, findings.length]), ...rest };
 }
 $f_b48b6b82$, 'UTF8'), 4727, 'b48b6b8278da270b830484d1c44700553bf65818c5d2baf49168c75de7ef763a', true),
-  ('scripts/match.js', convert_to($f_ec71c182$import { boxOf, distance, edgesOf, isInside, minus, nearestOn, round, roundPoint, stretches, unit } from "/workspace/skills/detail-review/scripts/geometry.js";
+  ('scripts/match.js', convert_to($f_444d2eb3$import { boxOf, distance, edgesOf, isInside, minus, nearestOn, round, roundPoint, stretches, unit } from "/workspace/skills/detail-review/scripts/geometry.js";
 import { fits, readDetail } from "/workspace/skills/detail-review/scripts/detail.js";
 import { mapShape } from "/workspace/skills/detail-review/scripts/variant.js";
 import { modelAt } from "/workspace/skills/detail-model-match/scripts/section.js";
@@ -380,7 +380,7 @@ function besides(detail, model, part, at, way, room) {
   if (!mine) return null;
   const theirs = along(model.parts, at, way, REACH).flatMap((one) => layersIn(one, own));
   const alike = (one) => normal(materialOf(one)) !== "" && normal(materialOf(one)) === normal(part.fill);
-  const scored = theirs.map((one) => ({ one, score: share(mine, one) + (alike(one) && share(mine, one) > 0 ? 0.5 : 0) })).filter(({ one, score }) => score > 0.2 || (alike(one) && Math.abs(one.from + one.to - mine.from - mine.to) < 120)).sort((a, b) => b.score - a.score);
+  const scored = theirs.map((one) => ({ one, score: share(mine, one) + (alike(one) ? (share(mine, one) > 0 ? 0.5 : 0.3) : 0) })).filter(({ one, score }) => score > 0.2 || (alike(one) && Math.abs(one.from + one.to - mine.from - mine.to) < 120)).sort((a, b) => b.score - a.score);
   if (!scored.length) return { mine, own, theirs, found: null };
   const [{ one: found }] = scored;
   const nearer = own.find((one) => one !== mine && share(one, found) + (normal(one.part.fill) !== "" && normal(materialOf(found)) === normal(one.part.fill) ? 0.5 : 0) > scored[0].score);
@@ -485,8 +485,8 @@ function endFindings(detail, model, room) {
     const way = Math.abs(across[1]) > Math.abs(across[0]) ? [1, 0].map((value, axis) => (axis ? -across[0] : across[1]) * Math.sign(across[1])) : [0, 1].map((value, axis) => (axis ? across[0] : -across[1]) * Math.sign(across[0]));
     const reach = Math.max(REACH, distance([detail.box[0], detail.box[1]], [detail.box[2], detail.box[3]]));
     const mine = along([part], at, way, reach).find(({ from, to }) => from <= 0 && to >= 0);
-    const theirs = along(model.parts, at, way, 2 * reach).filter((one) => share(mine, one) > 0.3 && mayBe(part, one.part)).sort((a, b) => share(mine, b) - share(mine, a))[0];
-    if (!mine || !theirs) return [];
+    const theirs = mine && along(model.parts, at, way, 2 * reach).filter((one) => share(mine, one) > 0.3 && mayBe(part, one.part)).sort((a, b) => share(mine, b) - share(mine, a))[0];
+    if (!theirs) return [];
     return [["from", -1], ["to", 1]].flatMap(([end, sign]) => {
       const by = round(theirs[end] - mine[end]);
       const spot = goes(at, way, mine[end]);
@@ -508,13 +508,18 @@ function axisFindings(detail, model, room) {
   }).map((one) => ({ ...one, fits: Math.abs(one.differs) <= room }));
 }
 
+const parallel = (one, other) => Math.abs(other.way[0] * one.way[0] + other.way[1] * one.way[1]) > 0.99;
+/** Where a finding sends what lies beside it: a layer that grew on both sides sends nothing one way. */
+const step = ({ kind, way, differs, still }) => (kind === "thickness" ? (still ? way.map((value) => value * differs * (still === "low" ? 1 : -1)) : null) : way.map((value) => value * differs));
+
 /** Findings that are one and the same shift, such as all that lies on a thicker layer, are told once. */
 function together(findings, room) {
   const rank = { thickness: 0, position: 2, edge: 1 };
   const kept = [];
   for (const one of [...findings].sort((a, b) => rank[a.kind] - rank[b.kind])) {
-    const parallel = (other) => Math.abs(other.way[0] * one.way[0] + other.way[1] * one.way[1]) > 0.99;
-    const cause = kept.find((other) => parallel(other) && Math.abs(Math.abs(other.differs) - Math.abs(one.differs)) <= room && (one.kind !== "thickness" || (other.kind === "thickness" && other.part === one.part)));
+    const cause = kept.find((other) => (one.kind === "thickness"
+      ? other.kind === "thickness" && other.part === one.part && parallel(one, other) && Math.abs(other.differs - one.differs) <= room
+      : step(other) && distance(step(other), step(one)) <= room));
     const twin = one.layers && kept.find(({ layers }) => layers?.join() === one.layers.join());
     if (twin) { if (!labelOf(twin.part) && labelOf(one.part)) twin.part = one.part; continue; }
     if (cause) cause.goesAlong.push(one); else kept.push({ ...one, goesAlong: [] });
@@ -525,9 +530,8 @@ function together(findings, room) {
 function compare(detail, model, room) {
   const { findings, onlyInDetail, onlyInModel, checked } = layerFindings(detail, model, room);
   const kept = together([...findings, ...endFindings(detail, model, room)], room);
-  const cause = kept.find(({ kind }) => kind === "thickness");
   const missing = [];
-  for (const one of kept.filter((other) => other.kind === "position" && pushed(detail, model, other, room))) { (cause?.goesAlong ?? missing).push(one, ...one.goesAlong); kept.splice(kept.indexOf(one), 1); }
+  for (const one of kept.filter((other) => other.kind === "position" && pushed(detail, model, other, room))) { const cause = kept.find((other) => other.kind === "thickness" && parallel(one, other)); (cause?.goesAlong ?? missing).push(one, ...one.goesAlong); kept.splice(kept.indexOf(one), 1); }
   return { kept, missing, onlyInDetail, onlyInModel, checked, drawnAxes: axisFindings(detail, model, room) };
 }
 
@@ -609,7 +613,7 @@ export default async function () {
   const detail = await readDetail({ read, drawing: "D-04" });
   return listed(await matched(read, detail));
 }
-$f_ec71c182$, 'UTF8'), 22531, 'ec71c182ec0398cd996b54fee03ac1066f10c4e113f9e942adecd806daa1d5c5', true),
+$f_444d2eb3$, 'UTF8'), 22915, '444d2eb33450dc5cb7e33f314ef8feb0307869b3fb788a4a038add009973d909', true),
   ('scripts/sample-model.js', convert_to($f_4ebe8e99$import { sampleArchicad } from "/workspace/skills/detail-review/scripts/archicad.js";
 import { sampleShapes } from "/workspace/skills/detail-review/scripts/sample-detail.js";
 
@@ -863,11 +867,11 @@ export default async function () {
 $f_0993a7cb$, 'UTF8'), 12191, '0993a7cb45d89ad8efcc5fa5fdb77c21659d758cd1575b2839e200c295109173', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'detail-model-match'
-  AND "platform_skills"."revision" = '39d0bc0019e92d3757235eaf76579e909769700d04ba8d625037e9521989b801'
+  AND "platform_skills"."revision" = '347cfdb65e1a7dab6cd34093bc1d26d0069e025794cefe48401eaf56904c24f5'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'detail-model-match' AND "created_by" = 'migration' AND "revision" = '39d0bc0019e92d3757235eaf76579e909769700d04ba8d625037e9521989b801'
+WHERE "name" = 'detail-model-match' AND "created_by" = 'migration' AND "revision" = '347cfdb65e1a7dab6cd34093bc1d26d0069e025794cefe48401eaf56904c24f5'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");
