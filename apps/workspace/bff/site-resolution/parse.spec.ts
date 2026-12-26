@@ -48,6 +48,11 @@ describe('parseAddress', () => {
     expect(parseAddress('Waldweg 28a/2 2020 Hollabrunn')).toMatchObject({ houseNumber: '28a/2', doorless: '28a', postcode: '2020', place: 'Hollabrunn' })
   })
 
+  it('takes a door behind a hyphen apart, and leaves a range whole', () => {
+    expect(parseAddress('Waldweg 28-2, 2020 Hollabrunn')).toMatchObject({ houseNumber: '28-2', doorless: '28' })
+    expect(parseAddress('Neubaugasse 12-14, 1070 Wien')).toMatchObject({ houseNumber: '12-14', doorless: null })
+  })
+
   it('takes a stated country as stated, from a prefix or a trailing name', () => {
     expect(parseAddress('Marienplatz 8, D-80331 München')?.statedCountry).toBe('DE')
     expect(parseAddress('Marienplatz 8, 80331 München, Deutschland')?.statedCountry).toBe('DE')

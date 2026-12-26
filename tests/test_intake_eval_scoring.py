@@ -61,6 +61,7 @@ DISK_INPUTS = (
     "apps/workspace/bff/projects/project-status.ts",
     "apps/workspace/bff/site-resolution/parse.ts",
     "apps/workspace/bff/site-resolution/normalize.ts",
+    "apps/workspace/bff/site-resolution/spelling.ts",
     "apps/workspace/bff/site-resolution/unit.ts",
     "apps/workspace/bff/text/graphemes.ts",
     "apps/workspace/shared/brand/identity.json",

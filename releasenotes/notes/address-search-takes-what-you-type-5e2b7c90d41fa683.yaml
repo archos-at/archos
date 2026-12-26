@@ -1,0 +1,11 @@
+---
+# area: projects
+# date: 2026-12-26
+operators:
+  - >
+    The wider address search is built but off for every office. An office gets it with the feature
+    flag project-setup-window in WorkOS: a town or a postcode alone, and names with a small typo.
+improvements:
+  - >
+    When an address is checked, a door written with a hyphen or without a space
+    (Waldweg28-2) counts. The address field says so when nothing matches.

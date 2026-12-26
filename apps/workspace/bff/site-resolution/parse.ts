@@ -1,4 +1,5 @@
-import { splitUnit } from './unit'
+import { tidyLine } from './spelling'
+import { behindHyphen, splitUnit } from './unit'
 
 const COUNTRY_WORDS: Readonly<Record<string, string>> = {
   a: 'AT', at: 'AT', aut: 'AT', austria: 'AT', oesterreich: 'AT', 'österreich': 'AT', osterreich: 'AT',
@@ -57,11 +58,13 @@ function segmentsOf(line: string): string[] {
 
 export function doorOf(houseNumber: string): string | null {
   const slash = /^GNR/i.test(houseNumber) ? -1 : houseNumber.indexOf('/')
-  return slash > 0 ? houseNumber.slice(0, slash).trim() : null
+  if (slash > 0) return houseNumber.slice(0, slash).trim()
+  const hyphened = behindHyphen(houseNumber.replace(/\s+/g, ''))
+  return hyphened?.unit ? hyphened.building : null
 }
 
 export function parseAddress(line: string): ParsedAddress | null {
-  const { line: building, unit } = splitUnit(line.replace(/\s+/g, ' ').trim())
+  const { line: building, unit } = splitUnit(tidyLine(line))
   const segments = segmentsOf(building)
   let statedCountry: string | null = null
   let street: StreetPart | null = null

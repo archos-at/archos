@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { BadgeCheck, MapPin, Signpost } from 'lucide-react'
+import { BadgeCheck, Building2, MapPin, Signpost } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Dropping } from '@/components/motion/dropping'
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field'
@@ -53,6 +53,7 @@ export interface AddressValue {
 function optionKey(option: AddressOption): string {
   if (option.kind === 'address') return option.site.addressId
   if (option.kind === 'street') return `${option.street.streetName}-${option.street.postcode}-${option.street.municipality}`
+  if (option.kind === 'town') return `${option.town.fill}-${option.town.municipality}`
   return `${option.place.label}-${option.place.lat}-${option.place.lon}`
 }
 
@@ -62,10 +63,14 @@ function optionLines(option: AddressOption): { label: string; line: string } {
     const { street } = option
     return { label: street.streetName, line: [`${street.postcode} ${street.municipality}`, street.state].filter(Boolean).join(' · ') }
   }
+  if (option.kind === 'town') {
+    const { town } = option
+    return { label: town.fill, line: [...new Set([town.municipality, town.state])].filter(Boolean).join(' · ') }
+  }
   return { label: option.place.label, line: placeLine(option.place) }
 }
 
-const OPTION_ICON = { address: BadgeCheck, street: Signpost, map: MapPin } as const
+const OPTION_ICON = { address: BadgeCheck, street: Signpost, town: Building2, map: MapPin } as const
 const MARK_TEST_ID = { register: 'create-project-address-site', map: 'create-project-address-place', typed: 'create-project-address-check' } as const
 
 type Recheck = { site: SiteCandidate | null; reason: UnverifiedReason | null }
@@ -188,7 +193,8 @@ export function AddressField({
     } else if (option.kind === 'address') {
       picked.current = option.site
       onChange({ text: option.site.label, place: null, site: option.site })
-    } else onChange({ text: option.place.label, place: option.place, site: null })
+    } else if (option.kind === 'town') onChange({ text: option.town.fill, place: null, site: null })
+    else onChange({ text: option.place.label, place: option.place, site: null })
     setStreetPicked(option.kind === 'street')
     setResults([])
     setStatus('idle')
@@ -218,6 +224,7 @@ export function AddressField({
   }
 
   const listed = open && results.length > 0
+  const nothingFound = open && status === 'done' && results.length === 0
   const searching = status === 'waiting' || status === 'searching'
   const chosen = value.place
   const checked = value.site ?? null
@@ -314,6 +321,12 @@ export function AddressField({
               <p className="text-muted-foreground px-2.5 pb-1 text-xs" data-testid="create-project-address-attribution">
                 {fromRegister && attribution ? attribution : t('form.address.attribution')}
               </p>
+            </div>
+          )}
+          {nothingFound && (
+            <div role="status" className="bg-popover text-popover-foreground rounded-surface p-3 text-xs shadow-lg" data-testid="create-project-address-nothing">
+              <p>{t('form.address.nothing')}</p>
+              <p className="text-muted-foreground mt-1">{t('form.address.keepTyped')}</p>
             </div>
           )}
         </Dropping>

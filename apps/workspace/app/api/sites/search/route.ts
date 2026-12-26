@@ -1,5 +1,5 @@
 import { apiRoute, parseQuery } from '@/lib/api/handler'
-import { FEATURE_FLAGS, requireFeature } from '@/lib/authz/feature-flags'
+import { FEATURE_FLAGS, isProjectSetupWindowEnabled, requireFeature } from '@/lib/authz/feature-flags'
 import { searchSites } from '@/lib/site-resolution/search'
 import { siteSearchQuerySchema } from '@/lib/site-resolution/wire'
 
@@ -8,7 +8,7 @@ export const GET = apiRoute(
     const gated = requireFeature(session, FEATURE_FLAGS.siteResolution)
     if (gated) return gated
     const { q } = parseQuery(request, siteSearchQuerySchema)
-    return searchSites(session, q)
+    return searchSites(session, q, new Date(), isProjectSetupWindowEnabled(session))
   },
   {
     authz: {
