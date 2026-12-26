@@ -749,7 +749,10 @@ export const organization = {
     releaseTitle: 'Allow “{name}”?',
     releaseDescription:
       '{productName} then reads the file like any other upload: language models see its content, and search finds it. Your decision is logged under your name.',
+    releaseMailDescription:
+      'Everyone who can open the folder then sees the e-mail. {productName} does not read it. Your decision is logged under your name.',
     released: '“{name}” is allowed and being read.',
+    releasedMail: '“{name}” is released.',
     releaseError: 'Could not allow the file. Please try again.',
     changed: 'Someone already acted on this file. The list is up to date now.',
     delete: 'Delete',

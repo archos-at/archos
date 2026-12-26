@@ -7,6 +7,7 @@ import { getQuarantineReviewAccess, releaseQuarantinedDocument, type QuarantineR
 import { useTranslations } from '@/i18n'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
+import { isFiledMail } from '@/shared/config/project-formats'
 
 export function useHeldDecision({
   documentId,
@@ -45,7 +46,7 @@ export function useHeldDecision({
       const { status } = await releaseQuarantinedDocument(documentId)
       setReleased(true)
       notifyDocumentsChanged()
-      toast.success(t('quarantine.released', { name }))
+      toast.success(t(isFiledMail(name) ? 'quarantine.releasedMail' : 'quarantine.released', { name }))
       onReleased?.(status)
     } catch (error) {
       const decided = error instanceof ApiRequestError && (error.status === 409 || error.status === 404)

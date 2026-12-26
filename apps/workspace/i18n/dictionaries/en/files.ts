@@ -52,6 +52,8 @@ export const files = {
       unchanged: 'Unchanged – already here',
       held: 'Held back',
       stored: 'Filed',
+      filedUnread: 'Filed, not readable',
+      filedMail: 'Filed, not released yet',
       canceled: 'Canceled',
       failed: 'Failed',
     },
@@ -144,6 +146,9 @@ export const files = {
     loadFailedAgain: "The preview still doesn't load. Reloading the page usually helps; you can still download the file.",
     renditionPending: 'Creating PDF preview…',
     renditionNote: 'PDF preview · Original: {name}',
+    filedUnread: '{productName} cannot read this file. It is kept here and can be downloaded.',
+    filedMailHeld: 'Nobody has checked what this e-mail says. Until it is released, only you and the project leads see it.',
+    filedUnreadDrawing: '{productName} cannot read this file. It is kept here and can be downloaded. File the drawing as DXF or PDF too, then {productName} reads it as well.',
     noInlinePreview: 'No inline preview for this file type. Download the file to view the full document.',
     textTruncated:
       'Only the beginning of this file is shown. Download it to read the whole thing.',

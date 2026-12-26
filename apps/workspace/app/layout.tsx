@@ -118,12 +118,13 @@ const getPosthogIdentity = async (
 }
 
 const getAppConfig = async (locale: string): Promise<AppConfig> => {
-  const [imageUploadEnabled, vlmAvailable, ifcUploadEnabled, maxFileSizeBytes, connectorsEnabled] = await Promise.all([
+  const [imageUploadEnabled, vlmAvailable, ifcUploadEnabled, maxFileSizeBytes, connectorsEnabled, projectFormats] = await Promise.all([
     isImageUploadEnabled(),
     isVlmConfigured(),
     isIfcUploadEnabled(),
     getSessionMaxUploadBytes(),
     isSessionFlagEnabled(FEATURE_FLAGS.connectors),
+    isSessionFlagEnabled(FEATURE_FLAGS.projectSetupWindow),
   ])
   const posthog = postHogConfigFromEnv(process.env)
   return {
@@ -133,6 +134,7 @@ const getAppConfig = async (locale: string): Promise<AppConfig> => {
       vlmAvailable,
       ifcUploadEnabled,
       maxFileSizeBytes,
+      projectFormats,
     }),
     posthog,
     posthogIdentity: await getPosthogIdentity(posthog, locale),

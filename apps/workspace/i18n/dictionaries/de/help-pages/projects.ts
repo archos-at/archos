@@ -23,7 +23,7 @@ export const projects: typeof en.helpPages.features.projects = {
     ],
     steps: [
       'Nach dem Anlegen prüfen Sie die Angaben zum Projekt, tragen Beteiligte ein und wählen [[intakeProjectStep.next]].',
-      'Mit [[intakeFilingStep.choose.pickFolder]] wählen Sie die Unterlagen aus und entscheiden Ordner für Ordner, was {productName} liest.',
+      'Mit [[intakeFilingStep.choose.pickFolder]] wählen Sie den Projektordner. Bevor etwas hochgeladen wird, sehen Sie, was {productName} nimmt, und können es ändern.',
       'Beantworten Sie die Rückfragen und prüfen Sie zum Schluss den Steckbrief.',
       'Mit [[intakeShell.head.later]] schließen Sie die Einrichtung jederzeit und machen später in der Projektübersicht weiter.',
     ],

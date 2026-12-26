@@ -10,6 +10,7 @@ export interface UploadIntent {
   folderId: string | null
   folderPath: string | null
   screeningReleased: boolean
+  mailReleased?: true
   revisionOf?: string | null
   onConflict?: SentConflictChoice | null
 }

@@ -1,7 +1,7 @@
 'use client'
 
-import { useCallback, useEffect, useMemo } from 'react'
-import { useDocumentUpload } from '@/features/documents'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { isFolderUpload, useDocumentUpload } from '@/features/documents'
 import { useFolderTree } from '@/features/documents/hooks/use-folder-tree'
 import { useShelfUpload } from '@/features/documents/hooks/use-shelf-upload'
 import { takeDroppedFiles } from '@/features/documents/lib/dropped-file-handover'
@@ -44,14 +44,18 @@ export function useIntakeUpload({ projectId, collectionName, dropKey, onSettled 
     selectedFolderId: null,
     loadFolders: tree.load,
     loadFiles: reloadNothing,
+    folderReviewed: true,
   })
   const { handleUpload } = shelfUpload
 
+  /** The folder dropped while the project was created: chosen from first, not sent as it is. */
+  const [droppedFolder, setDroppedFolder] = useState<File[] | null>(null)
   const foldersSettled = !tree.isFirstLoad
   useEffect(() => {
     if (!dropKey || !foldersSettled) return
     const dropped = takeDroppedFiles(dropKey)
-    if (dropped.length > 0) handleUpload(dropped)
+    if (isFolderUpload(dropped)) setDroppedFolder(dropped)
+    else if (dropped.length > 0) handleUpload(dropped)
   }, [dropKey, foldersSettled, handleUpload])
 
   const send = useCallback(
@@ -61,5 +65,5 @@ export function useIntakeUpload({ projectId, collectionName, dropKey, onSettled 
     [handleUpload]
   )
 
-  return { send, shelfUpload, upload }
+  return { send, shelfUpload, upload, droppedFolder }
 }

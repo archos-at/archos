@@ -13,7 +13,6 @@ import type { IntakeView } from '@/lib/project-intake/types'
 import { defaultSetupStep, IntakeSetupView, type IntakeSetupViewProps } from './intake-setup-view'
 import { QUESTIONS_READY } from '@/app/dev/_fixtures/project-setup-questions'
 import { questionRound } from '../lib/question-round'
-import { startsWithAQuestion } from '../lib/start'
 import type { SetupStepId, SetupStepProps } from './steps/types'
 import { StepFooter } from './setup-frame'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -59,8 +58,9 @@ vi.mock('next/navigation', async () => {
 
 vi.mock('./steps/project-step', () => ({ ProjectStep: (props: SetupStepProps) => <StubStep id="project" {...props} /> }))
 vi.mock('./steps/filing-step', () => ({
-  FilingStep: (props: SetupStepProps & { filing?: unknown }) => (
+  FilingStep: (props: SetupStepProps & { filing?: unknown; folder?: File[] | null }) => (
     <StubStep id="filing" {...props}>
+      {props.folder ? <p>folder of {props.folder.length}</p> : null}
       {props.filing ? <p>filing given</p> : null}
     </StubStep>
   ),
@@ -167,8 +167,8 @@ describe('IntakeSetupView', () => {
     it.each<[string, IntakeView, SetupStepId]>([
       ['no documents yet', INTAKE_WAITING, 'filing'],
       ['a reading that has found something, of a past project', PAST_READING, 'profile'],
-      ['files being read', INTAKE_READING, 'reading'],
-      ['files read, whatever is still open', INTAKE_READY, 'reading'],
+      ['a reading that has found something', INTAKE_READING, 'profile'],
+      ['decisive questions open', INTAKE_READY, 'questions'],
       ['decisive questions open, of a past project', PAST_READY, 'questions'],
       ['nothing left to ask', INTAKE_CLOSING, 'profile'],
       ['a finished setup', INTAKE_COMPLETED, 'profile'],
@@ -176,7 +176,7 @@ describe('IntakeSetupView', () => {
       expect(defaultSetupStep(view)).toBe(step)
       setup(view)
       expect(shown()).toBe(step)
-      expect(screen.getByTestId(startsWithAQuestion(view) ? 'setup-start' : `setup-step-${step}`)).toBeInTheDocument()
+      expect(screen.getByTestId(`setup-step-${step}`)).toBeInTheDocument()
     })
 
     it('opens on the reading while it has found nothing yet, and while a reading that found nothing failed', () => {
@@ -188,10 +188,11 @@ describe('IntakeSetupView', () => {
       )
     })
 
-    it('opens on the Rückfragen when only a location document is missing, and counts it in the stepper', () => {
+    it('opens on the Rückfragen when only a location document is missing, without counting it as open', () => {
       const view: IntakeView = { ...QUESTIONS_READY, mode: 'closing', contradictions: [], questions: [] }
       expect(defaultSetupStep(view)).toBe('questions')
       expect(defaultSetupStep({ ...view, locationRegister: undefined })).toBe('profile')
+      expect(questionRound(view).openIds).toEqual([])
     })
 
     it('stays on its step while the reading changes the view underneath', () => {
@@ -284,13 +285,13 @@ describe('IntakeSetupView', () => {
         .map((button) => button.getAttribute('aria-label'))
       expect(names).toEqual([
         '1. Project',
-        '2. Filing — 23 documents',
+        '2. Filing — 23 files',
         '3. Evaluation — 23 evaluated',
         '4. Questions — 4 open',
         '5. Profile — 41 values',
       ])
       for (const button of within(rail()).getAllByRole('button')) expect(button).toBeEnabled()
-      expect(within(screen.getByTestId('intake-setup-footer')).getByText('Step 4 of 5')).toBeInTheDocument()
+      expect(stepButton(/^4\./)).toHaveAttribute('aria-current', 'step')
     })
 
     it('says how far the reading is while it runs, and that a failed one was interrupted', () => {
@@ -401,48 +402,62 @@ describe('IntakeSetupView', () => {
     })
   })
 
-  describe('a project whose files are read', () => {
-    it('opens on the question, without the five steps and without a footer', () => {
-      setup(INTAKE_READY)
-      expect(screen.getByRole('heading', { name: 'Your documents have been read' })).toBeInTheDocument()
-      expect(screen.queryByRole('navigation', { name: 'Steps of the setup' })).toBeNull()
+  describe('the end of the setup', () => {
+    const finish = async (onAsk = vi.fn(), onLeave = vi.fn()) => {
+      at('?setup=profile')
+      const props = { onAsk, onLeave }
+      const { rerender } = setup(INTAKE_READY, props)
+      await userEvent.click(screen.getByRole('button', { name: 'stub complete' }))
+      rerender(
+        <IntakeSetupView
+          view={{ ...INTAKE_READY, status: 'completed', start: undefined }}
+          projectId={INTAKE_READY.projectId}
+          busy={false}
+          stale={false}
+          canUpload
+          uploading={false}
+          onFiles={onFiles}
+          onDecide={onDecide}
+          onChangeBuilding={vi.fn()}
+          onReread={onReread}
+          onComplete={onComplete}
+          onRetry={onRetry}
+          {...props}
+        />
+      )
+      return props
+    }
+
+    it('says it is finished and takes the first question, with every step done', async () => {
+      const { onAsk } = await finish()
+      expect(screen.getByRole('heading', { name: 'The setup is finished.' })).toBeInTheDocument()
+      expect(rail().querySelector('[aria-current]')).toBeNull()
       expect(screen.queryByTestId('intake-setup-footer')).toBeNull()
-    })
-
-    it('ignores an old address of the question round, which is part of the profile now', () => {
-      at('?setup=questions')
-      setup(INTAKE_READY)
-      expect(screen.getByTestId('setup-step-profile')).toHaveAttribute('data-can-decide', 'true')
-    })
-
-    it('opens the profile and comes back', async () => {
-      setup(INTAKE_READY)
-      await userEvent.click(screen.getByRole('button', { name: 'View' }))
-      expect(shown()).toBe('profile')
-      await userEvent.click(screen.getByRole('button', { name: 'Back' }))
-      expect(screen.getByTestId('setup-start')).toBeInTheDocument()
-    })
-
-    it('hands on the question', async () => {
-      const onAsk = vi.fn()
-      setup(INTAKE_READY, { onAsk })
       await userEvent.type(screen.getByRole('textbox', { name: 'Your question about the project' }), 'Was fehlt?{Enter}')
       expect(onAsk).toHaveBeenCalledWith('Was fehlt?')
-      expect(onDecide).not.toHaveBeenCalled()
     })
 
-    it.each(['project', 'filing'])('keeps the bar and the footer on the %s step, where its actions stand', (step) => {
-      at(`?setup=${step}`)
+    it('leads to the project, or back to what is still open in the profile', async () => {
+      const { onLeave } = await finish()
+      await userEvent.click(screen.getByRole('button', { name: 'To the project' }))
+      expect(onLeave).toHaveBeenCalledTimes(1)
+      await userEvent.click(screen.getByRole('button', { name: 'Answer now' }))
+      expect(screen.getByTestId('setup-step-profile')).toHaveAttribute('data-can-decide', 'true')
+    })
+
+    it('stays on the profile when finishing failed', async () => {
+      onComplete.mockResolvedValue(false)
+      at('?setup=profile')
       setup(INTAKE_READY)
-      expect(screen.getByTestId('intake-setup-footer')).toBeInTheDocument()
-      expect(screen.getByRole('navigation', { name: 'Steps of the setup' })).toBeInTheDocument()
+      await userEvent.click(screen.getByRole('button', { name: 'stub complete' }))
+      expect(screen.queryByTestId('setup-done')).toBeNull()
     })
 
-    it('keeps the profile open to changes once the setup is over', () => {
+    it('opens a setup finished earlier on the profile, open to changes', () => {
       setup({ ...INTAKE_READY, status: 'completed' })
       expect(screen.getByTestId('setup-step-profile')).toHaveAttribute('data-can-decide', 'true')
+      expect(screen.queryByTestId('setup-done')).toBeNull()
       expect(screen.queryByTestId('intake-completed')).toBeNull()
-      expect(screen.queryByRole('button', { name: 'Back' })).toBeNull()
     })
   })
 
@@ -466,7 +481,25 @@ describe('IntakeSetupView', () => {
       expect(onFiles).not.toHaveBeenCalled()
     })
 
-        it('takes no drop on a finished setup', () => {
+    it('chooses from a folder in the Ablage first, wherever it was dropped', async () => {
+      at('?setup=reading')
+      setup(PAST_READY)
+      const plan = new File(['%PDF'], 'EG.pdf', { type: 'application/pdf' })
+      Object.defineProperty(plan, 'webkitRelativePath', { value: 'Projekt/EG.pdf' })
+      fireEvent.drop(screen.getByTestId('intake-setup'), dataTransfer(plan))
+      await vi.waitFor(() => expect(shown()).toBe('filing'))
+      expect(screen.getByTestId('setup-step-filing')).toHaveTextContent('folder of 1')
+      expect(onFiles).not.toHaveBeenCalled()
+    })
+
+    it('opens the Ablage with the folder dropped while the project was created', async () => {
+      at('?setup=project')
+      setup(PAST_READY, { droppedFolder: [new File(['%PDF'], 'EG.pdf')] })
+      await vi.waitFor(() => expect(shown()).toBe('filing'))
+      expect(screen.getByTestId('setup-step-filing')).toHaveTextContent('folder of 1')
+    })
+
+    it('takes no drop on a finished setup', () => {
       setup(PAST_COMPLETED)
       fireEvent.drop(screen.getByTestId('intake-setup'), dataTransfer(new File(['%PDF'], 'EG.pdf', { type: 'application/pdf' })))
       expect(onFiles).not.toHaveBeenCalled()

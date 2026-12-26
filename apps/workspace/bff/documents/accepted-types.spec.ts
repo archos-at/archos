@@ -115,6 +115,23 @@ describe('acceptedTypesForOrganization', () => {
   })
 })
 
+describe('an upload into a project', () => {
+  beforeEach(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
+
+  it.each(['Schnitt.dwg', 'Anfrage.EML', 'Baubeschreibung.doc'])('takes %s, which no other upload takes', async (name) => {
+    vi.mocked(isVlmConfigured).mockResolvedValue(false)
+    const holding = session(['project-setup-window'])
+    await expect(assertUploadTypeAllowed(holding, name, 'project-1')).resolves.toBeUndefined()
+    await expect(assertUploadTypeAllowed(session([]), name, 'project-1')).rejects.toThrow('is not permitted')
+    await expect(assertUploadTypeAllowed(holding, name)).rejects.toThrow('is not permitted')
+  })
+
+  it('refuses a program all the same', async () => {
+    vi.mocked(isVlmConfigured).mockResolvedValue(false)
+    await expect(assertUploadTypeAllowed(session(['project-setup-window']), 'setup.exe', 'project-1')).rejects.toThrow('".exe" is not permitted')
+  })
+})
+
 describe('isAcceptedType', () => {
   const accepted = ['.pdf', '.docx']
 

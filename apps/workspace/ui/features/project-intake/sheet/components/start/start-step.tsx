@@ -10,7 +10,7 @@ import { chatCopy } from '@/i18n/namespaces/chat'
 import { intakeStartCopy } from '@/i18n/namespaces/intake-start'
 import type { IntakeView } from '@/lib/project-intake/types'
 import { startClass, startDocuments, startPlace, stillReading } from '../../lib/start'
-import { valuesFound } from '../reading/reading-milestones'
+import { valuesFound } from '../../../components/reading/reading-milestones'
 import type { SetupStepProps } from '../steps/types'
 import { SiteQuestion } from './site-question'
 

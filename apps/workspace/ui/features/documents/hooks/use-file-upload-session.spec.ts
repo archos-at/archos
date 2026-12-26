@@ -189,6 +189,7 @@ describe('useFileUpload', () => {
         existingFileCount: 2,
         existingFileSizes: new Map([['file1.pdf', 1000], ['file2.pdf', 2000]]),
         durableCorpus: false,
+        projectFolder: false,
       })
     })
 
@@ -206,6 +207,7 @@ describe('useFileUpload', () => {
         existingFileCount: 1,
         existingFileSizes: new Map([['Brief.pdf', 500]]),
         durableCorpus: false,
+        projectFolder: false,
       })
     })
 

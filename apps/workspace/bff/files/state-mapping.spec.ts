@@ -55,6 +55,38 @@ describe('changeOf', () => {
     expect(change).not.toHaveProperty('screeningOutcome')
   })
 
+  it.each(['EG.dwg', 'Haus.rvt'])('passes %s as unchecked once it is filed, so the whole project sees it', (filename) => {
+    expect(changeOf(declared({ filename }), filesDocument('doc-1', { state: 'kept' }))).toMatchObject({
+      status: 'stored',
+      screeningOutcome: 'unchecked',
+      screenedHash: JUDGED,
+      judged: { judgedHash: JUDGED, passed: true },
+    })
+  })
+
+  it('gives a kept file of a readable format no verdict', () => {
+    expect(changeOf(declared({ filename: 'EG.pdf' }), filesDocument('doc-1', { state: 'kept' }))).not.toHaveProperty('screeningOutcome')
+  })
+
+  it.each(['Anfrage.eml', 'Anfrage.msg'])('gives %s no verdict, so a person releases it to the project', (filename) => {
+    const change = changeOf(declared({ filename }), filesDocument('doc-1', { state: 'kept' }))
+    expect(change).toMatchObject({ status: 'stored' })
+    expect(change).not.toHaveProperty('screeningOutcome')
+    expect(change).not.toHaveProperty('screenedHash')
+  })
+
+  it('passes an e-mail its uploader released, for exactly those bytes', () => {
+    const kept = filesDocument('doc-1', { state: 'kept' })
+    const mail = { filename: 'Anfrage.eml' }
+    expect(changeOf(declared(mail, { mailReleasedHash: JUDGED }), kept)).toMatchObject({ screeningOutcome: 'released', screenedHash: JUDGED })
+    expect(changeOf(declared(mail, { mailReleasedHash: 'sha256:other' }), kept)).not.toHaveProperty('screeningOutcome')
+  })
+
+  it('leaves a held file that is only filed held', () => {
+    const row = declared({ filename: 'EG.dwg', screeningOutcome: 'quarantined' })
+    expect(changeOf(row, filesDocument('doc-1', { state: 'kept' }))).not.toHaveProperty('screeningOutcome')
+  })
+
   it('keeps a held document held when it is read again with the screening off: no verdict lifts a hold', () => {
     const change = changeOf(declared({ screeningOutcome: 'quarantined' }), filesDocument('doc-1', searchable({ screened: 'unchecked' })))
 

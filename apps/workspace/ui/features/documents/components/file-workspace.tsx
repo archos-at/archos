@@ -249,6 +249,7 @@ function ShelfListing({
       onImportMailArchive={shelf.openMailImport}
       onImportPages={() => pageImport.choose(selectedFolderId)}
       acceptsMailArchives={Boolean(shelf.takeMailArchives)}
+      projectFolder={shelf.projectId !== null}
       {...props}
     />
   )

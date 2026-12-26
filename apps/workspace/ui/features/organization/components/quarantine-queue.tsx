@@ -34,6 +34,7 @@ import { documentHref } from '@/features/uploads/lib/upload-summary'
 import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
+import { isFiledMail } from '@/shared/config/project-formats'
 import { QUARANTINE_DECISION_LIMIT, type QuarantineDecisionOutcome } from '@/lib/upload-screening/decisions-wire'
 import { findingsOfItem, type FindingFilter, QuarantineSelection } from './quarantine-selection'
 
@@ -163,7 +164,7 @@ export const QuarantineQueue: FC = () => {
     try {
       await releaseQuarantinedDocument(item.id)
       drop(item.id)
-      toast.success(t('quarantine.released', { name: item.filename }))
+      toast.success(t(isFiledMail(item.filename) ? 'quarantine.releasedMail' : 'quarantine.released', { name: item.filename }))
     } catch (error) {
       if (error instanceof ApiRequestError && (error.status === 409 || error.status === 404)) {
         toast.error(t('quarantine.changed'))
@@ -269,7 +270,7 @@ export const QuarantineQueue: FC = () => {
         description={
           pending?.kind === 'releaseMany'
             ? t('quarantine.releaseManyDescription', { count: pending.ids.length })
-            : t('quarantine.releaseDescription')
+            : t(pending && 'item' in pending && isFiledMail(pending.item.filename) ? 'quarantine.releaseMailDescription' : 'quarantine.releaseDescription')
         }
         confirmLabel={t('quarantine.release')}
         cancelLabel={tc('actions.cancel')}

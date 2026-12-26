@@ -29,6 +29,7 @@ export interface UploadFilesOptions {
   folderIdFor?: (file: File) => string | null | undefined
   folderPathFor?: (file: File) => string | null | undefined
   screeningReleased?: (file: File) => boolean
+  mailReleased?: (file: File) => boolean
   revisionOf?: (file: File) => string | null | undefined
   onConflict?: (file: File) => SentConflictChoice | null | undefined
   onNameConflicts?: NameConflictHandler

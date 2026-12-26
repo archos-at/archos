@@ -1,0 +1,8 @@
+---
+# area: projects
+# date: 2026-12-26
+operators:
+  - >
+    The new project setup is built but off for every office. An office gets it once the feature
+    flag project-setup-window is on for it in WorkOS: the setup as a window, the whole project
+    folder in one go, and CAD drawings, e-mails and older Office files filed in a project.

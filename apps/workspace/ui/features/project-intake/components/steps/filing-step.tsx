@@ -1,28 +1,33 @@
 'use client'
 
-import type { JSX } from 'react'
-import { useEffect, useRef } from 'react'
-import { FolderUp, Upload } from 'lucide-react'
+import type { JSX, ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowRight, FolderUp, Upload } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { ProjectUppyUpload } from '@/features/documents/components/project-uppy-upload'
 import { isFolderUpload } from '@/features/documents/lib/folder-upload-plan'
 import type { FilingFolderSuggestion } from '@/features/documents/lib/filing-suggestions'
-import { useLocale, useTranslations, type Translator } from '@/i18n'
+import { uploadRefusal } from '@/features/documents/validation'
+import { useTranslations } from '@/i18n'
 import { intakeFilingStepCopy } from '@/i18n/namespaces/intake-filing-step'
-import { formatBytes } from '@/lib/format'
+import { useAppConfig } from '@/shared/context'
+import type { Arrival } from '../../lib/arrived-files'
 import { FilingSection } from '../filing-section'
 import { ASIDE_ACTION_CLASS, PRIMARY_ACTION_CLASS, StepFooter } from '../setup-frame'
 import { AccessSummary, accessRows } from '../filing/access-panel'
-import type { ExclusionReason } from '../filing/default-exclusions'
+import { ChoiceCard, UnreadNote } from '../filing/choice-card'
+import { choiceOutcome } from '../filing/choice-outcome'
 import { filingSetupClient, type FilingSetupClient } from '../filing/filing-client'
 import { FilingCard, FilingHead } from '../filing/filing-atoms'
 import { FolderChoiceTree } from '../filing/folder-choice-tree'
 import { FolderDropArea } from '../filing/folder-drop-area'
 import { accessFolders, isFolderExcluded } from '../filing/folder-tree'
+import { MailReleaseQuestion } from '../filing/mail-release-question'
 import { ProjectFoldersCard } from '../filing/project-folders-card'
 import { ScreeningSummary } from '../filing/screening-panel'
-import { useFilingSetup, type FilingChoice } from '../filing/use-filing-setup'
+import { ProgressCount } from '../progress-count'
+import { useFilingSetup } from '../filing/use-filing-setup'
 import type { SetupStepProps } from './types'
 
 export interface FilingStepProps extends SetupStepProps {
@@ -31,21 +36,14 @@ export interface FilingStepProps extends SetupStepProps {
   filing?: { entries: readonly FilingFolderSuggestion[]; onSettled: () => void }
   client?: FilingSetupClient
   initialChoice?: readonly File[]
+  /** A folder dropped before this step was open. */
+  folder?: File[] | null
+  onFolderTaken?: () => void
+  tray?: ReactNode
+  arrival?: Arrival
 }
 
 type Mode = 'empty' | 'chosen' | 'uploading' | 'arrived' | 'project'
-
-function leftOut(choice: FilingChoice, t: Translator, locale: string): string {
-  const size = formatBytes(choice.summary.size, locale)
-  if (choice.excluded.size === 0) return t('summary.allIn', { size })
-  const reasons = [...choice.excluded].map((path) => choice.proposed.get(path))
-  if (reasons.some((reason) => reason === undefined)) {
-    return t('summary.left', { size, what: t('summary.leftFolders', { count: choice.excluded.size }) })
-  }
-  const kinds = [...new Set(reasons as ExclusionReason[])].map((reason) => t(`summary.reasons.${reason}`))
-  const what = new Intl.ListFormat(locale, { type: 'conjunction' }).format(kinds)
-  return t('summary.left', { size, what })
-}
 
 export function FilingStep({
   view,
@@ -60,18 +58,31 @@ export function FilingStep({
   client = filingSetupClient,
   initialChoice,
   uploadsFailed = false,
+  folder = null,
+  onFolderTaken,
+  tray,
+  arrival,
+  onLeave,
 }: FilingStepProps): JSX.Element {
   const t = useTranslations(intakeFilingStepCopy)
-  const { locale } = useLocale()
+  const { fileUpload } = useAppConfig()
+  const refusalOf = useCallback((file: File) => uploadRefusal(file, fileUpload, { projectFolder: true }), [fileUpload])
+  const [adjusting, setAdjusting] = useState(false)
+  const [mailsReleased, setMailsReleased] = useState(false)
   const setup = useFilingSetup({ projectId, client, initialChoice })
   const sending = useRef(false)
   const pickFolder = useRef<(() => void) | null>(null)
   const pickFiles = useRef<(() => void) | null>(null)
   const finished = view.status === 'completed'
-  const documents = view.counts.documentsRead + view.counts.unreadDocuments
+  const readable = view.counts.documentsRead + view.counts.unreadDocuments
+  const documents = readable + (view.counts.filedUnread ?? 0)
   const taking = canUpload && !finished
-  const { choice } = setup
-  const underway = view.status === 'reading' || (view.status === 'waiting' && documents > 0)
+  const { choice, preview } = setup
+  const outcome = useMemo(
+    () => (choice ? choiceOutcome(choice.tree, choice.excluded, preview, refusalOf) : null),
+    [choice, preview, refusalOf]
+  )
+  const underway = view.status === 'reading' || (view.status === 'waiting' && readable > 0)
   const wasUnderway = useRef(underway)
   useEffect(() => {
     const started = !wasUnderway.current && underway
@@ -98,49 +109,51 @@ export function FilingStep({
       onFiles(files)
       return
     }
+    setAdjusting(false)
+    setMailsReleased(false)
     setup.choose(files)
   }
+
+  const { choose: chooseFolder } = setup
+  useEffect(() => {
+    if (!folder) return
+    setMailsReleased(false)
+    chooseFolder(folder)
+    onFolderTaken?.()
+  }, [chooseFolder, folder, onFolderTaken])
 
   const upload = (): void => {
     const files = setup.filesToSend()
     if (files.length === 0) return
     sending.current = true
-    onFiles(files)
+    if (mailsReleased) onFiles(files, { truncated: false, unreadable: 0, mailsReleased })
+    else onFiles(files)
   }
 
   const canManage = setup.screening?.canManage ?? false
   const chosenTop = choice ? accessFolders(choice.tree).filter((node) => !isFolderExcluded(choice.excluded, node.path)) : []
   const rows = accessRows(setup.folders, chosenTop)
   const skip = onNext && (
-    <button data-attr="intake-next" type="button" className={ASIDE_ACTION_CLASS} onClick={documents === 0 ? () => onGoTo('questions') : onNext}>
+    <button data-attr="intake-next" type="button" className={ASIDE_ACTION_CLASS} onClick={readable === 0 ? () => onGoTo('questions') : onNext}>
       {t('actions.skip')}
     </button>
   )
 
+  const screeningSummary = (
+    <ScreeningSummary
+      screening={setup.screening}
+      loadFailed={setup.screeningFailed}
+      onRetry={setup.retryScreening}
+      preview={setup.preview}
+      draft={setup.draft}
+      onDraftChange={setup.setDraft}
+      onSave={setup.saveScreening}
+    />
+  )
+  const screeningCard = <FilingCard>{screeningSummary}</FilingCard>
   const summary = (
     <FilingCard aria-label={t('summary.label')} data-testid="filing-summary-card">
-      {choice && (
-        <div className="px-[18px] py-4">
-          <p className="text-muted-foreground text-xs">{t('summary.reads')}</p>
-          <p className="mt-0.5 text-[28px] font-medium leading-tight tabular-nums">
-            {t('summary.files', { count: choice.summary.files })}
-          </p>
-          <p className="text-muted-foreground mt-0.5 text-xs" data-testid="filing-summary">
-            {leftOut(choice, t, locale)}
-          </p>
-        </div>
-      )}
-      {(taking || choice) && (
-        <ScreeningSummary
-          screening={setup.screening}
-          loadFailed={setup.screeningFailed}
-          onRetry={setup.retryScreening}
-          preview={setup.preview}
-          draft={setup.draft}
-          onDraftChange={setup.setDraft}
-          onSave={setup.saveScreening}
-        />
-      )}
+      {(taking || choice) && screeningSummary}
       <AccessSummary
         projectId={projectId}
         rows={rows}
@@ -161,13 +174,14 @@ export function FilingStep({
           onUpload={choose}
           isUploading={uploading}
           allowFolders
+          projectFolder
           pickFolderRef={pickFolder}
           pickFilesRef={pickFiles}
         />
       </div>
 
       {mode === 'empty' && (
-        <div className="mx-auto w-full max-w-[640px] space-y-6">
+        <div className="space-y-6">
           <FilingHead title={t('head.title')}>{t('head.choose')}</FilingHead>
           <FolderDropArea
             onFiles={choose}
@@ -187,28 +201,39 @@ export function FilingStep({
         </div>
       )}
 
-      {mode === 'chosen' && choice && (
-        <div className="mx-auto w-full max-w-[1040px] space-y-6">
-          <FilingHead title={t('head.title')}>
-            {t('head.chosen', {
-              name: choice.tree.root.children.length === 1 ? (choice.tree.root.children[0]?.name ?? '') : t('tree.allChosen'),
-              count: choice.summary.totalFiles,
-            })}{' '}
-            <Button type="button" variant="inline" className="text-muted-foreground" onClick={setup.discard}>
-              {t('head.other')}
-            </Button>
-          </FilingHead>
-          <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_320px] md:gap-6">
-            <FolderChoiceTree
-              tree={choice.tree}
-              excluded={choice.excluded}
-              proposed={choice.proposed}
-              heldIn={setup.preview?.heldIn ?? new Map()}
-              summary={choice.summary}
-              onToggle={setup.toggle}
-            />
-            {summary}
-          </div>
+      {mode === 'chosen' && choice && outcome && (
+        <div className="space-y-6">
+          <FilingHead title={t('head.readyTitle')}>{t('head.ready')}</FilingHead>
+          {adjusting ? (
+            <div className="space-y-4" data-testid="filing-adjust">
+              <div className="bg-muted/50 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-[12px] px-5 py-3 text-sm" role="status">
+                <span data-testid="filing-summary">
+                  {t(outcome.staying === 0 ? 'choice.lineAll' : 'choice.line', { count: outcome.uploading, staying: outcome.staying })}
+                </span>
+                <Button type="button" variant="inline" className="touch-target" onClick={() => setAdjusting(false)} data-attr="intake-adjust-close">
+                  {t('choice.close')}
+                </Button>
+              </div>
+              <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_280px] md:gap-6">
+                <FolderChoiceTree
+                  tree={choice.tree}
+                  excluded={choice.excluded}
+                  proposed={choice.proposed}
+                  heldIn={preview?.heldIn ?? new Map()}
+                  summary={choice.summary}
+                  onToggle={setup.toggle}
+                />
+                {summary}
+              </div>
+            </div>
+          ) : (
+            <>
+              <ChoiceCard choice={choice} outcome={outcome} onAdjust={() => setAdjusting(true)} onOther={setup.discard} />
+              {(setup.screeningFailed || setup.screening?.office.enabled === false) && screeningCard}
+            </>
+          )}
+          <MailReleaseQuestion count={outcome.unread.mails} released={mailsReleased} onChange={setMailsReleased} />
+          <UnreadNote outcome={outcome} />
           <StepFooter
             primary={
               <BusyButton
@@ -216,11 +241,12 @@ export function FilingStep({
                 className={PRIMARY_ACTION_CLASS}
                 icon={<Upload aria-hidden />}
                 busy={uploading}
-                blocked={!setup.screening || choice.summary.files === 0}
+                blocked={!setup.screening || outcome.uploading === 0}
                 busyLabel={t('actions.uploading')}
                 onClick={upload}
+                data-attr="intake-upload"
               >
-                {choice.summary.files === 0 ? t('actions.nothing') : t('actions.upload', { count: choice.summary.files })}
+                {outcome.uploading === 0 ? t('actions.nothing') : t('actions.upload', { count: outcome.uploading })}
               </BusyButton>
             }
             aside={skip}
@@ -229,30 +255,56 @@ export function FilingStep({
       )}
 
       {mode === 'uploading' && (
-        <div className="mx-auto w-full max-w-[640px] space-y-6" data-testid="filing-uploading">
+        <div className="space-y-6" data-testid="filing-uploading">
           <FilingHead title={t('head.uploadingTitle')}>{t('head.uploading')}</FilingHead>
+          <div className="grid items-start gap-6 md:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)] md:gap-8">
+            <div className="space-y-6">
+              {arrival && arrival.total > 0 && (
+                <ProgressCount
+                  eyebrow={t('arrival.eyebrow')}
+                  done={arrival.arrived}
+                  total={arrival.total}
+                  of={t('arrival.of', { total: arrival.total })}
+                  label={t('arrival.label', { arrived: arrival.arrived, total: arrival.total })}
+                />
+              )}
+              <div className="border-border bg-card rounded-[12px] border px-[18px] py-4">
+                <p className="text-sm font-medium">{t('arrival.noWait')}</p>
+                <p className="text-muted-foreground mt-1 text-pretty text-[13px]">{t('arrival.noWaitBody')}</p>
+              </div>
+            </div>
+            {tray}
+          </div>
           <StepFooter
+            note={t('arrival.stay')}
             primary={
-              <BusyButton type="button" className={PRIMARY_ACTION_CLASS} busy busyLabel={t('actions.uploading')}>
-                {t('actions.uploading')}
-              </BusyButton>
+              onLeave ? (
+                <Button type="button" className={PRIMARY_ACTION_CLASS} onClick={onLeave} data-attr="intake-background">
+                  {t('actions.background')}
+                  <ArrowRight aria-hidden />
+                </Button>
+              ) : (
+                <BusyButton type="button" className={PRIMARY_ACTION_CLASS} busy busyLabel={t('actions.uploading')}>
+                  {t('actions.uploading')}
+                </BusyButton>
+              )
             }
           />
         </div>
       )}
 
       {mode === 'arrived' && (
-        <div className="mx-auto w-full max-w-[640px]" data-testid="filing-arrived">
+        <div data-testid="filing-arrived">
           <FilingHead title={t('head.arrivedTitle')}>{t('head.arrived')}</FilingHead>
         </div>
       )}
 
       {mode === 'project' && (
-        <div className="mx-auto w-full max-w-[1040px] space-y-6">
+        <div className="space-y-6">
           <FilingHead title={t('head.inProjectTitle')}>
             {taking ? t('head.inProject', { count: documents }) : t('head.closed')}
           </FilingHead>
-          <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_320px] md:gap-6">
+          <div className="grid items-start gap-4 md:grid-cols-[minmax(0,1fr)_280px] md:gap-6">
             <ProjectFoldersCard
               rows={rows}
               documents={documents}

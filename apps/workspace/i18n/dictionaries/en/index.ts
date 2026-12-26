@@ -46,6 +46,7 @@ import { projectIntake } from './project-intake'
 import { intakeProfileStep } from './intake-profile-step'
 import { intakeQuestionsStep } from './intake-questions-step'
 import { intakeReadingStep } from './intake-reading-step'
+import { intakeDone } from './intake-done'
 import { intakeStart } from './intake-start'
 import { intakeFilingStep } from './intake-filing-step'
 import { intakeProjectStep } from './intake-project-step'
@@ -117,6 +118,7 @@ export const en = {
   intakeProfileStep,
   intakeQuestionsStep,
   intakeReadingStep,
+  intakeDone,
   intakeStart,
   intakeFilingStep,
   intakeProjectStep,

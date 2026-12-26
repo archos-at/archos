@@ -30,6 +30,7 @@ export interface AuthConfig {
   platformOwnerEmails: string;
   platformOrgExternalId: string;
   disableSelfServeOrgs: boolean;
+  rolloutsShown: string;
   auditLogsEnabled: boolean;
   byokSecretBackend: string;
   byokLocalKek: pulumi.Output<string>;
@@ -105,6 +106,7 @@ export function loadAppServices(
       platformOwnerEmails: cfg.get("platformOwnerEmails") ?? "",
       platformOrgExternalId: cfg.get("platformOrgExternalId") ?? "grid-platform",
       disableSelfServeOrgs: bool(cfg, "disableSelfServeOrgs", false),
+      rolloutsShown: cfg.get("rolloutsShown") ?? "",
       auditLogsEnabled: bool(cfg, "auditLogsEnabled", false),
       byokSecretBackend: cfg.get("byokSecretBackend") ?? "",
       byokLocalKek: cfg.getSecret("byokLocalKek") ?? pulumi.output(""),

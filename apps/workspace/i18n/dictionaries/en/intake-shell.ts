@@ -2,6 +2,7 @@ export const intakeShell = {
   head: {
     eyebrow: 'Setup',
     later: 'Continue later',
+    laterNote: 'Closes the window. The setup waits in the sidebar.',
     laterAria: 'Close the setup. The evaluation goes on, and the setup waits in the sidebar.',
     stepMenu: 'Step {current} of {total}: {step}. Choose another step',
   },
@@ -18,7 +19,7 @@ export const intakeShell = {
     next: 'On to {step}',
   },
   notes: {
-    documents: '{count, plural, one {# document} other {# documents}}',
+    documents: '{count, plural, one {# file} other {# files}}',
     read: '{count} evaluated',
     readOf: '{read} of {total} evaluated',
     failed: 'interrupted',
@@ -36,10 +37,6 @@ export const intakeShell = {
     ariaResume: 'Continue the setup',
   },
   resume: {
-    reading: 'Documents are being read',
-    read: 'Documents have been read',
-    startNote: 'First questions and project details',
-    start: 'Open',
     paused: 'Setup: {step}',
     position: 'Step {current} of {total}',
     open: 'Setup not finished yet',
@@ -47,6 +44,10 @@ export const intakeShell = {
     questions: '{count, plural, one {# question open} other {# questions open}}',
     documents: '{read} of {total} documents evaluated for the profile',
     continue: 'Continue',
+    reading: 'Documents are being read',
+    read: 'Documents have been read',
+    startNote: 'First questions and project details',
+    start: 'Open',
   },
   overview: {
     profile: 'Project details',

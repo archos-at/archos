@@ -68,9 +68,9 @@ describe('useFileDragDrop', () => {
 
     const options = vi.mocked(checkDraggedFilesSupported).mock.calls.map((call) => call[2])
     expect(options).toEqual([
-      { allowZip: false, allowMailArchives: false },
-      { allowZip: true, allowMailArchives: false },
-      { allowZip: true, allowMailArchives: true },
+      { allowZip: false, allowMailArchives: false, projectFolder: false },
+      { allowZip: true, allowMailArchives: false, projectFolder: false },
+      { allowZip: true, allowMailArchives: true, projectFolder: false },
     ])
   })
 

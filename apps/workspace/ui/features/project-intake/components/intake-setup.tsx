@@ -17,7 +17,7 @@ import type { UseIntake } from '../hooks/use-intake'
 import { useIntakeUpload } from '../hooks/use-intake-upload'
 import { IntakeSetupView } from './intake-setup-view'
 import type { SetupStepId } from './steps/types'
-import { withArrivedFiles } from '../lib/arrived-files'
+import { arrivalOf, withArrivedFiles } from '../lib/arrived-files'
 
 export function NoIntakeSetup({ projectId }: { projectId: string }): JSX.Element {
   const t = useTranslations(projectIntakeCopy)
@@ -63,7 +63,7 @@ export function IntakeSetupSession({
   onAsk,
 }: IntakeSetupSessionProps): JSX.Element {
   const { view, watch, refresh } = intake
-  const { send, shelfUpload, upload } = useIntakeUpload({
+  const { send, shelfUpload, upload, droppedFolder } = useIntakeUpload({
     projectId,
     collectionName,
     dropKey: projectClosed ? null : dropKey,
@@ -95,6 +95,7 @@ export function IntakeSetupSession({
       uploadsFailed={files.some((file) => file.status === 'failed')}
       processing={view.counts.documentsRead + view.counts.unreadDocuments === 0 && files.some((file) => uploadPhase(file) === 'processing')}
       onFiles={send}
+      droppedFolder={droppedFolder}
       onDecide={intake.decide}
       onChangeBuilding={intake.changeBuilding}
       onReread={() => void intake.reread()}
@@ -106,16 +107,20 @@ export function IntakeSetupSession({
       heldStep={heldStep}
       onLeave={onLeave}
       onAsk={onAsk}
+      tray={
+        files.length > 0 && (
+          <UploadTray
+            files={files}
+            onRetry={(id) => void upload.retryFile(id)}
+            onCancel={upload.cancelFile}
+            onCancelAll={upload.cancelUpload}
+            onDismiss={upload.dismissFiles}
+            className="border-border rounded-[12px] border"
+          />
+        )
+      }
+      arrival={arrivalOf(files)}
     >
-      {files.length > 0 && (
-        <UploadTray
-          files={files}
-          onRetry={(id) => void upload.retryFile(id)}
-          onCancel={upload.cancelFile}
-          onCancelAll={upload.cancelUpload}
-          onDismiss={upload.dismissFiles}
-        />
-      )}
       <FolderUploadDialog
         open={shelfUpload.decision.open}
         onOpenChange={shelfUpload.decision.setOpen}

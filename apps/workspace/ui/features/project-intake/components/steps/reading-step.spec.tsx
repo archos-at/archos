@@ -74,12 +74,12 @@ describe('ReadingStep', () => {
   beforeEach(() => vi.clearAllMocks())
 
   describe('while the agent reads', () => {
-    it('shows the documents as a bar and the milestones with the view’s own numbers', () => {
+    it('shows how many documents are evaluated and the milestones with the view’s own numbers', () => {
       setup(READING_RUNNING)
 
       expect(screen.getByRole('heading', { level: 1, name: `${PRODUCT_NAME} is evaluating your documents` })).toBeInTheDocument()
       expect(screen.getByRole('progressbar', { name: '9 of 23 documents evaluated for the profile' })).toBeInTheDocument()
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('9 of 23 evaluated for the profile')
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent(/Evaluated for the profile9of 23/)
       const rows = within(screen.getByTestId('reading-milestones')).getAllByRole('listitem')
       expect(rows.map((row) => row.dataset.testid)).toEqual([
         'reading-milestone-site',
@@ -131,6 +131,24 @@ describe('ReadingStep', () => {
       expect(screen.queryByTestId('reading-unread')).toBeNull()
     })
 
+    it('lets the person go on in the background while it reads, and to the questions once it is done', async () => {
+      const onLeave = vi.fn()
+      const { unmount } = setup(READING_RUNNING, { onLeave })
+      await userEvent.click(footer().getByRole('button', { name: 'Continue in the background' }))
+      expect(onLeave).toHaveBeenCalledTimes(1)
+      unmount()
+      setup(READING_READY, { onLeave })
+      await userEvent.click(footer().getByRole('button', { name: 'On to the questions' }))
+      expect(onNext).toHaveBeenCalledTimes(1)
+    })
+
+    it('says which files are filed though they cannot be read', () => {
+      setup({ ...READING_RUNNING, counts: { ...READING_RUNNING.counts, filedUnread: 4 } })
+      expect(screen.getByTestId('reading-filed-unread')).toHaveTextContent(
+        `27 filed, 23 readable. ${PRODUCT_NAME} cannot read 4 files. They are kept in the filing anyway.`
+      )
+    })
+
     it('looks for the site while no Bundesland is known', () => {
       setup(READING_SITE_SEARCHING)
       expect(milestone('site')).toHaveTextContent('Looking for the site')
@@ -154,7 +172,7 @@ describe('ReadingStep', () => {
 
     it('says the documents are here and nothing is read yet while the reading is queued', () => {
       setup(READING_QUEUED)
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('0 of 23 evaluated for the profile')
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent(/Evaluated for the profile0of 23/)
       expect(milestone('contradictions')).toHaveAttribute('data-state', 'pending')
       expect(screen.getByTestId('reading-band')).toHaveTextContent('You do not have to wait.')
     })
@@ -163,7 +181,7 @@ describe('ReadingStep', () => {
       setup(READING_READY)
 
       expect(screen.getByRole('heading', { name: `${PRODUCT_NAME} has evaluated your documents` })).toBeInTheDocument()
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('23 of 23 evaluated for the profile')
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent(/Evaluated for the profile23of 23/)
       expect(milestone('contradictions')).toHaveTextContent(/Contradictions \(needs you\)6$/)
       expect(milestone('contradictions')).toHaveAttribute('data-state', 'attention')
       expect(milestone('gaps')).toHaveTextContent('9')
@@ -176,7 +194,7 @@ describe('ReadingStep', () => {
     it('says how many documents stayed unread, and reads them on request', async () => {
       setup(READING_READY_WITH_REST)
 
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('21 of 23 evaluated for the profile')
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent(/Evaluated for the profile21of 23/)
       expect(screen.getByTestId('reading-unread')).toHaveTextContent('2 documents not evaluated for the profile yet')
       await userEvent.click(screen.getByRole('button', { name: 'Evaluate the 2 documents that are not evaluated yet' }))
       expect(onReread).toHaveBeenCalledTimes(1)
@@ -192,7 +210,7 @@ describe('ReadingStep', () => {
       setup(READING_FAILED)
 
       expect(screen.getByRole('heading', { name: `${PRODUCT_NAME} stopped evaluating` })).toBeInTheDocument()
-      expect(screen.getByTestId('reading-documents')).toHaveTextContent('9 of 23 evaluated for the profile')
+      expect(screen.getByTestId('reading-documents')).toHaveTextContent(/Evaluated for the profile9of 23/)
       expect(milestone('values')).toHaveAttribute('data-state', 'done')
       expect(screen.queryByTestId('reading-unread')).toBeNull()
       expect(screen.getAllByRole('button', { name: 'On to the questions anyway' }).length).toBeGreaterThan(0)

@@ -54,6 +54,8 @@ export const files: typeof en.files = {
       unchanged: 'Unverändert – bereits vorhanden',
       held: 'Zurückgehalten',
       stored: 'Abgelegt',
+      filedUnread: 'Abgelegt, nicht lesbar',
+      filedMail: 'Abgelegt, noch nicht freigegeben',
       canceled: 'Abgebrochen',
       failed: 'Fehlgeschlagen',
     },
@@ -147,6 +149,9 @@ export const files: typeof en.files = {
     loadFailedAgain: 'Die Vorschau lädt auch beim zweiten Versuch nicht. Ein Neuladen der Seite hilft meist; die Datei können Sie trotzdem herunterladen.',
     renditionPending: 'PDF-Vorschau wird erstellt…',
     renditionNote: 'PDF-Vorschau · Original: {name}',
+    filedUnread: '{productName} kann diese Datei nicht lesen. Sie liegt in der Ablage und lässt sich herunterladen.',
+    filedMailHeld: 'Den Inhalt dieser E-Mail hat niemand geprüft. Bis zur Freigabe sehen sie nur Sie und die Projektleitung.',
+    filedUnreadDrawing: '{productName} kann diese Datei nicht lesen. Sie liegt in der Ablage und lässt sich herunterladen. Legen Sie die Zeichnung auch als DXF oder PDF ab, dann liest {productName} sie mit.',
     noInlinePreview:
       'Für diesen Dateityp gibt es keine Inline-Vorschau. Laden Sie die Datei herunter, um das vollständige Dokument anzusehen.',
     textTruncated:

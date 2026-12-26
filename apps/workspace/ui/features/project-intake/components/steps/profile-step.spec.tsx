@@ -47,7 +47,7 @@ function setup(view: IntakeView, { busy = false, locale = 'en' }: { busy?: boole
       view={view}
       projectId={view.projectId}
       busy={busy}
-      canDecide={view.canDecide && view.status !== 'completed'}
+      canDecide={view.canDecide}
       canUpload
       uploading={false}
       onDecide={onDecide}
@@ -248,8 +248,7 @@ describe('ProfileStep', () => {
       expect(within(card).getByTestId('profile-class-title')).toHaveTextContent('Gebäudeklasse still open')
       expect(within(card).getByTestId('profile-class-reason')).toHaveTextContent('Still missing:')
       await userEvent.click(within(card).getByRole('button', { name: 'Add what is missing' }))
-      expect(within(screen.getByTestId('profile-gaps')).getAllByRole('button', { name: /^Enter / }).length).toBeGreaterThan(0)
-      expect(onGoTo).not.toHaveBeenCalled()
+      expect(onGoTo).toHaveBeenCalledWith('questions')
     })
 
     it('says a confirmed class is confirmed, and offers no confirm again', () => {
@@ -473,16 +472,20 @@ describe('ProfileStep', () => {
     })
   })
 
-  it('asks a past project’s contradictions in the question round', async () => {
-    setup({ ...PROFILE_REVIEW, mode: 'closing' })
+  it.each(['active', 'closing'] as const)('sends a contradiction to the question round while the setup of an %s project runs', async (mode) => {
+    setup({ ...PROFILE_REVIEW, mode })
+    expect(screen.queryByTestId('profile-contested')).toBeNull()
+    expect(screen.queryByTestId('profile-gaps')).toBeNull()
     expect(screen.getByTestId('profile-contradictions')).toHaveTextContent('1 contradiction is still open.')
     await userEvent.click(screen.getByRole('button', { name: 'Resolve it in the questions' }))
     expect(onGoTo).toHaveBeenCalledWith('questions')
   })
 
-  describe('contradictions and gaps', () => {
+  describe('contradictions and gaps of a finished setup', () => {
+    const FINISHED: IntakeView = { ...PROFILE_REVIEW, status: 'completed' }
+
     it('settles a contradiction where it stands, with the value the person picks', async () => {
-      setup(PROFILE_REVIEW)
+      setup(FINISHED)
       const [item] = PROFILE_REVIEW.contradictions
       const asked = within(screen.getByTestId(`profile-contested-${item.key}`))
       expect(asked.queryByRole('button', { name: /^Use the choice/ })).toBeNull()
@@ -502,7 +505,7 @@ describe('ProfileStep', () => {
       const keys = new Set(values.map((item) => item.key))
       const groups = PROFILE_REVIEW.groups.map((group) => ({ ...group, items: group.items.map((item) => (keys.has(item.key) ? contest(item) : item)) }))
       const contradictions = groups.flatMap((group) => group.items).filter((item) => item.state === 'contested').reverse()
-      setup({ ...PROFILE_REVIEW, groups, contradictions })
+      setup({ ...FINISHED, groups, contradictions })
       const card = screen.getByTestId('profile-contested')
       const asked = [...card.querySelectorAll('[data-testid^="profile-contested-"]')].map((row) => row.getAttribute('data-testid'))
       expect(asked).toHaveLength(3)
@@ -513,7 +516,7 @@ describe('ProfileStep', () => {
     })
 
     it('keeps the gaps folded, and answers one in place', async () => {
-      setup(PROFILE_REVIEW)
+      setup(FINISHED)
       const gaps = within(screen.getByTestId('profile-gaps'))
       expect(gaps.queryByRole('listitem')).toBeNull()
       await userEvent.click(gaps.getByRole('button', { name: 'View' }))
@@ -522,7 +525,7 @@ describe('ProfileStep', () => {
     })
 
     it('confirms all values only when asked to, and finishes nothing by it', async () => {
-      setup(PROFILE_REVIEW)
+      setup(FINISHED)
       await userEvent.click(screen.getByTestId('profile-take-all'))
       expect(onDecide).toHaveBeenCalledTimes(1)
       expect(onComplete).not.toHaveBeenCalled()

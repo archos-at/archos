@@ -40,6 +40,7 @@ export const FEATURE_FLAGS = {
   cadConnector: 'cad-connector',
   connectors: 'connectors',
   decisionLog: 'decision-log',
+  projectSetupWindow: 'project-setup-window',
 } as const
 
 export type KnownFeatureFlag = (typeof FEATURE_FLAGS)[keyof typeof FEATURE_FLAGS]
@@ -81,6 +82,7 @@ export const FLAG_KINDS: Readonly<Record<KnownFeatureFlag, 'entitlement' | 'roll
   'memory-reflection': 'rollout',
   'post-answer-follow-ups': 'rollout',
   'decision-log': 'rollout',
+  'project-setup-window': 'rollout',
 }
 
 export const REGISTRY_FLAG_SLUGS: readonly KnownFeatureFlag[] = Object.values(FEATURE_FLAGS)
@@ -93,11 +95,18 @@ export function unauthenticatedDefault(flag: KnownFeatureFlag): boolean {
   return FLAG_KINDS[flag] === 'rollout'
 }
 
+/** A rollout a whole deployment shows before its offices hold the flag. Only the dev stack sets it; `stack-files.spec.ts` keeps it off prod. */
+function shownOnThisDeployment(flag: KnownFeatureFlag): boolean {
+  const named = (process.env.ROLLOUTS_SHOWN ?? '').split(',').map((slug) => slug.trim())
+  return FLAG_KINDS[flag] === 'rollout' && named.includes(flag)
+}
+
 export function isFeatureEnabled(
   session: Pick<UserSession, 'featureFlags'>,
   flag: KnownFeatureFlag
 ): boolean {
   if (!flagsFromWorkOS()) return unauthenticatedDefault(flag)
+  if (shownOnThisDeployment(flag)) return true
   const held = session.featureFlags
   if (held === null) return false // stale token — re-auth picks flags up
   return held.includes(flag)
@@ -137,6 +146,10 @@ export function isConnectorsEnabled(session: Pick<UserSession, 'featureFlags'>):
 
 export function isDecisionLogEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
   return isFeatureEnabled(session, FEATURE_FLAGS.decisionLog)
+}
+
+export function isProjectSetupWindowEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {
+  return isFeatureEnabled(session, FEATURE_FLAGS.projectSetupWindow)
 }
 
 export function isModelSettingsEnabled(session: Pick<UserSession, 'featureFlags'>): boolean {

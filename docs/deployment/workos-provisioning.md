@@ -116,6 +116,13 @@ failing) flags no code reads. The weekly **WorkOS drift** workflow runs it
 against Staging; Production has no key in CI, so run it there by hand with the
 Production key. **Create the flag in both environments in the same change.**
 
+##### Showing a rollout on dev first
+
+`grid-oib:rolloutsShown` in `Pulumi.dev.yaml` names the rollout flags that dev
+shows to every office before WorkOS has them. It opens no entitlement, and
+`stack-files.spec.ts` refuses it on any other stack. Take the slug out again once
+the flag is on in WorkOS.
+
 ##### Withdrawing a feature from here
 
 One WorkOS toggle, per organization or for all, effective at the reader's next

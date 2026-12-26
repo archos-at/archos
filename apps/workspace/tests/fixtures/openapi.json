@@ -9868,6 +9868,10 @@
                     "type": "string",
                     "format": "uuid"
                   },
+                  "mailRelease": {
+                    "description": "For an .eml or .msg filed in a project: send \"project\" only when the person said that the whole project may see it. Without it, only the uploader and the project leads do.",
+                    "const": "project"
+                  },
                   "onConflict": {
                     "type": "string",
                     "enum": [
