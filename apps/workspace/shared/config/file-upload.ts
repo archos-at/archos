@@ -28,25 +28,6 @@ const EXTENSION_TO_MIME: Record<string, string[]> = {
 
 export const IMAGE_EXTENSIONS = ['.png', '.jpg', '.jpeg', '.webp'] as const
 
-/** What a project folder holds besides its documents: kept as a file in the project, never read. */
-export const FILED_UNREAD_EXTENSIONS = [
-  '.dwg',
-  '.dwf',
-  '.dgn',
-  '.rvt',
-  '.pln',
-  '.pla',
-  '.skp',
-  '.3dm',
-  '.eml',
-  '.msg',
-] as const
-
-const OLDER_OFFICE_EXTENSIONS = ['.doc', '.xls', '.ppt', '.odt', '.ods', '.odp', '.rtf'] as const
-
-/** What a project takes on top of the formats every upload takes, so that a whole project folder arrives. */
-export const PROJECT_ONLY_EXTENSIONS: readonly string[] = [...OLDER_OFFICE_EXTENSIONS, ...FILED_UNREAD_EXTENSIONS]
-
 export const MODEL_UPLOAD_EXTENSIONS = [...IFC_EXTENSIONS, ...BCF_EXTENSIONS] as const
 
 const isGatedExtension = (ext: string): boolean => {
@@ -150,13 +131,6 @@ export const uploadExtensionOf = (fileName: string): string => {
   const dot = fileName.lastIndexOf('.')
   return dot > 0 ? fileName.slice(dot).toLowerCase() : ''
 }
-
-export const isFiledUnread = (fileName: string): boolean =>
-  (FILED_UNREAD_EXTENSIONS as readonly string[]).includes(uploadExtensionOf(fileName))
-
-/** A CAD original, which can be read once it is also filed as DXF or PDF. */
-export const isDrawingOriginal = (fileName: string): boolean =>
-  ['.dwg', '.dwf', '.dgn'].includes(uploadExtensionOf(fileName))
 
 export const acceptedUploadExtensions = (
   gates: UploadTypeGates,

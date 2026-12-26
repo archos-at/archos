@@ -1,5 +1,6 @@
 import type { FileUploadConfig } from '@/shared/context'
-import { IMAGE_EXTENSIONS, PROJECT_ONLY_EXTENSIONS, uploadExtensionOf } from '@/shared/config/file-upload'
+import { IMAGE_EXTENSIONS, uploadExtensionOf } from '@/shared/config/file-upload'
+import { PROJECT_ONLY_EXTENSIONS } from '@/shared/config/project-formats'
 import { isIfcFilename } from '@/lib/bim/types'
 import { ZIP_MIME_TYPES } from './lib/zip-types'
 import { MAIL_ARCHIVE_MIME_TYPES } from './lib/mail-archive'

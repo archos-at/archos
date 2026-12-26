@@ -1,7 +1,7 @@
 import 'server-only'
 import { announceIngestStarted } from '../analytics/ingest-events'
 import { isBcfFilename, isIfcFilename } from '../bim/types'
-import { isFiledUnread } from '@/shared/config/file-upload'
+import { isFiledUnread } from '@/shared/config/project-formats'
 import { heldAmong, copyMarkForIngest } from '../base-knowledge/text-guard'
 import { ingestAllowanceSpent } from '../budgets/ingest-allowance'
 import { projectFactsForIngest } from '../cross-project/project-facts-mirror'

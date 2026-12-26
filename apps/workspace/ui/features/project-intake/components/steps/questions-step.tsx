@@ -159,7 +159,7 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
   }
 
   return (
-    <div className="flex w-full gap-8" data-testid="setup-step-questions">
+    <div className="flex w-full gap-8 lg:pr-10" data-testid="setup-step-questions">
       <RoundList rows={rows} currentId={current?.id ?? null} onChoose={setChosenId} note={note} footer={more} />
 
       {current?.entry ? (

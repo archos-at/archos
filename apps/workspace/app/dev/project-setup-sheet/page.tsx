@@ -46,7 +46,7 @@ function fixtureClient(state: string | null): ProjectIntakeClient {
   return {
     get: async () => view,
     start: refused,
-    decide: async () => view,
+    decide: async () => ({ results: [], intake: view }),
     changeBuilding: refused,
     complete: async () => ({ ...view, status: 'completed' }),
     saveStep: async (_projectId, step) => step,

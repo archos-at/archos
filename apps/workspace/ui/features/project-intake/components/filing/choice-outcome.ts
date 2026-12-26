@@ -1,6 +1,7 @@
 import { isMailArchive, isZipArchive } from '@/features/documents'
 import type { UploadRefusal } from '@/features/documents/validation'
-import { isDrawingOriginal, isFiledUnread, uploadExtensionOf } from '@/shared/config/file-upload'
+import { uploadExtensionOf } from '@/shared/config/file-upload'
+import { isDrawingOriginal, isFiledUnread } from '@/shared/config/project-formats'
 import { chosenFiles, type ChosenTree, type ExcludedFolders, type ScreeningPreview } from './folder-tree'
 
 const MAILS = new Set(['.eml', '.msg'])

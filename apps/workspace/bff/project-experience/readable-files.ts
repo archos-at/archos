@@ -6,7 +6,7 @@ import { documentSearchFacets } from '@/lib/db/schema/document-search'
 import { documentVisibleTo, SCREENED_ONLY } from '@/lib/documents/visibility'
 import { liveFolderAccess } from '@/lib/permits/live-access'
 import { servedFrom } from '@/lib/permits/repository'
-import { isFiledUnread } from '@/shared/config/file-upload'
+import { isFiledUnread } from '@/shared/config/project-formats'
 
 const NO_CLEARANCE: readonly string[] = []
 

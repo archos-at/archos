@@ -1,6 +1,6 @@
 import type { useTranslations } from '@/i18n'
 import { formatByteProgress, formatBytes, formatDurationShort, formatTransferRate } from '@/lib/format'
-import { isFiledUnread } from '@/shared/config/file-upload'
+import { isFiledUnread } from '@/shared/config/project-formats'
 import type { TransferSummary, UploadPhase } from './upload-progress'
 
 export function phaseLabel(phase: UploadPhase, percent: number | null, t: ReturnType<typeof useTranslations>, fileName = ''): string {

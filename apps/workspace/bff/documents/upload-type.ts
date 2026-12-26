@@ -2,7 +2,8 @@ import 'server-only'
 import { BadRequestError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { isVlmConfigured } from '@/lib/documents/vlm-capability'
-import { PROJECT_ONLY_EXTENSIONS, uploadExtensionOf } from '@/shared/config/file-upload'
+import { uploadExtensionOf } from '@/shared/config/file-upload'
+import { PROJECT_ONLY_EXTENSIONS } from '@/shared/config/project-formats'
 import { acceptedTypesForFlags } from './accepted-types'
 
 export async function assertUploadTypeAllowed(

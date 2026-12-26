@@ -8,7 +8,7 @@ import { screenUploadName, type NameMatch } from '@/lib/upload-screening/name-sc
 import type { UploadScreeningPolicy } from '@/lib/upload-screening/policy'
 import { nextFreeDocumentName } from '@/lib/documents/next-free-name'
 import type { ConflictChoice, SentConflictChoice } from './name-conflict'
-import { isFiledUnread } from '@/shared/config/file-upload'
+import { isFiledUnread } from '@/shared/config/project-formats'
 import type { UploadRefusal } from '../validation'
 
 export type PlannedAction = 'new' | 'update' | 'unchanged' | 'collision' | 'excluded' | 'refused'
