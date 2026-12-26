@@ -256,6 +256,14 @@ def test_the_route_refuses_bytes_that_are_no_drawing(client: TestClient):
     assert response.status_code == 422
 
 
+def test_the_route_refuses_a_drawing_whose_hatch_lacks_its_parts(client: TestClient):
+    pairs = ("0", "SECTION", "2", "HEADER", "9", "$ACADVER", "1", "AC1015", "0", "ENDSEC")
+    pairs += ("0", "SECTION", "2", "ENTITIES", "0", "HATCH", "8", "Wand", "2", "SOLID", "0", "ENDSEC", "0", "EOF")
+    broken = "\n".join(pairs).encode()
+    response = client.post(DXF_RENDITION_PATH, content=broken, headers={"x-internal-token": TOKEN})
+    assert (response.status_code, response.json()) == (422, {"detail": "Not a readable DXF file"})
+
+
 def test_the_route_says_that_an_empty_drawing_has_nothing_to_draw(client: TestClient):
     empty = _dxf_bytes(ezdxf.new("R2010"))
     response = client.post(DXF_RENDITION_PATH, content=empty, headers={"x-internal-token": TOKEN})

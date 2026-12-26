@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-26
+fixes:
+  - >
+    A damaged DXF file is now reported as unreadable. Before, it stayed in the waiting state, and a question about it
+    was never answered.
