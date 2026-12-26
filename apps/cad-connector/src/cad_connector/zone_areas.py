@@ -52,7 +52,7 @@ def _without_holes(zone: Leaves) -> float | None:
     outline = outline_of("Zone", zone)
     if outline is None or not outline.closed:
         return None
-    holes = [outline_of("Zone", one) for one in zone.get("holes") or ()]
+    holes = [outline_of("Zone", one) for one in zone.get("geometry.holes") or zone.get("holes") or ()]
     return round(_area(outline.points) - sum(_area(one.points) for one in holes if one), AREA_DECIMALS)
 
 

@@ -56,12 +56,12 @@ def _with_section(one: AnnouncedRow, sections: dict[str, dict]) -> AnnouncedRow:
 
 async def zones_left_behind(instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow]) -> dict[str, dict] | None:
     """The zones whose area the change leaves out of date, or None where it touches no outline that is known."""
-    redrawn, beside = _redrawn_zones(plan, rows), await _zones_beside_moving_faces(instance, plan, rows)
+    redrawn = _redrawn_zones_with_their_old_area(plan, rows)
+    beside = await _zones_beside_moving_faces(instance, plan, rows)
     return beside if beside is None and not redrawn else (beside or {}) | redrawn
 
 
-def _redrawn_zones(plan: Plan, rows: Sequence[AnnouncedRow]) -> dict[str, dict]:
-    """Archicad keeps the old area of a zone that is given a new outline until its zones are updated."""
+def _redrawn_zones_with_their_old_area(plan: Plan, rows: Sequence[AnnouncedRow]) -> dict[str, dict]:
     changed = {one.row.guid for one in rows if one.row.action == "modify"}
     drafts = {
         guid: one

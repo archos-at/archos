@@ -77,9 +77,7 @@ async def _updated(view: StoryView, zones: Zones, remaining: Callable[[], float]
 
 
 async def _left_after(instance: Instance, asked: Zones, seconds: float) -> Zones:
-    """Archicad works all of them out at once and then selects nothing: whichever shows first ends the wait.
-
-    A zone drawn by hand gets its area anew and keeps its outline."""
+    """Archicad works all of them out at once and then selects nothing: whichever shows first ends the wait."""
     ends = time.monotonic() + seconds
     while True:
         await asyncio.sleep(LOOK_SECONDS)
