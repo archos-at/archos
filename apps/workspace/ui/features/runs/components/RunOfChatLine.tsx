@@ -8,7 +8,7 @@ import { useChatStore } from '@/features/chat/store'
 import { useLocale, useTranslations } from '@/i18n'
 import { runsCopy } from '@/i18n/namespaces/runs'
 import { formatWeekdayTime } from '@/lib/format'
-import { useReadRunOfChat, useRunOfChat } from '../hooks/use-run-of-chat'
+import { useReadRunOfChat, useRunOfChat } from '@/features/chat/run-of-chat'
 import { automationPageHref } from '../lib/automation-href'
 
 export function RunOfChatDate(): JSX.Element | null {

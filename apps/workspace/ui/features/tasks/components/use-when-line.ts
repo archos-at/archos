@@ -1,5 +1,4 @@
-import { whenSummary } from '@/features/jobs/lib/schedule'
-import { useNextRun } from '@/features/jobs/lib/use-next-run'
+import { useNextRun, whenSummary } from '@/features/jobs'
 import { useLocale, useTranslations } from '@/i18n'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { tasksCopy } from '@/i18n/namespaces/tasks'

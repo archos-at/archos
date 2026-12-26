@@ -2,7 +2,7 @@
 
 import type { JSX, ReactNode } from 'react'
 import { SectionLabel } from '@/components/ui/section-label'
-import { folderName, outputSummary } from '@/features/jobs/lib/brief-text'
+import { folderName, outputSummary } from '@/features/jobs'
 import { useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { filesAResult, type TaskBrief } from '@/lib/tasks/brief'

@@ -53,10 +53,10 @@ import {
   PREVIOUS_RESULT_MAX_CHARS,
   previousResultBlock,
   recordRunOutcome,
-  reviewTask,
   toTaskRunViews,
 } from './service'
 import { readableBasis } from './basis-access'
+import { reviewTask } from './review'
 
 const emptySkill = {} as SkillSnapshot
 

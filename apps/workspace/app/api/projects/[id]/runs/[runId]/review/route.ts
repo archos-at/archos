@@ -1,6 +1,7 @@
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { requireAutomationEnabled } from '@/lib/authz/feature-flags'
-import { reviewTask, toTaskRunViews } from '@/lib/tasks/service'
+import { reviewTask } from '@/lib/tasks/review'
+import { toTaskRunViews } from '@/lib/tasks/service'
 import { reviewTaskSchema } from '@/lib/tasks/types'
 
 type Params = { id: string; runId: string }

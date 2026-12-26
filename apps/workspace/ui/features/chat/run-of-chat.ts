@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import { useChatStore } from '@/features/chat/store'
+import { useChatStore } from './store'
 import type { RunView } from '@/lib/runs/run-ledger-types'
 import { fetchDatedRunView } from '@/lib/runs/run-view-client'
 import { runIdNamedBy } from '@/lib/tasks/task-thread'

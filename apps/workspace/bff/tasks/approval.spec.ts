@@ -15,8 +15,9 @@ import { fileConversationDraft } from '@/lib/conversations/draft-filing'
 import type { TaskRun } from '@/lib/db/schema/task-model'
 import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
 import { resolvePeople } from '@/lib/sharing/directory'
-import { announceApproval, decideApproval, resultWaitsForApproval } from './approval'
+import { announceApproval, resultWaitsForApproval } from './approval'
 import type { TaskBrief } from './brief'
+import { decideApproval } from './review'
 
 const brief = (patch: Partial<TaskBrief> = {}): TaskBrief => ({
   output: { format: 'excel', structure: [] },

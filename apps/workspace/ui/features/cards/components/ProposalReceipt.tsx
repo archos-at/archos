@@ -54,7 +54,6 @@ export interface ProposalReceiptProps<K extends ProposedChangeKind> {
   bare?: boolean
   dismissLabel?: string
   decidedLine?: (proposal: ProposalOfKind<K>, by: { name: string; when: string }) => string
-  /** False where the card has another way to say no, such as asking for a change. */
   dismissable?: boolean
   /** A third way out beside the two decisions, such as asking for another draft. */
   beside?: ReactNode

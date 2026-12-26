@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { render, screen } from '@/test-utils'
 import { server } from '@/mocks/server'
 import type { RunView } from '@/lib/runs/run-ledger-types'
-import { useReadRunOfChat } from '@/features/runs/hooks/use-run-of-chat'
+import { useReadRunOfChat } from '@/features/chat/run-of-chat'
 import { RunApprovalBar, useApprovalOfFile } from './RunApprovalBar'
 
 const RUN = '0e1b2c3d-1111-4111-8111-111111111111'

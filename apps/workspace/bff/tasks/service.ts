@@ -1,7 +1,7 @@
 import 'server-only'
 import { stripCardMarkers } from '@/lib/text/card-markers'
 import { captureServer } from '@/lib/analytics/posthog-server'
-import { ApiError, BadRequestError, ConflictError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
+import { ApiError, BadRequestError, UnprocessableError } from '@/lib/api/errors'
 import {
   decodeDocumentListCursor,
   encodeDocumentListCursor,
@@ -34,11 +34,9 @@ import { loadRunSummaries, toTaskRunView } from './list-projection'
 import * as repository from './repository'
 import type { KeysetPage } from './repository'
 import type { TaskRunListQuery, TaskRunPage, TaskRunView } from './task-wire'
-import { requireMaySeeSubject, withoutUnreadableSubjects } from './subject-access'
-import { isActiveTaskRunStatus } from './task-vocabulary'
+import { withoutUnreadableSubjects } from './subject-access'
 import { approverNames } from './brief-view'
-import { announceApproval, awaitsApproval, decideApproval, resultWaitsForApproval } from './approval'
-import type { ReviewTaskInput } from './types'
+import { announceApproval, awaitsApproval, resultWaitsForApproval } from './approval'
 
 export type TaskOutcomeStatus = 'success' | 'failure' | 'interrupted'
 
@@ -341,44 +339,6 @@ export function decodeCursorParam(cursor: string | undefined): DocumentListCurso
   const decoded = decodeDocumentListCursor(cursor)
   if (!decoded) throw new BadRequestError('cursor is not a nextCursor this list returned')
   return decoded
-}
-
-export async function reviewTask(
-  session: AuthorizedSession,
-  projectId: string,
-  runId: string,
-  input: ReviewTaskInput,
-  request?: Request,
-): Promise<TaskRun> {
-  await requireProjectAccess(session, projectId, 'project:edit')
-  const run = await repository.findRunInProject(runId, projectId, session.organizationId)
-  if (!run) throw new NotFoundError('Task run not found')
-  await requireMaySeeSubject(session, projectId, run)
-  if (isActiveTaskRunStatus(run.status)) {
-    throw new ConflictError('A task run can only be reviewed once it has finished')
-  }
-
-  const reason = input.reason?.trim() || null
-  const filing = await decideApproval(session, run, input.decision, request)
-  const reviewed = await repository.updateRun(run.id, session.organizationId, {
-    ...filing,
-    review: input.decision,
-    reviewReason: reason,
-    reviewedBy: session.userId,
-    reviewedAt: new Date(),
-  })
-  if (!reviewed) throw new NotFoundError('Task run not found')
-
-  await recordAuditEvent({
-    organizationId: session.organizationId,
-    actor: { userId: session.userId, email: session.email },
-    action: 'task.reviewed',
-    targetType: 'task',
-    targetId: run.id,
-    metadata: { projectId, kind: run.kind, decision: input.decision, withReason: reason !== null },
-    request,
-  })
-  return reviewed
 }
 
 export const PREVIOUS_RESULT_HEADER = 'PREVIOUS_RESULT v1'

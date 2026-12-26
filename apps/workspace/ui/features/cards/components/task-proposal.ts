@@ -1,4 +1,4 @@
-import { briefOf } from '@/features/jobs/lib/brief-text'
+import { briefOf } from '@/features/jobs'
 import type { TaskBrief } from '@/lib/tasks/brief'
 import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 
