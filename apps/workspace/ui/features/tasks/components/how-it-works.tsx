@@ -10,7 +10,17 @@ import type { TaskView } from '@/lib/tasks/task-wire'
 import type { NewerDocument } from '../lib/grounding-diff'
 import { TaskBasis } from './task-basis'
 
-const joined = (lines: TaskBrief['rules']): string => lines.map((line) => line.text).join('; ')
+function Lines({ lines }: { lines: TaskBrief['rules'] }): JSX.Element {
+  return (
+    <>
+      {lines.map((line) => (
+        <span key={line.text} className="block">
+          {line.text}
+        </span>
+      ))}
+    </>
+  )
+}
 
 function Field({ label, children }: { label: string; children: ReactNode }): JSX.Element {
   return (
@@ -37,8 +47,8 @@ export function HowItWorks({ task, newer }: { task: TaskView; newer: NewerDocume
         {brief && (
           <>
             <Field label={t('brief.label.output')}>{outputSummary(t, brief)}</Field>
-            {brief.rules.length > 0 && <Field label={t('brief.label.rules')}>{joined(brief.rules)}</Field>}
-            {brief.criteria.length > 0 && <Field label={t('brief.label.criteria')}>{joined(brief.criteria)}</Field>}
+            {brief.rules.length > 0 && <Field label={t('brief.label.rules')}><Lines lines={brief.rules} /></Field>}
+            {brief.criteria.length > 0 && <Field label={t('brief.label.criteria')}><Lines lines={brief.criteria} /></Field>}
             {filesAResult(brief) && (
               <Field label={t('brief.label.approvalAndFiling')}>
                 {t('brief.approverThen', {
