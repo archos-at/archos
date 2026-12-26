@@ -181,6 +181,7 @@ async function suggestionsFor(searching: Searching, typed: string, readings: rea
   const guess: Look = (reading) => guessed(searching, reading)
   const doors = readings.flatMap((reading) => (doorSplit(reading).length > 0 ? doorSplit(reading) : [reading]))
   if (found.length > 0) return distinct([...found, ...(await firstFound(doors, guess))])
+  const elsewhere = doors.filter((reading) => prefixQueries(searching, reading).length > 0).map((reading) => ({ ...reading, place: null, postcode: null }))
   const steps: (() => Promise<SiteSuggestion[]>)[] = [
     () => firstFound(readings, (reading) => streetsNamed(searching, reading)),
     async () => {
@@ -188,8 +189,8 @@ async function suggestionsFor(searching: Searching, typed: string, readings: rea
       return place ? withPlaces(searching, place, guessedStreets, true) : guessedStreets
     },
     () => (place?.postcode ? withPlaces(searching, { ...place, key: null }, []) : Promise.resolve([])),
-    () => firstFound(doors.map((reading) => ({ ...reading, place: null, postcode: null })), named),
-    () => firstFound(doors.map((reading) => ({ ...reading, place: null, postcode: null })), guess),
+    () => firstFound(elsewhere, named),
+    () => firstFound(elsewhere, guess),
   ]
   for (const step of steps) {
     const suggestions = await step()

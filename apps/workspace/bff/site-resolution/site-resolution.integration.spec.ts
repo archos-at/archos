@@ -434,7 +434,7 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
     }
     const { suggestions } = await search.searchSites(session, '2020', now)
     expect(suggestions).toContainEqual(expect.objectContaining({ kind: 'place', place: expect.objectContaining({ fill: '2020 Hollabrunn' }) }))
-    expect((await search.searchSites(session, 'qqqqqqq', now)).suggestions).toEqual([])
+    for (const typed of ['qqqqqqq', 'Hauptplatz 1, 80331 München']) expect((await search.searchSites(session, typed, now)).suggestions, typed).toEqual([])
   })
 
   it('lets a tenant read the register but not write it', async () => {
