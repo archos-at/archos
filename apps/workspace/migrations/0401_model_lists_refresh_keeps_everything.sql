@@ -158,9 +158,9 @@ function placedOver(table, old, language) {
 }
 
 function writeTable(workbook, { table, old, columns, lines, top, head, name }, moves, { styles, language, note }) {$n13$),
-      ('model-lists', 'scripts/model-lists.js', $o14$  const lines = table.sections.flatMap(({ key, title, rows }) => [...(title ? [{ band: key, title, count: rows.length }] : []), ...rows]);
-  if (table.total && table.sections.length > 1) lines.push({ band: "total", title: table.total, count: null });
-$o14$, $n14$$n14$),
+      ('model-lists', 'scripts/model-lists.js', $o14$  const keyColumn = columns.length + 1;
+  const lines = table.sections.flatMap(({ key, title, rows }) => [...(title ? [{ band: key, title, count: rows.length }] : []), ...rows]);
+  if (table.total && table.sections.length > 1) lines.push({ band: "total", title: table.total, count: null });$o14$, $n14$  const keyColumn = columns.length + 1;$n14$),
       ('model-lists', 'scripts/model-lists.js', $o15$  const top = language?.logo?.edge === "top" ? logo(sheet, workbook, language, 1, columns.length) : 0;$o15$, $n15$  if (top) logo(sheet, workbook, language, 1, columns.length);$n15$),
       ('model-lists', 'scripts/model-lists.js', $o16$  place(sheet.getCell(top + 2, 1), styles.note);
   const head = top + 4;$o16$, $n16$  place(sheet.getCell(top + 2, 1), styles.note);$n16$),
