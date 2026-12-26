@@ -2306,6 +2306,10 @@
                   "revision"
                 ]
               }
+            },
+            "officeWide": {
+              "description": "For an automation: whether this reader may offer it to the whole office.",
+              "type": "boolean"
             }
           },
           "required": [
@@ -4165,6 +4169,10 @@
                       "revision"
                     ]
                   }
+                },
+                "officeWide": {
+                  "description": "For an automation: whether this reader may offer it to the whole office.",
+                  "type": "boolean"
                 }
               },
               "required": [

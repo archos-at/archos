@@ -1,7 +1,6 @@
 'use client'
 
 import type { JSX } from 'react'
-import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import type { TaskView } from '@/lib/tasks/task-wire'
@@ -11,8 +10,7 @@ import type { NewerDocument } from '../lib/grounding-diff'
 export function TaskBasis({ task, newer }: { task: TaskView; newer: NewerDocument[] }): JSX.Element {
   const t = useTranslations(tasksCopy)
   return (
-    <section className="flex flex-col gap-2.5" aria-label={t('pane.basis')} data-testid="task-basis">
-      <SectionLabel as="h3">{t('pane.basis')}</SectionLabel>
+    <div className="flex flex-col gap-2" data-testid="task-basis">
       {task.grounding ? (
         <>
           {task.grounding.documents.length > 0 && (
@@ -51,9 +49,9 @@ export function TaskBasis({ task, newer }: { task: TaskView; newer: NewerDocumen
           )}
         </>
       ) : (
-        <p className="text-muted-foreground text-sm">{t('grounding.scope.project')}</p>
+        <p>{t('grounding.scope.project')}</p>
       )}
-    </section>
+    </div>
   )
 }
 

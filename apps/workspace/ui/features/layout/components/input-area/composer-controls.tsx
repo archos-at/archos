@@ -154,7 +154,7 @@ export function ComposerControls({ controller }: { controller: InputAreaControll
                   disabled={controller.disabled}
                   onClick={controller.questionPanel.onSkip}
                 >
-                  {controller.tChat('agentPrompt.questions.skip')}
+                  {controller.tChat(controller.questionPanel.waitingRun ? 'agentPrompt.questions.answerLater' : 'agentPrompt.questions.skip')}
                 </Button>
               )}
 

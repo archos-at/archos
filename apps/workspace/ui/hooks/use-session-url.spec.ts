@@ -142,6 +142,23 @@ describe('useSessionUrl', () => {
       expect(replacedUrl).not.toHaveBeenCalled()
     })
 
+    test('a chat the lists hide, a run’s own, settles the address once the page has opened it, so its composer sends', () => {
+      const runChat = conversation({ id: 'run-chat', jobId: 'task-1' })
+      mockChatStore.currentUserId = 'user-1'
+      mockChatStore.conversations = [runChat]
+      mockChatStore.serverConversationsLoaded = false
+      mockSearchParams = new URLSearchParams('session=run-chat')
+
+      const { result, rerender } = renderHook(() => useSessionUrl({ isAuthenticated: true }))
+      expect(result.current.addressSettled).toBe(false)
+
+      mockChatStore.currentConversation = runChat
+      rerender()
+
+      expect(result.current.addressSettled).toBe(true)
+      expect(replacedUrl).not.toHaveBeenCalled()
+    })
+
     test('clears invalid session from URL', async () => {
       mockSearchParams = new URLSearchParams('session=invalid-session')
       mockChatStore.currentUserId = 'user-1'
