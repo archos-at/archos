@@ -11944,6 +11944,10 @@
     "de": "Wenn ein Outlook-Import nicht gestartet werden kann, weist die Meldung jetzt darauf hin und fordert Sie auf, das Archiv erneut auszuwählen. Kann ein Archiv nicht importiert werden, weist die Meldung es als Outlook-Archiv aus."
   },
   {
+    "en": "When an address is checked, a door written with a hyphen or without a space (Waldweg28-2) counts. The address field says so when nothing matches.",
+    "de": "Bei der Adressprüfung werden auch Türangaben mit Bindestrich oder ohne Leerzeichen (Waldweg28-2) berücksichtigt. Das Adressfeld zeigt an, wenn keine Übereinstimmung gefunden wird."
+  },
+  {
     "en": "When an agent asks which edition applied without saying for which day or procedure, the answer now says which field is missing.",
     "de": "Wenn ein Agent fragt, welche Fassung galt, ohne anzugeben, für welchen Tag oder welches Verfahren, nennt die Antwort jetzt das fehlende Feld."
   },
