@@ -4068,6 +4068,10 @@
     "de": "Fragen Sie im Chat, wie sich die Gebäudeklasse eines bestehenden Gebäudes durch die geplanten Arbeiten ändert: Die Antwort nennt die aktuelle und die künftige Gebäudeklasse, was für die Entscheidung noch fehlt und welches Dokument die Frage klärt."
   },
   {
+    "en": "Ask the agent to count everything in your open Archicad model and you get an Excel file with a count and lists of doors, windows and rooms. Later it tells you whether the file is still up to date and refreshes it, with your own notes and columns kept beside their element.",
+    "de": "Lassen Sie den Agenten alles in Ihrem geöffneten Archicad-Modell zählen und erhalten Sie eine Excel-Datei mit der Gesamtzahl sowie Listen der Türen, Fenster und Räume. Später informiert er Sie, ob die Datei noch aktuell ist, und aktualisiert sie – Ihre eigenen Notizen und Spalten bleiben beim jeweiligen Element erhalten."
+  },
+  {
     "en": "Ask the assistant to compare any two files you pick with # in the chat, not only two versions of one document. Two lists, such as room lists in Excel, CSV or a table in a PDF, are compared row by row: which rows differ and in which column, which rows only one file has, and where each stands in both files.",
     "de": "Lassen Sie den Assistenten beliebige zwei Dateien Ihrer Wahl mit # im Chat vergleichen, nicht nur zwei Versionen desselben Dokuments. Zwei Listen, etwa Raumlisten in Excel, CSV oder als Tabelle in einem PDF, werden zeilenweise verglichen: Welche Zeilen sich unterscheiden und in welcher Spalte, welche Zeilen nur in einer Datei vorkommen und an welcher Stelle sie in beiden Dateien stehen."
   },
@@ -9242,6 +9246,10 @@
   {
     "en": "The agent can bring a BCF file from the project's files onto a model too; it proposes the import, and it runs when you accept.",
     "de": "Der Agent kann auch eine BCF-Datei aus den Projektdateien in ein Modell importieren. Er schlägt den Import vor, der nach Ihrer Zustimmung ausgeführt wird."
+  },
+  {
+    "en": "The agent can draw a whole rectangular room into your open Archicad model from your office's own favorites, such as a classroom with its walls, windows and door. You see the room before anything is drawn.",
+    "de": "Der Agent kann einen ganzen rechteckigen Raum aus den eigenen Favoriten Ihres Büros in Ihr geöffnetes Archicad-Modell einzeichnen, zum Beispiel ein Klassenzimmer mit Wänden, Fenstern und Tür. Sie sehen den Raum, bevor etwas gezeichnet wird."
   },
   {
     "en": "The agent can look at a page and sees it as you do, with its pictures, tables and callouts.",
