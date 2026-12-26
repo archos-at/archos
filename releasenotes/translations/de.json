@@ -660,6 +660,10 @@
     "de": "Ein Schnitt durch ein Modell stellt nun die durchtrennten Wände, Decken und Stützen deckend schwarz sowie Fenster und Türen weiß dar; der übrige Modellbereich tritt in den Hintergrund, sodass der Schnitt wie ein gezeichneter Plan wirkt."
   },
   {
+    "en": "A damaged DXF file is now reported as unreadable. Before, it stayed in the waiting state, and a question about it was never answered.",
+    "de": "Eine beschädigte DXF-Datei wird jetzt als nicht lesbar gemeldet. Bisher bleibt sie im Wartestatus, und eine Rückfrage dazu bleibt unbeantwortet."
+  },
+  {
     "en": "A date field in the English interface keeps a date typed with dots, such as \"24.12.2026\" or \"24.12.\", or as \"2026-12-24\". It no longer puts slashes between the digits, and it reads the day before the month.",
     "de": "Ein Datumsfeld in der englischen Oberfläche übernimmt ein mit Punkten eingegebenes Datum, etwa „24.12.2026“ oder „24.12.“, ebenso wie „2026-12-24“. Es fügt keine Schrägstriche mehr zwischen die Ziffern ein und interpretiert zuerst den Tag und dann den Monat."
   },
@@ -2872,6 +2876,10 @@
     "de": "Ein Nutzungslimit bleibt bestehen, wenn Ihr Büro die Einheit ändert, in der die Nutzung erfasst wird. Es pausiert, solange in der anderen Einheit gezählt wird, und wird wieder aktiv, sobald Sie zurückwechseln."
   },
   {
+    "en": "A variant beside a detail is drawn in Archicad 30, and notes take the scale of the open window.",
+    "de": "Eine Variante neben einem Detail wird in Archicad 30 gezeichnet, und Notizen übernehmen den Maßstab des geöffneten Fensters."
+  },
+  {
     "en": "A version Archicad sends now appears in the project's upload history as the upload of the person whose Archicad sent it, so the history no longer says \"No uploads yet\" beside that version.",
     "de": "Eine über Archicad gesendete Version erscheint jetzt im Upload-Verlauf des Projekts als Upload der Person, die sie gesendet hat; bei dieser Version steht daher nicht mehr „Noch keine Uploads“."
   },
@@ -2986,6 +2994,10 @@
   {
     "en": "ARCHOS now checks its answer against every row it read in a project, also when the list holds comments it wrote itself. Before, one such comment in a long list left the whole list out of the check.",
     "de": "ARCHOS prüft seine Antwort jetzt anhand jeder Zeile, die es in einem Projekt gelesen hat – auch wenn die Liste selbst verfasste Kommentare enthält. Bisher blieb eine ganze Liste von der Prüfung ausgeschlossen, sobald sie einen solchen Kommentar enthielt."
+  },
+  {
+    "en": "ARCHOS now compares your details with the open Archicad model where the marker cut them out. Before, the comparison stopped with an error in every model.",
+    "de": "ARCHOS vergleicht Ihre Details jetzt mit dem geöffneten Archicad-Modell an der Stelle, an der der Marker sie ausgeschnitten hat. Bisher brach der Vergleich in jedem Modell mit einem Fehler ab."
   },
   {
     "en": "ARCHOS now finds and cites a table under the clause or section it stands in, such as the largest fire compartments in OIB-Richtlinie 2, Punkt 3.1.1. Words broken at a line end inside a table cell read as one word again.",
@@ -9912,6 +9924,10 @@
     "de": "Die Datumsfelder für Einreichung, Bescheid und Start in der Projekteinstellung entfernen einen nicht existierenden Tag nicht mehr kommentarlos, sondern weisen Sie darauf hin."
   },
   {
+    "en": "The fills of rooms inside a detail are no longer reported as layers that differ from the model.",
+    "de": "Die Füllungen von Räumen innerhalb eines Details werden nicht mehr als vom Modell abweichende Schichten gemeldet."
+  },
+  {
     "en": "The filter by file kind now also offers spreadsheets and text notes.",
     "de": "Der Filter nach Dateiart bietet jetzt auch Tabellen und Textnotizen an."
   },
@@ -12218,6 +12234,10 @@
   {
     "en": "When the AI provider is down, you see a plain message instead of its internal error, and the internal summary of a long conversation no longer appears as an answer.",
     "de": "Wenn der KI-Anbieter nicht verfügbar ist, sehen Sie eine einfache Meldung statt seines internen Fehlers, und die interne Zusammenfassung eines langen Gesprächs erscheint nicht mehr als Antwort."
+  },
+  {
+    "en": "When the ARCHOS window in Archicad goes blank, for example after an update of ARCHOS, it now opens again by itself where you were.",
+    "de": "Wenn das ARCHOS-Fenster in Archicad leer bleibt, zum Beispiel nach einem Update von ARCHOS, öffnet es sich jetzt automatisch wieder an der zuletzt verwendeten Stelle."
   },
   {
     "en": "When the Piloti team answers feedback you sent, you now get a notification in your inbox and on your devices, and it opens the conversation under My feedback.",
