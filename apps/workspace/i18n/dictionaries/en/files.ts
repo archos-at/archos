@@ -3053,6 +3053,7 @@ export const files = {
   },
   rootSort: {
     advanced: 'Advanced',
+    openPoints: 'Open points',
     menuItem: 'Sort all files into folders…',
     title: 'Sort files into folders',
     description: '{productName} proposes a folder for each file at the top level. Nothing moves until you apply.',
