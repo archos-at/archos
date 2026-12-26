@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type JSX } from 'react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { StackedLabel } from '@/components/ui/stacked-label'
 import { useAuth } from '@/adapters/auth'
@@ -76,17 +77,17 @@ export function RunApprovalBar({ run }: { run: RunWithApproval }): JSX.Element {
         </Button>
       )}
       {state === 'filed' && filedId && projectId && (
-        <Button asChild variant="secondary" size="sm" className={DECISION_BUTTON}>
-          <a href={documentFilesHref(projectId, filedId)} data-testid="run-approval-open">
-            {t('approval.openFile')}
-          </a>
+        <Button asChild variant="secondary" size="sm" className={DECISION_BUTTON} data-testid="run-approval-open" data-attr="run-approval-open">
+          <a href={documentFilesHref(projectId, filedId)}>{t('approval.openFile')}</a>
         </Button>
       )}
-      {failed && (
-        <p className="card-caption text-destructive basis-full" role="alert">
-          {t('approval.failed')}
-        </p>
-      )}
+      <Arrival className="basis-full">
+        {failed && (
+          <p className="card-caption text-destructive" role="alert">
+            {t('approval.failed')}
+          </p>
+        )}
+      </Arrival>
     </div>
   )
 }

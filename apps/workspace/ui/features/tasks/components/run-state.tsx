@@ -18,8 +18,8 @@ const DOT: Record<RunOutcome, string | null> = {
   rejected: 'bg-muted-foreground',
   interrupted: 'bg-muted-foreground',
   skipped: 'bg-transparent',
-  failed: 'bg-error',
-  error: 'bg-error',
+  failed: 'bg-danger',
+  error: 'bg-danger',
 }
 
 type Shown = Pick<TaskRunView, 'status' | 'approval'>

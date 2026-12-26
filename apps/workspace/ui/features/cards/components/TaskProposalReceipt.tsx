@@ -130,7 +130,7 @@ function StartRow({ task, onAddSchedule }: { task: ProposedTask; onAddSchedule: 
     <span className="flex flex-wrap items-center gap-x-3">
       {t('brief.onDemand')}
       {onAddSchedule && (
-        <Button variant="link" size="sm" className="h-auto p-0" onClick={onAddSchedule}>
+        <Button variant="link" size="sm" className="h-auto p-0" onClick={onAddSchedule} data-attr="task-proposal-add-schedule">
           {t('brief.addSchedule')}
         </Button>
       )}
@@ -287,6 +287,7 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
             size="sm"
             className={DECISION_BUTTON}
             onClick={() => chat().setComposerPrefill(t('proposal.changePrefill'))}
+            data-attr="task-proposal-change"
           >
             {t('proposal.change')}
           </Button>
@@ -298,12 +299,12 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
         status === 'applied' && (runHref || taskHref) ? (
           <div className="mt-2 flex flex-wrap gap-2">
             {runHref && (
-              <Button asChild size="sm" className={DECISION_BUTTON}>
+              <Button asChild size="sm" className={DECISION_BUTTON} data-attr="task-proposal-open-run">
                 <Link href={runHref}>{t('proposal.openRun')}</Link>
               </Button>
             )}
             {taskHref && (
-              <Button asChild size="sm" variant="secondary" className={DECISION_BUTTON}>
+              <Button asChild size="sm" variant="secondary" className={DECISION_BUTTON} data-attr="task-proposal-open-task">
                 <Link href={taskHref}>{t('proposal.openTask')}</Link>
               </Button>
             )}

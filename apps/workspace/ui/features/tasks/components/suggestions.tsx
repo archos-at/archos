@@ -8,7 +8,7 @@ import { tasksCopy } from '@/i18n/namespaces/tasks'
 import { cn } from '@/lib/utils'
 import { SUGGESTIONS, type Suggestion } from '../lib/suggestions'
 
-const TONE = { open: 'bg-warning', late: 'bg-error', done: 'bg-success', calm: 'bg-muted-foreground' } as const
+const TONE = { open: 'bg-warning', late: 'bg-danger', done: 'bg-success', calm: 'bg-muted-foreground' } as const
 
 /** What the result will look like: a drawn example, never a real file. */
 function ExampleResult({ suggestion }: { suggestion: Suggestion }): JSX.Element {
@@ -16,9 +16,9 @@ function ExampleResult({ suggestion }: { suggestion: Suggestion }): JSX.Element 
   return (
     <span className="bg-desk border-hairline block w-full border-b px-4 pt-3" aria-hidden>
       <span className="bg-sheet border-edge text-meta flex h-20 flex-col gap-1 overflow-hidden rounded-t-md border border-b-0 px-3 pt-2">
-        <span className="text-muted-foreground truncate">{t(`suggestions.${suggestion.key}.file`)}</span>
+        <span className="text-muted-foreground shrink-0 truncate">{t(`suggestions.${suggestion.key}.file`)}</span>
         {suggestion.lines.map((tone, index) => (
-          <span key={index} className="flex items-center gap-2">
+          <span key={index} className="flex shrink-0 items-center gap-2">
             <span className={cn('size-1.5 shrink-0 rounded-full', TONE[tone])} />
             <span className="truncate">{t(`suggestions.${suggestion.key}.line${index + 1}`)}</span>
           </span>

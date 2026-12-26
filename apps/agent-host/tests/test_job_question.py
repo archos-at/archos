@@ -30,7 +30,7 @@ def _request(**overrides: Any) -> JobRequest:
         "input_text": "Offene Punkte sammeln",
         "agent_type": "researcher",
         "agent_config_name": "research_agent",
-        "organization_id": "org-1",
+        "usage_context": {"identity": {"organization_id": "org-1"}},
         "run_id": RUN,
         "parent_conversation_id": CHAT,
     }

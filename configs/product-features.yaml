@@ -427,7 +427,7 @@ features:
       - event: task_template_customized
       - event: task_template_followed
     visits: ['/app/projects/[id]/automation', '/app/projects/[id]/automation/recommended', '/app/projects/[id]/jobs']
-    clicks: [job-save, tasks-new, task-board-row, task-board-runs, task-page-back, task-runs-back, run-link-back, task-row-open, task-row-promote, run-ledger-open, task-page-toggle-enabled, wizard-save-and-run, template-set-up, task-board-rerun, task-page-rerun-latest, rerun-latest, rerun-exact, rerun-change, run-ledger-repeat, task-page-pin, task-page-save-template, template-manage, template-edit, template-edit-save, template-delete, task-template-customize, task-template-follow, grounding-add, grounding-apply, grounding-norm, grounding-norm-pick]
+    clicks: [job-save, tasks-new, task-board-row, task-board-runs, task-page-back, task-runs-back, run-link-back, task-row-open, task-row-promote, run-ledger-open, task-page-toggle-enabled, wizard-save-and-run, template-set-up, task-proposal-add-schedule, task-proposal-change, task-proposal-open-run, task-proposal-open-task, run-approve, run-approval-open, run-of-chat-all, run-ledger-repeat, task-page-pin, task-page-save-template, template-manage, template-edit, template-edit-save, template-delete, task-template-customize, task-template-follow, grounding-add, grounding-apply, grounding-norm, grounding-norm-pick]
   - id: automation.skills
     capability: Work handed to {name}
     label: Skills verwalten
