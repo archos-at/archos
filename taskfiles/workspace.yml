@@ -46,6 +46,12 @@ tasks:
     cmds:
       - bun run type-check {{.CLI_ARGS}}
 
+  features:
+    desc: 'Print the feature map: each use case with its features, then each area with its features and their parts'
+    dir: '{{.UI}}'
+    cmds:
+      - bun scripts/print-features.ts
+
   workspace:blast-radius:
     desc: 'Hold each hub module to the specs it reached when recorded (-- --update rewrites the baseline, -- --top 30 lists the widest)'
     dir: '{{.UI}}'

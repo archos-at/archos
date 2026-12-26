@@ -546,3 +546,14 @@ it('a project’s parties print every address rule with its id and every role to
   for (const page of pages) expect(page.length).toBeLessThanOrEqual(PAGE_CHARS + 1_000)
   expect(pages[0]).toContain('may read the parties but not change them')
 })
+
+it('a help page is read whole: when it helps, every step and where it opens', () => {
+  const read = {
+    page: 'docs.measure', title: 'Messen', summary: 'Strecken messen.', href: '/app/help/features/docs/measure',
+    when: ['Ein Maß fehlt.'], steps: ['Öffnen Sie den Plan.', 'Wählen Sie "Messen".'], ask: 'Miss die Tür.', opens: '/app/projects/p1/files',
+  }
+  const pages = [{ page: 'docs.measure_rooms', title: 'Räume', summary: 'Räume auslesen.', href: '/app/help/features/docs/measure_rooms' }]
+  const text = printed('help-get', { read, pages }, { query: { page: 'docs.measure' } })
+  for (const said of [read.summary, read.when[0], ...read.steps, read.ask, read.opens, read.href, 'docs.measure_rooms']) expect(text).toContain(said)
+  expect(text).not.toContain('Not shown')
+})

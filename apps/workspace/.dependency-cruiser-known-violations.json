@@ -2039,23 +2039,6 @@
   {
     "type": "dependency",
     "from": "ui/features/layout/components/chat-area/chat-message-list.tsx",
-    "to": "ui/features/chat/lib/file-note-chip.ts",
-    "unresolvedTo": "@/features/chat/lib/file-note-chip",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/layout/components/chat-area/chat-message-list.tsx",
     "to": "ui/features/collaboration/components/AwaitingBanner.tsx",
     "unresolvedTo": "@/features/collaboration/components/AwaitingBanner",
     "dependencyTypes": [

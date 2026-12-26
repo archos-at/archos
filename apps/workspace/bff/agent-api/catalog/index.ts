@@ -40,6 +40,7 @@ import { platformSkillOperations } from './platform-skills'
 import { platformSourceOperations } from './platform-sources'
 import { projectIntakeReadingOperations } from './project-intake-reading'
 import { projectsOperations } from './projects'
+import { helpOperations } from './help'
 import { releaseNotesOperations } from './release-notes'
 import { reviewOperations } from './review'
 import { pageOperations } from './pages'
@@ -96,6 +97,7 @@ const unordered = [
   ...organizationOperations,
   ...organizationInvitationOperations,
   ...designSystemOperations,
+  ...helpOperations,
   ...releaseNotesOperations,
   ...platformOperations,
   ...platformKnowledgeOperations,
