@@ -12,11 +12,8 @@ import type { FiledModel } from '@/lib/cad/states/state-wire'
 import { FiledModelStarters, ModelStart, ModelStarters } from './ModelStarters'
 
 const send = vi.fn()
-let address = ''
-vi.mock('next/navigation', async (original) => ({ ...(await original<object>()), useSearchParams: () => new URLSearchParams(address) }))
 beforeEach(() => {
   send.mockClear()
-  address = ''
   useChatStore.setState({ chatSendFn: send })
 })
 
@@ -111,36 +108,4 @@ test('inside the program a linked model offers the one way to the switches, unde
   )
   const way = await screen.findByRole('link', { name: 'Settings for copying to the project' })
   expect(way.getAttribute('href')).toBe('/app/profile#cad-copying')
-})
-
-const startInside = () => (
-  <Inside scene="linked">
-    <ModelStart projectId={PROJECT_ID}>the project itself</ModelStart>
-  </Inside>
-)
-
-test('an item of the program’s own menu asks once what the tile of that name asks, in the new chat', async () => {
-  address = 'new=1&task=stamps'
-  const { rerender } = render(startInside())
-  const tile = await screen.findByRole('button', { name: 'Set stamps' })
-  await waitFor(() => expect(screen.getByTestId('model-start-place').className).not.toContain('invisible'))
-  expect(send).not.toHaveBeenCalled()
-
-  address = 'task=stamps'
-  rerender(startInside())
-  await waitFor(() => expect(send).toHaveBeenCalledTimes(1))
-  rerender(startInside())
-  expect(send).toHaveBeenCalledTimes(1)
-  expect(send.mock.calls[0][0]).toBe(tile.title)
-})
-
-test('a link with a task asks nothing in a browser, nor does a task nobody knows', async () => {
-  address = 'task=stamps'
-  render(<ModelStart projectId="p1" filed={FILED}>the project itself</ModelStart>)
-  expect(send).not.toHaveBeenCalled()
-
-  address = 'task=delete-everything'
-  render(startInside())
-  await screen.findByRole('button', { name: 'Set stamps' })
-  expect(send).not.toHaveBeenCalled()
 })

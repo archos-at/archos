@@ -31,7 +31,6 @@ import { cadCopy } from '@/i18n/namespaces/cad'
 import type { FiledModel } from '@/lib/cad/states/state-wire'
 import type { CadModelView } from '@/lib/cad/wire'
 import { cn } from '@/lib/utils'
-import { useTaskOfProgram } from '../hooks/use-task-of-program'
 import { OpenModelMarks } from './OpenModelMarks'
 import { questionsFor, selectedType, type ModelQuestion } from '../lib/model-questions'
 
@@ -56,7 +55,6 @@ export function ModelStart({ projectId, filed, children }: { projectId?: string;
   const open = useOpenModel()
   const model = open?.model ?? null
   const isAwaited = !model && open?.inside === true && open.stillLooking
-  useTaskOfProgram(open?.inside ? model : null)
   return (
     <div className="flex flex-col gap-4">
       {!model && filed && projectId && !open?.inside && (
