@@ -107,3 +107,28 @@ def test_zones_are_never_updated_without_naming_them(office):
 def test_the_agent_cannot_update_zones_itself(office):
     step = {"command": "elements_update_zones", "params": {"zones": []}}
     assert office.workspace.error("rehearse", change(steps=(step,)))["code"] == "refused"
+
+
+def test_a_room_drawn_by_hand_takes_a_new_outline_and_loses_what_is_cut_out(office):
+    room = of_kind(office, "Zone")[0].with_details(isManual=True)
+    office.archicad.put(room)
+    square = [{"x": x, "y": y} for x, y in ((0, 0), (4, 0), (4, 3), (0, 3))]
+    column = [{"x": x, "y": y} for x, y in ((1, 1), (1, 1.5), (1.5, 1.5), (1.5, 1))]
+    geometry = {"polygonCoordinates": square, "holes": [{"polygonOutline": column}]}
+    params = {"zonesWithDetails": [{"elementId": {"guid": room.guid}, "geometry": geometry}]}
+    step = {"command": "elements_modify_zones", "params": params, "note": "follow the walls"}
+    wanted = change(steps=[step])
+    preview = office.workspace.result("rehearse", wanted)
+    assert [one["area"] for one in preview["outdatedZones"]] == [{"before": round(room.area, 4), "after": 11.75}]
+    answer = office.workspace.result("apply", {**wanted, "basis": preview["basis"]})
+    assert (answer["zonesFollow"], area_archicad_says(office, room.guid)) == (True, room.area)
+    found = followed(office, answer)
+    assert (guids(found["updatedZones"]), found["outdatedZones"]) == ({room.guid}, [])
+    now = office.archicad.element(room.guid)
+    assert (area_archicad_says(office, room.guid), now.details["numberStr"]) == (11.75, room.details["numberStr"])
+
+
+def area_archicad_says(office, guid: str) -> float:
+    params = {"elements": [{"elementId": {"guid": guid}}]}
+    found = office.workspace.result("call", {"name": "elements_get_quantities_of_elements", "params": params})
+    return found["answer"]["quantitiesOfElements"][0]["quantities"]["netArea"]
