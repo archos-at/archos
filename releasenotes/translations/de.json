@@ -5780,6 +5780,10 @@
     "de": "Höhen, Schnittebenen und Mengen, die auf null gerundet werden, werden jetzt mit 0,00 statt -0,00 angezeigt."
   },
   {
+    "en": "Help in ARCHOS now has a page for every use case and every feature your office has, with what it is for and how to do it. You find it in the menu under your name and in the search.",
+    "de": "Die Hilfe in ARCHOS bietet jetzt eine Seite zu jedem Anwendungsfall und jeder Funktion in Ihrem Büro – mit Informationen dazu, wofür sie gedacht sind und wie Sie sie nutzen. Sie finden sie im Menü unter Ihrem Namen und über die Suche."
+  },
+  {
     "en": "Hits that only say something similar now come last, under „Nur sinngemäß ähnlich“, and the count names them apart. When there is no file of a type, the search says so in plain words.",
     "de": "Treffer, die nur etwas Ähnliches aussagen, erscheinen jetzt zuletzt unter „Nur sinngemäß ähnlich“, und die Anzahl weist sie separat aus. Wenn keine Datei eines bestimmten Typs vorhanden ist, weist die Suche in klaren Worten darauf hin."
   },
@@ -11282,6 +11286,10 @@
   {
     "en": "Under a longer answer in a project, Als Aktenvermerk schreiben fills the message box with the request, and Piloti then writes a draft into the project files.",
     "de": "Unter einer längeren Antwort in einem Projekt füllt „Als Aktenvermerk schreiben“ das Eingabefeld mit der passenden Bitte, und Piloti schreibt daraufhin einen Entwurf in die Projektdateien."
+  },
+  {
+    "en": "Under an answer, ARCHOS now also suggests one thing it can do next with it, such as filing the answer as a note for the record or handing it to a colleague.",
+    "de": "Nach einer Antwort schlägt ARCHOS jetzt auch vor, was als Nächstes damit geschehen kann, etwa die Antwort als Aktennotiz abzulegen oder an einen Kollegen weiterzugeben."
   },
   {
     "en": "Under „Belegt durch“, each source now appears exactly once, with its reference. Before, the same source could appear twice, once as a chip that led nowhere.",
