@@ -2,7 +2,7 @@
 
 import * as React from 'react'
 import { usePathname, useRouter } from 'next/navigation'
-import { Building2, Cable, FolderKanban, LogOut, Moon, NotebookText, Plus, Sun, UserRound } from 'lucide-react'
+import { Building2, Cable, CircleHelp, FolderKanban, LogOut, Moon, NotebookText, Plus, Sun, UserRound } from 'lucide-react'
 
 import { useAuth } from '@/adapters/auth/use-auth'
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList, CommandShortcut } from '@/components/ui/command'
@@ -41,6 +41,7 @@ import { useDelayedFlag } from '@/hooks/use-transient-flag'
 import { useTranslations } from '@/i18n'
 import { OWN_CONNECTORS_PAGE } from '@/lib/connectors/pages'
 import { cn } from '@/lib/utils'
+import { HELP_PATH } from '@/lib/features/help-paths'
 import { cadCopy } from '@/i18n/namespaces/cad'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { commonCopy } from '@/i18n/namespaces/common'
@@ -194,6 +195,7 @@ export function CommandPalette({ open, instant = true, onOpenChange, authRequire
     { key: 'all-projects', label: tNav('projectSwitcher.allProjects'), icon: FolderKanban, run: () => openOverviewFor(PROJECT_OVERVIEW_PATH, instant ? 'keyboard' : 'pointer'), jump: 'p' },
     { key: 'organization', label: tNav('userMenu.organization'), icon: Building2, run: () => router.push('/app/organization'), jump: 'o' },
     ...(cadWayIn ? menuCadPlaces().map((place) => ({ key: `cad-${place}`, label: tCad(CAD_PLACES[place].title), icon: MENU_ENTRY_OF[place].icon, run: () => router.push(CAD_PLACES[place].path) })) : []),
+    { key: 'help', label: tNav('userMenu.help'), icon: CircleHelp, run: () => router.push(HELP_PATH) },
     { key: 'profile', label: tNav('userMenu.profile'), icon: UserRound, run: () => router.push('/app/profile') },
     ...(showConnectors ? [{ key: 'connectors', label: tNav('sections.connectors'), icon: Cable, run: () => router.push(OWN_CONNECTORS_PAGE) }] : []),
     { key: 'toggle-theme', label: t('toggleTheme'), icon: theme === 'dark' ? Sun : Moon, run: toggleTheme, changesSomething: true },

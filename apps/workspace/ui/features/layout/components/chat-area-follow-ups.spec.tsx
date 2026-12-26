@@ -1,6 +1,7 @@
 import { render, screen } from '@/test-utils'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { ChatArea } from './ChatArea'
+import { FeatureOffersProvider } from '@/features/feature-offers/offers-provider'
 import type { ChatStoreWithHydration } from '@/features/chat/store'
 import type { StoredThinkingStep } from '@/lib/conversations/message-provenance'
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
@@ -142,7 +143,7 @@ vi.mock('@/features/collaboration/hooks/use-sharing', () => ({
   })),
 }))
 
-describe('ChatArea — the Aktenvermerk chip sits under its answer', () => {
+describe('ChatArea — the offer to write a note for the file sits under its answer', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockSharedThread = { ...INERT_SHARED_THREAD }
@@ -183,7 +184,11 @@ describe('ChatArea — the Aktenvermerk chip sits under its answer', () => {
 
   test('renders in the answer row, after the answer, once it has settled', () => {
     use(state(false))
-    render(<ChatArea isAuthenticated={true} />)
+    render(
+      <FeatureOffersProvider offers={{ held: ['docs.agent_authored'], standing: {} }}>
+        <ChatArea isAuthenticated={true} />
+      </FeatureOffersProvider>
+    )
 
     const rail = screen.getByTestId('follow-ups-rail')
     expect(document.getElementById('message-answer-1')!.contains(rail)).toBe(true)
@@ -196,13 +201,21 @@ describe('ChatArea — the Aktenvermerk chip sits under its answer', () => {
 
   test('is not offered while the answer is still streaming or revealing', () => {
     use(state(true))
-    const { unmount } = render(<ChatArea isAuthenticated={true} />)
+    const { unmount } = render(
+      <FeatureOffersProvider offers={{ held: ['docs.agent_authored'], standing: {} }}>
+        <ChatArea isAuthenticated={true} />
+      </FeatureOffersProvider>
+    )
     expect(screen.queryByTestId('follow-ups-rail')).not.toBeInTheDocument()
     unmount()
 
     useAnswerRevealStore.setState({ revealingId: 'answer-1' })
     use(state(false))
-    render(<ChatArea isAuthenticated={true} />)
+    render(
+      <FeatureOffersProvider offers={{ held: ['docs.agent_authored'], standing: {} }}>
+        <ChatArea isAuthenticated={true} />
+      </FeatureOffersProvider>
+    )
     expect(screen.queryByTestId('follow-ups-rail')).not.toBeInTheDocument()
   })
 })

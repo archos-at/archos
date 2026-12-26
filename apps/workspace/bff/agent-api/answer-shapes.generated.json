@@ -4374,6 +4374,14 @@
     "  ticketNumber: number | null;",
     "}"
   ],
+  "help-get": [
+    "{ pages: HelpPageRow[]; read: HelpPageText | null }",
+    "HelpPageRow = { href: string; page: string; summary: string; title: string }",
+    "HelpPageText = {",
+    "  ask: string | null; href: string; opens: string | null; page: string; steps: string[]; summary: string;",
+    "  title: string; when: string[];",
+    "}"
+  ],
   "hold-create": [
     "{",
     "  id: string; createdAt: string; createdBy: string; entityId: string;",

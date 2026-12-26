@@ -570,6 +570,7 @@ export const EXPOSURE = {
   'control-change#web-search': withheld('external-service', 'switches the web search provider the agent answers with; a calling agent has its own web search'),
   'control-change#zdr': withheld('product-config', 'whether model providers may keep data; a product privacy setting a person decides'),
   'preference-get#release-notes': OFFERED,
+  'preference-get#help': OFFERED,
   'preference-get#release-notice': withheld('ui-state', 'whether the person wants a mark on the weekly summary; their own setting'),
   'preference-change#release-notice': withheld('ui-state', 'whether the person wants a mark on the weekly summary; theirs to set'),
   'preference-change#release-seen': withheld('ui-state', 'whether this person has closed the mark on the weekly summary; their own screen'),
