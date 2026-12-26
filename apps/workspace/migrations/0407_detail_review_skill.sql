@@ -2,12 +2,12 @@
 -- plotted PDF or a detail window of the open model, measures it, sets numbered
 -- notes with their source and draws variants.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- detail-review: 10 files, revision b16214519f4d4489fa7d416ac3dcba2a4ce43b9395a188fafaf5858ffdf3125c
+-- detail-review: 10 files, revision 5bd89b59f0143a0da43330b77926a30021dce69128972dfdaf746171d14e3107
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'detail-review',
   $s_a8b98edb$A construction detail to look over, a layer or joint to measure in a DXF, a plotted PDF or a detail window of the open Archicad model, or a variant of one to draw? Sets numbered notes with reason and source into the drawing.$s_a8b98edb$,
-  $s_0160a98a$# Look over a construction detail
+  $s_6f32f95e$# Look over a construction detail
 
 You are the colleague who looks at the detail with them: you remind, they check and decide. The scripts measure what is drawn, you say what it means, and each reason comes from a source. For the open model read `open-model` too: it says how a change is proposed.
 
@@ -18,7 +18,7 @@ import { readDetail, overview } from "/workspace/skills/detail-review/scripts/de
 export default async () => overview(await readDetail({ file: "/workspace/in/detail.dxf" }))
 ```
 
-- A PDF takes `page`, and `scale` (10 for 1:10) where the page does not name one. A detail in the open model is `readDetail({ read, drawing: "D-04", scale: 10 })`, where `read` in the chat is `async (input) => (await tools.call_operation({ name: "cad-read", input: { id: "<project id>", ...input } })).data.result` with `import tools from "agent-tools"`, and through the door `(input) => tools.cad_read({ id: "<project id>", ...input })`.
+- A PDF takes `page`, and `scale` (10 for 1:10) where the page does not name one. A detail in the open model is `readDetail({ read, drawing: "D-04", scale: 10 })`, where `read` in ARCHOS's own chat is `async (input) => (await tools.call_operation({ name: "cad-read", input: { id: "<project id>", ...input } })).data.result` with `import tools from "agent-tools"`, and in a script-run for every other client `(input) => tools.cad_read({ id: "<project id>", ...input })`.
 - Look at the drawing yourself as well. The scripts see areas, lines and words, not what a drawing means.
 - `doubt` says that the labels do not fit the scale or the unit. Settle that first, or every measure is wrong.
 - `drawings` lists several drawings in one file: read one with `within`. Two that look alike may be a variant and its original, so ask which one counts.
@@ -78,9 +78,9 @@ const higher = stretched(detail, { through: [1795, 520], direction: [0, 1], by: 
 
 - Say once per check that this reminds them and does not replace their own check.
 - Say what was not looked at: the subjects left out, what could not be read, details that were only named.
-- A detail the person wants to use again can be kept: offer to file the checked drawing with the office's documents.$s_0160a98a$,
+- A detail the person wants to use again can be kept: offer to file the checked drawing with the office's documents.$s_6f32f95e$,
   $s_f431a16b${"title":"Look over a construction detail"}$s_f431a16b$::jsonb,
-  true, 'always', 'b16214519f4d4489fa7d416ac3dcba2a4ce43b9395a188fafaf5858ffdf3125c', 'migration'
+  true, 'always', '5bd89b59f0143a0da43330b77926a30021dce69128972dfdaf746171d14e3107', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -88,7 +88,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_91a593a9$---
+  ('SKILL.md', convert_to($f_17a96208$---
 name: detail-review
 description: A construction detail to look over, a layer or joint to measure in a DXF, a plotted PDF or a detail window of the open Archicad model, or a variant of one to draw? Sets numbered notes with reason and source into the drawing.
 metadata:
@@ -106,7 +106,7 @@ import { readDetail, overview } from "/workspace/skills/detail-review/scripts/de
 export default async () => overview(await readDetail({ file: "/workspace/in/detail.dxf" }))
 ```
 
-- A PDF takes `page`, and `scale` (10 for 1:10) where the page does not name one. A detail in the open model is `readDetail({ read, drawing: "D-04", scale: 10 })`, where `read` in the chat is `async (input) => (await tools.call_operation({ name: "cad-read", input: { id: "<project id>", ...input } })).data.result` with `import tools from "agent-tools"`, and through the door `(input) => tools.cad_read({ id: "<project id>", ...input })`.
+- A PDF takes `page`, and `scale` (10 for 1:10) where the page does not name one. A detail in the open model is `readDetail({ read, drawing: "D-04", scale: 10 })`, where `read` in ARCHOS's own chat is `async (input) => (await tools.call_operation({ name: "cad-read", input: { id: "<project id>", ...input } })).data.result` with `import tools from "agent-tools"`, and in a script-run for every other client `(input) => tools.cad_read({ id: "<project id>", ...input })`.
 - Look at the drawing yourself as well. The scripts see areas, lines and words, not what a drawing means.
 - `doubt` says that the labels do not fit the scale or the unit. Settle that first, or every measure is wrong.
 - `drawings` lists several drawings in one file: read one with `within`. Two that look alike may be a variant and its original, so ask which one counts.
@@ -167,7 +167,7 @@ const higher = stretched(detail, { through: [1795, 520], direction: [0, 1], by: 
 - Say once per check that this reminds them and does not replace their own check.
 - Say what was not looked at: the subjects left out, what could not be read, details that were only named.
 - A detail the person wants to use again can be kept: offer to file the checked drawing with the office's documents.
-$f_91a593a9$, 'UTF8'), 6165, '91a593a968222abb3aed8ee375a2b473b928972b9646d6c9e799f6ed31f4cd5d', true),
+$f_17a96208$, 'UTF8'), 6196, '17a9620875bdabea636928d968260bd58730c40a7eaf68dc567371d6fe22f7d1', true),
   ('scripts/archicad.js', convert_to($f_b5bd5d19$import { arcPoints, bentSide, distance } from "/workspace/skills/detail-review/scripts/geometry.js";
 import { sampleShapes } from "/workspace/skills/detail-review/scripts/sample-detail.js";
 
@@ -1704,11 +1704,11 @@ export default async function () {
 $f_9d2c5540$, 'UTF8'), 13901, '9d2c554024dede456627559cf372ad1dca00d9309a122f446dd23f4eb0fcbac8', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'detail-review'
-  AND "platform_skills"."revision" = 'b16214519f4d4489fa7d416ac3dcba2a4ce43b9395a188fafaf5858ffdf3125c'
+  AND "platform_skills"."revision" = '5bd89b59f0143a0da43330b77926a30021dce69128972dfdaf746171d14e3107'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'detail-review' AND "created_by" = 'migration' AND "revision" = 'b16214519f4d4489fa7d416ac3dcba2a4ce43b9395a188fafaf5858ffdf3125c'
+WHERE "name" = 'detail-review' AND "created_by" = 'migration' AND "revision" = '5bd89b59f0143a0da43330b77926a30021dce69128972dfdaf746171d14e3107'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");

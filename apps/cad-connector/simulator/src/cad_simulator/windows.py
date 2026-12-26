@@ -1,5 +1,5 @@
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from uuid import uuid4
 
 from cad_simulator import drawing, writing
@@ -7,7 +7,6 @@ from cad_simulator.archicad import FLOOR_PLAN, Archicad, CommandError
 from cad_simulator.attributes import CONCRETE, DRAWING_LAYER, LAYERS, WOOL, attribute_guid
 from cad_simulator.building import Element
 from cad_simulator.properties import named_guid
-from cad_simulator.reading import element_ids
 
 SUCCESS = {"success": True}
 SEEN_ELSEWHERE_SINCE = 29
@@ -38,23 +37,6 @@ def databases(archicad: Archicad, given: dict) -> dict:
     }
 
 
-def all_elements(archicad: Archicad, given: dict) -> dict:
-    asked = [one["databaseId"]["guid"].upper() for one in given.get("databases", [])] or [FLOOR_PLAN]
-    unknown = [guid for guid in asked if guid != FLOOR_PLAN and guid not in archicad.windows]
-    found = [one.guid for one in archicad.elements.values() if _window(archicad, one) in asked and not one.former]
-    answer: dict = {"elements": element_ids(found)}
-    if "databases" in given:
-        missing = CommandError("The database does not exist.").as_item()
-        answer["executionResultForDatabases"] = [
-            {"success": False, **missing} if guid in unknown else SUCCESS for guid in asked
-        ]
-    return answer
-
-
-def _window(archicad: Archicad, element: Element) -> str:
-    return element.window if element.window in archicad.windows else FLOOR_PLAN
-
-
 def details(archicad: Archicad, given: dict) -> dict:
     answer = drawing.drawn_details(archicad, given)
     if archicad.version >= SEEN_ELSEWHERE_SINCE or given.get("readFromOtherDatabases"):
@@ -66,7 +48,7 @@ def details(archicad: Archicad, given: dict) -> dict:
     return answer
 
 
-def _hatch(given: dict) -> dict:
+def hatch(given: dict) -> dict:
     return {"zCoordinate": 0.0, "contourPenIndex": 1, **given}
 
 
@@ -94,7 +76,7 @@ def _text(given: dict) -> dict:
     }
 
 
-def _label(given: dict) -> dict:
+def label(given: dict) -> dict:
     line = {"hasLeaderLine": True, **given.get("leaderLine", {})}
     return {
         "labelClass": "Text",
@@ -186,12 +168,12 @@ def modify_labels(archicad: Archicad, given: dict) -> dict:
     return {"executionResults": results}
 
 
-create_hatches = _creates("Hatch", "hatchesData", _hatch, writing.create_hatches)
+create_hatches = _creates("Hatch", "hatchesData", hatch, writing.create_hatches)
 create_lines = _creates("Line", "linesData", _line)
 create_polylines = _creates("PolyLine", "polylinesData", _line)
 create_circles = _creates("Circle", "circlesData", _circle)
 create_texts = _creates("Text", "textsData", _text)
-create_labels = _creates("Label", "labelsData", _label, drawing.create_labels)
+create_labels = _creates("Label", "labelsData", label, drawing.create_labels)
 modify_hatches = _modifies("Hatch", "hatchesWithDetails", _changed_outline)
 modify_polylines = _modifies("PolyLine", "polylinesWithDetails", _changed_outline)
 modify_texts = _modifies("Text", "textsWithDetails", _changed_text)
@@ -201,7 +183,7 @@ def _outline(*corners: tuple[float, float]) -> list[Point]:
     return [{"x": x, "y": y} for x, y in corners]
 
 
-def _box(left: float, low: float, right: float, high: float) -> list[Point]:
+def box(left: float, low: float, right: float, high: float) -> list[Point]:
     return _outline((left, low), (right, low), (right, high), (left, high))
 
 
@@ -211,8 +193,8 @@ ROOF_EDGE = (
         CONCRETE,
         _outline((0, 0), (1.8, 0), (1.8, -0.3), (2, -0.3), (2, 0.8), (1.8, 0.8), (1.8, 0.22), (0, 0.22)),
     ),
-    ("roof insulation", WOOL, _box(0, 0.22, 1.8, 0.4)),
-    ("facade insulation", WOOL, _box(2, -0.3, 2.16, 0.8)),
+    ("roof insulation", WOOL, box(0, 0.22, 1.8, 0.4)),
+    ("facade insulation", WOOL, box(2, -0.3, 2.16, 0.8)),
 )
 ROOF_LABELS = (
     ("Dämmung 18 cm", (0.9, 0.31), (0.9, 1.0)),
@@ -234,7 +216,7 @@ def draw_roof_edge(archicad: Archicad, number: str = "D-04", name: str = "Attika
         part: draw(
             archicad,
             "Hatch",
-            _hatch(
+            hatch(
                 {"coordinates": outline, "buildingMaterialId": {"guid": attribute_guid("BuildingMaterial", material)}}
             ),
             window,
@@ -244,7 +226,7 @@ def draw_roof_edge(archicad: Archicad, number: str = "D-04", name: str = "Attika
     for text, tip, at in ROOF_LABELS:
         end = {"x": at[0], "y": at[1]}
         places = {"begCoordinate": {"x": tip[0], "y": tip[1]}, "midCoordinate": end, "endCoordinate": end}
-        drawn[text] = draw(archicad, "Label", _label({"text": text, **places}), window)
+        drawn[text] = draw(archicad, "Label", label({"text": text, **places}), window)
     drawn["drip edge"] = draw(
         archicad, "Line", _line({"begCoordinate": {"x": 1.78, "y": 0.8}, "endCoordinate": {"x": 2.2, "y": 0.8}}), window
     )
@@ -253,7 +235,3 @@ def draw_roof_edge(archicad: Archicad, number: str = "D-04", name: str = "Attika
 
 def shown_in(archicad: Archicad, window: str) -> Sequence[Element]:
     return [one for one in archicad.elements.values() if one.window == window]
-
-
-def renamed(archicad: Archicad, window: str, name: str) -> None:
-    archicad.windows = {**archicad.windows, window: replace(archicad.windows[window], name=name)}

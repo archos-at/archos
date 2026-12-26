@@ -87,6 +87,7 @@ class Archicad:
     elements: dict[str, Element] = field(default_factory=apartment_building)
     layouts: dict[str, Layout] = field(default_factory=layout_book)
     windows: dict[str, Any] = field(default_factory=dict)
+    axes: dict[str, tuple] = field(default_factory=dict)
     selection: tuple[str, ...] = ()
     highlight: Highlight = field(default_factory=Highlight)
     window: str = "3DModel"

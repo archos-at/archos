@@ -794,6 +794,82 @@ export default async function () {
   assert.match(refused[1], /other corners than before/);
 });
 
+const detailMatch = { skip: folders.has("detail-model-match") ? false : "SKILLS_DIR holds no detail-model-match skill" };
+const MATCH = `${DETAIL}
+import { listed, matched } from "${MOUNT}detail-model-match/scripts/match.js";
+import { matchAll } from "${MOUNT}detail-model-match/scripts/all.js";
+import { detailAsModel, detailChange, modelChange, sameBuildUp } from "${MOUNT}detail-model-match/scripts/adjust.js";
+import { sampleModel } from "${MOUNT}detail-model-match/scripts/sample-model.js";
+const box = (left, low, right, high) => [[left, low], [right, low], [right, high], [left, high]];
+const built = ({ facade = 160, right = 0, layers = [["Gravel", 50], ["Membrane", 10], ["Insulation", 180]] } = {}) => [
+  { type: "Slab", id: "1", material: "Concrete", corners: box(-4000, 0, 2000, 220) },
+  { type: "Wall", id: "2", material: "Concrete", corners: box(1800 + right, 220, 2000 + right, 800) },
+  { type: "Wall", id: "3", material: "Concrete", corners: box(1800 + right, -2500, 2000 + right, 0) },
+  { type: "Wall", id: "4", material: "Insulation", corners: box(2000 + right, -2500, 2000 + right + facade, 800) },
+  { type: "Slab", id: "5", layers, corners: box(-4000, 220, 1800, 220 + layers.reduce((sum, [, mm]) => sum + mm, 0)) },
+];
+const brief = ({ findings }) => findings.map(({ kind, label, detail, model, differs, axis, goesAlong = [], propose }) => [kind, label, detail ?? null, model ?? null, differs, axis ? axis.detail + ":" + axis.model : null, goesAlong.length, propose.side].join(" | "));
+const seen = async (options) => { const read = sampleModel(options); return brief(await matched(read, await readDetail({ read, drawing: "D-04" }))); };`;
+
+test("a detail is measured against the model it was cut from, in either version and wherever it lies in its window", detailMatch, async () => {
+  const source = `${MATCH}
+export default async function () {
+  const shapes = sampleShapes();
+  const go = ([x, y]) => [x + 5000, y - 700];
+  const moved = { ...shapes, areas: shapes.areas.map((one) => ({ ...one, corners: one.corners.map(go) })), labels: shapes.labels.map((one) => ({ ...one, at: go(one.at), tip: go(one.tip) })) };
+  const refused = async (work) => { try { await work(); return null; } catch (error) { return error.message.split(",")[0].split(":")[0]; } };
+  return {
+    fits: await seen({ solids: built() }),
+    fitsAsOneBody: await seen({ solids: built(), modern: false }),
+    fitsAsOneLayer: await seen({ solids: built({ layers: [["Insulation", 240]] }) }),
+    differs: await seen(), differsAsOneBody: await seen({ modern: false }), differsWhereMoved: await seen({ details: [["D-04", "Attika", moved]] }),
+    facade: await seen({ solids: built({ facade: 140 }) }), shifted: await seen({ solids: built({ right: 20 }) }),
+    unmarked: await refused(() => seen({ marked: false })),
+    elsewhere: await refused(() => seen({ solids: [{ type: "Wall", id: "1", material: "Concrete", corners: box(-90, 600, -60, 700) }] })),
+  };
+}`;
+  const body = await run("detail model match measures", source, mountOf("detail-model-match"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { value: result } = body;
+  const differs = ["thickness | Dämmung 18 cm | 180 | 160 | -20 |  | 1 | model", "edge | Stahlbeton 22 cm |  |  | -50 |  | 1 | detail"];
+  assert.deepEqual([result.fits, result.fitsAsOneBody, result.fitsAsOneLayer], [[], [], []]);
+  assert.deepEqual([result.differs, result.differsAsOneBody, result.differsWhereMoved], [differs, differs, differs]);
+  assert.deepEqual(result.facade, ["thickness | WDVS 16 cm | 160 | 140 | -20 | 260:240 | 0 | model"]);
+  assert.deepEqual(result.shifted, ["position | Stahlbeton 22 cm |  |  | 20 | 100:120 | 1 | detail"]);
+  assert.match(result.unmarked, /^No marker leads to D-04 Attika/);
+  assert.match(result.elsewhere, /^The detail and the model do not lie on each other/);
+});
+
+test("an outdated detail does not count, a twin is asked about, and either side is brought in line", detailMatch, async () => {
+  const source = `${MATCH}
+export default async function () {
+  const same = sampleShapes();
+  const read = sampleModel({ details: [["D-04", "Attika", same], ["D-05", "Attika alt", same], ["D-06", "Sockel", same], ["D-06b", "Sockel", same]] });
+  const all = await matchAll(read);
+  const alsoOld = await matchAll(read, { only: ["D-05"] });
+  let detail = await readDetail({ read, drawing: "D-04" });
+  let found = await matched(read, detail);
+  const guids = await sameBuildUp(read, found, "D1");
+  const model = modelChange(found, "D1", { guids, name: "Roof 23", note: "Thicker insulation." }).change;
+  const wall = modelChange(found, "D2", { note: "Higher parapet." }).change.steps[0].params.wallsWithDetails[0];
+  const first = detailAsModel(detail, found, "D1");
+  const redrawn = detailChange(detail, first, { note: "As built." }).change.steps.map(({ command }) => command);
+  while (found.findings.length) { detail = detailAsModel(detail, found, found.findings[0].key).detail; found = await matched(read, detail); }
+  return {
+    differ: all.differ.map((one) => one.detail), outdated: all.outdated, ask: all.ask.map((one) => one.detail), alsoOld: alsoOld.differ.map((one) => one.detail),
+    skins: model.steps[0].params.compositeDataArray[0].skins.map(({ thickness, type }) => [thickness, type]), sets: model.sets.map(({ value, guids: own }) => [value, own.length]), height: wall.height,
+    words: first.labelsToChange.map(({ text }) => text), apart: [first.opens.length, first.overlaps.length], redrawn, left: listed(found).findings, shiftedByThem: found.shiftedByThem.map(({ label, differs, way }) => [label, differs, way]),
+  };
+}`;
+  const body = await run("detail model match adjusts", source, mountOf("detail-model-match"));
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, {
+    differ: ["D-04 Attika"], outdated: [{ detail: "D-05 Attika alt", why: 'named "alt"' }], ask: ["D-06 Sockel", "D-06b Sockel"], alsoOld: ["D-05 Attika alt"],
+    skins: [[0.05, "Other"], [0.18, "Core"]], sets: [["Roof 23", 1]], height: 0.58,
+    words: ["Dämmung 18 cm"], apart: [0, 0], redrawn: ["elements_modify_hatches", "elements_modify_labels"], left: [], shiftedByThem: [["Kies 5 cm", 10, "down"]],
+  });
+});
+
 test("a room from the office's favorites hangs its openings on its own walls, and one that does not fit is refused", { skip: folders.has("office-rooms") ? false : "SKILLS_DIR holds no office-rooms skill" }, async () => {
   const source = `import { roomSteps } from "${MOUNT}office-rooms/scripts/room.js";
 export default async function () {

@@ -2843,6 +2843,13 @@
       "when": 1798289160000,
       "tag": "0408_detail_returns_skill",
       "breakpoints": true
+    },
+    {
+      "idx": 409,
+      "version": "7",
+      "when": 1798289220000,
+      "tag": "0409_detail_model_match_skill",
+      "breakpoints": true
     }
   ]
 }

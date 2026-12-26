@@ -150,7 +150,6 @@ class PlannedStep:
 
     @property
     def in_a_drawing(self) -> bool:
-        """Drawn in a detail, worksheet or section, where no story has to be shown for it."""
         named = self.params.get(DATABASE)
         guid = named.get("guid", "") if isinstance(named, dict) else ""
         return bool(guid) and guid.lower() != FLOOR_PLAN[0]["databaseId"]["guid"]
