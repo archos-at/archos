@@ -1,0 +1,11 @@
+---
+# area: bim
+# date: 2026-12-26
+features:
+  - >
+    Ask the agent to count everything in your open Archicad model and you get an Excel file with a count and lists of
+    doors, windows and rooms. Later it tells you whether the file is still up to date and refreshes it, with your own
+    notes and columns kept beside their element.
+  - >
+    The agent can draw a whole rectangular room into your open Archicad model from your office's own favorites, such as
+    a classroom with its walls, windows and door. You see the room before anything is drawn.
