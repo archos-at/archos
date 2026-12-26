@@ -1,6 +1,7 @@
 import { placeKeysOf } from './match'
 import { houseKey, streetKey } from './normalize'
 import type { Reading } from './readings'
+import { soundOf } from './spelling'
 import type { RegisterRow, StreetRow } from './store'
 
 type Score = number[]
@@ -28,7 +29,13 @@ export function rankStreets(rows: readonly StreetRow[], reading: Reading, limit:
   const places = reading.place ? placeKeysOf(reading.place) : []
   return byScore(
     rows,
-    (row) => [flag(row.streetKey === prefix), flag(inPlace(row.placeKeys, places)), flag(row.postcode === reading.postcode), row.addressCount],
+    (row) => [
+      flag(row.streetKey === prefix),
+      flag(soundOf(row.streetKey) === soundOf(prefix)),
+      flag(inPlace(row.placeKeys, places)),
+      flag(row.postcode === reading.postcode),
+      row.addressCount,
+    ],
     (a, b) => a.streetName.localeCompare(b.streetName) || a.postcode.localeCompare(b.postcode)
   ).slice(0, limit)
 }

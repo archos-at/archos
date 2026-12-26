@@ -1,4 +1,5 @@
 import { countryOf, doorOf, parseAddress, postcodeAndPlace, type ParsedAddress, type PostalPart } from './parse'
+import { tidyLine } from './spelling'
 import { splitUnit } from './unit'
 
 export interface Reading {
@@ -117,7 +118,7 @@ function unique(readings: readonly Loose[]): Loose[] {
 }
 
 export function looseReadings(typed: string): Reading[] {
-  const { line, unit } = splitUnit(typed.replace(/\s+/g, ' ').trim())
+  const { line, unit } = splitUnit(tidyLine(typed))
   if (!line) return []
   const segments = line.split(',').map((part) => part.trim()).filter(Boolean)
   const readings = segments.length > 1 ? [commaReading(segments)].filter((reading): reading is Loose => reading !== null) : spaceReadings(line)

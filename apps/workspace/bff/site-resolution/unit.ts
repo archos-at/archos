@@ -29,3 +29,13 @@ export function splitUnit(line: string): { line: string; unit: string | null } {
 export function unitOnRow(rowHouseKey: string, typedHouseKey: string, unit: string | null): string | null {
   return unit && rowHouseKey !== typedHouseKey ? unit : null
 }
+
+const HYPHENED = /^(\d+)([a-z]?)-(\d+)([a-z]?)$/i
+
+export function behindHyphen(houseNumber: string): { building: string; unit: string | null } | null {
+  const match = HYPHENED.exec(houseNumber)
+  if (!match) return null
+  const [, from, letter, to, toLetter] = match
+  const range = Number(to) > Number(from) && (Number(to) - Number(from)) % 2 === 0
+  return { building: `${from}${letter}`, unit: range ? null : `/${to}${toLetter}` }
+}

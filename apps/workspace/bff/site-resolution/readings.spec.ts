@@ -26,6 +26,9 @@ describe('reading a line typed without commas', () => {
     ['Waldweg 28/2, 2020 Hollabrunn', reading('Waldweg', '28', '2020', 'Hollabrunn', null, '/2')],
     ['Waldweg Hollabrunn 28/2, 2020 Hollabrunn', reading('Waldweg Hollabrunn', '28', '2020', 'Hollabrunn', null, '/2')],
     ['Waldweg 28 Stiege 2 Top 5 Hollabrunn', reading('Waldweg', '28', null, 'Hollabrunn', null, ' Stiege 2 Top 5')],
+    ['Waldweg28-2', reading('Waldweg', '28-2', null, null)],
+    ['waldweg28top2', reading('waldweg', '28', null, null, null, ' top 2')],
+    ['Waldweg 28 – 2, 2020-Hollabrunn', reading('Waldweg', '28-2', '2020', 'Hollabrunn')],
     ['Waldweg 28, 2020 Hollabrunn', reading('Waldweg', '28', '2020', 'Hollabrunn')],
   ])('%s', (typed, expected) => {
     expect(looseReadings(typed)[0]).toEqual(expected)

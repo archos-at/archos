@@ -1,11 +1,12 @@
 import type { GeocodingClient } from '@/lib/geocoding/client'
 import { GEOCODE_DEFAULT_LIMIT, type GeocodeResult } from '@/lib/geocoding/types'
 import type { SiteResolutionClient } from '@/lib/site-resolution/client'
-import type { SiteCandidate, StreetSuggestion } from '@/lib/site-resolution/wire'
+import type { PlaceSuggestion, SiteCandidate, StreetSuggestion } from '@/lib/site-resolution/wire'
 
 export type AddressOption =
   | { kind: 'address'; site: SiteCandidate }
   | { kind: 'street'; street: StreetSuggestion }
+  | { kind: 'town'; town: PlaceSuggestion }
   | { kind: 'map'; place: GeocodeResult }
 
 export interface AddressSearchUpdate {
@@ -32,9 +33,7 @@ async function registerSuggestions(sites: SiteResolutionClient, query: string, s
   try {
     const answer = await sites.search(query, { signal })
     if (answer === 'off') return 'off'
-    const options = answer.suggestions.map((suggestion): AddressOption =>
-      suggestion.kind === 'address' ? { kind: 'address', site: suggestion.site } : { kind: 'street', street: suggestion.street }
-    )
+    const options = answer.suggestions.map((suggestion): AddressOption => (suggestion.kind === 'place' ? { kind: 'town', town: suggestion.place } : suggestion))
     return { options, attribution: answer.attribution }
   } catch {
     return { options: [], attribution: null }

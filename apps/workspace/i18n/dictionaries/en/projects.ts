@@ -333,6 +333,7 @@ export const projects = {
     address: {
       searching: 'Searching…',
       suggestions: 'Address suggestions',
+      nothing: 'No matching address found.',
       keepTyped: 'Or leave it as it is: {productName} takes the address as you type it.',
       attribution: '© OpenStreetMap contributors',
       checked: 'Checked in the address register',

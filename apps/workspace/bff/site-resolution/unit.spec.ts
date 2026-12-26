@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { isUnit, splitUnit, unitOnRow } from './unit'
+import { behindHyphen, isUnit, splitUnit, unitOnRow } from './unit'
 
 describe('the unit after a house number', () => {
   it.each([
@@ -36,5 +36,12 @@ describe('the unit after a house number', () => {
     expect(unitOnRow('28', '28/2', '/2')).toBe('/2')
     expect(unitOnRow('28/2', '28/2', '/2')).toBeNull()
     expect(unitOnRow('28', '28', null)).toBeNull()
+  })
+
+  it('reads what follows a hyphen as the door, unless it can be the other end of a range', () => {
+    expect(behindHyphen('28-2')).toEqual({ building: '28', unit: '/2' })
+    expect(behindHyphen('3a-12')).toEqual({ building: '3a', unit: '/12' })
+    expect(behindHyphen('12-16')).toEqual({ building: '12', unit: null })
+    expect(behindHyphen('28')).toBeNull()
   })
 })

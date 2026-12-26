@@ -339,6 +339,7 @@ export const projects: typeof en.projects = {
     address: {
       searching: 'Suche läuft…',
       suggestions: 'Adressvorschläge',
+      nothing: 'Keine passende Adresse gefunden.',
       keepTyped: 'Oder einfach so lassen: {productName} übernimmt die Adresse, wie Sie sie tippen.',
       attribution: '© OpenStreetMap-Mitwirkende',
       checked: 'Im Adressregister geprüft',

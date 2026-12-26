@@ -2,6 +2,7 @@ import 'server-only'
 import { sql, type SQL } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withTenant } from '@/lib/db/tenant-context'
+import { nearSpellings, soundOf, soundReplacements } from './spelling'
 
 export const MAX_MATCHES = 50
 
@@ -109,6 +110,7 @@ export async function findByAddressId(organizationId: string, register: string, 
 }
 
 export const MAX_PREFIX_ROWS = 200
+const MAX_PLACE_ROWS = 400
 
 export interface StreetRow {
   release: ActiveRelease
@@ -142,6 +144,7 @@ export interface PrefixQuery {
   streetPrefix: string
   postcode: string | null
   placePrefixes: readonly string[] | null
+  loosely?: boolean
 }
 
 function placeFilter(keys: SQL, prefixes: readonly string[] | null) {
@@ -150,8 +153,16 @@ function placeFilter(keys: SQL, prefixes: readonly string[] | null) {
   return sql`AND EXISTS (SELECT 1 FROM unnest(${keys}) AS k WHERE k LIKE ANY(${sql.param(patterns)}::text[]))`
 }
 
-export async function findStreetsByPrefix(organizationId: string, query: PrefixQuery): Promise<StreetRow[]> {
-  if (query.releaseIds.length === 0 || !query.streetPrefix) return []
+function heard(key: SQL): SQL {
+  return soundReplacements().reduce((spoken, [spelled, sound]) => sql`replace(${spoken}, ${spelled}, ${sound})`, key)
+}
+
+function near(key: SQL, typed: string, narrowed: boolean): SQL {
+  const alike = sql`${heard(key)} LIKE ANY(${sql.param(nearSpellings(typed))}::text[])`
+  return narrowed ? alike : sql`${key} LIKE ${`${typed[0]}%`} AND ${alike}`
+}
+
+async function streetsWhere(organizationId: string, query: Omit<PrefixQuery, 'streetPrefix'>, street: SQL, first: SQL): Promise<StreetRow[]> {
   const rows = await withTenant({ organizationId }, () =>
     getDb().execute<RawStreet>(sql`
       SELECT s.release_id, r.register, r.reference_date, r.attribution, s.street_key, s.postcode, s.municipality_code,
@@ -159,10 +170,10 @@ export async function findStreetsByPrefix(organizationId: string, query: PrefixQ
       FROM address_register_streets s
       JOIN address_register_releases r ON r.id = s.release_id AND r.status = 'active'
       WHERE s.release_id = ANY(${sql.param([...query.releaseIds])}::uuid[])
-        AND s.street_key LIKE ${`${query.streetPrefix}%`}
+        AND ${street}
         ${query.postcode ? sql`AND s.postcode = ${query.postcode}` : sql``}
         ${placeFilter(sql`s.place_keys`, query.placePrefixes)}
-      ORDER BY (s.street_key = ${query.streetPrefix}) DESC, s.address_count DESC, s.street_key
+      ORDER BY ${first} DESC, s.address_count DESC, s.street_key
       LIMIT ${MAX_PREFIX_ROWS}`)
   )
   return rows.map((raw) => ({
@@ -174,6 +185,59 @@ export async function findStreetsByPrefix(organizationId: string, query: PrefixQ
     municipalityName: raw.municipality_name,
     localityName: raw.locality_name,
     placeKeys: [...(raw.place_keys ?? [])],
+    addressCount: Number(raw.address_count),
+  }))
+}
+
+export async function findStreetsByPrefix(organizationId: string, query: PrefixQuery): Promise<StreetRow[]> {
+  if (query.releaseIds.length === 0 || !query.streetPrefix) return []
+  if (!query.loosely)
+    return streetsWhere(organizationId, query, sql`s.street_key LIKE ${`${query.streetPrefix}%`}`, sql`(s.street_key = ${query.streetPrefix})`)
+  if (nearSpellings(query.streetPrefix).length === 0) return []
+  const narrowed = Boolean(query.postcode || query.placePrefixes?.length)
+  const sound = soundOf(query.streetPrefix)
+  return streetsWhere(organizationId, query, near(sql`s.street_key`, query.streetPrefix, narrowed), sql`(${heard(sql`s.street_key`)} = ${sound})`)
+}
+
+export async function findStreetsIn(organizationId: string, query: Omit<PrefixQuery, 'streetPrefix' | 'loosely'>): Promise<StreetRow[]> {
+  if (query.releaseIds.length === 0 || !(query.postcode || query.placePrefixes?.length)) return []
+  return streetsWhere(organizationId, query, sql`true`, sql`true`)
+}
+
+export interface PlaceQuery {
+  releaseIds: readonly string[]
+  key: string | null
+  postcode: string | null
+  loosely?: boolean
+}
+
+export type PlaceRow = Pick<StreetRow, 'release' | 'postcode' | 'municipalityCode' | 'municipalityName' | 'localityName' | 'addressCount'>
+
+export async function findPlaces(organizationId: string, query: PlaceQuery): Promise<PlaceRow[]> {
+  if (query.releaseIds.length === 0 || !(query.key || query.postcode)) return []
+  if (query.key && query.loosely && nearSpellings(query.key).length === 0) return []
+  const named = query.key
+    ? sql`AND EXISTS (SELECT 1 FROM unnest(s.place_keys) AS k WHERE ${query.loosely ? near(sql`k`, query.key, false) : sql`k LIKE ${`${query.key}%`}`})`
+    : sql``
+  const rows = await withTenant({ organizationId }, () =>
+    getDb().execute<RawStreet>(sql`
+      SELECT s.release_id, r.register, r.reference_date, r.attribution, s.postcode, s.municipality_code, s.municipality_name, s.locality_name,
+        sum(s.address_count) AS address_count
+      FROM address_register_streets s
+      JOIN address_register_releases r ON r.id = s.release_id AND r.status = 'active'
+      WHERE s.release_id = ANY(${sql.param([...query.releaseIds])}::uuid[])
+        ${query.postcode ? sql`AND s.postcode = ${query.postcode}` : sql``}
+        ${named}
+      GROUP BY s.release_id, r.register, r.reference_date, r.attribution, s.postcode, s.municipality_code, s.municipality_name, s.locality_name
+      ORDER BY sum(s.address_count) DESC, s.postcode
+      LIMIT ${MAX_PLACE_ROWS}`)
+  )
+  return rows.map((raw) => ({
+    release: { id: raw.release_id, register: raw.register, referenceDate: isoDate(raw.reference_date), attribution: raw.attribution },
+    postcode: raw.postcode,
+    municipalityCode: raw.municipality_code,
+    municipalityName: raw.municipality_name,
+    localityName: raw.locality_name,
     addressCount: Number(raw.address_count),
   }))
 }

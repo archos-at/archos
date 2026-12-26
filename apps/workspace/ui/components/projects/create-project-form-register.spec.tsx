@@ -204,4 +204,23 @@ describe('CreateProjectForm with the address register', () => {
     expect(sent()).not.toHaveProperty('country')
   })
 
+  test('a town alone is offered and fills the line', async () => {
+    const place = { name: 'Leoben', postcode: '8700', municipality: 'Leoben', state: 'Steiermark', fill: '8700 Leoben' }
+    siteSearch.mockResolvedValue({ register: true, attribution: ATTRIBUTION, suggestions: [{ kind: 'place', place }] })
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+    const input = screen.getByRole('combobox', { name: 'Address' })
+    await user.type(input, 'Leob')
+    await user.click(await screen.findByRole('option', { name: /8700 Leoben/ }))
+    expect(input).toHaveValue('8700 Leoben')
+  })
+
+  test('says so when nothing matches, and that the line may stay', async () => {
+    siteSearch.mockResolvedValue({ register: true, attribution: ATTRIBUTION, suggestions: [] })
+    mapSearch.mockResolvedValue({ enabled: false, results: [] })
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+    await user.type(screen.getByRole('combobox', { name: 'Address' }), 'qqqqqqq')
+    expect(await screen.findByTestId('create-project-address-nothing')).toHaveTextContent('No matching address found.')
+  })
 })

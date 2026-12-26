@@ -76,9 +76,19 @@ export const streetSuggestionSchema = z.object({
 })
 export type StreetSuggestion = z.infer<typeof streetSuggestionSchema>
 
+export const placeSuggestionSchema = z.object({
+  name: z.string(),
+  postcode: z.string().nullable(),
+  municipality: z.string(),
+  state: z.string().nullable(),
+  fill: z.string(),
+})
+export type PlaceSuggestion = z.infer<typeof placeSuggestionSchema>
+
 export const siteSuggestionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('address'), site: siteCandidateSchema }),
   z.object({ kind: z.literal('street'), street: streetSuggestionSchema }),
+  z.object({ kind: z.literal('place'), place: placeSuggestionSchema }),
 ])
 export type SiteSuggestion = z.infer<typeof siteSuggestionSchema>
 
