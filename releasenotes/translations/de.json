@@ -9304,6 +9304,10 @@
     "de": "Der Agent kann eine Markierung am Gebäudemodell setzen: Sie benennt die betreffenden Elemente und stellt diese beim Öffnen in der 3D-Ansicht in den Fokus. Wie jede vom Agenten gesetzte Markierung bleibt sie ein Vorschlag, bis Sie sie übernehmen."
   },
   {
+    "en": "The agent can stamp the rooms of a story in your open Archicad model: it works them out from the walls, takes columns off the area, and numbers rooms, flats and doors the way your office does. When walls move later, it lays the rooms along them again and tells you the area before and after.",
+    "de": "Der Agent kann die Räume eines Geschosses in Ihrem geöffneten Archicad-Modell stempeln: Er leitet sie aus den Wänden ab, zieht Stützen von der Fläche ab und nummeriert Räume, Wohnungen und Türen so, wie es in Ihrem Büro üblich ist. Wenn Wände später verschoben werden, passt er die Räume erneut an die Wände an und zeigt Ihnen die Fläche davor und danach."
+  },
+  {
     "en": "The agent finds the right tool of a connected app faster. It now sees the names of all of them, also where an app brings dozens.",
     "de": "Der Agent findet schneller das passende Tool einer verbundenen App. Jetzt sieht er die Namen aller Tools, auch wenn eine App Dutzende davon mitbringt."
   },
