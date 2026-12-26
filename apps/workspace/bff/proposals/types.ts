@@ -201,6 +201,7 @@ export const proposedChangeViewSchema = z.discriminatedUnion('kind', [
     targets: z.array(operationTargetViewSchema).optional(),
     /** The stored decisions a change to the log speaks about, as this reader may read them. */
     decisions: z.array(namedDecisionSchema).optional(),
+    officeWide: z.boolean().optional().describe('For an automation: whether this reader may offer it to the whole office.'),
   }),
   proposedChangeBaseSchema.extend({
     kind: z.literal('office_shelf_norm'),

@@ -157,7 +157,7 @@ export const tasks: typeof en.tasks = {
     approve: 'Freigeben und ablegen',
     approving: 'Wird abgelegt …',
     failed: 'Das Ablegen hat nicht geklappt. Versuchen Sie es noch einmal.',
-    folderGone: 'Der Ordner {folder} ist nicht mehr zu finden.',
+    folderGone: 'Der Ordner {folder} ist für Sie nicht zu finden.',
     intoProjectFiles: 'In die Projektablage legen',
     openFile: 'Datei öffnen',
   },

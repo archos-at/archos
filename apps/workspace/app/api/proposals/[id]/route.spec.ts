@@ -493,6 +493,24 @@ const holding = (...held: string[]) =>
     throw new NotFoundError()
   })
 
+describe('an automation proposed for a project', () => {
+  const EDITS = ['project:edit', 'project:documents:write', 'project:memory:write']
+  const automation = () =>
+    row({
+      kind: 'operation',
+      onBehalfOf: 'user_1',
+      payload: { operation: 'task-create', input: { params: { id: PROJECT }, body: { name: 'Offene Punkte', prompt: 'Sammle sie.' } }, summary: 'Offene Punkte' },
+    })
+
+  it('says whether this reader may offer it to the whole office', async () => {
+    store.set(ID, automation())
+    holding(...EDITS)
+    expect((await getProposal(ID, run)).proposal).toMatchObject({ canDecide: true, officeWide: false })
+    holding(...EDITS, 'project:skills:manage')
+    expect((await getProposal(ID, run)).proposal).toMatchObject({ canDecide: true, officeWide: true })
+  })
+})
+
 describe('one gate per kind', () => {
   it('lets a documents-only member decide a file operation, and neither a note nor a profile change', async () => {
     holding('project:documents:write')

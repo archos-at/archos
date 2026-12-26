@@ -142,7 +142,7 @@ describe('the result of a run that waits for approval', () => {
     )
     render(<File format="excel" />)
     await userEvent.click(await screen.findByRole('button', { name: /Approve and file/ }))
-    expect(await screen.findByText('The folder Protokolle can no longer be found.')).toBeInTheDocument()
+    expect(await screen.findByText('The folder Protokolle could not be found for you.')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /File it in the project files/ }))
     expect(await screen.findByText('Approved, filed in the project files')).toBeInTheDocument()
     expect(reviews).toEqual([{ decision: 'accepted' }, { decision: 'accepted', intoProjectFiles: true }])

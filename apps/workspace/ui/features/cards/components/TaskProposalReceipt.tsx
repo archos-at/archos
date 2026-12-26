@@ -179,10 +179,8 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
   const [scope, setScope] = useState<BriefScope | null>(null)
   const owner = before?.createdBy ?? proposal?.onBehalfOf ?? user?.id ?? null
   const people = usePeople(brief && proposal?.status === 'proposed' ? projectId : null)
-  const viewerHere = people.find((person) => person.userId === user?.id)
-  const mayShareWithOffice = viewerHere?.officeAccess === true || viewerHere?.role === 'project-admin'
-  const isOfficeWide = briefOf(before?.brief)?.scope === 'office'
-  const mayBeOfficeWide = mayShareWithOffice || isOfficeWide
+  const keepsOfficeWide = updates && (before === null || briefOf(before.brief)?.scope === 'office')
+  const mayBeOfficeWide = proposal?.officeWide !== false || keepsOfficeWide
   const proposedScope = brief?.scope === 'office' && !mayBeOfficeWide ? 'project' : brief?.scope
   const shownScope = scope ?? proposedScope
   const onlyMine = shownScope === 'me'
@@ -283,7 +281,7 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
-                {viewerHere && !mayBeOfficeWide && <span className="text-muted-foreground text-xs">{t('brief.officeNeedsAdmin')}</span>}
+                {!mayBeOfficeWide && <span className="text-muted-foreground text-xs">{t('brief.officeNeedsAdmin')}</span>}
               </Row>
             </>
           )}

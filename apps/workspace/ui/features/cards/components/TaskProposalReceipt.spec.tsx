@@ -54,6 +54,9 @@ const proposal = (patch: Partial<OperationProposal> = {}): OperationProposal =>
 
 const card = <OperationProposalReceipt proposalId={PROPOSAL_ID} title="Offene Punkte" operation="task-create" input={input} />
 
+/** The list of members is refused to an editor. */
+const refusePeople = () => server.use(http.get('/api/projects/proj-1/members', () => HttpResponse.json({ error: 'Forbidden' }, { status: 403 })))
+
 let applied: unknown[]
 
 beforeEach(() => {
@@ -109,31 +112,32 @@ describe('an automation proposed in the chat', () => {
   })
 
   it('offers the whole office only to a person who may give it a template', async () => {
-    server.use(
-      http.get('/api/projects/proj-1/members', () =>
-        HttpResponse.json({ members: [{ userId: 'user_me', name: 'Mia Huber', email: 'mia@example.test', profilePictureUrl: null, role: 'project-editor', officeAccess: false }] }),
-      ),
-    )
-    serve(proposal())
+    refusePeople()
+    serve(proposal({ officeWide: false }))
     render(card)
     await screen.findByRole('button', { name: /Create and start/ })
-    await waitFor(() => expect(screen.getByRole('radio', { name: 'Whole office' })).toBeDisabled())
+    expect(screen.getByRole('radio', { name: 'Whole office' })).toBeDisabled()
     expect(screen.getByRole('radio', { name: 'Only me' })).toBeEnabled()
   })
 
   it('falls back to the project when the office was proposed to someone who may not choose it', async () => {
-    server.use(
-      http.get('/api/projects/proj-1/members', () =>
-        HttpResponse.json({ members: [{ userId: 'user_me', name: 'Mia Huber', email: null, profilePictureUrl: null, role: 'project-editor' }] }),
-      ),
-    )
+    refusePeople()
     const officeWide = { ...input, body: { ...input.body, brief: { ...input.body.brief, scope: 'office' } } }
-    serve(proposal({ payload: { operation: 'task-create', input: officeWide, summary: 'Offene Punkte' } } as never))
+    serve(proposal({ officeWide: false, payload: { operation: 'task-create', input: officeWide, summary: 'Offene Punkte' } } as never))
     render(card)
     expect(await screen.findByText('Only an admin of the project can choose “Whole office”.')).toBeInTheDocument()
     expect(screen.getByRole('radio', { name: 'This project' })).toBeChecked()
     await userEvent.click(screen.getByRole('button', { name: /Create and start/ }))
     await waitFor(() => expect(applied).toEqual([{ task: { scope: 'project', start: true } }]))
+  })
+
+  it('offers the office at once to a person who may, without waiting for the list of people', async () => {
+    refusePeople()
+    const officeWide = { ...input, body: { ...input.body, brief: { ...input.body.brief, scope: 'office' } } }
+    serve(proposal({ officeWide: true, payload: { operation: 'task-create', input: officeWide, summary: 'Offene Punkte' } } as never))
+    render(card)
+    await userEvent.click(await screen.findByRole('button', { name: /Create and start/ }))
+    await waitFor(() => expect(applied).toEqual([{ task: { start: true } }]))
   })
 
   it('says when the first run could not start', async () => {

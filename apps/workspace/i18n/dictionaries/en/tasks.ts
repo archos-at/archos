@@ -155,7 +155,7 @@ export const tasks = {
     approve: 'Approve and file',
     approving: 'Filing …',
     failed: 'Filing did not work. Please try again.',
-    folderGone: 'The folder {folder} can no longer be found.',
+    folderGone: 'The folder {folder} could not be found for you.',
     intoProjectFiles: 'File it in the project files',
     openFile: 'Open the file',
   },

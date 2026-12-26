@@ -5,6 +5,7 @@ import { defaultLocale, type Locale } from '@/i18n/config'
 import { ConflictError, ForbiddenError, isApiError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
+import { can } from '@/lib/authz/decide'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { dismissOperation, onlyAskerDecides, takesChoices, takesWithout } from './operation-applier'
 import { findConversationInOrg } from '@/lib/conversations/repository'
@@ -320,8 +321,14 @@ async function toView(
   const op = findOperation(typed.payload.operation)
   const targets = op ? await describeTargets(session, op, typed.payload.input, directory) : []
   const decisions = isDecisionOperation(typed.payload.operation) ? await decisionsOf(session, typed.payload.input) : undefined
-  return { ...base, ...typed, projectId, targets, ...(decisions && { decisions }) }
+  const officeWide = projectId && canDecide && setsUpAnAutomation(typed.payload.operation) ? await mayOfferToOffice(session, projectId) : undefined
+  return { ...base, ...typed, projectId, targets, ...(decisions && { decisions }), ...(officeWide === undefined ? {} : { officeWide }) }
 }
+
+const setsUpAnAutomation = (operation: string): boolean => operation === 'task-create' || operation === 'task-update'
+
+const mayOfferToOffice = (session: AuthorizedSession, projectId: string): Promise<boolean> =>
+  can(session, 'project:skills:manage', { type: 'project', id: projectId })
 
 async function decisionsOf(session: AuthorizedSession, input: OperationPayload['input']): Promise<NamedDecision[]> {
   const projectId = input.params?.id

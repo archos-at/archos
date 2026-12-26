@@ -145,6 +145,7 @@ describe.skipIf(!url)('the chat of a run against live Postgres', () => {
     await asMe(() => db.execute(sql`update conversations set visibility = 'private' where organization_id = ${ORG}`))
     await asMe(() => db.execute(sql`update task_runs set plan = jsonb_set(plan, '{brief}', '{"scope": "me"}') where organization_id = ${ORG}`))
     expect(await asScheduler(() => tasks.findPreviousResult(definition, ORG, false))).toBeNull()
+    expect(await asMe(() => tasks.findPreviousResult(definition, ORG, false))).toBeNull()
     expect((await asMe(() => tasks.findPreviousResult(definition, ORG, true)))?.report).toBe('Fünf Pläne.')
     expect(await asScheduler(() => tasks.findPreviousResult(definition, ORG, true))).toBeNull()
   })
