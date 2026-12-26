@@ -16,7 +16,7 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import { latestGrounded, newerSinceRun, versionsAsOf } from '../lib/grounding-diff'
 import { runProblem } from '../lib/run-problem'
 import { RunLedger } from './run-ledger'
-import { TaskBasis } from './task-basis'
+import { HowItWorks } from './how-it-works'
 import { TaskHeader } from './task-header'
 import { TaskTemplateOrigin } from './task-template-origin'
 
@@ -26,8 +26,10 @@ interface TaskPageProps {
   lastRun: TaskRunView | null
   lastGroundedRun: TaskRunView | null
   canManage: boolean
+  canPin: boolean
   onChanged: (task: TaskView) => void
-  onDeleted: (taskId: string) => void
+  onDelete: (task: TaskView) => void
+  onChangeInChat: (task: TaskView) => void
   onEdit: (task: TaskView) => void
   onRan: () => void
   onBack: () => void
@@ -39,8 +41,10 @@ export function TaskPage({
   lastRun: lastProjectRun,
   lastGroundedRun,
   canManage,
+  canPin,
   onChanged,
-  onDeleted,
+  onDelete,
+  onChangeInChat,
   onEdit,
   onRan,
   onBack,
@@ -98,27 +102,22 @@ export function TaskPage({
         data-testid="task-page-back"
       >
         <ArrowLeft className="size-4" aria-hidden />
-        {t('board.all')}
+        {t('places.label')}
       </Button>
 
       <TaskHeader
         projectId={projectId}
         task={task}
         lastRun={lastRun}
-        exactFrom={basedOn}
-        newerCount={newer.length}
         running={running}
         canManage={canManage}
+        canPin={canPin}
         onChanged={onChanged}
-        onDeleted={onDeleted}
+        onDelete={onDelete}
         onEdit={onEdit}
-        onRunLatest={() => void run({ mode: 'latest' })}
-        onRunExact={() => basedOn && repeat(basedOn)}
+        onRun={() => void run({ mode: 'latest' })}
+        onChangeInChat={() => onChangeInChat(task)}
       />
-
-      <TaskTemplateOrigin projectId={projectId} task={task} canManage={canManage} onChanged={onChanged} onEdit={onEdit} />
-
-      <TaskBasis task={task} newer={newer} />
 
       <section className="flex flex-col gap-2" aria-label={t('pane.runs')}>
         <SectionLabel as="h3">{t('pane.runs')}</SectionLabel>
@@ -132,10 +131,11 @@ export function TaskPage({
           onLoaded={onLedgerLoaded}
           latestKnown={lastProjectRun}
         />
-        {ledgerRuns && ledgerRuns.length > 0 && (
-          <p className="text-meta text-muted-foreground" data-testid="task-page-runs-hint">{t('pane.runsHint')}</p>
-        )}
       </section>
+
+      <HowItWorks task={task} newer={newer} />
+
+      <TaskTemplateOrigin projectId={projectId} task={task} canManage={canManage} onChanged={onChanged} onEdit={onEdit} />
     </div>
   )
 }

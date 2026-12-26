@@ -26,11 +26,13 @@ import { proseClass } from './agent-response/answer-prose'
 import { AgentResponseProps } from './agent-response/agent-response-props'
 import { useAgentResponseController } from './agent-response/use-agent-response-controller'
 import { memo } from 'react'
+import { splitUnmetCriterion } from '@/lib/tasks/brief'
 
 const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
   const controller = useAgentResponseController(props)
 
   if (controller.hidden) return null
+  const { note: unmetCriterion, rest: body } = splitUnmetCriterion(controller.body)
 
   const sources = (
     <div className="phone:min-w-0 phone:flex-none flex min-w-48 flex-1 empty:hidden">
@@ -112,8 +114,17 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                           className={proseClass(controller.ledeClass)}
                           data-answer-excerpt-source={controller.excerptSourceId}
                         >
+                          {unmetCriterion && (
+                            <div
+                              role="note"
+                              className="border-warning/40 bg-warning-subtle text-foreground mb-3 rounded-control border px-3 py-2"
+                              data-testid="answer-unmet-criterion"
+                            >
+                              <MarkdownRenderer content={unmetCriterion} isStreaming={controller.live} remarkPlugins={controller.markerPlugins} />
+                            </div>
+                          )}
                           <MarkdownRenderer
-                            content={controller.body}
+                            content={body}
                             isStreaming={controller.live}
                             remarkPlugins={controller.markerPlugins}
                             caret={

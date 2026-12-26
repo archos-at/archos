@@ -35,6 +35,7 @@ import {
   openFiledInPlace,
 } from './draft-filing-parts'
 import { ConfidentialReleaseNotice } from './confidential-release-notice'
+import { RunApprovalBar, useApprovalOfFile } from './RunApprovalBar'
 import { FileDraftThumbnail } from './FileDraftThumbnail'
 import { FileDraftViewer } from './FileDraftViewer'
 
@@ -190,6 +191,7 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
   const [savingOwn, setSavingOwn] = useState(false)
   const [justRemoved, setJustRemoved] = useState(false)
   const type = useMemo(() => draftFileType(path), [path])
+  const approval = useApprovalOfFile(type.format)
   const name = draftFileName(path) || title
   const urls = props.urls ?? (conversationId ? draftFileUrls(conversationId, path, version) : null)
   const refused = type.filing === 'refused'
@@ -320,7 +322,7 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
                 {t('cards.fileDraft.askForExcel')}
               </Button>
             )}
-            {filing.canFile && !refused && (
+            {filing.canFile && !refused && !approval && (
               <Button
                 size="sm"
                 className={FILE_WIDE_BUTTON}
@@ -352,6 +354,8 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
       {LOOK_FORMATS.has(type.format) && !life.superseded ? (
         <LookOfferUnderFile messageId={props.messageId} path={path} />
       ) : null}
+
+      {approval && !life.superseded && <RunApprovalBar run={approval} />}
 
       <DraftConflictNotice filing={filing} />
       <ConfidentialReleaseNotice filing={filing} />

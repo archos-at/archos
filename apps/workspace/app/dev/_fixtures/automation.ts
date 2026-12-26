@@ -144,6 +144,8 @@ const OFFICE_PLAN_STATUS_TEMPLATE: TaskTemplateView = {
 
 export const FIXTURE_TEMPLATES: TaskTemplateView[] = [...BUILTIN_TEMPLATES, OFFICE_TOPO_TEMPLATE, OFFICE_PLAN_STATUS_TEMPLATE]
 
+const COMPARE_FILES = BUILTIN_TEMPLATES.find((template) => template.id === 'builtin:compare-files')!
+
 const fixtureDocument = (id: string): FixtureDocument | undefined =>
   [...PROJECT_DOCUMENTS, ...OFFICE_DOCUMENTS].find((row) => row.id === id)
 
@@ -213,8 +215,32 @@ const taskBase = {
   updatedAt: daysAgo(1),
 }
 
+const punchListBrief: TaskView['brief'] = {
+  output: { format: 'excel', template: 'Punkteliste', structure: ['Punkt', 'Zuständig', 'Frist', 'Quelle'] },
+  rules: [{ text: 'Erledigte Punkte weglassen.' }, { text: 'Nach Frist sortieren.', assumed: true }],
+  criteria: [{ text: 'Jeder Punkt nennt sein Protokoll.', assumed: true }],
+  missing: ['Protokoll der letzten Baubesprechung'],
+  folder: 'Protokolle/Punktelisten',
+  scope: 'project',
+  approverUserId: 'user_tb',
+  approverName: 'T. Baumeister',
+}
+
 export function fixtureTasks(): TaskView[] {
   return [
+    {
+      ...taskBase,
+      id: 't-punkte',
+      name: 'Offene Punkte aus den Protokollen',
+      prompt: 'Sammle die offenen Punkte aus den Protokollen der Woche in einer Liste.',
+      skillName: null,
+      brief: punchListBrief,
+      scheduleCron: '0 8 * * 2',
+      nextRunAt: nextWeekday(2, 8),
+      grounding: groundingView([10], []),
+      pinnedAt: null,
+      lastRunAt: daysAgo(0, 8),
+    },
     {
       ...taskBase,
       id: 't-oib',
@@ -229,10 +255,10 @@ export function fixtureTasks(): TaskView[] {
       ...taskBase,
       id: 't-raumliste',
       name: 'Raumliste V3 mit V4 abgleichen',
-      prompt: FIXTURE_TEMPLATES[0].prompt,
+      prompt: COMPARE_FILES.prompt,
       skillName: 'listen-abgleich',
       templateId: 'builtin:compare-files',
-      template: linkTo(FIXTURE_TEMPLATES[0]),
+      template: linkTo(COMPARE_FILES),
       grounding: groundingView([1, 2], []),
       pinnedAt: daysAgo(3),
       lastRunAt: daysAgo(0, 10, 42),
@@ -245,7 +271,7 @@ export function fixtureTasks(): TaskView[] {
         'Gleiche die Planliste mit den Planköpfen der gewählten Pläne ab: Plannummer, Index, Maßstab und Datum. Melde jede Abweichung mit Fundstelle.',
       skillName: 'listen-abgleich',
       templateId: 'builtin:compare-files',
-      template: linkTo(FIXTURE_TEMPLATES[0], false),
+      template: linkTo(COMPARE_FILES, false),
       scheduleCron: '0 7 * * 1',
       nextRunAt: nextWeekday(1, 7),
       grounding: groundingView([10, 6, 7], []),
@@ -296,7 +322,11 @@ const withMessage = (run: TaskRunView): TaskRunView => (run.status === 'skipped'
 
 export function fixtureRuns(): TaskRunView[] {
   const oib3At = daysAgo(7, 14, 40)
+  const pointsFile = { format: 'excel' as const, approverUserId: 'user_tb', approverName: 'T. Baumeister', folder: 'Protokolle/Punktelisten' }
   return ([
+    { ...runBase, id: 'r-punkte-3', taskId: 't-punkte', title: 'Offene Punkte aus den Protokollen', status: 'succeeded', trigger: 'schedule', approval: { ...pointsFile, state: 'open' }, requesterName: 'T. Baumeister', createdAt: daysAgo(0, 8), finishedAt: daysAgo(0, 8, 4), grounding: snapshot([10], daysAgo(0, 8), []) },
+    { ...runBase, id: 'r-punkte-2', taskId: 't-punkte', title: 'Offene Punkte aus den Protokollen', status: 'waiting', trigger: 'schedule', requesterName: 'T. Baumeister', createdAt: daysAgo(7, 8), finishedAt: null, grounding: snapshot([10], daysAgo(7, 8), []) },
+    { ...runBase, id: 'r-punkte-1', taskId: 't-punkte', title: 'Offene Punkte aus den Protokollen', status: 'succeeded', trigger: 'schedule', filedDocumentId: doc(10), approval: { ...pointsFile, state: 'filed' }, requesterName: 'T. Baumeister', createdAt: daysAgo(14, 8), finishedAt: daysAgo(14, 8, 5), grounding: snapshot([10], daysAgo(14, 8), []) },
     { ...runBase, id: 'r-raum-1', taskId: 't-raumliste', title: 'Raumliste V3 mit V4 abgleichen', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 10, 42), finishedAt: daysAgo(0, 10, 45), grounding: snapshot([1, 2], daysAgo(0, 10, 42), []) },
     { ...runBase, id: 'r-oib-5', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4 · Fassungen vom 01.12.', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 9, 40), finishedAt: daysAgo(0, 9, 48), grounding: snapshot([6, 7, 8, 9], daysAgo(0, 9, 40), [OIB2, OIB4], { runId: 'r-oib-3', runAt: oib3At }) },
     { ...runBase, id: 'r-oib-4', taskId: 't-oib', title: 'Bauteil B gegen OIB-RL 2 und 4', status: 'succeeded', requesterName: 'T. Baumeister', createdAt: daysAgo(0, 9, 12), finishedAt: daysAgo(0, 9, 20), grounding: snapshot([6, 7, 8, 9], daysAgo(0, 9, 12), [OIB2, OIB4]) },

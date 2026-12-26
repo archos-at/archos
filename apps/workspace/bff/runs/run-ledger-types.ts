@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { TASK_RUN_STATUSES } from '@/lib/tasks/task-vocabulary'
+import { BRIEF_FORMATS } from '@/lib/tasks/brief'
+import { RUN_APPROVALS, TASK_RUN_STATUSES } from '@/lib/tasks/task-vocabulary'
 import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 
 export const RUN_PHASES = ['planning', 'researching', 'checking', 'writing', 'filed'] as const
@@ -196,6 +197,18 @@ export const runReportSchema = z
   })
   .strict()
 
+export const runApprovalSchema = z
+  .object({
+    state: z.enum(RUN_APPROVALS),
+    format: z.enum(BRIEF_FORMATS),
+    approverUserId: z.string(),
+    approverName: z.string().nullable(),
+    folder: z.string().nullable(),
+  })
+  .strict()
+
+export type RunApproval = z.infer<typeof runApprovalSchema>
+
 export const runViewSchema = z
   .object({
     runId: z.string().min(1).max(MAX_RUN_ID_CHARS),
@@ -205,6 +218,7 @@ export const runViewSchema = z
     status: z.enum(TASK_RUN_STATUSES),
     ledger: runLedgerSchema.nullable(),
     report: runReportSchema.optional(),
+    approval: runApprovalSchema.nullable().optional(),
     backendJobId: z.string().nullable().optional(),
     createdAt: instantSchema.optional(),
     updatedAt: instantSchema.optional(),

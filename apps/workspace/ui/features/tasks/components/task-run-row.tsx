@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import Link from 'next/link'
-import { CalendarPlus, CircleDashed } from 'lucide-react'
+import { CalendarPlus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLocale, useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
@@ -76,19 +76,7 @@ export function TaskRunRow({ projectId, task, onSaveAsTask }: TaskRunRowProps): 
           <CalendarPlus className="size-4" aria-hidden />
         </Button>
       )}
-      <RowState task={task} />
+      <RunState run={task} testId="task-row-state" className="shrink-0" />
     </li>
-  )
-}
-
-function RowState({ task }: { task: TaskRunView }): JSX.Element | null {
-  const t = useTranslations(tasksCopy)
-  if (task.status !== 'succeeded') return <RunState status={task.status} testId="task-row-state" className="shrink-0" />
-  if (task.review !== null) return null
-  return (
-    <span className="text-meta text-muted-foreground inline-flex shrink-0 items-center gap-1" data-testid="task-row-state">
-      <CircleDashed className="size-3.5" aria-hidden />
-      {t('card.unreviewed')}
-    </span>
   )
 }

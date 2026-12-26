@@ -64,7 +64,7 @@ export const nav = {
   },
   sectionSubtitles: {
     automation:
-      'What {productName} did while you were away, and what it will do next.',
+      '{productName} works on demand or on a schedule. Every run is a chat.',
     knowledge: 'What the knowledge base currently contains.',
     settings: 'Where this project stands, and how it is set up.',
     intake:

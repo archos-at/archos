@@ -241,7 +241,7 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
                     <ApproverSelect
                       projectId={projectId}
                       value={approverId}
-                      viewer={user ? { id: user.id, name: user.name ?? null } : null}
+                      viewer={user?.id ? { id: user.id, name: user.name ?? null } : null}
                       onChange={setApprover}
                     />
                     <span className="text-muted-foreground text-xs">{t('brief.thenFiled', { folder: folderName(t, brief.folder) })}</span>

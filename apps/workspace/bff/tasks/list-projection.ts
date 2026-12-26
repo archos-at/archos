@@ -10,11 +10,13 @@ import type { RunLedger } from '@/lib/runs/run-ledger-types'
 import { runDisplayStatus, runTallies } from '@/lib/runs/run-vocabulary'
 
 export function runApprovalOf(run: TaskRun, names: ApproverNames): RunApproval | null {
+  if (!run.filingStatus) return null
   const { brief } = run.plan
-  if (!filesAResult(brief) || !run.filingStatus) return null
+  if (!filesAResult(brief)) return null
   const approverUserId = approverOf(run)
   return {
     state: run.review === 'rejected' ? 'rejected' : run.filingStatus === 'filed' ? 'filed' : 'open',
+    format: brief.output.format,
     approverUserId,
     approverName: names.get(approverUserId) ?? null,
     folder: brief.folder ?? null,

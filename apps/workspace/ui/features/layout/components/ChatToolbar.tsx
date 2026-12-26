@@ -35,6 +35,7 @@ import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import { researchCopy } from '@/i18n/namespaces/research'
 import type { ResourceSharingState, ResourceVisibility } from '@/lib/sharing/types'
 import { useHeaderHeight } from '../hooks/use-header-height'
+import { AllRunsButton, RunOfChatDate } from '@/features/runs/components/RunOfChatLine'
 import { ChatConnectionLine } from './ChatConnectionLine'
 import { THREAD_COLUMN_INNER, THREAD_GUTTER } from '@/components/ui/thread-column'
 import { ChatTitleText } from './chat-title-text'
@@ -267,6 +268,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
                       )}
                     </div>
                   ) : null}
+                  <RunOfChatDate />
                   {hasStatus && (
                     <ThreadStatus
                       surface="phone"
@@ -339,6 +341,7 @@ export const ChatToolbar: FC<ChatToolbarProps> = memo(function ChatToolbar({
       </div>
 
       <div className="flex shrink-0 items-center gap-1 max-sm:hidden sm:-mr-2">
+      <AllRunsButton />
       <AnimatePresence initial={false}>
         {isChatStarted && changedOn && (
           <motion.span

@@ -1,0 +1,25 @@
+---
+# area: tasks
+# date: 2026-12-26
+features:
+  - >
+    You set up an automation in the chat. ARCHOS asks what to do and what the
+    result should look like, finds the documents itself and shows everything on
+    one card. "Create and start" starts the first run at once; a schedule comes
+    only if you add one.
+  - >
+    A file an automation makes waits for approval before it is filed in the
+    project. Whoever created the automation approves, unless the card names
+    someone else.
+  - >
+    When something is unclear, a run stops, asks in its chat and tells you in
+    the Postfach. It goes on once you have answered.
+  - >
+    New template: plan comparison, which lists the changes between a new plan
+    and its previous version as a PDF.
+improvements:
+  - >
+    The overview shows each automation with its last run, and suggests three
+    automations with an example of the result.
+  - >
+    If a result misses one of your criteria, the answer says so at the top.

@@ -69,6 +69,10 @@ export const runs: typeof en.runs = {
     rejected: 'Zurückgeschickt: {reason}',
     rejectedAnon: 'Zurückgeschickt',
   },
+  chat: {
+    runOf: 'Lauf vom {when}',
+    allRuns: 'Alle Läufe',
+  },
   block: {
     aria: 'Lauf {title}: {status}',
     toggle: 'Verlauf des Laufs ein- oder ausblenden',

@@ -67,6 +67,10 @@ export const runs = {
     rejected: 'Sent back: {reason}',
     rejectedAnon: 'Sent back',
   },
+  chat: {
+    runOf: 'Run of {when}',
+    allRuns: 'All runs',
+  },
   block: {
     aria: 'Task {title}: {status}',
     toggle: 'Show or hide the task’s progress',

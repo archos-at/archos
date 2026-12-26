@@ -117,7 +117,7 @@ export function TaskList({
             {t(`filters.${option}`)}
             {counts[option] > 0 && (
               <CountPill
-                tone={option === 'unreviewed' && counts.unreviewed > 0 ? 'attention' : 'muted'}
+                tone={option === 'waiting' && counts.waiting > 0 ? 'attention' : 'muted'}
                 count={counts[option]}
               />
             )}

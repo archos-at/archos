@@ -16,6 +16,8 @@ export const canonicalTaskKind = (value: unknown): unknown =>
 export const DEFINITION_TRIGGERS = ['manual', 'once', 'schedule'] as const
 export type DefinitionTrigger = (typeof DEFINITION_TRIGGERS)[number]
 
+export const RUN_APPROVALS = ['open', 'filed', 'rejected'] as const
+
 export const TASK_RUN_TRIGGERS = ['manual', 'schedule', 'delegated'] as const
 export type TaskRunTrigger = (typeof TASK_RUN_TRIGGERS)[number]
 

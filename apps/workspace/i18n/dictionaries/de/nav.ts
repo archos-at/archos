@@ -66,7 +66,7 @@ export const nav: typeof en.nav = {
   },
   sectionSubtitles: {
     automation:
-      'Was {productName} erledigt hat, während Sie weg waren, und was als Nächstes ansteht.',
+      '{productName} arbeitet auf Abruf oder nach Zeitplan. Jeder Lauf ist ein Chat.',
     knowledge: 'Was die Wissensbasis derzeit enthält.',
     settings: 'Wo dieses Projekt steht und wie es eingerichtet ist.',
     intake:

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { sinceSchema } from '@/lib/day-bound'
 import { DOCUMENT_LIST_CURSOR_MAX_LENGTH } from '@/lib/documents/list-cursor'
-import type { RunStatus } from '@/lib/runs/run-ledger-types'
+import type { RunApproval, RunStatus } from '@/lib/runs/run-ledger-types'
 import {
   TASK_KINDS,
   TASK_RUN_STATUSES,
@@ -86,14 +86,8 @@ export interface TaskRunSummary {
   docs: number
 }
 
-export const RUN_APPROVALS = ['open', 'filed', 'rejected'] as const
 
-export interface RunApproval {
-  state: (typeof RUN_APPROVALS)[number]
-  approverUserId: string
-  approverName: string | null
-  folder: string | null
-}
+export type { RunApproval }
 
 export interface TaskRunView {
   id: string

@@ -22,6 +22,8 @@ import {
 import { jobScopeOf, signJobRequestContext } from '@/lib/jobs/request-envelope'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
+import { approverNames } from '@/lib/tasks/brief-view'
+import { runApprovalOf } from '@/lib/tasks/list-projection'
 import * as taskRepository from '@/lib/tasks/repository'
 import { requireMaySeeSubject } from '@/lib/tasks/subject-access'
 import { runMessageId } from '@/lib/tasks/task-thread'
@@ -274,6 +276,7 @@ export async function getRunView(
   const view: RunView = {
     ...viewOf(run, message),
     report: await reportOf(session, run, result),
+    ...(run.filingStatus ? { approval: runApprovalOf(run, await approverNames(run.organizationId, [run])) } : {}),
   }
   if (query.include === 'stream') return { ...view, backendJobId: run.backendJobId }
   if (query.include === 'times') return { ...view, createdAt: run.createdAt.toISOString(), updatedAt: run.updatedAt.toISOString() }

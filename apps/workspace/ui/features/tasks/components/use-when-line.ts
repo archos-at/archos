@@ -1,0 +1,24 @@
+import { whenSummary } from '@/features/jobs/lib/schedule'
+import { useNextRun } from '@/features/jobs/lib/use-next-run'
+import { useLocale, useTranslations } from '@/i18n'
+import { jobsCopy } from '@/i18n/namespaces/jobs'
+import { tasksCopy } from '@/i18n/namespaces/tasks'
+import { OFFICE_TIME_ZONE, formatAbsoluteTime } from '@/lib/format'
+import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
+
+/** „Jeden Montag um 07:00 Uhr · nächster Lauf …“, or for one without a schedule when it last ran. */
+export function useWhenLine(task: TaskView, lastRun: TaskRunView | null): string {
+  const t = useTranslations(tasksCopy)
+  const tj = useTranslations(jobsCopy)
+  const { locale } = useLocale()
+  const scheduled = task.scheduleCron !== null || task.dueAt !== null
+  const computed = useNextRun(task.enabled && !task.nextRunAt ? task.scheduleCron : null, task.scheduleTimezone)
+  const next = task.nextRunAt ?? computed?.toISOString() ?? null
+  if (!scheduled) {
+    const ran = lastRun?.createdAt ?? task.lastRunAt
+    return `${t('brief.onDemandShort')} · ${ran ? t('board.lastRun', { when: formatAbsoluteTime(ran, locale) }) : t('board.neverRun')}`
+  }
+  const summary = whenSummary(tj, task, locale, { withTimezone: task.scheduleTimezone !== OFFICE_TIME_ZONE })
+  if (!task.enabled) return `${summary} · ${t('board.paused')}`
+  return next && task.scheduleCron ? `${summary} · ${t('brief.nextRun', { when: formatAbsoluteTime(next, locale) })}` : summary
+}

@@ -97,6 +97,16 @@ const FORMAT_WORDS: Readonly<Record<BriefFormat, string>> = {
   powerpoint: 'eine PowerPoint-Datei (.pptx)',
 }
 
+const UNMET_CRITERION = 'Ein Kriterium ist nicht erfüllt:'
+
+/** The paragraph a run opens with when its result misses a criterion, apart from the rest of the answer. */
+export function splitUnmetCriterion(answer: string): { note: string | null; rest: string } {
+  const text = answer.trimStart()
+  if (!text.startsWith(UNMET_CRITERION)) return { note: null, rest: answer }
+  const end = text.indexOf('\n\n')
+  return end === -1 ? { note: text, rest: '' } : { note: text.slice(0, end), rest: text.slice(end + 2) }
+}
+
 export const TASK_BRIEF_HEADER = 'TASK_BRIEF v1'
 
 const listed = (title: string, lines: TaskBrief['rules']): string[] =>
@@ -112,7 +122,7 @@ export function briefBlock(brief: TaskBrief | null | undefined): string {
     ...listed('Regeln', brief.rules),
     ...listed('Das Ergebnis passt, wenn', brief.criteria),
     ...(brief.criteria.length > 0
-      ? ['Prüfe jedes Kriterium, bevor du antwortest. Ist eines nicht erfüllt, liefere trotzdem und nenne es im ersten Satz.']
+      ? [`Prüfe jedes Kriterium, bevor du antwortest. Ist eines nicht erfüllt, liefere trotzdem und beginne die Antwort mit einem eigenen Absatz: „${UNMET_CRITERION} …“.`]
       : []),
     ...(format === 'answer'
       ? []

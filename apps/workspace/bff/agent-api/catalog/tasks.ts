@@ -172,7 +172,7 @@ export const tasksOperations = [
     description:
       'One task run: status, `taskId`, its message, ledger (phase, documents read) and `report`: `text` (first ' +
       `${RUN_REPORT_MAX_CHARS} chars, \`truncated\` when cut; null while running or if its conversation is ` +
-      'closed to you) and `filedDocumentId` (document-get).',
+      'closed to you) and `filedDocumentId` (document-get). `approval`: whether its file still waits for a person, whom, and the folder.',
     method: 'GET',
     path: '/api/projects/[id]/runs/[runId]',
     params: runParams,
