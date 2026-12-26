@@ -2,7 +2,7 @@
 -- and keeps its door, window and room lists as one workbook that is refreshed with
 -- what people added; `office-rooms` draws a room from the office's favorites.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- model-lists: 6 files, revision 612fa1599dd7c7653a534cbde00937bc1eace209f2948eacaf215a5e3da09748
+-- model-lists: 6 files, revision ca6b2df2ad3ed58a98444a19544c38f9f50ef2c11b53df960debced152c248a0
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'model-lists',
@@ -39,7 +39,7 @@ The totals, then only what is wrong: `findings` holds numbers given twice, eleme
 
 A refusal of the script names what the person has to change in their workbook. Pass it on; do not work around it by writing over the file.$s_3e8c627b$,
   $s_540b8a2b${"title":"Counts and lists from the open model"}$s_540b8a2b$::jsonb,
-  true, 'always', '612fa1599dd7c7653a534cbde00937bc1eace209f2948eacaf215a5e3da09748', 'migration'
+  true, 'always', 'ca6b2df2ad3ed58a98444a19544c38f9f50ef2c11b53df960debced152c248a0', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -173,7 +173,7 @@ export default async function () {
   return follow('IF(D5>2,$D$5*A1,"D5")&SUM(D:D)&Rooms!D5', moved);
 }
 $f_ec08a2a1$, 'UTF8'), 4828, 'ec08a2a13812aa36534b852363ae2f5f741261c510b05888d7cc9f1cddb4d7f3', true),
-  ('scripts/model-lists.js', convert_to($f_cf5672a6$import { readFile, writeFile } from "node:fs/promises";
+  ('scripts/model-lists.js', convert_to($f_7ae8f6c4$import { readFile, writeFile } from "node:fs/promises";
 import { excelDesign, excelFile, logo, place, title as sheetTitle } from "/workspace/skills/xlsx/scripts/room-schedule.js";
 import { isFilled, keep, letters, markOf, openEarlier, plain } from "./kept-sheets.js";
 import { natural, readModel } from "./read-model.js";
@@ -232,7 +232,8 @@ function columnOf(list, asked, said) {
   if (!one.field) return { title: one.title, own: true };
   if (!FIELDS[list].includes(one.field)) throw new Error(`${list} have no field "${one.field}". They have: ${FIELDS[list].join(", ")}. Anything else is a { title, property }.`);
   const numFmt = one.field === "wallThickness" ? FINE : ["doors", "windows"].includes(one.field) ? WHOLE : AMOUNT;
-  return { title: one.title ?? said[one.field], field: one.field, numFmt, sum: SUMMED.includes(one.field) };
+  const word = { doors: said.kinds.Door, windows: said.kinds.Window }[one.field] ?? said[one.field];
+  return { title: one.title ?? word, field: one.field, numFmt, sum: SUMMED.includes(one.field) };
 }
 
 function countTable({ groups, stories }, said, language) {
@@ -415,8 +416,8 @@ export default async function () {
   const again = await modelLists({ read: sampleModel(), project: "Sample school", before: file });
   return { ...first, upToDate: again.upToDate };
 }
-$f_cf5672a6$, 'UTF8'), 15778, 'cf5672a6ed0e2d46573d620b8df605808cd596d4f49650e9b74c00865822c5db', true),
-  ('scripts/read-model.js', convert_to($f_cf153a70$import { sampleModel } from "./sample-model.js";
+$f_7ae8f6c4$, 'UTF8'), 15868, '7ae8f6c4464e2c16d978eed1910be235a643f345713b7b8b8cfd48fac36184c4', true),
+  ('scripts/read-model.js', convert_to($f_beebf1f7$import { sampleModel } from "./sample-model.js";
 
 const BATCH = 500;
 const FLOOR_PLAN = [{ databaseId: { guid: "d5d16dd4-093f-4674-895d-410d634d8c7e" } }];
@@ -538,7 +539,7 @@ function listsOf(elements, byGuid) {
   const openings = (kind) => readable(kind).map((one) => {
     const { width, height, sillHeight, centerOffset, ownerElementId } = one.details;
     const wall = byGuid.get(ownerElementId?.guid?.toUpperCase());
-    const beside = wall?.details ? roomsBeside(rooms, wall.details, centerOffset, one.story) : [];
+    const beside = wall?.details ? roomsBeside(rooms, wall.details, [centerOffset, centerOffset - width / 4, centerOffset + width / 4], one.story) : [];
     for (const room of beside) {
       room.values[kind === "Door" ? "doors" : "windows"] += 1;
       if (kind === "Window") room.values.windowArea += width * height;
@@ -552,25 +553,26 @@ function listsOf(elements, byGuid) {
   return { lists, unreadable, findings: Object.fromEntries(Object.entries(lists).map(([name, rows]) => [name, findingsOf(name, rows)])) };
 }
 
-/** The rooms on both sides of an opening. Archicad's own link between them is missing in some models. */
-function roomsBeside(rooms, wall, offset, story) {
+/** The rooms on both sides of an opening, from its middle, or beside it where a partition meets the middle. Archicad's own link between them is missing in some models. */
+function roomsBeside(rooms, wall, offsets, story) {
   if (wall.arcAngle || wall.geometryType === "Polygonal") return [];
   const [[x1, y1], [x2, y2]] = [point(wall.begCoordinate), point(wall.endCoordinate)];
   const length = Math.hypot(x2 - x1, y2 - y1);
   if (!length) return [];
   const [dx, dy] = [(x2 - x1) / length, (y2 - y1) / length];
-  const [x, y] = [x1 + dx * offset, y1 + dy * offset];
   const reach = Math.max(wall.begThickness ?? 0, wall.endThickness ?? 0) + Math.abs(wall.offset ?? 0) + 0.3;
   const found = new Set();
-  for (const side of [1, -1]) {
+  const nearest = (side, offset) => {
     for (let away = 0.02; away <= reach; away += 0.02) {
-      const at = [x - dy * away * side, y + dx * away * side];
+      const at = [x1 + dx * offset - dy * away * side, y1 + dy * offset + dx * away * side];
       const room = rooms.find((one) => one.story === story && isIn(at, one));
-      if (room) {
-        found.add(room);
-        break;
-      }
+      if (room) return room;
     }
+    return null;
+  };
+  for (const side of [1, -1]) {
+    const room = offsets.reduce((before, offset) => before ?? nearest(side, offset), null);
+    if (room) found.add(room);
   }
   return [...found].sort((a, b) => natural(a.values.number, b.values.number));
 }
@@ -602,7 +604,7 @@ export default async function () {
   const { groups, findings, unreadable } = await readModel(sampleModel());
   return { groups: groups.map(({ key, total }) => ({ key, total })), findings, unreadable };
 }
-$f_cf153a70$, 'UTF8'), 11162, 'cf153a700ef21b52efda52ceccd9fb24dc5d1587c65d1ad80d42fe1823619f24', true),
+$f_beebf1f7$, 'UTF8'), 11404, 'beebf1f7db42214099988c562fc0bf8d12ca8cfdd5c705111955f7b32cfe703d', true),
   ('scripts/sample-model.js', convert_to($f_93e00572$const id = (letter, number) => `${letter}0000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
 const at = (x, y) => ({ x, y });
 const [BRICK, CONCRETE] = [id("A", 1), id("A", 2)];
@@ -668,13 +670,13 @@ export default async function () {
 $f_de9b74a9$, 'UTF8'), 2122, 'de9b74a995df6947beb19d0b1af8719135871b5f7814e4f6d9a0dc09e8260782', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'model-lists'
-  AND "platform_skills"."revision" = '612fa1599dd7c7653a534cbde00937bc1eace209f2948eacaf215a5e3da09748'
+  AND "platform_skills"."revision" = 'ca6b2df2ad3ed58a98444a19544c38f9f50ef2c11b53df960debced152c248a0'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'model-lists' AND "created_by" = 'migration' AND "revision" = '612fa1599dd7c7653a534cbde00937bc1eace209f2948eacaf215a5e3da09748'
+WHERE "name" = 'model-lists' AND "created_by" = 'migration' AND "revision" = 'ca6b2df2ad3ed58a98444a19544c38f9f50ef2c11b53df960debced152c248a0'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 -- office-rooms: 2 files, revision 494160955de0d2ac5c8b915f2cfcc6d15e51de5c755369a7af36dd48461617e6
