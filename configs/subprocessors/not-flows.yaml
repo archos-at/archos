@@ -248,6 +248,7 @@ packages:
     - 'rs:utoipa-axum'
     - 'rs:uuid'
     - 'rs:zip'
+    - 'js:compression'
     - 'js:d3-array'
     - 'js:@tiptap/extension-blockquote'
     - 'js:@tiptap/extension-code'
