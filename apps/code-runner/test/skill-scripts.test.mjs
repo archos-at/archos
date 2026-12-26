@@ -510,6 +510,42 @@ export default async function () {
   assert.deepEqual(body.value, { upToDate: true, doors: ["Breite (m)", "Brandschutz", "Stempel", "Nr."], summed: [3] });
 });
 
+test("rooms come out of walls that do not quite meet, and what is unsure waits for a yes", { skip: folders.has("model-stamps") ? false : "SKILLS_DIR holds no model-stamps skill" }, async () => {
+  const source = `import { overview, readRooms, stampChange } from "${MOUNT}model-stamps/scripts/stamps.js";
+import { sampleElements, sampleModel } from "${MOUNT}model-stamps/scripts/sample-model.js";
+const refusal = (asked) => { try { asked(); return null; } catch (error) { return error.message; } };
+const doorNumber = ({ index }) => "D-0" + index;
+export default async function () {
+  const names = { R1: "Room", R2: "Room", R3: "Corridor" };
+  const plan = await readRooms(sampleModel(), { story: 0 });
+  const whole = stampChange(plan, { names, shared: ["R3"], doorNumber, unitProperty: "flat" });
+  const elements = sampleElements();
+  elements.find(({ id }) => id === "W6").details.endCoordinate.y = 6.64;
+  const short = await readRooms(sampleModel(elements), { story: 0 });
+  const zones = whole.change.steps[0].params.zonesData.map((zone, index) => ({ guid: "zone" + index, type: "Zone", id: "", details: { name: zone.name, numberStr: zone.numberStr, polygonOutline: zone.geometry.polygonCoordinates } }));
+  const stamped = await readRooms(sampleModel([...sampleElements(), ...zones]), { story: 0 });
+  return {
+    areas: overview(plan).rooms.map(({ area }) => area), leadsTo: overview(plan).rooms.map(({ leadsTo }) => leadsTo),
+    numbers: whole.rooms.map(({ key, number }) => [key, number]), doors: whole.change.properties.map(({ value }) => value),
+    flats: whole.change.steps[1].params.elementPropertyValues.map(({ elementId, propertyValue }) => [elementId.resultOf.path, propertyValue.value]),
+    short: { areas: overview(short).rooms.map(({ area }) => area), left: stampChange(short, { names }).left.map(({ key, reason, check }) => [key, reason, check[0].width]), confirmed: stampChange(short, { names, confirmed: ["R1", "R2"] }).left },
+    again: { fits: overview(stamped).rooms.map(({ stamps }) => stamps[0].fits), change: stampChange(stamped, { names }).change },
+    twice: refusal(() => stampChange(plan, { names, doorNumber: () => "D" })),
+  };
+}`;
+  const body = await run("model stamps", source, mountOf("model-stamps"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { twice, ...found } = body.value;
+  assert.deepEqual(found, {
+    areas: [20.25, 21.15, 15.98], leadsTo: [["R3"], ["R3"], ["outside", "R1", "R2"]],
+    numbers: [["R1", "01.1"], ["R2", "02.1"], ["R3", "A.1"]], doors: ["D-01", "D-02", "D-03"],
+    flats: [["elements[0].elementId", "Top 01"], ["elements[1].elementId", "Top 02"]],
+    short: { areas: [20.25, 21.15, 15.98], left: [["R1", "to check", 0.06], ["R2", "to check", 0.06]], confirmed: [] },
+    again: { fits: [true, true, true], change: {} },
+  });
+  assert.match(twice, /twice: D\./);
+});
+
 test("a room from the office's favorites hangs its openings on its own walls, and one that does not fit is refused", { skip: folders.has("office-rooms") ? false : "SKILLS_DIR holds no office-rooms skill" }, async () => {
   const source = `import { roomSteps } from "${MOUNT}office-rooms/scripts/room.js";
 export default async function () {
