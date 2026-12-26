@@ -801,10 +801,10 @@ import { matchAll } from "${MOUNT}detail-model-match/scripts/all.js";
 import { detailAsModel, detailChange, modelChange, sameBuildUp } from "${MOUNT}detail-model-match/scripts/adjust.js";
 import { sampleModel } from "${MOUNT}detail-model-match/scripts/sample-model.js";
 const box = (left, low, right, high) => [[left, low], [right, low], [right, high], [left, high]];
-const built = ({ facade = 160, right = 0, top = 800, layers = [["Gravel", 50], ["Membrane", 10], ["Insulation", 180]] } = {}) => [
-  { type: "Slab", id: "1", material: "Concrete", corners: box(-4000, 0, 2000, 220) },
+const built = ({ facade = 160, right = 0, top = 800, slab = 220, layers = [["Gravel", 50], ["Membrane", 10], ["Insulation", 180]] } = {}) => [
+  { type: "Slab", id: "1", material: "Concrete", corners: box(-4000, 220 - slab, 2000, 220) },
   { type: "Wall", id: "2", material: "Concrete", corners: box(1800 + right, 220, 2000 + right, top) },
-  { type: "Wall", id: "3", material: "Concrete", corners: box(1800 + right, -2500, 2000 + right, 0) },
+  { type: "Wall", id: "3", material: "Concrete", corners: box(1800 + right, -2500, 2000 + right, 220 - slab) },
   { type: "Wall", id: "4", material: "Insulation", corners: box(2000 + right, -2500, 2000 + right + facade, top) },
   { type: "Slab", id: "5", layers, corners: box(-4000, 220, 1800, 220 + layers.reduce((sum, [, mm]) => sum + mm, 0)) },
 ];
@@ -817,6 +817,7 @@ export default async function () {
   const shapes = sampleShapes();
   const go = ([x, y]) => [x + 5000, y - 700];
   const moved = { ...shapes, areas: shapes.areas.map((one) => ({ ...one, corners: one.corners.map(go) })), labels: shapes.labels.map((one) => ({ ...one, at: go(one.at), tip: go(one.tip) })) };
+  const several = async ([insulation, gravel, facade, slab, top], modern) => (await seen({ modern, solids: built({ facade, slab, top, layers: [["Gravel", 50 + gravel], ["Membrane", 10], ["Insulation", 180 + insulation]] }) })).map((one) => one.split(" | ")).map(([kind, label, , , differs]) => [kind, label.split(" ")[0], differs].join(" ")).sort();
   const refused = async (work) => { try { await work(); return null; } catch (error) { return error.message.split(",")[0].split(":")[0]; } };
   return {
     fits: await seen({ solids: built() }),
@@ -825,6 +826,7 @@ export default async function () {
     differs: await seen(), differsAsOneBody: await seen({ modern: false }), differsWhereMoved: await seen({ details: [["D-04", "Attika", moved]] }),
     facade: await seen({ solids: built({ facade: 140 }) }), shifted: await seen({ solids: built({ right: 20 }) }),
     opposite: await seen({ solids: built({ top: 780, layers: [["Gravel", 50], ["Membrane", 10], ["Insulation", 200]] }) }),
+    several: await Promise.all([[10, 0, 160, 220, 800], [-10, -40, 120, 220, 800], [0, -20, 160, 240, 780], [-20, 0, 160, 200, 830]].flatMap((change) => [true, false].map((modern) => several(change, modern)))),
     unmarked: await refused(() => seen({ marked: false })),
     elsewhere: await refused(() => seen({ solids: [{ type: "Wall", id: "1", material: "Concrete", corners: box(-90, 600, -60, 700) }] })),
   };
@@ -838,6 +840,8 @@ export default async function () {
   assert.deepEqual(result.facade, ["thickness | WDVS 16 cm | 160 | 140 | -20 | 260:240 | 0 | model"]);
   assert.deepEqual(result.shifted, ["position | Stahlbeton 22 cm |  |  | 20 | 100:120 | 1 | detail"]);
   assert.deepEqual(result.opposite, ["thickness | Dämmung 18 cm | 180 | 200 | 20 |  | 2 | model", "edge | Stahlbeton 22 cm |  |  | -20 |  | 1 | detail"]);
+  const several = [["thickness Dämmung 10"], ["thickness Dämmung -10", "thickness Kies -40", "thickness WDVS -40"], ["edge Stahlbeton -20", "thickness Kies -20", "thickness Stahlbeton 20"], ["edge Stahlbeton 30", "thickness Dämmung -20", "thickness Stahlbeton -20"]];
+  assert.deepEqual(result.several, several.flatMap((one) => [one, one]));
   assert.match(result.unmarked, /^No marker leads to D-04 Attika/);
   assert.match(result.elsewhere, /^The detail and the model do not lie on each other/);
 });

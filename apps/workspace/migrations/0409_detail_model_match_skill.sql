@@ -2,12 +2,12 @@
 -- against the section of the model they were cut from, names what differs and which
 -- side to correct, and changes the side the person chooses.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- detail-model-match: 6 files, revision 347cfdb65e1a7dab6cd34093bc1d26d0069e025794cefe48401eaf56904c24f5
+-- detail-model-match: 6 files, revision b381c0569f825fa1a7ba14ca5e6ca9d7c324fd91183e9ea335b223a8b337d980
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'detail-model-match',
   $s_434df525$Do the 2D details still fit the Archicad model? Measures details against the section they were cut from, with layer thicknesses, edges and axes in millimetres, says which side to correct, and carries out what the person chooses.$s_434df525$,
-  $s_df84771d$# Compare details with the model
+  $s_36536f44$# Compare details with the model
 
 Details are developed from sections and then live on their own. You find where detail and model no longer agree, say by how much, propose a side, and change only what the person chooses. Read `detail-review` first: its scripts read the drawings and draw the changes. Read `open-model` too: it says how a change is proposed.
 
@@ -42,7 +42,7 @@ listed(found)
 - `axis` on a finding is the distance to the nearest axis in both. `goesAlong` only follows from the finding: do not count it.
 - `onlyInDetail` is mostly right: metal, membranes and fixings are rarely in a model. `shiftedByThem` lies elsewhere only because of them. `onlyInModel` can be a layer somebody forgot in the detail.
 - `checked` says how many layers of the detail met one of the model, and which drawn axes were found. `axesNotRead` means that the axes could not be read, as in Archicad 25. Say what was not compared.
-- `laid.from` "faces" means that the detail does not lie where its marker says and was laid on the model by its faces. A shift of the whole detail is then not seen. With `orElse` it fits in more than one place: look at both, and give `match` if the place is wrong.
+- `laid.from` "faces" means that the detail does not lie where its marker says and was laid on the model by its faces. A shift of the whole detail is then not seen, and an edge can be measured from the wrong face: read the list against both drawings, and settle it with `match`. With `orElse` it fits in more than one place: look at both, and give `match` if the place is wrong.
 - Differences up to `room`, 3 mm, are not listed.
 
 ## Propose
@@ -67,9 +67,9 @@ import { detailAsModel, detailChange, modelChange, sameBuildUp } from "/workspac
 ## Say
 
 - Say that the comparison sees only what the section cuts at the marker, not the rest of the building.
-- A finding the person leaves on purpose stays: offer to keep it as a note of the project, and look there before the next comparison.$s_df84771d$,
+- A finding the person leaves on purpose stays: offer to keep it as a note of the project, and look there before the next comparison.$s_36536f44$,
   $s_f8963b09${"title":"Compare details with the model"}$s_f8963b09$::jsonb,
-  true, 'always', '347cfdb65e1a7dab6cd34093bc1d26d0069e025794cefe48401eaf56904c24f5', 'migration'
+  true, 'always', 'b381c0569f825fa1a7ba14ca5e6ca9d7c324fd91183e9ea335b223a8b337d980', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -77,7 +77,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_e367f4fc$---
+  ('SKILL.md', convert_to($f_b2110904$---
 name: detail-model-match
 description: Do the 2D details still fit the Archicad model? Measures details against the section they were cut from, with layer thicknesses, edges and axes in millimetres, says which side to correct, and carries out what the person chooses.
 metadata:
@@ -119,7 +119,7 @@ listed(found)
 - `axis` on a finding is the distance to the nearest axis in both. `goesAlong` only follows from the finding: do not count it.
 - `onlyInDetail` is mostly right: metal, membranes and fixings are rarely in a model. `shiftedByThem` lies elsewhere only because of them. `onlyInModel` can be a layer somebody forgot in the detail.
 - `checked` says how many layers of the detail met one of the model, and which drawn axes were found. `axesNotRead` means that the axes could not be read, as in Archicad 25. Say what was not compared.
-- `laid.from` "faces" means that the detail does not lie where its marker says and was laid on the model by its faces. A shift of the whole detail is then not seen. With `orElse` it fits in more than one place: look at both, and give `match` if the place is wrong.
+- `laid.from` "faces" means that the detail does not lie where its marker says and was laid on the model by its faces. A shift of the whole detail is then not seen, and an edge can be measured from the wrong face: read the list against both drawings, and settle it with `match`. With `orElse` it fits in more than one place: look at both, and give `match` if the place is wrong.
 - Differences up to `room`, 3 mm, are not listed.
 
 ## Propose
@@ -145,7 +145,7 @@ import { detailAsModel, detailChange, modelChange, sameBuildUp } from "/workspac
 
 - Say that the comparison sees only what the section cuts at the marker, not the rest of the building.
 - A finding the person leaves on purpose stays: offer to keep it as a note of the project, and look there before the next comparison.
-$f_e367f4fc$, 'UTF8'), 5127, 'e367f4fc6a799b7da8c406b2aabaad50efb50844991658611401a3bbfe8efd32', true),
+$f_b2110904$, 'UTF8'), 5241, 'b211090483f4beaeae53a0b7e8d1a957cca087655976aac9a402b135d52ee7d9', true),
   ('scripts/adjust.js', convert_to($f_693d73a0$import { boxOf, stretches } from "/workspace/skills/detail-review/scripts/geometry.js";
 import { readDetail } from "/workspace/skills/detail-review/scripts/detail.js";
 import { changedInPlace, stretched } from "/workspace/skills/detail-review/scripts/variant.js";
@@ -332,7 +332,7 @@ export default async function () {
   return { differ: differ.map(({ detail, findings }) => [detail, findings.length]), ...rest };
 }
 $f_b48b6b82$, 'UTF8'), 4727, 'b48b6b8278da270b830484d1c44700553bf65818c5d2baf49168c75de7ef763a', true),
-  ('scripts/match.js', convert_to($f_444d2eb3$import { boxOf, distance, edgesOf, isInside, minus, nearestOn, round, roundPoint, stretches, unit } from "/workspace/skills/detail-review/scripts/geometry.js";
+  ('scripts/match.js', convert_to($f_80665a57$import { boxOf, distance, edgesOf, isInside, minus, nearestOn, round, roundPoint, stretches, unit } from "/workspace/skills/detail-review/scripts/geometry.js";
 import { fits, readDetail } from "/workspace/skills/detail-review/scripts/detail.js";
 import { mapShape } from "/workspace/skills/detail-review/scripts/variant.js";
 import { modelAt } from "/workspace/skills/detail-model-match/scripts/section.js";
@@ -344,14 +344,14 @@ const CUT_OFF = 300;
 const NEAR_AXIS = 6000;
 const THIN = 20;
 const MOST_WAYS = 6;
-const RIVAL = 0.95;
+const RIVAL = 0.8;
 const normal = (words) => (words ?? "").toLowerCase().replace(/[^\p{L}\d]+/gu, " ").trim();
 const goes = (at, way, by) => [at[0] + way[0] * by, at[1] + way[1] * by];
 const wayWord = ([x, y]) => (Math.abs(x) > Math.abs(y) ? (x > 0 ? "right" : "left") : y > 0 ? "up" : "down");
 const level = ([x]) => Math.abs(x) > 0.99;
 
 /** Names only tell two layers apart where the detail uses the names of the model, and not where a hatch is just called "ANSI31". */
-const namesOf = (model) => { const known = new Set(model.parts.map(({ fill }) => normal(fill)).filter(Boolean)); return (mine, theirs) => !theirs.fill || !known.has(normal(mine.fill)) || normal(mine.fill) === normal(theirs.fill); };
+const namesOf = (model) => { const known = new Set(model.parts.flatMap(({ fill, element }) => [fill, ...(element.composite?.layers ?? []).map(({ name }) => name)]).map(normal).filter(Boolean)); return (mine, theirs) => !theirs.fill || !known.has(normal(mine.fill)) || normal(mine.fill) === normal(theirs.fill); };
 
 /** What a line through a point passes, in mm from that point. */
 const along = (parts, at, way, reach) => parts.flatMap((part) => stretches([goes(at, way, -reach), goes(at, way, reach)], part).map(([from, to]) => ({ part, from: from - reach, to: to - reach }))).sort((a, b) => a.from - b.from);
@@ -373,6 +373,9 @@ const materialOf = (one) => one.material ?? one.part.fill;
 const joined = (list) => (list.length && list.every((one, index) => !index || one.from - list[index - 1].to < ROOM) ? { from: list[0].from, to: list.at(-1).to, of: list } : null);
 const equal = (a, b, room) => Math.abs(a.from - b.from) <= room && Math.abs(a.to - b.to) <= room;
 
+/** Whether a layer has a counterpart of its own on the other side, so that it is no share of a thicker one. */
+const ownPlace = (others, but) => (one) => others.some((other) => other !== but && Math.abs(other.from + other.to - one.from - one.to) < 120 && (normal(materialOf(one)) !== "" && normal(materialOf(one)) === normal(materialOf(other)) ? true : Math.abs(other.to - other.from - one.to + one.from) <= ROOM / 2));
+
 /** One layer of the detail beside the model at one place. */
 function besides(detail, model, part, at, way, room) {
   const own = along(detail.parts, at, way, REACH);
@@ -380,17 +383,22 @@ function besides(detail, model, part, at, way, room) {
   if (!mine) return null;
   const theirs = along(model.parts, at, way, REACH).flatMap((one) => layersIn(one, own));
   const alike = (one) => normal(materialOf(one)) !== "" && normal(materialOf(one)) === normal(part.fill);
-  const scored = theirs.map((one) => ({ one, score: share(mine, one) + (alike(one) ? (share(mine, one) > 0 ? 0.5 : 0.3) : 0) })).filter(({ one, score }) => score > 0.2 || (alike(one) && Math.abs(one.from + one.to - mine.from - mine.to) < 120)).sort((a, b) => b.score - a.score);
+  const likeness = (drawn, one) => share(drawn, one) * (model.mayBe(drawn.part, { fill: materialOf(one) }) ? 1 : 0.4) + (normal(materialOf(one)) !== "" && normal(materialOf(one)) === normal(drawn.part.fill) ? 0.6 : 0);
+  const scored = theirs.map((one) => ({ one, score: likeness(mine, one) })).filter(({ one, score }) => score > 0.2 || (alike(one) && Math.abs(one.from + one.to - mine.from - mine.to) < 120)).sort((a, b) => b.score - a.score);
   if (!scored.length) return { mine, own, theirs, found: null };
   const [{ one: found }] = scored;
-  const nearer = own.find((one) => one !== mine && share(one, found) + (normal(one.part.fill) !== "" && normal(materialOf(found)) === normal(one.part.fill) ? 0.5 : 0) > scored[0].score);
+  const nearer = own.find((one) => one !== mine && likeness(one, found) > scored[0].score);
   const drawnFiner = joined(own.filter((one) => covered(one, found) >= 0.5));
   const oneLayer = drawnFiner?.of.length > 1 && drawnFiner.of.includes(mine) && drawnFiner.of.every((one) => normal(one.part.fill) === normal(part.fill));
   if (nearer && share(mine, found) < 0.5 && !oneLayer) return { mine, own, theirs, found: null };
   const builtFiner = joined(theirs.filter((one) => covered(one, mine) >= 0.5));
+  const inTheirs = ownPlace(theirs, found);
+  const inOwn = ownPlace(own, mine);
+  const drawnAsMore = drawnFiner?.of.length > 1 && (oneLayer || !drawnFiner.of.some((one) => one !== mine && inTheirs(one)));
+  const builtAsMore = builtFiner?.of.length > 1 && !builtFiner.of.some((one) => one !== found && inOwn(one));
   if (equal(mine, found, room) || (alike(found) && Math.abs(found.to - found.from - mine.to + mine.from) <= room)) return { mine, own, theirs, found };
-  if (drawnFiner?.of.length > 1 && (equal(drawnFiner, found, room) || share(mine, found) < 0.75)) return { mine: drawnFiner, own, theirs, found, layers: drawnFiner.of.map((one) => one.part.key) };
-  if (builtFiner?.of.length > 1 && (equal(builtFiner, mine, room) || share(mine, found) < 0.75)) return { mine, own, theirs, found: { ...builtFiner, part: found.part, material: builtFiner.of.map(materialOf).join(" + ") } };
+  if (drawnAsMore && (equal(drawnFiner, found, room) || share(mine, found) < 0.75)) return { mine: drawnFiner, own, theirs, found, layers: drawnFiner.of.map((one) => one.part.key) };
+  if (builtAsMore && (equal(builtFiner, mine, room) || share(mine, found) < 0.75)) return { mine, own, theirs, found: { ...builtFiner, part: found.part, material: builtFiner.of.map(materialOf).join(" + ") } };
   return { mine, own, theirs, found };
 }
 
@@ -475,23 +483,23 @@ function layerFindings(detail, model, room) {
 }
 
 /** Ends of layers, such as the top of a parapet: near enough to be meant as the same end, and not where the drawing is just cut off. */
-function endFindings(detail, model, room) {
+function endFindings(detail, model, checked, room) {
   const frame = model.host.frame ?? detail.box;
   const cutOff = (spot) => !!model.host.frame && [spot[0] - frame[0], frame[2] - spot[0], spot[1] - frame[1], frame[3] - spot[1]].some((away) => away <= room);
-  const mayBe = namesOf(model);
   const filled = (spot, but) => detail.parts.some((part) => part !== but && isInside(spot, part));
-  return detail.parts.flatMap((part) => part.thicknesses.slice(0, 2).flatMap(({ at }) => {
+  return detail.parts.filter(({ key }) => checked.has(key)).flatMap((part) => part.thicknesses.slice(0, 2).flatMap(({ at }) => {
     const across = facing(part, at);
     const way = Math.abs(across[1]) > Math.abs(across[0]) ? [1, 0].map((value, axis) => (axis ? -across[0] : across[1]) * Math.sign(across[1])) : [0, 1].map((value, axis) => (axis ? across[0] : -across[1]) * Math.sign(across[0]));
     const reach = Math.max(REACH, distance([detail.box[0], detail.box[1]], [detail.box[2], detail.box[3]]));
     const mine = along([part], at, way, reach).find(({ from, to }) => from <= 0 && to >= 0);
-    const theirs = mine && along(model.parts, at, way, 2 * reach).filter((one) => share(mine, one) > 0.3 && mayBe(part, one.part)).sort((a, b) => share(mine, b) - share(mine, a))[0];
+    const beside = along(detail.parts, at, way, reach);
+    const theirs = mine && along(model.parts, at, way, 2 * reach).flatMap((one) => layersIn(one, beside)).filter((one) => share(mine, one) > 0.3 && model.mayBe(part, { fill: materialOf(one) })).sort((a, b) => share(mine, b) - share(mine, a))[0];
     if (!theirs) return [];
     return [["from", -1], ["to", 1]].flatMap(([end, sign]) => {
       const by = round(theirs[end] - mine[end]);
       const spot = goes(at, way, mine[end]);
       if (Math.abs(by) <= room || Math.abs(by) > CUT_OFF || cutOff(spot) || (by * sign > 0 && filled(goes(spot, way, by / 2), part))) return [];
-      return [{ kind: "edge", part, end: wayWord(way.map((value) => value * sign)), differs: round(by * sign), at: spot, way: way.map((value) => value * sign), element: theirs.part.element, material: theirs.part.fill, ...(level(way) ? { faces: [spot[0]] } : {}) }];
+      return [{ kind: "edge", part, end: wayWord(way.map((value) => value * sign)), differs: round(by * sign), at: spot, way: way.map((value) => value * sign), element: theirs.part.element, material: materialOf(theirs), ...(level(way) ? { faces: [spot[0]] } : {}) }];
     });
   }));
 }
@@ -509,17 +517,14 @@ function axisFindings(detail, model, room) {
 }
 
 const parallel = (one, other) => Math.abs(other.way[0] * one.way[0] + other.way[1] * one.way[1]) > 0.99;
-/** Where a finding sends what lies beside it: a layer that grew on both sides sends nothing one way. */
-const step = ({ kind, way, differs, still }) => (kind === "thickness" ? (still ? way.map((value) => value * differs * (still === "low" ? 1 : -1)) : null) : way.map((value) => value * differs));
+const same = (one, other, room) => distance(one.way.map((value) => value * one.differs), other.way.map((value) => value * other.differs)) <= room;
 
 /** Findings that are one and the same shift, such as all that lies on a thicker layer, are told once. */
 function together(findings, room) {
   const rank = { thickness: 0, position: 2, edge: 1 };
   const kept = [];
   for (const one of [...findings].sort((a, b) => rank[a.kind] - rank[b.kind])) {
-    const cause = kept.find((other) => (one.kind === "thickness"
-      ? other.kind === "thickness" && other.part === one.part && parallel(one, other) && Math.abs(other.differs - one.differs) <= room
-      : step(other) && distance(step(other), step(one)) <= room));
+    const cause = kept.find((other) => other.kind === one.kind && (one.kind === "thickness" ? other.part === one.part && parallel(one, other) && Math.abs(other.differs - one.differs) <= room : same(one, other, room)));
     const twin = one.layers && kept.find(({ layers }) => layers?.join() === one.layers.join());
     if (twin) { if (!labelOf(twin.part) && labelOf(one.part)) twin.part = one.part; continue; }
     if (cause) cause.goesAlong.push(one); else kept.push({ ...one, goesAlong: [] });
@@ -527,9 +532,10 @@ function together(findings, room) {
   return kept;
 }
 
-function compare(detail, model, room) {
+function compare(detail, plain, room) {
+  const model = { ...plain, mayBe: namesOf(plain) };
   const { findings, onlyInDetail, onlyInModel, checked } = layerFindings(detail, model, room);
-  const kept = together([...findings, ...endFindings(detail, model, room)], room);
+  const kept = together([...findings, ...endFindings(detail, model, checked, room)], room);
   const missing = [];
   for (const one of kept.filter((other) => other.kind === "position" && pushed(detail, model, other, room))) { const cause = kept.find((other) => other.kind === "thickness" && parallel(one, other)); (cause?.goesAlong ?? missing).push(one, ...one.goesAlong); kept.splice(kept.indexOf(one), 1); }
   return { kept, missing, onlyInDetail, onlyInModel, checked, drawnAxes: axisFindings(detail, model, room) };
@@ -573,8 +579,9 @@ export function deviations(detail, model, { match, room = ROOM } = {}) {
   let best = at(ways[0]);
   let orElse = [];
   if (!match && best.result.checked.size < 0.5 * detail.parts.length) {
-    const ranked = shifts(detail, model).map((one) => ({ ...one, meet: shared(detail, shifted(model, one.by)) })).sort((a, b) => b.meet - a.meet).slice(0, MOST_WAYS).map(at).filter(({ result }) => result.checked.size >= Math.max(3, 0.5 * detail.parts.length));
-    if (ranked.length) { best = ranked[0]; orElse = ranked.slice(1).filter(({ meet }) => meet >= RIVAL * best.meet).map(({ by }) => roundPoint(by)); }
+    const ranked = shifts(detail, model).map((one) => ({ ...one, meet: shared(detail, shifted(model, one.by)) })).sort((a, b) => b.meet - a.meet).slice(0, MOST_WAYS).map(at)
+      .filter(({ result }) => result.checked.size >= Math.max(3, 0.5 * detail.parts.length)).map((one) => ({ ...one, rank: one.meet * (one.result.checked.size - one.result.kept.length / 2) })).sort((a, b) => b.rank - a.rank);
+    if (ranked.length) { best = ranked[0]; orElse = ranked.slice(1).filter(({ rank }) => rank >= RIVAL * best.rank).map(({ by }) => roundPoint(by)); }
   }
   if (!best.result.checked.size) throw new Error("The detail and the model do not lie on each other: no layer meets one of the model. The detail was moved in its window, or it shows another place. Look at both and give match: [place in the detail, the same place in the section] in mm.");
   const { kept, missing, onlyInDetail, onlyInModel, checked, drawnAxes } = best.result;
@@ -613,7 +620,7 @@ export default async function () {
   const detail = await readDetail({ read, drawing: "D-04" });
   return listed(await matched(read, detail));
 }
-$f_444d2eb3$, 'UTF8'), 22915, '444d2eb33450dc5cb7e33f314ef8feb0307869b3fb788a4a038add009973d909', true),
+$f_80665a57$, 'UTF8'), 23914, '80665a570f3ed1bc998b38c7849781b1207304a2ebad4e99d827b5bc760e1a75', true),
   ('scripts/sample-model.js', convert_to($f_4ebe8e99$import { sampleArchicad } from "/workspace/skills/detail-review/scripts/archicad.js";
 import { sampleShapes } from "/workspace/skills/detail-review/scripts/sample-detail.js";
 
@@ -867,11 +874,11 @@ export default async function () {
 $f_0993a7cb$, 'UTF8'), 12191, '0993a7cb45d89ad8efcc5fa5fdb77c21659d758cd1575b2839e200c295109173', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'detail-model-match'
-  AND "platform_skills"."revision" = '347cfdb65e1a7dab6cd34093bc1d26d0069e025794cefe48401eaf56904c24f5'
+  AND "platform_skills"."revision" = 'b381c0569f825fa1a7ba14ca5e6ca9d7c324fd91183e9ea335b223a8b337d980'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'detail-model-match' AND "created_by" = 'migration' AND "revision" = '347cfdb65e1a7dab6cd34093bc1d26d0069e025794cefe48401eaf56904c24f5'
+WHERE "name" = 'detail-model-match' AND "created_by" = 'migration' AND "revision" = 'b381c0569f825fa1a7ba14ca5e6ca9d7c324fd91183e9ea335b223a8b337d980'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");
