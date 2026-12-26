@@ -15,6 +15,7 @@ import {
   proposalValueRefusal,
   type ScreenedProposalValue,
 } from './proposals'
+import { readableDocuments } from './filed-documents'
 import { isBeingRead } from './reading-state'
 import { findIntakeProposals, replaceIntakeProposals, type ProposalsChange } from './repository'
 import {
@@ -22,7 +23,6 @@ import {
   definition,
   loadProfile,
   MAX_WRITE_ATTEMPTS,
-  readableDocuments,
   requireCurrentReading,
   requireProfileWriter,
   staleReading,

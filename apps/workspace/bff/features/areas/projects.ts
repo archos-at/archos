@@ -18,9 +18,11 @@ export const PROJECTS = {
     clicks: [
       'intake-next', 'intake-back', 'intake-save', 'intake-go-to', 'intake-pick-folder', 'intake-pick-files', 'intake-add-more',
       'project-setup-add-building', 'reading-add-documents', 'intake-start-unknown', 'intake-date-unknown', 'intake-date-accept',
-      'intake-answer-open', 'setup-start-ask', 'setup-start-question', 'setup-start-profile', 'setup-start-leave', 'setup-start-back',
-      'setup-start-site-later', 'setup-start-site-save', 'profile-contested-take', 'profile-contested-open', 'profile-gaps-toggle',
-      'profile-gap-answer',
+      'intake-answer-open', 'intake-adjust-folders', 'intake-adjust-close', 'intake-other-folder', 'intake-background',
+      'intake-mails-held', 'intake-mails-project',
+      'intake-document-missing', 'intake-back-to-questions', 'setup-done-ask', 'setup-done-question', 'setup-done-answer',
+      'setup-done-leave', 'setup-start-ask', 'setup-start-question', 'setup-start-profile', 'setup-start-leave', 'setup-start-back',
+      'setup-start-site-later', 'setup-start-site-save', 'profile-contested-take', 'profile-contested-open', 'profile-gaps-toggle', 'profile-gap-answer',
     ],
     agentTools: ['intake_needs', 'record_values', 'finish_intake'],
     operations: [

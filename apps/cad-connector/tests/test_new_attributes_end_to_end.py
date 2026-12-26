@@ -94,3 +94,28 @@ def test_what_archicad_refuses_takes_the_composite_away_again(open_office, wall,
     error = open_office.workspace.error("apply", {**wanted, "basis": basis})
     assert "locked" in error["message"]
     assert len(open_office.archicad.made_composites) == (error["changed"] != "none")
+
+
+def test_a_new_composite_goes_onto_slabs_and_walls_at_once(open_office, wall):
+    slab = next(one for one in open_office.archicad.elements.values() if one.kind == "Slab")
+    wanted = thicker(wall)
+    wanted["properties"].append(setting(THICKER, COMPOSITE, slab.guid))
+    assert applied(open_office, wanted)["elements"] == 2
+    (made,) = open_office.archicad.made_composites
+    held = [open_office.archicad.element(one.guid).details["compositeId"]["guid"] for one in (wall, slab)]
+    assert held == [made, made]
+
+
+def test_the_surface_of_a_wall_leaves_out_its_openings(open_office):
+    elements = open_office.archicad.elements
+    window = next(one for one in elements.values() if one.kind == "Window")
+    wall = elements[window.details["ownerElementId"]["guid"]]
+    slab = next(one for one in elements.values() if one.kind == "Slab")
+    params = {"elements": [{"elementId": {"guid": one.guid}} for one in (wall, slab)]}
+    found = open_office.workspace.result("call", {"name": "elements_get_quantities_of_elements", "params": params})
+    of_wall, of_slab = (one["quantities"] for one in found["answer"]["quantitiesOfElements"])
+    gross = wall.length * wall.details["height"]
+    assert of_wall["grossReferenceSideSurface"] == pytest.approx(gross)
+    opening = window.details["width"] * window.details["height"]
+    assert 0 < of_wall["referenceSideSurface"] <= gross - opening + 1e-6
+    assert of_slab["topSurface"] == slab.area

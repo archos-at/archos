@@ -6,6 +6,7 @@ import { documentSearchFacets } from '@/lib/db/schema/document-search'
 import { documentVisibleTo, SCREENED_ONLY } from '@/lib/documents/visibility'
 import { liveFolderAccess } from '@/lib/permits/live-access'
 import { servedFrom } from '@/lib/permits/repository'
+import { withoutFiledUnread } from '@/shared/config/project-formats'
 
 const NO_CLEARANCE: readonly string[] = []
 
@@ -31,7 +32,7 @@ export async function extractableFileNames(
     .from(documents)
     .where(await extractableWhere(organizationId, projectId, collectionName))
     .orderBy(asc(documents.filename))
-  return rows.map((row) => row.fileName)
+  return withoutFiledUnread(rows).map((row) => row.fileName)
 }
 
 export const MAX_EXTRACTABLE_DOCUMENTS = 2000

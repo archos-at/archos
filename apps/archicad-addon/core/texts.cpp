@@ -22,6 +22,7 @@ const Texts english = {
     "{productName} can then read the model open here, and change it only when you ask for it. A copy goes into a project in {productName} only once you agree to it in the palette (menu {productName}). If this is not your name, do not connect.",
     "Yes, Connect",
     "Do Not Connect",
+    "{productName} cannot dock here. Drag its window to the edge of the plan instead.",
 };
 
 const Texts german = {
@@ -38,13 +39,14 @@ const Texts german = {
     "{productName} kann dann das Modell lesen, das hier offen ist, und es nur auf Ihren Wunsch ändern. In ein Projekt in {productName} kommt eine Kopie erst, wenn Sie in der Palette (Menü {productName}) zustimmen. Steht hier nicht Ihr Name, verbinden Sie nicht.",
     "Ja, verbinden",
     "Nicht verbinden",
+    "{productName} kann hier nicht andocken. Ziehen Sie das Fenster stattdessen an den Rand des Plans.",
 };
 
 Texts withProductName (Texts texts)
 {
     std::string* const all[] = {
         &texts.loading, &texts.unreachableTitle, &texts.unreachableText, &texts.badAddressTitle, &texts.badAddressText,
-        &texts.connectorMissing, &texts.connectorStopped, &texts.connectExplanation,
+        &texts.connectorMissing, &texts.connectorStopped, &texts.connectExplanation, &texts.cannotDock,
     };
     for (std::string* const text : all) {
         *text = fillIn (*text, "{productName}", PRODUCT_NAME);
