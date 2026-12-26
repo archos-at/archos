@@ -36,55 +36,75 @@ async def holding_run_chat(chat: RunChat | None, job_id: str) -> AsyncIterator[N
     if chat is None or not is_multi_replica_bus():
         yield
         return
-    bus = open_bus()
-    fence = await _acquire(bus, chat.conversation_id, job_id)
-    bound = bind_write_fence(fence)
-    keeper = asyncio.create_task(_keep(bus, chat.conversation_id, job_id, fence))
+    hold = _Hold(open_bus(), chat.conversation_id, job_id)
+    await hold.acquire()
+    bound = bind_write_fence(hold.fence)
+    keeper = asyncio.create_task(hold.keep())
     try:
         yield
     finally:
         unbind_write_fence(bound)
         keeper.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await keeper
-        with contextlib.suppress(BusUnavailable):
-            await bus.release_running(chat.conversation_id, job_id)
-        await bus.close()
+        await hold.release()
 
 
-async def _acquire(bus: ConversationBus, conversation_id: str, job_id: str) -> TurnFence | None:
-    deadline = time.monotonic() + CHAT_FREE_WITHIN_SECONDS
-    while time.monotonic() < deadline:
+class _Hold:
+    def __init__(self, bus: ConversationBus, conversation_id: str, job_id: str) -> None:
+        self._bus = bus
+        self._conversation_id = conversation_id
+        self._job_id = job_id
+        self.fence: TurnFence | None = None
+
+    async def acquire(self) -> None:
+        deadline = time.monotonic() + CHAT_FREE_WITHIN_SECONDS
+        while not await self._taken():
+            if time.monotonic() >= deadline:
+                await self._bus.close()
+                raise ChatBusyError
+            await asyncio.sleep(CHAT_POLL_SECONDS)
+
+    async def _taken(self) -> bool:
         asked_at = time.monotonic()
         try:
-            if await bus.acquire_running(conversation_id, job_id):
-                if chat_affinity_enabled():
-                    return None
-                return TurnFence(acquired_at=asked_at, ttl=running_ttl(), label=f"job {job_id} in {conversation_id}")
+            taken = await self._bus.acquire_running(self._conversation_id, self._job_id)
         except BusUnavailable:
-            if chat_affinity_enabled():
-                logger.warning("Job %s runs in %s without holding it: the bus is down", job_id, conversation_id)
-                return None
-        await asyncio.sleep(CHAT_POLL_SECONDS)
-    raise ChatBusyError
+            logger.warning("Job %s cannot hold %s: the bus is down", self._job_id, self._conversation_id)
+            return chat_affinity_enabled()
+        if taken and not chat_affinity_enabled():
+            self.fence = TurnFence(
+                acquired_at=asked_at, ttl=running_ttl(), label=f"job {self._job_id} in {self._conversation_id}"
+            )
+        return taken
 
+    async def keep(self) -> None:
+        while self.fence is None or not self.fence.fenced():
+            await self._renew()
+            await asyncio.sleep(self._wait())
 
-async def _keep(bus: ConversationBus, conversation_id: str, job_id: str, fence: TurnFence | None) -> None:
-    while True:
-        wait = running_renew_interval() if fence is None else min(running_renew_interval(), fence.remaining())
-        await asyncio.sleep(wait)
-        if fence is not None and fence.fenced():
-            return
+    def _wait(self) -> float:
+        interval = running_renew_interval()
+        return interval if self.fence is None else min(interval, self.fence.remaining())
+
+    async def _renew(self) -> None:
         sent_at = time.monotonic()
         try:
-            held = await bus.renew_running(conversation_id, job_id)
-            held = held or await bus.acquire_running(conversation_id, job_id)
+            held = await self._bus.renew_running(self._conversation_id, self._job_id)
+            held = held or await self._bus.acquire_running(self._conversation_id, self._job_id)
         except BusUnavailable:
-            continue
-        if held and fence is not None:
-            fence.renewed(sent_at)
+            return
         if not held:
-            logger.warning("Job %s lost the chat %s to another turn", job_id, conversation_id)
-            if fence is not None:
-                fence.trip("another turn holds the chat")
-                return
+            logger.warning("Job %s lost the chat %s to another turn", self._job_id, self._conversation_id)
+        if self.fence is not None:
+            self._settle(self.fence, held, sent_at)
+
+    @staticmethod
+    def _settle(fence: TurnFence, held: bool, sent_at: float) -> None:
+        if held:
+            fence.renewed(sent_at)
+        else:
+            fence.trip("another turn holds the chat")
+
+    async def release(self) -> None:
+        with contextlib.suppress(BusUnavailable):
+            await self._bus.release_running(self._conversation_id, self._job_id)
+        await self._bus.close()

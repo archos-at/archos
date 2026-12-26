@@ -39,14 +39,12 @@ export interface ListProjectRunsParams {
 export class JobApiError extends ApiRequestError {
   readonly code: string | null
   readonly serverMessage: string | null
-  readonly details: unknown
 
-  constructor(message: string, status: number, code: string | null, serverMessage: string | null, details?: unknown) {
-    super(message, status)
+  constructor(message: string, status: number, code: string | null, serverMessage: string | null, details: Readonly<Record<string, unknown>> | null = null) {
+    super(message, status, null, details)
     this.name = 'JobApiError'
     this.code = code
     this.serverMessage = serverMessage
-    this.details = details
   }
 }
 
@@ -58,11 +56,11 @@ const runsBase = (projectId: string): string =>
 
 const parseErrorEnvelope = async (
   response: Response,
-): Promise<{ message: string | null; code: string | null; details?: unknown }> => {
+): Promise<{ message: string | null; code: string | null; details?: Readonly<Record<string, unknown>> | null }> => {
   const text = await response.text().catch(() => '')
   if (!text) return { message: null, code: null }
   try {
-    const parsed = JSON.parse(text) as { error?: unknown; code?: unknown; details?: unknown }
+    const parsed = JSON.parse(text) as { error?: unknown; code?: unknown; details?: Readonly<Record<string, unknown>> }
     const message = typeof parsed.error === 'string' ? parsed.error : null
     const code = typeof parsed.code === 'string' ? parsed.code : null
     return { message, code: code ?? null, details: parsed.details }

@@ -6,7 +6,6 @@ from typing import Any
 
 from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import TurnResult
-
 from agent_host.turn_record import MAX_STEP_ROWS
 from agent_host.turn_record import TurnFrames
 from agent_host.turn_record import touches_steps
@@ -80,7 +79,7 @@ def test_keeps_the_rows_the_stored_derivation_reads_and_no_more():
 
 
 def test_a_refused_and_a_failed_turn_say_so_beside_their_text():
-    refused = RunFinishedBody(outcome="refused", result=TurnResult(message_id="m-1", text="Das Kontingent ist erreicht."))
+    refused = RunFinishedBody(outcome="refused", result=TurnResult(message_id="m-1", text="Kontingent erreicht."))
     failed = RunFinishedBody(
         outcome="answered", result=TurnResult(message_id="m-2", text="Das ging nicht.", routing_decision="error")
     )

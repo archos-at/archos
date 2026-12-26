@@ -37,7 +37,6 @@ const runNamedBy = ({ currentConversation, projectId }: OpenChat): string | null
 
 const works = (view: RunView): boolean => RUN_STATUSES_WITH_A_JOB.includes(view.status)
 
-/** The run whose own chat is open, or null in every other chat. */
 export function useRunOfChat(): RunView | null {
   const runId = useChatStore(runNamedBy)
   return useRunsOfChats(({ views }) => (runId ? (views[runId] ?? null) : null))
