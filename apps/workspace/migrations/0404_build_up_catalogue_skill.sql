@@ -1,4 +1,4 @@
--- 0403: the platform skill build-up-catalogue compares the office's catalogue of build-ups
+-- 0404: the platform skill build-up-catalogue compares the office's catalogue of build-ups
 -- with the composites of the open model and brings one in line with the other.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
 -- build-up-catalogue: 10 files, revision 52d2d68fa9724b0cf0fc2b9e6943c1462ad6b2a5dd7e832146e3ce89d932ee0e
