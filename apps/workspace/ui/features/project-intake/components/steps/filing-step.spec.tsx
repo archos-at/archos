@@ -33,6 +33,7 @@ vi.mock('@/shared/context', () => ({
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
+      projectFormats: true,
     },
   }),
 }))

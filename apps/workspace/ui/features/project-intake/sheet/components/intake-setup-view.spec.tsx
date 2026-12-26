@@ -284,7 +284,7 @@ describe('IntakeSetupView', () => {
         .map((button) => button.getAttribute('aria-label'))
       expect(names).toEqual([
         '1. Project',
-        '2. Filing — 23 documents',
+        '2. Filing — 23 files',
         '3. Evaluation — 23 evaluated',
         '4. Questions — 4 open',
         '5. Profile — 41 values',

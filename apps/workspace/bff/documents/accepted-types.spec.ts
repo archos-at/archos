@@ -116,6 +116,8 @@ describe('acceptedTypesForOrganization', () => {
 })
 
 describe('an upload into a project', () => {
+  beforeEach(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
+
   it.each(['Schnitt.dwg', 'Anfrage.EML', 'Baubeschreibung.doc'])('takes %s, which no other upload takes', async (name) => {
     vi.mocked(isVlmConfigured).mockResolvedValue(false)
     const holding = session(['project-setup-window'])
