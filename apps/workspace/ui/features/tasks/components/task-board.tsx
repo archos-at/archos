@@ -87,7 +87,7 @@ export function TaskBoard({
             <p className="text-muted-foreground max-w-prose text-sm">{t('board.emptyHint')}</p>
           </div>
         ) : (
-          <ul className={SHEET} data-testid="task-board-all">
+          <ul className={cn('@container/board', SHEET)} data-testid="task-board-all">
             {[...pinned, ...rest].map((task) => (
               <TaskBoardRow
                 key={task.id}
@@ -169,7 +169,7 @@ function TaskBoardRow({
   const scheduled = task.scheduleCron !== null || task.dueAt !== null
 
   return (
-    <li className="border-hairline hover:bg-hover relative grid items-center gap-x-4 gap-y-3 border-b px-4 py-3.5 transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none md:grid-cols-[minmax(0,1fr)_16rem_5.5rem]">
+    <li className="border-hairline hover:bg-hover relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 border-b px-4 py-3.5 transition-colors duration-snap ease-out last:border-b-0 motion-reduce:transition-none @min-[42rem]/board:grid-cols-[minmax(0,1fr)_16rem_5.5rem]">
       <button
         type="button"
         onClick={() => onSelect(task)}
@@ -189,8 +189,10 @@ function TaskBoardRow({
           {when}
         </span>
       </button>
-      <div className="relative z-10 min-w-0">{lastRun && <LastRun projectId={projectId} run={lastRun} />}</div>
-      <div className="relative z-10 flex md:justify-end">
+      <div className="relative z-10 col-span-2 row-start-2 min-w-0 empty:hidden @min-[42rem]/board:col-span-1 @min-[42rem]/board:row-start-auto @min-[42rem]/board:empty:block">
+        {lastRun && <LastRun projectId={projectId} run={lastRun} />}
+      </div>
+      <div className="relative z-10 col-start-2 row-start-1 flex justify-end @min-[42rem]/board:col-start-3">
         {!manage ? null : scheduled ? (
           <Switch
             checked={task.enabled}
