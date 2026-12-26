@@ -476,6 +476,17 @@ describe('the task board and the page of a task', () => {
     expect(screen.getByTestId('task-board')).toBeInTheDocument()
   })
 
+  test('an address naming an automation that no longer exists shows the list, not a lasting placeholder', async () => {
+    renderPanel()
+    await settle()
+    await act(async () => {
+      window.history.pushState(null, '', '/?schedule=job-gone')
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    })
+    await settle()
+    expect(screen.getByTestId('task-board')).toBeInTheDocument()
+  })
+
   test('the browser going back from a task returns to the list', async () => {
     renderPanel()
     await settle()

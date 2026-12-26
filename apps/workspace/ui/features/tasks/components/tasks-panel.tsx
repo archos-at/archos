@@ -372,6 +372,9 @@ export function TasksPanel({
 
   const isList = mode === 'list'
   const awaitingTask = place.taskId !== null && shownTask === null && goneTaskId !== place.taskId
+  useEffect(() => {
+    if (awaitingTask && !firstLoadRef.current) void load(true)
+  }, [awaitingTask, place.taskId, load])
   const view = shownTask || awaitingTask ? 'task' : place.runId !== null ? 'run' : place.allRuns ? 'runs' : 'board'
   const onBoard = isList && view === 'board'
   const paneRef = useRef<HTMLDivElement>(null)
