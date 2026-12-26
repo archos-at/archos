@@ -4,7 +4,7 @@ import { readingFailureFactsOf } from '../documents/reading-failure'
 import type { IngestFailureCategory } from '../documents/retry-policy'
 import type { StoredQuarantineVerdict } from '../upload-screening/quarantine'
 import type { FilesDocument, FilesVerdict } from '../files-contract/types.generated'
-import { isFiledUnread } from '@/shared/config/project-formats'
+import { isFiledMail, isFiledUnread } from '@/shared/config/project-formats'
 
 export const DECLARED_FILE_KEY = 'filesFile'
 export const DECLARED_ROUND_KEY = 'filesRound'
@@ -80,9 +80,9 @@ function kept(row: Pick<Document, 'status'>): DocumentStatus {
 
 type Verdict = Pick<FilesStateChange, 'screeningOutcome' | 'screenedHash' | 'judged'>
 
-/** Nothing ever reads a file that is only filed, so its verdict comes with the filing; without one only its uploader would see it. */
+/** Nothing ever reads a file that is only filed, so its verdict comes with the filing. A mail gets none: a person releases it. */
 function verdictOfKept(row: Pick<Document, 'filename' | 'screeningOutcome'>, judgedHash: string | null): Verdict {
-  if (!isFiledUnread(row.filename) || row.screeningOutcome === 'quarantined') return {}
+  if (!isFiledUnread(row.filename) || isFiledMail(row.filename) || row.screeningOutcome === 'quarantined') return {}
   return { screeningOutcome: 'unchecked', screenedHash: judgedHash, judged: { judgedHash, passed: true } }
 }
 

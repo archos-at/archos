@@ -53,6 +53,7 @@ export const files = {
       held: 'Held back',
       stored: 'Filed',
       filedUnread: 'Filed, not readable',
+      filedMail: 'Filed, not released yet',
       canceled: 'Canceled',
       failed: 'Failed',
     },
@@ -146,6 +147,7 @@ export const files = {
     renditionPending: 'Creating PDF preview…',
     renditionNote: 'PDF preview · Original: {name}',
     filedUnread: '{productName} cannot read this file. It is kept here and can be downloaded.',
+    filedMailHeld: 'Nobody has checked what this e-mail says. Until it is released, only you and the project leads see it.',
     filedUnreadDrawing: '{productName} cannot read this file. It is kept here and can be downloaded. File the drawing as DXF or PDF too, then {productName} reads it as well.',
     noInlinePreview: 'No inline preview for this file type. Download the file to view the full document.',
     textTruncated:

@@ -55,7 +55,7 @@ describe('changeOf', () => {
     expect(change).not.toHaveProperty('screeningOutcome')
   })
 
-  it.each(['EG.dwg', 'Anfrage.eml'])('passes %s as unchecked once it is filed, so the whole project sees it', (filename) => {
+  it.each(['EG.dwg', 'Haus.rvt'])('passes %s as unchecked once it is filed, so the whole project sees it', (filename) => {
     expect(changeOf(declared({ filename }), filesDocument('doc-1', { state: 'kept' }))).toMatchObject({
       status: 'stored',
       screeningOutcome: 'unchecked',
@@ -68,8 +68,15 @@ describe('changeOf', () => {
     expect(changeOf(declared({ filename: 'EG.pdf' }), filesDocument('doc-1', { state: 'kept' }))).not.toHaveProperty('screeningOutcome')
   })
 
+  it.each(['Anfrage.eml', 'Anfrage.msg'])('gives %s no verdict, so a person releases it to the project', (filename) => {
+    const change = changeOf(declared({ filename }), filesDocument('doc-1', { state: 'kept' }))
+    expect(change).toMatchObject({ status: 'stored' })
+    expect(change).not.toHaveProperty('screeningOutcome')
+    expect(change).not.toHaveProperty('screenedHash')
+  })
+
   it('leaves a held file that is only filed held', () => {
-    const row = declared({ filename: 'Anfrage.eml', screeningOutcome: 'quarantined' })
+    const row = declared({ filename: 'EG.dwg', screeningOutcome: 'quarantined' })
     expect(changeOf(row, filesDocument('doc-1', { state: 'kept' }))).not.toHaveProperty('screeningOutcome')
   })
 

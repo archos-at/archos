@@ -15,6 +15,7 @@ improvements:
     help stand on one short list, and none of them is required.
   - >
     CAD drawings such as DWG and e-mails can now be filed in a project, marked
-    as not readable. File a drawing as DXF or PDF too, and it is read.
+    as not readable. An e-mail stays with you and the project leads until one of
+    them releases it.
   - >
     A project now takes and reads older Office files such as DOC and XLS.

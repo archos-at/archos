@@ -18,18 +18,21 @@ export function HeldReview({
   scope,
   actions,
   onReleased,
+  intro,
 }: {
   documentId: string
   scope: DocumentScope
   actions: DocumentActions
   onReleased: (status: string) => void
+  /** Said above the actions, for a file whose status does not say that it waits. */
+  intro?: string
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const tOrg = useTranslations(organizationCopy)
   const tc = useTranslations(commonCopy)
   const [releaseOpen, setReleaseOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
-  const { access, retry, release } = useHeldDecision({ documentId, name: actions.name, decidedText: t('preview.heldDecided'), onReleased })
+  const { access, retry, release, released } = useHeldDecision({ documentId, name: actions.name, decidedText: t('preview.heldDecided'), onReleased })
 
   if (access === 'failed') {
     return (
@@ -38,13 +41,21 @@ export function HeldReview({
       </Button>
     )
   }
+  const said = intro && <p className="text-muted-foreground mb-2 text-pretty text-sm">{intro}</p>
+  if (released) return null
   if (access?.canAskForReview) {
-    return <RequestReviewButton documentId={documentId} name={actions.name} testId="preview-held-request-review" />
+    return (
+      <>
+        {said}
+        <RequestReviewButton documentId={documentId} name={actions.name} testId="preview-held-request-review" />
+      </>
+    )
   }
   if (!access?.canReview) return null
 
   return (
     <>
+      {said}
       <div className="flex flex-wrap items-center gap-2" data-testid="preview-held-review">
         <Button
           type="button"

@@ -13,5 +13,7 @@ const endsIn = (fileName: string, extensions: readonly string[]): boolean => {
 
 export const isFiledUnread = (fileName: string): boolean => endsIn(fileName, FILED_UNREAD_EXTENSIONS)
 
+export const isFiledMail = (fileName: string): boolean => endsIn(fileName, ['.eml', '.msg'])
+
 /** A CAD original, which can be read once it is also filed as DXF or PDF. */
 export const isDrawingOriginal = (fileName: string): boolean => endsIn(fileName, ['.dwg', '.dwf', '.dgn'])
