@@ -728,18 +728,26 @@ export default async function () {
   const plot = await readDetail({ file: await samplePdf() });
   const shapes = changedShapes();
   const found = [[mine, sampleDxf({ shapes })], [mine, sampleDxf({ shapes: moved(shapes, 10000, -333) })], [mine, sampleDxf({ shapes, units: 6, scale: 0.001 })], [model, await samplePdf({ shapes, edit: markup })], [plot, await samplePdf({ shapes })]];
+  const several = async (insulation, gravel, facade, top) => {
+    const up = { 400: insulation, 410: insulation, 460: insulation + gravel, 800: top, 802: top };
+    const areas = sampleShapes().areas.map((one) => ({ ...one, corners: one.corners.map(([x, y]) => [x === 2160 ? x + facade : x, y + (up[y] ?? 0)]) }));
+    const { changes } = listed(await readReturn(mine, { file: sampleDxf({ shapes: moved({ ...sampleShapes(), areas }, 5000, 1200) }) }));
+    return changes.flatMap((one) => [one, ...(one.goesAlong ?? [])]).filter(({ after }) => after).map(({ label, before, after }) => [label.split(" ")[0], after - before].join(" ")).sort();
+  };
   const marked = listed(await readReturn(plot, { file: await samplePdf({ edit: markup }) }));
   return {
     lists: await Promise.all(found.map(async ([own, file]) => brief(listed(await readReturn(own, { file }))))),
+    several: [await several(20, 0, 40, 0), await several(-10, -10, 30, 10), await several(0, -30, 0, -30)],
     same: [brief(listed(await readReturn(mine, { file: sampleDxf() }))), marked.changes], marks: marked.marks.map(({ did, says, by, date, onWords, near }) => [did, says, by, date, onWords ?? null, near.length]),
     refused: [await refusal(() => readReturn(mine, { file: sampleDxf({ shapes: moved(sampleShapes(), 0, 0, 2) }) })), await refusal(() => readReturn(mine, { file: sampleDxf({ shapes: { areas: [{ layer: "A", fill: "X", corners: [[0, 0], [77, 0], [77, 31], [0, 31]] }], labels: [], title: null } }) }))],
   };
 }`;
   const body = await run("detail returns reads", source, mountOf("detail-returns"));
   assert.equal(body.status, "ok", body.stderr);
-  const { lists, same, marks, refused } = body.value;
+  const { lists, several, same, marks, refused } = body.value;
   const expected = ["layer | Dämmung 18 cm | 180 | 200 | 20 | up | 2 | 0", "outline | Stahlbeton 22 cm |  |  | 50 | up | 2 | 50", "text | changed | Stahlbeton 22 cm | Stahlbeton 22 cm C30/37 |  |  | 0 | 0", "text | new |  | Blech 2 mm, gekantet |  |  | 0 | 0"];
   for (const one of lists) assert.deepEqual(one, expected);
+  assert.deepEqual(several, [["Dämmung 20", "WDVS 40"], ["Dämmung -10", "Kies -10", "WDVS 30"], ["Kies -30"]]);
   assert.deepEqual(same, [[], []]);
   assert.deepEqual(marks, [["strikeout", "Stahlbeton 25 cm", "Statik", "2026-03-02", "Stahlbeton 22 cm", 0], ["freetext", "Dübel M12 statt M10", "Statik", "2026-03-02", null, 1], ["polygon", "", "Statik", "2026-03-02", null, 3]]);
   assert.match(refused[0], /name 0\.5 times what is drawn/);

@@ -2,12 +2,12 @@
 -- with the own one, reads the marks of a PDF, and takes over what the person
 -- chooses, into a DXF or a detail window of the open model.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- detail-returns: 5 files, revision c71dea05846f0b247ff1379b92dcc3e31d4de9bdc81ae39cf85fb4232c7bb20c
+-- detail-returns: 5 files, revision c99a138a5bc3dfff878f673325938c976940f604d13d33751dae30a8aa4e5bb4
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'detail-returns',
   $s_f4c82522$A detail came back from a structural engineer, a specialist planner or a contractor, as a PDF with comments and marks or as a changed DXF? Lists each change against the own detail, marks conflicts, and takes over what the person chooses.$s_f4c82522$,
-  $s_123bebcb$# Take over a return
+  $s_eeacd0a2$# Take over a return
 
 Somebody sent a detail back with changes. You find every one, say what it does to the own planning, and take over only what the person chooses. Read `detail-review` first: its scripts read the drawings. For the open model read `open-model` too: it says how a change is proposed.
 
@@ -23,10 +23,10 @@ export default async () => {
 ```
 
 - The own detail is the one that counts today. Best is the drawing in the open model or its DXF: a PDF can be compared, but nothing can be drawn into it.
-- `changes` are redrawn places, each with a key. `layer` is a thickness, `outline` an edge that moved, `moved` a part that went as a whole, `shape` a new outline, `part` a new or missing part, `text` and `lines` the rest. `goesAlong` are parts that only follow.
+- `changes` are redrawn places, each with a key. `layer` is a thickness, `outline` an edge that moved, `moved` a part that went as a whole, `shape` a new outline, `part` a new or missing part, `text` and `lines` the rest. `goesAlong` are parts that follow; one with `before` and `after` got another thickness too, so name it.
 - `marks` are comments and drawn marks of a PDF, with what they say, on which words they lie and which parts are `near`. You read what they ask for. A mark without words, or one that can mean two things, is a question to the person or to whoever set it.
 - Look at the page yourself as well. Handwriting and printed marks in a scan are found by nobody but you.
-- `laid` says how the two drawings were laid over each other. `orElse` are other ways that nearly fit: if a list looks odd, give two matching places as `match`.
+- `laid` says how the two drawings were laid over each other. `orElse` are other ways that nearly fit: if a list looks odd, or the return was moved and several changes have the same size, give two matching places as `match`.
 - It is refused when the drawings hardly meet. Then the scale may be wrong, or a shop drawing shows something else: look at both and give `match`, or compare by eye and say so.
 - `notFound`, `linesNotCompared` and `textsOutside` are what was not compared. Say it when it matters. Differences below `room` in mm are not listed.
 - A DWG cannot be read: ask for a DXF of it. An IFC is a model, not a detail: say so.
@@ -61,9 +61,9 @@ import { inArchicad, inDxf } from "/workspace/skills/detail-returns/scripts/take
 - DXF: write `inDxf(bytes, mine, taken).bytes` to `/workspace/out/` under a new name. `drawnAsOutline` counts new parts that came without a hatch.
 - Both work on the drawing as it was read. If it was changed since, read it again.
 - Afterwards read the detail again and compare it with the return once more: what is left in the list is what was not taken over. Say it.
-- Dimensions in the open model are not changed. If one lies at a changed place, say which measure to check.$s_123bebcb$,
+- Dimensions in the open model are not changed. If one lies at a changed place, say which measure to check.$s_eeacd0a2$,
   $s_5c119669${"title":"Take over a return"}$s_5c119669$::jsonb,
-  true, 'always', 'c71dea05846f0b247ff1379b92dcc3e31d4de9bdc81ae39cf85fb4232c7bb20c', 'migration'
+  true, 'always', 'c99a138a5bc3dfff878f673325938c976940f604d13d33751dae30a8aa4e5bb4', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -71,7 +71,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_b0f48f78$---
+  ('SKILL.md', convert_to($f_d2dccd6d$---
 name: detail-returns
 description: A detail came back from a structural engineer, a specialist planner or a contractor, as a PDF with comments and marks or as a changed DXF? Lists each change against the own detail, marks conflicts, and takes over what the person chooses.
 metadata:
@@ -94,10 +94,10 @@ export default async () => {
 ```
 
 - The own detail is the one that counts today. Best is the drawing in the open model or its DXF: a PDF can be compared, but nothing can be drawn into it.
-- `changes` are redrawn places, each with a key. `layer` is a thickness, `outline` an edge that moved, `moved` a part that went as a whole, `shape` a new outline, `part` a new or missing part, `text` and `lines` the rest. `goesAlong` are parts that only follow.
+- `changes` are redrawn places, each with a key. `layer` is a thickness, `outline` an edge that moved, `moved` a part that went as a whole, `shape` a new outline, `part` a new or missing part, `text` and `lines` the rest. `goesAlong` are parts that follow; one with `before` and `after` got another thickness too, so name it.
 - `marks` are comments and drawn marks of a PDF, with what they say, on which words they lie and which parts are `near`. You read what they ask for. A mark without words, or one that can mean two things, is a question to the person or to whoever set it.
 - Look at the page yourself as well. Handwriting and printed marks in a scan are found by nobody but you.
-- `laid` says how the two drawings were laid over each other. `orElse` are other ways that nearly fit: if a list looks odd, give two matching places as `match`.
+- `laid` says how the two drawings were laid over each other. `orElse` are other ways that nearly fit: if a list looks odd, or the return was moved and several changes have the same size, give two matching places as `match`.
 - It is refused when the drawings hardly meet. Then the scale may be wrong, or a shop drawing shows something else: look at both and give `match`, or compare by eye and say so.
 - `notFound`, `linesNotCompared` and `textsOutside` are what was not compared. Say it when it matters. Differences below `room` in mm are not listed.
 - A DWG cannot be read: ask for a DXF of it. An IFC is a model, not a detail: say so.
@@ -133,8 +133,8 @@ import { inArchicad, inDxf } from "/workspace/skills/detail-returns/scripts/take
 - Both work on the drawing as it was read. If it was changed since, read it again.
 - Afterwards read the detail again and compare it with the return once more: what is left in the list is what was not taken over. Say it.
 - Dimensions in the open model are not changed. If one lies at a changed place, say which measure to check.
-$f_b0f48f78$, 'UTF8'), 4834, 'b0f48f7899e6791f18eccf21814cf1f2e4271da51cf8a4f6d7d48705184673f1', true),
-  ('scripts/compare.js', convert_to($f_7333b5de$import { readFile } from "node:fs/promises";
+$f_d2dccd6d$, 'UTF8'), 4962, 'd2dccd6d7b3e3490dfdab2a69a9c4c9f6d7dceb2b173ea940929a44de4c8ae26', true),
+  ('scripts/compare.js', convert_to($f_83111d1e$import { readFile } from "node:fs/promises";
 import { boxOf, cross, distance, dot, edgesOf, minus, outlinesOf, pointsOf, round, roundPoint, sidesOf, signedArea, toShape, nearestOn, placeIn } from "/workspace/skills/detail-review/scripts/geometry.js";
 import { fits, groupsOf, readDetail } from "/workspace/skills/detail-review/scripts/detail.js";
 import { mapShape } from "/workspace/skills/detail-review/scripts/variant.js";
@@ -146,6 +146,7 @@ const MOST_CORNERS = 1500;
 const MOST_LINES = 300;
 const ENOUGH = 4;
 const SHARE = 0.25;
+const FIXED = 5;
 const RIVAL = 0.4;
 const kindOf = (detail) => (detail.window ? "model" : detail.page ? "pdf" : "dxf");
 const toleranceOf = (...details) => Math.max(1, ...details.map(({ page }) => (page ? page.factor * 0.15 : 0)));
@@ -251,6 +252,10 @@ function pairsOf(mine, theirs, room) {
 
 const touching = (first, second) => first.some(([a, b]) => second.some(([c, d]) => [a, b].some((point) => distance(point, nearestOn([c, d], point)) < 1) || [c, d].some((point) => distance(point, nearestOn([a, b], point)) < 1)));
 
+const thick = (part) => part.thicknesses[0]?.mm ?? null;
+/** Whether a layer has another thickness than before, which also counts where it changed on more than one side. */
+const grew = ({ did, a, b, follow }) => did !== "moved" && !!follow && thick(a) !== thick(b);
+
 /** Parts that went the same way and touch where they moved are one change: thicker insulation and all that lies on it. */
 function together(items, room) {
   const groups = [];
@@ -259,13 +264,12 @@ function together(items, room) {
     for (const one of near) groups.splice(groups.indexOf(one), 1);
     groups.push([item, ...near.flat()]);
   }
-  return groups.map((group) => group.sort((a, b) => Number(a.did === "moved") - Number(b.did === "moved") || a.at - b.at));
+  return groups.map((group) => group.sort((a, b) => Number(grew(b)) - Number(grew(a)) || Number(a.did === "moved") - Number(b.did === "moved") || a.at - b.at));
 }
 
 const WAYS = [["right", "left"], ["up", "down"]];
 const wayOf = ([x, y]) => { const names = [x, y].map((value, axis) => (Math.abs(value) > 0.5 ? WAYS[axis][value > 0 ? 0 : 1] : null)); return names.filter(Boolean).join(" and "); };
 const shortOf = (part) => ({ part: part.key, ...(part.labels?.length ? { label: part.labels[0].text } : {}), ...(part.fill || part.layer ? { drawnAs: [part.layer, part.fill].filter(Boolean).join(", ") } : {}) });
-const thick = (part) => part.thicknesses[0]?.mm ?? null;
 
 /** Follows the changed parts with everything that is drawn on their edges, so that an outline over a hatch is no change of its own. */
 export function followed(shape, groups) {
@@ -335,7 +339,7 @@ export function compared(mine, theirs, options = {}) {
   const [laid, ...others] = laidOver(mine, theirs, options).map((one) => {
     const other = shifted(theirs, one.by);
     const steps = pairsOf(mine, other, room).matched.flatMap(({ a, b }) => { const step = stepOf(a, b, room); return step ? [{ ...step, a, b }] : []; });
-    return { ...one, other, effort: together(steps, room).length + steps.filter(({ did }) => did === "reshaped").length };
+    return { ...one, other, effort: together(steps, room).length + steps.filter(({ did }) => did === "reshaped").length + (one.of ? FIXED * (1 - one.meet / one.of) : 0) };
   }).sort((a, b) => a.effort - b.effort || b.meet - a.meet);
   const { other } = laid;
   const rivals = others.filter(({ effort }) => effort <= laid.effort + 1);
@@ -356,10 +360,10 @@ export function compared(mine, theirs, options = {}) {
     const reaches = Object.fromEntries(["left", "down", "right", "up"].map((side, index) => [side, reach[index]]).filter(([, by]) => Math.abs(by) > room));
     const said = texts.changed.filter(({ a, b }) => (b.parts ?? []).length === 1 && group.some((one) => one.b === b.parts[0] && (a.parts ?? []).includes(one.a) && one.b.labels.some(({ note, named }) => note === b.ids[0] && fits(one.b.thicknesses[0], named) && !fits(one.a.thicknesses[0], named))));
     for (const one of said) texts.changed.splice(texts.changed.indexOf(one), 1);
-    const thicker = first.did !== "reshaped" && thick(first.a) !== thick(first.b);
+    const thicker = grew(first);
     return {
-      kind: first.did === "reshaped" ? "shape" : first.did === "moved" ? "moved" : thicker ? "layer" : "outline", ...shortOf(first.a), ...(thicker ? { before: thick(first.a), after: thick(first.b) } : {}),
-      ...(first.by ? { by: round(Math.hypot(...first.by)), way: wayOf(first.by) } : {}), ...(group.length > 1 ? { goesAlong: group.slice(1).map(({ a, did }) => ({ ...shortOf(a), did })) } : {}),
+      kind: thicker ? "layer" : first.did === "reshaped" ? "shape" : first.did === "moved" ? "moved" : "outline", ...shortOf(first.a), ...(thicker ? { before: thick(first.a), after: thick(first.b) } : {}),
+      ...(first.by ? { by: round(Math.hypot(...first.by)), way: wayOf(first.by) } : {}), ...(group.length > 1 ? { goesAlong: group.slice(1).map((one) => ({ ...shortOf(one.a), did: one.did, ...(grew(one) ? { before: thick(one.a), after: thick(one.b) } : {}) })) } : {}),
       ...(said.length ? { texts: said.map(({ a, b }) => ({ before: a.text, after: b.text })) } : {}), ...(Object.keys(reaches).length ? { reaches } : {}), at: roundPoint(placeIn(first.a)), own: { group, texts: said },
     };
   });
@@ -404,7 +408,7 @@ export default async function () {
   const mine = await readDetail({ file: sampleDxf() });
   return listed(await readReturn(mine, { file: sampleDxf({ shapes: changedShapes() }) }));
 }
-$f_7333b5de$, 'UTF8'), 22443, '7333b5de8570cf56a329208295c85348000dfc61a04f2667587591e31bd37745', true),
+$f_83111d1e$, 'UTF8'), 22782, '83111d1ec582933c48f2ef2c53b1063cc1d0f175b02c74006dacb75d52bce490', true),
   ('scripts/marks.js', convert_to($f_841e5dfc$import { PDFArray, PDFDocument, PDFName, PDFNumber } from "pdf-lib";
 import { boxOf, distance, roundPoint, toShape } from "/workspace/skills/detail-review/scripts/geometry.js";
 import { readDetail } from "/workspace/skills/detail-review/scripts/detail.js";
@@ -700,11 +704,11 @@ export default async function () {
 $f_d73cad14$, 'UTF8'), 14522, 'd73cad14ffdee0fd18dc6e0f633381d8bae443f30587ab552c2bbef93aa9c08d', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'detail-returns'
-  AND "platform_skills"."revision" = 'c71dea05846f0b247ff1379b92dcc3e31d4de9bdc81ae39cf85fb4232c7bb20c'
+  AND "platform_skills"."revision" = 'c99a138a5bc3dfff878f673325938c976940f604d13d33751dae30a8aa4e5bb4'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'detail-returns' AND "created_by" = 'migration' AND "revision" = 'c71dea05846f0b247ff1379b92dcc3e31d4de9bdc81ae39cf85fb4232c7bb20c'
+WHERE "name" = 'detail-returns' AND "created_by" = 'migration' AND "revision" = 'c99a138a5bc3dfff878f673325938c976940f604d13d33751dae30a8aa4e5bb4'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");
