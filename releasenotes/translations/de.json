@@ -7152,6 +7152,10 @@
     "de": "Auf dem Smartphone schrumpft das leere Nachrichtenfeld während des Lesens auf eine Zeile, sodass mehr von der Antwort auf den Bildschirm passt. Tippen Sie darauf, um es wieder zu öffnen."
   },
   {
+    "en": "On a phone, the first screen of the website now shows a whole conversation with ARCHOS. Each question moves the floor plan to the change it asks about.",
+    "de": "Auf dem Smartphone zeigt die Startansicht der Website jetzt eine ganze Unterhaltung mit ARCHOS. Bei jeder Frage springt der Grundriss zur entsprechenden Änderung."
+  },
+  {
     "en": "On a phone, the folders in the Ablage are shorter and closer together, so the files below them come into view sooner; each folder is still easy to tap.",
     "de": "Auf dem Smartphone sind die Ordner in der Ablage kürzer und liegen näher beieinander, sodass die darunterliegenden Dateien schneller sichtbar werden; jeder Ordner lässt sich weiterhin gut antippen."
   },
@@ -7434,6 +7438,10 @@
   {
     "en": "Open points mark a point in colour only when it is yours or overdue, and the filters are one row of rounded chips with „Alle“ to clear them. Who has a point and by when stand in their own column on the right.",
     "de": "Offene Punkte werden nur dann farblich markiert, wenn sie Ihnen zugewiesen oder überfällig sind. Die Filter stehen in einer Zeile aus abgerundeten Chips; „Alle“ setzt sie zurück. Wer für einen Punkt zuständig ist und bis wann, steht rechts jeweils in einer eigenen Spalte."
+  },
+  {
+    "en": "Open points no longer take up a line in the project's side bar. The menu of the project's files opens the list, under Advanced.",
+    "de": "Offene Punkte beanspruchen in der Seitenleiste des Projekts keine eigene Zeile mehr. Im Menü der Projektdateien öffnen Sie die Liste unter „Erweitert“."
   },
   {
     "en": "Opened without a connection, ARCHOS says so in your language and loads the page by itself once the connection is back, instead of showing the browser's error page.",
