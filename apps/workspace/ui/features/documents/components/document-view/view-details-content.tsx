@@ -30,6 +30,7 @@ import { EarlierMarks } from '../review/earlier-marks'
 import { exportMenuFor } from '../review/review-export-menu'
 import { AskColleagueButton } from '../ask-colleague-button'
 import { HeldReview } from '../held-review'
+import { isFiledMail } from '@/shared/config/project-formats'
 import { ModelCopying, ModelDetailsRows } from '@/features/bim/model-view'
 import { IfcFileFacts } from './ifc-viewers'
 import { MailProvenanceRow, MailThreadTab, ThreadRailViews } from '../mail-thread'
@@ -266,6 +267,19 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                       </Button>
                     )
                   )}
+                </div>
+              )}
+
+              {!isHeld && isFiledMail(file.filename) && (
+                <div className="mt-6" data-testid="preview-filed-mail">
+                  <HeldReview
+                    key={file.id}
+                    documentId={file.id}
+                    scope={scope}
+                    actions={actions}
+                    onReleased={(status) => onReingested?.(file.id, status)}
+                    intro={t('preview.filedMailHeld')}
+                  />
                 </div>
               )}
 

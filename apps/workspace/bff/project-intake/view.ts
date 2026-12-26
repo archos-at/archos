@@ -190,6 +190,7 @@ export interface IntakeViewInput {
   needs: readonly Need[]
   records: readonly StoredRuleset[]
   unreadDocuments: number
+  filedUnread?: number
   canDecide: boolean
   canComplete: boolean
   start?: IntakeStart
@@ -238,7 +239,7 @@ export function buildIntakeView(input: IntakeViewInput): IntakeView {
     description: row.description ?? null,
     location: row.location ?? null,
     closing: row.closing ?? null,
-    counts: { ...counts, unreadDocuments: input.unreadDocuments },
+    counts: { ...counts, unreadDocuments: input.unreadDocuments, filedUnread: input.filedUnread ?? 0 },
     readingStartedAt: iso(row.startedAt),
     readingFinishedAt: iso(row.finishedAt),
     summary: row.summary ?? null,

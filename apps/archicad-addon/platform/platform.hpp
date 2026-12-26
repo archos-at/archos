@@ -55,6 +55,7 @@ std::vector<std::string> foldersIn (const std::string& folder);
 std::string connectorDataFolder ();
 std::string utcNow ();
 void openInSystemBrowser (const std::string& address);
+bool canUseBluetooth ();
 std::int64_t steadyMs ();
 
 }

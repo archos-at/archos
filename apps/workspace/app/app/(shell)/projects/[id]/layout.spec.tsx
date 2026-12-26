@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest'
 
 const calls = vi.hoisted(() => [] as string[])
 const access = vi.hoisted(() => ({ allowed: true }))
+const flags = vi.hoisted(() => ({ setupWindow: false }))
 
 vi.mock('@/lib/auth/require-auth', () => ({
   withPageSession: (fn: (session: unknown) => unknown) => fn({ organizationId: 'org-1' }),
@@ -23,7 +24,7 @@ vi.mock('@/lib/projects/repository', () => ({
 vi.mock('@/lib/projects/folder-service', () => ({ projectRootAccess: vi.fn(async () => 'write') }))
 vi.mock('@/lib/projects/project-status', () => ({ lifecycleViewOf: () => ({}) }))
 vi.mock('@/lib/projects/settings-access', () => ({ holdsManageEvenWhenClosed: vi.fn(async () => false) }))
-vi.mock('@/lib/authz/feature-flags', () => ({ isDecisionLogEnabled: () => false, isInboundMailEnabled: () => false, isMailImportEnabled: () => false }))
+vi.mock('@/lib/authz/feature-flags', () => ({ isDecisionLogEnabled: () => false, isInboundMailEnabled: () => false, isMailImportEnabled: () => false, isProjectSetupWindowEnabled: () => flags.setupWindow }))
 vi.mock('@/lib/inbound-mail/access', () => ({ requireMailReviewer: vi.fn() }))
 vi.mock('@/components/shell', () => ({ NavigationTrailLabel: () => null, ProjectSectionFrame: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/features/documents/components/file-preview-host', () => ({ FilePreviewBridge: ({ children }: { children: ReactNode }) => children }))
@@ -32,9 +33,12 @@ vi.mock('@/features/projects/lib/current-project', () => ({ CurrentProjectProvid
 vi.mock('@/features/projects/components/project-status-banner', () => ({ ProjectStatusBanner: () => null }))
 vi.mock('@/lib/features/offers-of', () => ({ offersInProject: vi.fn(async () => []) }))
 vi.mock('@/lib/project-intake/repository', () => ({ findProjectIntake: vi.fn(async () => null) }))
-vi.mock('@/features/project-intake/components/setup-sheet', () => ({ ProjectSetupSheet: () => null }))
+vi.mock('@/features/project-intake/components/setup-sheet', () => ({ ProjectSetupWindow: () => null }))
+vi.mock('@/features/project-intake/sheet/components/setup-sheet', () => ({ ProjectSetupSheet: () => null }))
 
 import ProjectLayout from './layout'
+import { ProjectSetupWindow } from '@/features/project-intake/components/setup-sheet'
+import { ProjectSetupSheet } from '@/features/project-intake/sheet/components/setup-sheet'
 
 const CHAT_PAGE = <div data-testid="project-chat-page" />
 
@@ -45,7 +49,14 @@ function contains(node: ReactNode, target: ReactElement): boolean {
   return contains((node.props as { children?: ReactNode }).children, target)
 }
 
+function shows(node: ReactNode, component: unknown): boolean {
+  if (Array.isArray(node)) return node.some((child) => shows(child, component))
+  if (!isValidElement(node)) return false
+  return node.type === component || shows((node.props as { children?: ReactNode }).children, component)
+}
+
 beforeEach(() => {
+  flags.setupWindow = false
   calls.length = 0
   access.allowed = true
 })
@@ -63,5 +74,18 @@ describe('the project layout gates its pages, the chat included (ADR-0193)', () 
 
     expect(calls).toEqual(['access', 'project'])
     expect(contains(tree, CHAT_PAGE)).toBe(true)
+  })
+})
+
+describe('the setup of a project', () => {
+  test.each([
+    [true, ProjectSetupWindow, ProjectSetupSheet],
+    [false, ProjectSetupSheet, ProjectSetupWindow],
+  ])('with the flag project-setup-window %s an office sees only its own version', async (held, shown, other) => {
+    flags.setupWindow = held
+    const tree = await ProjectLayout({ children: CHAT_PAGE, params: Promise.resolve({ id: 'p1' }) })
+
+    expect(shows(tree, shown)).toBe(true)
+    expect(shows(tree, other)).toBe(false)
   })
 })

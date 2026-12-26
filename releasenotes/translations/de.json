@@ -8612,6 +8612,10 @@
     "de": "Wenn Sie sich über einen neuen Browser oder ein privates Fenster anmelden, kommt es nicht mehr zu endlosen Weiterleitungen, bis der Browser abbricht."
   },
   {
+    "en": "Signing in from the ARCHOS window in Archicad on a Mac no longer closes Archicad. The sign-in page asked for Bluetooth, and macOS ends Archicad for that.",
+    "de": "Bei der Anmeldung über das ARCHOS-Fenster in Archicad auf einem Mac wird Archicad nicht mehr geschlossen. Die Anmeldeseite fordert Bluetooth an, wodurch macOS Archicad beendet."
+  },
+  {
     "en": "Signing in from the Piloti website works again. Visitors who chose Anmelden on piloti.at were shown an error screen instead of the login page and could not reach the app; they now land on the normal sign-in flow as intended.",
     "de": "Die Anmeldung über die Piloti-Website funktioniert wieder. Besucherinnen und Besucher, die auf piloti.at „Anmelden“ gewählt haben, sahen statt der Login-Seite einen Fehlerbildschirm und konnten die App nicht erreichen. Jetzt gelangen sie wie vorgesehen zum regulären Login-Ablauf."
   },
@@ -8938,6 +8942,10 @@
   {
     "en": "The ARCHOS menu in Archicad now has \"Installation and Removal\", which opens the palette where it says what was installed and how you remove it. The menu at your name in the palette leads there too.",
     "de": "Das ARCHOS-Menü in Archicad enthält jetzt den Eintrag „Installation und Deinstallation“, der die Palette öffnet. Dort sehen Sie, was installiert wurde und wie Sie es entfernen. Auch über das Menü bei Ihrem Namen in der Palette gelangen Sie dorthin."
+  },
+  {
+    "en": "The ARCHOS menu in Archicad now starts your work directly: update the lists, set the stamps or check the model, and the chat gets going, with buttons of the same name for lists and stamps. The menu also docks the chat left or right of the plan and reloads it.",
+    "de": "Das ARCHOS-Menü in Archicad startet Ihre Arbeit jetzt direkt: Aktualisieren Sie die Listen, richten Sie die Stempel ein oder prüfen Sie das Modell – der Chat startet, mit gleichnamigen Schaltflächen für Listen und Stempel. Über das Menü können Sie den Chat außerdem links oder rechts neben dem Plan andocken und neu laden."
   },
   {
     "en": "The ARCHOS wordmark at the top of the sidebar opens the project overview, from Persönlich as well as from a project.",
@@ -9302,6 +9310,10 @@
   {
     "en": "The agent can set a mark on a building model: it names the elements the mark is about, and opening the mark frames them in the 3D view. Like any mark the agent sets, it waits as a proposal until you take it over.",
     "de": "Der Agent kann eine Markierung am Gebäudemodell setzen: Sie benennt die betreffenden Elemente und stellt diese beim Öffnen in der 3D-Ansicht in den Fokus. Wie jede vom Agenten gesetzte Markierung bleibt sie ein Vorschlag, bis Sie sie übernehmen."
+  },
+  {
+    "en": "The agent can stamp the rooms of a story in your open Archicad model: it works them out from the walls, takes columns off the area, and numbers rooms, flats and doors the way your office does. When walls move later, it lays the rooms along them again and tells you the area before and after.",
+    "de": "Der Agent kann die Räume eines Geschosses in Ihrem geöffneten Archicad-Modell stempeln: Er leitet sie aus den Wänden ab, zieht Stützen von der Fläche ab und nummeriert Räume, Wohnungen und Türen so, wie es in Ihrem Büro üblich ist. Wenn Wände später verschoben werden, passt er die Räume erneut an die Wände an und zeigt Ihnen die Fläche davor und danach."
   },
   {
     "en": "The agent finds the right tool of a connected app faster. It now sees the names of all of them, also where an app brings dozens.",
@@ -11938,6 +11950,10 @@
   {
     "en": "When an Outlook import cannot start, the message now says so and asks you to choose the archive again. Where an archive cannot be imported, the message names it as an Outlook archive.",
     "de": "Wenn ein Outlook-Import nicht gestartet werden kann, weist die Meldung jetzt darauf hin und fordert Sie auf, das Archiv erneut auszuwählen. Kann ein Archiv nicht importiert werden, weist die Meldung es als Outlook-Archiv aus."
+  },
+  {
+    "en": "When an address is checked, a door written with a hyphen or without a space (Waldweg28-2) counts. The address field says so when nothing matches.",
+    "de": "Bei der Adressprüfung werden auch Türangaben mit Bindestrich oder ohne Leerzeichen (Waldweg28-2) berücksichtigt. Das Adressfeld zeigt an, wenn keine Übereinstimmung gefunden wird."
   },
   {
     "en": "When an agent asks which edition applied without saying for which day or procedure, the answer now says which field is missing.",

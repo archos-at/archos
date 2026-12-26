@@ -95,11 +95,18 @@ export function unauthenticatedDefault(flag: KnownFeatureFlag): boolean {
   return FLAG_KINDS[flag] === 'rollout'
 }
 
+/** A rollout a whole deployment shows before its offices hold the flag. Only the dev stack sets it; `stack-files.spec.ts` keeps it off prod. */
+function shownOnThisDeployment(flag: KnownFeatureFlag): boolean {
+  const named = (process.env.ROLLOUTS_SHOWN ?? '').split(',').map((slug) => slug.trim())
+  return FLAG_KINDS[flag] === 'rollout' && named.includes(flag)
+}
+
 export function isFeatureEnabled(
   session: Pick<UserSession, 'featureFlags'>,
   flag: KnownFeatureFlag
 ): boolean {
   if (!flagsFromWorkOS()) return unauthenticatedDefault(flag)
+  if (shownOnThisDeployment(flag)) return true
   const held = session.featureFlags
   if (held === null) return false // stale token — re-auth picks flags up
   return held.includes(flag)
