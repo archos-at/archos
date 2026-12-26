@@ -64,7 +64,7 @@ describe('changeOf', () => {
     })
   })
 
-  it('gives a kept file ARCHOS could read no verdict', () => {
+  it('gives a kept file of a readable format no verdict', () => {
     expect(changeOf(declared({ filename: 'EG.pdf' }), filesDocument('doc-1', { state: 'kept' }))).not.toHaveProperty('screeningOutcome')
   })
 
