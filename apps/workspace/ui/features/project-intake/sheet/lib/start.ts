@@ -1,7 +1,8 @@
-import { documentValues, readingDocuments } from '../components/reading/reading-milestones'
+import { documentValues, readingDocuments } from '../../components/reading/reading-milestones'
 import type { Locale } from '@/i18n'
 import type { IntakeView, Suggestion } from '@/lib/project-intake/types'
-import { displayValue } from './display'
+import { displayValue } from '../../lib/display'
+import { questionRound } from './question-round'
 
 const SITE_KEYS: readonly string[] = ['site_address', 'municipality', 'federal_state', 'country']
 export const SHOWN_CONTRADICTIONS = 3
@@ -12,6 +13,8 @@ export function startsWithAQuestion(view: IntakeView): boolean {
   const hasDocuments = view.counts.documentsRead + view.counts.unreadDocuments > 0
   return hasDocuments && (view.status === 'waiting' || view.status === 'reading' || view.status === 'ready')
 }
+
+export const openQuestionsInSheet = (view: IntakeView): number => (startsWithAQuestion(view) ? 0 : questionRound(view).openIds.length)
 
 export const stillReading = (view: IntakeView): boolean => view.status === 'waiting' || view.status === 'reading'
 

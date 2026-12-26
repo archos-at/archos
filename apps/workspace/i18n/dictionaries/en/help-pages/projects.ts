@@ -23,7 +23,7 @@ export const projects = {
     ],
     steps: [
       'After creating the project, check its details, add the people involved and choose [[intakeProjectStep.next]].',
-      'With [[intakeFilingStep.choose.pickFolder]] you select the documents and decide folder by folder what {productName} reads.',
+      'With [[intakeFilingStep.choose.pickFolder]] you select the project folder. Before anything is uploaded you see what {productName} takes, and can change it.',
       'Answer the follow-up questions and finally check the profile.',
       'With [[intakeShell.head.later]] you can close the setup at any time and continue later from the project overview.',
     ],

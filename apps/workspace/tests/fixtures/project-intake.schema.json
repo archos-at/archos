@@ -1102,6 +1102,11 @@
               "type": "integer",
               "minimum": 0
             },
+            "filedUnread": {
+              "description": "Files kept in the project whose format is never read, such as a DWG or an e-mail.",
+              "type": "integer",
+              "minimum": 0
+            },
             "suggested": {
               "type": "integer",
               "minimum": 0

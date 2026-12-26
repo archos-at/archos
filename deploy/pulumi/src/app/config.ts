@@ -313,6 +313,7 @@ export function frontendEnv(w: AppWiring): EnvVar[] {
     { name: "PLATFORM_OWNER_EMAILS", value: cfg.auth.platformOwnerEmails },
     { name: "PLATFORM_ORG_EXTERNAL_ID", value: cfg.auth.platformOrgExternalId },
     { name: "DISABLE_SELF_SERVE_ORGS", value: String(cfg.auth.disableSelfServeOrgs) },
+    ...(cfg.auth.rolloutsShown ? [{ name: "ROLLOUTS_SHOWN", value: cfg.auth.rolloutsShown }] : []),
     { name: "AUDIT_LOGS_ENABLED", value: String(cfg.auth.auditLogsEnabled) },
     { name: "KNOWLEDGE_SINGLE_OPERATOR", value: String(cfg.auth.knowledgeSingleOperator) },
     sref("REDIS_URL"),

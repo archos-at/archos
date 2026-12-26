@@ -9,8 +9,8 @@ import { useTranslations } from '@/i18n'
 import { intakeStartCopy } from '@/i18n/namespaces/intake-start'
 import type { IntakeDecision } from '@/lib/project-intake/types'
 import { createSiteResolutionClient, type SiteResolutionClient } from '@/lib/site-resolution/client'
-import { factDecisions } from '../project/dialog-facts-section'
-import { saveFacts } from '../project/save-facts'
+import { factDecisions } from '../../../components/project/dialog-facts-section'
+import { saveFacts } from '../../../components/project/save-facts'
 
 export function SiteQuestion({
   projectId,

@@ -16,11 +16,12 @@ import { CurrentProjectProvider } from '@/features/projects/lib/current-project'
 import { ProjectStatusBanner } from '@/features/projects/components/project-status-banner'
 import { lifecycleViewOf } from '@/lib/projects/project-status'
 import { holdsManageEvenWhenClosed } from '@/lib/projects/settings-access'
-import { isDecisionLogEnabled, isInboundMailEnabled, isMailImportEnabled } from '@/lib/authz/feature-flags'
+import { isDecisionLogEnabled, isInboundMailEnabled, isMailImportEnabled, isProjectSetupWindowEnabled } from '@/lib/authz/feature-flags'
 import { requireMailReviewer } from '@/lib/inbound-mail/access'
 import { offersInProject } from '@/lib/features/offers-of'
 import { findProjectIntake } from '@/lib/project-intake/repository'
-import { ProjectSetupSheet } from '@/features/project-intake/components/setup-sheet'
+import { ProjectSetupWindow } from '@/features/project-intake/components/setup-sheet'
+import { ProjectSetupSheet } from '@/features/project-intake/sheet/components/setup-sheet'
 
 interface ProjectLayoutProps {
   children: React.ReactNode
@@ -78,6 +79,7 @@ export default async function ProjectLayout({
       offersInProject(session, id),
     ])
     if (!current) notFound()
+    const ProjectSetup = isProjectSetupWindowEnabled(session) ? ProjectSetupWindow : ProjectSetupSheet
     const canChangeStatus =
       current.status !== 'active' &&
       (await holdsManageEvenWhenClosed(session, id).catch((error: unknown) => {
@@ -121,7 +123,7 @@ export default async function ProjectLayout({
                   <FeatureOffersInProject held={offers}>{children}</FeatureOffersInProject>
                 </ProjectSectionFrame>
                 {/* The setup, as a sheet over whichever project page is open (`?setup=<step>`, KAN-82). */}
-                <ProjectSetupSheet
+                <ProjectSetup
                   projectId={id}
                   projectName={current.name}
                   collectionName={current.collectionName}
