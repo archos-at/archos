@@ -8592,6 +8592,10 @@
     "de": "Bei der büroweiten Einrichtung von Archicad legen Sie jetzt fest, ob Modelle in ihre Projekte kopiert werden. Die aktuelle Einstellung wird angezeigt und lässt sich direkt dort ändern. Der Text für Ihre IT gibt Ihre Entscheidung wieder."
   },
   {
+    "en": "Setting up a recommended template opens its form at once. Before, the list of automations flashed up first.",
+    "de": "Beim Einrichten einer empfohlenen Vorlage öffnet sich jetzt sofort das zugehörige Formular, statt dass zuerst kurz die Liste der Automatisierungen angezeigt wird."
+  },
+  {
     "en": "Settings, platform and project panels that fail to load now say what failed and offer the same Try again button, which keeps its place and focus while it works instead of greying out.",
     "de": "Einstellungs-, Plattform- und Projektbereiche, die nicht geladen werden, zeigen jetzt an, was fehlgeschlagen ist, und bieten dieselbe Schaltfläche „Erneut versuchen“, die während des Vorgangs an ihrer Stelle und im Fokus bleibt, statt ausgegraut zu werden."
   },
@@ -9030,6 +9034,10 @@
   {
     "en": "The Automation section of a project has a new Tasks tab. It lists the work you have handed to Piloti, whether from a chat, a review decision or a schedule, with what was asked, how far it got, how it was judged, and a link to the document or chat where the result ended up.",
     "de": "Der Bereich Automation eines Projekts hat einen neuen Tab „Tasks“. Er listet die Aufgaben auf, die Sie an Piloti übergeben haben, aus einem Chat, aus einer Prüfentscheidung oder aus einem Zeitplan, mit Aufgabenstellung, Fortschritt, Bewertung und einem Link zu dem Dokument oder Chat, in dem das Ergebnis gelandet ist."
+  },
+  {
+    "en": "The Automations tab always opens the list. Before, the setup of a template, an automation being edited or its own page stayed open after a click on the tab.",
+    "de": "Der Tab Automations öffnet immer die Liste. Bisher blieb nach einem Klick auf den Tab die Einrichtung einer Vorlage, eine bearbeitete Automation oder deren eigene Seite geöffnet."
   },
   {
     "en": "The BCF file of a meeting's minutes opens in other programs again, also when a point has a person and a date. A correction is listed in the minutes of the revision it was made on.",
