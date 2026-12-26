@@ -161,6 +161,18 @@ async function expectMarkdownTwin(path, { markdown }) {
   if (!/noindex/.test(response.headers.get('x-robots-tag') ?? '')) problems.push(`${markdown}: could be listed beside its page`)
 }
 
+async function expectCompressed() {
+  const html = await (await fetch(`${base}/`)).text()
+  const [stylesheet] = /\/_astro\/BaseLayout[^"]+\.css/.exec(html) ?? []
+  const wanted = [['/', 'br'], [stylesheet, 'br'], ['/sitemap-0.xml', 'gzip'], ['/', null], ['/media/share-card.png', 'br', null]]
+  for (const [path, accepted, expected = accepted] of wanted) {
+    const response = await fetch(`${base}${path}`, { headers: { 'Accept-Encoding': accepted ?? 'identity' } })
+    const sent = response.headers.get('content-encoding')
+    await response.arrayBuffer()
+    if (response.status !== 200 || sent !== expected) problems.push(`${path}: ${response.status} with Content-Encoding ${sent} for a client that takes ${accepted}, expected ${expected}`)
+  }
+}
+
 async function expectLinksReach() {
   const sources = new Map()
   for (const [path, { links }] of pages) for (const link of links) if (!LEAVES_FOR_THE_APP.has(link)) sources.set(link, sources.get(link) ?? path)
@@ -197,6 +209,7 @@ try {
   const paths = await sitemapPaths()
   listed = paths.length
   await expectSearchable(paths)
+  await expectCompressed()
   if (listed === 0) problems.push('the sitemaps name no page')
 } finally {
   server.kill()

@@ -82,8 +82,8 @@ describe("BackendTrafficPolicies", () => {
   });
 
   it("enforces the website's enquiry limit per client IP, even in shadow mode", () => {
-    const website = POLICIES.find((p) => "compressor" in p.spec)?.spec;
-    const rules = (website?.rateLimit as { global: { rules: Rule[] } }).global.rules;
+    const website = POLICIES.find((p) => p.metadata.name.endsWith("-web-timeouts"))!.spec;
+    const rules = (website.rateLimit as { global: { rules: Rule[] } }).global.rules;
     const enquiry = rules.filter((r) => r.clientSelectors[0]?.path?.value === "/api/enquiry");
     expect(enquiry).toHaveLength(2);
     for (const rule of enquiry) {
