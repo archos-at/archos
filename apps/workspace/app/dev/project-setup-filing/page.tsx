@@ -73,36 +73,36 @@ export default function ProjectSetupFilingPreviewPage({
           onGoTo={(step) => setSent(`onGoTo: ${step}`)}
         />
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-6 md:px-9 md:pt-8">
-          <FilingStep
-            key={state}
-            view={view}
-            projectId={view.projectId}
-            busy={false}
-            canDecide
-            canUpload
-            uploading={state === 'uploading'}
-            onDecide={async () => true}
-            onFiles={(files) =>
-              setSent(`onFiles: ${files.length} files\n${files.map((file) => file.webkitRelativePath || file.name).join('\n')}`)
-            }
-            onReread={() => undefined}
+          <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-8 pt-6 md:px-9 md:pt-8">
+            <FilingStep
+              key={state}
+              view={view}
+              projectId={view.projectId}
+              busy={false}
+              canDecide
+              canUpload
+              uploading={state === 'uploading'}
+              onDecide={async () => true}
+              onFiles={(files) =>
+                setSent(`onFiles: ${files.length} files\n${files.map((file) => file.webkitRelativePath || file.name).join('\n')}`)
+              }
+              onReread={() => undefined}
+              onNext={() => setSent('onNext')}
+              onGoTo={(step) => setSent(`onGoTo: ${step}`)}
+              onLeave={() => setSent('onLeave')}
+              arrival={state === 'uploading' ? { arrived: 2, total: 21 } : undefined}
+              filing={uploaded ? { entries: filing.byFolder, onSettled: filing.reload } : undefined}
+              client={client}
+              initialChoice={chosen ? FILING_PROJECT_FOLDER : undefined}
+            />
+          </main>
+          <SetupFooter
+            step="filing"
+            progress={footer.progress}
+            ownsPrimary={footer.ownsPrimary}
+            slotRef={footer.slotRef}
             onNext={() => setSent('onNext')}
-            onGoTo={(step) => setSent(`onGoTo: ${step}`)}
-            onLeave={() => setSent('onLeave')}
-            arrival={state === 'uploading' ? { arrived: 2, total: 21 } : undefined}
-            filing={uploaded ? { entries: filing.byFolder, onSettled: filing.reload } : undefined}
-            client={client}
-            initialChoice={chosen ? FILING_PROJECT_FOLDER : undefined}
           />
-        </main>
-        <SetupFooter
-          step="filing"
-          progress={footer.progress}
-          ownsPrimary={footer.ownsPrimary}
-          slotRef={footer.slotRef}
-          onNext={() => setSent('onNext')}
-        />
         </div>
         {sent && (
           <pre className="bg-card text-muted-foreground fixed bottom-24 left-4 z-50 max-h-40 max-w-md overflow-auto whitespace-pre-wrap break-all rounded-md border p-2 font-mono text-xs shadow">

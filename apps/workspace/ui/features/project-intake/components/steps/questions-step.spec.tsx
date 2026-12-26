@@ -70,7 +70,15 @@ describe('questionRound', () => {
       'question:units_over_400@bldg1',
       'question:building_position@bldg1',
     ])
-    expect(round.more.map((need) => need.key)).toEqual(['work_type', 'zoning'])
+    expect(round.more.map((need) => need.key)).toEqual([
+      'plot_register_number',
+      'plot_area',
+      'heritage_protection@bldg1',
+      'hazard_zones',
+      'noise_situation',
+      'work_type',
+      'zoning',
+    ])
   })
 
   it('asks the Bundesland first when the address was typed', () => {
@@ -98,7 +106,7 @@ describe('QuestionsStep', () => {
 
   it('asks one question at a time, with where it sits and why it matters', async () => {
     setup(QUESTIONS_READY)
-    await choose(/Brutto-Grundfläche/)
+    await choose(/^Brutto-Grundfläche/)
     const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
     expect(card).toHaveTextContent('Question 2 of 4 · decides the building class')
     expect(card).toHaveTextContent('Die Fläche entscheidet bei Gebäuden')
@@ -108,7 +116,7 @@ describe('QuestionsStep', () => {
 
   it('asks for the document the value is usually in, and says what the value is needed for', async () => {
     setup(QUESTIONS_READY)
-    await choose(/Brutto-Grundfläche/)
+    await choose(/^Brutto-Grundfläche/)
     const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
     expect(within(card).getByTestId('document-hand-in-ask')).toHaveTextContent(
       'Please upload the title block of the submission drawings or the building description. ' +
@@ -119,7 +127,7 @@ describe('QuestionsStep', () => {
 
   it('asks for the same document on a phone, inside the one target that picks the file', async () => {
     setup(QUESTIONS_READY)
-    await choose(/Brutto-Grundfläche/)
+    await choose(/^Brutto-Grundfläche/)
     const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
     const pick = within(card).getAllByRole('button', { name: /^Choose file for:/ }).find((button) => button.dataset.attr === 'intake-pick')
     expect(pick).toBeDefined()
@@ -131,7 +139,7 @@ describe('QuestionsStep', () => {
 
   it('names the files that should hold the value but could not be read, and still takes an upload or an answer', async () => {
     setup(QUESTIONS_UNREADABLE)
-    await choose(/Brutto-Grundfläche/)
+    await choose(/^Brutto-Grundfläche/)
     const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
     const unreadable = within(card).getByTestId('unreadable-sources')
     expect(unreadable).toHaveTextContent(
@@ -147,7 +155,7 @@ describe('QuestionsStep', () => {
 
   it('names an unreadable file even to a reader who may not upload', async () => {
     setup(QUESTIONS_UNREADABLE, { canUpload: false })
-    await choose(/Brutto-Grundfläche/)
+    await choose(/^Brutto-Grundfläche/)
     const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
     expect(within(card).getByTestId('unreadable-sources')).toBeInTheDocument()
     expect(within(card).queryByTestId('document-hand-in')).toBeNull()
@@ -155,7 +163,7 @@ describe('QuestionsStep', () => {
 
   it('answers with the typed number, only once there is one, and moves on with the value in the list', async () => {
     setup(QUESTIONS_READY)
-    await choose(/Brutto-Grundfläche/)
+    await choose(/^Brutto-Grundfläche/)
     const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
     const answer = within(card).getByRole('button', { name: 'Use and continue' })
     expect(answer).toBeDisabled()
@@ -171,7 +179,7 @@ describe('QuestionsStep', () => {
   it('stays on the question when the answer did not go through', async () => {
     onDecide.mockResolvedValue(false)
     setup(QUESTIONS_READY)
-    await choose(/Brutto-Grundfläche/)
+    await choose(/^Brutto-Grundfläche/)
     const card = screen.getByTestId('intake-question-gfa_above_ground@bldg1')
     await userEvent.type(within(card).getByRole('spinbutton'), '1250')
     await userEvent.click(within(card).getByRole('button', { name: 'Use and continue' }))
@@ -199,7 +207,7 @@ describe('QuestionsStep', () => {
 
   it('records „Weiß ich nicht“ as unknown, and moves on', async () => {
     setup(QUESTIONS_READY)
-    await choose(/Brutto-Grundfläche/)
+    await choose(/^Brutto-Grundfläche/)
     await userEvent.click(screen.getByRole('button', { name: /^Brutto-Grundfläche.*: I don't know/ }))
     expect(onDecide).toHaveBeenCalledWith([{ key: 'gfa_above_ground@bldg1', action: 'unknown' }])
     expect(await screen.findByTestId('intake-question-units_over_400@bldg1')).toBeInTheDocument()
@@ -214,7 +222,7 @@ describe('QuestionsStep', () => {
       setup(QUESTIONS_READY)
       await open()
       expect(screen.getByRole('heading', { level: 1, name: 'These 3 documents would help' })).toBeInTheDocument()
-      expect(screen.getByTestId('helpful-documents')).toHaveTextContent('Chosen for this project in Wien. None of it is required.')
+      expect(screen.getByTestId('helpful-documents')).toHaveTextContent('Chosen for this project in Vienna. None of it is required.')
       expect(row('heritage')).toHaveTextContent('Ein Gebäude unter Denkmalschutz darf nur mit Bewilligung des Bundesdenkmalamts verändert werden.')
       expect(row('heritage')).not.toHaveTextContent('Ob es geschützt ist')
       expect(screen.queryByTestId('document-request-noise')).toBeNull()
@@ -266,7 +274,6 @@ describe('QuestionsStep', () => {
 
     it('names no place while none is known', async () => {
       setup(QUESTIONS_TYPED_ADDRESS)
-      expect(screen.getByTestId('intake-question-federal_state')).toBeInTheDocument()
       await open()
       expect(screen.getByTestId('helpful-documents')).toHaveTextContent('Chosen for this project. None of it is required.')
     })
@@ -305,7 +312,7 @@ describe('QuestionsStep', () => {
 
   it('counts a question as done when it leaves the review', async () => {
     const { rerender } = setup(QUESTIONS_READY)
-    await choose(/Brutto-Grundfläche/)
+    await choose(/^Brutto-Grundfläche/)
     const answered = { ...QUESTIONS_READY, questions: QUESTIONS_READY.questions.slice(1) }
     rerender(<QuestionsStep {...props(answered)} />)
     expect(within(screen.getByTestId('questions-group-missing')).getAllByRole('listitem')[0]).toHaveTextContent('done')

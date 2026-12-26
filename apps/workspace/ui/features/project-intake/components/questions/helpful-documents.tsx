@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState, type JSX } from 'react'
+import { useRef, useState, type JSX, type ReactNode } from 'react'
 import { ArrowRight, Check, FileText, FolderUp } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
@@ -26,6 +26,7 @@ export function shortReason(reason: string): string {
 export function HelpfulDocuments({
   requests: open,
   place,
+  note,
   canDecide,
   busy,
   onDecide,
@@ -35,6 +36,7 @@ export function HelpfulDocuments({
 }: {
   requests: readonly DocumentRequest[]
   place: string | null
+  note?: ReactNode
   canDecide: boolean
   busy: boolean
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
@@ -70,6 +72,7 @@ export function HelpfulDocuments({
     <div className="w-full min-w-0" data-testid="helpful-documents">
       <h1 className={cn(PAGE_TITLE_CLASS, 'lg:pr-10')}>{t('help.title', { count: requests.length })}</h1>
       <p className="text-muted-foreground mt-1.5 text-sm">{place ? t('help.lead', { place }) : t('help.leadUnplaced')}</p>
+      {note && <div className="text-muted-foreground mt-2 text-[13px] leading-snug">{note}</div>}
       <ItemList className="border-border bg-card divide-border/70 mt-7 rounded-[12px]" aria-label={t('groups.voluntary')}>
         {requests.map((request) => (
           <DocumentRow

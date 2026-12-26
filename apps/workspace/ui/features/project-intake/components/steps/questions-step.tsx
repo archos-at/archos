@@ -30,7 +30,9 @@ function placeOf(view: IntakeView, locale: Locale): string | null {
   if (!register?.federalState) return null
   const federalState = displayValue('federal_state', register.federalState, locale)
   const municipality = register.municipality
-  return municipality && municipality.localeCompare(federalState, 'de', { sensitivity: 'base' }) !== 0 ? `${municipality}, ${federalState}` : federalState
+  // Wien is a municipality and a Bundesland, under one German name.
+  const cityState = displayValue('federal_state', register.federalState, 'de')
+  return municipality && municipality.localeCompare(cityState, 'de', { sensitivity: 'base' }) !== 0 ? `${municipality}, ${federalState}` : federalState
 }
 
 type AskedEntry = Exclude<RoundEntry, { kind: 'documents' }>
@@ -144,6 +146,7 @@ export function QuestionsStep({ view, canDecide, busy, canUpload, onDecide, onFi
         <HelpfulDocuments
           requests={listed}
           place={place}
+          note={note}
           canDecide={canDecide}
           busy={busy}
           onDecide={onDecide}
