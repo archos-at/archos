@@ -10,40 +10,43 @@ import { isActiveTaskRunStatus, RUN_STATUSES_WITH_A_JOB } from '@/lib/tasks/task
 
 const READ_AGAIN_MS = 4_000
 const READS_AFTER_AN_ANSWER = 8
+/** A run's chat exists a moment before its run does, so one refused read does not settle that a chat has none. */
+const REFUSALS_THAT_SETTLE = 2
 
 interface RunsOfChats {
   views: Readonly<Record<string, RunView>>
-  absent: ReadonlySet<string>
+  refusals: Readonly<Record<string, number>>
 }
 
-const useRunsOfChats = create<RunsOfChats>()(() => ({ views: {}, absent: new Set() }))
+const useRunsOfChats = create<RunsOfChats>()(() => ({ views: {}, refusals: {} }))
 const reading = new Map<string, Promise<void>>()
 
 export function readRunOfChat(projectId: string, runId: string): Promise<void> {
   const underWay = reading.get(runId)
   if (underWay) return underWay
   const read = fetchDatedRunView(projectId, runId)
-    .then((view) => useRunsOfChats.setState(({ views }) => ({ views: { ...views, [runId]: view } })))
+    .then((view) => useRunsOfChats.setState(({ views, refusals }) => ({ views: { ...views, [runId]: view }, refusals: { ...refusals, [runId]: 0 } })))
     .catch((error: unknown) => {
-      if (!(error instanceof RunViewError) || error.status !== 404) return
-      useRunsOfChats.setState(({ absent }) => ({ absent: new Set([...absent, runId]) }))
+      if (!(error instanceof RunViewError) || ![403, 404].includes(error.status)) return
+      useRunsOfChats.setState(({ refusals }) => ({ refusals: { ...refusals, [runId]: (refusals[runId] ?? 0) + 1 } }))
     })
     .finally(() => reading.delete(runId))
   reading.set(runId, read)
   return read
 }
 
+const hasNoRun = ({ refusals }: RunsOfChats, runId: string): boolean => (refusals[runId] ?? 0) >= REFUSALS_THAT_SETTLE
+
 type OpenChat = Pick<ReturnType<typeof useChatStore.getState>, 'currentConversation' | 'projectId'>
 
-/** Every chat's id has the shape of a run's, and other chats the agent started have none: only a 404 tells them apart. */
 const runNamedBy = ({ currentConversation, projectId }: OpenChat): string | null =>
   projectId && currentConversation?.startedByAgent ? runIdNamedBy(currentConversation.id) : null
 
 /** An answer ends its turn before it is saved, and only the save ends a waiting run, so that one is read a few times more. */
 function readsAgain(runId: string, reads: number): boolean {
-  const { views, absent } = useRunsOfChats.getState()
-  if (absent.has(runId)) return false
-  const view = views[runId]
+  const runs = useRunsOfChats.getState()
+  if (hasNoRun(runs, runId)) return false
+  const view = runs.views[runId]
   return !view || RUN_STATUSES_WITH_A_JOB.includes(view.status) || (view.status === 'waiting' && reads < READS_AFTER_AN_ANSWER)
 }
 
@@ -56,7 +59,7 @@ export function useRunOfChat(): RunView | null {
 export function useRunOfChatIsOpen(): boolean {
   const runId = useChatStore(runNamedBy)
   const run = useRunOfChat()
-  const absent = useRunsOfChats((state) => runId !== null && state.absent.has(runId))
+  const absent = useRunsOfChats((runs) => runId !== null && hasNoRun(runs, runId))
   return runId !== null && !absent && (run === null || isActiveTaskRunStatus(run.status))
 }
 
@@ -66,7 +69,7 @@ export function useReadRunOfChat(): void {
   const answering = useChatStore((state) => state.isStreaming)
   const messages = useChatStore((state) => state.currentConversation?.messages?.length ?? 0)
   useEffect(() => {
-    if (!runId || !projectId || answering || useRunsOfChats.getState().absent.has(runId)) return
+    if (!runId || !projectId || answering) return
     void readRunOfChat(projectId, runId)
     let reads = 0
     const again = setInterval(() => {

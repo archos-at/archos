@@ -126,6 +126,7 @@ vi.mock('./backend-client', async (importActual) => {
   return { ...actual, submitJob: vi.fn() }
 })
 
+import { getTenantContext, withTenant } from '@/lib/db/tenant-context'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { requireAutomationEnabled } from '@/lib/authz/feature-flags'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
@@ -914,6 +915,20 @@ describe('fireScheduledJob', () => {
     const result = await fireScheduledJob(definitionRow({ trigger: 'schedule', scheduleCron: '0 8 * * 1' }))
 
     expect(result).toEqual({ fired: true, jobId: 'backend-1' })
+  })
+
+  it('opens the chat for the person the automation belongs to, so a private one works on a schedule too', async () => {
+    const actingFor: Array<string | null | undefined> = []
+    vi.mocked(insertConversation).mockImplementationOnce(async () => {
+      const acting = getTenantContext()
+      actingFor.push(acting?.kind === 'tenant' ? acting.userId : undefined)
+      return { id: 's_conv_1' } as never
+    })
+    const definition = definitionRow({ trigger: 'schedule', scheduleCron: '0 8 * * 1' })
+
+    await withTenant({ organizationId: 'org_1' }, () => fireScheduledJob(definition))
+
+    expect(actingFor).toEqual([definition.requesterUserId])
   })
 
   it('reports job_run_started to PostHog, personless, for a run the backend took', async () => {

@@ -112,10 +112,41 @@ describe('the result of a run that waits for approval', () => {
       }),
     )
     render(<File format="excel" />)
-    expect(await screen.findByText('no approval')).toBeInTheDocument()
+    expect(await screen.findByText('no approval', {}, { timeout: 6_000 })).toBeInTheDocument()
+    expect(reads).toBe(2)
     await new Promise((resolve) => setTimeout(resolve, 4_500))
-    expect(reads).toBe(1)
+    expect(reads).toBe(2)
+  }, 15_000)
+
+  it('finds the run of a chat opened a moment before the run was written down', async () => {
+    chat.id = 's_0e1b2c3d_1111_4111_8111_333333333333'
+    server.use(
+      http.get('/api/projects/proj-1/runs/:run', () => {
+        reads += 1
+        return reads === 1 ? HttpResponse.json({ error: 'gone' }, { status: 404 }) : HttpResponse.json(view({}))
+      }),
+    )
+    render(<File format="excel" />)
+    expect(await screen.findByRole('button', { name: /Approve and file/ }, { timeout: 6_000 })).toBeInTheDocument()
   }, 10_000)
+
+  it('is filed into the project files when its folder is gone, once the approver says so', async () => {
+    server.use(
+      http.post(`/api/projects/proj-1/runs/${RUN}/review`, async ({ request }) => {
+        const body = (await request.json()) as { intoProjectFiles?: boolean }
+        reviews.push(body)
+        if (!body.intoProjectFiles) return HttpResponse.json({ error: 'no folder', details: { reason: 'folder-unknown' } }, { status: 422 })
+        current = view({ state: 'filed', folder: null }, 'doc-1')
+        return HttpResponse.json({ run: {} })
+      }),
+    )
+    render(<File format="excel" />)
+    await userEvent.click(await screen.findByRole('button', { name: /Approve and file/ }))
+    expect(await screen.findByText('The folder Protokolle can no longer be found.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /File it in the project files/ }))
+    expect(await screen.findByText('Approved, filed in the project files')).toBeInTheDocument()
+    expect(reviews).toEqual([{ decision: 'accepted' }, { decision: 'accepted', intoProjectFiles: true }])
+  })
 
   it('asks for no run in a chat a person started', async () => {
     chat.startedByAgent = false

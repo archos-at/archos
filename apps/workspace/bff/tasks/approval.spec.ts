@@ -103,6 +103,12 @@ describe('deciding', () => {
     expect(vi.mocked(fileConversationDraft).mock.calls[0][2]).toMatchObject({ release: true })
   })
 
+  it('goes into the project files when the approver says so because the folder is gone', async () => {
+    const filing = await decideApproval(as('user_creator'), run(), 'accepted', { intoProjectFiles: true })
+    expect(vi.mocked(fileConversationDraft).mock.calls[0][2]).toMatchObject({ folder: undefined })
+    expect(filing?.plan?.brief?.folder).toBeNull()
+  })
+
   it('is not taken back once the result is filed', async () => {
     const filed = run({ review: 'accepted', filingStatus: 'filed' })
     await expect(decideApproval(as('user_other'), filed, 'rejected')).rejects.toBeInstanceOf(ConflictError)

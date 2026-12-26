@@ -95,11 +95,16 @@ export const getJob = async (projectId: string, jobId: string): Promise<Job> => 
   return (await response.json()) as Job
 }
 
-export const reviewRun = async (projectId: string, runId: string, decision: TaskReview, release?: boolean): Promise<JobRun> => {
+export interface ReviewConfirmations {
+  release?: boolean
+  intoProjectFiles?: boolean
+}
+
+export const reviewRun = async (projectId: string, runId: string, decision: TaskReview, confirmed: ReviewConfirmations = {}): Promise<JobRun> => {
   const response = await fetch(`${runsBase(projectId)}/${encodeURIComponent(runId)}/review`, {
     method: 'POST',
     headers: jsonHeaders,
-    body: JSON.stringify({ decision, release }),
+    body: JSON.stringify({ decision, ...confirmed }),
   })
   if (!response.ok) await throwJobApiError(response, 'Failed to review the run')
   return ((await response.json()) as { run: JobRun }).run

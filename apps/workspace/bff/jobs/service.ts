@@ -1,5 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
+import { withTenant } from '@/lib/db/tenant-context'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { FEATURE_FLAGS, requireAutomationEnabled } from '@/lib/authz/feature-flags'
@@ -362,7 +363,13 @@ async function mintRunMessage(
 
 const PROMPT_SEPARATOR = '\n\n'
 
-export async function fireJob(
+/** Fired for the person the run belongs to: a schedule acts for nobody, and nobody may open or read a private chat. */
+export function fireJob(...firing: Parameters<typeof fireForRequester>): Promise<TaskRun> {
+  const [{ organizationId, requesterUserId }] = firing
+  return withTenant({ organizationId, userId: requesterUserId }, () => fireForRequester(...firing))
+}
+
+async function fireForRequester(
   stored: TaskDefinition,
   trigger: TaskRunTrigger,
   actor: string,

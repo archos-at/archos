@@ -145,6 +145,23 @@ describe.skipIf(!url)('the chat of a run against live Postgres', () => {
     await asMe(() => db.execute(sql`update conversations set visibility = 'private' where organization_id = ${ORG}`))
     await asMe(() => db.execute(sql`update task_runs set plan = jsonb_set(plan, '{brief}', '{"scope": "me"}') where organization_id = ${ORG}`))
     expect(await asScheduler(() => tasks.findPreviousResult(definition, ORG, false))).toBeNull()
-    expect((await asScheduler(() => tasks.findPreviousResult(definition, ORG, true)))?.report).toBe('Fünf Pläne.')
+    expect((await asMe(() => tasks.findPreviousResult(definition, ORG, true)))?.report).toBe('Fünf Pläne.')
+    expect(await asScheduler(() => tasks.findPreviousResult(definition, ORG, true))).toBeNull()
+  })
+
+  it('opens a private chat for its owner only, never for a schedule that acts for nobody', async () => {
+    const opening = () => ({
+      runId: crypto.randomUUID(),
+      organizationId: ORG,
+      projectId: project,
+      definitionId: definition,
+      requesterUserId: ME,
+      title: 'Nur ich',
+      assignment: 'Was ist neu?',
+      onlyForRequester: true,
+    })
+    await expect(asScheduler(() => chat.openRunChat(opening()))).rejects.toThrow()
+    const opened = await asMe(() => chat.openRunChat(opening()))
+    expect((await asMe(() => conversations.findConversationInOrg(opened, ORG)))?.visibility).toBe('private')
   })
 })

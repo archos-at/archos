@@ -119,6 +119,7 @@ export const tasks = {
     someone: 'Someone from the office',
     thenFiled: 'then filed in {folder}',
     projectFolder: 'the project files',
+    officeNeedsAdmin: 'Only an admin of the project can choose “Whole office”.',
     approverThen: '{name}, then in {folder}',
     scope: { project: 'This project', me: 'Only me', office: 'Whole office' },
     howItWorks: 'How it works',
@@ -154,6 +155,8 @@ export const tasks = {
     approve: 'Approve and file',
     approving: 'Filing …',
     failed: 'Filing did not work. Please try again.',
+    folderGone: 'The folder {folder} can no longer be found.',
+    intoProjectFiles: 'File it in the project files',
     openFile: 'Open the file',
   },
   suggestions: {

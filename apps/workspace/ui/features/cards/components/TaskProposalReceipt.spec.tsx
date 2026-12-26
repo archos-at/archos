@@ -121,6 +121,21 @@ describe('an automation proposed in the chat', () => {
     expect(screen.getByRole('radio', { name: 'Only me' })).toBeEnabled()
   })
 
+  it('falls back to the project when the office was proposed to someone who may not choose it', async () => {
+    server.use(
+      http.get('/api/projects/proj-1/members', () =>
+        HttpResponse.json({ members: [{ userId: 'user_me', name: 'Mia Huber', email: null, profilePictureUrl: null, role: 'project-editor' }] }),
+      ),
+    )
+    const officeWide = { ...input, body: { ...input.body, brief: { ...input.body.brief, scope: 'office' } } }
+    serve(proposal({ payload: { operation: 'task-create', input: officeWide, summary: 'Offene Punkte' } } as never))
+    render(card)
+    expect(await screen.findByText('Only an admin of the project can choose “Whole office”.')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'This project' })).toBeChecked()
+    await userEvent.click(screen.getByRole('button', { name: /Create and start/ }))
+    await waitFor(() => expect(applied).toEqual([{ task: { scope: 'project', start: true } }]))
+  })
+
   it('says when the first run could not start', async () => {
     const keptAnswer = { task: { id: 'def-1' }, run: { id: 'run-1', status: 'error', conversationId: null } }
     serve(proposal(decidedByAnna('applied', [{ label: 'Offene Punkte', ok: true, keptAnswer }])))

@@ -10,5 +10,6 @@ export const reviewTaskSchema = z.object({
 
 export const appReviewTaskSchema = reviewTaskSchema.extend({
   release: z.boolean().optional(),
+  intoProjectFiles: z.boolean().optional(),
 })
 export type ReviewTaskInput = z.infer<typeof appReviewTaskSchema>

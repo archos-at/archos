@@ -12,7 +12,7 @@ import { Chip } from '@/components/ui/chip'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useChatStore } from '@/features/chat/store'
-import { browserTimezone, folderName, outputSummary, useNextRun, whenSummary } from '@/features/jobs'
+import { briefOf, browserTimezone, folderName, outputSummary, useNextRun, whenSummary } from '@/features/jobs'
 import { useLocale, useTranslations } from '@/i18n'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
@@ -180,13 +180,17 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
   const owner = before?.createdBy ?? proposal?.onBehalfOf ?? user?.id ?? null
   const people = usePeople(brief && proposal?.status === 'proposed' ? projectId : null)
   const viewerHere = people.find((person) => person.userId === user?.id)
-  const mayShareWithOffice = !viewerHere || viewerHere.officeAccess === true || viewerHere.role === 'project-admin'
-  const onlyMine = (scope ?? brief?.scope) === 'me'
+  const mayShareWithOffice = viewerHere?.officeAccess === true || viewerHere?.role === 'project-admin'
+  const isOfficeWide = briefOf(before?.brief)?.scope === 'office'
+  const mayBeOfficeWide = mayShareWithOffice || isOfficeWide
+  const proposedScope = brief?.scope === 'office' && !mayBeOfficeWide ? 'project' : brief?.scope
+  const shownScope = scope ?? proposedScope
+  const onlyMine = shownScope === 'me'
   const named = approver ?? brief?.approverUserId ?? null
   const approverId = onlyMine && user?.id ? user.id : (named ?? owner)
   const choices: TaskChoices = {
     ...(onlyMine && named && user?.id ? { approverUserId: user.id } : approver ? { approverUserId: approver } : {}),
-    ...(scope ? { scope } : {}),
+    ...(shownScope && (scope || shownScope !== brief?.scope) ? { scope: shownScope } : {}),
   }
 
   const name = task.name || title
@@ -267,18 +271,19 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
                   segmented
                   size="sm"
                   aria-label={t('brief.label.scope')}
-                  value={scope ?? brief.scope}
+                  value={shownScope}
                   onValueChange={(next: string) => {
                     const picked = BRIEF_SCOPES.find((one) => one === next)
                     if (picked) setScope(picked)
                   }}
                 >
                   {BRIEF_SCOPES.map((one) => (
-                    <ToggleGroupItem key={one} value={one} disabled={one === 'office' && !mayShareWithOffice}>
+                    <ToggleGroupItem key={one} value={one} disabled={one === 'office' && !mayBeOfficeWide}>
                       {t(`brief.scope.${one}`)}
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
+                {viewerHere && !mayBeOfficeWide && <span className="text-muted-foreground text-xs">{t('brief.officeNeedsAdmin')}</span>}
               </Row>
             </>
           )}

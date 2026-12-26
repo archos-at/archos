@@ -5,7 +5,7 @@ import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { StackedLabel } from '@/components/ui/stacked-label'
 import { useAuth } from '@/adapters/auth'
-import { JobApiError, reviewRun } from '@/adapters/api/jobs-client'
+import { JobApiError, reviewRun, type ReviewConfirmations } from '@/adapters/api/jobs-client'
 import { useChatStore } from '@/features/chat/store'
 import { documentFilesHref } from '@/features/documents/files-href'
 import { folderName } from '@/features/jobs'
@@ -34,23 +34,27 @@ export function RunApprovalBar({ run }: { run: RunWithApproval }): JSX.Element {
   const projectId = useChatStore((state) => state.projectId)
   const [filing, setFiling] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [folderGone, setFolderGone] = useState(false)
   const [sources, setSources] = useState<ConfidentialSource[] | null>(null)
   const { state, approverUserId, approverName } = run.approval
   const folder = folderName(t, run.approval.folder)
   const mine = user?.id === approverUserId
   const filedId = run.report?.filedDocumentId ?? null
 
-  const approve = async (release?: boolean): Promise<void> => {
+  const approve = async (confirmed: ReviewConfirmations = {}): Promise<void> => {
     if (!projectId || filing) return
     setFiling(true)
     setFailed(false)
     try {
-      await reviewRun(projectId, run.runId, 'accepted', release)
+      await reviewRun(projectId, run.runId, 'accepted', { ...confirmed, ...(folderGone ? { intoProjectFiles: true } : {}) })
       setSources(null)
     } catch (error) {
-      const drawnFrom = error instanceof JobApiError ? confidentialSourcesIn(error.details) : null
+      const details = error instanceof JobApiError ? error.details : null
+      const drawnFrom = confidentialSourcesIn(details)
+      const missing = details?.reason === 'folder-unknown'
       setSources(drawnFrom)
-      setFailed(drawnFrom === null)
+      if (missing) setFolderGone(true)
+      setFailed(drawnFrom === null && !missing)
     }
     await readRunOfChat(projectId, run.runId)
     setFiling(false)
@@ -64,7 +68,7 @@ export function RunApprovalBar({ run }: { run: RunWithApproval }): JSX.Element {
           <p className="break-words">{t(`approval.${state}`, { folder })}</p>
           {state === 'open' && (
             <p className="text-muted-foreground card-caption break-words">
-              {mine ? t('approval.then', { folder }) : t('approval.byOther', { name: approverName ?? t('approval.someone'), folder })}
+              {folderGone ? t('approval.folderGone', { folder }) : mine ? t('approval.then', { folder }) : t('approval.byOther', { name: approverName ?? t('approval.someone'), folder })}
             </p>
           )}
         </div>
@@ -79,7 +83,7 @@ export function RunApprovalBar({ run }: { run: RunWithApproval }): JSX.Element {
           data-testid="run-approve"
           data-attr="run-approve"
         >
-          <StackedLabel busy={filing} idle={t('approval.approve')} working={t('approval.approving')} />
+          <StackedLabel busy={filing} idle={t(folderGone ? 'approval.intoProjectFiles' : 'approval.approve')} working={t('approval.approving')} />
         </Button>
       )}
       {state === 'filed' && filedId && projectId && (
@@ -90,7 +94,7 @@ export function RunApprovalBar({ run }: { run: RunWithApproval }): JSX.Element {
       {state === 'open' && (
         <div className="basis-full empty:hidden">
           <ConfidentialReleaseNotice
-            filing={{ releaseSources: sources, releaseRequest: 0, isFiling: filing, release: () => approve(true), keepConfidential: () => setSources(null) }}
+            filing={{ releaseSources: sources, releaseRequest: 0, isFiling: filing, release: () => approve({ release: true }), keepConfidential: () => setSources(null) }}
           />
         </div>
       )}

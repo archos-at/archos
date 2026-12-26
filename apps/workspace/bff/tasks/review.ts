@@ -16,7 +16,7 @@ import { requireMaySeeSubject } from './subject-access'
 import { isActiveTaskRunStatus } from './task-vocabulary'
 import type { ReviewTaskInput } from './types'
 
-type Filing = Pick<NewTaskRun, 'filingStatus' | 'filingDetail' | 'filedDocumentId'>
+type Filing = Pick<NewTaskRun, 'filingStatus' | 'filingDetail' | 'filedDocumentId' | 'plan'>
 
 async function requireApprover(session: AuthorizedSession, run: TaskRun): Promise<void> {
   const approver = approverOf(run)
@@ -39,6 +39,8 @@ interface FilingOptions {
   request?: Request
   /** The approver confirmed that a result drawn from restricted folders may go to everyone in the project. */
   release?: boolean
+  /** The agreed folder is gone, and the approver chose the project files instead. */
+  intoProjectFiles?: boolean
 }
 
 async function fileOne(
@@ -58,7 +60,13 @@ async function fileOne(
   }
 }
 
-async function fileResult(session: AuthorizedSession, run: TaskRun, options: FilingOptions): Promise<Filing> {
+function withoutItsFolder(run: TaskRun): TaskRun {
+  const { brief } = run.plan
+  return brief ? { ...run, plan: { ...run.plan, brief: { ...brief, folder: null } } } : run
+}
+
+async function fileResult(session: AuthorizedSession, agreed: TaskRun, options: FilingOptions): Promise<Filing> {
+  const run = options.intoProjectFiles ? withoutItsFolder(agreed) : agreed
   const paths = await resultFilesOf(run)
   if (!run.conversationId || paths.length === 0) {
     throw new UnprocessableError('The chat of this run no longer has a file to put into the project', {
@@ -67,7 +75,7 @@ async function fileResult(session: AuthorizedSession, run: TaskRun, options: Fil
   }
   const filed: FiledConversationDraft[] = []
   for (const path of paths) filed.push(await fileOne(session, run, run.conversationId, path, options))
-  return { filingStatus: 'filed', filingDetail: null, filedDocumentId: filed[0].documentId }
+  return { filingStatus: 'filed', filingDetail: null, filedDocumentId: filed[0].documentId, ...(run === agreed ? {} : { plan: run.plan }) }
 }
 
 export async function decideApproval(
@@ -106,7 +114,7 @@ export async function reviewTask(
   }
 
   const reason = input.reason?.trim() || null
-  const filing = await decideApproval(session, run, input.decision, { request, release: input.release })
+  const filing = await decideApproval(session, run, input.decision, { request, release: input.release, intoProjectFiles: input.intoProjectFiles })
   const reviewed = await repository.updateRun(run.id, session.organizationId, {
     ...filing,
     review: input.decision,

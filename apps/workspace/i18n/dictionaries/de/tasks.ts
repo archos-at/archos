@@ -121,6 +121,7 @@ export const tasks: typeof en.tasks = {
     someone: 'Jemand aus dem Büro',
     thenFiled: 'danach abgelegt in {folder}',
     projectFolder: 'der Projektablage',
+    officeNeedsAdmin: '„Ganzes Büro“ kann nur wählen, wer im Projekt Administrator ist.',
     approverThen: '{name}, dann in {folder}',
     scope: { project: 'Dieses Projekt', me: 'Nur ich', office: 'Ganzes Büro' },
     howItWorks: 'So arbeitet sie',
@@ -156,6 +157,8 @@ export const tasks: typeof en.tasks = {
     approve: 'Freigeben und ablegen',
     approving: 'Wird abgelegt …',
     failed: 'Das Ablegen hat nicht geklappt. Versuchen Sie es noch einmal.',
+    folderGone: 'Der Ordner {folder} ist nicht mehr zu finden.',
+    intoProjectFiles: 'In die Projektablage legen',
     openFile: 'Datei öffnen',
   },
   suggestions: {
