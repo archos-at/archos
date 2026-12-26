@@ -500,6 +500,22 @@ def test_a_chain_whose_line_ends_at_its_end_ticks_is_read_between_each_pair_of_s
     assert spans == pytest.approx({"4,06": 4.06, "2,80": 2.80, "9,14": 9.14}, abs=1e-3)
 
 
+def test_a_refusal_names_the_dimension_that_disagrees_and_the_one_that_fits_with_their_places():
+    page = SheetPage()
+    page.style(width=0.7)
+    page.rect(160, 160, 283.4646, 170.0787)
+    dimension(page, (160, 100), (266.2992, 100), "3,26")
+    dimension(page, (160, 360), (443.4646, 360), "10,00")
+    page.text(700, 60, "M 1:100", size=9)
+    sheet = sheet_of(page)
+
+    reason = scale_at(sheet, (200.0, 500.0)).reason
+
+    assert 'Do not agree at 1:100: "3,26" at x=' in reason
+    assert "written 3.26 m, drawn 3.75 m" in reason
+    assert 'Agree at 1:100: "10,00" at x=' in reason
+
+
 def test_a_dimension_ends_at_a_stroke_that_stops_just_short_of_its_line():
     page = SheetPage()
     page.style(width=0.18)

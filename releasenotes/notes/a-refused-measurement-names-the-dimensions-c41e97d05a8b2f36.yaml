@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-25
+improvements:
+  - >
+    When a measurement is refused because the dimensions disagree with the drawing, it names each one with its written
+    and drawn value and its place on the sheet.
