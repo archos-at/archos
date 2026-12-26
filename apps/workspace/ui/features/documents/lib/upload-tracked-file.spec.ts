@@ -67,6 +67,17 @@ describe('the upload request', () => {
     expect(sent.bodies[0].get('scope')).toBe('office_shelf')
   })
 
+  it('says that the project may see an e-mail, and says it of nothing else', async () => {
+    const released = { ...context('project'), mailReleased: () => true }
+    const send = (sentFile: File, given: UploadTrackedFileContext) =>
+      uploadTrackedFile({ file: sentFile, tracked: { id: 'tracked-1' } as TrackedFile, controller: new AbortController() }, given)
+    const mail = new File(['x'], 'Anfrage.eml')
+    await send(mail, released)
+    await send(file, released)
+    await send(mail, context('project'))
+    expect(sent.bodies.map((body) => body.get('mailRelease'))).toEqual(['project', null, null])
+  })
+
   it('says nothing of it for an Ordner upload or a project', async () => {
     await upload('office_shelf')
     await upload('project', true)

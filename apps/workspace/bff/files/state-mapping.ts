@@ -10,6 +10,7 @@ export const DECLARED_FILE_KEY = 'filesFile'
 export const DECLARED_ROUND_KEY = 'filesRound'
 export const READ_KEY = 'filesRead'
 export const DECLARED_HASH_KEY = 'ingestContentHash'
+export const MAIL_RELEASED_HASH_KEY = 'mailReleasedHash'
 export const DECLARED_AT_KEY = 'filesReadDeclaredAt'
 export const READING_KEY = 'filesReading'
 const BACKGROUND_JOB_KEY = 'bffJobId'
@@ -80,10 +81,12 @@ function kept(row: Pick<Document, 'status'>): DocumentStatus {
 
 type Verdict = Pick<FilesStateChange, 'screeningOutcome' | 'screenedHash' | 'judged'>
 
-/** Nothing ever reads a file that is only filed, so its verdict comes with the filing. A mail gets none: a person releases it. */
-function verdictOfKept(row: Pick<Document, 'filename' | 'screeningOutcome'>, judgedHash: string | null): Verdict {
-  if (!isFiledUnread(row.filename) || isFiledMail(row.filename) || row.screeningOutcome === 'quarantined') return {}
-  return { screeningOutcome: 'unchecked', screenedHash: judgedHash, judged: { judgedHash, passed: true } }
+/** Nothing ever reads a file that is only filed, so its verdict comes with the filing. A mail gets one only from a person. */
+function verdictOfKept(row: Pick<Document, 'filename' | 'screeningOutcome' | 'metadata'>, judgedHash: string | null): Verdict {
+  if (!isFiledUnread(row.filename) || row.screeningOutcome === 'quarantined') return {}
+  const isMail = isFiledMail(row.filename)
+  if (isMail && (judgedHash === null || stringAt(metadataOf(row), MAIL_RELEASED_HASH_KEY) !== judgedHash)) return {}
+  return { screeningOutcome: isMail ? 'released' : 'unchecked', screenedHash: judgedHash, judged: { judgedHash, passed: true } }
 }
 
 function inFlight(row: Pick<Document, 'status'>, metadata: Record<string, unknown>, pushed: FilesDocument, status: DocumentStatus): DocumentStatus {

@@ -232,6 +232,40 @@ describe('FilingStep', () => {
       expect(note).toHaveTextContent('as DXF or PDF too')
     })
 
+    describe('a folder with e-mails', () => {
+      const mail = (): File => {
+        const file = new File(['x'], 'Anfrage.eml')
+        Object.defineProperty(file, 'webkitRelativePath', { value: 'Haus/Post/Anfrage.eml' })
+        return file
+      }
+      const send = async (): Promise<void> => {
+        const button = await screen.findByRole('button', { name: /Upload 1 file/ })
+        await vi.waitFor(() => expect(button).toBeEnabled())
+        fireEvent.click(button)
+      }
+
+      it('keeps them with the uploader and the leads unless the person says otherwise', async () => {
+        const file = mail()
+        setup(INTAKE_WAITING, { initialChoice: [file] })
+        expect(screen.getByRole('radio', { name: /Only me and the project leads/ })).toBeChecked()
+        await send()
+        expect(onFiles).toHaveBeenCalledWith([file])
+      })
+
+      it('hands the answer on with the upload', async () => {
+        const file = mail()
+        setup(INTAKE_WAITING, { initialChoice: [file] })
+        fireEvent.click(screen.getByRole('radio', { name: /Everyone in the project/ }))
+        await send()
+        expect(onFiles).toHaveBeenCalledWith([file], expect.objectContaining({ mailsReleased: true }))
+      })
+    })
+
+    it('asks nothing about e-mails when there are none', () => {
+      setup(INTAKE_WAITING, { initialChoice: FILING_PROJECT_FOLDER })
+      expect(screen.queryByTestId('filing-mail-question')).toBeNull()
+    })
+
     it('discards a choice without sending anything', async () => {
       const user = userEvent.setup()
       setup(INTAKE_WAITING, { initialChoice: FILING_PROJECT_FOLDER })

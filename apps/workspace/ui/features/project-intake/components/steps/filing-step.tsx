@@ -23,6 +23,7 @@ import { FilingCard, FilingHead } from '../filing/filing-atoms'
 import { FolderChoiceTree } from '../filing/folder-choice-tree'
 import { FolderDropArea } from '../filing/folder-drop-area'
 import { accessFolders, isFolderExcluded } from '../filing/folder-tree'
+import { MailReleaseQuestion } from '../filing/mail-release-question'
 import { ProjectFoldersCard } from '../filing/project-folders-card'
 import { ScreeningSummary } from '../filing/screening-panel'
 import { ProgressCount } from '../progress-count'
@@ -67,6 +68,7 @@ export function FilingStep({
   const { fileUpload } = useAppConfig()
   const refusalOf = useCallback((file: File) => uploadRefusal(file, fileUpload, { projectFolder: true }), [fileUpload])
   const [adjusting, setAdjusting] = useState(false)
+  const [mailsReleased, setMailsReleased] = useState(false)
   const setup = useFilingSetup({ projectId, client, initialChoice })
   const sending = useRef(false)
   const pickFolder = useRef<(() => void) | null>(null)
@@ -108,12 +110,14 @@ export function FilingStep({
       return
     }
     setAdjusting(false)
+    setMailsReleased(false)
     setup.choose(files)
   }
 
   const { choose: chooseFolder } = setup
   useEffect(() => {
     if (!folder) return
+    setMailsReleased(false)
     chooseFolder(folder)
     onFolderTaken?.()
   }, [chooseFolder, folder, onFolderTaken])
@@ -122,7 +126,8 @@ export function FilingStep({
     const files = setup.filesToSend()
     if (files.length === 0) return
     sending.current = true
-    onFiles(files)
+    if (mailsReleased) onFiles(files, { truncated: false, unreadable: 0, mailsReleased })
+    else onFiles(files)
   }
 
   const canManage = setup.screening?.canManage ?? false
@@ -227,6 +232,7 @@ export function FilingStep({
               {(setup.screeningFailed || setup.screening?.office.enabled === false) && screeningCard}
             </>
           )}
+          <MailReleaseQuestion count={outcome.unread.mails} released={mailsReleased} onChange={setMailsReleased} />
           <UnreadNote outcome={outcome} />
           <StepFooter
             primary={

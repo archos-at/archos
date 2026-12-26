@@ -10,7 +10,7 @@ import { uploadKeyIn } from '@/lib/documents/upload-key'
 import { uploadToOfficeShelf } from '@/lib/base-knowledge/office/norm-intake'
 import { uploadToPersonalShelf } from '@/lib/personal-shelf/service'
 import { announceNormReadingAtUpload } from '@/lib/base-knowledge/office/upload-reading-event'
-import { readScreeningRelease } from '@/lib/upload-screening/service'
+import { readMailRelease, readScreeningRelease } from '@/lib/upload-screening/service'
 import { readUploadBatchId } from '@/lib/upload-batches/service'
 import { getLocale } from '@/i18n/server'
 import { requireMayFileFrom } from '@/lib/conversations/restricted-egress'
@@ -52,6 +52,7 @@ export const POST = apiRoute(
       folderId: text(formData.get('folderId')) ?? null,
       originPath: text(formData.get('originPath')) ?? null,
       screeningRelease: readScreeningRelease(formData.get('screeningRelease')),
+      mailRelease: readMailRelease(formData.get('mailRelease')),
       uploadBatchId: readUploadBatchId(formData.get('uploadBatchId')),
       revisionOf: readRevisionOf(formData.get('revisionOf') ?? formData.get('fassungOf')),
       originConversationId: text(formData.get('originConversationId')) ?? null,

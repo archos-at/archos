@@ -71,6 +71,14 @@ export const intakeFilingStep: typeof en.intakeFilingStep = {
     others: '{count, plural, one {# Modelldatei} other {# Modelldateien}}',
     drawingTip: 'Tipp: Legen Sie Zeichnungen auch als DXF oder PDF ab, dann liest {productName} sie mit.',
   },
+  mails: {
+    question: '{count, plural, one {Wer darf die E-Mail sehen?} other {Wer darf die # E-Mails sehen?}}',
+    why: '{productName} liest E-Mails nicht und kann deshalb nicht prüfen, ob etwas Vertrauliches darin steht.',
+    held: 'Nur ich und die Projektleitung',
+    heldHint: 'Die Projektleitung kann sie später freigeben.',
+    project: 'Alle im Projekt',
+    projectHint: 'Wer den Ordner öffnen darf, sieht sie sofort.',
+  },
   arrival: {
     eyebrow: 'Angekommen',
     of: 'von {total}',

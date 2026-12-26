@@ -69,6 +69,14 @@ export const intakeFilingStep = {
     others: '{count, plural, one {# model file} other {# model files}}',
     drawingTip: 'Tip: file drawings as DXF or PDF too, then {productName} reads them as well.',
   },
+  mails: {
+    question: '{count, plural, one {Who may see the e-mail?} other {Who may see the # e-mails?}}',
+    why: '{productName} does not read e-mails, so it cannot check whether they say anything confidential.',
+    held: 'Only me and the project leads',
+    heldHint: 'A project lead can release them later.',
+    project: 'Everyone in the project',
+    projectHint: 'Whoever may open the folder sees them at once.',
+  },
   arrival: {
     eyebrow: 'Arrived',
     of: 'of {total}',

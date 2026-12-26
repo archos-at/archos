@@ -55,6 +55,10 @@ export const documentUploadFields = {
     .literal('name')
     .optional()
     .describe('Send "name" only when a reviewer released this file’s name from the upload screening.'),
+  mailRelease: z
+    .literal('project')
+    .optional()
+    .describe('For an .eml or .msg filed in a project: send "project" only when the person said that the whole project may see it. Without it, only the uploader and the project leads do.'),
   uploadBatchId: z
     .string()
     .guid()

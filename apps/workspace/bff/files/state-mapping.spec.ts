@@ -75,6 +75,13 @@ describe('changeOf', () => {
     expect(change).not.toHaveProperty('screenedHash')
   })
 
+  it('passes an e-mail its uploader released, for exactly those bytes', () => {
+    const kept = filesDocument('doc-1', { state: 'kept' })
+    const mail = { filename: 'Anfrage.eml' }
+    expect(changeOf(declared(mail, { mailReleasedHash: JUDGED }), kept)).toMatchObject({ screeningOutcome: 'released', screenedHash: JUDGED })
+    expect(changeOf(declared(mail, { mailReleasedHash: 'sha256:other' }), kept)).not.toHaveProperty('screeningOutcome')
+  })
+
   it('leaves a held file that is only filed held', () => {
     const row = declared({ filename: 'EG.dwg', screeningOutcome: 'quarantined' })
     expect(changeOf(row, filesDocument('doc-1', { state: 'kept' }))).not.toHaveProperty('screeningOutcome')

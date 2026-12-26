@@ -15,6 +15,8 @@ export function outsideTheZone(e: Pick<React.DragEvent, 'currentTarget' | 'targe
 export interface DropInfo {
   truncated: boolean
   unreadable: number
+  /** The person said that the whole project may see the e-mails in it. */
+  mailsReleased?: boolean
 }
 
 interface UseFileDragDropOptions {

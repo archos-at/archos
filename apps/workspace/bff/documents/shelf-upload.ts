@@ -5,11 +5,12 @@ import { folderReadOnlyError, getProjectFolderAccess } from '@/lib/authz/folder-
 import { assertIfcMayBeFiledIn } from '@/lib/projects/ifc-folder-guard'
 import { joinOfficePages } from '@/lib/office-shelf/office-pages'
 import { acceptedUploadBatchId } from '@/lib/upload-batches/service'
-import { auditScreeningOverride, type NameGateResult } from '@/lib/upload-screening/service'
+import { auditMailRelease, auditScreeningOverride, type NameGateResult } from '@/lib/upload-screening/service'
 import { assertMayReplaceHeld } from '@/lib/upload-screening/quarantine-reviewers'
 import { recordAuditEvent } from '@/lib/audit/service'
-import { isFiledUnread } from '@/shared/config/project-formats'
+import { isFiledMail, isFiledUnread } from '@/shared/config/project-formats'
 import { declareDocuments } from '@/lib/files/declaration'
+import { MAIL_RELEASED_HASH_KEY } from '@/lib/files/state-mapping'
 import { leftToTheSweep } from './stale-pending'
 import { admitDocument, copyFile, forgetFile, storeFile, type StoredFile } from '@/lib/storage/admission'
 import { publishShelfChanged } from './shelf-live'
@@ -67,6 +68,8 @@ export interface ShelfUploadInput {
   folderId: string | null
   originPath?: string | null
   screeningRelease?: boolean
+  /** The uploader lets the project see an e-mail nothing screens. */
+  mailRelease?: boolean
   uploadBatchId?: string | null
   revisionOf?: string | null
   priority?: UploadPriority
@@ -166,6 +169,7 @@ interface PlaceUploadInput {
   uploadKey: string | null
   olderRevision: OlderRevisionChoice
   screeningOverridden: NameGateResult['overridden']
+  mailReleased: boolean
 }
 
 type LeftAlone = { kind: 'unchanged' | 'skipped'; documentId: string; filename: string }
@@ -285,6 +289,7 @@ async function writeRow(
   stored: StoredFile,
   placed: { superseded: boolean; documentId: string; filename: string },
 ): Promise<void> {
+  const noted = { ...input.metadata, ...(input.mailReleased ? { [MAIL_RELEASED_HASH_KEY]: stored.contentHash } : {}) }
   const bytes = {
     fileId: stored.fileId,
     fileSize: stored.fileSize,
@@ -293,7 +298,7 @@ async function writeRow(
     folderId: input.folderId ?? null,
     createdBy: session.userId,
     uploadBatchId: input.uploadBatchId,
-    metadata: input.metadata === null ? null : { ...input.metadata, ingestContentHash: stored.contentHash },
+    metadata: Object.keys(noted).length === 0 ? null : { ...noted, ingestContentHash: stored.contentHash },
   }
   if (placed.superseded) {
     await replaceDocumentFile(session.organizationId, placed.documentId, bytes)
@@ -370,6 +375,7 @@ async function prepareUpload(
     uploadKey: input.uploadKey ?? null,
     olderRevision: input.olderRevision ?? 'accept',
     screeningOverridden: nameGate.overridden,
+    mailReleased: input.mailRelease === true && shelf.kind === 'project' && isFiledMail(filename),
   }
 }
 
@@ -469,6 +475,9 @@ export async function uploadToShelf(
     },
     request,
   )
+  if (upload.mailReleased && shelf.kind === 'project') {
+    await auditMailRelease(session, { documentId, projectId: shelf.projectId, folderId: upload.folderId, filename }, request)
+  }
 
   const staleDraft = placed.replaced ? await openDraftLeftBehind(session, documentId) : null
   return {
