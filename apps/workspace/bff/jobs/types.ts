@@ -83,7 +83,8 @@ export const createJobSchema = z
     dueAt: dueAtSchema,
     grounding: taskGroundingSchema.nullish(),
     templateId: templateIdSchema.nullish(),
-    brief: taskBriefSchema.nullish(),
+    brief: taskBriefSchema.nullish().describe('How the result has to look, who approves it and where it is filed.'),
+    start: z.boolean().optional().describe('True also runs it once right away.'),
   })
   .superRefine(refineSchedule)
 

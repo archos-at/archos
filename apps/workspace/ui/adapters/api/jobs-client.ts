@@ -1,5 +1,6 @@
 import type { TaskPage, TaskRunPage, TaskRunView, TaskView } from '@/lib/tasks/task-wire'
-import type { TaskKind } from '@/lib/tasks/task-vocabulary'
+import type { TaskKind, TaskReview } from '@/lib/tasks/task-vocabulary'
+import type { TaskBriefInput } from '@/lib/tasks/brief'
 import type { RerunMode, TaskGrounding } from '@/lib/tasks/grounding'
 import type { EditTemplateInput, SaveAsTemplateInput, TaskTemplatePage, TaskTemplateView } from '@/lib/task-templates/wire'
 import { ApiRequestError } from './api-error'
@@ -17,6 +18,7 @@ export interface CreateJobInput {
   dataSources?: string[] | null
   grounding?: TaskGrounding | null
   templateId?: string | null
+  brief?: TaskBriefInput | null
   enabled?: boolean
   scheduleCron?: string | null
   scheduleTimezone?: string
@@ -84,6 +86,22 @@ export const listJobs = async (projectId: string): Promise<Job[]> => {
   if (!response.ok) await throwJobApiError(response, 'Failed to list tasks')
   const data = (await response.json()) as Partial<TaskPage>
   return data.tasks ?? []
+}
+
+export const getJob = async (projectId: string, jobId: string): Promise<Job> => {
+  const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}`, { headers: jsonHeaders })
+  if (!response.ok) await throwJobApiError(response, 'Failed to read the task')
+  return (await response.json()) as Job
+}
+
+export const reviewRun = async (projectId: string, runId: string, decision: TaskReview): Promise<JobRun> => {
+  const response = await fetch(`${runsBase(projectId)}/${encodeURIComponent(runId)}/review`, {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify({ decision }),
+  })
+  if (!response.ok) await throwJobApiError(response, 'Failed to review the run')
+  return ((await response.json()) as { run: JobRun }).run
 }
 
 export const createJob = async (projectId: string, input: CreateJobInput): Promise<Job> => {

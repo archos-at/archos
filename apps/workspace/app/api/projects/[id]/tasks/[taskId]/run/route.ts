@@ -16,7 +16,7 @@ export const POST = apiRoute<Params>(
   },
   {
     authz: {
-      enforcedBy: 'runJobNow (requireProjectAccess project:skills:manage)',
+      enforcedBy: 'runJobNow (requireProjectAccess project:edit, project:skills:manage for a scheduled task)',
     },
   }
 )

@@ -65,7 +65,7 @@ export interface TaskView {
   output: 'chat'
   dataSources: string[] | null
   grounding: TaskGroundingView | null
-  brief: TaskBriefView | null
+  brief?: TaskBriefView | null
   pinnedAt: string | null
   templateId: string | null
   template: TaskTemplateLink | null

@@ -29,7 +29,7 @@ export interface TaskTemplateView {
   skillName: string | null
   prompt: string
   grounding: TemplateGroundingSlot
-  brief: TaskBrief | null
+  brief?: TaskBrief | null
   cadence: TemplateCadence
   scheduleCron: string | null
   createdByName: string | null

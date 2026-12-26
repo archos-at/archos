@@ -160,6 +160,16 @@ export async function createJob(
   return toTaskView(definition, readable, templates, await approverNames(session.organizationId, [definition]))
 }
 
+export async function createAndStartJob(
+  session: AuthorizedSession,
+  projectId: string,
+  { start, ...input }: CreateJobInput,
+  locale?: Locale,
+): Promise<{ task: TaskView; run?: TaskRunView }> {
+  const task = await createJob(session, projectId, input, locale)
+  return start ? { task, ...(await runJobNow(session, projectId, task.id)) } : { task }
+}
+
 export async function updateJob(
   session: AuthorizedSession,
   projectId: string,
@@ -218,6 +228,9 @@ export async function updateJob(
   if (!definition) throw new NotFoundError('Task not found.')
   await syncScheduledRun(definition)
   captureTemplateLink(session, existing, definition)
+  if (patch.brief?.scope === 'office' && existing.plan.brief?.scope !== 'office') {
+    await saveTaskAsTemplate(session, projectId, jobId, {})
+  }
   if (patch.pinned && !existing.pinnedAt) {
     captureServer({
       event: 'task_pinned',
@@ -252,10 +265,11 @@ export async function runJobNow(
   body: RunTaskBody = { mode: 'latest' },
 ): Promise<{ run: TaskRunView }> {
   assertJobsFeatureOn(session)
-  await requireProjectAccess(session, projectId, 'project:skills:manage')
+  await requireProjectAccess(session, projectId, 'project:edit')
 
   const definition = await repository.findDefinition(jobId, session.organizationId)
   if (!definition || definition.projectId !== projectId) throw new NotFoundError('Task not found.')
+  await requireDefinitionAccess(session, projectId, definition.scheduleCron !== null)
   await requireMaySeeSubject(session, projectId, definition, 'Task not found.')
   if (!definition.enabled) throw new ConflictError('This task is disabled.')
   const pinned = body.mode === 'exact' ? await pinnedBasis(definition, body.fromRunId) : undefined

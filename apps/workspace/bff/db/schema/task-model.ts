@@ -38,7 +38,7 @@ export type DelegatableTaskKind = (typeof DELEGATABLE_TASK_KINDS)[number]
 
 export { TASK_REVIEWS, type TaskReview }
 
-export const TASK_FILING_STATUSES = ['queued', 'filed', 'refused', 'failed'] as const
+export const TASK_FILING_STATUSES = ['queued', 'awaiting_approval', 'filed', 'refused', 'failed'] as const
 export type TaskFilingStatus = (typeof TASK_FILING_STATUSES)[number]
 
 export interface TaskPlan {

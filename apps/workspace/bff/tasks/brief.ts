@@ -43,6 +43,29 @@ export const taskBriefSchema = z
   })
   .strict()
 
+/** What a person sets on the card of a proposed task, over what the agent wrote. */
+export const taskChoicesSchema = z
+  .object({
+    start: z.boolean().optional(),
+    approverUserId: z.string().trim().min(1).max(200).optional(),
+    scope: z.enum(BRIEF_SCOPES).optional(),
+  })
+  .strict()
+export type TaskChoices = z.infer<typeof taskChoicesSchema>
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+export function withTaskChoices(body: unknown, { start, approverUserId, scope }: TaskChoices): unknown {
+  if (!isRecord(body)) return body
+  const onBrief = { ...(approverUserId ? { approverUserId } : {}), ...(scope ? { scope } : {}) }
+  return {
+    ...body,
+    ...(start === undefined ? {} : { start }),
+    ...(isRecord(body.brief) ? { brief: { ...body.brief, ...onBrief } } : {}),
+  }
+}
+
 export type TaskBrief = z.infer<typeof taskBriefSchema>
 export type TaskBriefInput = z.input<typeof taskBriefSchema>
 

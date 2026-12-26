@@ -35,7 +35,7 @@ const plan = (documentId?: string): TaskPlan => ({
   dataSources: null,
   ...(documentId ? { subject: { documentId, versionId: 'v-1', comment: 'Honorar korrigieren' } } : {}),
 })
-const run = (id: string, documentId?: string) => ({ id, plan: plan(documentId) })
+const run = (id: string, documentId?: string) => ({ id, requesterUserId: 'user_1', plan: plan(documentId) })
 
 beforeEach(() => {
   vi.clearAllMocks()

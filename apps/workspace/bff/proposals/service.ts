@@ -6,7 +6,7 @@ import { ConflictError, ForbiddenError, isApiError, NotFoundError, Unprocessable
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { dismissOperation, onlyAskerDecides, takesWithout } from './operation-applier'
+import { dismissOperation, onlyAskerDecides, takesChoices, takesWithout } from './operation-applier'
 import { findConversationInOrg } from '@/lib/conversations/repository'
 import { personalUseChatsHiddenFromAgent } from '@/lib/conversations/shelf-titles'
 import { actingDecision, actingTurn } from '@/lib/agent-api/acting-session'
@@ -353,6 +353,12 @@ function requireTakesWithout(row: ProposedChangeRow): void {
   throw new UnprocessableError('Nothing can be left out of this proposal', { reason: 'proposal-takes-no-selection' })
 }
 
+function requireTakesChoices(row: ProposedChangeRow): void {
+  const typed = parseKindPayload(row.kind, row.payload)
+  if (typed.kind === 'operation' && takesChoices(typed.payload)) return
+  throw new UnprocessableError('This proposal is not a task', { reason: 'proposal-is-no-task' })
+}
+
 async function tellOperationDismissed(session: AuthorizedSession, row: ProposedChangeRow): Promise<void> {
   const typed = parseKindPayload(row.kind, row.payload)
   if (typed.kind === 'operation') await dismissOperation(typed.payload, session)
@@ -382,6 +388,7 @@ export async function applyProposal(
   await requireDecider(session, row)
   await requireTargetsOfOperationReadable(session, row)
   if (options.without) requireTakesWithout(row)
+  if (options.task) requireTakesChoices(row)
   const claim = await claimProposedChange(session.organizationId, id, session.userId, staleBefore())
   if (!claim) {
     const now = await findProposedChange(session.organizationId, id)
@@ -398,6 +405,7 @@ export async function applyProposal(
       memoryScope: options.memoryScope,
       norms: options.norms,
       without: options.without,
+      task: options.task,
       proposalId: claim.id,
       onBehalfOf: claim.onBehalfOf,
       ownShelfOf: claim.ownShelfOf,

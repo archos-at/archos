@@ -1,13 +1,13 @@
 'use client'
 
-import type { ComponentProps, ReactNode } from 'react'
+import { useState, type ComponentProps, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { WRAPPING_LABEL } from '@/components/ui/control-height'
 import { useLocale, useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import { formatAbsoluteTime } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import type { ApplyProposalRequest, ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
+import type { ProposedChangeKind, ProposedChangeStatus } from '@/lib/proposals/types'
 import type { ApplyDecision } from '../hooks/proposal-transport'
 import type { ProposalOfKind, ServerProposal } from '../hooks/use-server-proposal'
 import { DECISION_BUTTON, DECISION_ROW, PINNED_DECISION, PINNED_DECISION_FILL } from './card-chrome'
@@ -43,7 +43,7 @@ export interface ProposalReceiptProps<K extends ProposedChangeKind> {
   /** Why it cannot be decided, in the words of the card; takes the place of the general sentence. */
   refusal?: string | null
   decidedBody?: (proposal: ProposalOfKind<K>) => ReactNode
-  alternative?: { label: string; working: string; body: ApplyProposalRequest }
+  alternative?: { label: string; working: string; body: ApplyDecision }
   acceptBlocked?: string
   accept?: { label: string; working: string; body?: ApplyDecision } | null
   prompt?: string | null
@@ -54,6 +54,8 @@ export interface ProposalReceiptProps<K extends ProposedChangeKind> {
   bare?: boolean
   dismissLabel?: string
   decidedLine?: (proposal: ProposalOfKind<K>, by: { name: string; when: string }) => string
+  /** False where the card has another way to say no, such as asking for a change. */
+  dismissable?: boolean
   /** A third way out beside the two decisions, such as asking for another draft. */
   beside?: ReactNode
   pinnedDecision?: boolean
@@ -99,11 +101,13 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   dismissLabel,
   decidedLine,
   beside,
+  dismissable = true,
   pinnedDecision = false,
 }: ProposalReceiptProps<K>) {
   const t = useTranslations(chatCopy)
   const { locale } = useLocale()
   const { proposal, problem, refusalCode, busy, overtaken, decide } = server
+  const [viaAlternative, setViaAlternative] = useState(false)
   const shell = bare ? 'bg-transparent p-0' : undefined
   const row = cn(DECISION_ROW, bare && 'sm:justify-start')
 
@@ -135,7 +139,8 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   }
 
   const pressed = busy !== null
-  const accepting = busy?.action === 'apply' && busy.withBody === (accept?.body !== undefined)
+  const accepting = busy?.action === 'apply' && !viaAlternative
+  const takingAlternative = busy?.action === 'apply' && viaAlternative
   const applyWaits = pressed || acceptBlocked !== undefined
   const dismissButton = (
     <Button
@@ -213,7 +218,9 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
                 type="button"
                 size={oneButton ? 'lg' : 'sm'}
                 onClick={() => {
-                  if (!applyWaits) void decide('apply', accept?.body)
+                  if (applyWaits) return
+                  setViaAlternative(false)
+                  void decide('apply', accept?.body)
                 }}
                 aria-disabled={applyWaits || undefined}
                 aria-busy={accepting || undefined}
@@ -232,21 +239,23 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
                 variant="secondary"
                 size="sm"
                 onClick={() => {
-                  if (!applyWaits) void decide('apply', alternative.body)
+                  if (applyWaits) return
+                  setViaAlternative(true)
+                  void decide('apply', alternative.body)
                 }}
                 aria-disabled={applyWaits || undefined}
-                aria-busy={(busy?.action === 'apply' && busy.withBody) || undefined}
+                aria-busy={takingAlternative || undefined}
                 className={cn(DECISION_BUTTON, 'aria-disabled:cursor-default')}
               >
                 <StackedLabel
-                  busy={busy?.action === 'apply' && busy.withBody}
+                  busy={takingAlternative}
                   idle={alternative.label}
                   working={alternative.working}
                 />
               </Button>
             )}
             {beside}
-            {dismissButton}
+            {dismissable && dismissButton}
           </div>
         </Pinned>
       )}
