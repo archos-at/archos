@@ -21,6 +21,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { clearanceOf } from '@/lib/authz/folder-access'
 import { listProjectFolderTree } from '@/lib/authz/folder-access-repository'
 import type { TaskPlan } from '@/lib/db/schema/task-model'
+import { taskBriefSchema } from './brief'
 import { findSubjectDocumentPlaces } from './repository'
 import { requireMaySeeSubject, withoutUnreadableSubjects } from './subject-access'
 
@@ -35,7 +36,7 @@ const plan = (documentId?: string): TaskPlan => ({
   dataSources: null,
   ...(documentId ? { subject: { documentId, versionId: 'v-1', comment: 'Honorar korrigieren' } } : {}),
 })
-const run = (id: string, documentId?: string) => ({ id, plan: plan(documentId) })
+const run = (id: string, documentId?: string) => ({ id, requesterUserId: 'user_1', plan: plan(documentId) })
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -52,6 +53,21 @@ beforeEach(() => {
       ['doc-elsewhere', { projectId: 'project-2', folderId: null }],
     ])
   )
+})
+
+describe('an automation that is only for the person who made it', () => {
+  const own = (requesterUserId: string) => ({
+    id: requesterUserId,
+    requesterUserId,
+    plan: { ...plan(), brief: taskBriefSchema.parse({ output: { format: 'answer' }, scope: 'me' }) },
+  })
+
+  it('is listed and opened for nobody else', async () => {
+    const kept = await withoutUnreadableSubjects(session, PROJECT, [own('user_1'), own('user_2'), run('shared')])
+    expect(kept.map((row) => row.id)).toEqual(['user_1', 'shared'])
+    await expect(requireMaySeeSubject(session, PROJECT, own('user_2'), 'Task not found.')).rejects.toBeInstanceOf(NotFoundError)
+    await expect(requireMaySeeSubject(session, PROJECT, own('user_1'), 'Task not found.')).resolves.toBeUndefined()
+  })
 })
 
 describe('withoutUnreadableSubjects', () => {

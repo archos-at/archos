@@ -2815,6 +2815,13 @@
       "when": 1798000980000,
       "tag": "0401_model_lists_refresh_keeps_everything",
       "breakpoints": true
+    },
+    {
+      "idx": 402,
+      "version": "7",
+      "when": 1798288800000,
+      "tag": "0402_task_brief_and_waiting_run",
+      "breakpoints": true
     }
   ]
 }

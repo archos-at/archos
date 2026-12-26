@@ -47,6 +47,7 @@ import { useComposerSubject } from '../../hooks/use-composer-subject'
 import { useComposerMentions } from '../../hooks/use-composer-mentions'
 import { useMentionInsertion } from '../../hooks/use-mention-insertion'
 import { isBeingRead, useHeldMessage, useReadyFiles, usePerChat } from '../../hooks/use-held-message'
+import { useAnswerLater } from '@/features/runs'
 import { useComposerQuestions } from '../../hooks/use-composer-questions'
 import { useComposerApproval } from '../../hooks/use-composer-approval'
 import { useComposerFocus } from '../../hooks/use-composer-focus'
@@ -508,8 +509,9 @@ export function useInputAreaController({
     sendControlSwappedAtRef,
   })
 
+  const answerLater = useAnswerLater()
   const questionSteps = useComposerQuestions({
-    questions: answering, message, dropWaiting, sendReply, textareaRef,
+    questions: answering, message, dropWaiting, sendReply, answerLater, textareaRef,
   })
 
   const { handleKeyDown } = useComposerKeyboard({
