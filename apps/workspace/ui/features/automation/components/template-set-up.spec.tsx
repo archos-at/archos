@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({
 
 vi.mock('@/adapters/api/jobs-client', () => ({ listTaskTemplates: async () => FIXTURE_TEMPLATES }))
 
-vi.mock('@/features/jobs', () => ({
+vi.mock('@/features/jobs/schedule-wizard', () => ({
   ScheduleWizard: ({ draft, onSaved }: { draft: { name: string }; onSaved: (task: { id: string }) => void }) => (
     <button type="button" onClick={() => onSaved({ id: 'job-saved' })}>
       Save {draft.name}
