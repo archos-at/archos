@@ -3,6 +3,7 @@
 import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
 import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { AppSidebar } from '@/components/shell/app-sidebar'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
@@ -11,7 +12,10 @@ import { useChatStore } from '@/features/chat/store'
 import { ProjectSetupSheet } from '@/features/project-intake/components/setup-sheet'
 import type { ProjectIntakeClient } from '@/lib/project-intake/client'
 import type { IntakeView } from '@/lib/project-intake/types'
+import { INTAKE_WAITING } from '../_fixtures/project-intake'
+import { PROFILE_REVIEW } from '../_fixtures/project-setup-profile'
 import { QUESTIONS_READY } from '../_fixtures/project-setup-questions'
+import { READING_RUNNING } from '../_fixtures/project-setup-reading'
 import { installConnectionHealthFake } from '../_fixtures/connection-health'
 import { installInboxBadgeFake } from '../_fixtures/inbox-badge'
 import { FloatingThread } from '../_fixtures/floating-thread'
@@ -27,23 +31,31 @@ const PROJECTS = [
   { id: PROJECT_ID, name: PROJECT_NAME },
   { id: 'p-2', name: 'Sanierung Amtshaus Favoriten' },
 ]
-const VIEW: IntakeView = { ...QUESTIONS_READY, projectId: PROJECT_ID, setupStep: 'questions' }
+// `?state=waiting|reading|questions|profile`, with `&setup=<step>` to open the window on a step.
+const VIEWS: Record<string, IntakeView> = {
+  waiting: { ...INTAKE_WAITING, setupStep: 'filing' },
+  reading: { ...READING_RUNNING, counts: { ...READING_RUNNING.counts, filedUnread: 4 }, setupStep: 'reading' },
+  questions: { ...QUESTIONS_READY, setupStep: 'questions' },
+  profile: { ...PROFILE_REVIEW, setupStep: 'profile' },
+}
 const config: AppConfig = { authRequired: false, fileUpload: getFileUploadConfigFromEnv() }
 
-function fixtureClient(): ProjectIntakeClient {
+function fixtureClient(state: string | null): ProjectIntakeClient {
+  const view: IntakeView = { ...(VIEWS[state ?? ''] ?? VIEWS.questions), projectId: PROJECT_ID }
   const refused = (): Promise<never> => Promise.reject(new Error('the preview keeps the fixture'))
   return {
-    get: async () => VIEW,
+    get: async () => view,
     start: refused,
-    decide: refused,
+    decide: async () => view,
     changeBuilding: refused,
-    complete: refused,
+    complete: async () => ({ ...view, status: 'completed' }),
     saveStep: async (_projectId, step) => step,
   }
 }
 
 export default function ProjectSetupSheetPreview(): JSX.Element {
-  const client = useMemo(fixtureClient, [])
+  const state = useSearchParams().get('state')
+  const client = useMemo(() => fixtureClient(state), [state])
   const [ready, setReady] = useState(false)
   useEffect(() => {
     const conversation = {
