@@ -1,0 +1,11 @@
+---
+# area: tasks
+# date: 2026-12-22
+fixes:
+  - >
+    Setting up a recommended template opens its form at once. Before, the
+    list of automations flashed up first.
+  - >
+    The Automations tab always opens the list. Before, the setup of a template,
+    an automation being edited or its own page stayed open after a click on the
+    tab.

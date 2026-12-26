@@ -1,4 +1,4 @@
-import { forwardRef, useSyncExternalStore, type AnchorHTMLAttributes, type JSX, type MouseEvent } from 'react'
+import { Activity, forwardRef, useSyncExternalStore, type AnchorHTMLAttributes, type JSX, type MouseEvent } from 'react'
 import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { automationFetch, AUTOMATION_PROJECT_ID, FIXTURE_TEMPLATES, fixtureTasks } from '@/app/dev/_fixtures/automation'
@@ -20,10 +20,20 @@ const route = vi.hoisted(() => {
     href: () => `${window.location.pathname}${window.location.search}`,
     go(href: string, how: 'push' | 'replace') {
       window.history[how === 'push' ? 'pushState' : 'replaceState'](null, '', href)
-      listeners.forEach((listener) => listener())
+    },
+    hearHistory() {
+      for (const how of ['pushState', 'replaceState'] as const) {
+        const write = window.history[how].bind(window.history)
+        window.history[how] = (...args) => {
+          write(...args)
+          listeners.forEach((listener) => listener())
+        }
+      }
     },
   }
 })
+
+route.hearHistory()
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -38,15 +48,17 @@ vi.mock('next/navigation', () => ({
   useSearchParams: () => new URL(useSyncExternalStore(route.subscribe, route.href), window.location.origin).searchParams,
 }))
 
-type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; replace?: boolean; prefetch?: boolean; scroll?: boolean }
+type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; replace?: boolean; prefetch?: boolean; scroll?: boolean; onNavigate?: (event: { preventDefault: () => void }) => void }
 
 vi.mock('next/link', () => ({
-  default: forwardRef<HTMLAnchorElement, LinkProps>(function Link({ href, replace, prefetch: _prefetch, scroll: _scroll, onClick, ...rest }, ref) {
+  default: forwardRef<HTMLAnchorElement, LinkProps>(function Link({ href, replace, prefetch: _prefetch, scroll: _scroll, onNavigate, onClick, ...rest }, ref) {
     const follow = (event: MouseEvent<HTMLAnchorElement>) => {
       onClick?.(event)
       if (event.defaultPrevented) return
       event.preventDefault()
-      route.go(href, replace ? 'replace' : 'push')
+      let kept = false
+      onNavigate?.({ preventDefault: () => (kept = true) })
+      if (!kept) route.go(href, replace ? 'replace' : 'push')
     }
     return <a ref={ref} href={href} onClick={follow} {...rest} />
   }),
@@ -163,6 +175,106 @@ describe('the section nav: Tasks and Recommended', () => {
     expect(markedPlace()).toBe('Recommended')
 
     expectCleanConsole()
+  })
+})
+
+function PagesKeptMountedWhileHidden(): JSX.Element {
+  const pathname = new URL(useSyncExternalStore(route.subscribe, route.href), window.location.origin).pathname
+  const onTasks = pathname === PLACES.tasks
+  return (
+    <>
+      <Activity mode={onTasks ? 'visible' : 'hidden'}>
+        <div data-testid="tasks-page" data-shown={onTasks}>
+          <ProjectSectionFrame projectId={AUTOMATION_PROJECT_ID} projectName="Wohnbau Seestadt C4">
+            <TasksPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
+          </ProjectSectionFrame>
+        </div>
+      </Activity>
+      <Activity mode={onTasks ? 'hidden' : 'visible'}>
+        <div data-testid="recommended-page" data-shown={!onTasks}>
+          <ProjectSectionFrame projectId={AUTOMATION_PROJECT_ID} projectName="Wohnbau Seestadt C4">
+            <RecommendedPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
+          </ProjectSectionFrame>
+        </div>
+      </Activity>
+    </>
+  )
+}
+
+function shownPage() {
+  return within(screen.getAllByTestId(/^(tasks|recommended)-page$/).find((page) => page.dataset.shown === 'true')!)
+}
+
+describe('setting up a template, and the Tasks tab', () => {
+  const setUp = `${PLACES.recommended}?template=${encodeURIComponent(FIXTURE_TEMPLATES[0].id)}`
+
+  test('Set up opens the form at once in Recommended, and never by way of the tasks', async () => {
+    open('recommended')
+    const link = (await screen.findAllByTestId('template-set-up'))[0]
+    fireEvent.click(link)
+    expect(screen.getByTestId('wizard-step-task')).toBeInTheDocument()
+    expect(window.location.pathname + window.location.search).toBe(setUp)
+    expect(markedPlace()).toBe('Recommended')
+    expect(screen.queryByTestId('tasks-panel')).not.toBeInTheDocument()
+  })
+
+  test('a link to a setup shows neither the cards nor the tasks while its template loads', async () => {
+    window.history.replaceState(null, '', setUp)
+    render(<AutomationRoutes />)
+    expect(screen.getByTestId('template-setup')).toBeInTheDocument()
+    expect(screen.queryByTestId('recommended-category-all')).not.toBeInTheDocument()
+    await screen.findByTestId('wizard-step-task')
+  })
+
+  test.each(['wizard-leave', 'Cancel'])('%s leads back to the templates, and Tasks from there to the list', async (way) => {
+    window.history.replaceState(null, '', setUp)
+    render(<PagesKeptMountedWhileHidden />)
+    await waitFor(() => expect(shownPage().getByTestId('wizard-step-task')).toBeInTheDocument())
+    fireEvent.click(way === 'Cancel' ? shownPage().getByRole('button', { name: way }) : screen.getByTestId(way))
+    expect(shownPage().getAllByTestId('template-card').length).toBeGreaterThan(0)
+    fireEvent.click(shownPage().getByRole('link', { name: 'Automations' }))
+    expect(shownPage().getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
+    expect(shownPage().queryByTestId('wizard-step-task')).not.toBeInTheDocument()
+  })
+
+  const editing = `${PLACES.tasks}?schedule=${fixtureTasks()[0].id}`
+  const editTheTask = async (): Promise<void> => {
+    fireEvent.keyDown(await screen.findByTestId('task-page-more'), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }))
+    await screen.findByTestId('wizard-step-task')
+  }
+
+  test('an edited task left for Recommended is closed when Tasks is opened again', async () => {
+    window.history.replaceState(null, '', editing)
+    render(<PagesKeptMountedWhileHidden />)
+    await editTheTask()
+    fireEvent.click(shownPage().getByRole('link', { name: 'Recommended' }))
+    fireEvent.click(shownPage().getByRole('link', { name: 'Automations' }))
+    expect(shownPage().getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
+  })
+
+  test('Tasks leads to the list out of a task being edited', async () => {
+    window.history.replaceState(null, '', editing)
+    render(<AutomationRoutes />)
+    await editTheTask()
+    fireEvent.click(placeLink('Automations'))
+    expect(screen.getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
+  })
+
+  test('Tasks leads to the list out of a task’s own page, and its address shows no list before the task', async () => {
+    window.history.replaceState(null, '', `${PLACES.tasks}?schedule=${fixtureTasks()[0].id}`)
+    render(<AutomationRoutes />)
+    expect(screen.getByTestId('task-page-loading')).toBeInTheDocument()
+    expect(screen.queryByTestId('task-board')).not.toBeInTheDocument()
+    await screen.findByTestId('task-page')
+    fireEvent.click(placeLink('Automations'))
+    expect(screen.getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
+  })
+
+  test('an address of a task that is gone shows the list', async () => {
+    window.history.replaceState(null, '', `${PLACES.tasks}?schedule=gone`)
+    render(<AutomationRoutes />)
+    await waitFor(() => expect(screen.getByTestId('tasks-view')).toHaveAttribute('data-view', 'board'))
   })
 })
 

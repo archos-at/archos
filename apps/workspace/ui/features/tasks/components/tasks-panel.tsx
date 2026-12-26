@@ -2,7 +2,7 @@
 
 import type { JSX } from 'react'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { ArrowLeft, Plus } from 'lucide-react'
 
 import { ProjectSectionActions } from '@/components/shell/project-section-frame'
@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/i18n'
 import { jobsCopy } from '@/i18n/namespaces/jobs'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
-import { deleteJob, listJobs, listProjectRuns, listTaskTemplates, runJob, updateJob, type Job } from '@/adapters/api/jobs-client'
+import { deleteJob, listJobs, listProjectRuns, runJob, updateJob, type Job } from '@/adapters/api/jobs-client'
 import { toast } from 'sonner'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { capturePosthog } from '@/lib/analytics/posthog'
@@ -20,15 +20,13 @@ import { AutomationPlaces } from './automation-places'
 import { RunLinkNotice } from './run-link-notice'
 import { TaskBoard } from './task-board'
 import { TaskPage } from './task-page'
-import { draftFromTemplate } from '../lib/template-draft'
-import { automationHrefs } from '../lib/automation-hrefs'
+import { TaskPageSkeleton } from './task-page-skeleton'
 import type { ScheduleDraft } from '@/features/jobs/lib/schedule-draft'
 import { ScheduleWizard } from '@/features/jobs/components/schedule-wizard'
 import {
   TASK_LIST_PLACE,
-  clearTemplateFromUrl,
   readPlaceFromUrl,
-  readTemplateFromUrl,
+  samePlace,
   writePlaceToUrl,
   type PanelPlace,
 } from '../lib/panel-url'
@@ -81,6 +79,7 @@ export function TasksPanel({
   const [editing, setEditing] = useState<Job | null>(null)
   const [wizardDraft, setWizardDraft] = useState<ScheduleDraft | null>(null)
   const [place, setPlace] = useState<PanelPlace>(TASK_LIST_PLACE)
+  const [goneTaskId, setGoneTaskId] = useState<string | null>(null)
 
   const firstLoadRef = useRef(true)
   const inFlightRef = useRef(false)
@@ -124,6 +123,8 @@ export function TasksPanel({
       if (startedFor !== generationRef.current) return
       if (next) setJobs(next)
       if (next || !quiet) setJobsFailed(!next)
+      const asked = readPlaceFromUrl().taskId
+      setGoneTaskId(next?.some((job) => job.id === asked) ? null : asked)
     },
     [projectId],
   )
@@ -239,38 +240,26 @@ export function TasksPanel({
     },
     [projectId, router],
   )
-  const hrefs = automationHrefs(projectId, basePath)
-  const fromRecommended = mode === 'wizard' && wizardDraft?.template != null
 
   const backToList = useCallback(() => {
-    clearTemplateFromUrl()
     setEditing(null)
     setWizardDraft(null)
     setMode('list')
   }, [])
 
-  const leaveWizard = useCallback(() => {
-    if (fromRecommended) router.push(hrefs.recommended)
-    else backToList()
-  }, [fromRecommended, router, hrefs.recommended, backToList])
+  const openTaskList = useCallback(() => {
+    backToList()
+    setPlace(TASK_LIST_PLACE)
+  }, [backToList])
 
-  useEffect(() => {
-    const templateId = readTemplateFromUrl()
-    if (!templateId || !canManageJobs) return
-    let cancelled = false
-    listTaskTemplates(projectId)
-      .then((templates) => {
-        const template = templates.find((row) => row.id === templateId)
-        if (cancelled || !template) return
-        setEditing(null)
-        setWizardDraft(draftFromTemplate(template))
-        setMode('wizard')
-      })
-      .catch(() => undefined)
-    return () => {
-      cancelled = true
-    }
-  }, [projectId, canManageJobs])
+  const address = useSearchParams().toString()
+  useLayoutEffect(() => {
+    const next = readPlaceFromUrl()
+    setPlace((shown) => (samePlace(shown, next) ? shown : next))
+  }, [address])
+
+  const closeFormWhenHidden = useCallback(() => backToList, [backToList])
+  useLayoutEffect(closeFormWhenHidden, [closeFormWhenHidden])
 
   const lastRunOf = useMemo(() => latestByTask(tasks), [tasks])
   const groundedRunOf = useMemo(() => latestByTask(tasks.filter((run) => run.grounding != null)), [tasks])
@@ -382,14 +371,15 @@ export function TasksPanel({
   }, [pickedRun?.id, pickedRunHref, pickedRunTaskId])
 
   const isList = mode === 'list'
-  const view = shownTask ? 'task' : place.runId !== null ? 'run' : place.allRuns ? 'runs' : 'board'
+  const awaitingTask = place.taskId !== null && shownTask === null && goneTaskId !== place.taskId
+  const view = shownTask || awaitingTask ? 'task' : place.runId !== null ? 'run' : place.allRuns ? 'runs' : 'board'
   const onBoard = isList && view === 'board'
   const paneRef = useRef<HTMLDivElement>(null)
   const boardScrollRef = useRef(0)
   const viewKey = shownTask ? `task:${shownTask.id}` : view
   const paneKey = isList
     ? viewKey
-    : `wizard:${editing?.id ?? wizardDraft?.template?.id ?? 'new'}`
+    : `wizard:${editing?.id ?? 'new'}`
   useLayoutEffect(() => {
     const pane = paneRef.current
     if (!pane) return
@@ -428,7 +418,8 @@ export function TasksPanel({
       <AutomationPlaces
         projectId={projectId}
         basePath={basePath}
-        pathname={fromRecommended ? hrefs.recommended : pathname}
+        pathname={pathname}
+        onTasks={openTaskList}
       />
       <ProjectSectionActions>
         {isList ? (
@@ -441,9 +432,9 @@ export function TasksPanel({
             ) : null}
           </>
         ) : (
-          <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={leaveWizard} data-testid="wizard-leave">
+          <Button size="sm" variant="ghost" className="text-muted-foreground" onClick={backToList} data-testid="wizard-leave">
             <ArrowLeft className="size-4" aria-hidden />
-            {fromRecommended ? t('recommended.back') : tJobs('backToList')}
+            {tJobs('backToList')}
           </Button>
         )}
       </ProjectSectionActions>
@@ -476,6 +467,8 @@ export function TasksPanel({
                 onRan={() => void load(true)}
                 onBack={() => go(TASK_LIST_PLACE)}
               />
+            ) : awaitingTask ? (
+              <TaskPageSkeleton />
             ) : view === 'run' ? (
               <RunLinkNotice
                 resolving={loading || pickedRun !== null}
@@ -530,7 +523,7 @@ export function TasksPanel({
             job={editing}
             draft={wizardDraft}
             onSaved={handleSaved}
-            onCancel={leaveWizard}
+            onCancel={backToList}
           />
         )}
       </div>

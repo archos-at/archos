@@ -26,6 +26,7 @@ export interface SectionNavItem {
   countLabel?: string
   /** The count stopped at a page: it reads „50+“, as the rail and the list say it. */
   countMore?: boolean
+  onNavigate?: () => void
 }
 
 export interface SectionNavProps {
@@ -171,6 +172,7 @@ function SectionNavLink({
     <Link
       href={item.href}
       replace
+      onNavigate={item.onNavigate}
       aria-current={active ? 'page' : undefined}
       data-focus-inset={onTrack ? '' : undefined}
       className={cn(
@@ -219,6 +221,7 @@ function SectionNavWord({
     <Link
       href={item.href}
       replace
+      onNavigate={item.onNavigate}
       aria-current={active ? 'page' : undefined}
       className={cn(
         'duration-quick focus-visible:ring-ring/60 relative inline-flex h-10 items-center justify-center gap-2 border-b-2 border-transparent text-sm transition-colors ease-out focus-visible:ring-2 focus-visible:ring-inset pointer-coarse:min-h-11 before:absolute before:-inset-x-2 before:inset-y-0',

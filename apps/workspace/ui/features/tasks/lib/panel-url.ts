@@ -1,23 +1,3 @@
-export function readTemplateFromUrl(): string | null {
-  try {
-    if (typeof window === 'undefined') return null
-    return new URL(window.location.href).searchParams.get('template')
-  } catch {
-    return null
-  }
-}
-
-export function clearTemplateFromUrl(): void {
-  try {
-    const url = new URL(window.location.href)
-    if (!url.searchParams.has('template')) return
-    url.searchParams.delete('template')
-    window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`)
-  } catch {
-    // History unavailable (embedded preview).
-  }
-}
-
 export interface PanelPlace {
   taskId: string | null
   runId: string | null
@@ -25,6 +5,10 @@ export interface PanelPlace {
 }
 
 export const TASK_LIST_PLACE: PanelPlace = { taskId: null, runId: null, allRuns: false }
+
+export function samePlace(a: PanelPlace, b: PanelPlace): boolean {
+  return a.taskId === b.taskId && a.runId === b.runId && a.allRuns === b.allRuns
+}
 
 export function readPlaceFromUrl(): PanelPlace {
   try {
