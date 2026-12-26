@@ -56,14 +56,14 @@ describe('TemporaryChatToggle', () => {
 
     await userEvent.click(toggle())
 
-    await waitFor(() => expect(toggle()).toHaveAttribute('aria-pressed', 'true'))
+    await waitFor(() => expect(stored()).toBe(true))
+    expect(toggle()).toHaveAttribute('aria-pressed', 'true')
     expect(fetchMock).toHaveBeenCalledTimes(1)
     expect(fetchMock).toHaveBeenCalledWith('/api/conversations/c-1', {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ temporary: true }),
     })
-    expect(stored()).toBe(true)
   })
 
   test('switching it off sends false', async () => {

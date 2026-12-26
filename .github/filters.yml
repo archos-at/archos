@@ -86,11 +86,15 @@ backend:
   - 'packages/document-design/**'
   # Read by packages/agent/tests/testing/agent_testing/door_catalog.py, a test helper.
   - 'apps/workspace/tests/fixtures/workspace/catalog.json'
+  - 'apps/archicad-addon/tools/**'
   # Read as source by this tier's tests (ci/checks/check_ci_filter_reads.py --fix writes it):
   - '.claude/hooks/session-start.sh'
   - '.github/filters.yml'
+  - '.github/workflows/archicad-addon.yml'
   - '.github/workflows/ci.yml'
   - '.github/workflows/security.yml'
+  - 'apps/archicad-addon/addon.json'
+  - 'apps/cad-connector/pyproject.toml'
   - 'apps/code-runner/README.md'
   - 'apps/files/openapi.json'
   - 'apps/files/passages/src/lib.rs'
@@ -107,6 +111,7 @@ backend:
   - 'apps/workspace/app/api/internal/usage/route.ts'
   - 'apps/workspace/app/icon.svg'
   - 'apps/workspace/backfills/files-adopt-stored-objects/backfill.json'
+  - 'apps/workspace/backfills/qdrant-removed-field-indexes/backfill.json'
   - 'apps/workspace/bff/agent-api/backend-operations.ts'
   - 'apps/workspace/bff/agent-api/catalog/merged-routes.ts'
   - 'apps/workspace/bff/agent-api/exposure.config.ts'
@@ -131,7 +136,6 @@ backend:
   - 'apps/workspace/bff/jobs/types.ts'
   - 'apps/workspace/bff/mail-thread/render-copy.ts'
   - 'apps/workspace/bff/model-config/agent-groups.ts'
-  - 'apps/workspace/bff/navigation/app-routes.ts'
   - 'apps/workspace/bff/projects/project-status.ts'
   - 'apps/workspace/bff/proxy/ws-upgrade-headers.js'
   - 'apps/workspace/bff/request-context.ts'
@@ -177,6 +181,7 @@ backend:
   - 'apps/workspace/tests/fixtures/run-ledger.schema.json'
   - 'apps/workspace/tests/fixtures/surface-parity.json'
   - 'apps/workspace/tests/fixtures/turn-outcome.schema.json'
+  - 'apps/workspace/tests/fixtures/workspace/rendered.json'
   - 'apps/workspace/tests/fixtures/workspace_mcp_requests.json'
   - 'apps/workspace/tests/fixtures/workspace_mcp_responses.json'
   - 'apps/workspace/tests/test-utils/generated-file.ts'
@@ -275,9 +280,21 @@ workspace:
   - 'taskfiles/files.yml'
   # The card-schemas hook fails a card model change that leaves this file behind.
   - 'contracts/cards/schemas.json'
+  # bff/agent-api/script-run-files.integration.spec.ts builds and starts the code runner.
+  - 'apps/code-runner/src/**'
+  - 'apps/code-runner/bin/**'
+  - 'apps/code-runner/build/**'
+  - 'apps/code-runner/config.capnp'
+  - 'apps/code-runner/libraries.json'
+  - 'apps/code-runner/package.json'
+  - 'apps/code-runner/bun.lock'
+  - 'taskfiles/code-runner.yml'
   # The same wire v2 recordings, read by the UI's store and socket specs
   # (apps/workspace/tests/test-utils/wire-v2-fixtures.ts).
   - 'contracts/wire/**'
+  - 'contracts/cad-connector.json'
+  - 'contracts/cad-install-outcome.json'
+  - 'contracts/cad-release.json'
   # Data the UI specs read from ci/ and .github/: the German stems
   # (english-names.spec.ts, english-only.spec.ts), the browser work loops
   # (browser-work-loops.spec.ts) and the image build action
@@ -292,6 +309,8 @@ workspace:
   # workers/housekeeping-clock.spec.mjs holds the Compose clock to the housekeeping routes.
   - 'contracts/housekeeping-routes.json'
   # Read as source by this tier's tests (ci/checks/check_ci_filter_reads.py --fix writes it):
+  - 'apps/archicad-addon/palette/resources/addon.grc'
+  - 'contracts/cad-addon-pipe.json'
   - 'contracts/inbound-address.json'
   - 'contracts/inbound-mail-contract.json'
   - 'contracts/inbound-mail-signature.json'

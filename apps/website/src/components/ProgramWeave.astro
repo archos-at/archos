@@ -1,0 +1,156 @@
+---
+import { PROJECT_TASKS } from '../lib/office-programs';
+import { NARROW, SAMPLE_HEIGHT, SAMPLE_WIDTH, sample, weave, WIDE, WIDTH, type Cover } from '../lib/program-weave';
+
+interface Props {
+  words: { label: string; together: string; whole: string; partly: string; coming: string; tasks: Record<string, string> };
+}
+
+const { words } = Astro.props;
+const wide = weave(WIDE);
+const narrow = weave(NARROW);
+const left = (x: number) => `left:${((x / WIDTH) * 100).toFixed(2)}%`;
+const keyed: { cover: Cover; word: string }[] = [
+  { cover: 'whole', word: words.whole },
+  { cover: 'partly', word: words.partly },
+  { cover: 'coming', word: words.coming },
+];
+const drawings = [
+  { name: 'wide', drawn: wide },
+  { name: 'narrow', drawn: narrow },
+];
+---
+
+<div
+  class="weave"
+  role="img"
+  aria-label={words.label}
+  data-reveal="draw"
+  style={`--wide-height:${wide.height}px;--narrow-height:${narrow.height}px;--narrow-label:${NARROW.labels[0]}px;--warp:${(WIDE.warpWidth / WIDTH) * 100}%`}
+>
+  <ul class="weave-legend small">
+    {keyed.map(({ cover, word }) => {
+      const { weft, warp } = sample(cover);
+      return (
+        <li class:list={[cover === 'coming' && 'weave-own']}>
+          <svg viewBox={`0 0 ${SAMPLE_WIDTH} ${SAMPLE_HEIGHT}`} width={SAMPLE_WIDTH} height={SAMPLE_HEIGHT}>
+            <path class="weave-warp" d={warp} />
+            <path class="weave-weft" d={weft} />
+          </svg>
+          <span>{word}</span>
+        </li>
+      );
+    })}
+  </ul>
+
+  <ol class="weave-key small">
+    {wide.warps.map(({ task }, i) => (
+      <li><span class="weave-number">{i + 1}</span>{words.tasks[task]}</li>
+    ))}
+  </ol>
+
+  <div class="weave-sheet">
+    <ol class="weave-programs small">
+      {wide.wefts.map(({ program, centre }, i) => (
+        <li class:list={[program.own && 'weave-own']} style={`--wide-y:${centre}px;--narrow-y:${narrow.rows[i]}px;--row:${i}`}>
+          {program.name}
+        </li>
+      ))}
+    </ol>
+    <div class="weave-cloth">
+      <p class="weave-together small" style={`width:${((PROJECT_TASKS.length / wide.warps.length) * 100).toFixed(2)}%`}>{words.together}</p>
+      {drawings.map(({ name, drawn }) => (
+        <svg class={`weave-drawing weave-${name}`} viewBox={`0 0 ${WIDTH} ${drawn.height}`} preserveAspectRatio="none" aria-hidden="true">
+          <g class="weave-warps">
+            {drawn.warps.map(({ path }) => <path class="weave-warp" d={path} />)}
+          </g>
+          {drawn.wefts.map(({ path, program }, row) => (
+            <g class:list={['weave-row', program.own && 'weave-own']} style={`--row:${row}`}>
+              <path class="weave-weft" d={path} />
+            </g>
+          ))}
+        </svg>
+      ))}
+      <ol class="weave-tasks small">
+        {wide.warps.map(({ task, centre, label }, i) => (
+          <li style={`${left(centre)};--wide-label:${label}px`}>
+            <span class="weave-task">{words.tasks[task]}</span>
+            <span class="weave-number">{i + 1}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </div>
+</div>
+
+<style>
+  .weave {
+    --names: 176px;
+    --height: var(--wide-height);
+    --column: calc(100% / 10);
+    position: relative;
+    display: grid;
+    grid-template-areas: 'sheet';
+  }
+  .weave ol, .weave ul { list-style: none; margin: 0; padding: 0; }
+
+  .weave-sheet { grid-area: sheet; display: grid; grid-template-columns: var(--names) minmax(0, 1fr); column-gap: var(--space-6); height: var(--height); }
+  .weave-cloth { position: relative; }
+  .weave-drawing { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .weave-narrow { display: none; }
+  .weave path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: butt; }
+  .weave-warp { stroke: var(--line-strong); stroke-width: 0.8; }
+  .weave-weft { stroke: var(--ink); stroke-width: 1; }
+  .weave-own .weave-weft { stroke: var(--markup); }
+
+  .weave-programs { position: relative; }
+  .weave-programs li { position: absolute; right: 0; top: var(--wide-y); transform: translateY(-50%); max-width: 100%; text-align: right; color: var(--ink); text-wrap: balance; }
+  .weave-programs .weave-own { color: var(--markup); }
+
+  .weave-together { position: absolute; top: 0; left: 0; margin: 0; padding-bottom: var(--space-1); border-bottom: var(--stroke-strong) solid var(--markup); color: var(--markup); white-space: nowrap; }
+
+  .weave-tasks li { position: absolute; top: var(--wide-label); width: calc(2 * var(--column) - var(--warp) - var(--space-4)); transform: translate(-50%, -100%); text-align: center; color: var(--ink); text-wrap: balance; }
+  .weave-tasks .weave-number { display: none; }
+
+  .weave-legend { grid-area: sheet; align-self: start; justify-self: start; width: var(--names); display: grid; gap: var(--space-2); color: var(--ink-muted); }
+  .weave-legend li { display: flex; align-items: center; gap: var(--space-3); }
+  .weave-legend svg { flex: none; display: block; }
+
+  .weave-key { display: none; }
+  .weave-number { font-variant-numeric: tabular-nums; }
+
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .weave-warps { animation: weave-appear 900ms var(--ease-settle) backwards; }
+    .weave-row { animation: weave-draw 1400ms var(--ease-draft) calc(300ms + var(--row) * 70ms) backwards; }
+    .weave-programs li { animation: weave-appear var(--duration-slow) var(--ease-settle) calc(500ms + var(--row) * 70ms) backwards; }
+    .weave.is-pending *, .weave.is-instant * { animation: none; }
+    .weave.is-pending { opacity: 0; }
+  }
+  @keyframes weave-draw { from { clip-path: inset(-20px 100% -20px -20px); } to { clip-path: inset(-20px); } }
+  @keyframes weave-appear { from { opacity: 0; } }
+
+  @media (max-width: 1199px) {
+    .weave { --names: 144px; grid-template-areas: 'sheet' 'legend'; row-gap: var(--space-8); }
+    .weave-legend { grid-area: legend; width: auto; display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-8); padding-left: calc(var(--names) + var(--space-6)); }
+  }
+
+  @media (max-width: 767px) {
+    .weave {
+      --names: 104px;
+      --height: var(--narrow-height);
+      grid-template-areas: 'key' 'legend' 'sheet';
+      row-gap: var(--space-6);
+    }
+    .weave-wide { display: none; }
+    .weave-narrow { display: block; }
+    .weave-sheet { column-gap: var(--space-3); }
+    .weave-programs li { top: var(--narrow-y); }
+    .weave-tasks li { top: var(--narrow-label); width: auto; transform: translate(-50%, -100%); }
+    .weave-tasks .weave-task { display: none; }
+    .weave-tasks .weave-number { display: inline; font: var(--text-caption); color: var(--ink); }
+    .weave-legend { padding-left: 0; gap: var(--space-3) var(--space-6); }
+    .weave-key { grid-area: key; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, auto); grid-auto-flow: column; gap: var(--space-1) var(--space-4); color: var(--ink); }
+    .weave-key li { display: grid; grid-template-columns: 2ch minmax(0, 1fr); gap: var(--space-2); }
+    .weave-key .weave-number { color: var(--ink-muted); text-align: right; }
+  }
+</style>

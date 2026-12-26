@@ -43,8 +43,6 @@ export interface InternalConfig {
   adminToken: pulumi.Output<string>;
   corpusExportToken: pulumi.Output<string>;
   jobPayloadKek: pulumi.Output<string>;
-  filesWebToken: pulumi.Output<string>;
-  filesAgentToken: pulumi.Output<string>;
   filesCallerKeys: SigningKeyPair;
   filesGrantToken: pulumi.Output<string>;
   filesCallbackToken: pulumi.Output<string>;
@@ -54,6 +52,13 @@ export interface WebPushConfig {
   publicKey: string;
   privateKey: pulumi.Output<string>;
   subject: string;
+}
+
+/** Where the installers of the CAD add-on can be downloaded; empty means the workspace offers none. */
+export interface CadInstallersConfig {
+  windowsUrl: string;
+  macosUrl: string;
+  releaseUrl: string;
 }
 
 export interface SkillsConfig {
@@ -68,7 +73,7 @@ function openrouterKeys(cfg: pulumi.Config): Record<ModelWorkload, pulumi.Output
 
 export function loadAppServices(
   cfg: pulumi.Config,
-): { llm: LlmConfig; auth: AuthConfig; internal: InternalConfig; webPush: WebPushConfig; skills: SkillsConfig } {
+): { llm: LlmConfig; auth: AuthConfig; internal: InternalConfig; webPush: WebPushConfig; cadInstallers: CadInstallersConfig; skills: SkillsConfig } {
   const jobPayloadKek = cfg.getSecret("jobPayloadKek");
   const allowPlaintextJobPayloads = bool(cfg, "allowPlaintextJobPayloads", false);
   if (jobPayloadKek === undefined && !allowPlaintextJobPayloads) {
@@ -112,8 +117,6 @@ export function loadAppServices(
       adminToken: cfg.requireSecret("gridAdminToken"),
       corpusExportToken: cfg.getSecret("gridCorpusExportToken") ?? pulumi.output(""),
       jobPayloadKek: jobPayloadKek ?? pulumi.output(""),
-      filesWebToken: cfg.getSecret("filesWebToken") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-web"),
-      filesAgentToken: cfg.getSecret("filesAgentToken") ?? derivedScalerPassword(cfg.requireSecret("pgAppPassword"), "files-agent"),
       filesCallerKeys: ed25519KeyPair(
         cfg.getSecret("filesSigningKey") ?? derivedEd25519Key(cfg.requireSecret("pgAppPassword"), "files-caller"),
         cfg.getSecret("filesAcceptedSigningKey"),
@@ -125,6 +128,11 @@ export function loadAppServices(
       publicKey: cfg.get("webPushVapidPublicKey") ?? "",
       privateKey: cfg.getSecret("webPushVapidPrivateKey") ?? pulumi.output(""),
       subject: cfg.get("webPushSubject") ?? "",
+    },
+    cadInstallers: {
+      windowsUrl: cfg.get("cadInstallerWindowsUrl") ?? "",
+      macosUrl: cfg.get("cadInstallerMacosUrl") ?? "",
+      releaseUrl: cfg.get("cadReleaseUrl") ?? "",
     },
     skills: {
       minIntervalMinutes: num(cfg, "skillMinIntervalMinutes", 15),

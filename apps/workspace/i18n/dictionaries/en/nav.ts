@@ -21,6 +21,14 @@ export const nav = {
   chatWaiting: '(waiting for your answer)',
   chatAnswered: '(answer ready)',
   chatFailed: '(answer failed)',
+  chatState: {
+    working: 'Writing',
+    waiting: 'Waiting for your answer',
+    answered: 'New answer',
+    failed: 'Answer failed',
+  },
+  chatLast: 'Last active {when}',
+  chatsWaiting: '{count, plural, one {# chat is waiting for you} other {# chats are waiting for you}}',
   temporaryChatTitle: '{title} (temporary chat: nothing from it is kept)',
   allProjects: '{productName} — all projects',
   collapseSidebar: 'Collapse sidebar',
@@ -33,8 +41,10 @@ export const nav = {
   sections: {
     chat: 'Chat',
     files: 'Documents',
+    'open-points': 'Open points',
     knowledge: 'Knowledge',
     research: 'Research',
+    model: 'Model',
     automation: 'Automation',
     referenzen: 'Similar projects',
     skills: 'Skills',
@@ -54,7 +64,7 @@ export const nav = {
   },
   sectionSubtitles: {
     automation:
-      'What {productName} did while you were away, and what it will do next.',
+      '{productName} works on demand or on a schedule. Every run is a chat.',
     knowledge: 'What the knowledge base currently contains.',
     settings: 'Where this project stands, and how it is set up.',
     intake:
@@ -72,21 +82,22 @@ export const nav = {
     'files/bin': {
       title: 'Bin',
     },
-    'files/open-points': {
-      title: 'Open points',
+    'files/decisions': {
+      title: 'Decisions',
     },
   },
   filesPlaces: 'Document places',
   projectTeam: 'Project team',
   backTo: 'Back to {label}',
   returnTargets: {
-    project: 'the project',
-    members: 'the project team',
-    model: 'the model',
-    organization: 'the organization',
-    platform: 'the platform',
-    profile: 'your profile',
-    connectors: 'your connectors',
+    project: 'Back to the project',
+    members: 'Back to the project team',
+    model: 'Back to the model',
+    organization: 'Back to the organization',
+    platform: 'Back to the platform',
+    profile: 'Back to your profile',
+    connectors: 'Back to your connectors',
+    help: 'Back to help',
   },
   tabTitle: {
     intake: 'Project brief',
@@ -141,7 +152,9 @@ export const nav = {
     switchingOrganization: 'Switching…',
     switchOrganizationFailed: 'Could not switch. Please try again.',
     settings: 'Settings',
+    help: 'Help',
     whatsNew: "What's new",
+    whatsNewUnseen: 'New',
     productTour: 'Product tour',
   },
 }

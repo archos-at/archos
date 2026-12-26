@@ -1,17 +1,22 @@
 import {
   ANSWER_DEGRADED_REASONS,
-  LEGACY_DEGRADED_REASON,
   type AnswerDegradedReason,
   type StoredAction,
   type StoredThinkingStep,
 } from '@/lib/conversations/message-provenance'
 import { stepEventLiveText, type StepEventTranslator } from './turn-event-keys'
+import { openModelWeighing } from './open-model-words'
 import { workParts } from './work-sentence'
 import { isConnectorStep } from './workspace-operations'
 
 type LiveStep = Pick<StoredThinkingStep, 'turnEvent' | 'kind' | 'action' | 'scope' | 'isComplete'>
 
 const isAction = (step: LiveStep): boolean => step.kind === 'action' && Boolean(step.action) && step.scope !== 'deep'
+
+const weighingLine = ({ action }: LiveStep, t: StepEventTranslator): string => {
+  const words = action && openModelWeighing(t, action)
+  return words ? `${words} …` : t('thinking.evaluating')
+}
 
 const actionLine = (step: LiveStep, t: StepEventTranslator): string | null => {
   if (!step.action) return null
@@ -33,7 +38,7 @@ export const liveLine = (steps: readonly LiveStep[], t: StepEventTranslator, que
   const line = running && actionLine(running, t)
   if (line) return line
   for (let i = steps.length - 1; i >= 0; i -= 1) {
-    if (isAction(steps[i])) return t('thinking.evaluating')
+    if (isAction(steps[i])) return weighingLine(steps[i], t)
     const text = stepEventLiveText(steps[i], t, question)
     if (text) return text
   }
@@ -94,12 +99,14 @@ export const deepResearchCutoff = (steps: readonly StatusRow[]): DeepResearchCut
   }
 }
 
+const STORED_STEP_REASON: Readonly<Record<string, AnswerDegradedReason>> = { grundlage_unread: 'basis_unread' }
+
 export const answerDegradations = (steps: readonly StatusRow[]): AnswerDegradedReason[] => {
   const detail = lastStatusDetail(steps, ['degraded'])
   if (detail?.degraded !== true) return []
   const out: AnswerDegradedReason[] = []
   for (const token of stringsOf(detail.reasons)) {
-    const reason = (LEGACY_DEGRADED_REASON[token] ?? token) as AnswerDegradedReason
+    const reason = (STORED_STEP_REASON[token] ?? token) as AnswerDegradedReason
     if (ANSWER_DEGRADED_REASONS.includes(reason) && !out.includes(reason)) out.push(reason)
   }
   return out

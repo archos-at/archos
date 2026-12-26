@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.bff_http import SignedEnvelope
+from agent.common.tool_facts import note_evidence
 from agent.knowledge.ifc_spatial_client import call_spatial_tool
 from agent.knowledge.ifc_spatial_client import open_model
 from agent.knowledge.ifc_spatial_client import resolve_model_source
@@ -191,8 +192,8 @@ def _clearance_call(a: IfcMeasureInput) -> _EngineCall | str:
     if not a.other_global_id:
         return (
             "Error: clearance needs TWO elements — set 'global_id' and 'other_global_id'. For the "
-            "clear width of ONE opening use operation='measure' with measure='clearWidth': an "
-            "opening has two reveals but is only one element."
+            "clear width of ONE door use operation='measure' with measure='passageWidth', of an opening "
+            "openingWidth: an opening has two reveals but is only one element."
         )
     return "clearance", {"a": a.global_id, "b": a.other_global_id}
 
@@ -361,6 +362,8 @@ async def _measure(
     reply = _reply(name, detail, source, payload, handle)
     if not isinstance(reply, str):
         return reply
+    if not outcome.failed:
+        note_evidence(reply)
     evidence = _measurement_sources(name, payload, source=source, detail=detail)
     handed = await keep_measure_result(name, detail, source, payload, evidence)
     return f"{reply}\n{handed}" if handed else reply

@@ -344,19 +344,11 @@ class TestTheSocket:
         assert retrieval["payload"]["tools"] == ["knowledge_search"]
         assert retrieval["payload"]["values"]["query"] == "Fluchtweglänge GK 4"
 
-    def test_a_question_the_turn_stops_to_ask_is_skipped_in_a_valid_client_message(self):
-        from agent.common import wire_v2
-
+    def test_a_question_the_turn_ends_on_is_its_result(self):
         turn, replies = self._fold("turn-hitl.jsonl")
 
-        assert len(replies) == 1
-        frame = replies[0].model_dump(mode="json", exclude_defaults=True)
-        assert wire_v2.CLIENT_MESSAGE.validate_python(frame) == replies[0]
-        assert (frame["type"], frame["turn_id"], frame["answer"]) == (
-            "interaction_response",
-            turn.message_id,
-            {"text": loop_eval_socket.CLARIFICATION_ANSWER},
-        )
+        assert replies == []
+        assert turn.result.text == turn.result.pending_interaction.text
 
     def test_a_failed_turn_raises_rather_than_writing_an_empty_row(self):
         with pytest.raises(RuntimeError, match="workflow_error"):

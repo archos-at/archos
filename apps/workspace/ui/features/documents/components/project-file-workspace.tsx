@@ -7,6 +7,8 @@ import { createDocumentNameProbeClient } from '@/lib/documents/name-probe-client
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { DocumentLifecyclePermission } from '@/lib/documents/lifecycle-types'
+import { CadOffer, useCadOffered } from '@/features/cad'
+import { isIfcFilename } from '@/lib/bim/types'
 import { askAboutFile } from '../lib/ask-about-file'
 import type { FileShelf } from '../lib/file-shelf'
 import { projectEndpoints } from '../lib/file-shelf'
@@ -65,6 +67,7 @@ export function ProjectFileWorkspace({
 }: ProjectFileWorkspaceProps) {
   const t = useTranslations(filesCopy)
   const router = useRouter()
+  const cadOffered = useCadOffered()
   const probe = useMemo(() => createDocumentNameProbeClient(), [])
   const [mailOpen, setMailOpen] = useState(false)
   const mailOffered = mailImportEnabled && initialRootAccess === 'write'
@@ -128,11 +131,13 @@ export function ProjectFileWorkspace({
         initialNextCursor={initialNextCursor}
         initialFolderId={initialFolderId}
         initialPhone={initialPhone}
-        renderLevelNotice={({ folderId, revision }) => {
+        renderLevelNotice={({ folderId, files, revision }) => {
           const importing = mailOffered && mailImportOngoing(mailImports)
-          if (!importing && !officeStandards) return null
+          const offersCad = cadOffered && files.some((file) => isIfcFilename(file.filename))
+          if (!importing && !officeStandards && !offersCad) return null
           return (
             <>
+              {offersCad && <CadOffer place="files" />}
               {importing && <MailImportLine state={mailImports} onOpen={() => setMailOpen(true)} />}
               {officeStandards && (
                 <ProjectNormNotices

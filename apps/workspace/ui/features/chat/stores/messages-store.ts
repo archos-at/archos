@@ -10,7 +10,7 @@ import { sideOfThisPage } from '@/components/shell/org-sections'
 
 export type { ChatSendFn, MessagesSlice } from './messages-slice-types'
 export { registerStopStreamingHandler } from './turn-actions'
-export { conversationActivity, runningTurnIn, turnStateFor } from '../lib/turn-selectors'
+export { runningTurnIn, turnStateFor } from '../lib/turn-selectors'
 
 export const initialMessagesState = {
   isStreaming: false,

@@ -42,6 +42,8 @@ export type SessionsSlice = {
   setPendingMessagesFor: (conversationId: string | null) => void
 
   loadServerConversations: (projectId?: string, place?: 'personal' | 'project', wantConversationId?: string) => Promise<void>
+  /** Something changed on the server: the next load of a side asks again instead of trusting the last one. */
+  expireServerSides: () => void
   hydrateConversationMessages: (conversationId: string) => Promise<void>
   _lockConversation: (conversationId: string) => void
   setCurrentUser: (userId: string | null) => void

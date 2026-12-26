@@ -60,6 +60,9 @@ def _search_preamble(
     lines = [
         f"Hits from other projects: {found} from {projects} project(s); {searched} of {in_scope} projects searched."
     ]
+    unread = [name for name in map(plain_text, body.get("projectsUnread") or []) if name]
+    if unread:
+        lines.append(f"[Could not be read, so nothing from them is here: {', '.join(unread)}.]")
     if facts:
         lines.append(facts_line(facts))
     next_offset = body.get("nextOffset")
@@ -122,12 +125,12 @@ def _period(raw: object) -> str:
     return f"since {start}" if not end else f"{start} to {end}"
 
 
-def _edition_note(project: dict[str, Any]) -> str | None:
-    edition = project.get("oibEdition")
-    if not isinstance(edition, dict) or not plain_text(edition.get("value")):
+def _filed_note(project: dict[str, Any]) -> str | None:
+    filed = project.get("filedOn")
+    if not isinstance(filed, dict) or not plain_text(filed.get("value")):
         return None
-    note = f"planned under OIB guidelines {plain_text(edition['value'])}"
-    if not edition.get("confirmed"):
+    note = f"filed {plain_text(filed['value'])}"
+    if not filed.get("confirmed"):
         note += " (from the documents, unconfirmed)"
     return note
 
@@ -138,8 +141,8 @@ def _project_line(project: dict[str, Any]) -> str:
         parts.append(period)
     if federal_state := _federal_state_note(project):
         parts.append(federal_state)
-    if edition := _edition_note(project):
-        parts.append(edition)
+    if filed := _filed_note(project):
+        parts.append(filed)
     if address := plain_text(project.get("address")):
         parts.append(address)
     line = " · ".join(parts) + f" (project_id {project.get('id')})"

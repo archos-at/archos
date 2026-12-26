@@ -23,12 +23,14 @@ import { type AgentOperation, annotationsOf } from './operation'
 import { describeTargets, targetsOf } from './operation-targets'
 import { findProjectName } from './operation-targets-repository'
 import { clip, summaryOfOperation } from './operation-proposals'
+import { findOperation } from './catalog'
 import { callDecision, findVisibleOperation, visibleRoute } from './policy'
 import { PERSON_DECISION_REQUIRED } from './person-decision'
 import type { AgentPrincipal } from './principal'
 import { type McpCallContext, recordOperationCalled } from './telemetry'
 import { PRODUCT_NAME } from '@/lib/brand'
 import { ApiError } from '@/lib/api/errors'
+import { wrongToolRefusal } from './discovery-call'
 import { problemFailure, problemOf } from './door-problem'
 import { NOT_ALLOWED } from './first-words'
 import { isRecord } from './json-record'
@@ -158,7 +160,7 @@ function refusalWithoutThePerson(ctx: McpCallContext, call: PendingCall): CallTo
   const confirmation = op.requiresPersonConfirmation
   if (!confirmation && !op.personDecides && !op.personDecidesWhen?.(input)) return null
   const origin = configuredAppOrigin()
-  recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'person_required', status: 403, startedAt: Date.now() })
+  recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'person_required', status: 403, startedAt: Date.now(), why: { reason: 'needs_person' } })
   return personRequiredResult(call.operation, origin && confirmation ? `${origin}${confirmation.decideAt(input)}` : null)
 }
 
@@ -236,6 +238,9 @@ async function decisionMessage(principal: AgentPrincipal, op: AgentOperation, in
   const read = await decidedProposal(principal, input)
   if (!read) return null
   const verb = op.name === 'proposal-dismiss' ? 'discard' : 'apply'
+  const proposed = read.proposal.kind === 'operation' ? read.proposal.payload : null
+  const stated = proposed && findOperation(proposed.operation)?.askedInWords
+  if (proposed && stated && verb === 'apply') return askedInWords(principal, stated, proposed.input)
   const where = read.project ? ` In project "${oneLine(read.project, 80)}".` : ''
   const effect = verb === 'discard' ? ' Discarding changes nothing in the workspace.' : ''
   return (
@@ -244,7 +249,19 @@ async function decisionMessage(principal: AgentPrincipal, op: AgentOperation, in
   )
 }
 
+async function askedInWords({ session }: AgentPrincipal, words: NonNullable<AgentOperation['askedInWords']>, input: OperationInput): Promise<string | null> {
+  return withTenant({ organizationId: session.organizationId, userId: session.userId }, async () => {
+    const what = await words(session, input)
+    if (what === null) return null
+    const project = typeof input.params?.id === 'string' ? await findProjectName(session.organizationId, input.params.id) : null
+    const where = project ? ` in project "${oneLine(project, 80)}"` : ''
+    return `An agent connected to ${PRODUCT_NAME} wants to put this into the decisions${where} as you:\n${what}\nNothing changes unless you confirm.`
+  })
+}
+
 export async function confirmationMessage(principal: AgentPrincipal, op: AgentOperation, input: OperationInput): Promise<string> {
+  const words = op.askedInWords && (await askedInWords(principal, op.askedInWords, input))
+  if (words) return words
   const decision = op.personDecides ? await decisionMessage(principal, op, input) : null
   if (decision) return decision
   const what = summaryOfOperation(op, input).replace(/\.$/, '')
@@ -301,6 +318,7 @@ export async function confirmThenRun(
   call: PendingCall | null,
   run: (ctx: McpCallContext) => Promise<CallToolResult>,
 ): Promise<CallToolResult | InputRequiredResult> {
+  if (call && wrongToolRefusal(ctx, call.operation, call.input)) return run(ctx)
   const confirmation = ctx.confirmation
   if (call && !(confirmation && declaresFormElicitation(req))) {
     const refused = refusalWithoutThePerson(ctx, call)
@@ -364,7 +382,7 @@ async function answered(
   const answer = inputResponse(req.mcpReq.inputResponses, CONFIRM_INPUT)
   if (answer.kind !== 'elicit') return ask(ctx, req, confirmation, judged, call)
   if (answer.action !== 'accept' || answer.content?.confirm !== true) {
-    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'declined', status: 403, startedAt: Date.now() })
+    recordOperationCalled(ctx, { operation: op.name, domain: op.domain, decision: 'declined', status: 403, startedAt: Date.now(), why: { reason: 'declined' } })
     auditDecision(ctx.principal, op, input, 'declined')
     return declinedResult(call.operation)
   }

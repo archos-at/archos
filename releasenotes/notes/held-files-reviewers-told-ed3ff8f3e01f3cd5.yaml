@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    If reviewers could not be told about a held file right away, ARCHOS now keeps trying for up to seven days, also after a restart.

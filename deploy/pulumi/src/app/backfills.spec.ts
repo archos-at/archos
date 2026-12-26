@@ -2,13 +2,13 @@ import { describe, it, expect } from "vitest";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadBackfills, sqlFiles } from "./backfills";
+import { COUNT_RUNNER, SQL_RUNNER, loadBackfills, sqlFiles } from "./backfills";
 
 const MARKER = "drop after release 2026-W50";
 
 function registry(entries: Record<string, { manifest: string; files?: Record<string, string> }>): string {
   const dir = mkdtempSync(join(tmpdir(), "backfills-"));
-  writeFileSync(join(dir, "run-sql.sh"), "#!/bin/sh\n");
+  for (const runner of [SQL_RUNNER, COUNT_RUNNER]) writeFileSync(join(dir, runner), "#!/bin/sh\n");
   for (const [name, { manifest, files }] of Object.entries(entries)) {
     mkdirSync(join(dir, name));
     writeFileSync(join(dir, name, "backfill.json"), manifest);
@@ -46,8 +46,21 @@ describe("the backfill registry", () => {
       "a-one.dry-run.sql",
       "b-two.apply.sql",
       "b-two.dry-run.sql",
+      "run-count.sh",
       "run-sql.sh",
     ]);
+  });
+
+  it("reads a count of any database and ships its one query", () => {
+    const count = (database: string) =>
+      `{"expires": "${MARKER}",\n  "kind": "count",\n  "phase": "after-switch",\n  "database": "${database}",\n  "count": "count.sql"\n}\n`;
+    const files = { "count.sql": "SELECT 'a', 0;" };
+    const dir = registry({ a: { manifest: count("app"), files }, c: { manifest: count("checkpoints"), files }, j: { manifest: count("jobs"), files } });
+    const all = loadBackfills(dir);
+    expect(all.map((b) => (b.kind === "count" ? b.database : null))).toEqual(["app", "checkpoints", "jobs"]);
+    expect(Object.keys(sqlFiles(all, dir))).toEqual(expect.arrayContaining(["a.count.sql", "c.count.sql", "j.count.sql"]));
+    expect(() => loadBackfills(registry({ x: { manifest: count("app") } }))).toThrow(/count must name/);
+    expect(() => loadBackfills(registry({ x: { manifest: count("langfuse"), files } }))).toThrow(/database must be/);
   });
 
   it("refuses a manifest whose first line does not carry the expiry marker", () => {
@@ -81,8 +94,8 @@ describe("the backfill registry", () => {
     ).toThrow(/database must be/);
   });
 
-  it("refuses a Qdrant or backend backfill without a command", () => {
-    for (const kind of ["qdrant", "backend"]) {
+  it("refuses a Qdrant, backend or workspace backfill without a command", () => {
+    for (const kind of ["qdrant", "backend", "workspace"]) {
       const manifest = `{"expires": "${MARKER}",\n  "kind": "${kind}",\n  "phase": "before-readers",\n  "command": []\n}\n`;
       expect(() => loadBackfills(registry({ x: { manifest } })), kind).toThrow(/command/);
     }

@@ -1,0 +1,17 @@
+---
+import '../../styles/pictures/place.css';
+import Mark from './Mark.astro';
+
+interface Props {
+  index: number;
+  words: string;
+  /** A place that holds up shows a tick instead of its number. */
+  fine?: boolean;
+  /** The words open to the left, where the drawing is empty. */
+  left?: boolean;
+}
+
+const { index, words, fine = false, left = false } = Astro.props;
+---
+
+<button type="button" class:list={['picture-place', { 'is-fine': fine, 'is-left': left }]} data-place={index}><Mark number={fine ? undefined : index + 1} label={words} /></button>

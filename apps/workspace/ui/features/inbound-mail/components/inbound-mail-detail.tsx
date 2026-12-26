@@ -19,13 +19,14 @@ import {
   draftSummary,
   initialDraft,
   nameStillStopped,
+  withAttachmentStops,
   rebaseDraft,
   updateAttachment,
   updateMessage,
-  withStoppedThread,
+  withStoppedNames,
   type FolderOption,
   type MailDraft,
-  type ThreadNameStop,
+  type NameStop,
 } from '../lib/draft'
 import { useDraftCopy } from '../hooks/use-draft-copy'
 import { attachmentOpenReason, FILING_STEPS, filingSteps, fileable, folderlessIds, openAttachmentIds, planLines, textNeedsDecision, type FilingStep } from '../lib/filing-plan'
@@ -78,7 +79,7 @@ export interface InboundMailDetailProps {
   onHold: (view: InboundMailView, decision: InboundMailDecision) => void
   /** The filing of this mail is held or on its way, so nothing here decides about it. */
   held?: boolean
-  nameStop?: ThreadNameStop
+  nameStop?: NameStop
   back?: ReactNode
   actionsRef?: MutableRefObject<DetailActions | null>
   now?: number
@@ -136,7 +137,8 @@ export function InboundMailDetail({
   const words = usePlanWords()
   const copy = useDraftCopy()
 
-  const view = useMemo(() => (state.kind === 'ready' ? guardImpersonation(state.view) : null), [state])
+  const loaded = useMemo(() => (state.kind === 'ready' ? guardImpersonation(state.view) : null), [state])
+  const view = useMemo(() => (loaded && draft && nameStop ? withAttachmentStops(loaded, draft, nameStop) : loaded), [loaded, draft, nameStop])
 
   const load = useCallback(async () => {
     try {
@@ -181,13 +183,13 @@ export function InboundMailDetail({
 
   const draftBase = useRef<MailDraft | null>(null)
   useEffect(() => {
-    if (!view) return
-    const proposed = initialDraft(view, folders, copy)
-    const fresh = nameStop ? withStoppedThread(proposed, nameStop, folders) : proposed
+    if (!loaded) return
+    const proposed = initialDraft(loaded, folders, copy)
+    const fresh = nameStop ? withStoppedNames(proposed, nameStop, folders) : proposed
     const base = draftBase.current
     draftBase.current = fresh
     setDraft((current) => (current && base ? rebaseDraft(current, base, fresh) : fresh))
-  }, [view, folders, copy, nameStop])
+  }, [loaded, folders, copy, nameStop])
   useEffect(() => setReviewed(false), [nameStop])
 
   const messagePart = view?.parts.find((part) => part.kind === 'message')
@@ -425,6 +427,8 @@ export function InboundMailDetail({
           forwarded={text.kind === 'ready' ? text.text.forwardedFrom : null}
           originalUrl={client.originalUrl(projectId, view.id)}
           now={now}
+          mayAskParty={!readOnly}
+          onSenderParty={() => void load()}
         />
         {view.status === 'waiting' && <MailText state={text} onRetry={() => void loadText()} />}
         {messagePart?.state === 'waiting' && <MessageFacts view={view} />}
@@ -553,7 +557,7 @@ export function InboundMailDetail({
           missing={missing}
           openIds={openIds}
           pickIds={pickIds}
-          threadNameStop={nameStop?.terms ?? null}
+          threadNameStop={nameStop?.thread ?? null}
           onInclude={include}
           impersonation={impersonation !== null}
           contentUrlOf={(partId) => client.partContentUrl(projectId, view.id, partId) || null}

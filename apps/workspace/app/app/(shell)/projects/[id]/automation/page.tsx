@@ -40,12 +40,14 @@ export default async function AutomationPage({
 
     if (template) redirect(automationHrefs(id).setUp(template))
 
-    const canManageJobs = await can(session, 'project:skills:manage', { type: 'project', id })
+    const project = { type: 'project', id } as const
+    const [canManageJobs, canEdit] = await Promise.all([can(session, 'project:skills:manage', project), can(session, 'project:edit', project)])
 
     return (
       <TasksPanel
         projectId={id}
         canManageJobs={canManageJobs}
+        canEdit={canEdit}
       />
     )
   })

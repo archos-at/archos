@@ -55,10 +55,9 @@ export const projects = {
   projectRecord: {
     heading: 'Project record',
     dialogDescription: 'Where, when and with whom. This stays once the project is closed.',
-    edit: 'Edit',
-    showAll: 'Show all',
     done: 'Done',
-    addressMissing: 'No address yet; it is entered in the brief.',
+    address: 'Address',
+    addressMissing: 'Not recorded',
     period: 'Period',
     since: 'since {start}',
     until: 'until {end}',
@@ -73,10 +72,7 @@ export const projects = {
     clear: 'Clear',
     periodSaved: 'Start saved.',
     people: 'People involved',
-    peopleCount: '{count, plural, one {# person} other {# people}}',
-    formerCount: '{count} former',
-    more: '{count, plural, one {# more person} other {# more people}}',
-    noPeople: 'Nobody entered yet.',
+    noPeople: 'Nobody entered',
     peopleHint:
       "The project's members are listed here on their own. Add whoever worked on it without a {productName} account: external planners, the client, former staff.",
     rosterUnknown: "The project's members could not be loaded just now. Only what was entered is shown.",
@@ -160,20 +156,13 @@ export const projects = {
     },
     card: {
       heading: 'Project status',
-      track: 'Project lifecycle',
-      activeDescription: 'In progress. Its members work in it, and scheduled tasks run.',
-      pausedDescription:
-        'Waiting, for a permit or a client decision, say. It stays editable and visible only to its members; scheduled tasks do not run, and it is no longer listed under “Active”.',
-      closedDescription:
-        'Read-only and readable by the whole office, as a reference for future projects. Folders with their own access list stay restricted. Reopened, it is editable again and visible only to its members.',
-      closedFacts: '{outcome} · completion {month}',
-      closedOn: 'Closed in {productName} on {date}',
-      pausedOn: 'Paused since {date}',
-      whichOne: 'Pause when the project is waiting and will go on. Close when the work is over, built or not.',
+      pauseHint: 'When the project is waiting and will go on.',
+      closeHint: 'When the work is over, built or not.',
       pause: 'Pause',
       resume: 'Resume',
       close: 'Close project',
       reopen: 'Reopen project',
+      delete: 'Delete project',
     },
     closeDialog: {
       title: 'Close project',
@@ -231,14 +220,12 @@ export const projects = {
         edit: 'Add in the brief',
         suggested: 'Suggestion from the documents',
         accept: 'Accept',
-        oibEdition: 'OIB guidelines {edition}',
         labels: {
           federal_state: 'Federal state',
           building_class: 'Building class',
           construction_method: 'Construction',
           uses: 'Uses',
           work_type: 'Kind of work',
-          oibEdition: 'OIB edition',
         },
       },
       extract: {

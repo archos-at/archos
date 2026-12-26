@@ -8,7 +8,6 @@ import type { WorldBox } from '@/lib/annotations/view-frame'
 import type { RoomStamp } from '../lib/room-stamps'
 import type { PlanExport } from '../lib/plan-export'
 
-/** The model's vertical extent in the render frame, and where a storey Elevation of 0 sits in it. */
 export interface ModelHeights {
   minMetres: number
   maxMetres: number
@@ -18,9 +17,13 @@ export interface ModelHeights {
 
 export interface IfcViewerCanvasProps {
   sourceUrl: string
+  newerSourceUrl?: string | null
+  onNewerShown?: () => void
+  onNewerFailed?: () => void
   elements: readonly BimViewerElement[]
   colorOverrides?: Map<number, Rgba>
   isolatedExpressIds?: Set<number> | null
+  framedExpressIds?: ReadonlySet<number> | null
   isolatedByPersonExpressIds?: ReadonlySet<number> | null
   hiddenExpressIds?: ReadonlySet<number> | null
   boxedExpressId?: number | null
@@ -44,6 +47,8 @@ export interface IfcViewerCanvasProps {
   viewNonce?: number
   fitNonce?: number
   zoomToSelection?: boolean
+  /** Cuts, glass and framing move into place together instead of switching. */
+  glides?: boolean
   focusNonce?: number
   compact?: boolean
   measuring?: boolean

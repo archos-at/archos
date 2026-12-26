@@ -18,7 +18,7 @@ export const TOUR_ANCHORS = {
   sides: 'side-switch',
   projects: 'projects',
   projectSwitcher: 'project-switcher',
-  inbox: 'inbox',
+  inbox: 'section-inbox',
   account: 'account-menu',
   sectionChat: 'section-chat',
   sectionFiles: 'section-files',

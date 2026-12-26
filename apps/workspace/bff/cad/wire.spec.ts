@@ -1,0 +1,73 @@
+import { describe, expect, it } from 'vitest'
+import contract from '../../../../contracts/cad-connector.json'
+import {
+  CAD_CALL_KINDS,
+  CAD_ERROR_CODES,
+  CAD_LIMITS,
+  CAD_PROTOCOL,
+  CAD_REACHES,
+  cadAppliedSchema,
+  cadChangeInputSchema,
+  cadElementsInputSchema,
+  cadEnrollSchema,
+  cadReadInputSchema,
+  cadRehearsalSchema,
+  cadResultSchema,
+  cadSyncSchema,
+  cadZonesSchema,
+  fromMachine,
+} from './wire'
+import { cadShowCallSchema } from './show-wire'
+import { cadUndoneSchema } from './take-back-wire'
+import { cadPiece, cadStateFrame } from './states/piece'
+import { hashOf, stateHash } from './states/state-hash'
+import { cadPiecesSchema, cadPiecesWantedSchema, cadStateSchema } from './states/state-wire'
+
+const { examples, kinds } = contract
+
+describe('the wire both sides of the connector share', () => {
+  it('keeps the protocol, the limits, the kinds and the error codes of the contract, no more and no fewer', () => {
+    expect(CAD_PROTOCOL).toBe(contract.protocol)
+    expect(CAD_LIMITS).toEqual(contract.limits)
+    expect([...CAD_CALL_KINDS].sort()).toEqual(Object.keys(kinds).sort())
+    expect([...CAD_ERROR_CODES].sort()).toEqual(Object.keys(contract.errorCodes).sort())
+    expect([...CAD_REACHES].sort()).toEqual(Object.keys(kinds.rehearse.reaches).sort())
+  })
+
+  it('reads what the connector sends in every example, and sends inputs of the shape they show', () => {
+    expect(cadEnrollSchema.parse(examples.enrollRequest)).toEqual(examples.enrollRequest)
+    expect(cadSyncSchema.parse(examples.syncRequest)).toEqual(examples.syncRequest)
+    expect(cadResultSchema.parse(examples.resultCompleted)).toEqual(examples.resultCompleted)
+    expect(cadResultSchema.parse(examples.resultFailed)).toEqual(examples.resultFailed)
+    expect(cadRehearsalSchema.parse({ ...kinds.rehearse.result, basis: 'a'.repeat(64) }).unrehearsed).toEqual(kinds.rehearse.result.unrehearsed)
+    expect(cadAppliedSchema.parse(kinds.apply.result)).toMatchObject({ takeBack: 'whole', stays: [], trail: kinds.apply.result.trail })
+    expect(cadZonesSchema.parse(kinds.zones.result).trail).toEqual(kinds.undo.input.trail)
+    expect(cadUndoneSchema.parse(kinds.undo.result)).toEqual(kinds.undo.result)
+    expect(cadElementsInputSchema.parse(kinds.elements.input)).toEqual(kinds.elements.input)
+    expect(cadChangeInputSchema.parse(kinds.rehearse.input)).toEqual(kinds.rehearse.input)
+    expect(cadShowCallSchema.parse(kinds.show.input)).toEqual(kinds.show.input)
+  })
+
+  it('takes the state of an open model as the connector sends it, and counts the same hash over it', () => {
+    const { stateMissing, statePieces, state, stateAnswer } = examples
+    expect(cadPiecesWantedSchema.parse(stateMissing)).toEqual(stateMissing)
+    expect(cadPiecesSchema.parse(statePieces)).toEqual(statePieces)
+    expect(cadStateSchema.parse(state)).toEqual(state)
+    expect(cadPiece.parse(JSON.parse(statePieces.pieces[0])).elementId).toBe('AW_01')
+    expect(cadStateFrame.parse(JSON.parse(state.frame)).storeys).toHaveLength(1)
+    expect(stateMissing.hashes).toEqual([hashOf(statePieces.pieces[0])])
+    expect(stateHash(state.frame, state.elements)).toBe(stateAnswer.contentHash)
+  })
+
+  it('drops what Postgres refuses to store, in names, keys and values', () => {
+    const sent = JSON.parse('{"outcome":"completed","result":{"a\\u0000b":["T\\u0000-01",{"x":"\\ud800"}],"n":1}}')
+    expect(fromMachine(cadResultSchema).parse(sent)).toEqual({ outcome: 'completed', result: { ab: ['T-01', { x: '\ufffd' }], n: 1 } })
+  })
+})
+
+describe('what an agent may ask', () => {
+  it('refuses a change that changes nothing, and a field it does not know, so a misspelt filter never reads as no filter', () => {
+    expect(cadChangeInputSchema.safeParse({ title: 'Nothing' }).success).toBe(false)
+    expect(cadReadInputSchema.safeParse({ view: 'elements', type: ['Wall'] }).success).toBe(false)
+  })
+})

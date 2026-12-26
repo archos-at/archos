@@ -256,8 +256,21 @@
                   "constraint"
                 ]
               },
+              "decisionId": {
+                "description": "From the project’s decision log; project-get `view: decision` reads it with its history. Null for a note of its memory.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "content": {
                 "type": "string"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "origin": {
                 "type": "string",
@@ -302,7 +315,9 @@
               "project",
               "collection",
               "kind",
+              "decisionId",
               "content",
+              "reason",
               "origin",
               "confirmed",
               "evidence",
@@ -548,6 +563,13 @@
         "projectsSearched": {
           "type": "integer"
         },
+        "projectsUnread": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Names of projects the caller may open that could not be read this time."
+        },
         "nextOffset": {
           "type": [
             "integer",
@@ -579,6 +601,7 @@
         "hits",
         "projectsInScope",
         "projectsSearched",
+        "projectsUnread",
         "nextOffset",
         "handOut"
       ]
@@ -903,7 +926,7 @@
                   "end"
                 ]
               },
-              "oibEdition": {
+              "filedOn": {
                 "anyOf": [
                   {
                     "type": "object",
@@ -923,7 +946,8 @@
                   {
                     "type": "null"
                   }
-                ]
+                ],
+                "description": "The day the project was filed: the day its base knowledge reads the editions that applied (`project-base-get` with `asOf`)."
               },
               "current": {
                 "type": "boolean"
@@ -937,7 +961,7 @@
               "collection",
               "address",
               "period",
-              "oibEdition",
+              "filedOn",
               "current"
             ]
           }
@@ -1036,7 +1060,7 @@
                 "end"
               ]
             },
-            "oibEdition": {
+            "filedOn": {
               "anyOf": [
                 {
                   "type": "object",
@@ -1056,7 +1080,8 @@
                 {
                   "type": "null"
                 }
-              ]
+              ],
+              "description": "The day the project was filed: the day its base knowledge reads the editions that applied (`project-base-get` with `asOf`)."
             },
             "current": {
               "type": "boolean"
@@ -1070,7 +1095,7 @@
             "collection",
             "address",
             "period",
-            "oibEdition",
+            "filedOn",
             "current"
           ]
         },

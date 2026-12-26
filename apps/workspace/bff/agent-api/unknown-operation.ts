@@ -7,7 +7,6 @@ import { backendCall } from './backend-input'
 import { findOperation, renamedTo } from './catalog'
 import { MAX_SEARCH_QUERY_LENGTH, ranked } from './discovery-search'
 import { checkedInput } from './dispatch'
-import type { MetaToolName } from './discovery-meta-tools'
 import { problemFailure, refusalResult } from './door-problem'
 import { NOT_FOUND } from './first-words'
 import { type Flat, doorInputOf, flatFieldsGiven } from './flat-call'
@@ -16,6 +15,7 @@ import { placeFields } from './flat-input'
 import { notRun, sendLine } from './input-refusal'
 import { isRecord } from './json-record'
 import { nearName } from './near-name'
+import { CALL_TOOLS } from './operation-class'
 import { type DoorOperation, isMerged } from './operation'
 import {
   findCallableOperation,
@@ -63,16 +63,14 @@ export function correctedCall(ctx: McpCallContext, near: string, given: Flat): s
   return backend ? backendCall(ctx.principal, backend, given) : null
 }
 
-const CALL_TOOL: MetaToolName = 'call-operation'
-
-function callInsideACall({ name, input }: Flat): string {
+function callInsideACall(tool: string, { name, input }: Flat): string {
   const call = typeof name === 'string' ? sendLine(name, isRecord(input) ? input : {}) : null
-  return notRun(`${CALL_TOOL} was called inside itself; give it the name and the input of the operation to run`, call)
+  return notRun(`${tool} was called inside itself; give it the name and the input of the operation to run`, call)
 }
 
 export function unknownOperation(ctx: McpCallContext, name: string, given: Flat = {}): CallToolResult {
   const { principal } = ctx
-  if (name === CALL_TOOL) return refused(callInsideACall(given))
+  if (CALL_TOOLS.has(name)) return refused(callInsideACall(name, given))
   const retired = retiredNameRefusal(principal, name)
   if (retired) return refused(notRun(retired, callUnderNewName(ctx, name, given)))
   const feature = withheldFeature(principal, name)

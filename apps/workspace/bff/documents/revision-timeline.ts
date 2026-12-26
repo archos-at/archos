@@ -35,7 +35,7 @@ export function isPendingVersion(version: Pick<DocumentVersionView, 'state'>): b
 }
 
 export interface VersionAct {
-  key: 'uploaded' | 'filed' | 'submitted' | 'approved' | 'published' | 'changesRequested' | 'rejected'
+  key: 'uploaded' | 'copied' | 'filed' | 'submitted' | 'approved' | 'published' | 'changesRequested' | 'rejected'
   actor: string
   when: string
 }
@@ -84,6 +84,7 @@ export function latestAct(version: DocumentVersionView): VersionAct {
     (best, act) => (best === null || Date.parse(act.when) >= Date.parse(best.when) ? act : best),
     null,
   )
+  if (latest === null && version.copiedAt) return { key: 'copied', actor: version.createdBy, when: version.copiedAt }
   return latest ?? { key: version.origin === 'filing' ? 'filed' : 'uploaded', actor: version.createdBy, when: version.createdAt }
 }
 

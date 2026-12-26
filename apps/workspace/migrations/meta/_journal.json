@@ -2577,6 +2577,251 @@
       "when": 1797955200000,
       "tag": "0367_connector_directory_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1797958800000,
+      "tag": "0368_drop_plan_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1797962400000,
+      "tag": "0369_drop_unread_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1797966000000,
+      "tag": "0370_drop_unread_restrictions",
+      "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1797969600000,
+      "tag": "0371_upload_activity_and_told_reviewers",
+      "breakpoints": true
+    },
+    {
+      "idx": 372,
+      "version": "7",
+      "when": 1797973200000,
+      "tag": "0372_code_mode_names_the_call_tools",
+      "breakpoints": true
+    },
+    {
+      "idx": 373,
+      "version": "7",
+      "when": 1797976800000,
+      "tag": "0373_door_width_measures_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 374,
+      "version": "7",
+      "when": 1797980400000,
+      "tag": "0374_annotations_are_issues",
+      "breakpoints": true
+    },
+    {
+      "idx": 375,
+      "version": "7",
+      "when": 1797984000000,
+      "tag": "0375_project_parties",
+      "breakpoints": true
+    },
+    {
+      "idx": 376,
+      "version": "7",
+      "when": 1797987600000,
+      "tag": "0376_project_topics",
+      "breakpoints": true
+    },
+    {
+      "idx": 377,
+      "version": "7",
+      "when": 1797991200000,
+      "tag": "0377_topic_agreements",
+      "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1797994800000,
+      "tag": "0378_project_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 379,
+      "version": "7",
+      "when": 1797994860000,
+      "tag": "0379_cad_connection",
+      "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1797994920000,
+      "tag": "0380_cad_showings",
+      "breakpoints": true
+    },
+    {
+      "idx": 381,
+      "version": "7",
+      "when": 1797994980000,
+      "tag": "0381_cad_change_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 382,
+      "version": "7",
+      "when": 1797995040000,
+      "tag": "0382_cad_instance_waiting",
+      "breakpoints": true
+    },
+    {
+      "idx": 383,
+      "version": "7",
+      "when": 1797995100000,
+      "tag": "0383_open_model_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 384,
+      "version": "7",
+      "when": 1797995160000,
+      "tag": "0384_bim_newer_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 385,
+      "version": "7",
+      "when": 1797995220000,
+      "tag": "0385_cad_model_states",
+      "breakpoints": true
+    },
+    {
+      "idx": 386,
+      "version": "7",
+      "when": 1797995280000,
+      "tag": "0386_cad_link_shares",
+      "breakpoints": true
+    },
+    {
+      "idx": 387,
+      "version": "7",
+      "when": 1797995340000,
+      "tag": "0387_cad_office_computers",
+      "breakpoints": true
+    },
+    {
+      "idx": 388,
+      "version": "7",
+      "when": 1797995400000,
+      "tag": "0388_open_model_skill_unscripted",
+      "breakpoints": true
+    },
+    {
+      "idx": 389,
+      "version": "7",
+      "when": 1797995460000,
+      "tag": "0389_cad_showings_painted_nothing",
+      "breakpoints": true
+    },
+    {
+      "idx": 390,
+      "version": "7",
+      "when": 1797995520000,
+      "tag": "0390_open_model_skill_zoom",
+      "breakpoints": true
+    },
+    {
+      "idx": 391,
+      "version": "7",
+      "when": 1797995580000,
+      "tag": "0391_cad_models_sent",
+      "breakpoints": true
+    },
+    {
+      "idx": 392,
+      "version": "7",
+      "when": 1797995640000,
+      "tag": "0392_open_model_skill_answer",
+      "breakpoints": true
+    },
+    {
+      "idx": 393,
+      "version": "7",
+      "when": 1797995700000,
+      "tag": "0393_open_model_skill_sized_by_question",
+      "breakpoints": true
+    },
+    {
+      "idx": 394,
+      "version": "7",
+      "when": 1797995760000,
+      "tag": "0394_cad_device_telemetry",
+      "breakpoints": true
+    },
+    {
+      "idx": 395,
+      "version": "7",
+      "when": 1797995820000,
+      "tag": "0395_cad_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 396,
+      "version": "7",
+      "when": 1797995880000,
+      "tag": "0396_cad_office_computer_addon",
+      "breakpoints": true
+    },
+    {
+      "idx": 397,
+      "version": "7",
+      "when": 1797995940000,
+      "tag": "0397_cad_office_computer_programs",
+      "breakpoints": true
+    },
+    {
+      "idx": 398,
+      "version": "7",
+      "when": 1797998400000,
+      "tag": "0398_project_decision_beside",
+      "breakpoints": true
+    },
+    {
+      "idx": 399,
+      "version": "7",
+      "when": 1798000860000,
+      "tag": "0399_model_check_without_diff_in_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 400,
+      "version": "7",
+      "when": 1798000920000,
+      "tag": "0400_model_lists_and_office_rooms_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 401,
+      "version": "7",
+      "when": 1798000980000,
+      "tag": "0401_model_lists_refresh_keeps_everything",
+      "breakpoints": true
+    },
+    {
+      "idx": 402,
+      "version": "7",
+      "when": 1798288800000,
+      "tag": "0402_task_brief_and_waiting_run",
+      "breakpoints": true
     }
   ]
 }

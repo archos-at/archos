@@ -1,5 +1,4 @@
 import { directoryNames } from '@/lib/annotations/annotation-views'
-import { normalizeProfileKey, normalizeProfileValue } from '@/lib/project-profile/legacy-names'
 import 'server-only'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { projectLawFor } from '@/lib/base-knowledge/context/project-law'
@@ -359,13 +358,8 @@ function scoreDecisions(
 export async function applyIntakeDecisions(
   session: AuthorizedSession,
   projectId: string,
-  sentDecisions: readonly IntakeDecision[]
+  decisions: readonly IntakeDecision[]
 ): Promise<{ results: IntakeDecisionResult[]; intake: IntakeView }> {
-  const decisions = sentDecisions.map((decision) =>
-    decision.action === 'answer'
-      ? { ...decision, key: normalizeProfileKey(decision.key), value: normalizeProfileValue(decision.key, decision.value) }
-      : { ...decision, key: normalizeProfileKey(decision.key) }
-  )
   await requireProfileWriter(session, projectId)
   const [row, lawWithheld, records] = await Promise.all([
     requireIntake(session.organizationId, projectId),
@@ -498,14 +492,9 @@ export async function recordIntakeValues(
   session: AuthorizedSession,
   projectId: string,
   jobId: string,
-  sentValues: readonly RecordValue[]
+  values: readonly RecordValue[]
 ): Promise<InternalIntakeRecordResponse> {
   const { organizationId } = session
-  const values = sentValues.map((value) => ({
-    ...value,
-    key: normalizeProfileKey(value.key),
-    value: normalizeProfileValue(value.key, value.value),
-  }))
   const row = await requireCurrentReading(session, projectId, jobId)
   const [documents, lawWithheld, records] = await Promise.all([readableDocuments(organizationId, projectId), lawWithheldAt(organizationId, projectId), readSetupRecords(organizationId)])
   const readableFiles = new Set(documents.map((document) => document.fileName))
@@ -521,9 +510,8 @@ export async function withdrawIntakeValues(
   session: AuthorizedSession,
   projectId: string,
   jobId: string,
-  sentKeys: readonly string[]
+  keys: readonly string[]
 ): Promise<InternalIntakeWithdrawResponse> {
-  const keys = sentKeys.map(normalizeProfileKey)
   const { dismissed } = await requireCurrentReading(session, projectId, jobId)
   const [lawWithheld, records] = await Promise.all([lawWithheldAt(session.organizationId, projectId), readSetupRecords(session.organizationId)])
   const results = await writeProfile(session, projectId, (current) => {

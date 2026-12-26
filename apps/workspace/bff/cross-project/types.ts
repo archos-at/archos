@@ -2,7 +2,6 @@ import { z } from 'zod'
 import { PERMIT_RECORD_KINDS, PERMIT_REQUIREMENT_KINDS } from '@/lib/db/schema/permit-records'
 import { DISCIPLINE_TAGS, DOCUMENT_TYPE_TAGS } from '@/lib/documents/tag-vocabulary'
 import { experienceVocabulary } from '@/lib/project-experience/vocabulary'
-import { normalizeProfileBaseKey, normalizeProfileToken } from '@/lib/project-profile/legacy-names'
 import { PROJECT_STATUSES, type ProjectStatus } from '@/lib/projects/project-status'
 
 export const CROSS_PROJECT_PAGE_PROJECTS = 40
@@ -36,24 +35,7 @@ export const CROSS_PROJECT_FACT_CONSTRUCTION_METHODS = factTokens('construction_
 export const CROSS_PROJECT_FACT_USES = factTokens('uses')
 export const CROSS_PROJECT_FACT_WORK_TYPES = factTokens('work_type')
 
-function renameLegacyFactFilter(value: unknown): unknown {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return value
-  return Object.fromEntries(
-    Object.entries(value).map(([key, values]) => {
-      const renamed = normalizeProfileBaseKey(key)
-      return [
-        renamed,
-        Array.isArray(values)
-          ? values.map((item) => (typeof item === 'string' ? normalizeProfileToken(renamed, item) : item))
-          : values,
-      ]
-    })
-  )
-}
-
-export const crossProjectFactsSchema = z.preprocess(
-  renameLegacyFactFilter,
-  z
+export const crossProjectFactsSchema = z
   .object({
     federal_state: z.array(z.enum(CROSS_PROJECT_FACT_FEDERAL_STATES)).min(1).max(CROSS_PROJECT_FACT_FEDERAL_STATES.length),
     building_class: z.array(z.number().int().min(1).max(5)).min(1).max(5),
@@ -63,7 +45,6 @@ export const crossProjectFactsSchema = z.preprocess(
   })
   .partial()
   .strict()
-)
 export type CrossProjectFacts = z.infer<typeof crossProjectFactsSchema>
 
 const projectFactsFilter = crossProjectFactsSchema
@@ -144,7 +125,9 @@ export const crossProjectDecisionSchema = z.object({
   project: crossProjectRefSchema,
   collection: z.string(),
   kind: z.enum(['decision', 'constraint']),
+  decisionId: z.string().nullable().describe('From the project’s decision log; project-get `view: decision` reads it with its history. Null for a note of its memory.'),
   content: z.string(),
+  reason: z.string().nullable(),
   origin: z.enum(['person', 'documents', 'agent']),
   confirmed: z.boolean(),
   evidence: z.array(z.object({ fileName: z.string(), page: z.string().nullable() })),
@@ -187,6 +170,7 @@ export const crossProjectSearchResponseSchema = z.object({
   hits: z.array(crossProjectHitSchema),
   projectsInScope: z.number().int(),
   projectsSearched: z.number().int(),
+  projectsUnread: z.array(z.string()).describe('Names of projects the caller may open that could not be read this time.'),
   nextOffset: z.number().int().nullable(),
   handOut: crossProjectHandOutSchema,
 })
@@ -205,7 +189,10 @@ export const crossProjectListedSchema = crossProjectRefSchema.extend({
   collection: z.string(),
   address: z.string().nullable(),
   period: z.object({ start: z.string(), end: z.string().nullable() }),
-  oibEdition: z.object({ value: z.string(), confirmed: z.boolean() }).nullable(),
+  filedOn: z
+    .object({ value: z.string(), confirmed: z.boolean() })
+    .nullable()
+    .describe('The day the project was filed: the day its base knowledge reads the editions that applied (`project-base-get` with `asOf`).'),
   current: z.boolean(),
 })
 export type CrossProjectListed = z.infer<typeof crossProjectListedSchema>

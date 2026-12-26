@@ -110,7 +110,8 @@ _READ_PASSAGE_DESCRIPTION = (
     "document name is refused, with up to three labelled guesses from this turn's readable inventory when anything "
     "is close.\n"
     "`jurisdiction` names the Land whose binding editions this read is for (full name, alias or territory id; "
-    "omitted, the project's site or the office's default); an unknown or ambiguous value is refused with the "
+    "omitted, the project's site, and without one pass it, or ask the person where the project is); "
+    "an unknown or ambiguous value is refused with the "
     "names it accepts. `edition` chooses an edition of a work by its label or year. `against`, with `clause` or "
     "`page`, returns the same place from two documents verbatim with both citations; the model compares the wording.\n"
     "`conclusion=` is optional: one line on what you are looking for; it has no effect on the call."
@@ -154,11 +155,10 @@ def _scoped_entries(search_config: Any) -> list[Any]:
     from knowledge_layer.browse import _session_collection
     from knowledge_layer.search import resolve_base_collection
     from knowledge_layer.search import restrict_scope_to_shelf
-    from knowledge_layer.search import restrict_scope_to_turn
     from knowledge_layer.search import scoped_collections_for_site
 
     scope = scoped_collections_for_site(search_config, _session_collection(), resolve_base_collection(search_config))
-    return restrict_scope_to_shelf(restrict_scope_to_turn(scope), _shelf_var.get())
+    return restrict_scope_to_shelf(scope, _shelf_var.get())
 
 
 @dataclass(frozen=True)

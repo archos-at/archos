@@ -10,8 +10,7 @@ import demoPanelBackground from '../assets/media/demo-panel-background.webp';
 import jonathanUhlemann from '../assets/media/jonathan-uhlemann.webp';
 import matthiasBigl from '../assets/media/matthias-bigl.webp';
 import ferdinandRubenbauer from '../assets/media/ferdinand-rubenbauer.webp';
-import knowledgeVideoPoster from '../assets/media/knowledge-video-poster.webp';
-import knowledgeVideoMp4 from '../assets/media/knowledge-video.mp4?url';
+import footerViaduct from '../assets/media/footer-viaduct.webp';
 
 export const productImages = {
   planRevisionChanges,
@@ -28,12 +27,9 @@ export const photos = {
   demoPanelBackground,
 };
 
-export const founderPortraits = [jonathanUhlemann, matthiasBigl, ferdinandRubenbauer];
+export { footerViaduct };
 
-export const knowledgeVideo = {
-  poster: knowledgeVideoPoster,
-  sources: [{ src: knowledgeVideoMp4, type: 'video/mp4' }],
-};
+export const founderPortraits = [jonathanUhlemann, matthiasBigl, ferdinandRubenbauer];
 
 export const SCREENSHOT_WIDTHS = [640, 960, 1280, 1920, 2560, 3200, 3840];
 

@@ -6,9 +6,10 @@ import {
   ClipboardList,
   Bell,
   Folder,
+  ListTodo,
   MessageSquare,
-  LayoutDashboard,
   Search,
+  Settings,
   Zap,
 } from 'lucide-react'
 
@@ -16,6 +17,7 @@ export type ProjectSectionKey =
   | 'chat'
   | 'automation'
   | 'files'
+  | 'openPoints'
   | 'knowledge'
   | 'officeShelf'
   | 'baseKnowledge'
@@ -64,9 +66,18 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
     segment: 'files',
     icon: Folder,
     i18nKey: 'files',
+    alsoActiveOn: ['open-points'],
     inRail: true,
     shortcutKey: 'f',
     group: 'work',
+  },
+  {
+    key: 'openPoints',
+    segment: 'open-points',
+    icon: ListTodo,
+    i18nKey: 'open-points',
+    inRail: false,
+    shortcutKey: 'l',
   },
   {
     key: 'knowledge',
@@ -86,6 +97,18 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
     inRail: true,
     shortcutKey: 'j',
     group: 'work',
+  },
+  {
+    key: 'inbox',
+    segment: null,
+    href: '/app/inbox',
+    icon: Bell,
+    i18nKey: 'inbox',
+    label: { namespace: 'collaboration', key: 'inbox.navLabel' },
+    gate: 'canAccessInbox',
+    inRail: true,
+    shortcutKey: 'i',
+    group: 'org',
   },
   {
     key: 'officeShelf',
@@ -121,18 +144,6 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
     group: 'org',
   },
   {
-    key: 'inbox',
-    segment: null,
-    href: '/app/inbox',
-    icon: Bell,
-    i18nKey: 'inbox',
-    label: { namespace: 'collaboration', key: 'inbox.navLabel' },
-    gate: 'canAccessInbox',
-    inRail: false,
-    shortcutKey: 'i',
-    group: 'org',
-  },
-  {
     key: 'intake',
     segment: 'intake',
     icon: ClipboardList,
@@ -144,7 +155,7 @@ const PROJECT_SECTIONS: readonly ProjectSection[] = [
 export const PROJECT_SETTINGS_SECTION: ProjectSection = {
   key: 'settings',
   segment: 'settings',
-  icon: LayoutDashboard,
+  icon: Settings,
   i18nKey: 'settings',
   inRail: true,
   shortcutKey: 's',
@@ -155,7 +166,8 @@ export function sectionHref(section: ProjectSection, base: string): string {
 }
 
 export function isSectionPathActive(section: ProjectSection, base: string, pathname: string): boolean {
-  return [sectionHref(section, base), ...(section.alsoActiveOn ?? [])].some((href) => pathname.startsWith(href))
+  const places = (section.alsoActiveOn ?? []).map((place) => (place.startsWith('/') ? place : `${base}/${place}`))
+  return [sectionHref(section, base), ...places].some((href) => pathname.startsWith(href))
 }
 
 export function sectionLinkHref(section: ProjectSection, base: string): string {

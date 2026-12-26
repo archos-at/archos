@@ -39,6 +39,7 @@ const mapped = (row: ListedConversation, known: Conversation | undefined, curren
     temporary: row.temporary === true,
     startedByAgent: row.startedByAgent === true,
     shared: row.shared === true,
+    attention: locked ? null : (row.attention ?? null),
     subjectResourceType: locked ? null : row.subjectResourceType === 'document' ? 'document' : (known?.subjectResourceType ?? null),
     subjectResourceId: locked ? null : (row.subjectResourceId ?? known?.subjectResourceId ?? null),
   }
@@ -97,6 +98,7 @@ export const createSessionServerSyncSlice: StateCreator<
   Pick<
     SessionsSlice,
     | 'loadServerConversations'
+    | 'expireServerSides'
     | 'hydrateConversationMessages'
     | '_lockConversation'
   >
@@ -117,12 +119,11 @@ export const createSessionServerSyncSlice: StateCreator<
       const serverConvs = listed.filter((c) => !isConversationErased(c.id))
       if (place) {
         const key = serverSideKey(place, projectId)
-        const partial = listed.length >= CONVERSATION_LIST_PAGE
-        const listing = { ids: serverConvs.map((c) => c.id), since, ...(partial && { partial }) }
+        const listing = { ids: serverConvs.map((c) => c.id), since }
         set({ serverSides: { ...get().serverSides, [key]: listing } }, false, 'serverSides')
       }
 
-      const { conversations, currentUserId, currentConversation: openBefore } = get()
+      const { conversations, currentUserId, currentConversation: openBefore, linkAsks } = get()
       const listedIds = new Set(serverConvs.map((c) => c.id))
       const inScope = listScopeMatcher(projectId, place)
       const goneFromServer = (c: Conversation): boolean =>
@@ -131,6 +132,7 @@ export const createSessionServerSyncSlice: StateCreator<
           listed.length < CONVERSATION_LIST_PAGE &&
           inScope(c) &&
           !listedIds.has(c.id) &&
+          !linkAsks[c.id]?.found &&
           openBefore?.id !== c.id &&
           !isOnlyInThisBrowser(c.id) &&
           wasOnServerBefore(c.id, requestedAt) &&
@@ -200,6 +202,7 @@ export const createSessionServerSyncSlice: StateCreator<
     set({ linkAsks: { ...get().linkAsks, [id]: ask } }, false, 'linkSettled')
 
   const lookUpLink = async (projectId: string | undefined, id: string, ask: LinkAsk): Promise<void> => {
+    if (wasMintedHere(id) && !isConversationOnServer(id)) return settleLink(id, { at: ask.at, unanswered: true })
     const conversationsClient = await getConversationsClient()
     const row = await conversationsClient.get(id).catch(() => null)
     if (get().linkAsks[id] !== ask) return
@@ -214,7 +217,8 @@ export const createSessionServerSyncSlice: StateCreator<
   const askForLink = (projectId: string | undefined, place: 'personal' | 'project', id: string, retried = false): Promise<void> => {
     const key = serverSideKey(place, projectId)
     const earlier = get().linkAsks[id]
-    const ask = earlier === undefined || verdictOn(key, id) === 'gone' ? { at: Date.now() } : earlier
+    const foundButNotHeld = earlier?.found === true && !get().conversations.some((c) => c.id === id)
+    const ask = earlier === undefined || foundButNotHeld || verdictOn(key, id) === 'gone' ? { at: Date.now() } : earlier
     if (ask !== earlier) set({ linkAsks: { ...get().linkAsks, [id]: ask } }, false, 'linkAsked')
     const inFlight = sideLoads.get(key)
     const beganBeforeTheAsk = inFlight !== undefined && !inFlight.settled && inFlight.at < ask.at
@@ -222,7 +226,7 @@ export const createSessionServerSyncSlice: StateCreator<
     return answer.then(() => {
       if (verdictOn(key, id) !== 'asking') return
       const listing = get().serverSides[key]
-      if (listing?.partial && listing.since >= ask.at) return lookUpLink(projectId, id, ask)
+      if (listing && listing.since >= ask.at) return lookUpLink(projectId, id, ask)
       const newer = sideLoads.get(key)
       if (newer && !newer.settled) return newer.pending.then(() => askForLink(projectId, place, id, retried))
       if (beganBeforeTheAsk || !retried) return askForLink(projectId, place, id, !beganBeforeTheAsk)
@@ -235,6 +239,10 @@ export const createSessionServerSyncSlice: StateCreator<
     if (!place) return loadSide(projectId, place).then(() => undefined)
     if (wantConversationId) return askForLink(projectId, place, wantConversationId)
     return loadSideOnce(projectId, place)
+  },
+
+  expireServerSides: () => {
+    for (const load of sideLoads.values()) if (load.settled) load.at = 0
   },
 
   hydrateConversationMessages: async (conversationId: string) => {
@@ -265,7 +273,7 @@ export const createSessionServerSyncSlice: StateCreator<
       }
 
       const running = runningTurnIn(turns, conversationId)
-      const arrived = running ? askedBeforeTurn(messages, target.messages, running.turnId) : messages
+      const arrived = running ? askedBeforeTurn(messages, target.messages, running) : messages
       const merged = target.contentLocked ? messages : mergeRemoteMessages(target.messages, arrived, false).messages
       clearAwaitingServerMessages(conversationId)
       if (merged === target.messages && withheldFrom === target.withheldFrom) return

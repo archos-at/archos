@@ -1,8 +1,6 @@
 import 'server-only'
 import { ConflictError } from '@/lib/api/errors'
-import { readOrganizationCountries } from '@/lib/base-knowledge/platform/entitlements'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
-import { normalizeLegacyProfile } from '@/lib/project-profile/legacy-names'
 import { seedProjectProfile } from '@/lib/project-profile/profile-service'
 import { sitePlacement } from '@/lib/base-knowledge/context/site'
 import { postalCodeSuggestion } from '@/lib/projects/intake-seed'
@@ -13,7 +11,7 @@ import { lawWithheldAt } from './classification'
 import { planRederive } from './record'
 import { findProjectIntake } from './repository'
 import { readSetupRecords } from './setup-records'
-import { assumedSubdivisionOf, subdivisionTerritories, type AssumedSubdivision } from './setup-scope'
+import { subdivisionTerritories } from './setup-scope'
 
 const PAGE = 100
 const MAX_WRITE_ATTEMPTS = 3
@@ -29,11 +27,10 @@ export interface RederiveResult {
 
 interface OfficeSetup {
   records: readonly StoredRuleset[]
-  assumed: AssumedSubdivision | null
 }
 
 export function withPlacementRecorded(stored: ProjectProfile, office: OfficeSetup, now: Date): ProjectProfile {
-  const placement = sitePlacement(stored, subdivisionTerritories(office.records), office.assumed?.territoryId ?? null)
+  const placement = sitePlacement(stored, subdivisionTerritories(office.records))
   if (placement?.step !== 'address') return stored
   const address = stored.facts.site_address?.value ?? stored.assumptions.site_address?.value
   const suggested = typeof address === 'string' ? postalCodeSuggestion(address, now) : null
@@ -43,8 +40,7 @@ export function withPlacementRecorded(stored: ProjectProfile, office: OfficeSetu
 type Outcome = 'written' | 'unchanged'
 
 async function officeSetup(organizationId: string): Promise<OfficeSetup> {
-  const [records, countries] = await Promise.all([readSetupRecords(organizationId), readOrganizationCountries(organizationId)])
-  return { records, assumed: assumedSubdivisionOf(records, countries.homeCountry) }
+  return { records: await readSetupRecords(organizationId) }
 }
 
 export async function rederiveProject(organizationId: string, projectId: string, office: OfficeSetup, now: Date): Promise<Outcome> {
@@ -54,7 +50,7 @@ export async function rederiveProject(organizationId: string, projectId: string,
   for (let attempt = 1; ; attempt += 1) {
     const state = await findProjectProfileInOrg(projectId, organizationId)
     if (!state) return 'unchanged'
-    const stored = normalizeLegacyProfile(state.profile) as ProjectProfile
+    const stored = state.profile as ProjectProfile
     const placed = withPlacementRecorded(stored, office, now)
     const plan = planRederive(placed, projectIntakeDefinitionV1, { now: now.toISOString(), records: office.records, lawWithheld, dismissed })
     if (placed === stored && plan.changedKeys.length === 0) return 'unchanged'

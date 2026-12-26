@@ -166,7 +166,7 @@ describe('design-system-get', () => {
 
     const onTheDoor = fromOperationResult(op, result)
     expect(onTheDoor.structuredContent).toBeDefined()
-    expect((onTheDoor.content[0] as { text: string }).text).toMatch(/^More: call-operation \{.*"answerPage":2\}\}$/m)
+    expect((onTheDoor.content[0] as { text: string }).text).toMatch(/^More: read-operation \{.*"answerPage":2\}\}$/m)
   })
 
   it('answers one file’s bytes by its path, as an attached file the door sends whole', async () => {

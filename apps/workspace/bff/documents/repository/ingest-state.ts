@@ -1,5 +1,6 @@
 import 'server-only'
-import { and, asc, eq, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm'
+import { and, asc, eq, gte, inArray, isNull, lt, notExists, or, sql, type SQL } from 'drizzle-orm'
+import { alias } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import { withPlatformAccess, withTenant } from '@/lib/db/tenant-context'
 import { documentVisibleTo, internalRead } from '../visibility'
@@ -41,7 +42,7 @@ export async function listDeclarableDocuments(organizationId: string, documentId
         publishedFileId: sql<string | null>`(SELECT v.file_id::text FROM document_versions v WHERE v.id = documents.published_version_id)`,
         publishedContentHash: sql<string | null>`(SELECT v.content_hash FROM document_versions v WHERE v.id = documents.published_version_id)`,
         publishedByAgent: sql<boolean>`EXISTS (SELECT 1 FROM document_versions v WHERE v.id = documents.published_version_id AND v.created_by_actor = 'agent')`,
-        digestFileId: sql<string | null>`(SELECT m.digest_file_id::text FROM bim_models m WHERE m.document_id = ${documents.id})`,
+        digestFileId: sql<string | null>`(SELECT m.digest_file_id::text FROM bim_models m WHERE m.document_id = ${documents.id} AND m.newer_version IS NULL)`,
       })
       .from(documents)
       .where(
@@ -80,25 +81,45 @@ export async function stampDeclarations(
   return attempts
 }
 
+export type StuckBecause = 'job_lost' | 'never_started'
+
 export interface StuckExtraction {
   id: string
   organizationId: string
   jobId: string
+  because: StuckBecause
+}
+
+const busyJobs = alias(bffJobQueue, 'busy_jobs')
+
+function neverStartedAndOfficeIdleSince(db: ReturnType<typeof getDb>, cutoff: Date): SQL | undefined {
+  const officeRanSinceCutoff = db
+    .select({ one: sql`1` })
+    .from(busyJobs)
+    .where(and(eq(busyJobs.lane, bffJobQueue.lane), eq(busyJobs.status, 'claimed'), gte(busyJobs.heartbeatAt, cutoff)))
+  return and(eq(bffJobQueue.status, 'queued'), eq(bffJobQueue.attempts, 0), isNull(bffJobQueue.claimedAt), notExists(officeRanSinceCutoff))
 }
 
 export async function listStuckExtractions(stranded: Date | { deadJobId: string }, limit: number): Promise<StuckExtraction[]> {
   const db = getDb()
-  const rows = await withPlatformAccess('document sweep: finding rows whose model extraction job died', () =>
+  const lost = or(isNull(bffJobQueue.jobId), eq(bffJobQueue.status, 'dead'))
+  const rows = await withPlatformAccess('document sweep: finding rows whose model extraction job died or never started', () =>
     db
-      .select({ id: documents.id, organizationId: documents.organizationId, jobId: sql<string>`${BACKGROUND_JOB}` })
+      .select({
+        id: documents.id,
+        organizationId: documents.organizationId,
+        jobId: sql<string>`${BACKGROUND_JOB}`,
+        because: sql<StuckBecause>`CASE WHEN ${lost} THEN 'job_lost' ELSE 'never_started' END`,
+      })
       .from(documents)
       .leftJoin(bffJobQueue, sql`${bffJobQueue.jobId} = nullif(${BACKGROUND_JOB}, '')::uuid`)
       .where(
         and(
           eq(documents.status, 'processing'),
           sql`${BACKGROUND_JOB} IS NOT NULL`,
-          stranded instanceof Date ? lt(documents.updatedAt, stranded) : eq(bffJobQueue.jobId, stranded.deadJobId),
-          or(isNull(bffJobQueue.jobId), eq(bffJobQueue.status, 'dead')),
+          stranded instanceof Date
+            ? and(lt(documents.updatedAt, stranded), or(lost, neverStartedAndOfficeIdleSince(db, stranded)))
+            : and(eq(bffJobQueue.jobId, stranded.deadJobId), lost),
           documentVisibleTo(internalRead('ingest')),
         ),
       )

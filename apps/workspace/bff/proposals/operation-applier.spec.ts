@@ -78,12 +78,42 @@ describe('an accepted card reaches its route as that card', () => {
     expect(vi.mocked(callOperation).mock.calls[0]?.slice(3)).toEqual(['person', { proposalId: 'prop-1' }])
   })
 
+  it('keeps the answer only for an operation that says so', async () => {
+    const body = { status: 'filed', document: { complete: false } }
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body })
+    const filed = await applyOperation(payload('cad-publish'), { session: SESSION })
+    expect(filed).toEqual([{ label: payload('cad-publish').summary, ok: true, keptAnswer: body }])
+    expect((await applyOperation(payload('project-rename'), { session: SESSION }))[0]).not.toHaveProperty('keptAnswer')
+  })
+
   it('leaves out a field the operation never took, which a card filed before that was refused may still carry', async () => {
     vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: {} })
     const filed = { ...payload('project-rename'), input: { ...payload('project-rename').input, body: { name: 'Haus Linde', colour: 'red' } } }
     await applyOperation(filed, { session: SESSION })
     expect(vi.mocked(callOperation).mock.calls[0]?.[1]).toEqual({ ...filed.input, body: { name: 'Haus Linde' } })
     expect(() => requireProposableOperation(filed)).toThrow(/has no field "colour"/)
+  })
+})
+
+describe('what a person set on the card of a task', () => {
+  const task: OperationPayload = {
+    ...payload('task-create'),
+    input: { ...payload('task-create').input, body: { name: 'Offene Punkte', prompt: 'Sammle sie.', brief: { output: { format: 'excel' } } } },
+  }
+
+  it('goes into the call that creates it', async () => {
+    vi.mocked(callOperation).mockResolvedValue({ status: 201, ok: true, body: {} })
+    await applyOperation(task, { session: SESSION, task: { start: true, scope: 'me', approverUserId: 'user_mia' } })
+    expect(vi.mocked(callOperation).mock.calls[0]?.[1]).toMatchObject({
+      body: { start: true, brief: { output: { format: 'excel' }, scope: 'me', approverUserId: 'user_mia' } },
+    })
+  })
+
+  it('changes nothing about any other operation', async () => {
+    vi.mocked(callOperation).mockResolvedValue({ status: 200, ok: true, body: {} })
+    const rename = { ...payload('project-rename'), input: { ...payload('project-rename').input, body: { name: 'Haus Linde' } } }
+    await applyOperation(rename, { session: SESSION, task: { start: true } })
+    expect(vi.mocked(callOperation).mock.calls[0]?.[1]).toEqual(rename.input)
   })
 })
 

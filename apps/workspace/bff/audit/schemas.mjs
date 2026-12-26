@@ -17,6 +17,9 @@ import { LEGACY_AGENT_AUDIT_SCHEMAS } from './schemas-legacy-agent.mjs'
 import { FOLDER_BIN_AUDIT_SCHEMAS } from './schemas-folder-bin.mjs'
 import { ORG_QUOTA_AUDIT_SCHEMAS } from './schemas-org-quotas.mjs'
 import { BCF_AUDIT_SCHEMAS } from './schemas-bcf.mjs'
+import { CAD_AUDIT_SCHEMAS } from './schemas-cad.mjs'
+import { PROJECT_PARTY_AUDIT_SCHEMAS } from './schemas-project-parties.mjs'
+import { PROJECT_TOPIC_AUDIT_SCHEMAS } from './schemas-project-topics.mjs'
 
 /**
  * @typedef {'string' | 'number' | 'boolean'} AuditMetadataType
@@ -610,7 +613,8 @@ export const AUDIT_SCHEMAS = /** @type {const} */ ({
     metadata: { subjectUserId: 'string' },
   },
   ...INBOUND_MAIL_AUDIT_SCHEMAS, ...PLATFORM_KNOWLEDGE_AUDIT_SCHEMAS, ...LEGACY_AGENT_AUDIT_SCHEMAS, ...FOLDER_BIN_AUDIT_SCHEMAS,
-  ...ORG_QUOTA_AUDIT_SCHEMAS, ...BCF_AUDIT_SCHEMAS,
+  ...ORG_QUOTA_AUDIT_SCHEMAS, ...BCF_AUDIT_SCHEMAS, ...CAD_AUDIT_SCHEMAS, ...PROJECT_PARTY_AUDIT_SCHEMAS,
+  ...PROJECT_TOPIC_AUDIT_SCHEMAS,
 })
 
 /** @typedef {keyof typeof AUDIT_SCHEMAS} AuditAction */

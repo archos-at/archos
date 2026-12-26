@@ -3,7 +3,7 @@
  * @vitest-environment node
  */
 
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { REVIEWER_READER } from '@/lib/documents/document-reader'
 import { closeDb } from '@/lib/db'
 import { readZipEntries } from '@/test-utils/read-zip'
@@ -11,12 +11,7 @@ import { buildComplianceBcf } from './bcf'
 import { bimQuerySchema, runBimQuery } from './query'
 import { deleteBimCheckConfirmation, listBimCheckConfirmations, upsertBimCheckConfirmation } from './repository'
 import { seedQueryFixture, type QueryFixture } from './query.fixtures'
-import { attachConfirmations } from './rules'
-
-vi.mock('@/lib/base-knowledge/context/service', async () => {
-  const { settledContext } = await import('./rule-basis.fixtures')
-  return { contextForPage: vi.fn(async () => settledContext()) }
-})
+import { attachConfirmations } from './rule-confirmations'
 
 const url = process.env.TEST_DATABASE_URL
 
@@ -52,7 +47,7 @@ describe.skipIf(!url)('BIM check confirmations and the BCF export against live P
       ...entry,
       confirmedAt: entry.confirmedAt.toISOString(),
     }))
-    const rules = await run(bimQuerySchema.parse({ op: 'compliance', buildingClass: 5 }))
+    const rules = await run(bimQuerySchema.parse({ op: 'compliance' }))
 
     const current = attachConfirmations(rules.compliance ?? [], confirmations, fx.modelId)
     expect(current.find((rule) => rule.ruleId === 'oib2-fire-resistance-load-bearing')).toMatchObject({
@@ -91,7 +86,7 @@ describe.skipIf(!url)('BIM check confirmations and the BCF export against live P
       ...entry,
       confirmedAt: entry.confirmedAt.toISOString(),
     }))
-    const rules = await run(bimQuerySchema.parse({ op: 'compliance', buildingClass: 5 }))
+    const rules = await run(bimQuerySchema.parse({ op: 'compliance' }))
 
     const attached = attachConfirmations(rules.compliance ?? [], confirmations, fx.modelId, [
       fx.modelId,
@@ -122,7 +117,7 @@ describe.skipIf(!url)('BIM check confirmations and the BCF export against live P
     expect(await listBimCheckConfirmations(fx.OTHER_ORG, fx.FIXTURE_PROJECT, REVIEWER_READER)).toEqual([])
   })
 
-  it('withdrawing a confirmation returns the rule to the catalogue’s verdict', async () => {
+  it('withdrawing a confirmation leaves the values as the model has them', async () => {
     await deleteBimCheckConfirmation({
       organizationId: fx.ORG,
       projectId: fx.FIXTURE_PROJECT,
@@ -133,8 +128,8 @@ describe.skipIf(!url)('BIM check confirmations and the BCF export against live P
     expect(left.map((entry) => entry.modelId)).toEqual([fx.otherBuildingId])
   })
 
-  it('exports the catalogue’s open items as a BCF an unzip can read', async () => {
-    const rules = await run(bimQuerySchema.parse({ op: 'compliance', buildingClass: 5 }))
+  it('exports the missing values as a BCF an unzip can read', async () => {
+    const rules = await run(bimQuerySchema.parse({ op: 'compliance' }))
     const bcf = buildComplianceBcf({
       projectId: fx.FIXTURE_PROJECT,
       projectName: 'Integrationsfixture',

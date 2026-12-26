@@ -61,6 +61,32 @@ export async function findOpenOperationProposal(
   return row ?? null
 }
 
+export interface OperationCallsAbout {
+  operation: string
+  param: string
+  values: readonly string[]
+}
+
+export async function findOpenProposalsAbout({ organizationId, userId }: { organizationId: string; userId: string }, { operation, param, values }: OperationCallsAbout): Promise<string[]> {
+  if (values.length === 0) return []
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .select({ id: proposedChanges.id })
+      .from(proposedChanges)
+      .where(
+        and(
+          eq(proposedChanges.organizationId, organizationId),
+          eq(proposedChanges.onBehalfOf, userId),
+          eq(proposedChanges.kind, 'operation'),
+          eq(proposedChanges.status, 'proposed'),
+          sql`${proposedChanges.payload}->>'operation' = ${operation}`,
+          inArray(sql<string>`${proposedChanges.payload}->'input'->'params'->>${param}`, [...values])
+        )
+      )
+  )
+  return rows.map((row) => row.id)
+}
+
 function dedupedCall(input: NewProposedChange): OperationCall | null {
   if (input.kind !== 'operation' || !input.originConversationId || input.originCardIndex != null) return null
   const payload = input.payload as Partial<OperationCall> | null
@@ -237,9 +263,7 @@ const listedAt = sql`date_trunc('milliseconds', ${proposedChanges.createdAt})`
 
 function afterProposal(cursor: string) {
   const [, at, id] = PROPOSAL_CURSOR.exec(cursor) ?? []
-  return at
-    ? sql`(${listedAt}, ${proposedChanges.id}) < (${at}::timestamptz, ${id}::uuid)`
-    : sql`(${listedAt}, ${proposedChanges.id}) < (select date_trunc('milliseconds', p.created_at), p.id from proposed_changes p where p.id = ${cursor}::uuid)`
+  return sql`(${listedAt}, ${proposedChanges.id}) < (${at}::timestamptz, ${id}::uuid)`
 }
 
 export async function listShelfProposals(

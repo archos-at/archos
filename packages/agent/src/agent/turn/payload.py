@@ -4,6 +4,7 @@ from typing import NamedTuple
 from uuid import UUID
 
 from agent.common import parse_data_sources
+from agent.common.answer_read_in import AnswerReadIn
 from agent.common.client_tools import set_turn_client_tools
 from agent.common.focus_file import get_focused_file_name
 from agent.common.focus_file import get_focused_shelf
@@ -89,6 +90,8 @@ class TurnInputs(NamedTuple):
 
     focus_element: FocusElement | None = None
     focus_passage: FocusPassage | None = None
+    answer_read_in: AnswerReadIn | None = None
+    asked_on_computer: str | None = None
 
     @property
     def surface(self) -> TurnSurface:
@@ -108,7 +111,6 @@ def extract_turn_inputs(request: UserMessage | str) -> TurnInputs:
     set_turn_intent(
         file_name=request.focus_file_name,
         shelf=request.focus_shelf,
-        source_preset=request.source_preset,
         document_id=request.focus_document_id,
     )
     set_turn_reasoning_effort(request.reasoning_effort)
@@ -129,4 +131,6 @@ def extract_turn_inputs(request: UserMessage | str) -> TurnInputs:
         (request.beside_document_id or "").strip() or None,
         request.focus_element if request.focus_region is None else None,
         request.focus_passage if request.focus_region is None and request.focus_element is None else None,
+        request.answer_read_in,
+        request.asked_on_computer,
     )

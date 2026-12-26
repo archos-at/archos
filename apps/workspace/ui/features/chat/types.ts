@@ -6,6 +6,8 @@ import type {
   AnswerConfidenceCappedReason,
   StoredThinkingStep,
 } from '@/lib/conversations/message-provenance'
+import type { ChatReadingSlice } from './stores/chat-reading'
+import type { ChatAttention } from '@/lib/conversations/chat-attention'
 import type { AnswerMeta } from '@/lib/conversations/message-answer-meta'
 import type { Findings } from '@/lib/conversations/message-findings'
 import type { RetrievalLedger } from '@/lib/conversations/message-retrieval-ledger'
@@ -98,6 +100,7 @@ export interface ChatMessage {
   replacesMessageId?: string
   cards?: (AnswerCard | undefined)[]
   cardInteractions?: CardInteractions
+  sentAutomatically?: true
   authorUserId?: string | null
   authorName?: string | null
   authorAvatarUrl?: string | null
@@ -152,6 +155,8 @@ export interface Conversation {
   temporary?: boolean
   startedByAgent?: boolean
   shared?: boolean
+  /** How the chat stood towards this person when the server last listed it. */
+  attention?: ChatAttention | null
   enabledDataSourceIds?: string[]
 }
 
@@ -201,4 +206,4 @@ export interface CitationSource {
 
 export type { WireCitationSource } from './wire-citation-source'
 
-export type ChatStore = MessagesSlice & SessionsSlice & InteractionSlice
+export type ChatStore = MessagesSlice & SessionsSlice & InteractionSlice & ChatReadingSlice

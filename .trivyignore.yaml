@@ -12,22 +12,42 @@
 # them all: scan every pin before trusting that one is clean.
 vulnerabilities:
   - id: CVE-2026-136270
-    expired_at: 2026-12-23
+    expired_at: 2027-01-08
     statement: |
-      glibc: OUTPUT_CHARSET is passed to iconv unsanitised. The variable is
-      read from the process environment, which is the pod spec we write, and
-      no pod spec here sets it.
+      glibc: OUTPUT_CHARSET is not sanitised for setuid programs. An attacker
+      needs to set that variable and then run a setuid program in the same
+      container.
 
-      Read from a local trivy 0.61.1 scan with this file EMPTY on 2026-12-22,
-      it matches five pins. The first clean tag of each:
-      - clickhouse-server: 26.8.67.13 (2026-12-16); 26.8.59.11 to 26.8.66.20
-        still carry it
-      - langfuse and langfuse-worker 4.96.0: 4.101.0 (2026-12-17); 4.97.0 to
-        4.100.0 still carry it
-      - rabbitmq 4.2.9-management: none, the build of 2026-12-04 has libc6
-        2.39-0ubuntu8.12 and the fix is 8.13
-      - agentgateway v1.7.0 (glibc 2.44-r10, fixed in r34): none, v1.8.0 has r31
-      Delete this entry once all five have moved.
+      Read on 2026-12-25 with trivy 0.61.1 and this file EMPTY. It now matches
+      two pins, neither with a clean build upstream:
+      - rabbitmq 4.2.9-management (libc6 2.39-0ubuntu8.9, fixed in 8.13): the
+        newest build of the tag, 2026-12-04, has 8.12.
+      - agentgateway v1.7.0 (glibc 2.44-r10, fixed in r34): v1.8.1, the newest
+        stable release, has r31.
+
+      Not exploitable here. agentgateway: the image holds no setuid program at
+      all, and its pod runs read-only, without privilege escalation and with
+      every capability dropped
+      (`deploy/pulumi/src/platform/mcp-gateway.ts`). RabbitMQ: the image does
+      hold setuid programs (su, passwd), so the flaw would matter only to
+      someone who already runs code inside the broker pod as uid 999. No
+      request or message sets an environment variable, and no pod spec here
+      sets OUTPUT_CHARSET.
+
+      Move each pin to its first build with the fixed glibc and delete this
+      entry.
+
+  - id: CVE-2026-146838
+    expired_at: 2027-01-08
+    statement: |
+      glibc 2.44-r10 in agentgateway v1.7.0 (fixed in r34; v1.8.1 has r31): a
+      buffer overflow when converting text to the CP1255 or CP1258 character
+      set.
+
+      Not exploitable here: read from the exported image on 2026-12-25, it
+      ships no gconv converter modules and no locale but C.utf8, so neither
+      character set can be loaded. Delete with the agentgateway move under
+      CVE-2026-136270.
 
   # ── Langfuse web/worker images (ADR-0044) ─────────────────────────────────
   #
@@ -35,37 +55,36 @@ vulnerabilities:
   # none of them referenced by this repo. Both images run on UBI 9 micro, so
   # their OS findings are RHEL packages.
   #
-  # Shared context: the Langfuse UI is reachable only through the Envoy
-  # Gateway behind an OIDC flow gated on `platform:organizations:view` or
-  # `platform:observability:view`, and its in-cluster API (OTLP receiver and
-  # public API) is reachable only from the pods a NetworkPolicy names: the
-  # collector, the BFF, the backend tiers, the purger and the scheduler. There
-  # is no unauthenticated surface.
+  # Shared context: the Langfuse UI is reachable only through the Envoy Gateway
+  # behind an OIDC flow gated on `platform:organizations:view` or
+  # `platform:observability:view`; its in-cluster API only from the pods
+  # `deploy/pulumi/src/platform/network-policies.ts` names (collector, BFF and
+  # jobs, file pods, backend tiers, purger, platform MCP gateway). There is no
+  # unauthenticated surface.
   - id: CVE-2026-40345
     expired_at: 2027-01-06
     statement: |
-      deepmerge-ts 7.1.5 (GHSA-ggr8-5vv4-36mx) — stack exhaustion when BOTH
+      deepmerge-ts 7.1.5 (GHSA-ggr8-5vv4-36mx): stack exhaustion when BOTH
       merged objects reference themselves at the same key path. A denial of
       service that needs the attacker to supply a cyclic object graph, which
       plain JSON cannot express.
 
       Every copy is pulled in by `@prisma/config` 6.19.3, which pins
       `"deepmerge-ts": "7.1.5"` exactly: `usr/local/lib/node_modules/prisma` and
-      `app/node_modules/.pnpm` in langfuse, `app/worker/node_modules/.pnpm` in
-      langfuse-worker.
+      `app/node_modules/.pnpm` in langfuse. The worker image no longer has one.
 
       Not exploitable here, and this one is structural: the Prisma CLI runs only
       from the web image's entrypoint (`prisma db execute`, `prisma migrate
       deploy`) before `server.js` starts, merging the config baked into the
       image with the environment `deploy/pulumi/src/platform/langfuse.ts` sets.
-      The worker runs `node worker/dist/index.js`, and `@prisma/client` has no
-      runtime dependency on `@prisma/config`. No request path reaches
+      `@prisma/client` has no runtime dependency on `@prisma/config`. No request
+      path reaches
       deepmerge-ts, authenticated or not.
 
       Drop as soon as a Langfuse image ships `@prisma/config` >= 8 (deepmerge-ts
-      >= 8.0.0). Upstream issue prisma/orm#30052; Langfuse 4.96.0, the last
-      version read, still carries the copies under `prisma` and
-      `app/node_modules/.pnpm`. Do not extend without a newer image read.
+      >= 8.0.0). Upstream issue prisma/orm#30052; Langfuse 4.101.0, pinned, and
+      4.105.0, the newest, still carry both copies, read on 2026-12-25. Do not
+      extend without a newer image read.
 
   - id: CVE-2026-121707
     expired_at: 2027-01-06
@@ -81,50 +100,59 @@ vulnerabilities:
 
       The exit is a Langfuse release whose image bundles effect >= 3.22.1;
       `@prisma/config` pins the version exactly, upstream issue
-      prisma/orm#31125. Langfuse 4.96.0, the last version read, still carries
-      it.
+      prisma/orm#31125. Langfuse 4.101.0, pinned, and 4.105.0, the newest,
+      still carry it, read on 2026-12-25.
 
-  - id: CVE-2026-124709
-    expired_at: 2026-12-23
+  - id: CVE-2026-145164
+    expired_at: 2027-01-08
     statement: |
-      openssl-libs 1:3.5.9-1.el9_9 in both Langfuse 4.96.0 images (UBI 9):
-      denial of service via a memory leak in QUIC, fixed in 3.5.10-1.el9_9,
-      read from a local trivy 0.61.1 scan of the digests with this file EMPTY
-      on 2026-12-16. Node.js 24's HTTP, HTTPS and TLS stacks speak no QUIC, and
-      only the pods its NetworkPolicy names reach Langfuse (shared Langfuse
-      context above). Move the Langfuse pins to a release on the fixed
-      openssl-libs, at least two weeks old, and delete this entry and
-      CVE-2026-107494.
+      domutils 3.2.2 (fixed in 4.1.0) in both Langfuse images: `getFeed()` on a
+      crafted RSS or Atom feed exhausts memory.
 
-  - id: CVE-2026-107494
-    expired_at: 2026-12-23
+      Not exploitable here. Read on 2026-12-25 from Langfuse v4.101.0's
+      lockfile: outside its release tooling, domutils is reached only through
+      `@react-email/render` -> `html-to-text` -> `htmlparser2`, which renders
+      Langfuse's own mail templates, and html-to-text 10.0.1 calls only
+      `parseDocument`, never the feed parser. No newer Langfuse release fixes
+      it: 4.105.0 carries 3.2.2 too.
+
+  - id: CVE-2026-145165
+    expired_at: 2027-01-08
     statement: |
-      openssl-libs in both Langfuse 4.96.0 images: denial of service via
-      unbounded QUIC frames, fixed in 3.5.10. Same reach and exit as
-      CVE-2026-124709.
+      domutils 3.2.2 (fixed in 4.1.0) in both Langfuse images: `removeSubsets()`
+      takes quadratic time on a crafted document, reached through css-select
+      and cheerio selectors. html-to-text uses neither, and cheerio is only in
+      Langfuse's release tooling. Same path and reading as CVE-2026-145164.
 
   - id: CVE-2026-124747
-    expired_at: 2026-12-26
+    expired_at: 2027-01-08
     statement: |
-      busybox, busybox-binsh and ssl_client 1.38.0-r9 in the clamav/clamav:1.5.5
-      rebuild of 2026-12-14 (fixed in 1.38.0-r12): a heap overflow in wget's
-      FTP resume. Docker Hub's 1.5.5 tag names that build, read with a local
-      trivy 0.61.1 scan with this file EMPTY on 2026-12-19. Not reachable:
-      clamd runs no wget, freshclam downloads with libcurl, and only the
-      in-cluster scanner client reaches the pod. Boxed seven days
-      (2026-12-19), because it turned the promotion of develop 4cf9f15f1
-      (#2861) red: move the pin to the first rebuild on r12 and delete this
-      entry.
+      busybox, busybox-binsh and ssl_client 1.38.0-r9 in clamav/clamav:1.5.5
+      (fixed in 1.38.0-r12): a heap overflow when BusyBox wget resumes an FTP
+      download.
+
+      Read on 2026-12-25: Docker Hub's 1.5.5 tag still names the build of
+      2026-12-14. Not exploitable here: the containers in
+      `deploy/pulumi/src/app/clamav.ts` run clamd, freshclam and cp, their
+      probes use nc, date and stat, and the image's own entrypoint (which
+      Compose runs) calls no wget either. freshclam downloads over HTTPS itself.
+      Only the frontend and the BFF jobs reach the pod.
+
+      The Debian variant of 1.5.5 is clean, but it is another base image and the
+      readiness probe is written for BusyBox `date`. Move the pin to the first
+      Alpine build on r12 and delete this entry.
 
   - id: CVE-2026-150246
-    expired_at: 2026-12-26
+    expired_at: 2027-01-08
     statement: |
       shadow-utils (login, passwd) 1:4.13+dfsg1-4ubuntu3.2 in
-      rabbitmq:4.2.9-management, fixed in 3.4: a local privilege escalation
-      through a symlink race with AccountsService. The container runs no
-      AccountsService, no login session and no setuid shadow tool; the broker
-      runs as the rabbitmq user. Docker Hub's newest 4.2.9-management build
-      (2026-12-04) still carries 3.2, read from a local trivy 0.61.1 scan with
-      this file EMPTY on 2026-12-19. Boxed seven days (2026-12-19), because it
-      turned the promotion of develop 4cf9f15f1 (#2861) red: move the pin to
-      the first 4.2.x rebuild on 3.4 and delete this entry.
+      rabbitmq:4.2.9-management, fixed in 3.4: the account tools read
+      `--prefix=` from anywhere on their command line, so a privileged process
+      that passes a user's string to `usermod` (AccountsService does) can be
+      made to overwrite the password file.
+
+      Read on 2026-12-25: the newest build of the tag, 2026-12-04, still carries
+      3.2. Not exploitable here: the container runs no AccountsService and
+      nothing that calls `usermod` with input from outside, and the broker runs
+      as uid 999. Move the pin to the first 4.2.x build on 3.4 and delete this
+      entry.

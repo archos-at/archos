@@ -8,7 +8,6 @@ import { automationFetch, AUTOMATION_PROJECT_ID, FIXTURE_TEMPLATES, fixtureTasks
 const PLACES = {
   tasks: `/app/projects/${AUTOMATION_PROJECT_ID}/automation`,
   recommended: `/app/projects/${AUTOMATION_PROJECT_ID}/automation/recommended`,
-  skills: `/app/projects/${AUTOMATION_PROJECT_ID}/settings/skills`,
 }
 
 const route = vi.hoisted(() => {
@@ -66,7 +65,6 @@ vi.mock('next/link', () => ({
 }))
 
 const { RecommendedPanel } = await import('./components/recommended-panel')
-const { SkillsSection } = await import('@/features/skills/components/skills-section')
 const { TasksPanel } = await import('@/features/tasks/components/tasks-panel')
 const { ProjectSectionFrame } = await import('@/components/shell/project-section-frame')
 
@@ -76,8 +74,6 @@ function AutomationRoutes(): JSX.Element {
     <ProjectSectionFrame projectId={AUTOMATION_PROJECT_ID} projectName="Wohnbau Seestadt C4">
       {pathname === PLACES.recommended ? (
         <RecommendedPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
-      ) : pathname === PLACES.skills ? (
-        <SkillsSection holder="project" projectId={AUTOMATION_PROJECT_ID} canWrite />
       ) : (
         <TasksPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs />
       )}
@@ -87,12 +83,10 @@ function AutomationRoutes(): JSX.Element {
 
 let consoleErrors: unknown[][] = []
 let unexpectedRequests: string[] = []
-let held: { path: string; release: () => void; gate: Promise<void> } | null = null
 
 beforeEach(() => {
   consoleErrors = []
   unexpectedRequests = []
-  held = null
   vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
     consoleErrors.push(args)
   })
@@ -101,14 +95,11 @@ beforeEach(() => {
     return Response.json({ error: 'not in the automation fixture' }, { status: 404 })
   })
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const raw = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-    if (held && new URL(raw, window.location.origin).pathname === held.path) await held.gate
     return backend(input, init)
   })
 })
 
 afterEach(() => {
-  held?.release()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   window.history.replaceState(null, '', '/')
@@ -122,18 +113,6 @@ function open(place: keyof typeof PLACES) {
 function expectCleanConsole() {
   expect(consoleErrors.map((args) => args.map(String).join(' '))).toEqual([])
   expect(unexpectedRequests).toEqual([])
-}
-
-function holdResponse(path: string): () => void {
-  let release = () => {}
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  held = { path, gate, release }
-  return () => {
-    held = null
-    release()
-  }
 }
 
 /** The place the section nav marks: exactly one link is the current page, and the word rule stands under it alone. */
@@ -173,34 +152,27 @@ async function upcomingTimes(previous?: string): Promise<string> {
   return text
 }
 
-function openMenu(trigger: HTMLElement) {
-  fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' })
-}
-
-describe('the section nav: Tasks, Recommended, Skills', () => {
+describe('the section nav: Tasks and Recommended', () => {
   test('moves its one rule to the place opened, and each place renders without a console error', async () => {
     open('tasks')
     await screen.findByTestId('task-board')
+    const links = within(screen.getByTestId('automation-places')).getAllByRole('link')
+    expect(links.map((link) => link.textContent)).toEqual(['Automations', 'Recommended'])
     await waitFor(() => expect(boardTaskNames()).toContain('Bauteil B gegen OIB-RL 2 und 4'))
-    expect(markedPlace()).toBe('Tasks')
+    expect(markedPlace()).toBe('Automations')
 
     fireEvent.click(placeLink('Recommended'))
     await screen.findByTestId('recommended-panel')
     await waitFor(() => expect(screen.getAllByTestId('template-card').length).toBeGreaterThan(0))
     expect(markedPlace()).toBe('Recommended')
 
-    fireEvent.click(placeLink('Tasks'))
+    fireEvent.click(placeLink('Automations'))
     await screen.findByTestId('task-board')
-    expect(markedPlace()).toBe('Tasks')
+    expect(markedPlace()).toBe('Automations')
 
     fireEvent.click(placeLink('Recommended'))
     await screen.findByTestId('recommended-panel')
     expect(markedPlace()).toBe('Recommended')
-
-    expect(placeLink('Skills')).toHaveAttribute('href', PLACES.skills)
-    fireEvent.click(placeLink('Skills'))
-    const skills = await screen.findByTestId('skills-section-project')
-    expect(await within(skills).findByText('listen-abgleich')).toBeInTheDocument()
 
     expectCleanConsole()
   })
@@ -265,20 +237,26 @@ describe('setting up a template, and the Tasks tab', () => {
     expect(shownPage().queryByTestId('wizard-step-task')).not.toBeInTheDocument()
   })
 
-  test('a new task left for Recommended is closed when Tasks is opened again', async () => {
-    window.history.replaceState(null, '', PLACES.tasks)
+  const editing = `${PLACES.tasks}?schedule=${fixtureTasks()[0].id}`
+  const editTheTask = async (): Promise<void> => {
+    fireEvent.keyDown(await screen.findByTestId('task-page-more'), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Edit' }))
+    await screen.findByTestId('wizard-step-task')
+  }
+
+  test('an edited task left for Recommended is closed when Tasks is opened again', async () => {
+    window.history.replaceState(null, '', editing)
     render(<PagesKeptMountedWhileHidden />)
-    fireEvent.click(await screen.findByTestId('tasks-new'))
-    expect(shownPage().getByTestId('wizard-step-task')).toBeInTheDocument()
+    await editTheTask()
     fireEvent.click(shownPage().getByRole('link', { name: 'Recommended' }))
     fireEvent.click(shownPage().getByRole('link', { name: 'Tasks' }))
     expect(shownPage().getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
   })
 
-  test('Tasks leads to the list out of a new task, whose form has the address of the list', async () => {
-    open('tasks')
-    fireEvent.click(await screen.findByTestId('tasks-new'))
-    await screen.findByTestId('wizard-step-task')
+  test('Tasks leads to the list out of a task being edited', async () => {
+    window.history.replaceState(null, '', editing)
+    render(<AutomationRoutes />)
+    await editTheTask()
     fireEvent.click(placeLink('Tasks'))
     expect(screen.getByTestId('tasks-view')).toHaveAttribute('data-view', 'board')
   })
@@ -310,8 +288,8 @@ describe('Recommended: the templates and their filters', () => {
     const filters = screen.getByRole('group', { name: 'Filter templates' })
     const office = screen.getByTestId('recommended-office')
     expect(within(office).getByRole('heading', { name: 'From your office' })).toBeInTheDocument()
-    expect(office).toHaveTextContent('Any task can be saved as a template for every project.')
-    expect(office).toHaveTextContent('Open a task and choose “More” › “Save as a template for every project”.')
+    expect(office).toHaveTextContent('Any automation can be saved as a template for every project.')
+    expect(office).toHaveTextContent('Open an automation and choose “More” › “Save as a template for every project”.')
 
     fireEvent.click(within(filters).getByRole('button', { name: 'Compare' }))
     await waitFor(() => expect(visibleTemplateIds()).toEqual(ofCategory('compare')))
@@ -332,13 +310,14 @@ describe('Recommended: the templates and their filters', () => {
   })
 })
 
-describe('a task from the wizard to its deletion', () => {
-  test('Task → When (Once, Recurring at every rhythm, Manual only) → Review, then its page, then More › Delete', async () => {
+describe('a run saved as an automation, to its deletion', () => {
+  test('Task → When (Once, Recurring at every rhythm, Manual only) → Review, then its page, then Delete', async () => {
     open('tasks')
     await waitFor(() => expect(boardTaskNames()).toHaveLength(fixtureTasks().length))
     const before = boardTaskNames()
 
-    fireEvent.click(screen.getByTestId('tasks-new'))
+    fireEvent.click(screen.getByTestId('task-board-runs'))
+    fireEvent.click((await screen.findAllByTestId('task-row-promote'))[0])
     await screen.findByTestId('wizard-step-task')
     const prompt = document.getElementById('wizard-prompt') as HTMLTextAreaElement
     fireEvent.change(prompt, { target: { value: 'Prüfe die Fluchtwege im Erdgeschoss von Bauteil B.' } })
@@ -367,22 +346,19 @@ describe('a task from the wizard to its deletion', () => {
     const review = await screen.findByTestId('wizard-step-review')
     expect(within(review).getByText('Fluchtwege EG prüfen')).toBeInTheDocument()
     expect(within(review).getByText('Manual only')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Create task' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create automation' }))
 
     const page = await screen.findByTestId('task-page')
     const header = within(page).getByTestId('task-header')
     expect(within(header).getByRole('heading', { level: 2 })).toHaveTextContent('Fluchtwege EG prüfen')
-    expect(within(header).getAllByRole('button', { name: /^Run/ })).toHaveLength(1)
-    expect(within(header).getByTestId('task-page-rerun-latest')).toHaveTextContent('Run now')
-    expect(within(header).queryByTestId('task-page-rerun-options')).not.toBeInTheDocument()
+    expect(within(header).getByTestId('task-page-run')).toHaveTextContent('Run now')
     expect(within(page).getByTestId('task-basis')).toBeInTheDocument()
     expect(within(page).getByRole('region', { name: 'Runs' })).toBeInTheDocument()
 
-    openMenu(within(header).getByTestId('task-page-more'))
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Delete task' })
+    fireEvent.click(within(header).getByTestId('task-page-delete'))
+    const dialog = await screen.findByRole('dialog', { name: 'Delete “Fluchtwege EG prüfen”?' })
     expect(dialog).toHaveTextContent('Fluchtwege EG prüfen')
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete task' }))
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
 
     await waitFor(() => expect(screen.getByTestId('tasks-view')).toHaveAttribute('data-view', 'board'))
     await waitFor(() => expect(boardTaskNames()).toEqual(before))
@@ -392,41 +368,14 @@ describe('a task from the wizard to its deletion', () => {
   })
 })
 
-describe('a run page', () => {
-  test('shows the request, the result and what to do next, and never the previous run’s report while the next one loads', async () => {
+describe('the list of runs', () => {
+  test('a click on a run opens its chat', async () => {
     open('tasks')
     fireEvent.click(await screen.findByTestId('task-board-runs'))
     await screen.findByTestId('task-runs-page')
-    fireEvent.click(await screen.findByRole('button', { name: /Stellplatznachweis Bauteil B/ }))
-
-    const page = await screen.findByTestId('run-page')
-    expect(within(page).getByRole('heading', { level: 2 })).toHaveTextContent('Stellplatznachweis Bauteil B')
-    expect(within(page).getByRole('region', { name: 'Request' })).toHaveTextContent('Prüfe, ob die Stellplätze in der Tiefgarage')
-    const result = within(page).getByTestId('run-result')
-    expect(await within(result).findByTestId('run-result-report')).toHaveTextContent('Die Stellplätze reichen')
-    expect(within(result).getByTestId('run-result-actions')).toBeInTheDocument()
-    expect(within(page).getByTestId('run-page-promote')).toHaveTextContent('Save as a task')
-
-    fireEvent.click(within(page).getByTestId('run-page-back'))
-    await screen.findByTestId('task-runs-page')
-    fireEvent.click(await screen.findByRole('button', { name: /Belichtung Bauteil A/ }))
-    const next = await screen.findByTestId('run-page')
-    expect(await within(next).findByTestId('run-result-report')).toHaveTextContent('Zwei Räume sind zu knapp belichtet')
-
-    const release = holdResponse(`/api/projects/${AUTOMATION_PROJECT_ID}/runs/r-chat-1`)
-    act(() => {
-      window.history.replaceState(null, '', `${PLACES.tasks}?task=r-chat-1`)
-      window.dispatchEvent(new PopStateEvent('popstate'))
-    })
-    const back = screen.getByTestId('run-page')
-    await waitFor(() => expect(within(back).getByRole('heading', { level: 2 })).toHaveTextContent('Stellplatznachweis Bauteil B'))
-    expect(within(back).getByTestId('run-result-loading')).toBeInTheDocument()
-    expect(back).not.toHaveTextContent('Zwei Räume sind zu knapp belichtet')
-    expect(within(back).queryByTestId('run-result-report')).not.toBeInTheDocument()
-
-    await act(async () => release())
-    expect(await within(back).findByTestId('run-result-report')).toHaveTextContent('Die Stellplätze reichen')
-    expect(back).not.toHaveTextContent('Zwei Räume sind zu knapp belichtet')
+    fireEvent.click(await screen.findByRole('link', { name: /Stellplatznachweis Bauteil B/ }))
+    expect(window.location.pathname).toBe(`/app/projects/${AUTOMATION_PROJECT_ID}/chat`)
+    expect(new URLSearchParams(window.location.search).get('session')).toBe('c-r-chat-1')
 
     expectCleanConsole()
   })

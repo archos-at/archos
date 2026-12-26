@@ -2,7 +2,7 @@
  * @vitest-environment node
  */
 import { describe, expect, it } from 'vitest'
-import { answerDocumentOf, answerLetters, answerOnPlan, firstAnswerPlace, firstSpot, shownAnswer } from './answer-places'
+import { answerCounts, nextToCheck, pointedAt, answerDocumentOf, answerLetters, answerOnPlan, firstAnswerPlace, firstSpot, shownAnswer, WHOLE_PAGE } from './answer-places'
 import { answerMessage, lookCard, lookItem } from './answer-places.fixtures'
 
 const DOC = 'doc-1'
@@ -41,11 +41,27 @@ describe('the places an answer names on a plan', () => {
     const answer = answerOnPlan(message, DOC)
 
     expect(answer?.places).toEqual([])
-    expect(answer?.rings).toEqual([
+    expect(answer?.rings).toMatchObject([
       { page: 1, box: [0.1, 0.1, 0.02, 0.02], unsure: false },
       { page: 1, box: [0.4, 0.4, 0.02, 0.02], unsure: true },
     ])
-    expect(firstSpot(answer!)).toEqual({ page: 1, box: [0.1, 0.1, 0.02, 0.02], unsure: false })
+    expect(firstSpot(answer!)).toMatchObject({ page: 1, box: [0.1, 0.1, 0.02, 0.02], unsure: false })
+  })
+
+  it('points at one place of a count, at all of them, and from one place to check to the next', () => {
+    const ring = (x: number, unsure = false) => ({ region: [x, 0.1, 0.02, 0.02], unsure })
+    const cards = [lookCard(DOC, [], [{ page: 1, what: 'Tür', total: 40, unsure: 2, rings: [ring(0.1), ring(0.2, true), ring(0.3, true)] }])]
+    const answer = answerOnPlan(answerMessage('m1', cards), DOC)!
+    const [count] = answerCounts(cards)
+
+    expect(count).toMatchObject({ what: 'Tür', total: 40, every: { page: 1, documentId: DOC } })
+    expect(answer.rings.map(({ position, of }) => [position, of])).toEqual([[1, 40], [1, 2], [2, 2]])
+    expect(pointedAt(answer, count.every.letter)?.box).toEqual(WHOLE_PAGE)
+    const [first, second] = count.toCheck.map(({ letter }) => letter)
+    expect(pointedAt(answer, first)?.box).toEqual([0.2, 0.1, 0.02, 0.02])
+    expect(nextToCheck(answer, first)).toBe(second)
+    expect(nextToCheck(answer, second)).toBeNull()
+    expect(nextToCheck(answer, answer.rings[0].key)).toBeNull()
   })
 
   it('draws only what was read on the Fassung on screen: by its revision, else by when the answer was given', () => {

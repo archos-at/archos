@@ -105,11 +105,14 @@ def _mount_line(mount: Mount, count: int, *, own_shelf: bool) -> str | None:
     return None
 
 
-def render_root(files: Sequence[EstateFile], *, drafts: bool, own_shelf: bool = False) -> Listing:
+def render_root(
+    files: Sequence[EstateFile], *, drafts: bool, own_shelf: bool = False, more: Sequence[str] = ()
+) -> Listing:
     drafted = ", and this conversation's drafts" if drafts else ""
     counts = {mount: sum(1 for file in files if file.mount == mount) for mount in ESTATE_MOUNTS}
     mounts = [line for mount, count in counts.items() if (line := _mount_line(mount, count, own_shelf=own_shelf))]
-    shown = sum(1 for count in counts.values() if count)
+    mounts += more
+    shown = sum(1 for count in counts.values() if count) + len(more)
     lines = [f"/  the office's documents, by where they are filed (read-only){drafted}", *mounts]
     if drafts:
         lines.append(

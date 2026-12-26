@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm'
 import { check, foreignKey, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { documentAnnotations } from './document-annotations'
 import { revisionComparisons } from './revision-comparisons'
 
 export const REVISION_CHANGE_KINDS = ['added', 'removed', 'changed', 'moved', 'markup'] as const
@@ -53,8 +52,6 @@ export const revisionChanges = pgTable(
     wordsBy: text('words_by').$type<WordsBy>().notNull().default('rule'),
     move: jsonb('move').$type<ChangeMove>(),
     inkBefore: jsonb('ink_before').$type<number[][]>().notNull().default([]),
-    annotationId: uuid('annotation_id'),
-    declaredRow: integer('declared_row'),
     fromAnnotationId: uuid('from_annotation_id'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -65,11 +62,6 @@ export const revisionChanges = pgTable(
       columns: [table.comparisonId, table.organizationId],
       foreignColumns: [revisionComparisons.id, revisionComparisons.organizationId],
     }).onDelete('cascade'),
-    annotationFk: foreignKey({
-      name: 'revision_changes_annotation_fk',
-      columns: [table.annotationId],
-      foreignColumns: [documentAnnotations.id],
-    }).onDelete('set null'),
     foundOnce: uniqueIndex('uniq_revision_changes_found').on(table.comparisonId, table.foundAt),
     migratedOnce: uniqueIndex('uniq_revision_changes_from_annotation')
       .on(table.fromAnnotationId)

@@ -171,9 +171,9 @@ class FixtureOffice:
             "collection": project["collection"],
             "address": project.get("facts", {}).get("site_address"),
             "period": {"start": project.get("startedOn") or "2013-01-01", "end": project.get("endedOn")},
-            "oibEdition": (
-                {"value": str(project["facts"]["oib_edition"]), "confirmed": True}
-                if (project.get("facts") or {}).get("oib_edition")
+            "filedOn": (
+                {"value": str(project["facts"]["filed_on@p1"]), "confirmed": True}
+                if (project.get("facts") or {}).get("filed_on@p1")
                 else None
             ),
             "current": project["id"] == self.current["id"],
@@ -252,6 +252,7 @@ class FixtureOffice:
             "hits": kept,
             "projectsInScope": len(scope),
             "projectsSearched": len(page),
+            "projectsUnread": [],
             "nextOffset": following if following < len(scope) else None,
             "handOut": _hand_out(
                 [{**item, "status": item["project"]["status"]} for item in (*decisions, *permits, *kept)]
@@ -265,6 +266,8 @@ class FixtureOffice:
             {
                 "project": self._ref(candidates[index][0]),
                 "collection": candidates[index][0]["collection"],
+                "decisionId": None,
+                "reason": None,
                 **candidates[index][1],
                 "origin": "person" if candidates[index][1]["confirmed"] else "agent",
                 "evidence": [],

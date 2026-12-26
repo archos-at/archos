@@ -193,6 +193,24 @@ export const formatAbsoluteTime = (isoDate: string, locale?: string, timeZone?: 
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone }).format(date)
 }
 
+export const formatWeekdayTime = (isoDate: string, locale?: string): string => {
+  const date = new Date(isoDate)
+  if (Number.isNaN(date.getTime())) return isoDate
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).format(date)
+}
+
+export const formatMoment = (isoDate: string, locale?: string): string => {
+  const time = formatTimeOfDay(isoDate, locale)
+  const day = localCalendarDay(new Date(isoDate))
+  return day === localCalendarDay() ? time : `${formatShortDay(day, locale)}, ${time}`
+}
+
+export const formatMomentNamingToday = (isoDate: string, locale?: string): string => {
+  const day = localCalendarDay(new Date(isoDate))
+  if (day !== localCalendarDay()) return formatMoment(isoDate, locale)
+  return `${new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(0, 'day')}, ${formatTimeOfDay(isoDate, locale)}`
+}
+
 const formatDuration = (
   seconds: number,
   locale: string | undefined,
@@ -233,6 +251,9 @@ export const calendarDayIn = (timeZone: string, date: Date = new Date()): string
   new Intl.DateTimeFormat('en-CA', { timeZone }).format(date)
 
 export const officeDay = (date: Date = new Date()): string => calendarDayIn(OFFICE_TIME_ZONE, date)
+
+export const minuteIn = (timeZone: string, date: Date): string =>
+  `${calendarDayIn(timeZone, date)} ${new Intl.DateTimeFormat('en-GB', { timeStyle: 'short', timeZone }).format(date)}`
 
 export const addCalendarDays = (day: string, days: number): string => {
   const at = new Date(`${day}T00:00:00Z`)

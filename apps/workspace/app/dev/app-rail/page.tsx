@@ -74,7 +74,7 @@ export default function AppRailPreview(): JSX.Element {
   }, [open, setSheetOpen])
 
   return (
-    <DevRailChats pathname={previewPath} empty={params?.get('chats') === 'empty'}>
+    <DevRailChats pathname={previewPath} empty={params?.get('chats') === 'empty'} quiet={params?.get('chats') === 'quiet'}>
     <div
       className="bg-background text-foreground flex h-dvh flex-col overflow-hidden md:flex-row"
       data-testid="app-rail-preview"
@@ -112,7 +112,7 @@ export default function AppRailPreview(): JSX.Element {
           <span className="md:hidden"> · phone: the rail is the menu’s drawer</span>
         </p>
       </main>
-      <KeyboardShortcuts authRequired />
+      <KeyboardShortcuts authRequired canAccessInbox canAccessOfficeShelf={!viewer} canAccessOfficeStandards={!viewer} showAutomation={!viewer} />
     </div>
     </DevRailChats>
   )

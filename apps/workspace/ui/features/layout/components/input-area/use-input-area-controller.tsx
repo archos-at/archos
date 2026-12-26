@@ -41,11 +41,13 @@ import type { ComposerNote, ScreeningHold } from './composer-types'
 import { renderComposerHint } from './composer-hint'
 import { useArrivingText } from '../../hooks/use-arriving-text'
 import { useComposerText } from '../../hooks/use-composer-text'
+import { useComposerPlaceholder } from '../../hooks/use-composer-placeholder'
 import { useComposerPrefill } from '../../hooks/use-composer-prefill'
 import { useComposerSubject } from '../../hooks/use-composer-subject'
 import { useComposerMentions } from '../../hooks/use-composer-mentions'
 import { useMentionInsertion } from '../../hooks/use-mention-insertion'
 import { isBeingRead, useHeldMessage, useReadyFiles, usePerChat } from '../../hooks/use-held-message'
+import { useAnswerLater } from '@/features/runs'
 import { useComposerQuestions } from '../../hooks/use-composer-questions'
 import { useComposerApproval } from '../../hooks/use-composer-approval'
 import { useComposerFocus } from '../../hooks/use-composer-focus'
@@ -272,16 +274,17 @@ export function useInputAreaController({
 
   useComposerPrefill({ textareaRef, currentSessionId, disabled: isDisabledByAuth || arriving || questions !== null, message, setMessage, setMentions })
 
-  const getPlaceholder = (): string => {
-    if (!isAuthenticated && !authLoading) return t('inputArea.signInToStart')
-    if (answering) return tChat(answering.asked.options.length > 0 ? 'agentPrompt.questions.own' : 'agentPrompt.questions.free')
-    if (isResponseMode) return t('inputArea.typeResponse')
-    if (steering) return t('inputArea.steer')
-    if (typingAhead) return t('inputArea.typeAhead')
-    if (isBusy) return t('inputArea.pleaseWait')
-    if (composerSubject) return tChat('composer.placeholderSubject')
-    return placeholder ?? tChat(chatHasProject ? 'composer.placeholder' : 'composer.placeholderPersonal')
-  }
+  const placeholders = useComposerPlaceholder({
+    placeholder,
+    needsSignIn: !isAuthenticated && !authLoading,
+    canWrite: canChatInProject && isAuthenticated,
+    answering,
+    isResponseMode,
+    showStop,
+    steering,
+    typingAhead,
+    hasProject: chatHasProject,
+  })
 
   const waitingReply = heldForUpload.held?.reply === true
   const { release } = heldForUpload
@@ -506,8 +509,9 @@ export function useInputAreaController({
     sendControlSwappedAtRef,
   })
 
+  const answerLater = useAnswerLater()
   const questionSteps = useComposerQuestions({
-    questions: answering, message, dropWaiting, sendReply, textareaRef,
+    questions: answering, message, dropWaiting, sendReply, answerLater, textareaRef,
   })
 
   const { handleKeyDown } = useComposerKeyboard({
@@ -616,8 +620,7 @@ export function useInputAreaController({
     steering,
     typeAheadHintId,
     fieldLocked: draftLocked && !signingIn,
-    getPlaceholder,
-    restingPlaceholder: showStop || !canChatInProject || !isAuthenticated ? getPlaceholder() : tChat('composer.placeholderResting'),
+    placeholders,
     mentionData,
     mentionsLoading,
     handleValueChange,

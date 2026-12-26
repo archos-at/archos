@@ -117,6 +117,7 @@ export const designSystemOperations = [
       'design-system-change `act: file-put` first. Send the `revision` you read: 409 if somebody saved since. ' +
       SAVED,
     method: 'PATCH',
+    destructive: true,
     path: '/api/design-systems/[id]',
     params: designSystemWriteParamsSchema,
     body: designSystemUpdateSchema,
@@ -132,6 +133,7 @@ export const designSystemOperations = [
       'names it. ' +
       SAVED,
     method: 'PUT',
+    destructive: true,
     path: '/api/design-systems/[id]/files/[...path]',
     params: designSystemFileParamsSchema,
     body: rawBodySchema,
@@ -189,6 +191,7 @@ export const designSystemOperations = [
       'Copies `designSystemId` (design-system-get `view: list`) as the project’s own, replacing any; `null` removes it, so the ' +
       'project takes the office’s. Returns `designSystem` or null; design-system-get `view: resolved` confirms.',
     method: 'PUT',
+    destructive: true,
     path: '/api/projects/[id]/design-system',
     params: projectDesignSystemParamsSchema,
     body: projectDesignSystemSetSchema,

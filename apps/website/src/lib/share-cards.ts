@@ -1,16 +1,30 @@
+import assistants from '../i18n/pages/assistants'
 import buildingModel from '../i18n/pages/building-model'
+import { GLOSSARY_SLUGS, STATE_SLUGS, type GlossarySlug, type StateSlug, type Topic } from '../i18n/knowledge-paths'
 import type { Locale } from '../i18n/paths'
 import { curve, GATES, HEIGHT, strands, WIDTH } from './check-flow'
+import * as fan from './fan'
 import identity from './identity'
+import { mapCard } from './region-map'
+import { sectionCard } from './section-drawing'
 import type { SharePage } from './share-card-path'
 import { outlined, wrapped } from './text-outline'
+import { topicCopy } from './topics'
 
 export const SHARE_CARD = { width: 1200, height: 630 } as const
 const LEFT = 64
-const HEADLINE = 68
+const HEADLINE_SIZES = [68, 60, 52, 46]
+const HEADLINE_LINES = 2
 
-const headline = (text: string, width: number): string =>
-  wrapped(text, HEADLINE, width).map((line, i) => outlined(line, HEADLINE, LEFT, 164 + i * 76, 'card-ink')).join('')
+export function headlineOf(text: string): { size: number; lines: string[] } {
+  const fits = HEADLINE_SIZES.map((size) => ({ size, lines: wrapped(text, size, SHARE_CARD.width - 2 * LEFT) }))
+  return fits.find(({ lines }) => lines.length <= HEADLINE_LINES) ?? fits[fits.length - 1]
+}
+
+const headline = (text: string): string => {
+  const { size, lines } = headlineOf(text)
+  return lines.map((line, i) => outlined(line, size, LEFT, 96 + size + i * size * 1.12, 'card-ink')).join('')
+}
 
 const flowDrawing = (): string => {
   const [across, down, top] = [SHARE_CARD.width / WIDTH, 0.78, 300]
@@ -27,12 +41,39 @@ const flowDrawing = (): string => {
   ].join('')
 }
 
-const CARDS: Record<SharePage, (locale: Locale) => string> = {
-  buildingModel: (locale) => flowDrawing() + headline(buildingModel[locale].hero.title, 1000),
+const fanDrawing = (): string => {
+  const [across, down, top] = [1.04, 0.62, 270]
+  const at = (y: number): number => top + y * down
+  const lines = fan.lines().map(({ kind, d }) => `<path class="fan-${kind}" d="${d}"/>`).join('')
+  return [
+    `<g transform="translate(${LEFT} ${top}) scale(${across} ${down})">${lines}</g>`,
+    `<circle class="card-ink" cx="${LEFT + 14}" cy="${at(fan.HEIGHT / 2)}" r="16"/>`,
+    `<circle class="fan-end" cx="${LEFT + fan.WIDTH * across}" cy="${at(fan.heightOf(fan.FOUND))}" r="12"/>`,
+  ].join('')
 }
 
-export function shareCard(page: SharePage, locale: Locale): string {
+const CARDS: Record<SharePage, (locale: Locale) => string> = {
+  assistants: (locale) => fanDrawing() + headline(assistants[locale].hero.title),
+  buildingModel: (locale) => flowDrawing() + headline(buildingModel[locale].hero.title),
+}
+
+const card = (drawing: string): string => {
   const { width, height } = SHARE_CARD
   const brand = outlined(identity.name.toLocaleUpperCase('de'), 26, LEFT, 78, 'card-ink')
-  return `<rect class="card-paper" width="${width}" height="${height}"/>${CARDS[page](locale)}${brand}`
+  return `<rect class="card-paper" width="${width}" height="${height}"/>${drawing}${brand}`
 }
+
+export const shareCard = (page: SharePage, locale: Locale): string => card(CARDS[page](locale))
+
+const isState = (slug: string): slug is StateSlug => (STATE_SLUGS as readonly string[]).includes(slug)
+
+const isGlossary = (slug: string): slug is GlossarySlug => (GLOSSARY_SLUGS as readonly string[]).includes(slug)
+
+const topicDrawing = (topic: Topic): string => {
+  const slug = topic.split('/')[1]
+  if (topic.startsWith('state/') && isState(slug)) return mapCard(slug)
+  if (topic.startsWith('glossary/') && isGlossary(slug)) return sectionCard(slug) ?? ''
+  return ''
+}
+
+export const topicShareCard = (topic: Topic, locale: Locale): string => card(topicDrawing(topic) + headline(topicCopy(topic, locale).heading))

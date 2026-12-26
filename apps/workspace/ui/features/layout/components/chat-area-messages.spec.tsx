@@ -86,6 +86,8 @@ vi.mock('@/features/chat', () => ({
   formatElapsed: (seconds: number) => `${seconds}s`,
 }))
 
+vi.mock('@/features/chat/read-on-screen', () => ({ useReadOnScreen: () => {} }))
+
 vi.mock('@/features/chat/store', () => ({
   useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
     const state: ChatStoreFixture = {
@@ -157,7 +159,7 @@ vi.mock('@/features/collaboration/hooks/use-sharing', () => ({
   })),
 }))
 
-const GREETING_RE = /good (morning|afternoon|evening)/i
+const GREETING_RE = /hello|good (morning|afternoon|evening)/i
 
 describe('ChatArea', () => {
   beforeEach(() => {

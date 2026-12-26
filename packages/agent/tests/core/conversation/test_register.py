@@ -92,7 +92,7 @@ class TestRun:
             waited.append(scope)
             return inventory
 
-        monkeypatch.setattr(register_mod, "documents_loading_step", lambda shelves: loading)
+        monkeypatch.setattr(register_mod, "turn_setup_step", lambda shelves, **_: loading)
         monkeypatch.setattr(register_mod, "pending_uploads", lambda inventory: waiting)
         monkeypatch.setattr(register_mod, "wait_for_uploads", wait_for_uploads)
 
@@ -100,6 +100,17 @@ class TestRun:
 
         assert bodies[:2] == [StepFinishedBody(step=loading), StepFinishedBody(step=waiting)]
         assert len(waited) == 1
+
+    async def test_a_turn_that_reads_the_projects_open_work_starts_by_saying_so(self, harness, monkeypatch):
+        class _ReadsOpenWork:
+            def reads_open_work(self, project_id):
+                return True
+
+        monkeypatch.setattr(register_mod, "current_turn_decision", _ReadsOpenWork)
+
+        bodies = await harness["turn"](_ask("Was gilt?"))
+
+        assert bodies[0] == StepFinishedBody(step=bodies[0].step) and bodies[0].step.key == "status.documents.openWork"
 
     async def test_a_graded_turn_ends_with_no_level_and_hands_its_check_to_the_stage(self, harness):
         bodies = await harness["turn"](_ask("Wie hoch?"), _graded_shallow(JUDGE_S))
@@ -112,7 +123,7 @@ class TestRun:
 
     async def test_a_refused_turn_delivers_one_refused_terminal_and_no_stage(self, harness, monkeypatch):
         async def refuse(agent, state, **_kwargs):
-            yield TurnOutcome(state=None, refusal=TurnRefusal("Gerade zu viele Anfragen.", 15))
+            yield TurnOutcome(state=None, refusal=TurnRefusal("Gerade zu viele Anfragen."))
 
         monkeypatch.setattr(register_mod, "answer_turn", refuse)
 
@@ -120,7 +131,6 @@ class TestRun:
 
         assert terminal.outcome == "refused"
         assert terminal.result.text == "Gerade zu viele Anfragen."
-        assert terminal.result.retry_after_seconds == 15
         assert harness["scheduled"] == []
 
     async def test_the_focus_of_one_turn_does_not_leak_into_the_next(self, harness):
@@ -146,7 +156,7 @@ class TestTurnLedgers:
 
     async def test_a_refusal_posts_the_root_span_carrying_its_outcome(self, harness, monkeypatch):
         def refuse(_organization_id):
-            raise TurnAdmissionError("Gerade zu viele Anfragen.", retry_after_seconds=7)
+            raise TurnAdmissionError("Gerade zu viele Anfragen.")
 
         monkeypatch.setattr(admission_mod, "admit_turn_async", refuse)
 
@@ -154,7 +164,6 @@ class TestTurnLedgers:
 
         assert terminal.outcome == "refused"
         assert terminal.result.text == "Gerade zu viele Anfragen."
-        assert terminal.result.retry_after_seconds == 7
 
         spans = harness["spans"]
         root = self._root(spans)
@@ -250,8 +259,8 @@ class TestTheBuildingLawReachesTheCitations:
         )
         real_blocks = context_mod._context_blocks
 
-        async def with_law(request, query_text):
-            return replace(await real_blocks(request, query_text), knowledge_context=law)
+        async def with_law(*args):
+            return replace(await real_blocks(*args), knowledge_context=law)
 
         monkeypatch.setattr(context_mod, "_context_blocks", with_law)
         cited = SourceEntry(

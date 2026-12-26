@@ -1,0 +1,28 @@
+---
+# area: administration
+# date: 2026-12-24
+improvements:
+  - >
+    The office's Archicad page and the AI settings now open the provider line with what it means for your office, such as „Die KI-Anbieter behalten nichts von Ihrem Büro“.
+    The page also says how long copied versions stay and that they stay in the project when someone leaves.
+  - >
+    Ending a computer's connection now says what stops, what stays (the person keeps working in the browser) and what to do afterwards, in that order.
+    The text for your IT can be read right where it is copied.
+  - >
+    The switch that stops copying a single model now names the place where the same switch also appears, in the profile and on the office page.
+    The add-on Tapir is now described with what it contacts: nothing goes to its maker.
+  - >
+    The office's Archicad page says each thing once, where it belongs: the copy rule only beside its switch, Tapir in one short line with the details in the text for your IT, and what happens during an update inside the updates card.
+    The usage reports now also say what is never in them: what is in the models, names and texts from projects, your questions and the answers.
+  - >
+    Someone who is not an administrator no longer meets a link to the text for your IT that leads nowhere: the page says that the office's administrators see that text here.
+  - >
+    The installer, the window in Archicad and the office's page now say the same about new versions: they arrive by themselves, the office chooses from when under „Neue Versionen“, for example only once it approves one after a deadline, and your IT can hold a computer back.
+  - >
+    The menu item in Archicad is now called „Über ARCHOS in Archicad“, so nobody fears it starts a removal, and the link to unassign a model from its project looks like a link.
+    While Archicad is busy, for example with an open menu, the window beside it says so instead of asking you to close a window that is not there.
+  - >
+    A link to a folded part of the office's Archicad page now brings that part to the top once it has opened, and „Für das ganze Büro einrichten“ shows the arrow of something that opens in place, not of a link.
+  - >
+    „Über ARCHOS in Archicad“ now lands on its section also the first time, while the parts above it are still loading, and a model's project is named as the project in ARCHOS, not to be mistaken for the Archicad file.
+    While the window waits for Archicad it says „Verbindung zu Archicad wird geprüft“, and a long fold title takes a second line instead of being cut off.

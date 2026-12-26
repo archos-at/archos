@@ -19,7 +19,9 @@ from agent.common.data_sources import refused_door_call
 from agent.common.merged_routes import as_merged_call
 from agent.common.merged_routes import as_route_call
 from agent.common.merged_routes import merged_call
+from agent.common.merged_routes import only_reads
 from agent.common.merged_routes import route_of
+from agent.common.merged_routes import starts_model
 from agent.common.tool_call_scope import next_call_key
 from agent.common.tool_declaration import Member
 from agent.common.tool_declaration import Needs
@@ -53,9 +55,11 @@ from .client import call_tool_result
 from .connector_calls import asked_connector
 from .door_facts import RATE_LIMIT_STATUS
 from .door_facts import note_door_answer
+from .door_facts import open_model_of
 from .door_facts import rate_limited
 from .door_facts import refusal_failure
 from .door_facts import refused_look_failure
+from .open_model_rows import row_words
 from .page_sources import sent_with_sources
 from .pages import asked_page
 from .presenters import PresenterRefusal
@@ -80,9 +84,6 @@ SEARCH_TOOL = SERVER_TOOLS["search"].replace("-", "_")
 CALL_TOOL = SERVER_TOOLS["call"].replace("-", "_")
 
 DOOR_STEPS = {"describe-operation": "describe", "report-missing-operation": "report_missing"}
-
-_DOOR_STEP_FIELDS = {"describe": ("name", "field", "variant"), "report_missing": ("description", "category")}
-
 
 RATE_LIMITED = "Error: rate limited; nothing was changed. Call again in the next round, not in this one."
 
@@ -115,9 +116,15 @@ def _local_schema(schema: Any) -> Any:
     return schema
 
 
+_SERVER_TOOL_TEXTS = json.loads(META_TOOLS_PATH.read_text(encoding="utf-8"))["tools"]
+
+_DOOR_STEP_FIELDS = {
+    step: tuple(_SERVER_TOOL_TEXTS[tool]["inputSchema"]["properties"]) for tool, step in DOOR_STEPS.items()
+}
+
+
 def _meta_tools() -> dict[str, dict[str, Any]]:
-    tools = json.loads(META_TOOLS_PATH.read_text(encoding="utf-8"))["tools"]
-    return {step: tools[SERVER_TOOLS[step]] for step in MODEL_TOOLS}
+    return {step: _SERVER_TOOL_TEXTS[SERVER_TOOLS[step]] for step in MODEL_TOOLS}
 
 
 DESCRIPTIONS = {step: _local_names(tool["description"]) for step, tool in _meta_tools().items()}
@@ -202,24 +209,38 @@ def _observe(step: str, request: dict[str, Any], outcome: dict[str, Any]) -> Non
     emit_step_span(f"workspace.{step}", request, outcome)
 
 
-def _unreached(error: WorkspaceError, step: str) -> str:
+def _operation_called(arguments: dict[str, Any]) -> tuple[str, Any]:
+    return str(arguments.get("name") or "").strip(), arguments.get("input")
+
+
+def _may_have_written(error: WorkspaceError, step: str, arguments: dict[str, Any]) -> bool:
+    if step != "call" or not error.outcome_unknown:
+        return False
+    return not only_reads(*_operation_called(arguments))
+
+
+def _unreached(error: WorkspaceError, step: str, arguments: dict[str, Any]) -> str:
     if error.status == 429:
         return RATE_LIMITED
-    if step == "call" and error.outcome_unknown:
+    if _may_have_written(error, step, arguments):
         return (
-            f"Error reaching the workspace: {error}. If this call was to change something, the change may have been "
-            "made: read the current state before you say whether it worked, and do not repeat the call."
+            f"Error reaching the workspace: {error}. The change may have been made: read the current state before "
+            "you say whether it worked, and do not repeat the call."
         )
-    return (
-        f"Error reaching the workspace: {error}. Nothing was changed. Tell the person it did not work, and do "
-        "not retry in the same answer."
-    )
+    if error.outcome_unknown and step == "call" and starts_model(*_operation_called(arguments)):
+        return (
+            f"Error reaching the workspace: {error}. Nothing was changed. Do not repeat the call: it starts a model "
+            "the office pays for, and that may still be running."
+        )
+    if error.outcome_unknown:
+        return f"Error reaching the workspace: {error}. Nothing was changed. You may try once more."
+    return f"Error reaching the workspace: {error}. Nothing was changed, and calling again will not help."
 
 
-def failure_of(error: WorkspaceError, step: str) -> ActionFailure:
+def failure_of(error: WorkspaceError, step: str, arguments: dict[str, Any]) -> ActionFailure:
     if error.status == RATE_LIMIT_STATUS:
         return "busy"
-    return "unclear" if step == "call" and error.outcome_unknown else "unreachable"
+    return "unclear" if _may_have_written(error, step, arguments) else "unreachable"
 
 
 async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOutcome | None = None) -> ModelContent:
@@ -252,12 +273,13 @@ async def run_workspace(step: str, arguments: dict[str, Any], outcome: ActionOut
         result = await asyncio.to_thread(sent_with_sources, send, arguments)
     except WorkspaceError as exc:
         outcome.failed = True
-        outcome.failure = failure_of(exc, step)
+        outcome.failure = failure_of(exc, step, arguments)
         _observe(step, {"tool": SERVER_TOOLS[step]}, {"error": str(exc), "status": exc.status})
-        return _unreached(exc, step)
+        return _unreached(exc, step, arguments)
     text = result.text
     outcome.failed = result.is_error
     outcome.failure = refusal_failure(result) if step == "call" else refused_look_failure(result)
+    outcome.open_model = open_model_of(result)
     observed: dict[str, Any] = {"chars": len(text)}
     if rate_limited(result):
         _observe(step, {"tool": SERVER_TOOLS[step], "operation": arguments.get("name")}, {"status": 429})
@@ -362,14 +384,18 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelConte
         return await _run_beside_the_call(step, arguments, operation_named(str(arguments.get("name") or name)))
     outcome = ActionOutcome()
     own_row = presenter_for(name).row
+    route = route_of(name, input)
     row = (
         own_row(input or {})
         if own_row
         else ActionRow(
             "workspace",
-            target=route_of(name, input),
-            **asked_connector(name, input).on_the_row(),
-            **asked_page(name, input).on_the_row(),
+            target=route,
+            **{
+                **row_words(route, input or {}),
+                **asked_connector(name, input).on_the_row(),
+                **asked_page(name, input).on_the_row(),
+            },
         )
     )
     operation = operation_named(name)
@@ -389,6 +415,8 @@ async def run_call(name: str, input: dict[str, Any] | None = None) -> ModelConte
 
 async def call_operation(name: str, input: dict[str, Any] | None = None) -> ModelContent:  # noqa: A002 - the server's own argument name
     given = dict(input or {})
+    if name.strip().replace("_", "-") == CALL_OPERATION and isinstance(given.get("name"), str):
+        return await call_operation(given["name"], given.get("input"))
     key = given.get(IDEMPOTENCY_KEY) or idempotency_key()
     return await run_call(name, {**given, IDEMPOTENCY_KEY: key} if key else given)
 

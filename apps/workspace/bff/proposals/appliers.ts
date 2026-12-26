@@ -6,8 +6,10 @@ import { requireMayRememberFrom } from '@/lib/conversations/cross-project-use'
 import { requireMayLeaveConversation } from '@/lib/conversations/restricted-egress'
 import { requireConversationKeepsMemory } from '@/lib/conversations/temporary'
 import { requireResourceAccess } from '@/lib/sharing/access'
+import { confirmAcceptedFacts } from '@/lib/project-profile/patch-engine'
 import { patchProjectProfile } from '@/lib/project-profile/profile-service'
 import { addProjectMemoryItem, createOrganizationMemoryItem } from '@/lib/projects/service'
+import type { TaskChoices } from '@/lib/tasks/brief'
 import type { ConfirmedNorm, MemoryPayload, ProjectProfilePayload, ProposedChangeResult } from './types'
 
 export interface ApplyContext {
@@ -19,6 +21,8 @@ export interface ApplyContext {
   memoryScope?: 'project'
   proposalId?: string
   norms?: readonly ConfirmedNorm[]
+  without?: readonly string[]
+  task?: TaskChoices
 }
 
 const NOTE_LABEL_WORDS = 12
@@ -60,7 +64,7 @@ export async function applyProjectProfile(
   const origin = originConversationId ? { conversationId: originConversationId, locale } : undefined
   const label = payload.title
   try {
-    await patchProjectProfile(session, projectId, payload.patch, origin)
+    await patchProjectProfile(session, projectId, confirmAcceptedFacts(payload.patch, new Date().toISOString()), origin)
     return [{ label, ok: true }]
   } catch (error) {
     if (error instanceof ConflictError || error instanceof BadRequestError) {

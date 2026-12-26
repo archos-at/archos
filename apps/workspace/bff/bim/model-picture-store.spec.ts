@@ -3,7 +3,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const row = { id: '11111111-1111-4111-8111-111111111111', status: 'ready', runId: '22222222-2222-4222-8222-222222222222' as string | null, fileId: null as string | null, drawn: false }
+const row = { id: '11111111-1111-4111-8111-111111111111', status: 'ready', newerVersion: null as string | null, runId: '22222222-2222-4222-8222-222222222222' as string | null, fileId: null as string | null, drawn: false }
 let rows: Array<typeof row> = []
 
 vi.mock('@/lib/db', () => ({ getDb: () => ({ select: () => ({ from: () => ({ where: () => ({ limit: async () => rows }) }) }) }) }))
@@ -39,6 +39,7 @@ describe('a model’s picture', () => {
   it.each([
     ['no model was read', []],
     ['its model is being read', [{ ...row, status: 'extracting' }]],
+    ['a newer version of its model is being read', [{ ...row, newerVersion: 'reading' }]],
     ['its model could not be read', [{ ...row, status: 'failed' }]],
     ['the drawing found nothing to draw', [{ ...row, drawn: true }]],
   ])('is not to be waited for when %s', async (_when, found) => {

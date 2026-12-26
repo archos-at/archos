@@ -12,17 +12,11 @@ export const whatsNew = {
   newer: 'Newest weeks',
   older: 'Older weeks',
   pageLabel: 'Pages of weeks',
-  notice: {
-    title: 'New this week',
-    open: 'See everything new',
-    close: 'Close',
-    stop: "Don't show again",
-  },
   settings: {
     title: "What's new",
-    description: 'Once a week, a short note on what changed in {productName}.',
-    label: 'Show the weekly summary as a notice',
-    hint: "Shows each new week's summary once. Every change stays in the user menu under What's new.",
+    description: "What changed in {productName} is in the user menu under What's new.",
+    label: 'Mark new weeks in the user menu',
+    hint: "What's new says “New” there until you open the page.",
     failed: 'The setting could not be saved. Try again.',
   },
   areas: {

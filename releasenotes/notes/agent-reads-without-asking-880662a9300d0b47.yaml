@@ -1,0 +1,11 @@
+---
+# area: agents
+# date: 2026-12-25
+improvements:
+  - >
+    A connected assistant such as Claude now has separate tools for reading,
+    changing and deleting in ARCHOS, so you can decide for each whether it asks
+    first; an edit made with the changing tool replaces what stood there. Set
+    your permissions again, because what you allowed or blocked for the former
+    single tool does not carry over: if you had blocked it, the three new tools
+    are not blocked.

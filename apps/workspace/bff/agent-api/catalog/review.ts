@@ -136,6 +136,7 @@ export const reviewOperations = [
       '`fields.ifMatch`, the `contentHash` last read (else 409). A draft not yours from this chat: a proposal. Then the ' +
       'person files or submits it.',
     method: 'POST',
+    destructive: true,
     path: '/api/documents/[id]/versions/[versionId]/file',
     params: versionParams,
     body: uploadBodySchemaWith({
@@ -317,6 +318,7 @@ export const reviewOperations = [
   },
   {
     name: 'annotation-recheck',
+    startsModel: true,
     domain: 'review',
     summary: 'Recheck an older revision’s open marks here',
     description:
@@ -450,6 +452,7 @@ export const reviewOperations = [
 
   {
     name: 'document-revision-compare',
+    startsModel: true,
     domain: 'review',
     summary: 'Compare a document visually with the one it replaces',
     description:

@@ -81,6 +81,13 @@ export const documentFileQuerySchema = z.object({
     .optional()
     .describe('A published or superseded version, from document-version-get `view: list`.'),
   download: z.string().max(8).optional(),
+  form: z
+    .enum(['pages', 'original'])
+    .optional()
+    .describe(
+      'pages: what the viewer draws, a PDF or a picture (the default of a direct call). original: the stored file itself, ' +
+        'an .xlsx as .xlsx (the default in a script-run script). No effect with versionId.'
+    ),
 })
 
 export const documentDownloadQuerySchema = z.object({

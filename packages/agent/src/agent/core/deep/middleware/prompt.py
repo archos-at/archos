@@ -28,6 +28,7 @@ from agent.common.question_language import trace_metadata as question_language_m
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import parse_shelf
 from agent.common.source_kinds import shelf_qualifier
+from agent.common.turn_clock import time_line
 from agent.core.deep.context import ChatTurnContext
 from agent.core.deep.head import head_messages
 from agent.core.deep.stack import BuildContext
@@ -36,6 +37,7 @@ from agent.core.prompt import DOOR_TOOL
 from agent.core.prompt import PROMPTS_DIR
 from agent.core.prompt import answer_excerpt_block
 from agent.core.prompt import answer_places_line
+from agent.core.prompt import answer_read_in_line
 from agent.core.prompt import focus_element_block
 from agent.core.prompt import focus_file_path
 from agent.core.prompt import focus_passage_block
@@ -231,9 +233,14 @@ def render_turn_note(context: ChatTurnContext, tool_names: Sequence[str]) -> str
     workspace = (
         f"## Workspace\n<workspace_state>\n{turn.workspace_block}\n</workspace_state>" if turn.workspace_block else None
     )
-    head = "\n".join(part for part in (f"Date: {office_today().isoformat()}", _user_line(turn.user_info)) if part)
+    head = "\n".join(
+        part
+        for part in (f"Date: {office_today().isoformat()}", _user_line(turn.user_info), answer_read_in_line(turn))
+        if part
+    )
     sections = (
         head,
+        time_line(),
         _focus(turn, tool_names),
         attached_files_paragraph(turn.focus_file_name),
         focus_region_block(turn, tool_names),

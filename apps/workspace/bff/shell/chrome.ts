@@ -5,6 +5,7 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { getNavFlags, type NavFlags } from '@/lib/authz/nav'
 import {
+  isCadConnectorEnabled,
   isInboundMailEnabled,
   isAutomationEnabled,
   isSkillsEnabled,
@@ -16,6 +17,8 @@ import { lastProjectActivityByUser } from '@/lib/conversations/repository'
 import { listOpenIntakes } from '@/lib/project-intake/repository'
 import type { SetupStep } from '@/lib/project-intake/types'
 import { bestEffort } from '@/lib/best-effort'
+import { offersTo, type OffersToPerson } from '@/lib/features/offers-of'
+import { isSetupOffered } from '@/lib/cad/offer'
 import { getOrganizationDisplayName, switchableOrganizations } from '@/lib/organizations/service'
 import { findOrganization } from '@/lib/organizations/repository'
 import { ensureOrganizationRow } from '@/lib/organizations/home-country-row'
@@ -47,7 +50,10 @@ export interface ShellChrome {
   tours: TourEligibility
   whatsNew: WhatsNewNoticeState | null
   personInks: PersonInks
+  cadSetupOffered: boolean
+  cadAvailable: boolean
   officeLook: OfficeLookRights
+  featureOffers: OffersToPerson | null
 }
 
 export interface OfficeLookRights {
@@ -85,7 +91,10 @@ function emptyChrome(): ShellChrome {
     tours: NO_TOURS,
     whatsNew: null,
     personInks: {},
+    cadSetupOffered: false,
+    cadAvailable: false,
     officeLook: NO_OFFICE_LOOK,
+    featureOffers: null,
   }
 }
 
@@ -135,6 +144,10 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
   const { organizationId, userId } = session
   const personInks = organizationId ? bestEffort('person inks', () => officeInks(organizationId, userId)) : Promise.resolve(null)
 
+  const cadSetupOffered = organizationId ? bestEffort('the offer to set the CAD program up', () => isSetupOffered(session as AuthorizedSession)) : null
+
+  const featureOffers = organizationId ? bestEffort('feature offers', () => offersTo(session as AuthorizedSession)) : null
+
   const shellProjects = session.organizationId
     ? loadShellProjects(session as AuthorizedSession)
     : Promise.resolve(NO_PROJECTS)
@@ -182,6 +195,8 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
     tours,
     whatsNew,
     personInks: (await personInks) ?? {},
+    cadSetupOffered: (await cadSetupOffered) ?? false,
+    cadAvailable: Boolean(organizationId) && isCadConnectorEnabled(session),
     officeLook: organizationId
       ? {
           canManage: hasPermission(session, ORG_PERMISSIONS.designSystemsManage),
@@ -189,5 +204,6 @@ export async function resolveShellChrome(): Promise<ShellChrome> {
           holder: `${organizationId}:${userId}`,
         }
       : NO_OFFICE_LOOK,
+    featureOffers: await featureOffers,
   }
 }

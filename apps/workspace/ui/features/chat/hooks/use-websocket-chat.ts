@@ -14,7 +14,7 @@ import { useChatStore } from '../store'
 import { isTransientConnectionError } from '@/features/layout/lib/thread-phase'
 import { registerStopStreamingHandler, runningTurnIn } from '../stores/messages-store'
 import type { RespondToInteraction } from '../stores/interaction-store'
-import { openQuestionIn, replyTurnId } from '../lib/turn-selectors'
+import { answerTo, openQuestionIn, replyTurnId } from '../lib/turn-selectors'
 import { useConnectionRecovery } from './use-connection-recovery'
 import { useEffortStore } from '../stores/effort-store'
 import { capturePosthog } from '@/lib/analytics/posthog'
@@ -51,6 +51,8 @@ import {
 import { discoverBudgetFailureMessage } from '../lib/budget-failure-message'
 import { ownsUnansweredTurnIn } from '../lib/turn-ownership'
 import { viewerClientTools } from '../lib/viewer-actions'
+import { answerReadIn } from '@/shared/answer-read-in'
+import { askedOnComputer } from '@/shared/asked-on-computer'
 import { ownProjectOf } from '../lib/own-project'
 import { titledByFirstMessage } from '../lib/conversation-title'
 
@@ -377,6 +379,8 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         data_source_count: dataSourcesForMessage?.length ?? null,
       })
       const clientTools = viewerClientTools()
+      const readIn = answerReadIn()
+      const computer = askedOnComputer()
       const question: UserMessage = {
         type: 'user_message',
         conversation_id: conversationId,
@@ -397,6 +401,8 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         ...(clientTools.length ? { client_tools: clientTools } : {}),
         ...(answerExcerpt ? { answer_excerpt: answerExcerpt.text } : {}),
         ...(beside ? { beside_document_id: beside.documentId, beside_file_name: beside.fileName } : {}),
+        ...(readIn ? { answer_read_in: readIn } : {}),
+        ...(computer ? { asked_on_computer: computer } : {}),
       }
       const isWanted = () => useChatStore.getState().turns[messageId]?.phase === 'running'
       afterTemporarySettled(conversationId, () => {
@@ -569,14 +575,12 @@ export const useWebSocketChat = (options: UseWebSocketChatOptions = {}): UseWebS
         (m) => m.messageType === 'prompt' && m.promptId === pending.interactionId
       )
       if (prompt) respondToPrompt(prompt.id, response)
-      if (!waiting) beginTurn(currentConversation.id, replyTurnId(currentConversation.id, pending))
-      ensureDriver(currentConversation.id).deliver({
-        type: 'interaction_response',
-        conversation_id: currentConversation.id,
-        turn_id: pending.turnId,
-        interaction_id: pending.interactionId,
-        answer: pending.input === 'choice' ? { option_id: response } : { text: response },
-      })
+      const answer = answerTo(pending, currentConversation.id, response)
+      const driver = ensureDriver(currentConversation.id)
+      if (waiting) return driver.deliver(answer)
+      const turnId = replyTurnId(currentConversation.id, pending)
+      beginTurn(currentConversation.id, turnId)
+      driver.reply(turnId, answer)
     },
     [respondToPrompt, ensureDriver]
   )

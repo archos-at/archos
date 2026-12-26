@@ -92,12 +92,12 @@ def _refused(status: int, text: str) -> dict[str, Any]:
 
 
 MEASURED = MeasurementSource(
-    headline="clearWidth",
+    headline="passageWidth",
     statement="gemessen: 0.9 m (±5 mm)",
     provenance="computed",
     value_text="0.9 m",
     tolerance_text="±5 mm",
-    method="clearWidth",
+    method="passageWidth",
     elements=(MeasuredElement(global_id=DOOR_ID, name="Tür T03", ifc_type="IfcDoor"),),
     model="haus.ifc",
 )
@@ -130,7 +130,7 @@ CALLS: tuple[tuple[str, dict[str, Any], dict[str, Any]], ...] = (
     ),
     (
         "ifc-measure",
-        {"operation": "measure", "global_id": DOOR_ID, "measure": "clearWidth"},
+        {"operation": "measure", "global_id": DOOR_ID, "measure": "passageWidth"},
         _answer(
             f"Tür T03 ({DOOR_ID}): gemessen: 0.9 m (±5 mm)\n"
             "Messwerte in diesem Ergebnis: 1 value with provenance declared or measured.",
@@ -139,7 +139,7 @@ CALLS: tuple[tuple[str, dict[str, Any], dict[str, Any]], ...] = (
                 "read": {"status": "ok"},
                 "data": {
                     "tool": "ifc_measure",
-                    "operation": "measure clearWidth",
+                    "operation": "measure passageWidth",
                     "about": "Messwerte",
                     "content": {"payload": {"from": [DOOR_ID]}},
                 },
@@ -262,8 +262,8 @@ async def test_a_turn_is_the_same_when_every_door_text_says_x(door) -> None:
         "dxf_measure (read)",
         "list_files (read)",
         "comment-list (read)",
-        "project-member-add (proposed)",
     ]
+    assert [offer.split(":")[0] for offer in said["evidence"]["offers"]] == ["project-member-add (proposed)"]
     assert OWN_COMMENT["text"] not in json.dumps(said["evidence"], ensure_ascii=False)
     assert said["work"]["proposed"][0]["ref"] == PROPOSAL_ID
     assert said["measured"] and said["rate_limited"] and len(said["rows"]) == len(CALLS)

@@ -65,8 +65,15 @@ export async function fetchDraftFromBackend(
 
 const draftListSchema = z.object({ drafts: z.array(z.object({ path: z.string() })) })
 
+/** The agent host answers 404 for a chat without a draft, which here is an empty list. */
+const noDrafts = (error: unknown): null => {
+  if (error instanceof NotFoundError) return null
+  throw error
+}
+
 export async function listDraftPathsInBackend(conversationId: string): Promise<string[]> {
-  const response = await callBackend(draftsUrl(conversationId), { method: 'GET', headers: backendHeaders() })
+  const response = await callBackend(draftsUrl(conversationId), { method: 'GET', headers: backendHeaders() }).catch(noDrafts)
+  if (!response) return []
   const parsed = draftListSchema.safeParse(await response.json().catch(() => null))
   if (!parsed.success) throw new UpstreamError('Draft preview answered unexpectedly')
   return parsed.data.drafts.map((draft) => draft.path)

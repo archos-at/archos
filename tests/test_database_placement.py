@@ -53,11 +53,12 @@ def test_a_table_the_backend_creates_is_listed_under_jobs(table, source):
 @pytest.mark.parametrize("manifest", sorted(BACKFILLS.glob("*/backfill.json")), ids=lambda p: p.parent.name)
 def test_a_sql_backfill_touches_only_tables_of_the_database_it_names(manifest):
     spec = json.loads(manifest.read_text(encoding="utf-8"))
-    if spec.get("kind") != "sql":
-        pytest.skip("not a SQL backfill")
+    scripts = [spec[key] for key in ("dryRun", "apply", "count") if key in spec]
+    if not scripts:
+        pytest.skip("no SQL")
     database = spec.get("database", "app")
     elsewhere = set().union(*(tables for name, tables in documented().items() if name != database))
-    for script in (spec["dryRun"], spec["apply"]):
+    for script in scripts:
         sql = (manifest.parent / script).read_text(encoding="utf-8")
         named = set(re.findall(r"\b(?:UPDATE|FROM|INTO|JOIN)\s+(\w+)|to_regclass\('(\w+)'\)", sql, flags=re.IGNORECASE))
         wrong = {name for pair in named for name in pair if name} & elsewhere

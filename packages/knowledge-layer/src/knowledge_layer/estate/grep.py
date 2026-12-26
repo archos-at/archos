@@ -35,6 +35,8 @@ from .backend import _page_hit
 from .backend import _render
 from .backend import estate_file
 from .backend import pages_label
+from .decisions import Looked
+from .decisions import beside_documents
 from .glob import limited_to
 from .narrowing import FilesByDocument
 from .narrowing import Narrowing
@@ -162,9 +164,11 @@ async def search(
     outcome = ActionOutcome()
     try:
         with lane_tool_scope("grep"):
-            result = await _search(
-                backend, pattern, path, glob, output_mode, max_count, mode, stemmed, context, retriever, outcome
-            )
+            query, around = _asked_query(pattern, path, output_mode, mode, stemmed, context)
+            looked = Looked(query, path, glob, output_mode, around, max_count)
+            documents = mount_of_path(path) != "decisions"
+            result = await _search(backend, looked, retriever, outcome) if documents else ToolOutput("")
+            result = await beside_documents(backend, looked, result, outcome)
     except GrepRefused as refusal:
         result = ToolOutput(str(refusal), status="error")
     except BaseException:
@@ -175,37 +179,25 @@ async def search(
     return result
 
 
-def _asked_query(pattern: str, path: str | None, mode: str, stemmed: bool, context: int) -> tuple[Query, int] | str:
+def _asked_query(
+    pattern: str, path: str | None, output_mode: str, mode: str, stemmed: bool, context: int
+) -> tuple[Query, int]:
+    if output_mode not in OUTPUT_MODES:
+        raise GrepRefused('`output_mode` is "files_with_matches", "content" or "count".')
     try:
         lines = max(0, min(int(context or 0), MAX_CONTEXT_LINES))
         query = compile_query(pattern, mode, stemmed)
         parse_estate_path(path, directory=True)
-    except (GrepRefused, PathRefused) as refusal:
-        return str(refusal)
-    except TypeError, ValueError:
-        return f"`context` is a number of lines from 0 to {MAX_CONTEXT_LINES}."
+    except PathRefused as refusal:
+        raise GrepRefused(str(refusal)) from refusal
+    except (TypeError, ValueError) as error:
+        raise GrepRefused(f"`context` is a number of lines from 0 to {MAX_CONTEXT_LINES}.") from error
     return query, lines
 
 
-async def _search(
-    backend: Any,
-    pattern: str,
-    path: str | None,
-    glob: str | None,
-    output_mode: str,
-    max_count: int | None,
-    mode: str,
-    stemmed: bool,
-    context: int,
-    retriever: Any,
-    outcome: Any,
-) -> ToolOutput:
-    if output_mode not in OUTPUT_MODES:
-        return ToolOutput('`output_mode` is "files_with_matches", "content" or "count".', status="error")
-    asked = _asked_query(pattern, path, mode, stemmed, context)
-    if isinstance(asked, str):
-        return ToolOutput(asked, status="error")
-    query, context_lines = asked
+async def _search(backend: Any, looked: Looked, retriever: Any, outcome: Any) -> ToolOutput:
+    query, path, glob, output_mode = looked.query, looked.path, looked.glob, looked.output_mode
+    context_lines, max_count = looked.context, looked.max_count
     listable = await backend.listable_files(mount_of_path(path))
     parsed = limited_to(listable, path) if path and path.strip() not in ("", "/") else None
     if parsed is not None and parsed.mount is None:
@@ -544,6 +536,11 @@ def _next() -> str:
 
 
 def _no_match(query: Query, where: str, searched: int, gaps: Sequence[Gap]) -> str:
+    if searched == 0 and not gaps:
+        return (
+            f'Nothing was searched for "{query.pattern}": {where} holds no file this turn can read. This is NOT a '
+            "no: it says nothing about the wording of documents that are not here."
+        )
     if any(gap.reason != "capped" for gap in gaps):
         return "\n".join(
             [

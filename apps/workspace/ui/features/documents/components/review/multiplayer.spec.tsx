@@ -357,14 +357,14 @@ describe('the changes lens on the sheet', () => {
       expect(pin(2).closest('[data-annotation-id]')).not.toHaveClass('opacity-40')
     })
 
-    it('stands off its point on a short leader, a dot in the pin’s ink on the point, where the layout moves it', () => {
+    it('stands off its point on a short leader, its tip turned to it, a dot in the pin’s ink on the point, where the layout moves it', () => {
       const tags = new Map([
         ['ann_touched', { slot: 6, dx: 12, dy: 19, end: { x: 24, y: 7 } }],
         ['ann_mine', { slot: 0, dx: 0, dy: 0, end: null }],
       ])
       renderLayerWith(lens(null), { lens: false, tags })
       expect(pin(1)).toHaveAttribute('data-led')
-      expect(pin(1)).not.toHaveClass('rounded-bl-none')
+      expect(pin(1)).toHaveClass('rounded-tl-none')
       expect(pin(2)).not.toHaveAttribute('data-led')
       expect(pin(3)).not.toHaveAttribute('data-led')
       expect(screen.getAllByTestId('plan-tag-leader')).toHaveLength(1)

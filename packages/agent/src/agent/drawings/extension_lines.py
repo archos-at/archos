@@ -52,7 +52,8 @@ def _lines_ending_at_mark(sheet: Sheet, mark: Point, direction: Point) -> set[in
     mx, my = mark
     reach = PAST_MARK_PT
     near = index_of(sheet).near_box(mx - reach, my - reach, mx + reach, my + reach)
-    return {int(index) for index in near if _ends_at_mark(sheet.segments.ends(index), mark, direction)}
+    through = index_of(sheet).touching(near, mark, direction, 0.0, 2 * ON_MARK_PT)
+    return {index for index in through if _ends_at_mark(sheet.segments.ends(index), mark, direction)}
 
 
 def _ends_at_mark(ends: tuple[float, float, float, float], mark: Point, direction: Point) -> bool:

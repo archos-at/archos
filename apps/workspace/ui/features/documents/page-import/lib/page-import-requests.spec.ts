@@ -27,6 +27,7 @@ const VIEW: PageView = {
   siblings: [],
   children: [],
   links: [],
+  linksCut: false,
   linkedFrom: [],
 }
 

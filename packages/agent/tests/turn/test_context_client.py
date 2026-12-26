@@ -73,6 +73,13 @@ def test_posts_only_query_and_echoes_signed_requester_bytes(request_context, ope
     assert opener.open.call_args.kwargs["timeout"] == client.REQUEST_TIMEOUT_SECONDS
 
 
+def test_names_the_computer_the_question_was_typed_on(request_context, opener, monkeypatch):
+    monkeypatch.setenv("FRONTEND_INTERNAL_URL", "http://bff:3000/")
+    computer = "0b8f2a8e-5a1c-4c62-9f0e-3d7d0e6b1a11"
+    client.fetch_turn_context(request_context, query="Wie hoch?", asked_on_computer=computer)
+    assert json.loads(opener.open.call_args.args[0].data) == {"query": "Wie hoch?", "askedOnComputer": computer}
+
+
 @pytest.mark.parametrize("query", [None, "", "  \n "])
 def test_empty_query_is_omitted(request_context, opener, query):
     client.fetch_turn_context(request_context, query=query)
@@ -359,3 +366,13 @@ def test_temporary_is_true_only_when_the_bff_says_so(request_context, opener, se
     _answer(opener, **({} if sent is None else {"temporary": sent}))
 
     assert client.fetch_turn_context(request_context).temporary is read
+
+
+def test_the_run_a_chat_opened_with_arrives_whole_and_an_older_bff_sends_none(request_context, opener):
+    data = {"projectContext": None, "projectMemory": None, "orgInstructions": None}
+    run = "CONVERSATION_RUN v1\nassignment:\nWas ist neu?\n\nresult:\n" + "Zeile\n" * 3000
+    opener.open.return_value.read.return_value = json.dumps({"data": {**data, "conversationRun": run}}).encode("utf-8")
+    assert client.fetch_turn_context(request_context).conversation_run == run.strip()
+
+    opener.open.return_value.read.return_value = json.dumps({"data": data}).encode("utf-8")
+    assert client.fetch_turn_context(request_context).conversation_run is None

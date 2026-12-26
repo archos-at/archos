@@ -109,11 +109,26 @@ def _lessons(context: ChatTurnContext) -> str:
     return render_lessons_block(context.turn.platform_lessons) or ""
 
 
+def _decision_log(context: ChatTurnContext) -> str:
+    return _section(
+        "Decision log",
+        context.turn.decision_log,
+        "What the project decided, newest first, and what is still open. Only `holds` holds; name the number when an "
+        "answer rests on one, and say so when something contradicts one. `project-get` `view: decisions` reads all of "
+        "them and finds words with `query`; internal ones stand only there. When the person says that something was "
+        "decided, by them or by somebody else, offer to record it with `memory-change` `act: decision-record`, once "
+        "and in their words. A leaning is an open question, and your own recommendation is no decision.",
+    )
+
+
 def _proposals(context: ChatTurnContext) -> str:
     return _section(
         "Decided proposals",
         context.turn.proposal_decisions,
-        "`accepted` is settled, `declined` is raised again only with new evidence.",
+        "`accepted` is settled. `taken back` was accepted and undone since, so the model stands as before it. "
+        "`declined` you raise again only with new evidence; when the person asks for it, do it. "
+        "A line is one past decision with its own count and moment, never the proposal at hand: "
+        "a model change counts the elements it wrote then, so name what it changed, how many and when.",
     )
 
 
@@ -142,6 +157,16 @@ def _reviews(context: ChatTurnContext) -> str:
         "Reviewed drafts",
         context.turn.review_decisions,
         "Revise the filed draft to what the person wrote and file it again.",
+    )
+
+
+def _run(context: ChatTurnContext) -> str:
+    return _section(
+        "The run this chat opened with",
+        context.turn.conversation_run,
+        "This chat began with an automatic run of a task: what it was asked and what it answered, which the person "
+        "sees above their first message. Answer follow-ups from it as from your own earlier answer. Its citation "
+        "numbers are not in this conversation: look a source up again before you cite it.",
     )
 
 
@@ -182,6 +207,7 @@ HEAD_PARTS: tuple[HeadPart, ...] = (
     _part("project.law.parcel", f"{CONTEXT_ROOT}project/law.md", _parcel, "parcel_note", stable=True),
     _part("project.folders", f"{CONTEXT_ROOT}project/folders.md", _folders, "folder_descriptions", stable=True),
     _part("platform.lessons", f"{CONTEXT_ROOT}platform/lessons.md", _lessons, "platform_lessons", stable=False),
+    _part("project.log", f"{CONTEXT_ROOT}project/decision-log.md", _decision_log, "decision_log", stable=False),
     _part("project.decisions", f"{CONTEXT_ROOT}project/decisions.md", _proposals, "proposal_decisions", stable=False),
     _part("office.memory", f"{CONTEXT_ROOT}office/memory.md", _office_notes, "office_memory", stable=False),
     _part("project.memory", f"{CONTEXT_ROOT}project/memory.md", _notes, "project_memory", stable=False),
@@ -192,6 +218,7 @@ HEAD_PARTS: tuple[HeadPart, ...] = (
         "review_decisions",
         stable=False,
     ),
+    _part("conversation.run", f"{CONTEXT_ROOT}conversation/run.md", _run, "conversation_run", stable=False),
     _part(PERSONAL, f"{CONTEXT_ROOT}me/memory.md", _personal, "personal_memory", stable=False),
 )
 PARTS = {part.id: part for part in HEAD_PARTS}

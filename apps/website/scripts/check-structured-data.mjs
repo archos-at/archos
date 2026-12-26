@@ -16,6 +16,7 @@ import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { TOPICS, topicPath } from '../src/i18n/knowledge-paths.ts'
 
 const CLIENT = fileURLToPath(new URL('../dist/client/', import.meta.url))
 const BLOG = fileURLToPath(new URL('../src/content/blog/', import.meta.url))
@@ -44,9 +45,19 @@ const REQUIRED = {
   Question: ['name', 'acceptedAnswer'],
   Answer: ['text'],
   BlogPosting: ['headline', 'datePublished', 'author', 'publisher', 'image', 'mainEntityOfPage'],
+  Dataset: ['name', 'description', 'creator', 'distribution'],
+  DataDownload: ['contentUrl', 'encodingFormat'],
+  DefinedTermSet: ['@id', 'name', 'url'],
+  DefinedTerm: ['@id', 'name', 'description', 'url', 'inDefinedTermSet'],
+  WebPage: ['@id', 'url', 'name', 'description', 'lastReviewed', 'publisher', 'citation'],
+  CreativeWork: ['name', 'url'],
   Person: ['name'],
   PostalAddress: ['streetAddress', 'postalCode', 'addressLocality', 'addressCountry'],
 }
+
+const TOPIC_TYPES = new Map(
+  TOPICS.flatMap((topic) => ['de', 'en'].map((locale) => [topicPath(topic, locale), ['WebPage', 'FAQPage', ...(topic.startsWith('glossary/') ? ['DefinedTerm'] : [])]])),
+)
 
 /** Fields that would claim what has no evidence (Belegpflicht). */
 const FORBIDDEN = { SoftwareApplication: ['offers', 'aggregateRating', 'review'] }
@@ -111,6 +122,7 @@ function checkPage(page, html) {
     for (const field of FORBIDDEN[node['@type']] ?? []) if (field in node) problems.push(`${page}: ${node['@type']} claims ${field}`)
   }
   const types = all.map((n) => n['@type'])
+  for (const type of TOPIC_TYPES.get(page) ?? []) if (!types.includes(type)) problems.push(`${page}: knowledge page without ${type}`)
   const noindex = /<meta name="robots" content="noindex"/.test(html)
   const isHome = page === '/' || page === '/en/'
   if (isHome && !types.includes('SoftwareApplication')) problems.push(`${page}: home without SoftwareApplication`)
@@ -126,6 +138,13 @@ function checkPage(page, html) {
   if (questions > 0) {
     if (!faq) problems.push(`${page}: renders an FAQ without FAQPage`)
     else if (faq.mainEntity.length !== questions) problems.push(`${page}: FAQPage has ${faq.mainEntity.length} questions, the page ${questions}`)
+  }
+  const offered = [...html.matchAll(/<a [^>]*href="(\/[^"]+\.(?:zip|csv|md))"/g)].map((m) => m[1])
+  const described = all.filter((n) => n['@type'] === 'DataDownload').map((n) => new URL(n.contentUrl).pathname)
+  for (const file of offered) if (!described.includes(file)) problems.push(`${page}: offers ${file} without a Dataset`)
+  for (const file of described) {
+    if (!offered.includes(file)) problems.push(`${page}: a Dataset names ${file}, which the page does not offer`)
+    if (!statSync(join(CLIENT, file), { throwIfNoEntry: false })?.isFile()) problems.push(`${page}: a Dataset names ${file}, which is not built`)
   }
   if (POSTS.delete(page) && !types.includes('BlogPosting')) problems.push(`${page}: blog post without BlogPosting`)
 }

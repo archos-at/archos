@@ -240,7 +240,7 @@ async function readableFolderName(session: AuthorizedSession, folderId: string):
   return folder.name
 }
 
-const PERSON_KEYS: ReadonlySet<string> = new Set(['userId', 'userIds', 'memberId', 'assigneeId'])
+const PERSON_KEYS: ReadonlySet<string> = new Set(['userId', 'userIds', 'memberId', 'assigneeId', 'decidedByUserId'])
 
 function personIds(value: unknown, depth: number, into: Set<string>): void {
   if (depth > MAX_DEPTH) return

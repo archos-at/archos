@@ -39,6 +39,7 @@ export interface UserMessageProps {
   side?: 'end' | 'start'
   answerExcerpt?: string
   files?: ReactNode
+  sentAutomatically?: boolean
 }
 
 export const UserMessage: FC<UserMessageProps> = ({
@@ -51,6 +52,7 @@ export const UserMessage: FC<UserMessageProps> = ({
   side,
   answerExcerpt,
   files,
+  sentAutomatically = false,
 }) => {
   const t = useTranslations(chatCopy)
   const [copied, raiseCopied] = useTransientFlag()
@@ -119,7 +121,11 @@ export const UserMessage: FC<UserMessageProps> = ({
         </div>
 
         {timestamp && (
-          <span className="text-subtle mr-[14px] mt-1 text-xs">{formatTime(timestamp, locale)}</span>
+          <span className="text-subtle mr-[14px] mt-1 text-xs">
+            {sentAutomatically
+              ? t('sentAutomatically', { time: formatTime(timestamp, locale) })
+              : formatTime(timestamp, locale)}
+          </span>
         )}
       </div>
     )

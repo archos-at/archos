@@ -23,7 +23,7 @@ export function useMessageAuthorship({
     let previousAuthorKey: string | null = null
     for (const message of displayableMessages) {
       const isUserMessage = message.messageType === 'user' || message.role === 'user'
-      if (!isUserMessage) {
+      if (!isUserMessage || message.sentAutomatically) {
         previousAuthorKey = null
         continue
       }

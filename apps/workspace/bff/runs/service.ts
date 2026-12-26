@@ -1,5 +1,4 @@
 import 'server-only'
-import { v5 as uuidv5 } from 'uuid'
 import { BadRequestError, ConflictError, NotFoundError, UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
@@ -23,8 +22,11 @@ import {
 import { jobScopeOf, signJobRequestContext } from '@/lib/jobs/request-envelope'
 import { inboxGroupKey } from '@/lib/inbox/registry'
 import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
+import { approverNames } from '@/lib/tasks/brief-view'
+import { runApprovalOf } from '@/lib/tasks/list-projection'
 import * as taskRepository from '@/lib/tasks/repository'
 import { requireMaySeeSubject } from '@/lib/tasks/subject-access'
+import { runMessageId } from '@/lib/tasks/task-thread'
 import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
 import { RUN_REPORT_MAX_CHARS, type RunViewQuery } from '@/lib/tasks/task-wire'
 import { requireResourceAccess } from '@/lib/sharing/access'
@@ -44,10 +46,6 @@ export const RUN_TITLE_METADATA_KEY = 'run_title'
 export interface CreateRunMessageOptions {
   title?: string | null
   at?: Date
-}
-
-export function runMessageId(runId: string): string {
-  return uuidv5(`grid:run:${runId}`, uuidv5.URL)
 }
 
 export async function createRunMessage(
@@ -190,11 +188,7 @@ async function notifyWaiting(run: TaskRun, before: RunLedger, after: RunLedger):
   const groupKey = inboxGroupKey('task_run.waiting', 'project', run.projectId, run.id)
   try {
     if (!isWaiting) {
-      const legacyGroupKey = `job.waiting${groupKey.slice('task_run.waiting'.length)}`
-      await resolveInboxItemsFor([
-        { organizationId: run.organizationId, recipientUserId: run.requesterUserId, groupKey },
-        { organizationId: run.organizationId, recipientUserId: run.requesterUserId, groupKey: legacyGroupKey },
-      ])
+      await resolveInboxItemsFor([{ organizationId: run.organizationId, recipientUserId: run.requesterUserId, groupKey }])
       return
     }
     await emitInboxItems([
@@ -278,9 +272,11 @@ export async function getRunView(
   if (!run) throw new NotFoundError('Unknown run')
   await requireMaySeeSubject(session, projectId, run, 'Unknown run')
   const message = await runMessageOf(run)
+  const result = await resultMessageOf(run, message)
   const view: RunView = {
     ...viewOf(run, message),
-    report: await reportOf(session, run, message),
+    report: await reportOf(session, run, result),
+    ...(run.filingStatus ? { approval: runApprovalOf(run, await approverNames(run.organizationId, [run])) } : {}),
   }
   if (query.include === 'stream') return { ...view, backendJobId: run.backendJobId }
   if (query.include === 'times') return { ...view, createdAt: run.createdAt.toISOString(), updatedAt: run.updatedAt.toISOString() }
@@ -291,6 +287,12 @@ async function runMessageOf(run: TaskRun): Promise<Message | null> {
   return run.conversationId && run.runMessageId
     ? findMessageInConversation(run.conversationId, run.runMessageId)
     : null
+}
+
+async function resultMessageOf(run: TaskRun, runMessage: Message | null): Promise<Message | null> {
+  return run.conversationId && run.resultMessageId
+    ? findMessageInConversation(run.conversationId, run.resultMessageId)
+    : runMessage
 }
 
 function viewOf(run: TaskRun, message: Message | null): RunView {
@@ -361,6 +363,12 @@ export async function cancelRun(
 ): Promise<RunView> {
   const run = await requireRunActor(session, projectId, runId)
   if (!isActiveTaskRunStatus(run.status)) throw new ConflictError('This run has already ended')
+  if (run.status === 'waiting') {
+    const ended = await taskRepository.closeActiveRun(run.id, run.organizationId, { status: 'interrupted', error: null })
+    if (!ended) throw new ConflictError('This run has already ended')
+    await settleRunLedger(ended, { status: 'interrupted' })
+    return runView(ended)
+  }
   if (!run.backendJobId) throw new ConflictError('This run has no backend job to cancel')
 
   try {

@@ -48,6 +48,7 @@ export const SYSTEM_ACTORS = {
   memoryJudge: 'system:memory_judge',
   inboundMail: 'system:inbound_mail',
   knowledgeCarry: 'system:knowledge-carry',
+  cadDevices: 'system:cad_devices',
 } as const
 
 function requestContext(request?: Request): { location: string; userAgent?: string } {

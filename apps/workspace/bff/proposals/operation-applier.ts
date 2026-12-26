@@ -1,14 +1,17 @@
 import 'server-only'
 import { z } from 'zod'
-import { UnprocessableError } from '@/lib/api/errors'
-import { callOperation, checkedInput, OperationInputError, validateOperationInput } from '@/lib/agent-api/dispatch'
+import { ApiError, UnprocessableError } from '@/lib/api/errors'
+import { callOperation, checkedInput, OperationInputError, type OperationResult, validateOperationInput } from '@/lib/agent-api/dispatch'
 import { withoutUnknownFields } from '@/lib/agent-api/input-faults'
+import { isRecord } from '@/lib/agent-api/json-record'
 import { findOperation } from '@/lib/agent-api/catalog'
-import { MAX_OUTSIDE_ANSWER_CHARS, annotationsOf, type AgentOperation } from '@/lib/agent-api/operation'
+import { MAX_OUTSIDE_ANSWER_CHARS, annotationsOf, type AgentOperation, type ProposalEnd } from '@/lib/agent-api/operation'
 import { isOnDoor } from '@/lib/agent-api/exposure'
 import { clip, oneLine } from '@/lib/agent-api/print/cell'
 import { isAgentAskOperation } from '@/lib/agent-asks/ask-wire'
+import type { AuthorizedSession } from '@/lib/auth/types'
 import { applierOrigin, type AppliedProposal } from './applier-origin'
+import type { TaskChoices } from '@/lib/tasks/brief'
 import type { OperationPayload, ProposedChangeResult } from './types'
 import { PRODUCT_NAME } from '@/lib/brand'
 
@@ -60,6 +63,27 @@ function routeMessage(status: number, body: unknown): string {
   return `The operation failed (${status})`
 }
 
+/** The proposal stays open, so the person can accept it again. Never 409: that would say somebody decided it meanwhile. */
+export class ProposalWaitsError extends ApiError {
+  constructor(status: number, body: unknown) {
+    const { code, details } = (typeof body === 'object' && body !== null ? body : {}) as { code?: unknown; details?: unknown }
+    const reason = (details as { reason?: unknown } | null | undefined)?.reason
+    const named = [reason, code].find((one): one is string => typeof one === 'string')
+    super(status === 409 ? 503 : status, (named ?? 'PROPOSAL_WAITS').toUpperCase(), routeMessage(status, body), details)
+  }
+}
+
+export const takesWithout = (payload: OperationPayload): boolean => findOperation(payload.operation)?.takesWithout === true
+export const takesChoices = (payload: OperationPayload): boolean => findOperation(payload.operation)?.withChoices !== undefined
+export const onlyAskerDecides = (payload: OperationPayload): boolean => findOperation(payload.operation)?.onlyAskerDecides === true
+
+export async function dismissOperation(payload: OperationPayload, session: AuthorizedSession): Promise<void> {
+  await findOperation(payload.operation)?.onDismissed?.(session, payload.input)
+}
+
+const endOf = (op: AgentOperation, result: OperationResult): ProposalEnd =>
+  op.endsProposal?.(result) ?? (result.ok ? { as: 'done' } : { as: 'failed', reason: routeMessage(result.status, result.body) })
+
 const routeError = z.object({ details: z.object({ reason: z.string().trim().min(1) }) })
 
 function routeReasonCode(body: unknown): string | undefined {
@@ -73,6 +97,7 @@ const failed = (label: string, reason: string, reasonCode?: string, answer?: str
 const MAX_KEPT_FAILURE_CHARS = 4_000
 
 function applied(label: string, op: AgentOperation, body: unknown): ProposedChangeResult[] {
+  if (op.keepsAnswerOnProposal && isRecord(body)) return [{ label, ok: true, keptAnswer: body }]
   const outside = op.outsideAnswer?.(body)
   if (!outside) return [{ label, ok: true }]
   const said = outside.text.trim()
@@ -85,15 +110,23 @@ function applied(label: string, op: AgentOperation, body: unknown): ProposedChan
   return [{ label, ok: true, from: oneLine(outside.from), tool: oneLine(outside.tool), ...(answer ? { answer } : {}), ...(cut ? { cut } : {}) }]
 }
 
-export async function applyOperation(payload: OperationPayload, context: AppliedProposal): Promise<ProposedChangeResult[]> {
+export async function applyOperation(
+  payload: OperationPayload,
+  context: AppliedProposal & { without?: readonly string[]; task?: TaskChoices }
+): Promise<ProposedChangeResult[]> {
   const label = payload.summary
   const found = usableOperation(payload.operation)
   if ('reason' in found) return failed(label, found.reason)
   try {
-    const input = withoutUnknownFields(found.op, checkedInput(found.op, payload.input))
+    const { withChoices } = found.op
+    const chosen =
+      withChoices && context.task ? { ...payload.input, body: withChoices(payload.input.body, context.task) } : payload.input
+    const proposed = withoutUnknownFields(found.op, checkedInput(found.op, chosen))
+    const input = found.op.takesWithout ? { ...proposed, body: { without: context.without ?? [] } } : proposed
     const result = await callOperation(found.op, input, context.session, 'person', applierOrigin(context))
-    if (result.ok) return applied(label, found.op, result.body)
-    return failed(label, routeMessage(result.status, result.body), routeReasonCode(result.body))
+    const end = endOf(found.op, result)
+    if (end.as === 'waiting') throw new ProposalWaitsError(result.status, result.body)
+    return end.as === 'done' ? applied(label, found.op, result.body) : failed(label, end.reason, routeReasonCode(result.body))
   } catch (error) {
     if (error instanceof OperationInputError) return failed(label, error.message)
     throw error

@@ -8,6 +8,7 @@ import { knowledgeOperations } from './knowledge'
 import { MERGED_ROUTES } from './merged-routes'
 import { organizationOperations } from './organization'
 import { projectsOperations } from './projects'
+import { helpOperations } from './help'
 import { releaseNotesOperations } from './release-notes'
 import { routesNamed } from './route-named'
 import { savedSearchOperations } from './saved-searches'
@@ -21,6 +22,7 @@ const ROUTES = [
   ...designSystemOperations,
   ...collaborationOperations,
   ...savedSearchOperations,
+  ...helpOperations,
   ...releaseNotesOperations,
   ...connectorOperations,
 ] as const
@@ -28,7 +30,7 @@ const ROUTES = [
 export const organizationGet = mergeOperations({
   name: 'organization-get',
   domain: 'organization',
-  summary: 'Read the office: its countries, storage use, the download log, the conventions learned from its projects, open legal holds',
+  summary: 'Read the office: its countries, storage use, the download log, the conventions learned from its projects, open legal holds, connected computers',
   description:
     'Facts about the office as a whole. `view`: `countries` its home country and the countries it is entitled to, ' +
     'whose platform base knowledge its answers draw on; `storage` the storage it uses against its quota, worth ' +
@@ -37,7 +39,11 @@ export const organizationGet = mergeOperations({
     'org:downloads:view and is itself recorded; `conventions` what the agent counted across the office’s projects ' +
     '(where each document type is filed, the usual folders, drawing numbers, revision index style, dates in file ' +
     'names), each line with its `key`, the projects showing it and the office’s `decision`; `holds` the open legal ' +
-    'holds with their entity, reason and id, which needs the compliance permission. Confirm a convention or place a ' +
+    'holds with their entity, reason and id, which needs the compliance permission; `computers` the computers whose ' +
+    'Archicad is connected, whose they are and when last seen, which needs org:members:manage; `model-copies` which ' +
+    'Archicad models leave copies in which project, since when; `cad-updates` when the computers take a new version of the ' +
+    'Archicad connection, as the office chose, and the newest version there is; `cad-reports` what those computers report on ' +
+    'how the connection is used, as the office chose. Confirm a convention or place a ' +
     'hold with organization-change.',
   discriminator: 'view',
   variants: routesNamed(ROUTES, MERGED_ROUTES['organization-get']),
@@ -54,9 +60,9 @@ export const organizationSettingsGet = mergeOperations({
     'history, `models` the models one agent group may use (`group` from `model-config`); `upload-screening` the office’s ' +
     'policy that screens file names before an upload, `project-upload-screening` what one project (`projectId`) adds ' +
     'to or removes from it; `confidential-release` whether a member may release a confidential draft into a wider ' +
-    'folder; `deleted-folder-content` who still sees what was drawn from a purged folder; `widget-token` a ' +
+    'folder; `deleted-folder-content` who still sees what was drawn from a purged folder; `model-sharing` whether open CAD models send their state to their project; `widget-token` a ' +
     'short-lived token for the identity provider’s widgets. Change them with organization-change, and the ' +
-    'screening, confidential-release and deleted-folder-content policies with control-change.',
+    'screening, confidential-release, deleted-folder-content and model-sharing policies with control-change.',
   valueText: {
     'member-connectors': '`member-connectors` whether members may add connectors of their own; control-change changes it.',
   },
@@ -68,14 +74,18 @@ export const organizationSettingsGet = mergeOperations({
 export const organizationChange = mergeOperations({
   name: 'organization-change',
   domain: 'organization',
-  summary: 'Confirm or decline a convention learned from the office’s projects, or place a legal hold',
+  summary: 'Confirm or decline a convention learned from the office’s projects, place a legal hold, end the connection of a lost computer, or choose when computers update',
   description:
     'Changes that hold for the whole office. `act`: `conventions-decide` confirms or declines one line of ' +
     'organization-get `view: conventions` by its `lineKey`, or takes an earlier decision back with `undecided`; a ' +
     'confirmed line stays in every answer, a declined one never reaches them; needs org:settings:manage and answers ' +
     'the updated list. `hold-place` places a legal hold: it preserves a project, document, conversation, user, ' +
     'folder or the organization (`entityType`, `entityId`) for a `reason` and blocks its purge; needs the compliance ' +
-    'permission and answers the hold. Releasing one is the person’s own decision, with control-change.',
+    'permission and answers the hold. Releasing one is the person’s own decision, with control-change. ' +
+    '`computer-end` ends the connection of a lost or stolen computer (`deviceId` from organization-get `view: computers`): its access ' +
+    'is dead at once, but its person stays signed in to their browser until they end that in their profile; needs org:members:manage. ' +
+    '`cad-updates` chooses when the office’s computers take a new version of the Archicad connection, or says yes to one; needs org:settings:manage. ' +
+    '`cad-reports` chooses what those computers report on how the connection is used (`level` on, errors or off); needs org:settings:manage.',
   discriminator: 'act',
   variants: routesNamed(ROUTES, MERGED_ROUTES['organization-change']),
 })
@@ -123,7 +133,7 @@ export const designSystemChange = mergeOperations({
 export const preferenceGet = mergeOperations({
   name: 'preference-get',
   domain: 'organization',
-  summary: 'Read the person’s saved searches, or what changed in the product week by week',
+  summary: 'Read the person’s saved searches, the help on how things are done in the app, or what changed in the product',
   description:
     'The person’s own lists. `view`: `saved-searches` their saved searches and those shared with the office, ' +
     'newest first, each with `id`, `name`, `scope`, `query` and `ownedByMe`; run one by passing its `scope` and ' +
@@ -132,6 +142,10 @@ export const preferenceGet = mergeOperations({
     'or what changed since a date. Both page by `nextCursor`. Save, rename, share or delete a search with ' +
     'preference-change.',
   valueText: {
+    help:
+      '`help` how something is done in the app: without `page` the help pages the office has, one for each feature and use ' +
+      'case, narrowed by `query`; with `page` that one with its steps, the names of the controls and `href` to link it. ' +
+      'Read it before telling the person where to click.',
     connectors:
       '`connectors` the outside services the person connected (MCP servers), each with its `id`, whether they are signed in ' +
       'and what each tool may do; `connector` one of them by `id`; `connector-chat` which of them one chat (`id`, a ' +

@@ -22,6 +22,7 @@ const providers = vi.hoisted(() => ({
   searchFolders: vi.fn(),
   searchProjects: vi.fn(),
   searchConversations: vi.fn(),
+  searchDecisions: vi.fn(),
 }))
 vi.mock('./providers', () => providers)
 vi.mock('@/lib/documents/shown-revision-links', () => ({ newestRevisions: vi.fn().mockResolvedValue(new Map()) }))
@@ -43,13 +44,19 @@ vi.mock('@/lib/sharing/directory', () => ({
 }))
 vi.mock('@/lib/documents/semantic-search', () => ({
   BACKEND_SEARCH_MAX_COLLECTIONS: 500,
-  fetchGroupedSemanticHits: vi.fn(),
+  ...(() => {
+    const fetchGroupedSemanticHits = vi.fn()
+    return {
+      fetchGroupedSemanticHits,
+      fetchGroupedSemanticSearch: vi.fn(async (...args: unknown[]) => ({ hits: await fetchGroupedSemanticHits(...args), passageLimitReached: false })),
+    }
+  })(),
 }))
 
 import { UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { Project } from '@/lib/db/schema/projects'
-import { fetchGroupedSemanticHits } from '@/lib/documents/semantic-search'
+import { fetchGroupedSemanticHits, fetchGroupedSemanticSearch } from '@/lib/documents/semantic-search'
 import {
   contentPrefilter,
   documentOrder,
@@ -155,7 +162,7 @@ describe('runSearch', () => {
 
     const answer = await runSearch(session, {}, { text: 'Brandschutz', filters })
 
-    expect(answer.setAside).toEqual({ folder: 'document_filters', project: 'document_filters', conversation: 'document_filters' })
+    expect(answer.setAside).toEqual({ decision: 'document_filters', folder: 'document_filters', project: 'document_filters', conversation: 'document_filters' })
     expect(Object.keys(answer.sections).sort()).toEqual(['annotation', 'document'])
     expect(providers.searchFolders).not.toHaveBeenCalled()
     expect(providers.searchProjects).not.toHaveBeenCalled()
@@ -169,6 +176,7 @@ describe('runSearch', () => {
 
     expect(answer.setAside).toEqual({
       document: 'annotation_filters',
+      decision: 'annotation_filters',
       folder: 'annotation_filters',
       project: 'annotation_filters',
       conversation: 'annotation_filters',
@@ -446,6 +454,14 @@ describe('runSearch', () => {
     expect(await lowerBound(19)).toBe(false)
   })
 
+  it('says the total may be more when few files own every passage the search read', async () => {
+    vi.mocked(fetchGroupedSemanticSearch).mockResolvedValueOnce({ hits: [], passageLimitReached: true })
+
+    const answer = await runSearch(session, {}, { text: 'Fluchtweg', kinds: ['document'] })
+
+    expect(answer.sections.document?.totalIsLowerBound).toBe(true)
+  })
+
   it('passes on that a provider stopped counting, and offers the hits after the counted ones', async () => {
     providers.searchAnnotations.mockResolvedValue({ hits: Array.from({ length: 100 }, () => ({ kind: 'annotation' })), total: 1001, totalIsLowerBound: true })
 
@@ -541,7 +557,7 @@ describe('runSearch', () => {
   it('hands the project the reader is in to every kind it orders, and leaves the scope alone', async () => {
     await runSearch(session, {}, { text: 'Brandschutz', nearProjectId: PROJECT })
     expect(repository.searchDocumentPage).toHaveBeenLastCalledWith(reach, expect.anything(), expect.objectContaining({ nearProjectId: PROJECT }))
-    for (const provider of [providers.searchFolders, providers.searchAnnotations, providers.searchConversations]) {
+    for (const provider of [providers.searchFolders, providers.searchAnnotations, providers.searchConversations, providers.searchDecisions]) {
       expect(provider.mock.lastCall?.at(-1)).toMatchObject({ nearProjectId: PROJECT })
     }
   })

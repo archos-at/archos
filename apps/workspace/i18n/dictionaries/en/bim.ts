@@ -8,7 +8,12 @@ export const bim = {
     revisions: 'Revisions',
     complianceNeedsProject: 'Available inside a project',
     complianceNeedsProjectDescription:
-      'Requirements are checked against Gebäudeklasse and main use, and both live in the project brief. Open this model inside a project to see the requirement check. Structure, quantities and revisions are fully available here.',
+      'Which requirements apply depends on the site and the project data. Open this model inside a project to see the values and have them judged. Structure, quantities and revisions are fully available here.',
+  },
+  ask: {
+    profile: 'Take over the project data that can be derived from the model {model} into the project data.',
+    check:
+      'Judge the model {model}: which requirements apply here for stairs, doors, room heights, fire resistance, U-values and sound insulation, and are they met? Name the passage for each verdict and show the elements you judged in the model.',
   },
   loadFailed: {
     title: 'Models could not be loaded',
@@ -32,7 +37,7 @@ export const bim = {
     project: 'Project',
     site: 'Site',
     building: 'Building',
-    schema: 'IFC schema',
+    schema: 'File format',
     author: 'Author',
     exportedWith: 'Exported with',
     exportedAt: 'Exported on',
@@ -128,6 +133,9 @@ export const bim = {
     description:
       'Matched by IFC GlobalId, so a re-export that renumbers everything still reports no change.',
     against: 'Compare against',
+    state: 'Version: {time}',
+    stateBy: 'Version: {time}, {name}',
+    shape: 'Shape or position',
     ranAgainst: 'Compared against {model}',
     sameRevision: 'Both names refer to the same revision, so there is nothing to compare.',
     none: 'Upload a second revision to compare.',
@@ -144,39 +152,39 @@ export const bim = {
     empty: 'No differences between these two revisions.',
   },
   compliance: {
-    title: 'Requirement check',
+    title: 'Values for the requirements',
     description:
-      'Runs the OIB rule catalogue against the values the model publishes. Orientation, not a formal proof of compliance: nothing here reads geometry, so escape-route lengths, guardrail heights and fire-compartment sizes are not checked at all.',
-    failed: 'The requirement check could not be run.',
+      'What the model says about stairs, doors, rooms, fire resistance, U-values and sound insulation. {productName} judges whether it suffices from the text of the rules in force. No proof of compliance.',
+    ask: 'Let {productName} judge it',
+    failed: 'The values could not be read.',
     truncatedModel:
-      'This model is too large to check in full — the catalogue saw only part of it. Every count below is a count over that part, not over the building.',
-    disclaimer:
-      'An orienting check — no legal advice and no formal proof of compliance. “Not decidable” means the model does not publish the value, not that the building fails.',
-    counts: '{passed} met · {failed} not met · {undecidable} not decidable',
-    notApplicable: 'Not applicable',
-    noElements: 'No affected elements in this model.',
-    failures: 'Not met:',
-    unknowns: 'Not decidable:',
-    showInModel: 'show in model',
+      'This model is too large to read in full. Every count below is over the part that was read, not over the building.',
+    judged: 'Judged by {productName}',
+    measured: 'Measured in the model',
+    signed: 'confirmed',
+    absent: 'Not in the model: {subjects}.',
+    range: '{first} to {last}',
+    verdict: { fail: 'Not met', warning: 'To be clarified', info: 'Note', pass: 'Met' },
+    elements: '{count} elements',
+    elementsOne: '1 element',
     more: '{count} more elements',
     moreOne: 'One more element',
-    truncated: 'Further elements are affected — see the counts above.',
-    missingFacts:
-      'Some rules depend on project data this brief does not carry: {facts}. Those rules stood down rather than guessing.',
-    setFacts: 'Set it with the assistant',
-    factName: {
-      buildingClass: 'Gebäudeklasse',
-      mainUse: 'Main use',
+    walk: {
+      previous: 'Previous place',
+      next: 'Next place',
+      position: '{number} of {count}',
+      count: '{count} places',
+      countOne: '1 place',
+      missing: 'value missing',
+      noted: 'View annotation',
     },
-    factsFailed:
-      'The project brief could not be read, so the rules that depend on it stood down. This says nothing about the brief itself.',
-    badge: {
-      passing: 'Met',
-      failing: 'Not met',
-      undecidable: 'Not decidable',
-      notApplicable: 'Not applicable',
-      noElements: 'No elements',
-    },
+    gaps: '{count} without a value',
+    unread: 'The value is missing on {count} elements.',
+    unreadOne: 'The value is missing on one element.',
+    noElements: 'No affected elements in this model.',
+    showInModel: 'show in model',
+    disclaimer: 'Values from the model, neither a verdict nor a proof of compliance.',
+    moreValues: 'More values in between: {count}',
     confirmed: {
       by: 'Confirmed by {who} on {when}',
       byUnknown: 'Confirmed on {when}',
@@ -188,53 +196,29 @@ export const bim = {
         'The confirmations recorded for this project could not be read, so any that exist are not shown here. A rule below may already have been signed off.',
       denied:
         'You have read access to this project, so confirmations are shown but cannot be added or withdrawn. Someone with edit access can record this one.',
-      confirm: 'Confirm manually',
+      confirm: 'Confirm as met yourself',
       reconfirm: 'Confirm again for this revision',
       withdraw: 'Withdraw',
       withdrawConfirm: 'Delete this confirmation and its note?',
       save: 'Save confirmation',
       cancel: 'Cancel',
-      noteLabel: 'Why this is settled',
+      noteLabel: 'Why this is settled (optional)',
       notePlaceholder: 'e.g. checked against the drawing, agreed with the fire-safety consultant …',
     },
     card: {
-      export: 'Open items as BCF',
+      export: 'Missing values as BCF',
       unresolved: '{count} of the requested rule ids are not in the catalogue.',
       unresolvedOne: 'One of the requested rule ids is not in the catalogue.',
       none: 'None of the requested requirements are in the catalogue.',
     },
     shoppingList: {
       title: 'What the model is missing',
-      description:
-        'Add these in your CAD and the requirements above become decidable. This is the list, not a score.',
-      count: 'on {count} elements',
-      countOne: 'on one element',
     },
     export: {
-      action: '{count} open items as BCF',
-      actionOne: 'One open item as BCF',
+      short: 'Gaps as BCF',
+      action: 'Missing values as BCF ({count})',
+      actionOne: 'Missing value as BCF',
       hint: 'BCF 2.1 — opens in ArchiCAD, Revit, Solibri or BIMcollab as a task list and selects the affected elements in the model. Requirements you have confirmed arrive marked done.',
-    },
-  },
-  complianceDiff: {
-    title: 'What this revision changed',
-    description:
-      'Runs the requirement check on both revisions and lists only what changed, against {previous}.',
-    run: 'Compare requirement status',
-    running: 'Comparing…',
-    failed: 'The requirement-status comparison could not be run.',
-    unchanged: 'No requirement changed its status between these two revisions.',
-    truncated:
-      'At least one revision was read only in part, so this comparison covers part of each building — an unchanged status here does not mean nothing changed.',
-    counts:
-      '{beforePassed}/{beforeFailed}/{beforeUndecidable} → {afterPassed}/{afterFailed}/{afterUndecidable} met/not met/not decidable',
-    trend: {
-      broken: 'newly not met',
-      undecidable: 'now not decidable',
-      moved: 'still not met, different count',
-      gone: 'nothing left to check',
-      decidable: 'now decidable and met',
-      resolved: 'now met',
     },
   },
   schedule: {
@@ -303,9 +287,8 @@ export const bim = {
     key: {
       storeys_above_ground: 'Storeys above ground',
       storeys_below_ground: 'Storeys below ground',
-      escape_level: 'Escape level',
-      main_use: 'Main use',
-      unit_count: 'Units',
+      escape_level_m: 'Escape level',
+      uses: 'Uses',
     },
     confidence: {
       high: 'High confidence',
@@ -333,7 +316,7 @@ export const bim = {
     notFound: 'This element is not in the model.',
   },
   link: {
-    copy: 'Copy view link',
+    copy: 'Copy link for people in the project',
     copied: 'Copied',
     failed: 'The link could not be copied',
   },
@@ -437,8 +420,8 @@ export const bim = {
       height: 'Cut at',
       depth: 'Section depth',
       metres: '{value} m',
-      aboveFloor: 'Cut {value}',
-      aboveFloorLong: 'Cut {value} m above the floor',
+      overFloor: 'above floor',
+      overZero: 'from ±0.00',
       down: 'Looking down',
       up: 'Looking up',
     },
@@ -468,15 +451,21 @@ export const bim = {
     unavailable: {
       title: 'The 3D view could not be loaded',
       description:
-        'Only the picture is missing. The model and everything read from it are fine, and the figures beside it still hold.',
+        'You can still see the rooms and components {productName} read from the model.',
       cause: {
         expired: 'The download link has expired. Load again fetches a new one.',
-        download: 'The model file could not be downloaded.',
+        download: 'The model file cannot be reached right now. Try again in a few minutes.',
         gpu: "This device's graphics card could not be started.",
         'device-lost':
           'The graphics card stopped drawing, for example because the tab was in the background.',
         unknown: 'Something went wrong while building the model.',
       },
+    },
+    noGraphics: {
+      title: 'No 3D picture can be drawn here',
+      description:
+        'This browser cannot reach the graphics of the computer, often with remote access or on a virtual machine. The model is fine: on another computer you see it in 3D, and its rooms and elements here too.',
+      action: 'See rooms and elements',
     },
     unsupported: {
       title: '3D view not available in this browser',
@@ -486,8 +475,9 @@ export const bim = {
   },
   facts: {
     title: 'From the model',
+    file: 'File',
     caption:
-      'Taken from the model file when it was uploaded. A figure the file does not contain is left out, never shown as zero.',
+      'Counted from the model file. A figure that is missing here is not in the file.',
   },
   preview: {
     loading: 'Loading model…',
@@ -556,6 +546,18 @@ export const bim = {
     removeBox: 'Remove the box',
     stopMeasuring: 'Stop measuring',
   },
+  stand: {
+    older: 'Older version: {time}',
+    sameAsOpen: 'same as open in Archicad now',
+    changedSince: 'changed in Archicad since',
+    reading: 'reading a new version',
+    failed: 'new version could not be read',
+    offered: 'new version ready',
+    opening: 'loading the new version',
+    refused: 'new version not loaded',
+    show: 'Show',
+    showAgain: 'Try again',
+  },
   view: {
     tools: 'Measure, section, walk and annotate',
     place: 'View of the model',
@@ -579,7 +581,7 @@ export const bim = {
     structure: 'Structure',
     tables: 'Tables',
     check: 'Check model',
-    bcf: 'BCF',
+    bcf: 'Annotations as BCF',
   },
   marks: {
     title: 'Annotations',
@@ -601,7 +603,7 @@ export const bim = {
     dismiss: 'Dismiss',
     pin: 'Annotation {number}',
     bcf: {
-      menu: 'BCF',
+      menu: 'Exchange',
       menuLabel: 'Exchange the annotations as BCF',
       download: 'Download',
       scopeOpen: 'Open annotations ({count})',

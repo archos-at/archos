@@ -12,7 +12,6 @@ import { Item, ItemActions, ItemContent, ItemDescription, ItemTitle } from '@/co
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { cn } from '@/lib/utils'
-import { isPageFile } from '../../document-kind'
 import { QuarantineFindings } from '../quarantine-findings'
 import { failedWithPreviousVersion, isReadyToAskAbout } from '../document-status'
 import { AgentReading } from '../agent-reading'
@@ -22,6 +21,8 @@ import { AssignmentFaces } from '../assignment-faces'
 import { AuthorshipLine } from '../authorship-line'
 import { DocumentRevisions } from '../document-revisions'
 import { DocumentVersionStateBadge } from '../document-version-badge'
+import { approvalSubjectOf } from '../file-list-columns'
+import { ModelCopyNote } from '../model-copy-note'
 import { SitePhotoFindings } from '../site-photo-findings'
 import { AssignPopover } from '../assign-popover'
 import { AnnotationsSummary } from '../review/annotations-summary'
@@ -29,7 +30,7 @@ import { EarlierMarks } from '../review/earlier-marks'
 import { exportMenuFor } from '../review/review-export-menu'
 import { AskColleagueButton } from '../ask-colleague-button'
 import { HeldReview } from '../held-review'
-import { ModelDetailsRows } from '@/features/bim/model-view'
+import { ModelCopying, ModelDetailsRows } from '@/features/bim/model-view'
 import { IfcFileFacts } from './ifc-viewers'
 import { MailProvenanceRow, MailThreadTab, ThreadRailViews } from '../mail-thread'
 import { isFindable } from '../../lib/in-flight-wording'
@@ -68,12 +69,9 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
                     {fileFacts}
                   </span>
                 )}
+                {file.modelCopy && <ModelCopyNote copy={file.modelCopy} className="min-w-0 text-xs" />}
                 <DocumentVersionStateBadge
-                  versionState={mailThread ? null : file.versionState}
-                  versionCount={file.versionCount}
-                  lifecycle={file.lifecycle ?? undefined}
-                  authoredBy={file.authoredBy}
-                  isPage={isPageFile(file)}
+                  subject={mailThread ? { modelCopy: null, lifecycle: file.lifecycle ?? undefined } : approvalSubjectOf(file)}
                   className="shrink-0"
                   testId="file-preview-lifecycle-badge"
                 />
@@ -117,7 +115,8 @@ export function ViewDetailsContent({ state, detailsLead }: { state: DocumentView
               {surface.kind === 'model' && (
                 <>
                   <IfcFileFacts documentId={file.id} projectId={projectId} className="mb-3" />
-                  <ModelDetailsRows model={state.model} onOpen={state.openModelTool} className="mb-5" />
+                  <ModelDetailsRows model={state.model} onOpen={state.openModelTool} className="mb-3" />
+                  <ModelCopying projectId={projectId ?? null} documentId={file.id} mayChange={canManage === true} className="mb-5" />
                 </>
               )}
               {showIndexedHeading && (

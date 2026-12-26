@@ -139,7 +139,7 @@ describe.skipIf(!url)('a page, against Postgres', () => {
     const [{ runId }] = await as(anna, () =>
       db.insert(documentCopyRuns).values({ organizationId: ORG, scope: 'project', projectId, requestedBy: ANNA, status: 'copying', items }).returning({ runId: documentCopyRuns.id }),
     )
-    await as(anna, () => runCopyItemsSlice(anna, { runId, requester: { userId: ANNA, email: anna.email, organizationMembershipId: 'om_anna', role: 'member', permissions: [] } }))
+    await as(anna, () => runCopyItemsSlice(anna, { runId, requester: { userId: ANNA, email: anna.email } }))
     const [{ copied, refusals }] = await as(anna, () => db.select().from(documentCopyRuns).where(sql`id = ${runId}::uuid`))
     expect(refusals).toEqual([])
     return copied[0].copyId
@@ -301,6 +301,21 @@ describe.skipIf(!url)('a page, against Postgres', () => {
 
     await save(id, '# Dach\n\nU-Wert 0,12')
     expect(await versions(id)).toEqual(['1 superseded human', '2 published human', '3 draft human'])
+  })
+
+  it('lies with a decision as it read when it was attached, though somebody wrote in it a moment before and goes on after', async () => {
+    const { documentToAttach } = await import('@/lib/project-decisions/sources')
+    const attached = async (id: string) => (await as(anna, () => documentToAttach(anna, { organizationId: ORG, projectId }, id))).source.contentHash
+    const hashOf = (text: string) => `sha256:${createHash('sha256').update(text).digest('hex')}`
+    const { id } = await create('Protokoll Nutzergespräch')
+    await save(id, '25 Haken')
+    const then = await attached(id)
+    expect(then).toBe(hashOf('25 Haken'))
+    await save(id, '28 Haken')
+    await settleAt(later())
+    expect(await currentText(id)).toBe('28 Haken')
+    const [kept] = Array.from(await as(anna, () => db.execute<{ file_id: string }>(sql`SELECT file_id FROM document_versions WHERE document_id = ${id}::uuid AND content_hash = ${then}`)))
+    expect(new TextDecoder().decode(stored.get(kept.file_id))).toBe('25 Haken')
   })
 
   it('leaves no file behind that no version names', async () => {

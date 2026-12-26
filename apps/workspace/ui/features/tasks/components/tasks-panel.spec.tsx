@@ -7,6 +7,18 @@ import type { Job } from '@/adapters/api/jobs-client'
 import { TASKS_POLL_MS, TasksPanel } from './tasks-panel'
 import type { TaskRunView } from '../lib/task-view'
 
+const replace = vi.hoisted(() => vi.fn())
+const push = vi.hoisted(() => vi.fn())
+const carryToChat = vi.hoisted(() => vi.fn())
+vi.mock('@/shared/carried-to-chat', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/shared/carried-to-chat')>()),
+  carryToChat,
+}))
+vi.mock('next/navigation', async (importOriginal) => {
+  const router = { push, replace, refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }
+  return { ...(await importOriginal<typeof import('next/navigation')>()), useRouter: () => router }
+})
+
 vi.mock('@/components/shell/project-section-frame', () => ({
   ProjectSectionActions: ({ children }: { children: ReactNode }) => <>{children}</>,
   ProjectSectionTabs: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -60,6 +72,9 @@ vi.mock('@/features/jobs/components/schedule-wizard', () => ({
     </div>
   ),
 }))
+
+const toasted = vi.hoisted(() => vi.fn())
+vi.mock('sonner', () => ({ toast: Object.assign(toasted, { success: vi.fn(), error: vi.fn(), warning: vi.fn() }) }))
 
 const row = (overrides: Partial<TaskRunView> = {}): TaskRunView => ({
   id: 'task-1',
@@ -140,6 +155,9 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  replace.mockReset()
+  push.mockReset()
+  carryToChat.mockReset()
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -179,7 +197,7 @@ describe('loading the lists', () => {
       await Promise.resolve()
     })
     expect(screen.getByText('Aktenvermerk Fluchtwege')).toBeInTheDocument()
-    expect(screen.queryByText('The task list could not be loaded')).not.toBeInTheDocument()
+    expect(screen.queryByText('The automation list could not be loaded')).not.toBeInTheDocument()
     await act(async () => {
       fireEvent.click(screen.getByTestId('task-runs-back'))
     })
@@ -191,7 +209,7 @@ describe('loading the lists', () => {
     renderPanel()
     await settle()
     await openAllRuns()
-    expect(screen.getByText('The task list could not be loaded')).toBeInTheDocument()
+    expect(screen.getByText('The automation list could not be loaded')).toBeInTheDocument()
   })
 })
 
@@ -248,32 +266,46 @@ describe('the views', () => {
     renderPanel()
     await settle()
     const states = screen.getAllByTestId('task-board-last-run').map((state) => state.textContent)
-    expect(states[0]).toMatch(/^Failed · /)
-    expect(states[1]).toBe('Running')
-    expect(states[2]).toBe('not run yet')
+    expect(states).toHaveLength(2)
+    expect(states[0]).toMatch(/^Failed/)
+    expect(states[1]).toMatch(/^Running/)
   })
 
-  test('a row runs its task again once it ran, and runs it now before that', async () => {
+  test('an automation on demand is started from its row, one with a schedule is switched', async () => {
+    const update = vi.spyOn(await import('@/adapters/api/jobs-client'), 'updateJob').mockImplementation(async (_project, _id, patch) => jobFixture({ id: 'job-1', ...(patch as Partial<Job>) }))
     jobs = [
-      jobFixture({ id: 'job-1', name: 'Gelaufen', updatedAt: '2026-12-03T09:00:00.000Z' }),
-      jobFixture({ id: 'job-2', name: 'Neu', updatedAt: '2026-12-01T09:00:00.000Z' }),
+      jobFixture({ id: 'job-1', name: 'Jede Woche', updatedAt: '2026-12-03T09:00:00.000Z' }),
+      jobFixture({ id: 'job-2', name: 'Auf Abruf', scheduleCron: null, updatedAt: '2026-12-01T09:00:00.000Z' }),
     ]
-    tasks = [row({ id: 'run-1', taskId: 'job-1', status: 'succeeded' })]
     renderPanel()
     await settle()
-    const [ran, fresh] = screen.getAllByTestId('task-board-rerun')
-    expect(ran).toHaveAccessibleName('Run again: Gelaufen')
-    expect(fresh).toHaveAccessibleName('Run now: Neu')
+    expect(screen.getAllByTestId('task-board-run')).toHaveLength(1)
+    const schedule = screen.getByTestId('task-board-toggle')
+    expect(schedule).toHaveAttribute('aria-checked', 'true')
+    await act(async () => {
+      fireEvent.click(schedule)
+    })
+    expect(update).toHaveBeenCalledWith('proj-1', 'job-1', { enabled: false })
+    expect(screen.getByTestId('task-board-toggle')).toHaveAttribute('aria-checked', 'false')
+  })
+
+  test('someone who edits but may not schedule starts what is on demand and leaves schedules alone', async () => {
+    jobs = [jobFixture({ id: 'job-1' }), jobFixture({ id: 'job-2', scheduleCron: null })]
+    renderPanel({ canManageJobs: false, canEdit: true })
+    await settle()
+    expect(screen.queryByTestId('task-board-toggle')).not.toBeInTheDocument()
+    expect(screen.getAllByTestId('task-board-run')).toHaveLength(1)
   })
 
   test('a second click on the run button starts nothing', async () => {
     const run = vi.spyOn(await import('@/adapters/api/jobs-client'), 'runJob').mockReturnValue(new Promise(() => {}))
+    jobs = [jobFixture({ scheduleCron: null })]
     render(<TasksPanel projectId="proj-1" canManageJobs />)
-    const button = await screen.findByTestId('task-board-rerun')
+    const button = await screen.findByTestId('task-board-run')
     fireEvent.click(button)
     fireEvent.click(button)
     expect(run).toHaveBeenCalledTimes(1)
-    expect(screen.getByTestId('task-board-rerun')).toHaveAttribute('aria-disabled', 'true')
+    expect(screen.getByTestId('task-board-run')).toHaveAttribute('aria-disabled', 'true')
   })
 
   test('a link to all runs hydrates against what the server rendered, then goes there', async () => {
@@ -303,11 +335,12 @@ describe('the views', () => {
     expect(screen.getAllByTestId('task-row')).toHaveLength(1)
   })
 
-  test('without any task the runs are shown at once', async () => {
+  test('without any automation the board says how to start and still suggests some', async () => {
     jobs = []
     renderPanel()
     await settle()
-    expect(screen.getByTestId('task-list')).toBeInTheDocument()
+    expect(screen.getByTestId('task-board-empty')).toBeInTheDocument()
+    expect(screen.getAllByTestId('task-suggestion')).toHaveLength(3)
   })
 
   test('an old `?view=timetable` link lands on the list and drops the parameter', async () => {
@@ -317,78 +350,105 @@ describe('the views', () => {
     expect(screen.getByTestId('task-board')).toBeInTheDocument()
     expect(new URL(window.location.href).searchParams.get('view')).toBeNull()
   })
-
-  test('Als Nächstes lists the enabled tasks by their next run, soonest first, and opens one', async () => {
-    jobs = [
-      jobFixture({ id: 'job-1', name: 'Wochenbericht', nextRunAt: '2026-12-18T15:00:00.000Z' }),
-      jobFixture({ id: 'job-2', name: 'Plannummern', nextRunAt: '2026-12-14T06:00:00.000Z' }),
-      jobFixture({ id: 'job-3', name: 'Abgeschaltet', enabled: false, nextRunAt: '2026-12-13T06:00:00.000Z' }),
-      jobFixture({ id: 'job-4', name: 'Nur manuell', scheduleCron: null }),
-    ]
-    renderPanel()
-    await settle()
-    const rows = within(screen.getByTestId('task-board-upcoming')).getAllByTestId('task-board-upcoming-row')
-    expect(rows.map((row) => row.textContent)).toEqual([expect.stringContaining('Plannummern'), expect.stringContaining('Wochenbericht')])
-    await act(async () => {
-      fireEvent.click(rows[1])
-    })
-    expect(new URL(window.location.href).searchParams.get('schedule')).toBe('job-1')
-  })
 })
 
 describe('a run and its deep link', () => {
-  test('a `?task=` on the URL opens that run as a page, not as a drawer', async () => {
-    window.history.replaceState(null, '', '/?task=task-1')
-    renderPanel()
-    await settle()
-    const page = screen.getByTestId('run-page')
-    expect(within(page).getByRole('heading', { level: 2 })).toHaveTextContent('Aktenvermerk Fluchtwege')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  test('a `?task=` naming a run of a task opens the task with that run shown', async () => {
-    tasks = [row({ id: 'run-9', taskId: 'job-1', status: 'succeeded' })]
+  test('a `?task=` on the URL goes on to the chat of that run', async () => {
+    tasks = [row({ id: 'run-9', taskId: 'job-1', conversationId: 's_run_9' })]
     window.history.replaceState(null, '', '/?task=run-9')
     renderPanel()
     await settle()
-    expect(within(screen.getByTestId('task-page')).getByRole('heading', { level: 2 })).toHaveTextContent('Wöchentlicher Brandschutz-Scan')
-    expect(screen.getByTestId('run-result')).toHaveAttribute('data-run-id', 'run-9')
+    expect(replace).toHaveBeenCalledWith('/app/projects/proj-1/chat?session=s_run_9')
   })
 
-  test('opening a run from the feed puts it on the URL, and going back returns to the feed', async () => {
+  test('a run without a chat leads to its task instead', async () => {
+    tasks = [row({ id: 'run-9', taskId: 'job-1', status: 'skipped', conversationId: null })]
+    window.history.replaceState(null, '', '/?task=run-9')
     renderPanel()
     await settle()
-    await openAllRuns()
-    expect(new URL(window.location.href).searchParams.get('view')).toBe('runs')
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('task-row'))
-    })
-    expect(new URL(window.location.href).searchParams.get('task')).toBe('task-1')
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('run-page-back'))
-    })
-    expect(new URL(window.location.href).searchParams.get('task')).toBeNull()
-    expect(screen.getByTestId('task-list')).toBeInTheDocument()
+    expect(replace).not.toHaveBeenCalled()
+    expect(within(screen.getByTestId('task-page')).getByRole('heading', { level: 2 })).toHaveTextContent('Wöchentlicher Brandschutz-Scan')
+    expect(new URL(window.location.href).searchParams.get('schedule')).toBe('job-1')
   })
 
-  test('a link naming no row here says "not here", not "deleted"', async () => {
+  test('a link naming no row here says so, and leads back to every run', async () => {
     window.history.replaceState(null, '', '/?task=elsewhere')
     renderPanel()
     await settle()
     expect(screen.getByText(/could not be found here/i)).toBeInTheDocument()
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('run-link-back'))
+    })
+    expect(screen.getByTestId('task-list')).toBeInTheDocument()
+  })
+
+  test('saving a run as a task fills the builder with its request', async () => {
+    tasks = [row({ goal: 'Fasse die Fluchtweglängen zusammen' })]
+    renderPanel()
+    await settle()
+    await openAllRuns()
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('task-row-promote'))
+    })
+    expect(screen.getByTestId('schedule-wizard')).toHaveTextContent('Aktenvermerk Fluchtwege')
   })
 })
 
 describe('the task board and the page of a task', () => {
-  test('pinned tasks come first, each list in its own group', async () => {
+  test('pinned automations come first', async () => {
     jobs = [
       jobFixture({ id: 'job-1', name: 'Wochenbericht' }),
       jobFixture({ id: 'job-2', name: 'Raumliste abgleichen', pinnedAt: new Date().toISOString() }),
     ]
     renderPanel()
     await settle()
-    expect(within(screen.getByTestId('task-board-pinned')).getByText('Raumliste abgleichen')).toBeInTheDocument()
-    expect(within(screen.getByTestId('task-board-all')).getByText('Wochenbericht')).toBeInTheDocument()
+    expect(screen.getAllByTestId('task-board-row').map((entry) => entry.dataset.taskId)).toEqual(['job-2', 'job-1'])
+  })
+
+  test('deleting takes the row away at once and is only sent when nobody undoes it', async () => {
+    const client = await import('@/adapters/api/jobs-client')
+    const deleted = vi.spyOn(client, 'deleteJob').mockResolvedValue(undefined)
+    const removeIt = async () => {
+      toasted.mockReset()
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('task-board-row'))
+      })
+      fireEvent.click(screen.getByTestId('task-page-delete'))
+      await act(async () => {
+        fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+      })
+      return toasted.mock.calls[0][1] as { action: { onClick: () => void }; onDismiss: () => void }
+    }
+    renderPanel()
+    await settle()
+    const first = await removeIt()
+    expect(screen.queryByTestId('task-board-row')).not.toBeInTheDocument()
+    act(() => {
+      first.action.onClick()
+      first.onDismiss()
+    })
+    expect(screen.getByTestId('task-board-row')).toBeInTheDocument()
+    expect(deleted).not.toHaveBeenCalled()
+
+    const second = await removeIt()
+    await act(async () => second.onDismiss())
+    expect(deleted).toHaveBeenCalledWith('proj-1', 'job-1')
+  })
+
+  test('deleting is sent when the page is closed before the notice is gone', async () => {
+    const client = await import('@/adapters/api/jobs-client')
+    const deleted = vi.spyOn(client, 'deleteJob').mockResolvedValue(undefined)
+    renderPanel()
+    await settle()
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('task-board-row'))
+    })
+    fireEvent.click(screen.getByTestId('task-page-delete'))
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    })
+    await act(async () => void window.dispatchEvent(new Event('pagehide')))
+    expect(deleted).toHaveBeenCalledExactlyOnceWith('proj-1', 'job-1')
   })
 
   test('a `?schedule=` on the URL opens that task as a page in place of the list', async () => {
@@ -431,14 +491,30 @@ describe('the task board and the page of a task', () => {
   })
 })
 
-describe('creating a task', () => {
-  test('cancelling the wizard returns to the list', async () => {
-    const user = (await import('@testing-library/user-event')).default.setup()
+describe('setting one up in the chat', () => {
+  test('a new automation, a suggestion and the template each open a new chat with their sentence', async () => {
     renderPanel()
     await settle()
-    await user.click(screen.getByTestId('tasks-new'))
-    await user.click(screen.getByTestId('wizard-cancelled'))
-    expect(screen.queryByTestId('schedule-wizard')).not.toBeInTheDocument()
-    expect(screen.getByTestId('task-board')).toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('tasks-new'))
+    for (const suggestion of screen.getAllByTestId('task-suggestion')) fireEvent.click(suggestion)
+    expect(push.mock.calls.map(([href]) => href)).toEqual(Array(4).fill('/app/projects/proj-1/chat?new=1'))
+    const messages = carryToChat.mock.calls.map(([carried]) => carried.message as string)
+    expect(new Set(messages).size).toBe(4)
+    expect(messages[1]).toContain('Plan comparison')
+  })
+
+  test('a change is asked for in a new chat that names the automation', async () => {
+    window.history.replaceState(null, '', '/?schedule=job-1')
+    renderPanel()
+    await settle()
+    fireEvent.click(screen.getByTestId('task-page-change'))
+    expect(carryToChat.mock.calls[0][0].message).toContain('Wöchentlicher Brandschutz-Scan')
+  })
+
+  test('a reader is offered neither', async () => {
+    renderPanel({ canManageJobs: false })
+    await settle()
+    expect(screen.queryByTestId('tasks-new')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('task-suggestions')).not.toBeInTheDocument()
   })
 })

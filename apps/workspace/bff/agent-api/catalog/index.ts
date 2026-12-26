@@ -17,6 +17,7 @@ import { baseKnowledgeOperations } from './base-knowledge'
 import { baseKnowledgeTimeOperations } from './base-knowledge-time'
 import { knowledgeContextOperations } from './knowledge-context'
 import { bimOperations } from './bim'
+import { cadOperations } from './cad'
 import { binOperations } from './bins'
 import { collaborationOperations } from './collaboration'
 import { consultOperations } from './consult'
@@ -30,6 +31,7 @@ import { foldersOperations } from './folders'
 import { personalShelfOperations } from './personal-shelf'
 import { knowledgeOperations } from './knowledge'
 import { mailOperations } from './mail'
+import { mailTopicOperations } from './mail-topics'
 import { organizationOperations } from './organization'
 import { organizationInvitationOperations } from './organization-invitations'
 import { platformOperations } from './platform'
@@ -38,6 +40,7 @@ import { platformSkillOperations } from './platform-skills'
 import { platformSourceOperations } from './platform-sources'
 import { projectIntakeReadingOperations } from './project-intake-reading'
 import { projectsOperations } from './projects'
+import { helpOperations } from './help'
 import { releaseNotesOperations } from './release-notes'
 import { reviewOperations } from './review'
 import { pageOperations } from './pages'
@@ -50,6 +53,7 @@ import { drawingReviewOperations } from './drawing-reviews'
 import { reviewMeetingOperations } from './review-meetings'
 import { sitePhotoOperations } from './site-photos'
 import { savedSearchOperations } from './saved-searches'
+import { projectDecisionOperations } from './project-decisions'
 import { projectIssueOperations } from './project-issues'
 import { skillsOperations } from './skills'
 import { tasksOperations } from './tasks'
@@ -59,11 +63,13 @@ const unordered = [
   ...projectIntakeReadingOperations,
   ...documentsOperations,
   ...savedSearchOperations,
+  ...projectDecisionOperations,
   ...projectIssueOperations,
   ...foldersOperations,
   ...binOperations,
   ...personalShelfOperations,
   ...mailOperations,
+  ...mailTopicOperations,
   ...reviewOperations,
   ...versionDraftOperations,
   ...pageOperations,
@@ -86,10 +92,12 @@ const unordered = [
   ...baseKnowledgeTimeOperations,
   ...knowledgeContextOperations,
   ...bimOperations,
+  ...cadOperations,
   ...modelMarkOperations,
   ...organizationOperations,
   ...organizationInvitationOperations,
   ...designSystemOperations,
+  ...helpOperations,
   ...releaseNotesOperations,
   ...platformOperations,
   ...platformKnowledgeOperations,

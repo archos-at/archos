@@ -1,4 +1,4 @@
-import { INBOX_ITEM_TYPES, type InboxItemType } from './inbox-vocabulary'
+import { INBOX_ITEM_TYPES, NEVER_PUT_AWAY, type InboxItemType } from './inbox-vocabulary'
 import type { InboxItemView } from './types'
 
 /** The four places an item can be. It is always in exactly one, and `placeOf` is the only thing that says which. */
@@ -18,7 +18,7 @@ export function placeOf({ actionable, over, snoozedUntil }: InboxPlaceFacts, now
   return actionable ? 'todo' : 'news'
 }
 
-type PlacedItem = Pick<InboxItemView, 'actionable' | 'archived' | 'state' | 'snoozedUntil'>
+type PlacedItem = Pick<InboxItemView, 'type' | 'actionable' | 'archived' | 'state' | 'snoozedUntil'>
 
 export function placeOfItem(item: PlacedItem, now?: Date): InboxPlace {
   const over = item.archived || item.state === 'resolved' || item.state === 'inert'
@@ -36,9 +36,11 @@ const MOVES_FROM: Readonly<Record<InboxPlace, readonly InboxMove[]>> = {
 }
 
 /** What was settled where it came from, or is gone, stays done: only what the person put away comes back. */
-export function movesFor(item: PlacedItem): readonly InboxMove[] {
+export function movesFor(item: PlacedItem & Pick<InboxItemView, 'href'>): readonly InboxMove[] {
   if (item.state === 'resolved' || item.state === 'inert') return []
-  return MOVES_FROM[placeOfItem(item)]
+  const moves = MOVES_FROM[placeOfItem(item)]
+  const answeredAtSource = item.href !== null && NEVER_PUT_AWAY.includes(item.type)
+  return answeredAtSource ? moves.filter((move) => move !== 'finish') : moves
 }
 
 export type InboxSettledBy = 'answer' | 'completion' | 'decision' | 'remedy' | 'finish'
@@ -51,6 +53,7 @@ export const INBOX_SETTLED_BY: Partial<Record<InboxItemType, InboxSettledBy>> = 
   'annotation.assigned_to_you': 'completion',
   'document.review_requested': 'decision',
   'drawing_review.response_requested': 'answer',
+  'decision.confirm_requested': 'decision',
   'document.quarantined': 'decision',
   'document.release_requested': 'decision',
   'agent.proposal_waiting': 'decision',

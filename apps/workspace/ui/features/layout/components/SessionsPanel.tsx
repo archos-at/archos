@@ -15,7 +15,7 @@ import { CountPill } from '@/components/ui/count-pill'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ItemList } from '@/components/ui/item'
 import { useRailChats } from '@/components/shell/rail-chats'
-import { PHONE_RECENT_CHATS, RecentChatsSection } from './sessions-panel/recent-chats-section'
+import { RecentChatsSection } from './sessions-panel/recent-chats-section'
 import { SearchField } from '@/components/ui/search-field'
 import { SectionLabel } from '@/components/ui/section-label'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -123,7 +123,7 @@ export const SessionsPanel: FC<SessionsPanelProps> = memo(function SessionsPanel
 
   const railChats = useRailChats()
   const recentChats = useMemo(
-    () => (isMobile && !isSearching && scopeFilter === 'all' ? (railChats?.items ?? []).slice(0, PHONE_RECENT_CHATS) : []),
+    () => (isMobile && !isSearching && scopeFilter === 'all' ? (railChats?.items ?? []) : []),
     [isMobile, isSearching, scopeFilter, railChats]
   )
   const openRecent = useCallback(

@@ -143,9 +143,8 @@ export const research = {
     pleaseWait: 'Please wait...',
     typeAhead: 'Type your next question …',
     typeAheadHint: 'You can send once the answer is finished.',
-    steer: 'Steer {productName} …',
+    steer: 'Add something …',
     steerHint: 'Enter adds to the running answer; {productName} reads it before its next step.',
-    steerChip: 'steering',
     steerSent: 'Note sent',
     messageNotSent: 'Message not sent',
     messageNotSentDesc: 'Something went wrong sending your message. Please try again.',
@@ -188,8 +187,8 @@ export const research = {
 
 
   sessionsPanel: {
-    title: 'Chat history',
-    close: 'Close chat history',
+    title: 'All chats',
+    close: 'Close all chats',
     countLabel: '{count, plural, one {# chat} other {# chats}}',
     countLabelOne: '1 chat',
     syncedNote:

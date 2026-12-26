@@ -36,6 +36,7 @@ export interface InboxItemView {
   marksRevision?: number | null
   changes?: number | null
   guarded?: number | null
+  waiting?: number | null
   snoozedUntil?: string | null
   doneAt?: string | null
   category?: PushCategory | null
@@ -124,6 +125,7 @@ export interface InboxTypePresentation {
     | 'user-plus'
     | 'check-circle'
     | 'hard-drive'
+    | 'laptop'
     | 'alert-triangle'
     | 'clock'
     | 'megaphone'
@@ -147,6 +149,7 @@ export const INBOX_TYPE_PRESENTATION: Record<InboxItemType, InboxTypePresentatio
   'conversation.shared_with_you': { icon: 'user-plus', i18nKey: 'conversationShared', tone: 'info' },
   'conversation.activity': { icon: 'message-square', i18nKey: 'conversationActivity', tone: 'info' },
   'storage.quota_warning': { icon: 'hard-drive', i18nKey: 'storageQuotaWarning', tone: 'warning' },
+  'cad.computer_outdated': { icon: 'laptop', i18nKey: 'cadComputerOutdated', tone: 'warning' },
   'document.assigned_to_you': { icon: 'user-plus', i18nKey: 'documentAssigned', tone: 'info' },
   'resource.ownership_taken': { icon: 'shield-alert', i18nKey: 'ownershipTaken', tone: 'info' },
   'task_run.completed': { icon: 'check-circle', i18nKey: 'taskRunCompleted', tone: 'info' },
@@ -197,6 +200,8 @@ export const INBOX_TYPE_PRESENTATION: Record<InboxItemType, InboxTypePresentatio
   'drawing_review.minutes_sent': { icon: 'layers', i18nKey: 'drawingReviewMinutesSent', tone: 'info' },
   'document.review_decided': { icon: 'check-circle', i18nKey: 'documentReviewDecided', tone: 'info' },
   'document.mentioned': { icon: 'at-sign', i18nKey: 'documentMentioned', tone: 'request' },
+  'decision.confirm_requested': { icon: 'check-circle', i18nKey: 'decisionConfirmRequested', tone: 'request' },
+  'decision.answered': { icon: 'check-circle', i18nKey: 'decisionAnswered', tone: 'info' },
   'annotation.looks_done': { icon: 'check-circle', i18nKey: 'annotationLooksDone', tone: 'info', anchor: 'mark' },
   'project.member_added': { icon: 'user-plus', i18nKey: 'projectMemberAdded', tone: 'info' },
   'project.role_changed': { icon: 'user-plus', i18nKey: 'projectRoleChanged', tone: 'info' },

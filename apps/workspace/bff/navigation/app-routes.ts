@@ -1,8 +1,12 @@
-export const APP_ROUTE_URLS: readonly string[] = [
+export const APP_ROUTE_URLS = [
   '/app',
   '/app/office-shelf',
   '/app/base-knowledge',
+  '/app/cad',
   '/app/chat',
+  '/app/help',
+  '/app/help/[useCase]',
+  '/app/help/features/[area]/[feature]',
   '/app/inbox',
   '/app/memory',
   '/app/minutes/[documentId]',
@@ -10,6 +14,7 @@ export const APP_ROUTE_URLS: readonly string[] = [
   '/app/organization',
   '/app/organization/access',
   '/app/organization/budgets',
+  '/app/organization/cad',
   '/app/organization/compliance',
   '/app/organization/connectors',
   '/app/organization/design',
@@ -47,15 +52,16 @@ export const APP_ROUTE_URLS: readonly string[] = [
   '/app/projects/[id]/chat',
   '/app/projects/[id]/files',
   '/app/projects/[id]/files/bin',
+  '/app/projects/[id]/files/decisions/[[...place]]',
   '/app/projects/[id]/files/mail',
   '/app/projects/[id]/files/mail/[mailId]',
-  '/app/projects/[id]/files/open-points',
   '/app/projects/[id]/history',
   '/app/projects/[id]/intake',
   '/app/projects/[id]/jobs',
   '/app/projects/[id]/knowledge',
   '/app/projects/[id]/members',
   '/app/projects/[id]/model',
+  '/app/projects/[id]/open-points',
   '/app/projects/[id]/referenzen',
   '/app/projects/[id]/research',
   '/app/projects/[id]/settings',
@@ -68,7 +74,11 @@ export const APP_ROUTE_URLS: readonly string[] = [
   '/app/projects/[id]/settings/usage',
   '/app/projects/[id]/setup',
   '/app/projects/[id]/skills',
+  '/app/projects/[id]/topics',
+  '/app/projects/[id]/topics/[topicId]',
   '/app/search',
   '/app/uploads/[id]',
   '/app/whats-new',
-]
+] as const
+
+export type AppRoute = (typeof APP_ROUTE_URLS)[number]
