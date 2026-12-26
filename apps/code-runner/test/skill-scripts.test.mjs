@@ -759,3 +759,144 @@ test("a plan that cannot be compared is refused with what to do, not drawn", { s
   assert.match(body.value.other, /do not lie on each other/);
   assert.match(body.value.key, /no change 1\/1/);
 });
+
+const noHistory = folders.has("project-history") ? false : "SKILLS_DIR holds no project-history";
+const HISTORY = `import { agree, daysIn, readDate, readValue } from "${MOUNT}project-history/scripts/values.js";
+import { collect, missingNumbers } from "${MOUNT}project-history/scripts/record.js";
+import { chronicle, courseOf } from "${MOUNT}project-history/scripts/chronicle.js";
+import { sampleEntries, sampleProject } from "${MOUNT}project-history/scripts/sample-project.js";
+`;
+
+test("a project's history is read from dates and values as offices write them, and what cannot be compared says so", { skip: noHistory }, async () => {
+  const source = `${HISTORY}
+const PAIRS = [
+  ["18 cm", "0,18 m", true], ["18 cm", "180 mm", true], ["18cm", "18,0 cm", true], ["16 cm", "18 cm", false],
+  ["mind. 18 cm", "20 cm", true], ["mind. 18 cm", "16 cm", false], ["≥ 18 cm", "≥ 20 cm", true], ["max. 25 cm", "mind. 30 cm", false],
+  ["16 bis 18 cm", "17 cm", true], ["16-18 cm", "20 cm", false], ["1.200 m²", "1200 m2", true], ["1.234,5 m²", "1234,50 qm", true], ["1.200 m²", "1,2 m²", false],
+  ["REI 90", "REI90", true], ["REI 90", "REI 60", false], ["0,18 W/m²K", "0,18 W/(m²K)", true], ["0,18 W/m²K", "0,20 W/m²K", false],
+  ["18 cm", "18", null], ["18 cm", "3 m²", null], ["18 cm", "18 cm EPS", null], ["", "18 cm", null],
+];
+export default () => ({
+  wrong: PAIRS.filter(([one, other, expected]) => agree(readValue(one), readValue(other)) !== expected || agree(readValue(other), readValue(one)) !== expected),
+  english: agree(readValue("1,200 m²", "."), readValue("1200 m²", ".")) && agree(readValue("0.18 m", "."), readValue("18 cm", ".")),
+  dates: ["22.05.2026", "2026-05-22", "5. 3. 2026", "2026-10", "10.2026", "2026", "31.02.2026", "Oktober", ""].map((date) => { const read = readDate(date); return read && read.from + (read.exact ? "" : " to " + read.to); }),
+  days: daysIn("2026-10-14_Protokoll vom 3.9.26, Plan 1.23.4567, DN 100"),
+})`;
+  const body = await run("history-values", source, mountOf("project-history"));
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value.wrong, []);
+  assert.equal(body.value.english, true);
+  assert.deepEqual(body.value.dates, ["2026-05-22", "2026-05-22", "2026-03-05", "2026-10-01 to 2026-10-31", "2026-10-01 to 2026-10-31", "2026-01-01 to 2026-12-31", null, null, null]);
+  assert.deepEqual(body.value.days, ["2026-10-14", "2026-09-03"]);
+});
+
+test("a chronicle marks who still holds to an older value, does not call a change or an open order a contradiction, and says what holds today", { skip: noHistory }, async () => {
+  const source = `${HISTORY}
+const row = ([date, value, more = {}], index) => ({ n: index + 1, date, when: readDate(date), value, ...more });
+const CASES = {
+  "a change is no contradiction": [["2026-03-01", "16 cm"], ["2026-05-01", "18 cm"], ["2026-07-01", "20 cm"]],
+  "a later source falls back": [["2026-03-01", "16 cm"], ["2026-05-01", "18 cm"], ["2026-07-01", "16 cm"]],
+  "a decision goes back": [["2026-03-01", "16 cm"], ["2026-05-01", "18 cm"], ["2026-07-01", "16 cm", { settled: true }]],
+  "a requirement is missed": [["2026-05-01", "mind. 18 cm", { who: "A" }], ["2026-07-01", "14 cm", { who: "B" }]],
+  "who asked lowers it": [["2026-05-01", "mind. 18 cm", { who: "A" }], ["2026-07-01", "16 cm", { who: "A" }]],
+  "a decision misses a requirement": [["2026-05-01", "mind. 18 cm", { who: "A" }], ["2026-07-01", "14 cm", { who: "B", settled: true }]],
+  "two on one day": [["2026-05-01", "18 cm"], ["2026-05-01", "20 cm"]],
+  "a year against a day": [["2026", "16 cm"], ["2026-05-01", "18 cm"]],
+  "said again": [["2026-03-01", "18 cm"], ["2026-05-01", "0,18 m"], ["2026-07-01", "180 mm"]],
+  "a unit is missing": [["2026-03-01", "18 cm"], ["2026-05-01", "16"]],
+  "only the drawing is behind": [["2026-03-01", "18 cm", { shows: "Detail" }], ["2026-07-01", "20 cm"]],
+};
+export default () => Object.fromEntries(Object.entries(CASES).map(([name, rows]) => {
+  const { conflicts, unclear, today, changes } = courseOf(rows.map(row), ",");
+  return [name, [conflicts.map(({ entry, against }) => entry + ">" + against).join(), unclear.length, changes.length, today.value, today.since, today.settled, today.behind.map(({ where }) => where).join()]];
+}))`;
+  const body = await run("history-course", source, mountOf("project-history"));
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, {
+    "a change is no contradiction": ["", 0, 2, "20 cm", 3, false, ""],
+    "a later source falls back": ["3>2", 0, 1, "18 cm", 2, false, ""],
+    "a decision goes back": ["", 0, 2, "16 cm", 3, true, ""],
+    "a requirement is missed": ["2>1", 0, 0, "mind. 18 cm", 1, false, ""],
+    "who asked lowers it": ["", 0, 1, "16 cm", 2, false, ""],
+    "a decision misses a requirement": ["2>1", 0, 1, "14 cm", 2, true, ""],
+    "two on one day": ["2>1", 0, 0, "18 cm", 1, false, ""],
+    "a year against a day": ["", 1, 1, "18 cm", 2, false, ""],
+    "said again": ["", 0, 0, "180 mm", 1, false, ""],
+    "a unit is missing": ["", 1, 0, "18 cm", 1, false, ""],
+    "only the drawing is behind": ["", 0, 1, "20 cm", 2, false, "Detail"],
+  });
+});
+
+test("a chronicle refuses what no source says or dates, and names the gaps and failed reads", { skip: noHistory }, async () => {
+  const source = `${HISTORY}
+const change = (index, patch) => { const { entries, ...rest } = sampleEntries(); return { projectId: "p", ...rest, entries: entries.map((entry, at) => (at === index ? { ...entry, ...patch } : entry)) }; };
+const problems = async (index, patch) => (await chronicle(sampleProject(), change(index, patch))).problems.map(({ entry, problem }) => entry + ": " + problem);
+const doc = (name, day) => ({ name, day, type: null });
+export default async () => {
+  const whole = await chronicle(sampleProject(), { projectId: "p", ...sampleEntries() });
+  const limited = await collect(sampleProject({ broken: ["bim-model-list", "project-get decisions", "mail-get held"] }), { projectId: "p", asks: ["Attika"] });
+  const nothing = await collect(sampleProject({ documents: [] }), { projectId: "p", asks: ["Attika"] });
+  return {
+    table: whole.table, today: whole.today[0], gaps: whole.gaps.map(({ kind }) => kind),
+    invented: await problems(1, { quote: "mindestens 24 cm" }), otherDay: await problems(0, { date: "2026-02-01" }), undated: await problems(0, { date: "bald" }),
+    unsourced: await problems(0, { source: {} }), unquoted: await problems(0, { quote: undefined }), noDecision: await problems(0, { source: { decision: 9 } }), strange: await problems(0, { source: { documentId: "other", page: 1 } }),
+    revisions: limited.documents.flatMap(({ revisions = [] }) => revisions.map(({ index, day }) => [index, day])), looked: limited.gaps.filter(({ kind }) => kind === "could not be looked up").map(({ what }) => what), found: limited.documents.length,
+    nothing: [nothing.documents.length, nothing.record.documents, nothing.gaps.length],
+    numbers: missingNumbers([doc("Protokoll 3 2026-03-01.pdf", "2026-03-01"), doc("Protokoll 4 2026-04-01.pdf", "2026-04-01"), doc("Protokoll 6 2026-06-01.pdf", "2026-06-01"), doc("Plan 1.pdf", "2026-01-01"), doc("Plan 9.pdf", "2026-01-01")]).map(({ number }) => number),
+    fewNumbers: missingNumbers([doc("Protokoll 3.pdf", "2026-03-01"), doc("Protokoll 40.pdf", "2026-04-01")]).length,
+  };
+}`;
+  const body = await run("history-record", source, mountOf("project-history"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { table, today, ...rest } = body.value;
+  assert.match(table, /\| 09\.09\.2026 \| [^|]+ \| Statik \| [^|]+ \[S4\] \| \*\*Widerspruch zu 22\.05\.2026\*\* \|/);
+  assert.match(table, /\| 14\.10\.2026 \| Protokoll vom 14\.10\.2026 liegt nicht im Projekt \|[ |]+\*\*Lücke\*\* \|/);
+  assert.equal(table.split("\n").length, 2 + 5 + 2);
+  assert.deepEqual([today.value, today.since, today.settled, today.lastSettled.value, today.behind], ["20 cm", "17.12.2026", false, "18 cm", [{ where: "Einreichplan", value: "16 cm", entry: 1 }]]);
+  assert.deepEqual(rest, {
+    gaps: ["mentioned and not there", "missing record", "not read", "no reason on record"],
+    invented: ["2: the quote does not stand in the document"], otherDay: ["1: nothing dates this to 2026-02-01"], undated: ["1: no date"],
+    unsourced: ["1: no source"], unquoted: ["1: no quote"], noDecision: ["1: there is no decision 9"], strange: ["1: the document is not there"],
+    revisions: [["A", "2026-08-03"], ["B", "2026-12-17"]], looked: ["held mail", "decisions", "models"], found: 5, nothing: [0, 0, 0], numbers: [5], fewNumbers: 0,
+  });
+});
+
+test("a waiting mail goes by its party, date and matter when that is certain, and everything else is asked or left with its reason", { skip: folders.has("mail-filing") ? false : "SKILLS_DIR holds no mail-filing" }, async () => {
+  const source = `import { filingPlan, topicOf, waitingMails } from "${MOUNT}mail-filing/scripts/filing.js";
+import { sampleFolders, sampleMail, sampleMailbox } from "${MOUNT}mail-filing/scripts/sample-mailbox.js";
+const plan = async (mails, options, folders) => filingPlan(await waitingMails(sampleMailbox(mails, folders), "p"), options);
+const thread = { threadId: "t1", name: "Attika", folderPath: "Correspondence/Statik", preselected: true, full: false };
+const twice = { filename: "Same.pdf", preselected: false, duplicateOf: { name: "Same.pdf" } };
+const into = ({ change }) => change?.mails.map(({ parts, message }) => [parts.map(({ newFolderPath, name }) => newFolderPath + "/" + name), message.thread.action, message.thread.newFolderPath ?? message.thread.mailThreadId]) ?? null;
+const statik = (id, subject, more) => sampleMail(id, "statik.example", subject, more);
+export default async () => {
+  const first = await plan();
+  return {
+    first: into(first), asked: first.ask.map(({ mailId, options }) => [mailId, options.map((path) => path.split("/").at(-1))]), left: first.left.map(({ mailId, reason }) => [mailId, reason]),
+    answered: into(await plan(undefined, { choices: { 2: "Correspondence/Bauphysik", 3: "Correspondence" }, topics: { 3: "Angebot: Fassade" } })).map(([, , folder]) => folder),
+    reply: into(await plan([statik("1", "Re: Attika", { threadCandidates: [thread] })])), alone: into(await plan([statik("1", "Re: Attika", { threadCandidates: [thread] })], { eachAlone: true })),
+    sameDay: (await plan([statik("1", "Attika"), statik("2", "Decke"), statik("3", "AW: Attika")])).left.map(({ mailId }) => mailId),
+    numbered: into(await plan([statik("1", "Attika")], {}, [...sampleFolders, { id: "x", access: "write", path: "Correspondence/Statik/2026-12-17 – Attika" }]))[0][2],
+    night: into(await plan([statik("1", "Attika", { sentAt: "2026-12-16T23:30:00.000Z" })]))[0][2],
+    memory: into(await plan([sampleMail("1", "unknown.example", "Offer", { senderFolders: [{ path: "Correspondence/2026-01-02 – Offer", count: 1 }, { path: "Correspondence", count: 2 }] })]))[0][2],
+    readOnly: (await plan([statik("1", "Attika")], {}, sampleFolders.map((folder) => ({ ...folder, access: "read" })))).ask.length,
+    noSubject: (await plan([statik("1", "AW: ")])).ask.map(({ missing }) => missing),
+    twice: (await plan([statik("1", "Attika", { files: ["New.pdf", twice] })])).filed.map(({ files, notFiled }) => [files, notFiled]),
+    masked: (await plan([(() => { const mail = statik("1", "Attika"); mail.parts[0].contentFindings = [{}]; return mail; })()])).change, empty: await plan([]),
+    topics: ["RE: AW: [EXTERN] Plan 3/4", "Re Statik", "WG: Fwd: a:b?"].map(topicOf),
+  };
+}`;
+  const body = await run("mail-filing", source, mountOf("mail-filing"));
+  assert.equal(body.status, "ok", body.stderr);
+  const attika = "Correspondence/Statik/2026-12-17 – Attika";
+  assert.deepEqual(body.value, {
+    first: [[[`${attika} Bewehrung Achse 3/Calculation.pdf`], "create", `${attika} Bewehrung Achse 3`]],
+    asked: [["2", ["Bauphysik", "Brandschutz"]], ["3", []]], left: [["4", "the sender is not confirmed"]],
+    answered: [`${attika} Bewehrung Achse 3`, "Correspondence/Bauphysik/2026-12-17 – Attika Dämmung", "Correspondence/2026-12-17 – Angebot Fassade"],
+    reply: [[[`${attika}/Calculation.pdf`], "append", "t1"]], alone: [[[`${attika}/Calculation.pdf`], "create", attika]],
+    sameDay: ["3"], numbered: `${attika} (2)`, night: attika, memory: "Correspondence/2026-12-17 – Offer", readOnly: 1, noSubject: ["a subject"],
+    twice: [[["New.pdf"], [{ filename: "Same.pdf", already: "Same.pdf" }]]], masked: null,
+    empty: { change: null, filed: [], ask: [], left: [], waitingAfterThisRound: 0 },
+    topics: ["Plan 3 4", "Re Statik", "a b"],
+  });
+});
