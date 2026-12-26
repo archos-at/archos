@@ -8,7 +8,7 @@ import type { IntakeView } from '@/lib/project-intake/types'
 import { useChatStore } from '@/features/chat/store'
 import { useSetupProgressStore } from '@/components/shell/setup-progress'
 import type { IntakeSetupSessionProps } from './intake-setup'
-import { ProjectSetupSheet } from './setup-sheet'
+import { ProjectSetupWindow } from './setup-sheet'
 
 const address = vi.hoisted(() => ({ search: '', pathname: '/app/projects/p1/files', replace: vi.fn() }))
 
@@ -44,7 +44,7 @@ const client = {
 }
 
 const sheet = (setupOpen = true) => (
-  <ProjectSetupSheet
+  <ProjectSetupWindow
       projectId="p1"
       projectName="Haus am See"
       collectionName="proj_1"
@@ -67,7 +67,7 @@ beforeEach(() => {
   client.saveStep.mockImplementation(async (_project, step) => step)
 })
 
-describe('ProjectSetupSheet', () => {
+describe('ProjectSetupWindow', () => {
   it('stays closed without `?setup`, and publishes where an open setup stands for the sidebar and the chat', async () => {
     mount()
     await waitFor(() => expect(useSetupProgressStore.getState().published.p1).toMatchObject({ step: 'questions' }))

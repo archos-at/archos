@@ -5,6 +5,7 @@ export const intakeQuestionsStep = {
     missing: 'Missing from the documents',
     contradiction: 'Contradiction',
     voluntary: 'Optional',
+    location: 'Documents for the location',
   },
   list: {
     done: 'done',
@@ -29,6 +30,8 @@ export const intakeQuestionsStep = {
     decisive: 'decides the building class',
     register: 'sets what the location calls for',
     contradiction: 'the documents state different values',
+    location: 'called for by the location in {place}',
+    locationUnknown: 'called for by the location',
   },
   or: 'or',
   handIn: {
@@ -62,6 +65,11 @@ export const intakeQuestionsStep = {
     contaminatedSites: 'the contaminated sites extract',
     noise: 'the noise report',
     heritageList: 'the heritage list',
+  },
+  request: {
+    sources: 'Basis: {sources}',
+    unknownAria: "{label}: I don't know",
+    documentOnly: 'Hand in the document below, {productName} reads the values from it.',
   },
   help: {
     row: 'Documents that would help',

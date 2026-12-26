@@ -15,6 +15,11 @@ export const intakeFilingStep: typeof en.intakeFilingStep = {
     inProject:
       '{count, plural, one {# Dokument liegt} other {# Dokumente liegen}} im Projekt. Weitere Ordner können Sie jederzeit dazunehmen.',
     closed: 'Dieses Projekt nimmt keine Dokumente mehr an.',
+    chosen: '{name} · {count, plural, one {# Datei} other {# Dateien}}. Ausgeschaltetes bleibt auf dem Büroserver.',
+    sheetTitle: 'Welche Ordner soll {productName} lesen?',
+    sheetChoose:
+      'Wählen Sie den Projektordner auf dem Büroserver. Bevor etwas hochgeladen wird, sehen Sie ihn als Baum und entscheiden Ordner für Ordner, was {productName} liest.',
+    sheetUploading: 'Prüfen Sie im Dialog, wohin jede Datei kommt. {productName} beginnt zu lesen, sobald sie angekommen sind.',
   },
   choose: {
     title: 'Projektordner hierher ziehen',
@@ -50,6 +55,11 @@ export const intakeFilingStep: typeof en.intakeFilingStep = {
       temp: 'Zwischenstände',
       system: 'Systemordner',
     },
+    reads: '{productName} liest',
+    files: '{count, plural, one {# Datei} other {# Dateien}}',
+    left: '{size} · {what} ausgelassen',
+    leftFolders: '{count, plural, one {# Ordner} other {# Ordner}}',
+    allIn: '{size} · alle Ordner eingeschaltet',
   },
   choice: {
     folders: '{count, plural, one {# Ordner} other {# Ordner}} · {size}',

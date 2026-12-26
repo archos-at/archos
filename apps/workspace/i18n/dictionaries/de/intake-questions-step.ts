@@ -7,6 +7,7 @@ export const intakeQuestionsStep: typeof en.intakeQuestionsStep = {
     missing: 'Fehlt in den Unterlagen',
     contradiction: 'Widerspruch',
     voluntary: 'Freiwillig',
+    location: 'Unterlagen zum Standort',
   },
   list: {
     done: 'erledigt',
@@ -31,6 +32,8 @@ export const intakeQuestionsStep: typeof en.intakeQuestionsStep = {
     decisive: 'entscheidet die Gebäudeklasse',
     register: 'bestimmt, was der Standort verlangt',
     contradiction: 'die Unterlagen nennen verschiedene Werte',
+    location: 'verlangt der Standort in {place}',
+    locationUnknown: 'verlangt der Standort',
   },
   or: 'oder',
   handIn: {
@@ -64,6 +67,11 @@ export const intakeQuestionsStep: typeof en.intakeQuestionsStep = {
     contaminatedSites: 'Altlasten-Auskunft (Verdachtsflächenkataster)',
     noise: 'Lärmgutachten',
     heritageList: 'Denkmalliste (Bundesdenkmalamt)',
+  },
+  request: {
+    sources: 'Grundlage: {sources}',
+    unknownAria: '{label}: weiß ich nicht',
+    documentOnly: 'Legen Sie das Dokument unten ab, {productName} liest die Werte daraus.',
   },
   help: {
     row: 'Unterlagen, die noch helfen',

@@ -82,6 +82,7 @@ export interface FileUploadConfigOptions {
   vlmAvailable?: boolean
   ifcUploadEnabled?: boolean
   maxFileSizeBytes?: number
+  projectFormats?: boolean
 }
 
 export const getFileUploadConfigFromEnv = (
@@ -120,6 +121,7 @@ export const getFileUploadConfigFromEnv = (
     maxTotalSize: maxTotalBytes,
     maxFileCount,
     imageUploadBlockedReason,
+    projectFormats: options.projectFormats ?? false,
   }
 }
 

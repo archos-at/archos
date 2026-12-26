@@ -32,6 +32,7 @@ export const intakeReadingStep = {
     addFiles: 'Choose files',
     addFolder: 'Choose a folder',
     uploading: 'Uploading …',
+    of: '{read} of {total} evaluated for the profile',
   },
   milestones: {
     label: 'Progress of the evaluation',

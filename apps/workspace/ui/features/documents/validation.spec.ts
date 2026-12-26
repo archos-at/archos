@@ -541,7 +541,9 @@ describe('a dragged Outlook archive', () => {
 describe('a project folder', () => {
   test.each(['EG.dwg', 'Anfrage.eml', 'Baubeschreibung.doc'])('takes %s, which no other upload takes', (name) => {
     const file = { name, size: 10 }
-    expect(uploadRefusal(file, documentsOnly, { projectFolder: true })).toBeNull()
-    expect(uploadRefusal(file, documentsOnly)).toEqual({ code: 'INVALID_TYPE' })
+    const taking = { ...documentsOnly, projectFormats: true }
+    expect(uploadRefusal(file, taking, { projectFolder: true })).toBeNull()
+    expect(uploadRefusal(file, taking)).toEqual({ code: 'INVALID_TYPE' })
+    expect(uploadRefusal(file, documentsOnly, { projectFolder: true })).toEqual({ code: 'INVALID_TYPE' })
   })
 })

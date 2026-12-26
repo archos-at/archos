@@ -34,6 +34,7 @@ export const intakeReadingStep: typeof en.intakeReadingStep = {
     addFiles: 'Dateien auswählen',
     addFolder: 'Ordner auswählen',
     uploading: 'Wird hochgeladen …',
+    of: '{read} von {total} für den Steckbrief ausgewertet',
   },
   milestones: {
     label: 'Fortschritt der Erfassung',

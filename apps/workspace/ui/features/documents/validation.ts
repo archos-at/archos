@@ -75,7 +75,7 @@ export function uploadRefusal(
   config: FileUploadConfig,
   { projectFolder = false }: { projectFolder?: boolean } = {}
 ): UploadRefusal | null {
-  if (!isValidFileExtension(file.name, config) && !(projectFolder && PROJECT_ONLY_EXTENSIONS.includes(uploadExtensionOf(file.name)))) {
+  if (!isValidFileExtension(file.name, config) && !(projectFolder && config.projectFormats && PROJECT_ONLY_EXTENSIONS.includes(uploadExtensionOf(file.name)))) {
     return config.imageUploadBlockedReason === 'vlm-unavailable' && isImageFileName(file.name)
       ? { code: 'INVALID_TYPE', reason: 'image-vlm-unavailable' }
       : { code: 'INVALID_TYPE' }
@@ -208,7 +208,7 @@ export function checkDraggedFilesSupported(
     if (item.kind !== 'file') continue
     if (allowZip && ZIP_MIME_TYPES.includes(item.type.toLowerCase())) continue
     if (allowMailArchives && MAIL_ARCHIVE_MIME_TYPES.includes(item.type.toLowerCase())) continue
-    if (projectFolder && PROJECT_ONLY_MIME.test(item.type)) continue
+    if (projectFolder && config.projectFormats && PROJECT_ONLY_MIME.test(item.type)) continue
     if (!isValidMimeType(item.type, config)) return false
   }
   return true

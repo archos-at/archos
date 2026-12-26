@@ -100,7 +100,7 @@ export function ProjectUppyUpload({
   const photos = photoIntake(fileUpload)
   const photoEntries = allowFolders && touch
   const documentsAccept = photoEntries ? documentsOnlyAccept(acceptedTypes) : acceptedTypes
-  const shelfAccept = projectFolder ? withProjectFormatsAccepted(documentsAccept) : documentsAccept
+  const shelfAccept = projectFolder && fileUpload.projectFormats ? withProjectFormatsAccepted(documentsAccept) : documentsAccept
   const filesAccept = acceptsMailArchives ? withMailArchivesAccepted(shelfAccept) : shelfAccept
 
   const handleChange =

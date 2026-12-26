@@ -1,21 +1,8 @@
 ---
 # area: projects
 # date: 2026-12-26
-features:
+operators:
   - >
-    The setup of a project opens as a window over the project. You can close it
-    at any time, and it waits in the sidebar.
-  - >
-    Drop the whole project folder: backups, old states and sensitive files stay
-    behind, and you see in one line what is uploaded. „Adjust“ shows the folders
-    if you want to change that.
-improvements:
-  - >
-    The setup asks only what changes the classification. Documents that would
-    help stand on one short list, and none of them is required.
-  - >
-    CAD drawings such as DWG and e-mails can now be filed in a project, marked
-    as not readable. The setup asks once whether the whole project may see the
-    e-mails; until then only you and the project leads do.
-  - >
-    A project now takes and reads older Office files such as DOC and XLS.
+    The new project setup is built but off for every office. An office gets it once the feature
+    flag project-setup-window is on for it in WorkOS: the setup as a window, the whole project
+    folder in one go, and CAD drawings, e-mails and older Office files filed in a project.

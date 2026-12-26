@@ -21,7 +21,8 @@ export const PROJECTS = {
       'intake-answer-open', 'intake-adjust-folders', 'intake-adjust-close', 'intake-other-folder', 'intake-background',
       'intake-mails-held', 'intake-mails-project',
       'intake-document-missing', 'intake-back-to-questions', 'setup-done-ask', 'setup-done-question', 'setup-done-answer',
-      'setup-done-leave', 'profile-contested-take', 'profile-contested-open', 'profile-gaps-toggle', 'profile-gap-answer',
+      'setup-done-leave', 'setup-start-ask', 'setup-start-question', 'setup-start-profile', 'setup-start-leave', 'setup-start-back',
+      'setup-start-site-later', 'setup-start-site-save', 'profile-contested-take', 'profile-contested-open', 'profile-gaps-toggle', 'profile-gap-answer',
     ],
     agentTools: ['intake_needs', 'record_values', 'finish_intake'],
     operations: [

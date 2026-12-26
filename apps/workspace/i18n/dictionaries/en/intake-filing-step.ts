@@ -13,6 +13,11 @@ export const intakeFilingStep = {
     inProject:
       '{count, plural, one {# document is} other {# documents are}} in the project. You can add more folders at any time.',
     closed: 'This project takes no more documents.',
+    chosen: '{name} · {count, plural, one {# file} other {# files}}. What is switched off stays on the office server.',
+    sheetTitle: 'Which folders should {productName} read?',
+    sheetChoose:
+      'Choose the project folder on the office server. Before anything is uploaded you see it as a tree and decide, folder by folder, what {productName} reads.',
+    sheetUploading: 'Check in the dialog where each file goes. {productName} starts reading as soon as they have arrived.',
   },
   choose: {
     title: 'Drag the project folder here',
@@ -48,6 +53,11 @@ export const intakeFilingStep = {
       temp: 'working copies',
       system: 'system folders',
     },
+    reads: '{productName} reads',
+    files: '{count, plural, one {# file} other {# files}}',
+    left: '{size} · {what} left out',
+    leftFolders: '{count, plural, one {# folder} other {# folders}}',
+    allIn: '{size} · every folder switched on',
   },
   choice: {
     folders: '{count, plural, one {# folder} other {# folders}} · {size}',

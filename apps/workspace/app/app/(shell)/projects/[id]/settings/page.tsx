@@ -4,7 +4,7 @@ import { type Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { withPageSession } from '@/lib/auth/require-auth'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { isInboundMailEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
+import { isInboundMailEnabled, isSkillsEnabled, isProjectSetupWindowEnabled } from '@/lib/authz/feature-flags'
 import { requireMailReviewer } from '@/lib/inbound-mail/access'
 import { getInboundMailAddress } from '@/lib/inbound-mail/address-service'
 import { requireProjectAccess } from '@/lib/authz/projects'
@@ -21,6 +21,7 @@ import { getSimilarProjects } from '@/lib/references/service'
 import { InboundMailAddressRow } from '@/features/inbound-mail/components/inbound-mail-address'
 import { ProjectOverview } from '@/features/projects/components/overview/project-overview'
 import { questionRound } from '@/features/project-intake/lib/question-round'
+import { openQuestionsInSheet } from '@/features/project-intake/sheet/lib/start'
 import { SimilarProjectsRow } from '@/features/projects/components/overview/section-rows'
 import { memoryGlanceOf } from '@/features/projects/lib/memory-glance'
 import { settingsSectionHref } from '@/features/projects/lib/settings-sections'
@@ -74,7 +75,7 @@ export default async function ProjectOverviewPage({ params }: PageProps): Promis
             ? {
                 status: setupView.status,
                 counts: setupView.counts,
-                openQuestions: questionRound(setupView).openIds.length,
+                openQuestions: isProjectSetupWindowEnabled(session) ? questionRound(setupView).openIds.length : openQuestionsInSheet(setupView),
                 profileStays: setupView.mode !== 'closing',
               }
             : undefined

@@ -19,7 +19,7 @@ import { IntakeSetupSession, NoIntakeSetup } from './intake-setup'
 import { resumeSetupStep } from './intake-setup-view'
 import { isSetupStepId, type SetupStepId } from './steps/types'
 
-export interface ProjectSetupSheetProps {
+export interface ProjectSetupWindowProps {
   projectId: string
   projectName: string
   collectionName: string
@@ -30,7 +30,7 @@ export interface ProjectSetupSheetProps {
 
 type Loaded = { kind: 'idle' } | { kind: 'none' } | { kind: 'failed' } | { kind: 'ready'; view: IntakeView }
 
-export function ProjectSetupSheet(props: ProjectSetupSheetProps): JSX.Element {
+export function ProjectSetupWindow(props: ProjectSetupWindowProps): JSX.Element {
   return (
     <Suspense fallback={null}>
       <SetupSheetHost {...props} />
@@ -45,7 +45,7 @@ function SetupSheetHost({
   projectClosed,
   setupOpen,
   client,
-}: ProjectSetupSheetProps): JSX.Element | null {
+}: ProjectSetupWindowProps): JSX.Element | null {
   const tShell = useTranslations(intakeShellCopy)
   const api = useMemo(() => client ?? createProjectIntakeClient(), [client])
   const router = useRouter()
