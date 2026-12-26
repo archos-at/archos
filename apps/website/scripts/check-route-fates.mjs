@@ -173,6 +173,13 @@ async function expectCompressed() {
   }
 }
 
+async function expectPartUncompressed() {
+  const response = await fetch(`${base}/vergleich.csv`, { headers: { 'Accept-Encoding': 'gzip', Range: 'bytes=100-' } })
+  await response.arrayBuffer()
+  const sent = response.headers.get('content-encoding')
+  if (response.status !== 206 || sent) problems.push(`/vergleich.csv from byte 100: ${response.status} with Content-Encoding ${sent}, expected 206 uncompressed, or a resumed download is damaged`)
+}
+
 async function expectLinksReach() {
   const sources = new Map()
   for (const [path, { links }] of pages) for (const link of links) if (!LEAVES_FOR_THE_APP.has(link)) sources.set(link, sources.get(link) ?? path)
@@ -210,6 +217,7 @@ try {
   listed = paths.length
   await expectSearchable(paths)
   await expectCompressed()
+  await expectPartUncompressed()
   if (listed === 0) problems.push('the sitemaps name no page')
 } finally {
   server.kill()

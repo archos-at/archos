@@ -64,7 +64,8 @@ const CMS_ORIGINS = cmsImageOrigins(process.env)
 const SECURITY_HEADERS = securityHeaders(ANALYTICS, CMS_ORIGINS)
 const PREVIEW_HEADERS = securityHeaders(ANALYTICS, CMS_ORIGINS, CMS_ORIGINS)
 
-const compress = compression()
+const isPartOfFile = (res) => res.hasHeader('Content-Range')
+const compress = compression({ filter: (req, res) => !isPartOfFile(res) && compression.filter(req, res) })
 
 const server = http.createServer((req, res) => {
   const pathname = (req.url ?? '/').split(/[?#]/, 1)[0]
