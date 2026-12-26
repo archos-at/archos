@@ -183,8 +183,11 @@ async function suggestionsFor(searching: Searching, typed: string, readings: rea
   if (found.length > 0) return distinct([...found, ...(await firstFound(doors, guess))])
   const steps: (() => Promise<SiteSuggestion[]>)[] = [
     () => firstFound(readings, (reading) => streetsNamed(searching, reading)),
-    () => firstFound(doors, guess),
-    () => (place ? withPlaces(searching, place, [], true) : Promise.resolve([])),
+    async () => {
+      const guessedStreets = await firstFound(doors, guess)
+      return place ? withPlaces(searching, place, guessedStreets, true) : guessedStreets
+    },
+    () => (place?.postcode ? withPlaces(searching, { ...place, key: null }, []) : Promise.resolve([])),
     () => firstFound(doors.map((reading) => ({ ...reading, place: null, postcode: null })), named),
     () => firstFound(doors.map((reading) => ({ ...reading, place: null, postcode: null })), guess),
   ]

@@ -427,7 +427,7 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
   })
 
   it('answers a place or a postcode alone with the place, then its streets', async () => {
-    for (const typed of ['2020 Hollabrunn', 'Hollabrunn', '2020 Holla', '2020-Hollabrunn', 'Holabrunn']) {
+    for (const typed of ['2020 Hollabrunn', 'Hollabrunn', '2020 Holla', '2020-Hollabrunn', 'Holabrunn', '2020-Hollabunnen']) {
       const { suggestions } = await search.searchSites(session, typed, now)
       expect(suggestions[0], typed).toMatchObject({ kind: 'place', place: { fill: '2020 Hollabrunn', municipality: 'Hollabrunn' } })
       expect(suggestions, typed).toContainEqual(expect.objectContaining({ kind: 'street', street: expect.objectContaining({ streetName: 'Waldweg Hollabrunn' }) }))

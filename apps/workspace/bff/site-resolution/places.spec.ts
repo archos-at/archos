@@ -44,6 +44,11 @@ describe('the places offered', () => {
     expect(placesOf(rows, typed('wien'))).toMatchObject([{ name: 'Wien', postcode: null }])
   })
 
+  it('leaves out a town that only holds a village of the typed name under another one', () => {
+    const rows = [row('2014', 'Hollabrunn', 'Breitenwaida', 100), row('2014', 'Hollabrunn', 'Kleinstetteldorf', 10)]
+    expect(placesOf(rows, typed('breitenwaida')).map(({ name }) => name)).toEqual(['Breitenwaida'])
+  })
+
   it('names the village typed, not only its municipality', () => {
     expect(placesOf([row('2014', 'Hollabrunn', 'Breitenwaida', 100)], typed('breitenw'))).toMatchObject([{ name: 'Breitenwaida', municipality: 'Hollabrunn' }])
   })

@@ -3,7 +3,6 @@
 # date: 2026-12-26
 features:
   - >
-    The address field of a project takes what you type. A town or a postcode
-    alone (2020 Hollabrunn) offers the town and its streets, and a door written
-    with a hyphen or without a space (Waldweg28-2) finds the building. Small
-    typos still find the street, and the field says so when nothing matches.
+    The address field of a project finds a town or a postcode alone, a door
+    written with a hyphen or without a space (Waldweg28-2), and names with a
+    small typo. When nothing matches, the field says so and keeps what you typed.

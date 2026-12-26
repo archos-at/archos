@@ -27,7 +27,7 @@ export function typedPlace(typed: string): TypedPlace | null {
   let postcode: string | null = null
   const words: string[] = []
   for (const token of tidyLine(typed).split(/[\s,]+/).filter(Boolean)) {
-    const postal = postcode ? null : POSTCODE.exec(token)
+    const postal: RegExpExecArray | null = postcode ? null : POSTCODE.exec(token)
     const country = countryOf(postal?.[1] ?? token)
     if (country) statedCountry = country
     if (postal) postcode = postal[2]
@@ -63,7 +63,8 @@ export function placesOf(rows: readonly PlaceRow[], typed: TypedPlace): FoundPla
     place.byPostcode.set(row.postcode, (place.byPostcode.get(row.postcode) ?? 0) + row.addressCount)
     places.set(id, place)
   }
-  return [...places.values()]
+  const near = [...places.values()].filter((place) => typed.key !== null && isNear(placeKey(place.name), typed.key))
+  return (near.length > 0 ? near : [...places.values()])
     .map(({ byPostcode, ...place }) => {
       const [postcode, count] = [...byPostcode].sort((a, b) => b[1] - a[1])[0]
       return { ...place, postcode: typed.postcode || count > place.addressCount * MOST ? postcode : null }
