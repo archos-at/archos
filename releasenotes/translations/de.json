@@ -9352,6 +9352,14 @@
     "de": "Der Agent weiß wieder, zu welcher Mail eine Datei gehört, wer sie gesendet hat und ob die Domain des Absenders bestätigt ist. Bei neu abgelegten Dateien fehlten diese Informationen bisher."
   },
   {
+    "en": "The agent looks over a construction detail with you, from a DXF, a plotted PDF or a detail window of your open Archicad model, and on request draws a variant beside it. After your yes its numbered notes stand in the drawing, each with its reason and source, and what it is unsure of it asks.",
+    "de": "Der Agent geht mit Ihnen ein Konstruktionsdetail aus einer DXF, einem geplotteten PDF oder einem Detailfenster Ihres geöffneten Archicad-Modells durch und zeichnet auf Wunsch daneben eine Variante. Nach Ihrer Zustimmung stehen seine nummerierten Anmerkungen samt Begründung und Quelle in der Zeichnung; bei Unsicherheiten fragt er nach."
+  },
+  {
+    "en": "The agent measures your details against the sections of your Archicad model they were cut from and lists what no longer fits, in millimetres, with a proposal which side to correct. Outdated variants do not count, and nothing changes before you say yes.",
+    "de": "Der Agent gleicht Ihre Details mit den Schnitten Ihres Archicad-Modells ab, aus denen sie stammen, und listet in Millimetern auf, was nicht mehr passt, samt Vorschlag, welche Seite korrigiert werden soll. Veraltete Varianten werden nicht berücksichtigt, und nichts ändert sich, bevor Sie zustimmen."
+  },
+  {
     "en": "The agent no longer offers folders that have been deleted, or renamed folders under their old name.",
     "de": "Der Agent bietet keine gelöschten Ordner mehr an und auch keine umbenannten Ordner unter ihrem alten Namen."
   },
@@ -11774,6 +11782,10 @@
   {
     "en": "When a deep research promised to file its report in the project but the filing then failed, the banner said nothing, so the report looked filed while „Berichte“ stayed empty. Now the banner takes the promise back in one quiet line, and the report stays in the research panel either way.",
     "de": "Schlug das Ablegen fehl, obwohl die Recherche den Bericht im Projekt abzulegen versprochen hatte, schwieg der Hinweis, und der Bericht wirkte abgelegt, während „Berichte“ leer blieb. Jetzt nimmt der Hinweis das Versprechen mit einer ruhigen Zeile zurück, und der Bericht bleibt in jedem Fall in der Recherche-Ansicht erhalten."
+  },
+  {
+    "en": "When a detail comes back from an engineer or a contractor, as a PDF with comments or a changed DXF, the agent lists every change against your own detail and names what contradicts it. Only what you choose is taken over, into your open Archicad model in the style of your detail or into a new DXF.",
+    "de": "Wenn ein Detail von einem Ingenieur oder Auftragnehmer als PDF mit Kommentaren oder als geänderte DXF zurückkommt, listet der Agent jede Änderung gegenüber Ihrem eigenen Detail auf und nennt, was Ihrem Detail widerspricht. Nur was Sie auswählen, wird im Stil Ihres Details in Ihr geöffnetes Archicad-Modell oder in eine neue DXF übernommen."
   },
   {
     "en": "When a document cannot be read, the file card, the preview, the upload list and the chat's file list now say why in plain language and what helps, for example reading it again, or asking your admins to set up the reading of scanned pages. The original error message is still there under Details.",
