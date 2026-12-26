@@ -2871,6 +2871,13 @@
       "when": 1798289220000,
       "tag": "0409_detail_model_match_skill",
       "breakpoints": true
+    },
+    {
+      "idx": 410,
+      "version": "7",
+      "when": 1798289280000,
+      "tag": "0410_detail_skills_read_the_real_archicad",
+      "breakpoints": true
     }
   ]
 }
