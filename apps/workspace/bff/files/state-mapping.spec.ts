@@ -55,6 +55,24 @@ describe('changeOf', () => {
     expect(change).not.toHaveProperty('screeningOutcome')
   })
 
+  it.each(['EG.dwg', 'Anfrage.eml'])('passes %s as unchecked once it is filed, so the whole project sees it', (filename) => {
+    expect(changeOf(declared({ filename }), filesDocument('doc-1', { state: 'kept' }))).toMatchObject({
+      status: 'stored',
+      screeningOutcome: 'unchecked',
+      screenedHash: JUDGED,
+      judged: { judgedHash: JUDGED, passed: true },
+    })
+  })
+
+  it('gives a kept file ARCHOS could read no verdict', () => {
+    expect(changeOf(declared({ filename: 'EG.pdf' }), filesDocument('doc-1', { state: 'kept' }))).not.toHaveProperty('screeningOutcome')
+  })
+
+  it('leaves a held file that is only filed held', () => {
+    const row = declared({ filename: 'Anfrage.eml', screeningOutcome: 'quarantined' })
+    expect(changeOf(row, filesDocument('doc-1', { state: 'kept' }))).not.toHaveProperty('screeningOutcome')
+  })
+
   it('keeps a held document held when it is read again with the screening off: no verdict lifts a hold', () => {
     const change = changeOf(declared({ screeningOutcome: 'quarantined' }), filesDocument('doc-1', searchable({ screened: 'unchecked' })))
 

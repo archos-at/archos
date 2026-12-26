@@ -4,6 +4,7 @@ import { readingFailureFactsOf } from '../documents/reading-failure'
 import type { IngestFailureCategory } from '../documents/retry-policy'
 import type { StoredQuarantineVerdict } from '../upload-screening/quarantine'
 import type { FilesDocument, FilesVerdict } from '../files-contract/types.generated'
+import { isFiledUnread } from '@/shared/config/project-formats'
 
 export const DECLARED_FILE_KEY = 'filesFile'
 export const DECLARED_ROUND_KEY = 'filesRound'
@@ -77,6 +78,14 @@ function kept(row: Pick<Document, 'status'>): DocumentStatus {
   return row.status === 'cancelled' ? 'cancelled' : 'stored'
 }
 
+type Verdict = Pick<FilesStateChange, 'screeningOutcome' | 'screenedHash' | 'judged'>
+
+/** Nothing ever reads a file that is only filed, so its verdict comes with the filing; without one only its uploader would see it. */
+function verdictOfKept(row: Pick<Document, 'filename' | 'screeningOutcome'>, judgedHash: string | null): Verdict {
+  if (!isFiledUnread(row.filename) || row.screeningOutcome === 'quarantined') return {}
+  return { screeningOutcome: 'unchecked', screenedHash: judgedHash, judged: { judgedHash, passed: true } }
+}
+
 function inFlight(row: Pick<Document, 'status'>, metadata: Record<string, unknown>, pushed: FilesDocument, status: DocumentStatus): DocumentStatus {
   const read = readOf(metadata)
   const placedOnly = row.status === 'completed' && read !== null && read.file === pushed.file && read.round === (pushed.round ?? 0)
@@ -120,7 +129,7 @@ export function changeOf(row: Document, pushed: FilesDocument): FilesStateChange
         judged: { judgedHash, passed: pushed.reading.screening.check !== 'off' || row.screeningOutcome !== 'quarantined' },
       }
     case 'kept':
-      return { ...settled, status: kept(row) }
+      return { ...settled, status: kept(row), ...verdictOfKept(row, judgedHash) }
     case 'queued':
     case 'waiting':
       return { ...settled, status: pushed.wanted === 'kept' ? kept(row) : inFlight(row, metadata, pushed, 'pending') }
