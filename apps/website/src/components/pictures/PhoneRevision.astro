@@ -1,7 +1,8 @@
 ---
 import '../../styles/pictures/phone.css';
+import { getImage } from 'astro:assets';
+import photo from '../../assets/media/demo-panel-background.webp';
 import added from '../../assets/pictures/module-plan-new.webp';
-import dropped from '../../assets/pictures/module-plan-dropped.webp';
 import plan from '../../assets/pictures/module-plan.webp';
 import copy from '../../i18n/pages/pictures';
 import type { Locale } from '../../i18n/paths';
@@ -15,26 +16,26 @@ interface Props {
 
 const { locale } = Astro.props;
 const { revision: c, phone } = copy[locale];
+const backdrop = await getImage({ src: photo, width: 1920, quality: 60 });
 const PLACES = [
   { at: [482, 526], side: 'above' },
   { at: [586, 790], side: 'above' },
-  { at: [752, 965], side: 'right' },
+  { at: [752, 930], side: 'right' },
 ] as const;
 ---
 
-<div class="phone-page">
-  <p class="phone-greeting fades" data-greeting>{phone.greeting}</p>
-  <div class="takes-turns phone-messages">{[phone.changes.asks, phone.changes.follows].map((message) => <p class="app-bubble phone-message" data-message>{message}</p>)}</div>
-  <PhoneAgent working={c.working}>{phone.changes.leads.map((lead) => <p class="fades" data-lead>{lead}</p>)}</PhoneAgent>
-  <div class="phone-stage is-card app-pops" data-stage>
+<img class="phone-photo" src={backdrop.src} alt="" draggable="false" />
+<div class="phone-window">
+  <div class="phone-stage" data-stage>
     <div class="phone-plane" data-plane style="--width: 1376">
       <img class="phone-base" src={plan.src} width={plan.width} height={plan.height} alt={c.drawing} draggable="false" />
-      <img class="phone-added fades" data-dropped src={dropped.src} width={dropped.width} height={dropped.height} alt="" draggable="false" />
       {c.items.map((_, i) => <img class="phone-added fades" data-new={i} src={added.src} width={added.width} height={added.height} alt="" draggable="false" />)}
       {c.items.map((item, i) => <PhonePlace index={i} words={item.mark} {...PLACES[i]} />)}
     </div>
-    <p class="app-legend fades" data-legend><i>{c.added}</i><i class="is-dropped">{c.dropped}</i></p>
   </div>
-  <ol class="phone-rows">{c.items.map((item, i) => <li><button type="button" class="phone-row fades" data-shows={i} aria-pressed="false"><span class="app-dot" aria-hidden="true">{i + 1}</span>{item.title}</button></li>)}</ol>
-  <PhoneComposer placeholder={phone.ask} />
+  <div class="phone-page is-over-plan">
+    <div class="takes-turns phone-messages">{phone.changes.asks.map((message) => <p class="app-bubble phone-message" data-message>{message}</p>)}</div>
+    <PhoneAgent working={phone.changes.looking}>{[phone.changes.overview, ...phone.changes.answers].map((answer) => <p class="fades" data-answer>{answer}</p>)}</PhoneAgent>
+    <PhoneComposer placeholder={phone.ask} />
+  </div>
 </div>

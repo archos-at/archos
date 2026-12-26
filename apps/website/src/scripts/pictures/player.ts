@@ -102,6 +102,7 @@ function play(
   const { signal } = ended
   let run = 0
   let seen = false
+  let openedFinished = false
   let held = false
   let idle = 0
   let visited = false
@@ -193,14 +194,16 @@ function play(
   delete scene.dataset.instant
   resized.observe(root)
   const inView = new IntersectionObserver(([entry]) => {
-    seen = (entry?.intersectionRatio ?? 0) >= PLAYS_FROM_SHARE
-  }, { threshold: PLAYS_FROM_SHARE })
+    seen = (entry?.intersectionRatio ?? 0) >= (openedFinished ? OPENS_FINISHED_FROM_SHARE : PLAYS_FROM_SHARE)
+  }, { threshold: [OPENS_FINISHED_FROM_SHARE, PLAYS_FROM_SHARE] })
   inView.observe(root)
   let begun = false
   const passing = new IntersectionObserver(([entry]) => {
     if (held || visited || (begun && entry?.isIntersecting)) return
     begun = true
-    void tell((entry?.intersectionRatio ?? 0) < OPENS_FINISHED_FROM_SHARE)
+    openedFinished = (entry?.intersectionRatio ?? 0) >= OPENS_FINISHED_FROM_SHARE
+    seen ||= openedFinished
+    void tell(!openedFinished)
   })
 
   void Promise.all(player.all<HTMLImageElement>('img').map((image) => image.decode().catch(() => undefined))).then(() => {
