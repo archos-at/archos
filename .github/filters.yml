@@ -136,7 +136,6 @@ backend:
   - 'apps/workspace/bff/jobs/types.ts'
   - 'apps/workspace/bff/mail-thread/render-copy.ts'
   - 'apps/workspace/bff/model-config/agent-groups.ts'
-  - 'apps/workspace/bff/navigation/app-routes.ts'
   - 'apps/workspace/bff/projects/project-status.ts'
   - 'apps/workspace/bff/proxy/ws-upgrade-headers.js'
   - 'apps/workspace/bff/request-context.ts'

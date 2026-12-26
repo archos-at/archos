@@ -1,0 +1,56 @@
+import type { Feature } from '../feature'
+
+export const CHAT = {
+  'chat.ask': {
+    uses: ['chat_message_sent', 'answer_completed', 'answer_retry_thorough', { event: 'answer_finished', where: { door: ['chat'] } }],
+    visits: ['/app/chat', '/app/personal', '/app/personal/chat', '/app/projects/[id]/chat', '/app/projects/[id]/history'],
+    clicks: [
+      'effort-dial-trigger', 'project-starter-ask', 'chat-question-choose', 'chat-question-skip', 'chat-question-back',
+      'chat-question-forward', 'chat-question-dismiss', 'chat-question-send',
+    ],
+  },
+  'chat.sources': {
+    uses: ['citation_opened', 'viewer_action_outcome', 'viewer_actions_auto_changed'],
+    clicks: ['citation-peek-download'],
+    agentTools: ['show_in_viewer', 'surface_documents'],
+  },
+  'chat.similar_passages': {
+    uses: ['similar_passages_searched', 'similar_passage_opened'],
+    clicks: ['similar-passage-open', 'pdf-find-similar'],
+  },
+  'chat.feedback': {
+    uses: ['answer_feedback_submitted'],
+  },
+  'chat.export': {
+    uses: [{ event: 'report_exported', where: { kind: ['answer'] } }],
+    clicks: ['chat-copy-with-sources', 'chat-copy-answer', 'answer-share', 'search-export'],
+  },
+  'chat.views': {
+    clicks: [
+      'html-view-fullscreen', 'html-view-expand', 'html-view-link-cancel', 'html-view-zoom-in', 'html-view-zoom-out',
+      'html-view-zoom-reset', 'html-view-download', 'html-view-link-open', 'html-view-mode-view', 'html-view-mode-source',
+      'html-code-fence-view', 'html-code-fence-source',
+    ],
+    agentTools: ['show_view'],
+  },
+  'chat.attachments': {
+    uses: [{ event: 'document_uploaded', where: { source: ['chat'] } }],
+  },
+  'chat.dictation': {
+    uses: ['dictation_used'],
+    clicks: ['dictation-start', 'dictation-stop'],
+  },
+  'chat.skills': {
+    flags: ['skills'],
+    uses: ['skill_activated'],
+  },
+  'chat.proposals': {
+    uses: [{ event: 'proposal_decided', where: { kind: ['operation'] } }],
+    agentTools: ['ask_user'],
+  },
+  'chat.research': {
+    flags: ['deep-research'],
+    uses: [{ event: 'job_run_finished', where: { output: ['deep-research'] } }],
+    visits: ['/app/projects/[id]/research'],
+  },
+} as const satisfies Record<`chat.${string}`, Feature>

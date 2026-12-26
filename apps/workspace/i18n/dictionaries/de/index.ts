@@ -56,6 +56,7 @@ import { mailThread } from './mail-thread'
 import { mailTopics } from './mail-topics'
 import { search } from './search'
 import { whatsNew } from './whats-new'
+import { features } from './features'
 import { mcpApps } from './mcp-apps'
 import { sheetReview } from './sheet-review'
 import { reviewMeetings } from './review-meetings'
@@ -125,6 +126,7 @@ export const de: Dictionary = {
   mailTopics,
   search,
   whatsNew,
+  features,
   mcpApps,
   sheetReview,
   reviewMeetings,

@@ -1,0 +1,31 @@
+import type { OperationName } from '@/lib/agent-api/catalog'
+import type { PostHogEvent } from '@/lib/analytics/posthog'
+import type { ServerEvent } from '@/lib/analytics/posthog-server'
+import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
+import type { AppRoute } from '@/lib/navigation/app-routes'
+import type { AGENT_EVENTS } from '@/shared/vocabularies.generated'
+
+export type ProductEvent = PostHogEvent | ServerEvent | (typeof AGENT_EVENTS)[number]
+
+export interface NarrowedUse {
+  readonly event: ProductEvent
+  /** The event's properties and the values that make it this feature's; `null` is a property left out. */
+  readonly where: Readonly<Record<string, readonly (string | null)[]>>
+}
+
+export type Use = ProductEvent | NarrowedUse
+
+export interface Feature {
+  readonly partOf?: string
+  /** An office needs every one of them, and those of the features this is a part of. */
+  readonly flags?: readonly KnownFeatureFlag[]
+  readonly uses?: readonly Use[]
+  readonly visits?: readonly AppRoute[]
+  readonly clicks?: readonly string[]
+  readonly agentTools?: readonly string[]
+  readonly operations?: readonly OperationName[]
+  readonly gap?: string
+}
+
+/** Compiles only while nothing is left over; the error names what is. */
+export type Nothing<Leftover extends never> = Leftover
