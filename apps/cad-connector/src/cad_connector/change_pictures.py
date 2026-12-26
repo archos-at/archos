@@ -20,7 +20,7 @@ from cad_connector.story_plans import (
 )
 from cad_connector.values_after import NOTHING_READ, ValuesAfter
 from cad_connector.wall_sections import section_after, section_of
-from cad_connector.zone_areas import FaceMove, area_change, face_moves
+from cad_connector.zone_areas import FaceMove, area_change, face_moves, measured_change
 
 SIZED = ("compositeId", "thickness", "begThickness", "endThickness", "buildingMaterialId", "structureType")
 THICK = ("thickness", "begThickness", "endThickness", "offsetFromOutside")
@@ -55,7 +55,25 @@ def _with_section(one: AnnouncedRow, sections: dict[str, dict]) -> AnnouncedRow:
 
 
 async def zones_left_behind(instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow]) -> dict[str, dict] | None:
-    """The zones a moving wall face leaves out of date, or None where no face is known to move."""
+    """The zones whose area the change leaves out of date, or None where it touches no outline that is known."""
+    redrawn, beside = _redrawn_zones(plan, rows), await _zones_beside_moving_faces(instance, plan, rows)
+    return beside if beside is None and not redrawn else (beside or {}) | redrawn
+
+
+def _redrawn_zones(plan: Plan, rows: Sequence[AnnouncedRow]) -> dict[str, dict]:
+    """Archicad keeps the old area of a zone that is given a new outline until its zones are updated."""
+    changed = {one.row.guid for one in rows if one.row.action == "modify"}
+    drafts = {
+        guid: one
+        for guid, one in plan.drafts.items()
+        if one.kind == "Zone" and guid in changed and any(path.startswith("geometry.") for path in one.told)
+    }
+    return {guid: plan.details[guid] | {"area": measured_change(one.before, one.after)} for guid, one in drafts.items()}
+
+
+async def _zones_beside_moving_faces(
+    instance: Instance, plan: Plan, rows: Sequence[AnnouncedRow]
+) -> dict[str, dict] | None:
     walls = [(one.before.get("floorIndex"), one.before, FACES) for one in _displaced(plan, rows)]
     walls += [
         (one.row.story, plan.drafts[one.row.guid].before, moving)

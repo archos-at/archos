@@ -1,12 +1,12 @@
 -- 0402: the platform skill model-stamps works out the rooms of a story from its
 -- walls and proposes room stamps, flats and door numbers as one change.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- model-stamps: 4 files, revision 7e193f82d14bc7c49988ac48585e478bb2d199fe4b636c1360c846ac31321e04
+-- model-stamps: 4 files, revision 1a5f756c55fc3f66ff3ddb391e8da79d7536aae1154a32f01ba7496be98a417f
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'model-stamps',
   $s_affb16bb$Setting room stamps, flat numbers or door numbers in the model open in Archicad, or walls moved and the rooms no longer fit? Finds the rooms from the walls, also where Archicad's own room search fails.$s_affb16bb$,
-  $s_e722ea0d$# Room, flat and door stamps from the walls
+  $s_f5be9e2a$# Room, flat and door stamps from the walls
 
 Offices trace every room by hand and type every number, because Archicad finds no room where walls do not quite meet. Here the rooms are worked out from the walls, everything goes to the person as one card, and what is unsure is asked. Read `open-model` too: it says how a change to the model is proposed.
 
@@ -54,10 +54,13 @@ const { change, rooms, left } = followChange(await readRooms(read, { story: 0 })
 - `left` names every room that is not in the card, and why. `to check` with a `gap` is a wall that ends short of the next one, with the distance: the area is worked out as if it met. Light the wall up and ask. On a yes the key goes into `confirmed`.
 - A curved, polygonal or curtain wall is to check too: its outline comes from the reference line and is near, not exact.
 - A room that has a stamp keeps it. `fits: false` means that it no longer lies along the walls: that is the section above. `roomless` are stamps that stand in no room at all.
+- Where a stamp shows a little more than `area` and still `fits`, the project counts the floor in its door openings as part of the room (Project Preferences, Zones). Name both numbers when someone compares.
+- A room without a wall towards a stair opening or an open kitchen reaches to the next wall. `large jump` asks before a stamp someone ended there by hand is stretched: over 25 % is not a moved wall as a rule.
+- Walls that came in from an IFC file as an object count as walls. `unreadWalls` are those whose solid could not be read: the rooms beside them may be wrong, so light them up.
 - Columns are taken off the area, also those that stand half in a wall. A clad, slanted or profiled one is to check. An office that counts columns in sets them to no effect on zones in Archicad.
-- Rooms do not move by themselves when a wall does. Say so once, and offer to look again after changes.$s_e722ea0d$,
+- Rooms do not move by themselves when a wall does. Say so once, and offer to look again after changes.$s_f5be9e2a$,
   $s_666ba0b9${"title":"Room, flat and door stamps from the walls"}$s_666ba0b9$::jsonb,
-  true, 'always', '7e193f82d14bc7c49988ac48585e478bb2d199fe4b636c1360c846ac31321e04', 'migration'
+  true, 'always', '1a5f756c55fc3f66ff3ddb391e8da79d7536aae1154a32f01ba7496be98a417f', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -65,7 +68,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_454e943b$---
+  ('SKILL.md', convert_to($f_89d485de$---
 name: model-stamps
 description: Setting room stamps, flat numbers or door numbers in the model open in Archicad, or walls moved and the rooms no longer fit? Finds the rooms from the walls, also where Archicad's own room search fails.
 metadata:
@@ -120,10 +123,13 @@ const { change, rooms, left } = followChange(await readRooms(read, { story: 0 })
 - `left` names every room that is not in the card, and why. `to check` with a `gap` is a wall that ends short of the next one, with the distance: the area is worked out as if it met. Light the wall up and ask. On a yes the key goes into `confirmed`.
 - A curved, polygonal or curtain wall is to check too: its outline comes from the reference line and is near, not exact.
 - A room that has a stamp keeps it. `fits: false` means that it no longer lies along the walls: that is the section above. `roomless` are stamps that stand in no room at all.
+- Where a stamp shows a little more than `area` and still `fits`, the project counts the floor in its door openings as part of the room (Project Preferences, Zones). Name both numbers when someone compares.
+- A room without a wall towards a stair opening or an open kitchen reaches to the next wall. `large jump` asks before a stamp someone ended there by hand is stretched: over 25 % is not a moved wall as a rule.
+- Walls that came in from an IFC file as an object count as walls. `unreadWalls` are those whose solid could not be read: the rooms beside them may be wrong, so light them up.
 - Columns are taken off the area, also those that stand half in a wall. A clad, slanted or profiled one is to check. An office that counts columns in sets them to no effect on zones in Archicad.
 - Rooms do not move by themselves when a wall does. Say so once, and offer to look again after changes.
-$f_454e943b$, 'UTF8'), 4317, '454e943b4b970577f137dac52ae2e59c435569f0158d6161ef1afa66f471c5b2', true),
-  ('scripts/outline.js', convert_to($f_bddb1e2f$const TOUCH = 0.0025;
+$f_89d485de$, 'UTF8'), 4909, '89d485deb1034560120d7db5f08134e8115e729313ad63dc2dbec1007129110a', true),
+  ('scripts/outline.js', convert_to($f_dff244d0$const TOUCH = 0.0025;
 const PROBE = 0.001;
 const EMBED = 0.02;
 const SAME_CORNER = 0.02;
@@ -186,6 +192,38 @@ export function columnFootprint({ centre, width, depth, angle = 0, round = false
     ? Array.from({ length: count }, (_, index) => [radius * Math.cos((2 * Math.PI * index) / count), radius * Math.sin((2 * Math.PI * index) / count)])
     : [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => [(x * width) / 2, (y * depth) / 2]);
   return corners.map(([x, y]) => [centre[0] + x * Math.cos(angle) - y * Math.sin(angle), centre[1] + x * Math.sin(angle) + y * Math.cos(angle)]);
+}
+
+/** The outlines a body of Archicad's 3D model leaves in a level plane; null when its faces do not close. */
+export function slicedAt({ vertices, polygons }, height) {
+  const next = new Map();
+  const keyOf = (corner) => corner.map((one) => Math.round(one * 1e4)).join(" ");
+  for (const { vertexIds, holes = [] } of polygons) {
+    const crossings = [vertexIds, ...holes.map((hole) => hole.vertexIds ?? hole)].flatMap(sidesOf).flatMap(([from, to]) => {
+      const [a, b] = [vertices[from], vertices[to]];
+      if (a.z > height === b.z > height) return [];
+      const part = (height - a.z) / (b.z - a.z);
+      return [[a.x + (b.x - a.x) * part, a.y + (b.y - a.y) * part]];
+    }).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    for (let index = 0; index + 1 < crossings.length; index += 2) {
+      const [a, b] = [crossings[index], crossings[index + 1]];
+      if (keyOf(a) === keyOf(b)) continue;
+      for (const [from, to] of [[a, b], [b, a]]) next.set(keyOf(from), [...(next.get(keyOf(from)) ?? []), to]);
+    }
+  }
+  if ([...next.values()].some((ends) => ends.length % 2)) return null;
+  const outlines = [];
+  for (const start of next.keys()) {
+    const outline = [];
+    for (let at = start, way = next.get(at).pop(); way; way = next.get(at).pop()) {
+      const back = next.get(keyOf(way));
+      back.splice(back.findIndex((one) => keyOf(one) === at), 1);
+      outline.push(way);
+      at = keyOf(way);
+    }
+    if (outline.length > 2) outlines.push(outline);
+  }
+  return outlines;
 }
 
 /** Whether two outlines share more than an edge. */
@@ -383,8 +421,8 @@ export default async function () {
   const wall = (begin, end) => ({ guid: `${begin}>${end}`, ends: [begin, end], corners: footprint({ begin, end, thicknessAtBegin: 0.2, thicknessAtEnd: 0.2, offsetFromOutside: 0, flipped: true }) });
   return spacesBetween([wall([0, 0], [6, 0]), wall([6, 0], [6, 4]), wall([6, 4], [0, 4]), wall([0, 4], [0, 0]), wall([3, 0], [3, 3.74])]);
 }
-$f_bddb1e2f$, 'UTF8'), 14725, 'bddb1e2fb353c799d6592dca06f4c64d122e6cb4e519684e16b708afcb1c773e', true),
-  ('scripts/sample-model.js', convert_to($f_c349cbf9$const id = (letter, number) => `${letter}0000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
+$f_dff244d0$, 'UTF8'), 16228, 'dff244d0ccf654adb446e19da29db10dc9ad7a52330b0f12c725d64368127271', true),
+  ('scripts/sample-model.js', convert_to($f_bb273eed$const id = (letter, number) => `${letter}0000000-0000-4000-8000-${String(number).padStart(12, "0")}`;
 const at = ([x, y]) => ({ x, y });
 const wall = (number, begin, end, thickness) => ({ guid: id("B", number), type: "Wall", id: `W${number}`, details: { geometryType: "Straight", begCoordinate: at(begin), endCoordinate: at(end), begThickness: thickness, endThickness: thickness, offsetFromOutside: 0, flipped: true, bottomOffset: 0, height: 2.8 } });
 const door = (number, owner, centerOffset) => ({ guid: id("C", number), type: "Door", id: "", details: { ownerElementId: { guid: id("B", owner) }, centerOffset, width: 0.9, height: 2.1 } });
@@ -410,17 +448,21 @@ export function sampleModel(elements = sampleElements(), stories = [{ index: 0, 
     elements_get_details_of_elements: ({ elements: asked }) => ({ detailsOfElements: asked.map(({ elementId }) => byGuid.get(elementId.guid)).map(({ type, id: own, floorIndex = 0, details }) => ({ type, id: own, floorIndex, details })) }),
   };
   calls.elements_get_quantities_of_elements = ({ elements: asked }) => ({ quantitiesOfElements: asked.map(({ elementId }) => ({ quantities: { netArea: netArea(byGuid.get(elementId.guid).details) } })) });
+  calls.ifc_get_ifc_type_of_elements = ({ elements: asked }) => ({ elementIFCTypes: asked.map(({ elementId }) => ({ elementId, ifcType: byGuid.get(elementId.guid).ifcType ?? "IfcBuildingElementProxy" })) });
+  calls.elements_get3_d_geometry_of_elements = ({ elements: asked }) => ({ geometries3D: asked.map(({ elementId }) => ({ bodies: byGuid.get(elementId.guid).bodies ?? [] })) });
   return async ({ name, arguments: args }) => ({ answer: structuredClone(calls[name](args)), nextPageToken: null });
 }
 
 export default async function () {
   return { elements: sampleElements().length };
 }
-$f_c349cbf9$, 'UTF8'), 2570, 'c349cbf9ee7aabe146f98bf4263c474fbcb1fd230ac3deb3f27c9856e20f6915', true),
-  ('scripts/stamps.js', convert_to($f_576677f7$import { columnFootprint, distance, footprint, isInside, middleOf, overlap, sidesOf, spacesBetween, toSide } from "/workspace/skills/model-stamps/scripts/outline.js";
+$f_bb273eed$, 'UTF8'), 2955, 'bb273eeda830a65e0a6bac6c3be8d1c15b936308f736c35619a2fbb38b0a141e', true),
+  ('scripts/stamps.js', convert_to($f_504ad714$import { columnFootprint, distance, footprint, isInside, middleOf, overlap, sidesOf, slicedAt, spacesBetween, toSide } from "/workspace/skills/model-stamps/scripts/outline.js";
 import { sampleModel } from "/workspace/skills/model-stamps/scripts/sample-model.js";
 
 const BATCH = 500;
+const SOLIDS = 50;
+const IMPORTED = /^Ifc(Wall|CurtainWall|Column)/;
 const FLOOR_PLAN = [{ databaseId: { guid: "d5d16dd4-093f-4674-895d-410d634d8c7e" } }];
 const VISIBLE = ["IsVisibleByLayer", "IsVisibleByRenovation"];
 const CUT_HEIGHT = 1;
@@ -428,6 +470,7 @@ const CURTAIN_WALL = 0.1;
 const SAME_AREA = 0.002;
 const SMALLEST_DIFFERENCE = 0.02;
 const SAME_PLACE = 0.03;
+const LARGE_JUMP = 0.25;
 
 const point = ({ x, y }) => [x, y];
 const xy = ([x, y]) => ({ x: Math.round(x * 1e5) / 1e5, y: Math.round(y * 1e5) / 1e5 });
@@ -455,9 +498,11 @@ export async function readRooms(read, { story }) {
     const bottom = (levels.get(floorIndex) ?? 0) + (details.bottomOffset ?? 0);
     return (type === "Wall" || type === "Column") && bottom <= at && bottom + details.height > at;
   }).filter(({ type, details }) => (type === "Column" ? details.zoneRel !== "None" : (details.zoneRel ?? "Boundary") === "Boundary"));
+  const imported = await importedWalls(read, [...drawn.filter(({ type }) => type === "Object").map(({ guid }) => guid), ...await listed(read, ["Morph"], VISIBLE)], at);
+  cut.push(...imported.walls);
   const { spaces, open } = spacesBetween(cut.flatMap(bodiesOf));
   const zones = elements.filter((one) => one.type === "Zone" && here(one)).map(({ guid, details }) => ({ guid, number: details.numberStr, name: details.name, manual: details.isManual !== false, stampAt: details.stampPosition ? point(details.stampPosition) : null, corners: uncounted(details.polygonOutline.map(point)) }));
-  const areas = await netAreas(read, zones.map(({ guid }) => guid));
+  const areas = await measuredAreas(read, zones.map(({ guid }) => guid));
 
   const rooms = spaces.sort((a, b) => b.at[1] - a.at[1] || a.at[0] - b.at[0]).map((space, index) => {
     const touching = cut.filter((wall) => bodiesOf(wall).some(({ corners }) => [space.corners, ...space.holes].some((edge) => edge.some((corner) => isInside(corner, corners) || sidesOf(corners).some((side) => toSide(corner, side) < 0.01)))));
@@ -471,8 +516,8 @@ export async function readRooms(read, { story }) {
   const roomless = [];
   for (const { guid, number, name, manual, stampAt, corners } of zones) {
     const own = roomAt(middleOf({ corners, holes: [] }));
-    const area = areas.get(guid) ?? areaOf(corners);
-    if (own) own.stamps.push({ guid, number, name, manual, stampAt, corners, area: Math.round(area * 100) / 100, fits: Math.abs(area - own.area) <= Math.max(SMALLEST_DIFFERENCE, SAME_AREA * area) && distance(centroid(corners), centroid(own.corners)) <= SAME_PLACE });
+    const { net, outline } = areas.get(guid) ?? { net: areaOf(corners), outline: areaOf(corners) };
+    if (own) own.stamps.push({ guid, number, name, manual, stampAt, corners, area: Math.round(net * 100) / 100, fits: [net, outline].some((area) => Math.abs(area - own.area) <= Math.max(SMALLEST_DIFFERENCE, SAME_AREA * area)) && distance(centroid(corners), centroid(own.corners)) <= SAME_PLACE });
     else roomless.push({ guid, number, name });
   }
   for (const { type, details } of drawn.filter(here)) {
@@ -498,13 +543,13 @@ export async function readRooms(read, { story }) {
   }
   const elsewhere = elements.filter((one) => !here(one));
   return {
-    story, rooms, doors, roomless, untraced: open.map(xy),
+    story, rooms, doors, roomless, untraced: open.map(xy), unreadWalls: imported.open,
     taken: { rooms: elements.filter(({ type }) => type === "Zone").map(({ details }) => details.numberStr).filter(Boolean), doors: elsewhere.filter(({ type }) => type === "Door").map(({ id }) => id).filter(Boolean) },
   };
 }
 
 /** What the model says of each room, short enough to read, without its outline. */
-export function overview({ rooms, doors, roomless, untraced }) {
+export function overview({ rooms, doors, roomless, untraced, unreadWalls }) {
   const sides = new Map(doors.map((door) => [door.guid, door]));
   return {
     rooms: rooms.map(({ key, area, stamps, doors: own, windows, stairs, inside, check }) => ({
@@ -513,7 +558,7 @@ export function overview({ rooms, doors, roomless, untraced }) {
       ...(stairs ? { stairs } : {}), ...(inside.length ? { inside } : {}), ...(check.length ? { check } : {}),
       ...(stamps.length ? { stamps: stamps.map(({ number, name, area: stamped, fits }) => ({ number, name, area: stamped, fits: fits && stamps.length === 1 })) } : {}),
     })),
-    doors: doors.length, withoutRoom: doors.filter((door) => !door.rooms.length).map(({ guid }) => guid), roomless, untraced,
+    doors: doors.length, withoutRoom: doors.filter((door) => !door.rooms.length).map(({ guid }) => guid), roomless, untraced, unreadWalls,
   };
 }
 
@@ -577,9 +622,10 @@ export function followChange({ rooms }, { confirmed = [] } = {}) {
     const [stamp] = room.stamps;
     if (!stamp || (room.stamps.length === 1 && stamp.fits)) continue;
     const entry = { key: room.key, number: stamp.number, name: stamp.name };
+    const jump = Math.abs(room.area - stamp.area) > LARGE_JUMP * stamp.area ? [{ reason: "large jump", before: stamp.area, after: room.area }] : [];
     if (room.stamps.length > 1) left.push({ ...entry, reason: "several stamps", stamps: room.stamps.map(({ number, name }) => ({ number, name })) });
     else if (!stamp.manual) left.push({ ...entry, reason: "Archicad updates this room itself" });
-    else if (room.check.length && !confirmed.includes(room.key)) left.push({ ...entry, reason: "to check", check: room.check });
+    else if (room.check.length + jump.length && !confirmed.includes(room.key)) left.push({ ...entry, reason: "to check", check: [...jump, ...room.check] });
     else moved.push({ ...entry, before: stamp.area, after: room.area, room, stamp });
   }
   const [ordered, waiting] = [[], new Set(moved)];
@@ -674,7 +720,8 @@ function inexact({ type, details }) {
   return details.arcAngle ? "curved wall" : details.geometryType === "Polygonal" ? "polygonal wall" : null;
 }
 
-function bodiesOf({ guid, type, details }) {
+function bodiesOf({ guid, type, details, outlines }) {
+  if (outlines) return outlines.map((corners) => ({ guid, corners }));
   if (type === "Column") {
     const clad = 2 * (details.veneer?.thickness ?? 0);
     return [{ guid, corners: columnFootprint({ centre: point(details.origin), width: details.width + clad, depth: details.depth + clad, angle: details.axisRotationAngle, round: details.circleBased }) }];
@@ -718,7 +765,34 @@ async function listed(read, types, filters) {
   return guids;
 }
 
-async function netAreas(read, guids) {
+/** Walls and columns that came in from an IFC file as an object or a morph, cut at `height`; `open` are those without a closed solid. Archicad cuts such a solid to nothing without an error, so it is cut here. */
+async function importedWalls(read, guids, height) {
+  const found = [];
+  for (let start = 0; start < guids.length; start += BATCH) {
+    const { elementIFCTypes } = (await read({ view: "call", name: "ifc_get_ifc_type_of_elements", arguments: { elements: ids(guids.slice(start, start + BATCH)) } })).answer;
+    elementIFCTypes.forEach(({ ifcType }, index) => { if (IMPORTED.test(ifcType ?? "")) found.push(guids[start + index]); });
+  }
+  const [walls, open] = [[], []];
+  for (let start = 0; start < found.length; start += SOLIDS) {
+    const part = found.slice(start, start + SOLIDS);
+    const input = { view: "call", name: "elements_get3_d_geometry_of_elements", arguments: { elements: ids(part) } };
+    const solids = [];
+    for (let page = await read(input); ; page = await read({ ...input, pageToken: page.nextPageToken })) {
+      solids.push(...page.answer.geometries3D);
+      if (!page.nextPageToken) break;
+    }
+    if (solids.length !== part.length) throw new Error(`Archicad gave the solids of ${solids.length} of ${part.length} imported walls: rooms without them could be wrong.`);
+    solids.forEach(({ bodies = [] }, index) => {
+      const cuts = bodies.map((body) => slicedAt(body, height));
+      const outlines = cuts.filter(Boolean).flat();
+      if (!bodies.length || cuts.includes(null)) open.push(part[index]);
+      if (outlines.length) walls.push({ guid: part[index], type: "Object", details: {}, outlines });
+    });
+  }
+  return { walls, open };
+}
+
+async function measuredAreas(read, guids) {
   const areas = new Map();
   for (let start = 0; start < guids.length; start += BATCH) {
     const part = guids.slice(start, start + BATCH);
@@ -729,7 +803,7 @@ async function netAreas(read, guids) {
       if (!page.nextPageToken) break;
     }
     if (found.length !== part.length) throw new Error(`Archicad measured ${found.length} of ${part.length} rooms.`);
-    found.forEach((one, index) => { if (Number.isFinite(one.quantities?.netArea)) areas.set(part[index], one.quantities.netArea); });
+    found.forEach((one, index) => { const { netArea, area } = one.quantities ?? {}; if (Number.isFinite(netArea)) areas.set(part[index], { net: netArea, outline: area ?? netArea }); });
   }
   return areas;
 }
@@ -758,14 +832,14 @@ export default async function () {
   const names = { R1: "Room", R2: "Room", R3: "Corridor" };
   return { overview: overview(plan), ...stampChange(plan, { names, shared: ["R3"], doorNumber: ({ index }) => `D-${two(index)}` }) };
 }
-$f_576677f7$, 'UTF8'), 22413, '576677f77c7d84785ed634774d9ca6c7578cacc63f72f9e23ea6bfe6ff91aca8', true)
+$f_504ad714$, 'UTF8'), 24863, '504ad7142ec97f7ce2208ea674e0a1591041f988d59090ef74456b05d455e22f', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'model-stamps'
-  AND "platform_skills"."revision" = '7e193f82d14bc7c49988ac48585e478bb2d199fe4b636c1360c846ac31321e04'
+  AND "platform_skills"."revision" = '1a5f756c55fc3f66ff3ddb391e8da79d7536aae1154a32f01ba7496be98a417f'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'model-stamps' AND "created_by" = 'migration' AND "revision" = '7e193f82d14bc7c49988ac48585e478bb2d199fe4b636c1360c846ac31321e04'
+WHERE "name" = 'model-stamps' AND "created_by" = 'migration' AND "revision" = '1a5f756c55fc3f66ff3ddb391e8da79d7536aae1154a32f01ba7496be98a417f'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");

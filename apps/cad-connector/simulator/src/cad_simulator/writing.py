@@ -347,6 +347,7 @@ def _modify_zone(archicad: Archicad, given: dict) -> dict:
     if geometry := given.get("geometry"):
         if element.details.get("isManual") is False:
             raise CommandError("The polygon of an automatic zone is computed from its boundaries.")
+        archicad.areas_kept.setdefault(element.guid, element.area)
         changes |= {"polygonOutline": geometry["polygonCoordinates"], "holes": geometry.get("holes", [])}
     archicad.put(element.with_details(**changes))
     return SUCCESS

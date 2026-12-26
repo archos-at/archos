@@ -68,6 +68,7 @@ def _work_out_selected(archicad: Archicad) -> None:
         zones = [one for one in chosen if one.kind == "Zone"]
         archicad.zone_updates.append(tuple(one.guid for one in zones))
         for one in zones:
+            archicad.areas_kept.pop(one.guid, None)
             if one.details["isManual"] is False:
                 archicad.put(one.with_details(polygonOutline=outline_between_walls(archicad, one)))
         archicad.selection = ()

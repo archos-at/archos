@@ -116,6 +116,19 @@ def test_a_room_drawn_by_hand_takes_a_new_outline_and_loses_what_is_cut_out(offi
     column = [{"x": x, "y": y} for x, y in ((1, 1), (1, 1.5), (1.5, 1.5), (1.5, 1))]
     geometry = {"polygonCoordinates": square, "holes": [{"polygonOutline": column}]}
     params = {"zonesWithDetails": [{"elementId": {"guid": room.guid}, "geometry": geometry}]}
-    applied(office, change(steps=[{"command": "elements_modify_zones", "params": params, "note": "follow the walls"}]))
+    step = {"command": "elements_modify_zones", "params": params, "note": "follow the walls"}
+    wanted = change(steps=[step])
+    preview = office.workspace.result("rehearse", wanted)
+    assert [one["area"] for one in preview["outdatedZones"]] == [{"before": round(room.area, 4), "after": 11.75}]
+    answer = office.workspace.result("apply", {**wanted, "basis": preview["basis"]})
+    assert (answer["zonesFollow"], area_archicad_says(office, room.guid)) == (True, room.area)
+    found = followed(office, answer)
+    assert (guids(found["updatedZones"]), found["outdatedZones"]) == ({room.guid}, [])
     now = office.archicad.element(room.guid)
-    assert (now.area, now.details["numberStr"]) == (11.75, room.details["numberStr"])
+    assert (area_archicad_says(office, room.guid), now.details["numberStr"]) == (11.75, room.details["numberStr"])
+
+
+def area_archicad_says(office, guid: str) -> float:
+    params = {"elements": [{"elementId": {"guid": guid}}]}
+    found = office.workspace.result("call", {"name": "elements_get_quantities_of_elements", "params": params})
+    return found["answer"]["quantitiesOfElements"][0]["quantities"]["netArea"]

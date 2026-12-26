@@ -546,6 +546,32 @@ export default async function () {
   assert.match(twice, /twice: D\./);
 });
 
+test("a wall that came in as an object divides rooms, and a stamp ended by hand is not stretched without a yes", { skip: folders.has("model-stamps") ? false : "SKILLS_DIR holds no model-stamps skill" }, async () => {
+  const source = `import { followChange, overview, readRooms } from "${MOUNT}model-stamps/scripts/stamps.js";
+import { sampleElements, sampleModel } from "${MOUNT}model-stamps/scripts/sample-model.js";
+const read = (elements) => readRooms(sampleModel(elements), { story: 0 });
+const corners = [[4.9, 2.1], [5.1, 2.1], [5.1, 6.7], [4.9, 6.7]];
+const vertices = [0, 2.8].flatMap((z) => corners.map(([x, y]) => ({ x, y, z })));
+const polygons = [[3, 2, 1, 0], [4, 5, 6, 7], ...[0, 1, 2, 3].map((from) => [from, (from + 1) % 4, 4 + (from + 1) % 4, 4 + from])].map((vertexIds) => ({ vertexIds }));
+const imported = (ifcType, solid) => ({ guid: "imported", type: "Object", id: "", ifcType, bodies: solid ? [{ vertices, polygons }] : [], details: { origin: { x: 5, y: 4 } } });
+const stamp = (corners) => ({ guid: "zone", type: "Zone", id: "", details: { isManual: true, name: "Corridor", numberStr: "1", polygonOutline: corners.map(([x, y]) => ({ x, y })) } });
+export default async function () {
+  const rest = sampleElements().filter(({ id }) => id !== "W6");
+  const areas = async (elements) => { const { rooms, unreadWalls } = overview(await read(elements)); return [rooms.map(({ area }) => area), unreadWalls]; };
+  const short = await read([...sampleElements(), stamp([[0.3, 0.3], [5, 0.3], [5, 2], [0.3, 2]])]);
+  return {
+    wall: await areas([...rest, imported("IfcWall", true)]), chair: await areas([...rest, imported("IfcFurniture", true)]), unread: await areas([...rest, imported("IfcWall", false)]),
+    left: followChange(short).left.map(({ key, check }) => [key, check[0].reason]), confirmed: followChange(short, { confirmed: ["R3"] }).rooms.map(({ key }) => key),
+  };
+}`;
+  const body = await run("model stamps imported", source, mountOf("model-stamps"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { wall, chair, unread, ...stamp } = body.value;
+  assert.equal(wall[0].length, 3);
+  assert.deepEqual([chair[0].length, unread[0].length, wall[1], unread[1]], [2, 2, [], ["imported"]]);
+  assert.deepEqual(stamp, { left: [["R3", "large jump"]], confirmed: ["R3"] });
+});
+
 test("a column leaves the area of its room, and stamped rooms follow a wall that has moved", { skip: folders.has("model-stamps") ? false : "SKILLS_DIR holds no model-stamps skill" }, async () => {
   const source = `import { followChange, overview, readRooms, stampChange } from "${MOUNT}model-stamps/scripts/stamps.js";
 import { sampleElements, sampleModel } from "${MOUNT}model-stamps/scripts/sample-model.js";

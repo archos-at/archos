@@ -44,10 +44,16 @@ def area_change(zone: Leaves, moves: Sequence[FaceMove]) -> dict[str, float | No
 
 
 def measured_change(before: Leaves, after: Leaves) -> dict[str, float | None] | None:
-    was, now = outline_of("Zone", before), outline_of("Zone", after)
-    if was is None or not was.closed:
+    was = _without_holes(before)
+    return None if was is None else {"before": was, "after": _without_holes(after)}
+
+
+def _without_holes(zone: Leaves) -> float | None:
+    outline = outline_of("Zone", zone)
+    if outline is None or not outline.closed:
         return None
-    return {"before": _area(was.points), "after": _area(now.points) if now and now.closed else None}
+    holes = [outline_of("Zone", one) for one in zone.get("holes") or ()]
+    return round(_area(outline.points) - sum(_area(one.points) for one in holes if one), AREA_DECIMALS)
 
 
 def _followed(points: Sequence[Spot], moves: Sequence[FaceMove]) -> list[Spot] | None:
