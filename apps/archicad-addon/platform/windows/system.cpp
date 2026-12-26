@@ -141,6 +141,11 @@ void openInSystemBrowser (const std::string& address)
     ShellExecuteExW (&execute);
 }
 
+bool canUseBluetooth ()
+{
+    return true;
+}
+
 std::int64_t steadyMs ()
 {
     return static_cast<std::int64_t> (GetTickCount64 ());

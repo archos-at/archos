@@ -65,6 +65,7 @@ private:
     Theme theme () const;
 
     void watchBrowser ();
+    void refuseBluetooth ();
     void giveBridgeToPage ();
     void leaveLoadingPage ();
     void openWorkspace ();
