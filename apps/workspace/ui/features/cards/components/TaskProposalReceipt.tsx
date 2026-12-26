@@ -21,6 +21,7 @@ import { BRIEF_SCOPES, filesAResult, type BriefScope, type TaskBrief, type TaskC
 import { runThreadHref } from '@/lib/tasks/run-display'
 import type { TaskView } from '@/lib/tasks/task-wire'
 import { useServerProposal } from '../hooks/use-server-proposal'
+import { cn } from '@/lib/utils'
 import { DECISION_BUTTON } from './card-chrome'
 import { ProposalReceipt } from './ProposalReceipt'
 import type { OperationReceiptProps } from './operation-receipts'
@@ -181,7 +182,8 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
   const taskId = created?.taskId ?? paramOf(shown, 'taskId')
   const runHref = projectId && created?.run ? runThreadHref(projectId, created.run) : null
   const taskHref = projectId && taskId ? `/app/projects/${encodeURIComponent(projectId)}/automation?schedule=${encodeURIComponent(taskId)}` : null
-  const headline = { applied: updates ? 'updated' : created?.run ? 'started' : 'created', dismissed: 'dismissed', failed: 'failed' } as const
+  const pageHref = projectId ? `/app/projects/${encodeURIComponent(projectId)}/automation` : null
+  const headline = { applied: updates ? 'updated' : created?.run ? 'started' : 'created', dismissed: updates ? 'unchanged' : 'cancelled', failed: 'failed' } as const
   const chat = useChatStore.getState
 
   return (
@@ -291,10 +293,15 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
           </Button>
         ) : undefined
       }
-      dismissable={!inChat}
+      dismissLabel={t('proposal.cancel')}
+      quietDismiss
       headline={({ status }) => t(`proposal.${headline[status as keyof typeof headline] ?? 'failed'}`, { name })}
       decidedBody={({ status }) =>
-        status === 'applied' && (runHref || taskHref) ? (
+        status === 'dismissed' && (taskHref ?? pageHref) ? (
+          <Button asChild size="sm" variant="secondary" className={cn(DECISION_BUTTON, 'mt-2 self-start')} data-attr="task-proposal-back">
+            <Link href={taskHref ?? pageHref ?? ''}>{t(taskHref ? 'proposal.openTask' : 'proposal.back')}</Link>
+          </Button>
+        ) : status === 'applied' && (runHref || taskHref) ? (
           <div className="mt-2 flex flex-wrap gap-2">
             {runHref && (
               <Button asChild size="sm" className={DECISION_BUTTON} data-attr="task-proposal-open-run">

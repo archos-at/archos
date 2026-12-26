@@ -54,7 +54,7 @@ export interface ProposalReceiptProps<K extends ProposedChangeKind> {
   bare?: boolean
   dismissLabel?: string
   decidedLine?: (proposal: ProposalOfKind<K>, by: { name: string; when: string }) => string
-  dismissable?: boolean
+  quietDismiss?: boolean
   /** A third way out beside the two decisions, such as asking for another draft. */
   beside?: ReactNode
   pinnedDecision?: boolean
@@ -100,7 +100,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   dismissLabel,
   decidedLine,
   beside,
-  dismissable = true,
+  quietDismiss = false,
   pinnedDecision = false,
 }: ProposalReceiptProps<K>) {
   const t = useTranslations(chatCopy)
@@ -144,7 +144,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   const dismissButton = (
     <Button
       type="button"
-      variant={oneButton || bare ? 'ghost' : 'secondary'}
+      variant={oneButton || bare || quietDismiss ? 'ghost' : 'secondary'}
       size={oneButton ? 'default' : 'sm'}
       onClick={() => void decide('dismiss')}
       aria-disabled={pressed || undefined}
@@ -254,7 +254,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
               </Button>
             )}
             {beside}
-            {dismissable && dismissButton}
+            {dismissButton}
           </div>
         </Pinned>
       )}

@@ -104,6 +104,16 @@ describe('an automation proposed in the chat', () => {
     await waitFor(() => expect(applied).toEqual([{ task: { start: false } }]))
   })
 
+  it('is cancelled without creating anything, and leads back to the automations', async () => {
+    serve(proposal())
+    server.use(http.post(`/api/proposals/${PROPOSAL_ID}/dismiss`, () => HttpResponse.json({ proposal: proposal(decidedByAnna('dismissed')) })))
+    render(card)
+    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+    expect(await screen.findByText('“Offene Punkte” was not created.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Back to Automation' })).toHaveAttribute('href', '/app/projects/proj-1/automation')
+    expect(applied).toEqual([])
+  })
+
   it('takes a schedule and any other change through the chat', async () => {
     serve(proposal())
     render(card)
