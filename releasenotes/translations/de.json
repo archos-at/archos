@@ -4096,8 +4096,16 @@
     "de": "Fragen Sie im Chat, wie sich die Gebäudeklasse eines bestehenden Gebäudes durch die geplanten Arbeiten ändert: Die Antwort nennt die aktuelle und die künftige Gebäudeklasse, was für die Entscheidung noch fehlt und welches Dokument die Frage klärt."
   },
   {
+    "en": "Ask the agent how something in your project developed and why, and it answers with what holds today and a dated table from your documents, mails, minutes and decisions, each entry with its source. It marks where sources contradict each other and says plainly what is missing from the project, such as minutes that were never filed.",
+    "de": "Fragen Sie den Agenten, wie und warum sich etwas in Ihrem Projekt entwickelt hat. Er antwortet mit dem aktuellen Stand und einer datierten Tabelle aus Ihren Dokumenten, E-Mails, Protokollen und Entscheidungen – jeder Eintrag mit Quelle. Er kennzeichnet widersprüchliche Quellen und weist klar darauf hin, was im Projekt fehlt, etwa nie abgelegte Protokolle."
+  },
+  {
     "en": "Ask the agent to count everything in your open Archicad model and you get an Excel file with a count and lists of doors, windows and rooms. Later it tells you whether the file is still up to date and refreshes it, with your own notes and columns kept beside their element.",
     "de": "Lassen Sie den Agenten alles in Ihrem geöffneten Archicad-Modell zählen und erhalten Sie eine Excel-Datei mit der Gesamtzahl sowie Listen der Türen, Fenster und Räume. Später informiert er Sie, ob die Datei noch aktuell ist, und aktualisiert sie – Ihre eigenen Notizen und Spalten bleiben beim jeweiligen Element erhalten."
+  },
+  {
+    "en": "Ask the agent to file the mails that wait in a project: it proposes a folder for each one inside the folder of the firm it came from, named by date and matter, with its attachments, and files them after your yes. Where the folder is not certain it asks you instead of guessing.",
+    "de": "Bitten Sie den Agenten, die in einem Projekt wartenden Mails abzulegen: Für jede Mail schlägt er einen Ordner im Ordner des Unternehmens vor, von dem sie stammt, benannt nach Datum und Betreff und mit ihren Anhängen. Nach Ihrer Bestätigung legt er die Mails ab. Ist der passende Ordner unklar, fragt er nach, statt zu raten."
   },
   {
     "en": "Ask the assistant to compare any two files you pick with # in the chat, not only two versions of one document. Two lists, such as room lists in Excel, CSV or a table in a PDF, are compared row by row: which rows differ and in which column, which rows only one file has, and where each stands in both files.",
