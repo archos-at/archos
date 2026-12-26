@@ -45,7 +45,7 @@ export function missingPropertyShoppingList(subjects: readonly BimSubjectReading
 
 const VISIBLE_STOREYS = 6
 
-export function storeysOf(group: BimReadingGroup): string {
+export function storeysOf(group: Pick<BimReadingGroup, 'elements'>): string {
   const names = [...new Set(group.elements.flatMap(({ storeyName }) => (storeyName ? [storeyName] : [])))]
   const shown = names.slice(0, VISIBLE_STOREYS).join(', ')
   return names.length > VISIBLE_STOREYS ? `${shown} …` : shown

@@ -23,6 +23,7 @@
     "@astrojs/rss": "^4.0.20",
     "@astrojs/sitemap": "^3.7.8",
     "astro": "^7.5.2",
+    "compression": "^1.8.2",
     "d3-array": "3.2.5",
     "github-slugger": "2.0.0",
     "micromark": "4.0.3",

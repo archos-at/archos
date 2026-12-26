@@ -28,10 +28,12 @@ import { chromiumPath } from '../../../scripts/browser/chromium.mjs'
 import sharp from 'sharp'
 import { ROUTES, UNLISTED_ROUTES } from '../src/i18n/paths.ts'
 import { layoutFaults } from './page-layout.mjs'
+import { linesThroughStoryText } from './story-text.mjs'
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const WIDTHS = [1280, 390]
 const TABLET_WIDTHS = [768, 1024]
+const PHONE_HEIGHT_UNDER_BROWSER_BARS = 664
 const CONCURRENCY = Math.max(2, Math.min(8, availableParallelism() * 2))
 /** Text that sits on a photo: the duo cards on the home page, the note under the demo form. */
 const PHOTO_TEXT = '.ui-duo-title, .ui-duo-body, .ui-split-note'
@@ -142,6 +144,10 @@ async function checkView({ width, route, context }) {
     found.push(...(await audit(page, `${route} @${width} menu open`)))
   }
   if (route === '/' || route === '/en/') {
+    if (width < 768) await page.setViewportSize({ width, height: PHONE_HEIGHT_UNDER_BROWSER_BARS })
+    found.push(...(await page.evaluate(linesThroughStoryText)).map((fault) => `${route} @${width}: ${fault}`))
+    await page.setViewportSize({ width, height: 900 })
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }))
     await page.evaluate(() => {
       for (const el of document.querySelectorAll('[data-consent-note], [data-consent-open]')) el.hidden = false
     })

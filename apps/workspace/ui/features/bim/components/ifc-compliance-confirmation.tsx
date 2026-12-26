@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { UserCheck } from 'lucide-react'
 import { Arrival } from '@/components/motion/height-arrival'
 import { Badge } from '@/components/ui/badge'
@@ -29,20 +29,26 @@ export function Confirmation({
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
+  const noteId = useId()
   const noteRef = useRef<HTMLTextAreaElement>(null)
   const openerRef = useRef<HTMLButtonElement>(null)
   const interacted = useRef(false)
 
   useEffect(() => {
     if (!interacted.current) return
-    if (open) noteRef.current?.focus()
+    if (open) noteRef.current?.focus({ preventScroll: true })
     else openerRef.current?.focus()
   }, [open])
 
   const [denied, setDenied] = useState(false)
   const [confirmingWithdraw, setConfirmingWithdraw] = useState(false)
 
-  if (!hasElements(rule) && !rule.confirmation) return null
+  if (!rule.confirmation && !(hasElements(rule) && onConfirm)) return null
+
+  const toggle = (next: boolean): void => {
+    interacted.current = true
+    setOpen(next)
+  }
 
   const submit = async (): Promise<void> => {
     if (!onConfirm) return
@@ -82,7 +88,7 @@ export function Confirmation({
     : ''
 
   return (
-    <div className="mt-2 space-y-1 border-t pt-2">
+    <div className="min-w-0 space-y-1">
       {rule.confirmation && (
         <p className="flex flex-wrap items-baseline gap-x-2 text-xs">
           <span className="inline-flex items-center gap-1 font-medium text-success">
@@ -104,18 +110,16 @@ export function Confirmation({
         <p className="text-xs text-muted-foreground">{t('compliance.confirmed.staleHint')}</p>
       )}
 
-      {onConfirm && !open && (
+      {onConfirm && (
         <div className="flex flex-wrap gap-2">
           <Button
             type="button"
             size="sm"
-            variant="ghost"
+            variant="secondary"
             data-testid="bim-confirm-open"
             ref={openerRef}
-            onClick={() => {
-              interacted.current = true
-              setOpen(true)
-            }}
+            aria-expanded={open}
+            onClick={() => toggle(!open)}
           >
             {rule.confirmation
               ? t('compliance.confirmed.reconfirm')
@@ -162,15 +166,26 @@ export function Confirmation({
         </div>
       )}
 
-      {onConfirm && open && (
-        <div className="space-y-2">
+      <Arrival>
+        {onConfirm && open && (
+        <div
+          className="space-y-2 pt-2"
+          onKeyDown={(event) => {
+            if (event.key !== 'Escape') return
+            event.stopPropagation()
+            toggle(false)
+          }}
+        >
+          <label htmlFor={noteId} className="text-muted-foreground block text-xs">
+            {t('compliance.confirmed.noteLabel')}
+          </label>
           <Textarea
+            id={noteId}
             ref={noteRef}
             value={note}
             onChange={(event) => setNote(event.target.value)}
             rows={2}
             placeholder={t('compliance.confirmed.notePlaceholder')}
-            aria-label={t('compliance.confirmed.noteLabel')}
           />
           <div className="flex gap-2">
             <Button
@@ -187,16 +202,14 @@ export function Confirmation({
               type="button"
               size="sm"
               variant="ghost"
-              onClick={() => {
-                interacted.current = true
-                setOpen(false)
-              }}
+              onClick={() => toggle(false)}
             >
               {t('compliance.confirmed.cancel')}
             </Button>
           </div>
         </div>
-      )}
+        )}
+      </Arrival>
 
       <Arrival>
         {failed && (

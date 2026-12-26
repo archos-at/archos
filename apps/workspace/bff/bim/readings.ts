@@ -30,15 +30,19 @@ function readStairFlight(element: BimElement, facts: BimReadingFacts): Reading {
     return { reading: 'Steigung oder Auftritt nicht im Modell veröffentlicht', missing: 'IfcStairFlight.RiserHeight / TreadLength' }
   }
   const [h, b, sum] = [riser, tread, 2 * riser + tread].map((value) => decimal(round(value, 2), 1))
-  return { reading: `Steigung ${h} cm, Auftritt ${b} cm, 2h + b = ${sum} cm`, order: riser }
+  return { reading: `Steigung ${h} cm, Auftritt ${b} cm, 2h + b = ${sum} cm`, value: `${h} / ${b} cm`, order: riser }
 }
 
 function readRoomHeight(element: BimElement, facts: BimReadingFacts): Reading {
   const clear = toMetres(quantity(element, ['FinishCeilingHeight', 'ClearHeight']) ?? dimensionProperty(element, ['FinishCeilingHeight', 'ClearHeight']), facts.lengthScale)
-  if (clear !== null) return { reading: `Lichte Raumhöhe ${decimal(round(clear, 3), 2)} m`, order: clear }
+  if (clear !== null) {
+    const value = `${decimal(round(clear, 3), 2)} m`
+    return { reading: `Lichte Raumhöhe ${value}`, value, order: clear }
+  }
   const gross = toMetres(quantity(element, ['Height']) ?? dimensionProperty(element, ['Height']), facts.lengthScale)
   if (gross === null) return { reading: 'Keine Raumhöhe im Modell veröffentlicht', missing: CLEAR_HEIGHT }
-  return { reading: `Nur Brutto-Raumhöhe ${decimal(round(gross, 3), 2)} m, die lichte Raumhöhe ist kleiner`, order: gross, missing: CLEAR_HEIGHT }
+  const height = `${decimal(round(gross, 3), 2)} m`
+  return { reading: `Nur Brutto-Raumhöhe ${height}, die lichte Raumhöhe ist kleiner`, value: `< ${height}`, order: gross, missing: CLEAR_HEIGHT }
 }
 
 function readFireRating(element: BimElement, facts: BimReadingFacts): Reading {
@@ -51,14 +55,15 @@ function readFireRating(element: BimElement, facts: BimReadingFacts): Reading {
     position === null ? 'Geschoßlage nicht bestimmbar' : STOREY_LABEL[position],
     ...(property(element, ['LoadBearing']) === true ? [] : ['nicht angegeben, ob tragend']),
   ]
-  return { reading: `Feuerwiderstand ${String(rating).trim()} (${about.join(', ')})`, order: Number(/\d{2,3}/.exec(String(rating))?.[0] ?? 0) }
+  return { reading: `Feuerwiderstand ${String(rating).trim()} (${about.join(', ')})`, value: String(rating).trim(), order: Number(/\d{2,3}/.exec(String(rating))?.[0] ?? 0) }
 }
 
 function readUValue(element: BimElement, missing: string, note = ''): Reading {
   const value = numericProperty(element, ['ThermalTransmittance'])
   if (value === null) return { reading: 'Kein U-Wert am Bauteil hinterlegt', missing }
   if (value <= 0) return { reading: `U = ${decimal(round(value), 2)} W/m²K ist kein möglicher Wert, vermutlich nicht gesetzt`, missing }
-  return { reading: `U = ${decimal(round(value, 3), 2)} W/m²K${note}`, order: value }
+  const figure = `${decimal(round(value, 3), 2)} W/m²K`
+  return { reading: `U = ${figure}${note}`, value: figure, order: value }
 }
 
 function readSoundReduction(element: BimElement): Reading {
@@ -68,7 +73,8 @@ function readSoundReduction(element: BimElement): Reading {
   const value = ratedSoundReduction(rating)
   if (value !== null && value <= 0) return { reading: `Schalldämm-Maß ${rating} ist kein möglicher Wert, vermutlich nicht gesetzt`, missing }
   const note = externalFlag(element) === null ? ` (${NO_EXTERNAL_FLAG})` : ''
-  return { reading: `Schalldämm-Maß ${typeof rating === 'number' ? `${decimal(rating, 0)} dB` : String(rating).trim()}${note}`, order: value ?? 0 }
+  const figure = typeof rating === 'number' ? `${decimal(rating, 0)} dB` : String(rating).trim()
+  return { reading: `Schalldämm-Maß ${figure}${note}`, value: figure, order: value ?? 0 }
 }
 
 /** What the check reads. The ids are the ones people's confirmations are stored under. */
@@ -128,7 +134,7 @@ function readSubject(subject: BimSubject, elements: readonly BimElement[], facts
       continue
     }
     read += 1
-    const group = groups.get(reading.reading) ?? { reading: reading.reading, order: reading.order, total: 0, elements: [] }
+    const group = groups.get(reading.reading) ?? { reading: reading.reading, value: reading.value, order: reading.order, total: 0, elements: [] }
     group.total += 1
     if (group.elements.length < VISIBLE_ELEMENTS) group.elements.push(found)
     groups.set(reading.reading, group)

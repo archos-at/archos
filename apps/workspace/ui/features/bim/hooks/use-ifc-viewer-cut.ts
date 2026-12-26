@@ -7,6 +7,7 @@ import type { Rgba } from '../lib/model-index'
 import { allMeshes, type RendererLike } from '../components/ifc-viewer-canvas-helpers'
 import { axisOf, extentOf, rendererAxis, type CutAxis } from '../lib/section-axis'
 import type { IfcViewerState } from './use-ifc-viewer-state'
+import type { StageGlide } from './use-stage-glide'
 import type { IfcViewerFrame } from './use-ifc-viewer-frame'
 
 interface CutRequest {
@@ -19,15 +20,15 @@ interface CutRequest {
 }
 
 /** The renderer only clips: the cut faces it fills are the polygons drawing-2d's cutter traces through the meshes. */
-export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
-  const { drawnVersion, hiddenExpressIds, isolatedExpressIds, ready, rendererRef, requestFrame, section } = viewer
+export function useIfcViewerCut(viewer: IfcViewerState & StageGlide & IfcViewerFrame) {
+  const { colorOverrides, dissolveStill, drawnVersion, hiddenExpressIds, isolatedExpressIds, ready, rendererRef, requestFrame, section, travelling } = viewer
   const [theme, setTheme] = useState<ViewerTheme>(readViewerTheme)
   useEffect(() => observeViewerTheme(setTheme), [])
 
   const wantedRef = useRef<CutRequest | null>(null)
   const busyRef = useRef(false)
   const cappedRef = useRef<RendererLike | null>(null)
-  const atMetres = section?.atMetres ?? null
+  const atMetres = travelling ? null : (section?.atMetres ?? null)
   const flipped = section?.flipped ?? false
   const axis = section ? axisOf(section) : 'y'
 
@@ -47,7 +48,7 @@ export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
         if (rendererRef.current === renderer && wantedRef.current !== null) {
           const bounds = extentOf(renderer.getModelBounds(), request.axis)
           renderer.uploadSection2DOverlay(
-            capPolygons(cut.polygons, request.theme),
+            capPolygons(cut.polygons, request.theme, request.visibility.areas),
             [],
             rendererAxis(request.axis),
             cutPercent(request.atMetres, bounds),
@@ -56,6 +57,7 @@ export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
           )
           cappedRef.current = renderer
           requestFrame()
+          dissolveStill()
         }
         if (wantedRef.current === request) wantedRef.current = null
       }
@@ -65,7 +67,7 @@ export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
     } finally {
       busyRef.current = false
     }
-  }, [requestFrame])
+  }, [requestFrame, dissolveStill])
 
   useEffect(() => {
     const renderer = rendererRef.current
@@ -84,12 +86,12 @@ export function useIfcViewerCut(viewer: IfcViewerState & IfcViewerFrame) {
       flipped,
       axis,
       theme,
-      visibility: { hidden: hiddenExpressIds, isolated: isolatedExpressIds },
+      visibility: { hidden: hiddenExpressIds, isolated: isolatedExpressIds, areas: colorOverrides },
     }
     void cutNewestHeight()
-  }, [atMetres, flipped, axis, hiddenExpressIds, isolatedExpressIds, cutNewestHeight, drawnVersion, ready, requestFrame, theme])
+  }, [atMetres, flipped, axis, colorOverrides, hiddenExpressIds, isolatedExpressIds, cutNewestHeight, drawnVersion, ready, requestFrame, theme])
 
-  const cutting = atMetres !== null
+  const cutting = section !== null
   const receded = useMemo((): Map<number, Rgba> | null => {
     const renderer = rendererRef.current
     if (!renderer || !ready || !cutting) return null

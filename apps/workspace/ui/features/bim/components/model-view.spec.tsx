@@ -842,6 +842,19 @@ describe('ModelView — one document at a time', () => {
     expect(screen.queryByTestId('model-element-offer')).not.toBeInTheDocument()
   })
 
+  it('takes marks for a judgement only from an answer, and undoes them with their view', async () => {
+    const marks = (label: string) => ({ highlights: [{ globalIds: ['g-w1'], status: 'fail' as const, label }] })
+    render(<Harness />)
+    await screen.findByTestId('ifc-canvas')
+    act(() => handModelView('doc-1', marks('from a link')))
+    expect(controller.judged).toHaveLength(0)
+    act(() => handModelView('doc-1', marks('first'), 'answer'))
+    act(() => handModelView('doc-1', marks('second'), 'answer'))
+    expect(controller.judged).toMatchObject([{ label: 'second' }])
+    while (controller.judged[0]?.label === 'second') act(() => controller.goBack())
+    expect(controller.judged).toMatchObject([{ label: 'first' }])
+  })
+
   it('leaves a hand-over for another document waiting until that document opens', async () => {
     state.models = [model(), model({ id: 'm-2', documentId: 'doc-2', filename: 'Nebengebäude.ifc' })]
     const { rerender } = render(<Harness />)

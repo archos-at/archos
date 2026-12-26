@@ -23,6 +23,7 @@ function result(overrides: Partial<BimConfirmedReadings> = {}): BimConfirmedRead
     readings: [
       {
         reading: 'Feuerwiderstand REI 30',
+        value: 'REI 30',
         total: 1,
         elements: [{ globalId: '2O2Fr$t4X7Zf8NOew3FLKU', name: 'Aussenwand Nord', storeyName: 'EG' }],
       },

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from dataclasses import fields as dataclass_fields
 from dataclasses import replace
 from types import SimpleNamespace
@@ -17,6 +18,7 @@ from agent.citations.registry import SourceRegistry
 from agent.common.claim_judge import Evidence
 from agent.common.claim_judge import Finding
 from agent.common.claim_judge import Unavailable
+from agent.common.claim_judge import parse_reply
 from agent.common.tool_facts import Proposed
 from agent.common.tool_facts import ToolFacts
 from agent.common.tool_facts import with_facts
@@ -511,3 +513,37 @@ async def test_an_answer_resting_on_law_the_records_do_not_settle_is_marked(gate
         set_turn_knowledge_context(None)
 
     assert state.answer_law_unsettled is unsettled
+
+
+async def test_what_an_earlier_turn_read_is_shown_as_such_and_does_not_start_a_check_by_itself():
+    earlier = [HumanMessage("Was liegt bei Anna?"), *_workspace_read(), AIMessage("Zwei Freigaben.")]
+
+    evidence = await _evidence([*earlier, HumanMessage("Und sonst?"), *_workspace_read("w2"), AIMessage("Nichts.")])
+    from_memory, _ = await _finalize([*earlier, HumanMessage("Danke"), AIMessage("Gern.")])
+
+    assert len(evidence.records) == 1
+    assert evidence.earlier_records == evidence.records
+    assert from_memory.pending_check is None
+
+
+async def test_an_absence_an_earlier_read_covers_counts_as_covered():
+    reply = json.dumps(
+        {
+            "absences": [
+                {
+                    "statement": "Sonst liegt nichts bei Anna.",
+                    "read_in": ["project-approvals-list"],
+                    "not_read": "none",
+                }
+            ],
+            "findings": [],
+        }
+    )
+    earlier = f"project-approvals-list (read): {APPROVALS}"
+
+    remembered = parse_reply(reply, Evidence(question="", answer="", earlier_records=[earlier]))
+    unread = parse_reply(reply, Evidence(question="", answer=""))
+
+    assert remembered is not None and unread is not None
+    assert remembered.findings == () and remembered.level == "high"
+    assert [finding.problem for finding in unread.findings] == ["uncovered"]

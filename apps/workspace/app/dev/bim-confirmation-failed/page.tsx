@@ -68,10 +68,8 @@ function Driver(): JSX.Element {
     <div ref={rootRef}>
       <IfcCompliancePanel
         rules={[RULE]}
-        shoppingList={[]}
         isLoading={false}
         error={null}
-        onShowElements={() => undefined}
         confirmationsFailed={false}
         onRetryConfirmations={() => undefined}
         askHref="/app/projects/p1/chat?ask=x"

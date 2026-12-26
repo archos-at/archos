@@ -7,7 +7,7 @@ export interface BimReadingFacts {
 
 /** What the model says about one element: a value to compare, the property that would have to be there, or both where the value is only a bound. */
 export type Reading =
-  | { reading: string; order: number; missing?: string }
+  | { reading: string; value: string; order: number; missing?: string }
   | { reading: string; order?: undefined; missing: string }
 
 export interface BimSubject {
@@ -26,6 +26,8 @@ export interface BimReadElement {
 
 export interface BimReadingGroup {
   reading: string
+  /** The figure alone, as a list or a label shows it. */
+  value: string
   total: number
   elements: BimReadElement[]
 }

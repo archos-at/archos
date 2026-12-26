@@ -27,6 +27,8 @@ import {
   IfcModelOverview,
   IfcSpatialTree,
 } from './ifc-model-explorer'
+import type { CheckStage } from '../hooks/use-model-check'
+import type { JudgedGroup } from '../lib/judgement'
 import { IfcCompliancePanel } from './ifc-compliance-panel'
 import { IfcModelCompare } from './ifc-model-compare'
 import { IfcProfileSuggestions, IfcQuantityTakeoff, IfcRoomSchedule } from './ifc-model-tables'
@@ -36,6 +38,11 @@ let compareRequests = 0
 const compareToken = (): number => (compareRequests += 1)
 
 export interface ModelAdvancedSheetProps {
+  /** Kept while a note is written over it, so the check stands where it was left. */
+  hidden?: boolean
+  check?: CheckStage
+  judged?: readonly JudgedGroup[]
+  onAsk?: (() => void) | null
   onClose: () => void
   projectId: string | null
   model: BimModelHeaderView
@@ -55,6 +62,10 @@ export interface ModelAdvancedSheetProps {
 }
 
 export function ModelAdvancedSheet({
+  hidden = false,
+  check,
+  judged,
+  onAsk = null,
   onClose,
   projectId,
   model,
@@ -129,36 +140,25 @@ export function ModelAdvancedSheet({
   return (
     <ViewerSurface
       role="complementary"
+      data-viewer-cover="right"
       aria-label={t('stage.advanced')}
       className={cn(
-        'absolute top-3 right-3 bottom-3 z-30 flex w-[min(26rem,calc(100%-1.5rem))] flex-col overflow-hidden',
-        'animate-in fade-in-0 slide-in-from-right-2 duration-base ease-entrance motion-reduce:animate-none'
+        'absolute top-3 right-3 bottom-3 z-30 flex w-[min(26.5rem,calc(100%-1.5rem))] flex-col overflow-hidden',
+        'animate-in fade-in-0 slide-in-from-right-4 duration-base ease-entrance motion-reduce:animate-none',
+        hidden && 'invisible z-20'
       )}
     >
-      <div className="border-border flex items-center justify-between gap-2 border-b p-3">
-        {/* tabIndex -1: focused when the panel opens, but no Tab stop. */}
-        <h2 ref={headingRef} tabIndex={-1} className="text-section">
-          {t('stage.advanced')}
-        </h2>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="-mr-1 size-7 rounded-control"
-          onClick={onClose}
-          aria-label={t('stage.selection.close')}
-        >
-          <X className="size-4" aria-hidden="true" />
-        </Button>
-      </div>
-
+      <h2 ref={headingRef} tabIndex={-1} className="sr-only">
+        {t('stage.advanced')}
+      </h2>
       {/* forceMount keeps what each panel holds (search, filter, comparison, scroll) while another tab is open. */}
       <Tabs
         value={tab}
         onValueChange={(next) => onTabChange(next as BimModelTab)}
-        className="flex min-h-0 flex-1 flex-col"
+        className={cn('duration-base flex min-h-0 flex-1 flex-col transition-opacity ease-out motion-reduce:transition-none', hidden && 'opacity-40')}
       >
-        <TabsList className="mx-3 mt-2 shrink-0 justify-start overflow-x-auto">
+        <div className="flex shrink-0 items-center gap-2 p-2">
+        <TabsList className="min-w-0 flex-1 justify-between overflow-x-auto *:px-2 *:text-xs">
           <TabsTrigger value="overview">{t('tabs.overview')}</TabsTrigger>
           {/* Disabled rather than removed: the tab going missing in the Archiv
               would read as the Prüfbuch having been lost, and the reader would
@@ -174,6 +174,17 @@ export function ModelAdvancedSheet({
           <TabsTrigger value="quantities">{t('tabs.quantities')}</TabsTrigger>
           <TabsTrigger value="revisions">{t('tabs.revisions')}</TabsTrigger>
         </TabsList>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-7 shrink-0 rounded-control"
+          onClick={onClose}
+          aria-label={t('stage.selection.close')}
+        >
+          <X className="size-4" aria-hidden="true" />
+        </Button>
+        </div>
 
         <TabsContent
           value="overview"
@@ -196,7 +207,7 @@ export function ModelAdvancedSheet({
         <TabsContent
           value="compliance"
           forceMount
-          className="min-h-0 flex-1 space-y-5 overflow-y-auto p-3 data-[state=inactive]:hidden"
+          className="flex min-h-0 flex-1 flex-col data-[state=inactive]:hidden"
         >
           {/* `forceMount` above keeps every tab mounted, so this cannot lean on
               the trigger being disabled — the panel would still run, with no
@@ -211,12 +222,15 @@ export function ModelAdvancedSheet({
             />
           ) : (
           <IfcCompliancePanel
+            shown={tab === 'compliance'}
+            check={check}
+            judged={judged}
+            elements={elements}
+            onAsk={onAsk}
             onRetry={compliance.reload}
-            onShowElements={onShowElements}
             confirmationsFailed={compliance.confirmationsFailed}
             onRetryConfirmations={compliance.reloadConfirmations}
             rules={compliance.data?.rules ?? null}
-            shoppingList={compliance.data?.shoppingList ?? null}
             isLoading={compliance.isLoading}
             error={compliance.error}
             truncated={compliance.data?.truncated ?? false}
