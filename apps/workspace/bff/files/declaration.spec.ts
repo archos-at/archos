@@ -167,6 +167,8 @@ describe('declareDocuments', () => {
     ['archived', row({ lifecycle: 'archived' })],
     ['in the bin', row({}, { inTheBin: true })],
     ['a BCF file', row({ filename: 'issues.bcf' })],
+    ['a CAD drawing, which nothing reads', row({ filename: 'EG.dwg' })],
+    ['a mail', row({ filename: 'Anfrage.eml' })],
     ['an agent draft never published', row({ authoredBy: 'agent', authoredByProducer: 'agent_document' })],
     ['stopped', row({ status: 'cancelled' })],
   ])('declares a document only kept when it is %s', async (_label, declarable) => {

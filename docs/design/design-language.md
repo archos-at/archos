@@ -53,6 +53,7 @@ sheets rise, one black action per area.
 | `HoverPeekPanel` | A glance at what a reference in running text stands for |
 | `Collapsible` | More of this row, in place |
 | `DockedSplit` | A panel read against the page, which it never redraws |
+| `PageSheet` as a `window` | A flow of several steps a person may leave and take up again, with the page it belongs to around it: the project setup |
 | No overlay | A flow of several steps that owns its section |
 
 ## Motion

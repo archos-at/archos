@@ -1,0 +1,19 @@
+---
+# area: projects
+# date: 2026-12-26
+features:
+  - >
+    The setup of a project opens as a window over the project. You can close it
+    at any time, and it waits in the sidebar.
+  - >
+    Drop the whole project folder: backups, old states and sensitive files stay
+    behind, and you see in one line what is uploaded. „Adjust“ shows the folders
+    if you want to change that.
+improvements:
+  - >
+    The setup asks only what changes the classification. Documents that would
+    help stand on one short list, and none of them is required.
+  - >
+    CAD drawings such as DWG and e-mails can now be filed in a project. They are
+    marked as not readable; file a drawing as DXF or PDF too, and it is read.
+    Older Office files such as DOC and XLS are taken and read as well.

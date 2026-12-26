@@ -4,6 +4,7 @@ import {
   validateFileUpload,
   isValidFileExtension,
   isValidMimeType,
+  uploadRefusal,
   type ValidationContext,
 } from './validation'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
@@ -534,5 +535,13 @@ describe('a dragged Outlook archive', () => {
 
   test('is welcome on a shelf that imports it as mail', () => {
     expect(checkDraggedFilesSupported(dragOf('application/vnd.ms-outlook'), documentsOnly, { allowMailArchives: true })).toBe(true)
+  })
+})
+
+describe('a project folder', () => {
+  test.each(['EG.dwg', 'Anfrage.eml', 'Baubeschreibung.doc'])('takes %s, which no other upload takes', (name) => {
+    const file = { name, size: 10 }
+    expect(uploadRefusal(file, documentsOnly, { projectFolder: true })).toBeNull()
+    expect(uploadRefusal(file, documentsOnly)).toEqual({ code: 'INVALID_TYPE' })
   })
 })
