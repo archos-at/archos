@@ -1,55 +1,48 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { INTAKE_CLOSING, INTAKE_COMPLETED, INTAKE_FAILED, INTAKE_READY, INTAKE_WAITING } from '@/app/dev/_fixtures/project-intake'
-import { READING_QUEUED, READING_READY, READING_READY_SITE_UNKNOWN, READING_RUNNING } from '@/app/dev/_fixtures/project-setup-reading'
-import { translatorFor } from '@/i18n'
-import { intakeStartCopy } from '@/i18n/namespaces/intake-start'
+import { INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
 import type { IntakeView, Suggestion } from '@/lib/project-intake/types'
-import { startLine } from '../components/start/start-step'
-import { startPlace, startsWithAQuestion } from './start'
+import { askedContradictions, classifyingContradictions } from './contradictions'
 
-const line = (view: IntakeView): string => startLine(view, translatorFor(intakeStartCopy, 'de'), 'de')
-const contested = (key: string, value: string, other: string): Suggestion => ({
+const contested = (key: string, decisive = false): Suggestion => ({
   key,
   baseKey: key,
   buildingId: null,
   label: key,
-  value,
-  display: value,
+  value: 'A',
+  display: 'A',
   state: 'contested',
   evidence: [],
-  alternatives: [{ value: other, evidence: [], recordedAt: '2026-12-22T09:00:00.000Z' }],
-  decisive: false,
+  alternatives: [{ value: 'B', evidence: [], recordedAt: '2026-12-22T09:00:00.000Z' }],
+  decisive,
 })
 
-describe('when work can start', () => {
-  it.each<[string, IntakeView, boolean]>([
-    ['files read', INTAKE_READY, true],
-    ['files being read', READING_RUNNING, true],
-    ['files waiting to be read', READING_QUEUED, true],
-    ['no files', INTAKE_WAITING, false],
-    ['a failed reading', INTAKE_FAILED, false],
-    ['a past project', INTAKE_CLOSING, false],
-    ['a finished setup', INTAKE_COMPLETED, false],
-  ])('%s: %s', (_, view, starts) => expect(startsWithAQuestion(view)).toBe(starts))
+const NAME = contested('project_name')
+const CLIENT = contested('client_name')
+const PLACE = contested('municipality')
+const STOREYS = contested('storeys_above_ground', true)
+
+const view = (contradictions: Suggestion[], listed: Suggestion[] = contradictions): IntakeView => ({
+  ...INTAKE_READY,
+  derivations: [],
+  contradictions,
+  groups: [{ stage: 'A', title: 'Projekt', items: listed }],
+})
+const keys = (items: Suggestion[]): string[] => items.map((item) => item.key)
+
+describe('classifyingContradictions', () => {
+  it('asks the place first, then what decides the class, and leaves the rest to its row in the profile', () => {
+    expect(keys(classifyingContradictions(view([NAME, STOREYS, CLIENT, PLACE])))).toEqual(['municipality', 'storeys_above_ground'])
+  })
+
+  it('asks one without a row of its own too, since nothing else could settle it', () => {
+    expect(keys(classifyingContradictions(view([NAME, CLIENT], [CLIENT])))).toEqual(['project_name'])
+  })
 })
 
-describe('the line under the title', () => {
-  it('says how many files, where, and which class, and that nobody confirmed it', () => {
-    expect(line(READING_READY)).toBe('23 Dokumente · Wien · Gebäudeklasse 5 (aus den Unterlagen, nicht bestätigt)')
-  })
-
-  it('names the files nobody could read, and does not count them as unread too', () => {
-    expect(line(READING_READY_SITE_UNKNOWN)).toBe('23 Dokumente, 2 nicht lesbar · Gebäudeklasse 5 (aus den Unterlagen, nicht bestätigt)')
-  })
-
-  it('says how far the reading is', () => {
-    expect(line(READING_RUNNING)).toMatch(/^liest noch, 9 von 23 · Wien/)
-  })
-
-  it('says both places when the files name two', () => {
-    const view = { ...READING_READY, contradictions: [contested('project_name', 'A', 'B'), contested('municipality', 'Graz', 'Wien')] }
-    expect(startPlace(view, 'de')).toEqual({ kind: 'contested', names: ['Graz', 'Wien'] })
-    expect(line(view)).toContain('zwei Angaben zum Ort: Graz oder Wien')
+describe('askedContradictions', () => {
+  it('names three at most on the finished profile, the weightiest first', () => {
+    const others = ['a', 'b', 'c'].map((key) => contested(key))
+    expect(keys(askedContradictions(view([...others, STOREYS, PLACE])))).toEqual(['municipality', 'storeys_above_ground', 'a'])
   })
 })

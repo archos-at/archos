@@ -13,6 +13,7 @@ import {
   useWindowDragGuard,
 } from '@/features/documents/components/file-drop-overlay'
 import { useFileDragDrop, type DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
+import { isFolderUpload } from '@/features/documents/lib/folder-upload-plan'
 import type { FilingFolderSuggestion } from '@/features/documents/lib/filing-suggestions'
 import { useTranslations, type Translator } from '@/i18n'
 import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'
@@ -52,6 +53,7 @@ export interface IntakeSetupViewProps {
   uploadsFailed?: boolean
   processing?: boolean
   onFiles: (files: File[], info?: DropInfo) => void
+  droppedFolder?: File[] | null
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
   onChangeBuilding: ChangeBuilding
   onReread: () => void | Promise<void>
@@ -159,6 +161,7 @@ export function IntakeSetupView({
   uploadsFailed,
   processing = false,
   onFiles,
+  droppedFolder = null,
   onDecide,
   onChangeBuilding,
   onReread,
@@ -192,8 +195,23 @@ export function IntakeSetupView({
     return true
   }
   const leave = onLeave ?? (() => router.push(projectChatHref(projectId)))
+  // A whole folder is chosen from in the filing step first, wherever it was dropped or picked.
+  const [folder, setFolder] = useState<File[] | null>(null)
+  const chooseFrom = (files: File[]): void => {
+    setFolder(files)
+    go('filing')
+  }
+  const [seenDrop, setSeenDrop] = useState<File[] | null>(null)
+  if (droppedFolder && droppedFolder !== seenDrop) {
+    setSeenDrop(droppedFolder)
+    setFolder(droppedFolder)
+  }
+  const takeFiles = (files: File[], info?: DropInfo): void => {
+    if (isFolderUpload(files)) chooseFrom(files)
+    else onFiles(files, info)
+  }
   const { isDragging, isUnsupportedDrag, dragHandlers } = useFileDragDrop({
-    onDrop: onFiles,
+    onDrop: takeFiles,
     disabled: !dropping || step === 'filing',
     acceptZip: true,
     projectFolder: true,
@@ -224,7 +242,7 @@ export function IntakeSetupView({
     canUpload: dropping,
     uploading,
     onDecide,
-    onFiles,
+    onFiles: step === 'filing' ? onFiles : takeFiles,
     onReread,
     onRefresh,
     onNext: next ? () => go(next) : undefined,
@@ -313,7 +331,16 @@ export function IntakeSetupView({
 
               {step === 'project' && <ProjectStep {...stepProps} client={participantsClient} />}
               {step === 'filing' && (
-                <FilingStep {...stepProps} processing={processing} uploadsFailed={uploadsFailed} filing={filing} tray={tray} arrival={arrival} />
+                <FilingStep
+                  {...stepProps}
+                  folder={folder}
+                  onFolderTaken={() => setFolder(null)}
+                  processing={processing}
+                  uploadsFailed={uploadsFailed}
+                  filing={filing}
+                  tray={tray}
+                  arrival={arrival}
+                />
               )}
               {step === 'reading' && <ReadingStep {...stepProps} />}
               {step === 'questions' && <QuestionsStep {...stepProps} />}

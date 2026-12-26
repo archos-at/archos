@@ -1,42 +1,31 @@
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { READING_READY, READING_READY_SITE_UNKNOWN, READING_RUNNING } from '@/app/dev/_fixtures/project-setup-reading'
+import { INTAKE_READY } from '@/app/dev/_fixtures/project-intake'
+import { PROFILE_REVIEW } from '@/app/dev/_fixtures/project-setup-profile'
+import { READING_READY } from '@/app/dev/_fixtures/project-setup-reading'
 import type { IntakeView } from '@/lib/project-intake/types'
-import { StartStep } from './start-step'
+import { questionRound } from '../../lib/question-round'
+import { DoneFooter, DoneStep } from './done-step'
 
 const onAsk = vi.fn()
-const onGoTo = vi.fn()
-const onDecide = vi.fn(async () => true)
+const setup = (view: IntakeView, starters = view.start?.starters ?? []) =>
+  render(<DoneStep view={view} projectName="Aufstockung Lacknergasse" starters={starters} onAsk={onAsk} />)
 
-const setup = (view: IntakeView, canDecide = true) =>
-  render(<StartStep view={view} projectId={view.projectId} busy={false} canDecide={canDecide} onDecide={onDecide} onGoTo={onGoTo} onAsk={onAsk} />)
-const site = () => screen.queryByTestId('setup-start-site')
-
-describe('StartStep', () => {
+describe('DoneStep', () => {
   beforeEach(() => vi.clearAllMocks())
 
   it('asks a first question about a named file with one press', async () => {
     setup(READING_READY)
-    const questions = within(screen.getByTestId('setup-start-questions')).getAllByRole('button')
+    const questions = within(screen.getByTestId('setup-done-questions')).getAllByRole('button')
     expect(questions).toHaveLength(3)
     await userEvent.click(questions[0])
-    expect(onAsk).toHaveBeenCalledTimes(1)
     expect(onAsk).toHaveBeenCalledWith(expect.stringContaining('Baubescheid Lacknergasse.pdf'))
   })
 
-  it('shows two when only two files give a good one, and none while there is nothing to ask', () => {
-    const { unmount } = setup(READING_READY_SITE_UNKNOWN)
-    expect(within(screen.getByTestId('setup-start-questions')).getAllByRole('button')).toHaveLength(2)
-    unmount()
-    setup({ ...READING_READY, start: undefined })
-    expect(screen.queryByTestId('setup-start-questions')).toBeNull()
-  })
-
-  it('takes a question already while files are read', async () => {
-    setup(READING_RUNNING)
-    expect(screen.getByRole('heading', { name: 'Your documents are being read' })).toBeInTheDocument()
-    expect(screen.getByText('You can ask right away. The setup stays open until everything is read.')).toBeInTheDocument()
+  it('takes a typed question, and none that is empty', async () => {
+    setup(READING_READY, [])
+    expect(screen.queryByTestId('setup-done-questions')).toBeNull()
     const field = screen.getByRole('textbox', { name: 'Your question about the project' })
     await userEvent.type(field, '   {Enter}')
     expect(onAsk).not.toHaveBeenCalled()
@@ -44,25 +33,31 @@ describe('StartStep', () => {
     expect(onAsk).toHaveBeenCalledWith('Wie hoch ist das Haus?')
   })
 
-  it('asks for the place only when none is known, and takes “later” for an answer', async () => {
-    const { unmount } = setup(READING_READY)
-    expect(site()).toBeNull()
-    unmount()
-    setup(READING_READY_SITE_UNKNOWN)
-    expect(site()).not.toBeNull()
-    await userEvent.click(screen.getByRole('button', { name: 'Later' }))
-    expect(site()).toBeNull()
-    expect(onDecide).not.toHaveBeenCalled()
+  it('draws the building with its storeys, and names what is known beside it', () => {
+    setup(PROFILE_REVIEW)
+    expect(screen.getByRole('img', { name: 'Diagram with 6 storeys above ground' })).toBeInTheDocument()
+    const sheet = screen.getByTestId('setup-done-sheet')
+    expect(sheet).toHaveTextContent('Aufstockung Lacknergasse')
+    expect(sheet).toHaveTextContent('GK 5')
   })
 
-  it('asks the place of nobody who may not say it', () => {
-    setup(READING_READY_SITE_UNKNOWN, false)
-    expect(site()).toBeNull()
+  it('draws no building it does not know, and leaves out what is not known', () => {
+    setup({ ...INTAKE_READY, derivations: [], applicableLaw: undefined })
+    expect(screen.queryByTestId('setup-done-section')).toBeNull()
+    expect(screen.queryByText('Building class')).toBeNull()
+    expect(screen.queryByText('Applies')).toBeNull()
   })
+})
 
-  it('leads to the profile', async () => {
-    setup(READING_READY)
-    await userEvent.click(screen.getByRole('button', { name: 'View' }))
-    expect(onGoTo).toHaveBeenCalledWith('profile')
+describe('DoneFooter', () => {
+  it('says how many questions are open, with the way to them, and leads to the project', async () => {
+    const onAnswer = vi.fn()
+    const onLeave = vi.fn()
+    render(<DoneFooter view={INTAKE_READY} onAnswer={onAnswer} onLeave={onLeave} />)
+    expect(screen.getByTestId('setup-done-footer')).toHaveTextContent(`${questionRound(INTAKE_READY).openIds.length} questions are still open.`)
+    await userEvent.click(screen.getByRole('button', { name: 'Answer now' }))
+    expect(onAnswer).toHaveBeenCalledTimes(1)
+    await userEvent.click(screen.getByRole('button', { name: 'To the project' }))
+    expect(onLeave).toHaveBeenCalledTimes(1)
   })
 })

@@ -35,6 +35,9 @@ export interface FilingStepProps extends SetupStepProps {
   filing?: { entries: readonly FilingFolderSuggestion[]; onSettled: () => void }
   client?: FilingSetupClient
   initialChoice?: readonly File[]
+  /** A folder dropped before this step was open. */
+  folder?: File[] | null
+  onFolderTaken?: () => void
   tray?: ReactNode
   arrival?: Arrival
 }
@@ -54,6 +57,8 @@ export function FilingStep({
   client = filingSetupClient,
   initialChoice,
   uploadsFailed = false,
+  folder = null,
+  onFolderTaken,
   tray,
   arrival,
   onLeave,
@@ -105,6 +110,13 @@ export function FilingStep({
     setAdjusting(false)
     setup.choose(files)
   }
+
+  const { choose: chooseFolder } = setup
+  useEffect(() => {
+    if (!folder) return
+    chooseFolder(folder)
+    onFolderTaken?.()
+  }, [chooseFolder, folder, onFolderTaken])
 
   const upload = (): void => {
     const files = setup.filesToSend()

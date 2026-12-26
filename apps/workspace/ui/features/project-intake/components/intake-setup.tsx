@@ -63,7 +63,7 @@ export function IntakeSetupSession({
   onAsk,
 }: IntakeSetupSessionProps): JSX.Element {
   const { view, watch, refresh } = intake
-  const { send, shelfUpload, upload } = useIntakeUpload({
+  const { send, shelfUpload, upload, droppedFolder } = useIntakeUpload({
     projectId,
     collectionName,
     dropKey: projectClosed ? null : dropKey,
@@ -95,6 +95,7 @@ export function IntakeSetupSession({
       uploadsFailed={files.some((file) => file.status === 'failed')}
       processing={view.counts.documentsRead + view.counts.unreadDocuments === 0 && files.some((file) => uploadPhase(file) === 'processing')}
       onFiles={send}
+      droppedFolder={droppedFolder}
       onDecide={intake.decide}
       onChangeBuilding={intake.changeBuilding}
       onReread={() => void intake.reread()}

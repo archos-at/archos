@@ -139,11 +139,4 @@ describe('SetupResumeCard', () => {
     render(<SetupResumeCard projectId="p1" />)
     expect(screen.getByTestId('setup-resume-card')).toHaveTextContent('9 of 23 documents evaluated for the profile')
   })
-  it('counts no steps and no open questions once work can start', () => {
-    publish('p1', { ...QUESTIONS, step: 'reading', openQuestions: 0, start: 'read' })
-    render(<SetupResumeCard projectId="p1" />)
-    const card = screen.getByTestId('setup-resume-card')
-    expect(card).toHaveTextContent('Documents have been read')
-    expect(card).not.toHaveTextContent(/of 5|open/)
-  })
 })

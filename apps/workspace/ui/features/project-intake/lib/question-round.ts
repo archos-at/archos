@@ -40,7 +40,10 @@ export function questionRound(view: IntakeView): QuestionRound {
   const contradictions = classifyingContradictions(view)
   const contested = new Set(view.contradictions.map((item) => item.key))
   const gaps = [...known.values()].filter((need) => !contested.has(need.key))
-  const questions = gaps.filter((need) => need.decisive)
+  // Without the place no law applies, so what places the project is asked like what decides its class.
+  const placing = new Set((register?.questions ?? []).map((need) => need.key))
+  const asked = (need: Need): boolean => need.decisive || placing.has(need.key)
+  const questions = gaps.filter(asked)
   const requests = unsettled.slice(0, MAX_DOCUMENTS_ASKED)
   const deciding: RoundEntry[] = [
     ...contradictions.map(
@@ -59,6 +62,6 @@ export function questionRound(view: IntakeView): QuestionRound {
     contradictions,
     entries: requests.length > 0 ? [...deciding, { id: 'documents', group: 'voluntary', kind: 'documents', requests }] : deciding,
     openIds: deciding.map((entry) => entry.id),
-    more: gaps.filter((need) => !need.decisive),
+    more: gaps.filter((need) => !asked(need)),
   }
 }
