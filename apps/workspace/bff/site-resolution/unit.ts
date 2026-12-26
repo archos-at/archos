@@ -4,7 +4,7 @@ const VALUE = '(?:\\d+[a-z]?|[a-z])(?![\\p{L}\\d])'
 const PART = `(?:\\s*/\\s*(?:${WORD})?${VALUE}|\\s+${WORD}${VALUE})`
 const BUILDING = '\\d+[a-z]?(?:-\\d+[a-z]?)?'
 const IN_LINE = new RegExp(`(?<!gnr\\.?\\s*)(?<![\\p{L}\\d-])(${BUILDING})(${PART}+)(?=[\\s,]|$)`, 'iu')
-const DETACHED = new RegExp(`(?<=\\p{L}\\.?\\s+${BUILDING}[\\s,].*?),?\\s+((?:${WORD}${VALUE}[\\s/]*)+)(?=,|$)`, 'iu')
+const DETACHED = new RegExp(`(?<=\\p{L}\\.?\\s+${BUILDING}(?=[\\s,]).*?),?\\s+((?:${WORD}${VALUE}[\\s/]*)+)(?=,|$)`, 'iu')
 const WHOLE = new RegExp(`^${PART}+$`, 'iu')
 
 export const MAX_UNIT_LENGTH = 40
