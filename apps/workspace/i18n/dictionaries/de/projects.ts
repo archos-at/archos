@@ -340,6 +340,7 @@ export const projects: typeof en.projects = {
       searching: 'Suche läuft…',
       suggestions: 'Adressvorschläge',
       nothing: 'Keine passende Adresse gefunden.',
+      unreachable: 'Das Adressregister ist gerade nicht erreichbar.',
       keepTyped: 'Oder einfach so lassen: {productName} übernimmt die Adresse, wie Sie sie tippen.',
       attribution: '© OpenStreetMap-Mitwirkende',
       checked: 'Im Adressregister geprüft',

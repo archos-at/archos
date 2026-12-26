@@ -122,6 +122,7 @@ export function AddressField({
   const picked = useRef<SiteCandidate | null>(null)
   const [active, setActive] = useState(-1)
   const [attribution, setAttribution] = useState<string | null>(null)
+  const [registerFailed, setRegisterFailed] = useState(false)
   const [streetPicked, setStreetPicked] = useState(false)
   const [reason, setReason] = useState<UnverifiedReason | null>(null)
 
@@ -152,6 +153,7 @@ export function AddressField({
         setMapOff(answer.mapOff)
         setResults(answer.options)
         setAttribution(answer.attribution)
+        setRegisterFailed(answer.registerFailed)
         setActive(answer.options.length > 0 ? 0 : -1)
         setStatus(answer.pending ? 'searching' : answer.registerOff && answer.mapOff ? 'idle' : 'done')
       })
@@ -325,7 +327,7 @@ export function AddressField({
           )}
           {nothingFound && (
             <div role="status" className="bg-popover text-popover-foreground rounded-surface p-3 text-xs shadow-lg" data-testid="create-project-address-nothing">
-              <p>{t('form.address.nothing')}</p>
+              <p>{t(registerFailed ? 'form.address.unreachable' : 'form.address.nothing')}</p>
               <p className="text-muted-foreground mt-1">{t('form.address.keepTyped')}</p>
             </div>
           )}

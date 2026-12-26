@@ -18,7 +18,7 @@ const SESSION = vi.hoisted(() => ({
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn(async () => SESSION) }))
 
 const search = vi.hoisted(() => ({
-  searchSites: vi.fn(async (_session: unknown, _typed: string, _now?: Date, _widely?: boolean) => ({ register: true, attribution: 'BEV', suggestions: [] })),
+  searchSites: vi.fn(async (_session: unknown, _typed: string, _now?: Date, _options?: { widely?: boolean; signal?: AbortSignal }) => ({ register: true, attribution: 'BEV', suggestions: [] })),
 }))
 vi.mock('@/lib/site-resolution/search', () => search)
 
@@ -48,7 +48,7 @@ describe('GET /api/sites/search', () => {
     SESSION.featureFlags = flags
     const response = await ask('Hauptplatz 1 Leoben')
     expect(response.status).toBe(200)
-    expect(search.searchSites).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org_1' }), 'Hauptplatz 1 Leoben', expect.any(Date), widely)
+    expect(search.searchSites).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org_1' }), 'Hauptplatz 1 Leoben', expect.any(Date), { widely, signal: expect.any(AbortSignal) })
   })
 
   it('refuses fewer than three characters', async () => {

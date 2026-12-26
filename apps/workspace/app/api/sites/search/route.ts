@@ -8,7 +8,7 @@ export const GET = apiRoute(
     const gated = requireFeature(session, FEATURE_FLAGS.siteResolution)
     if (gated) return gated
     const { q } = parseQuery(request, siteSearchQuerySchema)
-    return searchSites(session, q, new Date(), isProjectSetupWindowEnabled(session))
+    return searchSites(session, q, new Date(), { widely: isProjectSetupWindowEnabled(session), signal: request.signal })
   },
   {
     authz: {

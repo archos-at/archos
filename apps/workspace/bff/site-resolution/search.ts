@@ -32,6 +32,12 @@ interface Searching {
   session: Session
   reference: SiteReference
   releases: readonly ActiveRelease[]
+  signal?: AbortSignal
+}
+
+interface SearchOptions {
+  widely?: boolean
+  signal?: AbortSignal
 }
 
 type Look = (reading: Reading) => Promise<SiteSuggestion[]>
@@ -173,11 +179,14 @@ async function withPlaces(searching: Searching, typed: TypedPlace, streets: read
 async function suggestionsFor(searching: Searching, typed: string, readings: readonly Reading[]): Promise<SiteSuggestion[]> {
   const named: Look = (reading) => addressesNamed(searching, reading)
   let streets = await firstFound(readings, named)
+  if (searching.signal?.aborted) return []
   if (streets.length === 0) streets = await firstFound(readings.flatMap(doorSplit), named)
   const place = typedPlace(typed)
+  if (searching.signal?.aborted) return []
   const found = place ? await withPlaces(searching, place, streets) : streets
   const anywhere = readings.every((reading) => !reading.place && !reading.postcode)
   if (found.length >= FEW || (found.length > 0 && !anywhere)) return found
+  if (searching.signal?.aborted) return []
   const guess: Look = (reading) => guessed(searching, reading)
   const doors = readings.flatMap((reading) => (doorSplit(reading).length > 0 ? doorSplit(reading) : [reading]))
   if (found.length > 0) return distinct([...found, ...(await firstFound(doors, guess))])
@@ -193,13 +202,14 @@ async function suggestionsFor(searching: Searching, typed: string, readings: rea
     () => firstFound(elsewhere, guess),
   ]
   for (const step of steps) {
+    if (searching.signal?.aborted) return []
     const suggestions = await step()
     if (suggestions.length > 0) return suggestions
   }
   return []
 }
 
-export async function searchSites(session: Session, typed: string, now = new Date(), widely = true): Promise<SiteSearchResponse> {
+export async function searchSites(session: Session, typed: string, now = new Date(), { widely = false, signal }: SearchOptions = {}): Promise<SiteSearchResponse> {
   const readings = looseReadings(typed)
   const place = widely ? typedPlace(typed) : null
   const reference = siteReferenceOf(await readSetupRecords(session.organizationId), officeDay(now))
@@ -207,7 +217,7 @@ export async function searchSites(session: Session, typed: string, now = new Dat
   const releases = await activeReleases(session.organizationId, registers)
   if (releases.length === 0) return { register: false, attribution: null, suggestions: [] }
   const attribution = [...new Set(releases.map((release) => release.attribution))].join(' · ')
-  const searching: Searching = { session, reference, releases }
+  const searching: Searching = { session, reference, releases, signal }
   const suggestions = widely ? await suggestionsFor(searching, typed, readings) : await firstFound(readings, (reading) => addressesNamed(searching, reading))
   return { register: true, attribution, suggestions }
 }

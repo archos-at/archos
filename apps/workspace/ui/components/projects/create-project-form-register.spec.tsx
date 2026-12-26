@@ -223,4 +223,13 @@ describe('CreateProjectForm with the address register', () => {
     await user.type(screen.getByRole('combobox', { name: 'Address' }), 'qqqqqqq')
     expect(await screen.findByTestId('create-project-address-nothing')).toHaveTextContent('No matching address found.')
   })
+
+  test('a register that fails is named as unreachable, not as nothing found', async () => {
+    siteSearch.mockRejectedValue(new Error('500'))
+    mapSearch.mockResolvedValue({ enabled: false, results: [] })
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+    await user.type(screen.getByRole('combobox', { name: 'Address' }), 'Hauptstr')
+    expect(await screen.findByTestId('create-project-address-nothing')).toHaveTextContent('The address register cannot be reached right now.')
+  })
 })
