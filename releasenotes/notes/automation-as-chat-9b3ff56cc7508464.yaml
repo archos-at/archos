@@ -3,7 +3,7 @@
 # date: 2026-12-26
 features:
   - >
-    You set up an automation in the chat. ARCHOS asks what to do and what the
+    You set up an automation in the chat. {productName} asks what to do and what the
     result should look like, finds the documents itself and shows everything on
     one card. "Create and start" starts the first run at once; a schedule comes
     only if you add one.
