@@ -7436,6 +7436,10 @@
     "de": "Offene Punkte werden nur dann farblich markiert, wenn sie Ihnen zugewiesen oder überfällig sind. Die Filter stehen in einer Zeile aus abgerundeten Chips; „Alle“ setzt sie zurück. Wer für einen Punkt zuständig ist und bis wann, steht rechts jeweils in einer eigenen Spalte."
   },
   {
+    "en": "Open points no longer take up a line in the project's side bar. The menu of the project's files opens the list, under Advanced.",
+    "de": "Offene Punkte beanspruchen in der Seitenleiste des Projekts keine eigene Zeile mehr. Im Menü der Projektdateien öffnen Sie die Liste unter „Erweitert“."
+  },
+  {
     "en": "Opened without a connection, ARCHOS says so in your language and loads the page by itself once the connection is back, instead of showing the browser's error page.",
     "de": "Öffnen Sie ARCHOS ohne Verbindung, weist ARCHOS Sie in Ihrer Sprache darauf hin und lädt die Seite automatisch, sobald die Verbindung wieder besteht, statt die Fehlerseite des Browsers anzuzeigen."
   },
