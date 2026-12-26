@@ -18,7 +18,7 @@ const SESSION = vi.hoisted(() => ({
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn(async () => SESSION) }))
 
 const search = vi.hoisted(() => ({
-  searchSites: vi.fn(async (_session: unknown, _typed: string) => ({ register: true, attribution: 'BEV', suggestions: [] })),
+  searchSites: vi.fn(async (_session: unknown, _typed: string, _now?: Date, _widely?: boolean) => ({ register: true, attribution: 'BEV', suggestions: [] })),
 }))
 vi.mock('@/lib/site-resolution/search', () => search)
 
@@ -41,11 +41,14 @@ describe('GET /api/sites/search', () => {
     expect(search.searchSites).not.toHaveBeenCalled()
   })
 
-  it('searches the text typed so far with the flag on', async () => {
-    SESSION.featureFlags = ['site-resolution']
+  it.each([
+    [['site-resolution'], false],
+    [['site-resolution', 'project-setup-window'], true],
+  ])('with the flags %s it searches the text typed so far, widely: %s', async (flags, widely) => {
+    SESSION.featureFlags = flags
     const response = await ask('Hauptplatz 1 Leoben')
     expect(response.status).toBe(200)
-    expect(search.searchSites).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org_1' }), 'Hauptplatz 1 Leoben')
+    expect(search.searchSites).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org_1' }), 'Hauptplatz 1 Leoben', expect.any(Date), widely)
   })
 
   it('refuses fewer than three characters', async () => {

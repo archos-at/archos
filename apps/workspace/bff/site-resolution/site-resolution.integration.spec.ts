@@ -437,6 +437,12 @@ describe.skipIf(!url)('site resolution against Postgres', () => {
     for (const typed of ['qqqqqqq', 'Hauptplatz 1, 80331 München']) expect((await search.searchSites(session, typed, now)).suggestions, typed).toEqual([])
   })
 
+  it('keeps to streets and addresses as typed when it does not search widely', async () => {
+    for (const typed of ['2020', 'Holabrunn', 'Waldwek 28, 2020 Hollabrunn']) expect((await search.searchSites(session, typed, now, false)).suggestions, typed).toEqual([])
+    const { suggestions } = await search.searchSites(session, 'Waldweg 28/2 Hollabrunn', now, false)
+    expect(suggestions[0]).toMatchObject({ kind: 'address', site: { addressId: 'at-bev:wald-28' } })
+  })
+
   it('lets a tenant read the register but not write it', async () => {
     const write = withTenant({ organizationId: ORG }, () =>
       db.execute(sql`INSERT INTO address_register_releases (register, country_id, reference_date, attribution) VALUES ('at-bev', 'AT', '2030-01-01', 'x')`),

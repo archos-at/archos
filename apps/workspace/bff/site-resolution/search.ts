@@ -199,13 +199,15 @@ async function suggestionsFor(searching: Searching, typed: string, readings: rea
   return []
 }
 
-export async function searchSites(session: Session, typed: string, now = new Date()): Promise<SiteSearchResponse> {
+export async function searchSites(session: Session, typed: string, now = new Date(), widely = true): Promise<SiteSearchResponse> {
   const readings = looseReadings(typed)
-  const place = typedPlace(typed)
+  const place = widely ? typedPlace(typed) : null
   const reference = siteReferenceOf(await readSetupRecords(session.organizationId), officeDay(now))
   const registers = [...new Set([...readings, ...(place ? [place] : [])].flatMap((reading) => registersFor(reading, reference)))]
   const releases = await activeReleases(session.organizationId, registers)
   if (releases.length === 0) return { register: false, attribution: null, suggestions: [] }
   const attribution = [...new Set(releases.map((release) => release.attribution))].join(' · ')
-  return { register: true, attribution, suggestions: await suggestionsFor({ session, reference, releases }, typed, readings) }
+  const searching: Searching = { session, reference, releases }
+  const suggestions = widely ? await suggestionsFor(searching, typed, readings) : await firstFound(readings, (reading) => addressesNamed(searching, reading))
+  return { register: true, attribution, suggestions }
 }
