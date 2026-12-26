@@ -3,7 +3,6 @@
 # date: 2026-12-26
 features:
   - >
-    Ask the agent how something in your project developed and why, for example the insulation of a parapet. It answers
-    with what holds today and a dated table from your documents, mails, minutes and decisions, each entry with its
-    source. It marks where sources contradict each other and says plainly what is missing from the project, such as
-    minutes that were announced and never filed.
+    Ask the agent how something in your project developed and why, and it answers with what holds today and a dated
+    table from your documents, mails, minutes and decisions, each entry with its source. It marks where sources
+    contradict each other and says plainly what is missing from the project, such as minutes that were never filed.
