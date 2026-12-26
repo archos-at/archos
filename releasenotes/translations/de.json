@@ -12388,6 +12388,10 @@
     "de": "Wenn die Projektdateien für den Raumlistenvergleich nicht geladen werden können, bietet der Dialog „Erneut versuchen“, statt in einer Sackgasse zu enden. Die Beschreibung der Prüfung lässt sich jetzt unter „So wurde geprüft“ einklappen, während weiterhin sichtbar bleibt, was nicht gelesen werden konnte."
   },
   {
+    "en": "When the same chat is open in two windows, for example in the browser and in Archicad, both now receive the whole answer. Before, one of them could keep showing that ARCHOS is working although the answer was ready.",
+    "de": "Wenn derselbe Chat in zwei Fenstern geöffnet ist, zum Beispiel im Browser und in Archicad, erhalten jetzt beide die vollständige Antwort. Zuvor konnte eines der Fenster noch anzeigen, dass ARCHOS arbeitet, obwohl die Antwort bereits fertig war."
+  },
+  {
     "en": "When the search field over a project's files finds nothing because of a typo, it offers the spelling that does find a file or a folder.",
     "de": "Wenn das Suchfeld für die Dateien eines Projekts aufgrund eines Tippfehlers keine Treffer findet, schlägt es die Schreibweise vor, mit der sich eine Datei oder ein Ordner finden lässt."
   },
