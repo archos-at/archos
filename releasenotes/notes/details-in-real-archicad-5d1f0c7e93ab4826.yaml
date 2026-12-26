@@ -9,3 +9,6 @@ fixes:
   - >
     The fills of rooms inside a detail are no longer reported as layers that
     differ from the model.
+  - >
+    A variant beside a detail is drawn in Archicad 30, and notes take the
+    scale of the open window.

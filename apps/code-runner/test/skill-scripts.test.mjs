@@ -874,6 +874,24 @@ export default async function () {
   assert.match(refused[1], /other corners than before/);
 });
 
+test("what goes into a detail window takes its scale and only pens that Archicad draws with", detailReview, async () => {
+  const source = `${DETAIL}
+export default async function () {
+  const heights = await Promise.all([10, 100].map(async (scale) => {
+    const detail = await readDetail({ read: sampleArchicad({ scale }), drawing: "D-04" });
+    return [detail.window.scale, notesInArchicad(detail, [{ at: [900, 310], topic: "physics", text: "Check.", source: "Model" }], { note: "Note." }).change.steps.at(-1).params.textsData[0].height > 0];
+  }));
+  const detail = await readDetail({ read: sampleArchicad(), drawing: "D-04" });
+  const { steps } = variantBeside(detail, stretched(detail, { through: [900, 310], direction: [0, 1], by: 20 }), { note: "Variant.", title: "Variant B" }).change;
+  return { heights, given: detail.parts.map(({ raw }) => raw.fillPenIndex), drawn: steps[0].params.hatchesData.filter((one) => "fillPenIndex" in one).length };
+}`;
+  const body = await run("detail review window", source, mountOf("detail-review"));
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value.heights, [[10, true], [100, true]]);
+  assert.ok(body.value.given.every((pen) => pen === 0));
+  assert.equal(body.value.drawn, 0);
+});
+
 const detailMatch = { skip: folders.has("detail-model-match") ? false : "SKILLS_DIR holds no detail-model-match skill" };
 const MATCH = `${DETAIL}
 import { listed, matched } from "${MOUNT}detail-model-match/scripts/match.js";
