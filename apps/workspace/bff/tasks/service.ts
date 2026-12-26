@@ -36,6 +36,8 @@ import type { KeysetPage } from './repository'
 import type { TaskRunListQuery, TaskRunPage, TaskRunView } from './task-wire'
 import { requireMaySeeSubject, withoutUnreadableSubjects } from './subject-access'
 import { isActiveTaskRunStatus } from './task-vocabulary'
+import { approverNames } from './brief-view'
+import { announceApproval, awaitsApproval, decideApproval, resultWaitsForApproval } from './approval'
 import type { ReviewTaskInput } from './types'
 
 export type TaskOutcomeStatus = 'success' | 'failure' | 'interrupted'
@@ -99,6 +101,10 @@ async function afterClose(run: TaskRun, closed: TaskRun, outcome: TaskOutcome): 
     metadata: { projectId: run.projectId, kind: run.kind, status },
   })
 
+  if (status === 'succeeded' && !closed.filingStatus && (await resultWaitsForApproval(closed))) {
+    const waiting = await repository.updateRun(run.id, run.organizationId, { filingStatus: 'awaiting_approval' })
+    return { run: waiting ?? closed, filed: null }
+  }
   if (status !== 'succeeded' || !outcome.report || !FILES_ITS_RESULT[run.kind]) {
     return { run: closed, filed: null }
   }
@@ -251,6 +257,9 @@ export async function recordRunOutcome(
       }),
     )
   }
+  const approval = awaitsApproval(completed.run)
+  if (approval) await announceApproval(completed.run)
+  if (approval?.approverUserId === run.requesterUserId) return { notified: true, filed: null, closed: true }
   const emitted = await emitInboxItems([
     {
       organizationId: run.organizationId,
@@ -303,13 +312,14 @@ export async function toTaskRunViews(
   runs: readonly TaskRun[],
 ): Promise<TaskRunView[]> {
   if (runs.length === 0) return []
-  const [people, summaries, readable] = await Promise.all([
+  const [people, approvers, summaries, readable] = await Promise.all([
     resolvePeople(session.organizationId, [...new Set(runs.map((run) => run.requesterUserId))]),
+    approverNames(session.organizationId, runs),
     loadRunSummaries(runs),
     readableBasis(sessionBasisReader(session, projectId), runs.map((run) => run.plan.groundingSnapshot)),
   ])
   return runs.map((run) =>
-    toTaskRunView(run, people.get(run.requesterUserId)?.name ?? null, summaries.get(run.id) ?? null, readable),
+    toTaskRunView(run, people.get(run.requesterUserId)?.name ?? null, summaries.get(run.id) ?? null, readable, approvers),
   )
 }
 
@@ -349,7 +359,9 @@ export async function reviewTask(
   }
 
   const reason = input.reason?.trim() || null
+  const filing = await decideApproval(session, run, input.decision, request)
   const reviewed = await repository.updateRun(run.id, session.organizationId, {
+    ...filing,
     review: input.decision,
     reviewReason: reason,
     reviewedBy: session.userId,

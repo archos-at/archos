@@ -10,6 +10,7 @@ import {
   type TaskRunStatus,
   type TaskRunTrigger,
 } from './task-vocabulary'
+import type { TaskBriefView } from './brief'
 import type { GroundingSnapshotView, TaskGroundingView } from './grounding'
 
 export const TASK_PAGE_DEFAULT_LIMIT = 50
@@ -64,6 +65,7 @@ export interface TaskView {
   output: 'chat'
   dataSources: string[] | null
   grounding: TaskGroundingView | null
+  brief: TaskBriefView | null
   pinnedAt: string | null
   templateId: string | null
   template: TaskTemplateLink | null
@@ -84,6 +86,15 @@ export interface TaskRunSummary {
   docs: number
 }
 
+export const RUN_APPROVALS = ['open', 'filed', 'rejected'] as const
+
+export interface RunApproval {
+  state: (typeof RUN_APPROVALS)[number]
+  approverUserId: string
+  approverName: string | null
+  folder: string | null
+}
+
 export interface TaskRunView {
   id: string
   taskId: string | null
@@ -94,6 +105,7 @@ export interface TaskRunView {
   review: TaskReview | null
   reviewReason: string | null
   filedDocumentId: string | null
+  approval?: RunApproval | null
   conversationId: string | null
   runMessageId: string | null
   trigger: TaskRunTrigger

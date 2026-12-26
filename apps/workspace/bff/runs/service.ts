@@ -270,9 +270,10 @@ export async function getRunView(
   if (!run) throw new NotFoundError('Unknown run')
   await requireMaySeeSubject(session, projectId, run, 'Unknown run')
   const message = await runMessageOf(run)
+  const result = await resultMessageOf(run, message)
   const view: RunView = {
     ...viewOf(run, message),
-    report: await reportOf(session, run, message),
+    report: await reportOf(session, run, result),
   }
   if (query.include === 'stream') return { ...view, backendJobId: run.backendJobId }
   if (query.include === 'times') return { ...view, createdAt: run.createdAt.toISOString(), updatedAt: run.updatedAt.toISOString() }
@@ -283,6 +284,12 @@ async function runMessageOf(run: TaskRun): Promise<Message | null> {
   return run.conversationId && run.runMessageId
     ? findMessageInConversation(run.conversationId, run.runMessageId)
     : null
+}
+
+async function resultMessageOf(run: TaskRun, runMessage: Message | null): Promise<Message | null> {
+  return run.conversationId && run.resultMessageId
+    ? findMessageInConversation(run.conversationId, run.resultMessageId)
+    : runMessage
 }
 
 function viewOf(run: TaskRun, message: Message | null): RunView {
@@ -353,6 +360,12 @@ export async function cancelRun(
 ): Promise<RunView> {
   const run = await requireRunActor(session, projectId, runId)
   if (!isActiveTaskRunStatus(run.status)) throw new ConflictError('This run has already ended')
+  if (run.status === 'waiting') {
+    const ended = await taskRepository.closeActiveRun(run.id, run.organizationId, { status: 'interrupted', error: null })
+    if (!ended) throw new ConflictError('This run has already ended')
+    await settleRunLedger(ended, { status: 'interrupted' })
+    return runView(ended)
+  }
   if (!run.backendJobId) throw new ConflictError('This run has no backend job to cancel')
 
   try {

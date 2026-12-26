@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { taskBriefSchema } from '@/lib/tasks/brief'
 import { taskGroundingSchema } from '@/lib/tasks/grounding'
 import { skillNameSchema, type SkillSnapshot } from '@/lib/skills/types'
 import { isValidCronExpression, isValidTimezone } from './schedule'
@@ -82,6 +83,7 @@ export const createJobSchema = z
     dueAt: dueAtSchema,
     grounding: taskGroundingSchema.nullish(),
     templateId: templateIdSchema.nullish(),
+    brief: taskBriefSchema.nullish(),
   })
   .superRefine(refineSchedule)
 
@@ -98,6 +100,7 @@ export const patchJobSchema = z
     scheduleTimezone: z.string().trim().min(1).optional(),
     dueAt: dueAtSchema,
     grounding: taskGroundingSchema.nullish(),
+    brief: taskBriefSchema.nullish(),
     followTemplate: z.literal(true).optional(),
     pinned: z.boolean().optional(),
   })

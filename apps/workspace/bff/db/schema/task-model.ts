@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import type { PlanDocuments } from '@/lib/runs/plan-documents'
 import type { SkillSnapshot } from '@/lib/skills/types'
+import type { TaskBrief } from '@/lib/tasks/brief'
 import type { GroundingSnapshot, TaskGrounding } from '@/lib/tasks/grounding'
 import {
   DEFINITION_TRIGGERS,
@@ -48,6 +49,7 @@ export interface TaskPlan {
   goal?: string | null
   grounding?: TaskGrounding | null
   groundingSnapshot?: GroundingSnapshot | null
+  brief?: TaskBrief | null
   templateId?: string | null
   customized?: boolean
   subject?: {
@@ -134,6 +136,7 @@ export const taskRuns = pgTable(
     backendJobId: text('backend_job_id'),
     conversationId: text('conversation_id'),
     runMessageId: uuid('run_message_id'),
+    resultMessageId: uuid('result_message_id'),
     filedDocumentId: uuid('filed_document_id'),
     filingStatus: text('filing_status').$type<TaskFilingStatus>(),
     filingDetail: text('filing_detail'),
@@ -180,7 +183,7 @@ export const taskRuns = pgTable(
     ),
     filingKnown: check(
       'task_runs_filing_status_known',
-      sql`${table.filingStatus} IS NULL OR ${table.filingStatus} IN ('queued', 'filed', 'refused', 'failed')`
+      sql`${table.filingStatus} IS NULL OR ${table.filingStatus} IN ('queued', 'awaiting_approval', 'filed', 'refused', 'failed')`
     ),
     reviewComplete: check(
       'task_runs_review_complete',

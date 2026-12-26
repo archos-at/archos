@@ -4,6 +4,7 @@ import type { TaskRunView } from './task-wire'
 export const RUN_STATUS_VARIANT: Record<TaskRunStatus, 'info' | 'success' | 'destructive' | 'secondary' | 'warning'> = {
   queued: 'info',
   running: 'info',
+  waiting: 'warning',
   succeeded: 'success',
   failed: 'destructive',
   interrupted: 'secondary',

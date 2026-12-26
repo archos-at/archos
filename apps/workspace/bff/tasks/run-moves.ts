@@ -3,7 +3,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { messages } from '@/lib/db/schema/messages'
 import { taskRuns, type TaskRun } from '@/lib/db/schema/task-model'
-import { TASK_RUN_LIFECYCLE } from './task-vocabulary'
+import { RUN_STATUSES_WITH_A_JOB, TASK_RUN_LIFECYCLE } from './task-vocabulary'
 
 export interface RunSubmission {
   status: 'queued' | 'running'
@@ -49,7 +49,7 @@ export async function claimRunsToInterrupt(limit: number): Promise<TaskRun[]> {
   const due = db
     .select({ id: taskRuns.id })
     .from(taskRuns)
-    .where(and(inArray(taskRuns.status, [...TASK_RUN_LIFECYCLE.liveStates]), sql`NOT ${blockReadsDone}`))
+    .where(and(inArray(taskRuns.status, [...RUN_STATUSES_WITH_A_JOB]), sql`NOT ${blockReadsDone}`))
     .orderBy(sql`COALESCE(${taskRuns.startedAt}, ${taskRuns.createdAt})`)
     .limit(limit)
     .for('update', { skipLocked: true })

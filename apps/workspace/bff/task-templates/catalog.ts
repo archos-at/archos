@@ -11,6 +11,7 @@ export const BUILTIN_TEMPLATES: readonly TaskTemplateView[] = [
     prompt:
       'Gleiche mit Listen-Abgleich die Dateien der Grundlage Zeile für Zeile ab. Ordne die Einträge über Nummer und Name einander zu und vergleiche die übrigen Spalten. Melde jede Abweichung mit Fundstelle in jeder Datei.',
     grounding: { minDocuments: 2, guideline: 'optional', guidelines: [] },
+    brief: null,
     cadence: 'manual',
     scheduleCron: null,
     createdByName: null,
@@ -32,6 +33,7 @@ export const BUILTIN_TEMPLATES: readonly TaskTemplateView[] = [
       guideline: 'required',
       guidelines: [],
     },
+    brief: null,
     cadence: 'manual',
     scheduleCron: null,
     createdByName: null,

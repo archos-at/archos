@@ -34,6 +34,9 @@ import { requireMaySeeSubject, withoutUnreadableSubjects } from '@/lib/tasks/sub
 import { decodeCursorParam, previousDecisionsBlock, previousResultBlock, toTaskRunViews } from '@/lib/tasks/service'
 import type { TaskListQuery, TaskPage, TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { encodeDocumentListCursor } from '@/lib/documents/list-cursor'
+import { briefBlock } from '@/lib/tasks/brief'
+import { approverNames, checkedBrief } from '@/lib/tasks/brief-view'
+import { saveTaskAsTemplate } from '@/lib/task-templates/service'
 import { discardRunChat, openRunChat } from '@/lib/tasks/run-chat'
 import { isActiveTaskRunStatus, submittedRunStatus } from '@/lib/tasks/task-vocabulary'
 import { createRunMessage } from '@/lib/runs/service'
@@ -87,12 +90,13 @@ export async function listJobs(
     cursor: decodeCursorParam(query.cursor),
   })
   const rows = await withoutUnreadableSubjects(session, projectId, page.rows)
-  const [readable, templates] = await Promise.all([
+  const [readable, templates, approvers] = await Promise.all([
     readableBasis(sessionBasisReader(session, projectId), rows.map((row) => row.plan.grounding)),
     templatesFor(session.organizationId, rows.map((row) => row.plan)),
+    approverNames(session.organizationId, rows),
   ])
   return {
-    tasks: rows.map((row) => toTaskView(row, readable, templates)),
+    tasks: rows.map((row) => toTaskView(row, readable, templates, approvers)),
     nextCursor: page.next ? encodeDocumentListCursor(page.next) : null,
   }
 }
@@ -132,6 +136,7 @@ export async function createJob(
   const templateId = input.templateId ?? null
   const templates = await templatesFor(session.organizationId, [{ templateId }])
   const template = templateId ? templates.get(templateId) : undefined
+  const brief = await checkedBrief(session, projectId, input.brief)
 
   const definition = await repository.insertDefinition({
     projectId,
@@ -143,6 +148,7 @@ export async function createJob(
       skill: attached.skillSnapshot,
       dataSources: withAlwaysOnSources(input.dataSources ?? null),
       ...(grounding ? { grounding } : {}),
+      ...(brief ? { brief } : {}),
       ...(templateId ? { templateId, customized: !template || !samePrompt(template.prompt, input.prompt) } : {}),
     },
     requesterUserId: session.userId,
@@ -150,7 +156,8 @@ export async function createJob(
     ...schedule,
   })
   await syncScheduledRun(definition)
-  return toTaskView(definition, readable, templates)
+  if (brief?.scope === 'office') await saveTaskAsTemplate(session, projectId, definition.id, {})
+  return toTaskView(definition, readable, templates, await approverNames(session.organizationId, [definition]))
 }
 
 export async function updateJob(
@@ -193,6 +200,12 @@ export async function updateJob(
     const grounding = await editedGrounding(session, projectId, patch.grounding, plan.grounding, locale)
     const { grounding: _dropped, ...rest } = plan
     plan = grounding ? { ...rest, grounding } : rest
+  }
+
+  if (patch.brief !== undefined) {
+    const brief = await checkedBrief(session, projectId, patch.brief)
+    const { brief: _dropped, ...rest } = plan
+    plan = brief ? { ...rest, brief } : rest
   }
 
   const definition = await repository.updateDefinition(jobId, session.organizationId, {
@@ -352,7 +365,7 @@ export async function fireJob(
     const filesChosen = pinned?.filesChosen ?? (definition.plan.grounding?.documents.length ?? 0) > 0
     const decisions = await previousDecisionsBlock(definition)
     const fired = buildFirePrompt({ prompt: definition.plan.prompt, skillName: definition.plan.skill.name })
-    const instructions = [fired, groundingBlock(basis, { newer: pinned?.newer, filesChosen }), decisions]
+    const instructions = [fired, briefBlock(definition.plan.brief), groundingBlock(basis, { newer: pinned?.newer, filesChosen }), decisions]
       .filter(Boolean)
       .join(PROMPT_SEPARATOR)
     const room = AGENT_RUN_INPUT_MAX_CHARS - instructions.length - PROMPT_SEPARATOR.length
@@ -366,6 +379,7 @@ export async function fireJob(
       requesterUserId: definition.requesterUserId,
       title,
       assignment: fired,
+      onlyForRequester: definition.plan.brief?.scope === 'me',
     })
     const submitted = await submitAgentRun({
       organizationId,

@@ -19,6 +19,7 @@ export interface RunChatOpening {
   requesterUserId: string
   title: string
   assignment: string
+  onlyForRequester?: boolean
 }
 
 export async function openRunChat(run: RunChatOpening): Promise<string> {
@@ -29,7 +30,7 @@ export async function openRunChat(run: RunChatOpening): Promise<string> {
     createdBy: run.requesterUserId,
     title: run.title,
     projectId: run.projectId,
-    visibility: 'project',
+    visibility: run.onlyForRequester ? 'private' : 'project',
     jobId: run.definitionId,
     startedByAgent: true,
   })

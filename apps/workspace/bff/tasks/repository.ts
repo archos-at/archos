@@ -7,7 +7,7 @@ import { withTenant } from '@/lib/db/tenant-context'
 import { CURSOR_TIMESTAMP_FORMAT, type DocumentListCursor } from '@/lib/documents/list-cursor'
 import { SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
 import type { TaskRunReviewFilter } from './task-wire'
-import { TASK_RUN_LIFECYCLE, type TaskKind } from './task-vocabulary'
+import { RUN_STATUSES_WITH_A_JOB, TASK_RUN_LIFECYCLE, type TaskKind } from './task-vocabulary'
 import { projects } from '@/lib/db/schema/projects'
 import { documents } from '@/lib/db/schema/documents'
 import { conversations } from '@/lib/db/schema/conversations'
@@ -399,6 +399,21 @@ export async function closeActiveRun(
   return row ?? null
 }
 
+export async function markRunWaiting(runId: string, organizationId: string): Promise<TaskRun | null> {
+  const [row] = await getDb()
+    .update(taskRuns)
+    .set({ status: 'waiting', updatedAt: new Date() })
+    .where(
+      and(
+        eq(taskRuns.id, runId),
+        eq(taskRuns.organizationId, organizationId),
+        inArray(taskRuns.status, [...TASK_RUN_LIFECYCLE.sourcesOf('ask')]),
+      ),
+    )
+    .returning()
+  return row ?? null
+}
+
 export async function claimRunsToReconcile(
   checkedBefore: Date,
   limit: number,
@@ -408,7 +423,7 @@ export async function claimRunsToReconcile(
   const due = db
     .select({ id: taskRuns.id })
     .from(taskRuns)
-    .where(and(inArray(taskRuns.status, [...ACTIVE_RUN_STATUSES]), lt(age, checkedBefore.toISOString())))
+    .where(and(inArray(taskRuns.status, [...RUN_STATUSES_WITH_A_JOB]), lt(age, checkedBefore.toISOString())))
     .orderBy(age)
     .limit(limit)
     .for('update', { skipLocked: true })
@@ -481,7 +496,7 @@ export async function findPreviousResult(
     .innerJoin(
       messages,
       and(
-        eq(messages.id, taskRuns.runMessageId),
+        eq(messages.id, sql`coalesce(${taskRuns.resultMessageId}, ${taskRuns.runMessageId})`),
         eq(messages.conversationId, taskRuns.conversationId),
         eq(messages.organizationId, taskRuns.organizationId),
       ),
@@ -497,7 +512,7 @@ export async function findPreviousResult(
         eq(taskRuns.status, 'succeeded'),
         sql`${taskRuns.review} IS DISTINCT FROM 'rejected'`,
         sql`btrim(${messages.content}) <> ''`,
-        eq(conversations.visibility, 'project'),
+        or(eq(conversations.visibility, 'project'), sql`${taskRuns.plan} -> 'brief' ->> 'scope' = 'me'`),
         isNull(conversations.deletedAt),
         conversationOpenToProjectReaders(),
       ),
