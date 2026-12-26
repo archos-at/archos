@@ -109,7 +109,7 @@ export function SetupPage({ cad, office, relink, install, onProject, loadProject
           <LinkStep
             key={station.model.projectKey}
             model={station.model}
-            canCreate={office.canCreateProjects}
+            office={office}
             onLinked={onProject}
             onOpenOutside={openOutside}
             loadProjects={loadProjects}

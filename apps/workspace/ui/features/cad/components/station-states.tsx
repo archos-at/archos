@@ -19,7 +19,7 @@ export function useStationSentence(): (station: Waiting) => string {
       : t(`station.states.${kind}`)
 }
 
-/** The model cannot be reached: a picture, one sentence and at most one press. */
+/** The model cannot be reached: a picture, one sentence and the press that helps. */
 export function StationWaiting({
   station,
   office = NO_OFFICE,
