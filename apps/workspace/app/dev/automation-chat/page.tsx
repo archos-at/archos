@@ -20,6 +20,7 @@ import { publishThreadRole } from '@/shared/collaboration/thread-sharing'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { AutomationPreviewLinks } from '../_fixtures/automation-links'
+import { installConnectionHealthFake } from '../_fixtures/connection-health'
 import { useFakeProposalClient } from '../_fixtures/fake-proposals'
 
 const CONFIG: AppConfig = { authRequired: false, fileUpload: getFileUploadConfigFromEnv() }
@@ -52,6 +53,8 @@ const input = {
     },
   },
 }
+
+installConnectionHealthFake()
 
 const PROPOSALS: ListedProposal[] = [
   {
@@ -125,6 +128,18 @@ const question = {
 const RESULT =
   'Ein Kriterium ist nicht erfüllt: Punkt 4 nennt kein Protokoll.\n\nDie Liste enthält **5 offene Punkte**. Zwei davon sind seit mehr als zwei Wochen offen.'
 
+/** The applied proposal with what the product answers: the task, and its run when it was started at once. */
+async function withCreatedTask(answer: Response, sent: BodyInit | null | undefined): Promise<Response> {
+  if (!answer.ok) return answer
+  const { proposal } = (await answer.json()) as ListedProposal
+  const started = String(sent).includes('"start":true')
+  const keptAnswer = {
+    task: { id: 't-punkte' },
+    ...(started ? { run: { id: RUN, conversationId: runChatId(RUN), runMessageId: null } } : {}),
+  }
+  return Response.json({ proposal: { ...proposal, results: [{ ...proposal.results?.[0], keptAnswer }] } })
+}
+
 function useRunBackend(view: View | null): boolean {
   const [ready, setReady] = useState(false)
   useEffect(() => {
@@ -138,7 +153,8 @@ function useRunBackend(view: View | null): boolean {
         current = runView('filed')
         return Response.json({ run: {} })
       }
-      return real(request, init)
+      const answer = await real(request, init)
+      return url.pathname === `/api/proposals/${PROPOSAL}/apply` ? withCreatedTask(answer, init?.body) : answer
     }
     const now = new Date(STARTED)
     useChatStore.setState({

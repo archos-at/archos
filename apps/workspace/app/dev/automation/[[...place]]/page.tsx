@@ -9,8 +9,11 @@ import { RecommendedPanel } from '@/features/automation/components/recommended-p
 import { TasksPanel } from '@/features/tasks/components/tasks-panel'
 import { AutomationPreviewLinks } from '../../_fixtures/automation-links'
 import { AUTOMATION_PROJECT_ID, installAutomationShim } from '../../_fixtures/automation'
+import { installConnectionHealthFake } from '../../_fixtures/connection-health'
 
 const BASE = '/dev/automation'
+
+installConnectionHealthFake()
 
 if (process.env.NODE_ENV === 'development') installAutomationShim()
 
