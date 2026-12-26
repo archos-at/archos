@@ -77,9 +77,26 @@ def quantities(archicad: Archicad, given: dict) -> dict:
         names = quantity_names(element.kind)
         size = archicad.areas_kept.get(element.guid, element.area) if element.kind == "Zone" else element.volume
         known = {"area": size, "netArea": size} if element.kind == "Zone" else {"volume": size, "grossVolume": size}
+        known |= _surfaces(archicad, element)
         return {"type": element.kind, "quantities": dict.fromkeys(names, 0) | known, "composites": []}
 
     return {"quantitiesOfElements": _of_each(archicad, given, read)}
+
+
+def _surfaces(archicad: Archicad, element: Element) -> dict[str, float]:
+    if element.kind == "Slab":
+        return dict.fromkeys(("topSurface", "bottomSurface", "grossTopSurface", "grossBottomSurface"), element.area)
+    if element.kind != "Wall":
+        return {}
+    cut = [one.details for one in archicad.elements.values() if one.kind in OPENINGS and _is_in(one, element)]
+    gross = round(element.length * element.details["height"], 6)
+    net = round(gross - sum(one["width"] * one["height"] for one in cut), 6)
+    return {
+        "referenceSideSurface": net,
+        "oppositeSideSurface": net,
+        "grossReferenceSideSurface": gross,
+        "grossOppositeSideSurface": gross,
+    }
 
 
 def body_materials(archicad: Archicad, given: dict) -> dict:

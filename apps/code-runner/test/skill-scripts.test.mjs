@@ -597,6 +597,78 @@ export default async function () {
   assert.deepEqual(found, { left: [], command: "elements_modify_zones", fits: [[false, false, true], [true, true, true]], again: {} });
 });
 
+const NO_BUILD_UPS = { skip: folders.has("build-up-catalogue") ? false : "SKILLS_DIR holds no build-up-catalogue skill" };
+const buildUpMount = () => [...mountOf("build-up-catalogue"), ...designMount];
+
+test("the catalogue of build-ups and the model are compared layer by layer, and a correction comes as a new composite", NO_BUILD_UPS, async () => {
+  const source = `import { check, correction, elementsOf, overview } from "${MOUNT}build-up-catalogue/scripts/build-ups.js";
+import { SAMPLE_ROWS, sampleModel } from "${MOUNT}build-up-catalogue/scripts/sample.js";
+export default async function () {
+  const found = await check({ read: sampleModel(), rows: SAMPLE_ROWS });
+  const { counts, areas } = overview(found);
+  const { change, left } = correction(found, { codes: ["AW01", "DE01"] });
+  const [made] = change.steps[0].params.compositeDataArray;
+  return { counts, areas: areas.map(({ code, count, area }) => [code, count, area]), layers: found.findings.find(({ what }) => what === "differs").layers,
+    made: [made.name, made.skins.map(({ type, thickness }) => [type, thickness]), made.separators.length], moved: change.sets.map(({ value, guids }) => [value, guids]), walls: elementsOf(found, "AW01"), left };
+}`;
+  const body = await run("build-ups compared", source, buildUpMount());
+  assert.equal(body.status, "ok", body.stderr);
+  const { made, moved, walls, layers, ...found } = body.value;
+  assert.deepEqual(found.counts, { differs: 1, missingInCatalogue: 1, withoutMeasure: 1, notApproved: 1 });
+  assert.deepEqual(found.areas, [["AW01", 2, 55.75], ["IW01", 1, 12], ["IW03", 1, 8], ["DE01", 1, 96]]);
+  assert.deepEqual(layers.map(({ what, layer, catalogue, model }) => [what, layer, catalogue, model]), [["thickness", "Mineral wool", 16, 18]]);
+  assert.deepEqual(made, ["AW01 Exterior wall, rendered", [["Other", 0.02], ["Other", 0.16], ["Core", 0.2], ["Other", 0.02]], 5]);
+  assert.deepEqual(moved, [[made[0], walls]]);
+  assert.deepEqual(found.left, [{ code: "DE01", reason: "no fixed measure", layers: ["Impact sound insulation"] }]);
+});
+
+test("a catalogue is read however the office lays it out: units, ranges, dates, layers beside each other, build-ups of build-ups", NO_BUILD_UPS, async () => {
+  const source = `import { readCatalogue } from "${MOUNT}build-up-catalogue/scripts/catalogue.js";
+const read = async (rows) => { const { entries, unit, unitAssumed } = await readCatalogue({ rows }); return { unit, unitAssumed: Boolean(unitAssumed), entries: entries.map(({ code, name, sum, layers, parts }) => ({ code, name, sum, layers: layers.map(({ name: layer, value }) => [layer, value]), parts: parts?.map(({ code: part }) => part) ?? null })) }; };
+export default async function () {
+  return {
+    rowForEachLayer: await read([["Aufbau-ID", "Bezeichnung", "Nr.", "Material", "Dicke [mm]"], ["AW 01", "Wand", 1, "Putz", "12,5"], ["AW 01", "Wand", 2, "Ziegel", "250"]]),
+    blocks: await read([["AW01 Wand"], ["Nr.", "Material", "d [cm]"], [1, "Kies", "5–8"], [2, "Ziegel", "25,0"], [null, "Summe", "33"]]),
+    noUnit: await read([["ID", "Dicke", "Material"], ["W01", 270, "Wand"], [null, 20, "Putz"], [null, 250, "Ziegel"]]),
+    between: await read([["Code", "Stärke (cm)", "Bezeichnung"], ["AW01", 18, "Holzbau"], [null, 16, "Holzriegel"], [null, 16, "dazw. Mineralwolle"], [null, 2, "Schalung"]]),
+    assembly: await read([["Code", "Stärke (cm)", "Bezeichnung"], ["BA04", 20, "Decke"], [null, 20, "Beton"], ["RD02", 10, "Oben"], [null, 10, "XPS"], ["IDE03", 30, "Beides"], [null, 20, "BA04"], [null, 10, "RD02"]]),
+  };
+}`;
+  const body = await run("build-up layouts", source, buildUpMount());
+  assert.equal(body.status, "ok", body.stderr);
+  const { rowForEachLayer, blocks, noUnit, between, assembly } = body.value;
+  const wall = [["Putz", 0.0125], ["Ziegel", 0.25]];
+  assert.deepEqual(rowForEachLayer, { unit: "mm", unitAssumed: false, entries: [{ code: "AW 01", name: "Wand", sum: 0.2625, layers: wall, parts: null }] });
+  assert.deepEqual(blocks.entries, [{ code: "AW01", name: "Wand", sum: null, layers: [["Kies", null], ["Ziegel", 0.25]], parts: null }], "a range is not a measure");
+  assert.deepEqual([noUnit.unit, noUnit.unitAssumed, noUnit.entries[0].sum], ["mm", true, 0.27]);
+  assert.equal(between.entries[0].sum, 0.18, "wool between the studs adds no thickness");
+  assert.deepEqual([assembly.entries[2].parts, assembly.entries[2].layers], [["BA04", "RD02"], [["Beton", 0.2], ["XPS", 0.1]]]);
+});
+
+test("a build-up taken from the model stands in the exported catalogue with its date, and consultants get it without notes", NO_BUILD_UPS, async () => {
+  const source = `import { readFile } from "node:fs/promises";
+import ExcelJS from "exceljs";
+import { check, writeCatalogue } from "${MOUNT}build-up-catalogue/scripts/build-ups.js";
+import { SAMPLE_ROWS, sampleModel } from "${MOUNT}build-up-catalogue/scripts/sample.js";
+const sheetsOf = async (file) => { const book = new ExcelJS.Workbook(); await book.xlsx.load(await readFile(file)); return book.worksheets.map((sheet) => ({ name: sheet.name, text: sheet.getSheetValues().flat().filter((value) => typeof value === "string") })); };
+export default async function () {
+  const read = sampleModel();
+  const found = await check({ read, rows: SAMPLE_ROWS });
+  const given = { project: "Sample house", on: "2026-01-31" };
+  await writeCatalogue(found, { ...given, file: "/workspace/office.xlsx", take: ["IW03", "AW01"] });
+  await writeCatalogue(found, { ...given, file: "/workspace/out.xlsx", audience: "consultants" });
+  const again = await check({ read, file: "/workspace/office.xlsx" });
+  return { left: again.findings.map(({ what }) => what), history: again.catalogue.history.map(({ on, code }) => [on, code]), office: await sheetsOf("/workspace/office.xlsx"), out: await sheetsOf("/workspace/out.xlsx") };
+}`;
+  const body = await run("build-ups exported", source, buildUpMount());
+  assert.equal(body.status, "ok", body.stderr);
+  const { left, history, office, out } = body.value;
+  assert.deepEqual([...left].sort(), ["notApproved", "withoutMeasure"]);
+  assert.deepEqual([...history].sort(), [["2026-01-31", "AW01"], ["2026-01-31", "IW03"]]);
+  assert.deepEqual([office.length, out.length], [3, 1]);
+  assert.ok(office[0].text.includes("U 0.17") && !out[0].text.includes("U 0.17"));
+});
+
 test("a room from the office's favorites hangs its openings on its own walls, and one that does not fit is refused", { skip: folders.has("office-rooms") ? false : "SKILLS_DIR holds no office-rooms skill" }, async () => {
   const source = `import { roomSteps } from "${MOUNT}office-rooms/scripts/room.js";
 export default async function () {
