@@ -5,6 +5,7 @@ import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import { THREAD_COLUMN } from '@/components/ui/thread-column'
 import { FileDraftCard } from '@/features/cards/components/FileDraftCard'
 import { OperationProposalReceipt } from '@/features/cards/components/operation-receipts'
+import { resetDecidedProposals } from '@/features/cards/decided-proposals'
 import { AgentResponse } from '@/features/chat/components/AgentResponse'
 import { UserMessage } from '@/features/chat/components/UserMessage'
 import { useChatStore } from '@/features/chat/store'
@@ -145,6 +146,7 @@ function useRunBackend(view: View | null): boolean {
   const [ready, setReady] = useState(false)
   useEffect(() => {
     if (!view) return
+    resetDecidedProposals()
     const real = window.fetch
     let current = runView(view)
     window.fetch = async (request, init) => {
