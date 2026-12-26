@@ -2829,6 +2829,13 @@
       "when": 1798288860000,
       "tag": "0403_model_stamps_skill",
       "breakpoints": true
+    },
+    {
+      "idx": 407,
+      "version": "7",
+      "when": 1798289100000,
+      "tag": "0407_detail_review_skill",
+      "breakpoints": true
     }
   ]
 }

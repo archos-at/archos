@@ -92,7 +92,8 @@ def _listed(archicad: Archicad, given: dict) -> list[Element]:
         found = [archicad.elements[guid] for guid in guids if guid in archicad.elements]
     else:
         listed = _is_listed(given.get("databases"))
-        found = [one for one in archicad.elements.values() if listed and not one.former]
+        on_plan = [one for one in archicad.elements.values() if one.window not in archicad.windows]
+        found = [one for one in on_plan if listed and not one.former]
     chosen = given.get("filter", {})
     if types := chosen.get("types"):
         found = [one for one in found if one.kind in types]

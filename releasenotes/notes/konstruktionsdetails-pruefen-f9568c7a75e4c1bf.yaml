@@ -1,0 +1,9 @@
+---
+# area: bim
+# date: 2026-12-26
+features:
+  - >
+    The agent can look over a construction detail with you: from a DXF, a plotted PDF or a detail window of your open
+    Archicad model. It measures layers, upstands, joints and thermal bridges, and names what does not fit the labels.
+    Each note says why and where that is written, and what it is unsure of it asks. After your yes the numbered notes
+    stand in the drawing. On request it draws a variant beside the original. A DWG has to be saved as DXF first.

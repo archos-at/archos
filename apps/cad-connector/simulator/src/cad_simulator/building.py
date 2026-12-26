@@ -59,8 +59,11 @@ class Element:
 
     @property
     def corners(self) -> list[dict]:
-        if self.kind == "Wall":
+        if self.kind in ("Wall", "Line", "Label"):
             return [self.details["begCoordinate"], self.details["endCoordinate"]]
+        if self.kind in DRAWN_BY:
+            place = self.details[DRAWN_BY[self.kind]]
+            return place if isinstance(place, list) else [place]
         return self.details["baseLinePoints" if self.kind == "Stair" else "polygonOutline"]
 
     @property
@@ -96,6 +99,7 @@ DOORS = (("inner", 0, 1.2, 0.8), ("inner", 1, 2.0, 0.9), ("inner", 2, 4.0, 0.9),
 WINDOWS = ((0, 8.5, 1.6), (1, 2.5, 1.2), (1, 7.5, 1.2), (2, 3.0, 1.6), (2, 9.0, 1.6), (3, 5.0, 2.4))
 ROOMS = (("Wohnküche", 0.0, 0.0), ("Zimmer", 6.0, 0.0), ("Bad", 0.0, 5.0), ("Schlafzimmer", 6.0, 5.0))
 UNIT_WIDTH = 14.0
+DRAWN_BY = {"Hatch": "coordinates", "PolyLine": "coordinates", "Circle": "origin", "Text": "position"}
 
 
 def _area_within(outline: Sequence[Mapping[str, float]]) -> float:

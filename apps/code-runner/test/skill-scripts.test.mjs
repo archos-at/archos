@@ -597,6 +597,120 @@ export default async function () {
   assert.deepEqual(found, { left: [], command: "elements_modify_zones", fits: [[false, false, true], [true, true, true]], again: {} });
 });
 
+const detailReview = { skip: folders.has("detail-review") ? false : "SKILLS_DIR holds no detail-review skill" };
+const DETAIL = `import { cutThrough, overview, readDetail, thicknessNamed } from "${MOUNT}detail-review/scripts/detail.js";
+import { measured } from "${MOUNT}detail-review/scripts/check.js";
+import { notesInArchicad, notesInDxf, notesOnPage } from "${MOUNT}detail-review/scripts/notes.js";
+import { changedInPlace, stretched, variantBeside, variantDxf } from "${MOUNT}detail-review/scripts/variant.js";
+import { sampleArchicad } from "${MOUNT}detail-review/scripts/archicad.js";
+import { sampleDxf, samplePdf, sampleShapes } from "${MOUNT}detail-review/scripts/sample-detail.js";
+const layers = (detail) => overview(detail).parts.map(({ thickness, labels }) => [thickness.mm, labels[0]?.names ?? null]);
+const ROLE = { Concrete: "structure", Insulation: "insulation", Membrane: "membrane", Gravel: "covering", Metal: "metal" };
+const check = (detail, options = {}) => measured(detail, { roles: Object.fromEntries(detail.parts.map(({ key, layer }) => [key, ROLE[layer]])), inside: [900, -150], outside: [900, 700], ...options });
+const refusal = async (asked) => { try { await asked(); return null; } catch (error) { return error.message; } };
+`;
+
+test("a detail reads the same from a DXF in any unit, a plotted PDF and a window of the open model", detailReview, async () => {
+  const source = `${DETAIL}
+export default async function () {
+  const sheet = sampleShapes();
+  sheet.areas.push(...sheet.areas.map(({ corners, ...one }) => ({ ...one, corners: corners.map(([x, y]) => [x + 5000, y]) })));
+  return {
+    layers: await Promise.all([
+      readDetail({ file: sampleDxf() }), readDetail({ file: sampleDxf({ units: 6, scale: 0.001 }) }), readDetail({ file: sampleDxf({ units: null, scale: 0.1 }) }),
+      readDetail({ file: await samplePdf() }), readDetail({ read: sampleArchicad(), drawing: "D-04" }),
+    ].map(async (detail) => layers(await detail))),
+    cut: cutThrough(await readDetail({ file: sampleDxf() }), [500, 600], [500, -50]).map(({ mm }) => mm),
+    doubt: overview(await readDetail({ file: await samplePdf(), scale: 20 })).doubt, drawings: overview(await readDetail({ file: sampleDxf({ shapes: sheet }) })).drawings.length,
+    named: ["Dämmung 18 cm", "d = 0,18 m", "2 x 8 cm", "10+8 cm", "1.250 mm", "EPS λ=0,035 e = 60 cm", "Anker M12", "24/48 mm", "mind. 15 cm"].map((text) => thicknessNamed(text)?.mm ?? null),
+    refused: [await refusal(() => readDetail({ file: sampleDxf({ units: null, shapes: { ...sampleShapes(), labels: [] } }) })), await refusal(() => readDetail({ file: new TextEncoder().encode("AC1032 binary") })), await refusal(() => readDetail({ read: sampleArchicad({ names: [["D-04", "Attika"], ["D-04b", "Attika"]] }), drawing: "Attika" }))],
+  };
+}`;
+  const body = await run("detail review reads", source, mountOf("detail-review"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { layers, refused, doubt, ...found } = body.value;
+  for (const one of layers) assert.deepEqual(one, [[2, 2], [220, 220], [160, 160], [10, null], [50, 50], [180, 180]]);
+  assert.deepEqual(found, { cut: [50, 10, 180, 220], drawings: 2, named: [180, 180, 160, 180, 1250, null, null, null, null] });
+  assert.match(doubt, /5 of 5 labels name 0\.5 times/);
+  assert.match(refused[0], /does not say its unit/);
+  assert.match(refused[1], /DWG/);
+  assert.match(refused[2], /several drawings/);
+});
+
+test("what is measured in a detail is what one measures by hand, and a limit needs its source", detailReview, async () => {
+  const source = `${DETAIL}
+export default async function () {
+  const plain = await readDetail({ file: sampleDxf() });
+  const wrapped = sampleShapes();
+  wrapped.areas.push({ layer: "Insulation", fill: "INSUL", corners: [[1690, 400], [1800, 400], [1800, 800], [1690, 800]] }, { layer: "Insulation", fill: "INSUL", corners: [[1690, 800], [2160, 800], [2160, 860], [1690, 860]] });
+  wrapped.areas[5].corners = wrapped.areas[5].corners.map(([x, y]) => [x, y + 60]);
+  const torn = sampleShapes();
+  torn.areas[2].corners = [[0, 436], [1000, 416], [1000, 426], [0, 446]];
+  torn.areas.push({ layer: "Membrane", fill: "SOLID", corners: [[1012, 406], [1800, 406], [1800, 600], [1790, 600], [1790, 416], [1012, 416]] });
+  torn.labels[2].text = "Dämmung 20 cm";
+  const heat = (findings) => findings.filter(({ kind }) => kind === "heat").map(({ insulation, usual }) => [insulation, usual]);
+  const found = check(await readDetail({ file: sampleDxf({ shapes: torn, dimensions: [{ from: [100, 220], to: [100, 400], written: "20" }] }) }));
+  return {
+    upstand: check(plain, { limits: { upstand: { min: 150, source: "Sample source" } } }).filter(({ kind }) => kind === "upstand").map(({ mm, short, source }) => [mm, short, source]),
+    heat: [heat(check(plain)), heat(check(await readDetail({ file: sampleDxf({ shapes: wrapped }) })))],
+    torn: ["upstand", "gap", "slope", "label", "dimension"].map((kind) => found.filter((one) => one.kind === kind).map(({ mm, percent, named }) => percent ?? (named ? [named, mm] : mm))),
+    refused: [await refusal(() => check(plain, { limits: { upstand: { min: 150 } } })), await refusal(() => check(plain, { inside: [900, 100] }))],
+  };
+}`;
+  const body = await run("detail review measures", source, mountOf("detail-review"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { refused, heat, ...found } = body.value;
+  assert.deepEqual(found, { upstand: [[120, 30, "Sample source"]], torn: [[140], [12], [0, 2], [[50, 10], [200, 180]], [180]] });
+  assert.deepEqual(heat[0], [[0, 180]]);
+  assert.ok(Math.abs(heat[1][0][0] - 60) <= 6, `the insulation over the parapet is 60 mm, found ${heat[1][0][0]}`);
+  assert.match(refused[0], /without a source/);
+  assert.match(refused[1], /lies in P2/);
+});
+
+test("notes and variants go into the drawing, and nothing that was drawn is lost", detailReview, async () => {
+  const source = `${DETAIL}
+const notes = [
+  { at: [1800, 650], topic: "physics", text: "No insulation on the inner side. Is that meant?", question: true },
+  { at: [1790, 580], topic: "sealing", text: "Check the upstand.", source: "Sample source" }, { at: [1790, 575], topic: "sealing", text: "And its fixing.", source: "Sample source" },
+];
+export default async function () {
+  const bytes = sampleDxf();
+  const detail = await readDetail({ file: bytes });
+  const noted = notesInDxf(bytes, detail, notes, { layer: "Notes" });
+  const again = await readDetail({ file: noted.bytes });
+  const wider = { through: [900, 310], direction: [0, 1], by: 20 };
+  const thicker = stretched(detail, wider);
+  const label = thicker.labelsToChange[0].note;
+  const variant = await readDetail({ file: variantDxf(bytes, detail, thicker, { [label]: "Dämmung 20 cm" }) });
+  const model = await readDetail({ read: sampleArchicad(), drawing: "D-04" });
+  const grown = stretched(model, wider);
+  const page = await readDetail({ file: await samplePdf() });
+  const placed = notesInArchicad(model, notes, { note: "Sets notes." });
+  const circles = placed.change.steps[0].params.circlesData.map(({ origin }) => [origin.x, origin.y]);
+  return {
+    circles: again.lines.filter(({ closed }) => closed).length, layers: layers(again).length, twice: notesInDxf(noted.bytes, again, notes, { layer: "Notes" }).already.length,
+    numbers: noted.placed.map(({ number, text }) => [number, text[0]]), apart: Math.min(...circles.flatMap((a, index) => circles.slice(index + 1).map((b) => Math.hypot(a[0] - b[0], a[1] - b[1])))) > placed.change.steps[0].params.circlesData[0].radius * 2,
+    items: notesOnPage(page, [{ ...notes[1], at: [1990, 1280], subject: "Upstand" }]).items,
+    variant: layers(variant).at(-1), box: variant.box, opens: [thicker.opens, thicker.overlaps, thicker.turned],
+    only: stretched(detail, { ...wider, parts: [detail.parts.at(-1).key] }).overlaps.length > 0,
+    commands: [placed.change, variantBeside(model, grown, { note: "Draws a variant.", title: "B" }).change, changedInPlace(model, grown, { note: "Changes the detail." }).change].map(({ steps }) => steps.map(({ command }) => command)),
+    refused: await refusal(() => notesInDxf(bytes, detail, [{ at: [0, 0], topic: "fire", text: "Too thin." }], { layer: "Notes" })),
+  };
+}`;
+  const body = await run("detail review draws", source, mountOf("detail-review"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { refused, items, ...found } = body.value;
+  assert.deepEqual(found, {
+    circles: 3, layers: 6, twice: 3, numbers: [[1, "N"], [2, "C"], [3, "A"]], apart: true,
+    variant: [200, 200], box: [0, -300, 2200, 822], opens: [[], [], []], only: true,
+    commands: [["elements_create_circles", "elements_create_line_elements", "elements_create_texts"], ["elements_create_hatches", "elements_create_labels", "elements_create_texts"], ["elements_modify_hatches", "elements_modify_labels"]],
+  });
+  const [{ x, y, ...item }] = items;
+  assert.deepEqual(item, { page: 1, shape: "point", kind: "defect", finding: "deviation", body: "Check the upstand.", basis: "Sample source", subject: "Upstand" });
+  assert.ok(Math.abs(x - 1990 / 2970.4) < 0.001 && Math.abs(y - (1 - 1280 / 2099)) < 0.001);
+  assert.match(refused, /names no source/);
+});
+
 test("a room from the office's favorites hangs its openings on its own walls, and one that does not fit is refused", { skip: folders.has("office-rooms") ? false : "SKILLS_DIR holds no office-rooms skill" }, async () => {
   const source = `import { roomSteps } from "${MOUNT}office-rooms/scripts/room.js";
 export default async function () {
