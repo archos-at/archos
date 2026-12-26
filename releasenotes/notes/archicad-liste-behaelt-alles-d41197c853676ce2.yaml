@@ -1,0 +1,12 @@
+---
+# area: bim
+# date: 2026-12-26
+fixes:
+  - >
+    When the agent refreshes an Excel list from your Archicad model, formulas on your own sheets keep pointing to the
+    same door, window or room. Comments, colours and the columns you chose stay as well.
+  - >
+    The room list no longer adds up doors and windows, because a door between two rooms was counted twice in the total.
+  - >
+    A room drawn from your Archicad favorites keeps the clear width and depth you asked for, also when the favorite
+    wall has an offset of its own.

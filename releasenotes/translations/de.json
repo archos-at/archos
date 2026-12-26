@@ -2364,6 +2364,10 @@
     "de": "Ein Rechtsklick auf ein Bauteil bietet jetzt die Option „Alle Wände isolieren (12)“ für alle Bauteile derselben Klasse über alle Geschosse hinweg. Eine Pill oberhalb der Leiste zeigt an, was isoliert ist; über × werden die übrigen wieder angezeigt."
   },
   {
+    "en": "A room drawn from your Archicad favorites keeps the clear width and depth you asked for, also when the favorite wall has an offset of its own.",
+    "de": "Ein aus Ihren Archicad-Favoriten gezeichneter Raum behält die gewünschte lichte Breite und Tiefe – auch wenn die Favoritenwand selbst einen Versatz hat."
+  },
+  {
     "en": "A room named on two legend lines, such as German and English, now gets both, and every room pointing to the same entry gets the same name.",
     "de": "Ein Raum, der in zwei Legendenzeilen aufgeführt ist, etwa auf Deutsch und Englisch, erhält jetzt beide Bezeichnungen. Alle Räume, die auf denselben Eintrag verweisen, erhalten denselben Namen."
   },
@@ -4066,6 +4070,10 @@
   {
     "en": "Ask in the chat how an existing building's class changes with the planned work: the answer gives the class today and after, what is still missing to decide it, and the document that settles it.",
     "de": "Fragen Sie im Chat, wie sich die Gebäudeklasse eines bestehenden Gebäudes durch die geplanten Arbeiten ändert: Die Antwort nennt die aktuelle und die künftige Gebäudeklasse, was für die Entscheidung noch fehlt und welches Dokument die Frage klärt."
+  },
+  {
+    "en": "Ask the agent to count everything in your open Archicad model and you get an Excel file with a count and lists of doors, windows and rooms. Later it tells you whether the file is still up to date and refreshes it, with your own notes and columns kept beside their element.",
+    "de": "Lassen Sie den Agenten alles in Ihrem geöffneten Archicad-Modell zählen und erhalten Sie eine Excel-Datei mit der Gesamtzahl sowie Listen der Türen, Fenster und Räume. Später informiert er Sie, ob die Datei noch aktuell ist, und aktualisiert sie – Ihre eigenen Notizen und Spalten bleiben beim jeweiligen Element erhalten."
   },
   {
     "en": "Ask the assistant to compare any two files you pick with # in the chat, not only two versions of one document. Two lists, such as room lists in Excel, CSV or a table in a PDF, are compared row by row: which rows differ and in which column, which rows only one file has, and where each stands in both files.",
@@ -7152,6 +7160,10 @@
     "de": "Auf dem Smartphone schrumpft das leere Nachrichtenfeld während des Lesens auf eine Zeile, sodass mehr von der Antwort auf den Bildschirm passt. Tippen Sie darauf, um es wieder zu öffnen."
   },
   {
+    "en": "On a phone, the first screen of the website now shows a whole conversation with ARCHOS. Each question moves the floor plan to the change it asks about.",
+    "de": "Auf dem Smartphone zeigt die Startansicht der Website jetzt eine ganze Unterhaltung mit ARCHOS. Bei jeder Frage springt der Grundriss zur entsprechenden Änderung."
+  },
+  {
     "en": "On a phone, the folders in the Ablage are shorter and closer together, so the files below them come into view sooner; each folder is still easy to tap.",
     "de": "Auf dem Smartphone sind die Ordner in der Ablage kürzer und liegen näher beieinander, sodass die darunterliegenden Dateien schneller sichtbar werden; jeder Ordner lässt sich weiterhin gut antippen."
   },
@@ -9240,6 +9252,10 @@
     "de": "Der Agent kann auch eine BCF-Datei aus den Projektdateien in ein Modell importieren. Er schlägt den Import vor, der nach Ihrer Zustimmung ausgeführt wird."
   },
   {
+    "en": "The agent can draw a whole rectangular room into your open Archicad model from your office's own favorites, such as a classroom with its walls, windows and door. You see the room before anything is drawn.",
+    "de": "Der Agent kann einen ganzen rechteckigen Raum aus den eigenen Favoriten Ihres Büros in Ihr geöffnetes Archicad-Modell einzeichnen, zum Beispiel ein Klassenzimmer mit Wänden, Fenstern und Tür. Sie sehen den Raum, bevor etwas gezeichnet wird."
+  },
+  {
     "en": "The agent can look at a page and sees it as you do, with its pictures, tables and callouts.",
     "de": "Der Agent kann eine Seite ansehen und sieht sie so wie Sie – mit Bildern, Tabellen und Callouts."
   },
@@ -10654,6 +10670,10 @@
   {
     "en": "The room list from \"Detect rooms\" opens below the measuring bar instead of covering its scale and close buttons.",
     "de": "Die Raumliste aus „Räume erkennen“ öffnet sich unterhalb der Messleiste, statt deren Skala und Schaltflächen zum Schließen zu verdecken."
+  },
+  {
+    "en": "The room list no longer adds up doors and windows, because a door between two rooms was counted twice in the total.",
+    "de": "In der Raumliste werden Türen und Fenster nicht mehr doppelt gezählt, da eine Tür zwischen zwei Räumen zuvor zweimal in die Gesamtzahl einging."
   },
   {
     "en": "The room schedule check is now called \"Compare with room list\" in English, and its results say \"list\" instead of \"schedule\".",
@@ -12122,6 +12142,10 @@
   {
     "en": "When the agent quotes a file, the source now opens the exact version it quoted, even after a newer version was uploaded. If a newer version exists, the source says so (\"Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung\") and offers a button to open the current one.",
     "de": "Wenn der Agent eine Datei zitiert, öffnet sich in der Quelle jetzt genau die Fassung, aus der zitiert wurde – auch wenn inzwischen eine neuere Fassung hochgeladen wurde. Gibt es eine neuere Fassung, weist die Quelle darauf hin („Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung“) und bietet eine Schaltfläche zum Öffnen der aktuellen Fassung."
+  },
+  {
+    "en": "When the agent refreshes an Excel list from your Archicad model, formulas on your own sheets keep pointing to the same door, window or room. Comments, colours and the columns you chose stay as well.",
+    "de": "Wenn der Agent eine Excel-Liste aus Ihrem Archicad-Modell aktualisiert, verweisen Formeln auf Ihren eigenen Tabellenblättern weiterhin auf dieselbe Tür, dasselbe Fenster oder denselben Raum. Kommentare, Farben und Ihre gewählten Spalten bleiben ebenfalls erhalten."
   },
   {
     "en": "When the agent saves a note, hands a task over, compares two revisions or changes an annotation, the chat shows the right label and card again, as it did before the agent's tools were combined.",

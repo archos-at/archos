@@ -10,6 +10,7 @@ import { commonCopy } from '@/i18n/namespaces/common'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { isFiledMail } from '@/shared/config/project-formats'
+import { cn } from '@/lib/utils'
 import { useHeldDecision } from '../hooks/use-held-decision'
 import { RequestReviewButton } from './request-review-button'
 import { DeleteDocumentDialog, type DocumentActions, type DocumentScope } from './document-actions'
@@ -43,8 +44,7 @@ export function HeldReview({
     )
   }
   const said = intro && <p className="text-muted-foreground mb-2 text-pretty text-sm">{intro}</p>
-  if (released) return null
-  if (access?.canAskForReview) {
+  if (access?.canAskForReview && !released) {
     return (
       <>
         {said}
@@ -56,8 +56,8 @@ export function HeldReview({
 
   return (
     <>
-      {said}
-      <div className="flex flex-wrap items-center gap-2" data-testid="preview-held-review">
+      {!released && said}
+      <div className={cn('flex flex-wrap items-center gap-2', released && 'hidden')} data-testid="preview-held-review">
         <Button
           type="button"
           variant="secondary"

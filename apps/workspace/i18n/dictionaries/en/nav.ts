@@ -97,6 +97,7 @@ export const nav = {
     platform: 'Back to the platform',
     profile: 'Back to your profile',
     connectors: 'Back to your connectors',
+    help: 'Back to help',
   },
   tabTitle: {
     intake: 'Project brief',
@@ -151,6 +152,7 @@ export const nav = {
     switchingOrganization: 'Switching…',
     switchOrganizationFailed: 'Could not switch. Please try again.',
     settings: 'Settings',
+    help: 'Help',
     whatsNew: "What's new",
     whatsNewUnseen: 'New',
     productTour: 'Product tour',

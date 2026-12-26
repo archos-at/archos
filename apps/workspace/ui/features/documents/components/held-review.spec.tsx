@@ -15,7 +15,7 @@ function mount() {
   render(
     <HeldReview
       documentId="d1"
-      scope="project"
+      scope="files"
       actions={{ name: 'Anfrage.eml', isDeleting: false } as DocumentActions}
       onReleased={onReleased}
       intro={INTRO}

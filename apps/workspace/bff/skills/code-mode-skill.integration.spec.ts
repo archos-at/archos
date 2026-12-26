@@ -26,7 +26,7 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
     const { findPlatformSkillRowByName, listPlatformSkillFiles } = await import('./platform-repository')
     await withPlatformAccess('code-mode skill integration spec', async () => {
       expect(await findPlatformSkillRowByName('execute')).toBeNull()
-      for (const name of ['code-mode', 'making-files', 'docx', 'xlsx', 'pptx', 'pdf', 'document-design', 'office-look', 'open-model']) {
+      for (const name of ['code-mode', 'making-files', 'docx', 'xlsx', 'pptx', 'pdf', 'document-design', 'office-look', 'open-model', 'model-lists', 'office-rooms']) {
         const row = await findPlatformSkillRowByName(name)
         const files = await listPlatformSkillFiles(row!.id)
         const folder = validateSkillFolder({ name, files: files.map((file) => ({ path: file.path, bytes: file.content })) }, { holder: 'platform' })
@@ -49,6 +49,18 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
       const named = files.flatMap((file) => Buffer.from(file.content).toString('utf8').match(NAMES_A_COMMAND) ?? [])
       expect(named.length).toBeGreaterThan(5)
       expect(named.filter((name) => !['read', 'screen'].includes(commands[name]?.access ?? 'unknown'))).toEqual([])
+    })
+  })
+  it('name only commands the connector lets through: lists read, a room is drawn as a change', async () => {
+    const { withPlatformAccess } = await import('@/lib/db/tenant-context')
+    const { findPlatformSkillRowByName, listPlatformSkillFiles } = await import('./platform-repository')
+    await withPlatformAccess('open model skills integration spec', async () => {
+      for (const [name, allowed] of [['model-lists', ['read']], ['office-rooms', ['read', 'change']]] as const) {
+        const files = await listPlatformSkillFiles((await findPlatformSkillRowByName(name))!.id)
+        const named = files.flatMap((file) => Buffer.from(file.content).toString('utf8').match(NAMES_A_COMMAND) ?? [])
+        expect(named.length).toBeGreaterThan(3)
+        expect(named.filter((command) => !(allowed as readonly string[]).includes(commands[command]?.access ?? 'unknown'))).toEqual([])
+      }
     })
   })
   it('leave the open model to judgment: no walk through one building, no answer written ahead or held to a length, no showing on every answer, no view moved unasked', async () => {

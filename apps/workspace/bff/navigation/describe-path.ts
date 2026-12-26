@@ -33,6 +33,7 @@ const APP_SECTIONS: Record<string, PathLabel> = {
   archiv: { namespace: 'nav', key: 'sections.officeShelf' },
   inbox: { namespace: 'collaboration', key: 'inbox.navLabel' },
   organization: { namespace: 'nav', key: 'userMenu.organization', back: 'returnTargets.organization' },
+  help: { namespace: 'nav', key: 'userMenu.help', back: 'returnTargets.help' },
   platform: { namespace: 'nav', key: 'userMenu.platform', back: 'returnTargets.platform' },
   profile: { namespace: 'nav', key: 'userMenu.profile', back: 'returnTargets.profile' },
   'profile/connectors': { namespace: 'nav', key: 'sections.connectors', back: 'returnTargets.connectors' },

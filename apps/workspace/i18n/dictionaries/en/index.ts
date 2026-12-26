@@ -56,6 +56,9 @@ import { mailThread } from './mail-thread'
 import { mailTopics } from './mail-topics'
 import { search } from './search'
 import { whatsNew } from './whats-new'
+import { features } from './features'
+import { help } from './help'
+import { helpPages } from './help-pages'
 import { mcpApps } from './mcp-apps'
 import { sheetReview } from './sheet-review'
 import { reviewMeetings } from './review-meetings'
@@ -124,6 +127,9 @@ export const en = {
   mailTopics,
   search,
   whatsNew,
+  features,
+  help,
+  helpPages,
   mcpApps,
   sheetReview,
   reviewMeetings,
