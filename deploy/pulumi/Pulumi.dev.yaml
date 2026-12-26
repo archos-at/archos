@@ -49,6 +49,7 @@ config:
   grid-oib:frontendMinReplicas: "1"
   grid-oib:frontendMaxReplicas: "3"
   grid-oib:requireAuth: "true"
+  grid-oib:rolloutsShown: project-setup-window
   grid-oib:workosClientId: client_01KEF0YGNPX7S4SF952ZX46V1K # pragma: allowlist secret (public OAuth client id)
   grid-oib:workosAuthkitDomain: grateful-view-25-staging.authkit.app
   grid-oib:registryUsername: matthiasbigl

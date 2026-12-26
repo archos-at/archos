@@ -13,6 +13,7 @@ import { BcfFileActions } from '@/features/bim'
 import { PageDocument, type PageDiscussion } from '../../pages'
 import { EVIDENCE_INK } from '@/shared/cards/look'
 import { isBcfFilename } from '@/lib/bim/types'
+import { isDrawingOriginal, isFiledUnread } from '@/shared/config/project-formats'
 import type { RoomView } from '@/lib/document-rooms/wire'
 import { dropFileSubject } from '../../lib/open-file-peek'
 import { PlanCardSheet, PlanMeasure, PlanPageLayer, type PlanLayerProps } from './plan-layer'
@@ -366,7 +367,9 @@ function PlanUnavailable({ state }: { state: DocumentViewState }): JSX.Element {
         ? isHeld
           ? t('preview.heldNoPreview')
           : t('preview.loadFailed')
-        : t('preview.noInlinePreview')
+        : isFiledUnread(state.file.filename)
+          ? t(isDrawingOriginal(state.file.filename) ? 'preview.filedUnreadDrawing' : 'preview.filedUnread')
+          : t('preview.noInlinePreview')
   let action: ReactNode = null
   if (previewGone) {
     action = (

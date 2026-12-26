@@ -3960,6 +3960,351 @@
   },
   {
     "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/intake-setup-view.tsx",
+    "to": "ui/features/documents/components/file-drop-overlay.tsx",
+    "unresolvedTo": "@/features/documents/components/file-drop-overlay",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/intake-setup-view.tsx",
+    "to": "ui/features/documents/hooks/use-file-drag-drop.ts",
+    "unresolvedTo": "@/features/documents/hooks/use-file-drag-drop",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/intake-setup-view.tsx",
+    "to": "ui/features/documents/lib/filing-suggestions.ts",
+    "unresolvedTo": "@/features/documents/lib/filing-suggestions",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/intake-setup.tsx",
+    "to": "ui/features/documents/components/folder-upload-dialog.tsx",
+    "unresolvedTo": "@/features/documents/components/folder-upload-dialog",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/intake-setup.tsx",
+    "to": "ui/features/documents/components/upload-tray.tsx",
+    "unresolvedTo": "@/features/documents/components/upload-tray",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/intake-setup.tsx",
+    "to": "ui/features/documents/hooks/use-filing-suggestions.ts",
+    "unresolvedTo": "@/features/documents/hooks/use-filing-suggestions",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/questions/hand-in-row.tsx",
+    "to": "ui/features/documents/hooks/use-file-drag-drop.ts",
+    "unresolvedTo": "@/features/documents/hooks/use-file-drag-drop",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/questions/hand-in-row.tsx",
+    "to": "ui/features/documents/lib/zip-types.ts",
+    "unresolvedTo": "@/features/documents/lib/zip-types",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/questions/round-questions.tsx",
+    "to": "ui/features/documents/hooks/use-file-drag-drop.ts",
+    "unresolvedTo": "@/features/documents/hooks/use-file-drag-drop",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/questions/round-questions.tsx",
+    "to": "ui/features/projects/components/intake-question-field.tsx",
+    "unresolvedTo": "@/features/projects/components/intake-question-field",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/reading/reading-documents-bar.tsx",
+    "to": "ui/features/documents/components/project-uppy-upload.tsx",
+    "unresolvedTo": "@/features/documents/components/project-uppy-upload",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/steps/filing-step.tsx",
+    "to": "ui/features/documents/components/project-uppy-upload.tsx",
+    "unresolvedTo": "@/features/documents/components/project-uppy-upload",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/steps/filing-step.tsx",
+    "to": "ui/features/documents/lib/filing-suggestions.ts",
+    "unresolvedTo": "@/features/documents/lib/filing-suggestions",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/steps/filing-step.tsx",
+    "to": "ui/features/documents/lib/folder-upload-plan.ts",
+    "unresolvedTo": "@/features/documents/lib/folder-upload-plan",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/components/steps/types.ts",
+    "to": "ui/features/documents/hooks/use-file-drag-drop.ts",
+    "unresolvedTo": "@/features/documents/hooks/use-file-drag-drop",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/hooks/use-intake-upload.ts",
+    "to": "ui/features/documents/hooks/use-file-drag-drop.ts",
+    "unresolvedTo": "@/features/documents/hooks/use-file-drag-drop",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "type-only",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/hooks/use-intake-upload.ts",
+    "to": "ui/features/documents/hooks/use-folder-tree.ts",
+    "unresolvedTo": "@/features/documents/hooks/use-folder-tree",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/hooks/use-intake-upload.ts",
+    "to": "ui/features/documents/hooks/use-shelf-upload.ts",
+    "unresolvedTo": "@/features/documents/hooks/use-shelf-upload",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/hooks/use-intake-upload.ts",
+    "to": "ui/features/documents/lib/dropped-file-handover.ts",
+    "unresolvedTo": "@/features/documents/lib/dropped-file-handover",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
+    "from": "ui/features/project-intake/sheet/hooks/use-intake-upload.ts",
+    "to": "ui/features/documents/lib/file-shelf.ts",
+    "unresolvedTo": "@/features/documents/lib/file-shelf",
+    "dependencyTypes": [
+      "aliased",
+      "aliased-tsconfig",
+      "aliased-tsconfig-paths",
+      "local",
+      "import"
+    ],
+    "rule": {
+      "severity": "error",
+      "name": "feature-deep-import"
+    }
+  },
+  {
+    "type": "dependency",
     "from": "ui/features/projects/components/document-role-field.tsx",
     "to": "ui/features/documents/hooks/use-file-drag-drop.ts",
     "unresolvedTo": "@/features/documents/hooks/use-file-drag-drop",

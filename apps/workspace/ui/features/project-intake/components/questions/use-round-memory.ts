@@ -19,12 +19,11 @@ interface Seen {
 
 export function useRoundMemory(
   entries: readonly RoundEntry[],
-  settled: readonly RoundEntry[],
   labelOf: (entry: RoundEntry) => string
 ): { rows: RoundRow[]; markDone: (id: string, value: string) => void } {
-  const [seen, setSeen] = useState<ReadonlyMap<string, Seen>>(() => remember(new Map(), [...entries, ...settled], labelOf))
+  const [seen, setSeen] = useState<ReadonlyMap<string, Seen>>(() => remember(new Map(), entries, labelOf))
   const [given, setGiven] = useState<ReadonlyMap<string, string>>(() => new Map())
-  const unseen = [...entries, ...settled].filter((entry) => !seen.has(entry.id))
+  const unseen = entries.filter((entry) => !seen.has(entry.id))
   if (unseen.length > 0) setSeen(remember(seen, unseen, labelOf))
   const open = new Map(entries.map((entry) => [entry.id, entry]))
   const all = new Map(seen)

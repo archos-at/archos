@@ -387,6 +387,22 @@ describe('uploadDocument server-side name screening', () => {
     )
   })
 
+  it('notes that the uploader released an e-mail to the project, and audits it', async () => {
+    await uploadDocument(session, { ...makeInput({ name: 'Anfrage.eml' }), mailRelease: true }, REQUEST)
+
+    const [row] = vi.mocked(insertDocument).mock.calls[0]!
+    const metadata = row.metadata as Record<string, unknown>
+    expect(metadata.mailReleasedHash).toBe(metadata.ingestContentHash)
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'document.quarantine_released' }))
+  })
+
+  it('notes no release on a file that is no e-mail', async () => {
+    await uploadDocument(session, { ...makeInput({ name: 'Statische Berechnung.pdf' }), mailRelease: true }, REQUEST)
+
+    expect(vi.mocked(insertDocument).mock.calls[0]![0].metadata ?? {}).not.toHaveProperty('mailReleasedHash')
+    expect(recordAuditEvent).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'document.quarantine_released' }))
+  })
+
   it('lets an ordinary plan through without an override event', async () => {
     await uploadDocument(session, makeInput({ name: 'Statische Berechnung.pdf' }), REQUEST)
 

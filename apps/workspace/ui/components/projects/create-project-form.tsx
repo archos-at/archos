@@ -187,6 +187,7 @@ export function CreateProjectForm({
     onDrop: takeDrop,
     disabled: isSubmitting,
     acceptZip: true,
+    projectFolder: true,
   })
   useWindowDragGuard()
 
