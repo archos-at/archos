@@ -75,7 +75,7 @@ def quantities(archicad: Archicad, given: dict) -> dict:
         if element.kind in OPENINGS:
             raise CommandError(f"Quantities are not supported for this element type: {element.kind}")
         names = quantity_names(element.kind)
-        size = element.area if element.kind == "Zone" else element.volume
+        size = archicad.areas_kept.get(element.guid, element.area) if element.kind == "Zone" else element.volume
         known = {"area": size, "netArea": size} if element.kind == "Zone" else {"volume": size, "grossVolume": size}
         return {"type": element.kind, "quantities": dict.fromkeys(names, 0) | known, "composites": []}
 

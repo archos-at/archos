@@ -49,9 +49,8 @@ class Element:
 
     @property
     def area(self) -> float:
-        corners = [(one["x"], one["y"]) for one in self.details["polygonOutline"]]
-        pairs = zip(corners, corners[1:] + corners[:1], strict=True)
-        return round(abs(sum(ax * by - bx * ay for (ax, ay), (bx, by) in pairs)) / 2, 6)
+        cut = sum(_area_within(one["polygonOutline"]) for one in self.details.get("holes", ()))
+        return round(_area_within(self.details["polygonOutline"]) - cut, 6)
 
     @property
     def length(self) -> float:
@@ -97,6 +96,11 @@ DOORS = (("inner", 0, 1.2, 0.8), ("inner", 1, 2.0, 0.9), ("inner", 2, 4.0, 0.9),
 WINDOWS = ((0, 8.5, 1.6), (1, 2.5, 1.2), (1, 7.5, 1.2), (2, 3.0, 1.6), (2, 9.0, 1.6), (3, 5.0, 2.4))
 ROOMS = (("Wohnküche", 0.0, 0.0), ("Zimmer", 6.0, 0.0), ("Bad", 0.0, 5.0), ("Schlafzimmer", 6.0, 5.0))
 UNIT_WIDTH = 14.0
+
+
+def _area_within(outline: Sequence[Mapping[str, float]]) -> float:
+    pairs = zip(outline, [*outline[1:], outline[0]], strict=True)
+    return abs(sum(one["x"] * two["y"] - two["x"] * one["y"] for one, two in pairs)) / 2
 
 
 def _point(x: float, y: float) -> dict:

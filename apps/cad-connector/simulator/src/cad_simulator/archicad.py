@@ -107,6 +107,7 @@ class Archicad:
     undo_steps: list[UndoStep] = field(default_factory=list)
     undone: list[tuple[UndoStep, dict[str, Element]]] = field(default_factory=list)
     zone_updates: list[tuple[str, ...]] = field(default_factory=list)
+    areas_kept: dict[str, float] = field(default_factory=dict)
     captured: dict[str, dict[str, int]] = field(default_factory=dict)
     restless: set[str] = field(default_factory=set)
     groups: list[set[str]] = field(default_factory=list)
