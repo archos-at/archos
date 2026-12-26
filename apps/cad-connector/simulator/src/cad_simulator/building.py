@@ -114,6 +114,11 @@ def _area_within(outline: Sequence[Mapping[str, float]]) -> float:
     return abs(sum(one["x"] * two["y"] - two["x"] * one["y"] for one, two in pairs)) / 2
 
 
+def _area_within(outline: Sequence[Mapping[str, float]]) -> float:
+    pairs = zip(outline, [*outline[1:], outline[0]], strict=True)
+    return abs(sum(one["x"] * two["y"] - two["x"] * one["y"] for one, two in pairs)) / 2
+
+
 def _point(x: float, y: float) -> dict:
     return {"x": x, "y": y}
 

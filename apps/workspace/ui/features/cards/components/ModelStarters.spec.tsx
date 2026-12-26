@@ -19,7 +19,7 @@ beforeEach(() => {
 
 test('one press asks about the open model, by its name', () => {
   render(<ModelStarters model={{ projectName: 'Lindengasse', selection: null }} />)
-  expect(screen.getAllByRole('button')).toHaveLength(3)
+  expect(screen.getAllByRole('button')).toHaveLength(5)
   fireEvent.click(screen.getAllByRole('button')[0])
   expect(send).toHaveBeenCalledTimes(1)
   expect(send.mock.calls[0][0]).toContain('Lindengasse')
@@ -27,14 +27,14 @@ test('one press asks about the open model, by its name', () => {
 
 test('starts with one thing to see, one to check and one to change, and says who decides', () => {
   render(<ModelStarters model={{ projectName: 'Lindengasse', selection: null }} />)
-  expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['Colour walls', 'Check model', 'Number doors'])
+  expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual(['Colour walls', 'Check model', 'Number doors', 'Update lists', 'Set stamps'])
   expect(screen.getByText('Only what you confirm is changed.')).toBeTruthy()
 })
 
 test('says what is selected and starts with it', () => {
   render(<ModelStarters model={{ projectName: 'Lindengasse', selection: { count: 4, guids: [], types: { Wall: 4 } } }} />)
   expect(screen.getByTestId('model-starters').textContent).toMatch(/4 walls/i)
-  expect(screen.getAllByRole('button')).toHaveLength(3)
+  expect(screen.getAllByRole('button')).toHaveLength(5)
 })
 
 const FILED: FiledModel = {
@@ -90,7 +90,7 @@ test('inside the program the tiles have their place while the model is looked fo
   const { unmount } = render(<Inside scene="connecting">{start}</Inside>)
   const place = await screen.findByTestId('model-start-place')
   expect(place.className).toContain('invisible')
-  expect(place.querySelectorAll('button')).toHaveLength(3)
+  expect(place.querySelectorAll('button')).toHaveLength(5)
   expect(screen.getByText('Checking the connection to Archicad').className).toContain('visible')
   expect(screen.queryByText('the project itself')).toBeNull()
   unmount()

@@ -129,6 +129,23 @@ void WorkspacePalette::toggle ()
     }
 }
 
+void WorkspacePalette::reload ()
+{
+    const bool hasPage = instance != nullptr;
+    open ();
+    if (hasPage) {
+        instance->reloadPage ();
+    }
+}
+
+void WorkspacePalette::place (DockPlace place)
+{
+    open ();
+    if (instance != nullptr) {
+        instance->dock (place);
+    }
+}
+
 void WorkspacePalette::projectChanged (ProjectWatch::Event event)
 {
     if (instance == nullptr) {
@@ -272,6 +289,29 @@ void WorkspacePalette::goTo (WorkspacePlace place)
     wanted = place;
     if (stage == Stage::ShowingWorkspace && context.installation.hasAddress ()) {
         openWorkspace ();
+    }
+}
+
+void WorkspacePalette::reloadPage ()
+{
+    if (stage != Stage::ShowingWorkspace || !context.installation.hasAddress ()) {
+        return;
+    }
+    if (page.needsReload ()) {
+        openWorkspace ();
+    } else {
+        browser.Reload ();
+    }
+}
+
+void WorkspacePalette::dock (DockPlace place)
+{
+    const short width = GetWidth ();
+    if (IsDocked ()) {
+        UnDock ();
+    }
+    if (place != DockPlace::Floating && !dockBesidePlan (guid, place, width)) {
+        tellPerson (textsIn (context.language).cannotDock);
     }
 }
 
