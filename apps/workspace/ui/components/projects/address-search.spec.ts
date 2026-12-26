@@ -55,7 +55,7 @@ describe('searchAddress', () => {
 
   test('a failing register counts as no hit, so the map answers', async () => {
     const answer = await run(Promise.reject(new Error('500')), mapHit).done
-    expect(answer).toMatchObject({ registerOff: false, options: [{ kind: 'map' }] })
+    expect(answer).toMatchObject({ registerOff: false, registerFailed: true, options: [{ kind: 'map' }] })
   })
 
   test('neither source: nothing offered, the typed text stays', async () => {
