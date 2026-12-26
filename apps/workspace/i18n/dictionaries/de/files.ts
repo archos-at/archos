@@ -3074,6 +3074,7 @@ export const files: typeof en.files = {
   },
   rootSort: {
     advanced: 'Erweitert',
+    openPoints: 'Offene Punkte',
     menuItem: 'Alle Dateien in Ordner einsortieren…',
     title: 'Dateien in Ordner einsortieren',
     description: '{productName} schlägt für jede Datei auf der obersten Ebene einen Ordner vor. Verschoben wird erst, wenn Sie übernehmen.',

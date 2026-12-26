@@ -1,5 +1,5 @@
 lockfile_version: '4'
-generated_at: '2026-12-24T08:20:34.142168+00:00'
+generated_at: '2026-12-26T12:21:36.496873+00:00'
 apm_version: 0.40.0
 manifest_targets:
 - agent-skills
@@ -19,7 +19,7 @@ dependencies:
     .claude/skills/querying-product-analytics/SKILL.md: sha256:53962a9431e0d8527080b0ee73835363c30e67c93a8da11d8cf05cb399eca75f
   source: local
   local_path: ./skills/querying-product-analytics
-  content_hash: sha256:b8981c81cdf079831de4435d6d7b545e1189ed5d3df0476f10faa030d8a80b40
+  content_hash: sha256:d0eb555d49c171ec83dc4fcb9ed4d009fcc385c6cca75fcc5ef387f5918df6c5
 - repo_url: _local/updating-tickets
   name: updating-tickets
   version: unknown

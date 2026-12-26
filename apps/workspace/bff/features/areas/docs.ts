@@ -60,7 +60,7 @@ export const DOCS = {
     ],
     visits: ['/app/projects/[id]/open-points'],
     clicks: [
-      'project-start-points-open', 'inline-annotate', 'agent-mark-show', 'plan-frame-annotate', 'answer-as-annotation',
+      'project-start-points-open', 'files-open-points', 'inline-annotate', 'agent-mark-show', 'plan-frame-annotate', 'answer-as-annotation',
       'answer-excerpt-hand-over', 'hand-over-submit', 'hand-over-cancel', 'hand-over-again', 'handed-point-open', 'issue-assignee',
       'open-points-issue-open', 'issue-open-chat', 'issue-resolve', 'issue-dismiss', 'issue-reopen', 'review-tool-annotate',
       'review-tool-chat', 'review-card-close', 'review-with-agent', 'review-row-remind', 'review-note-all', 'review-note-group',

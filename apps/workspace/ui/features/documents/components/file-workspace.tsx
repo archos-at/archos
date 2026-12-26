@@ -25,7 +25,7 @@ import { useCompletionToast } from '../hooks/use-completion-toast'
 import { useErrorToast } from '../hooks/use-error-toast'
 import { useDocumentsStore } from '../store'
 import { useDocumentSelection } from '../hooks/use-document-selection'
-import { useRootSortEntry } from '../hooks/use-root-sort-entry'
+import { useAdvancedEntries } from '../hooks/use-advanced-entries'
 import { useLevelScroll } from '../hooks/use-level-scroll'
 import { useUndoShortcut } from '../hooks/use-undo-shortcut'
 import { usePasteShortcut } from '../hooks/use-paste-shortcut'
@@ -257,7 +257,7 @@ function ShelfListing({
       ? uploader({ allowFolders: true, takesFiles, newPage, onNewFolder: takesFiles && !tree.error ? () => setNamingFolder(true) : undefined, pickFilesRef, pickFolderRef, ...props })
       : undefined
 
-  const { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries } = useRootSortEntry(shelf, canManage && access.mayWriteAt(null), topLevelOccupied)
+  const { mayRootSort, rootSortShelf, rootSortOpen, setRootSortOpen, advancedEntries } = useAdvancedEntries(shelf, canManage && access.mayWriteAt(null), topLevelOccupied)
 
   const rootToolsInMenu = phone && !tree.error
   const mayStartSelection = !sliceOpen && !search.semantic.active && pickable.length > 0

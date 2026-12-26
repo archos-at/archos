@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-26
+improvements:
+  - >
+    Open points no longer take up a line in the project's side bar. The menu of
+    the project's files opens the list, under Advanced.
