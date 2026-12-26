@@ -90,7 +90,7 @@ class ChatRegistry(ConversationFencing):
     def set_socket(
         self, conversation_id: str, socket: WebSocket, subject: str | None, *, holding: bool = False
     ) -> _Outlet:
-        """Every window of one person hears the chat. Another person's take its place: access is checked on connect only."""
+        """Another person's window takes the place of the open ones: access to a chat is checked on connect only."""
         known = self._outlets.get(conversation_id, {})
         windows = self._outlets[conversation_id] = {
             window: outlet for window, outlet in known.items() if outlet.subject == subject
@@ -136,7 +136,9 @@ class ChatRegistry(ConversationFencing):
         frames = wire.replay() if wire is not None else await self._replay_from_bus(conversation_id, turn_id)
         last = after_seq
         for frame in (frame for frame in frames if frame["seq"] > after_seq):
-            await _write(socket, frame)
+            if not await _write(socket, frame):
+                self.clear_socket(conversation_id, socket)
+                return True
             last = frame["seq"]
         await _flush(outlet, turn_id, last)
         return bool(frames) or wire is not None
