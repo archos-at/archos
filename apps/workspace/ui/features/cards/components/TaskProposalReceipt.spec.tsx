@@ -110,7 +110,7 @@ describe('an automation proposed in the chat', () => {
 
   it('says when the first run could not start', async () => {
     const keptAnswer = { task: { id: 'def-1' }, run: { id: 'run-1', status: 'error', conversationId: null } }
-    serve(proposal({ ...decidedByAnna('applied'), results: [{ keptAnswer }] } as never))
+    serve(proposal(decidedByAnna('applied', [{ label: 'Offene Punkte', ok: true, keptAnswer }])))
     render(card)
     expect(await screen.findByText('“Offene Punkte” is set up, but its first run could not start.')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Open run' })).toBeNull()

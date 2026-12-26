@@ -572,6 +572,7 @@ describe('recordRunOutcome', () => {
         'run-1',
         'org_1',
         expect.objectContaining({ status: 'succeeded', error: null }),
+        undefined,
       )
       expect(recordAuditEvent).toHaveBeenCalledTimes(1)
       expect(emitInboxItems).toHaveBeenCalledTimes(1)
