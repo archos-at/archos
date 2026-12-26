@@ -52,7 +52,7 @@ describe('where a task’s instructions come from', () => {
     updateJob.mockResolvedValue(back)
     const onChanged = vi.fn()
     render(<TaskTemplateOrigin projectId="p1" task={own} canManage onChanged={onChanged} onEdit={vi.fn()} />)
-    expect(screen.getByTestId('task-template-origin')).toHaveTextContent('Changes to the template do not reach this task.')
+    expect(screen.getByTestId('task-template-origin')).toHaveTextContent('Changes to the template do not reach this automation.')
     fireEvent.click(screen.getByTestId('task-template-follow'))
     expect(updateJob).not.toHaveBeenCalled()
     fireEvent.click(await screen.findByRole('button', { name: 'Follow the template' }))

@@ -4,7 +4,7 @@ import { useEffect, useState, type JSX } from 'react'
 import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import { THREAD_COLUMN } from '@/components/ui/thread-column'
 import { FileDraftCard } from '@/features/cards/components/FileDraftCard'
-import { OperationReceipt } from '@/features/cards/components/ProposalReceipts'
+import { OperationProposalReceipt } from '@/features/cards/components/operation-receipts'
 import { AgentResponse } from '@/features/chat/components/AgentResponse'
 import { UserMessage } from '@/features/chat/components/UserMessage'
 import { useChatStore } from '@/features/chat/store'
@@ -165,7 +165,7 @@ function useRunBackend(view: View | null): boolean {
 
 function Thread({ view }: { view: View }): JSX.Element {
   if (view === 'setup') {
-    return <OperationReceipt proposalId={PROPOSAL} title={TITLE} operation="task-create" input={input} />
+    return <OperationProposalReceipt proposalId={PROPOSAL} title={TITLE} operation="task-create" input={input} />
   }
   return (
     <>

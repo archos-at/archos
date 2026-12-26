@@ -183,7 +183,7 @@ describe('a click on a run', () => {
     await renderPage([run({ status: 'skipped', error: SCHEDULE_SKIPPED_BECAUSE.paused, grounding: null })])
     const row = screen.getByTestId('run-ledger-row')
     expect(within(row).queryByRole('link')).toBeNull()
-    expect(within(row).getByTestId('run-ledger-problem')).toHaveTextContent('The project was paused, so the task did not run.')
+    expect(within(row).getByTestId('run-ledger-problem')).toHaveTextContent('The project was paused, so the automation did not run.')
   })
 })
 

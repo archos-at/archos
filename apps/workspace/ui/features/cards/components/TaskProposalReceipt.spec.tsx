@@ -5,7 +5,7 @@ import { cleanup, render, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
 import type { ProposedChangeView } from '@/lib/proposals/types'
 import { resetDecidedProposals } from '../decided-proposals'
-import { OperationReceipt } from './ProposalReceipts'
+import { OperationProposalReceipt } from './operation-receipts'
 import { decidedByAnna, PROPOSAL_ID, proposalBase, resetKit, serve } from './proposal-test-kit'
 
 const askThroughComposer = vi.fn()
@@ -52,7 +52,7 @@ const proposal = (patch: Partial<OperationProposal> = {}): OperationProposal =>
     ...patch,
   }) as OperationProposal
 
-const card = <OperationReceipt proposalId={PROPOSAL_ID} title="Offene Punkte" operation="task-create" input={input} />
+const card = <OperationProposalReceipt proposalId={PROPOSAL_ID} title="Offene Punkte" operation="task-create" input={input} />
 
 let applied: unknown[]
 

@@ -139,7 +139,7 @@ export function ProposalReceipt<K extends ProposedChangeKind>({
   }
 
   const pressed = busy !== null
-  const accepting = busy?.action === 'apply' && !viaAlternative
+  const accepting = busy?.action === 'apply' && !viaAlternative && busy.withBody === (accept?.body !== undefined)
   const takingAlternative = busy?.action === 'apply' && viaAlternative
   const applyWaits = pressed || acceptBlocked !== undefined
   const dismissButton = (

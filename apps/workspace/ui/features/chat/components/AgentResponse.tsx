@@ -117,7 +117,7 @@ const AgentResponseComponent: FC<AgentResponseProps> = (props) => {
                           {unmetCriterion && (
                             <div
                               role="note"
-                              className="border-warning/40 bg-warning-subtle text-foreground mb-3 rounded-control border px-3 py-2"
+                              className="border-warning bg-warning-subtle text-foreground mb-3 rounded-control border px-3 py-2"
                               data-testid="answer-unmet-criterion"
                             >
                               <MarkdownRenderer content={unmetCriterion} isStreaming={controller.live} remarkPlugins={controller.markerPlugins} />

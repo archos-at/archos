@@ -207,7 +207,7 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
               <span className="flex flex-wrap gap-1.5">
                 {task.basis.map((source) => (
                   <Chip key={source} variant="outline">
-                    <span className="truncate">{source}</span>
+                    <span className="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{source}</span>
                   </Chip>
                 ))}
               </span>
