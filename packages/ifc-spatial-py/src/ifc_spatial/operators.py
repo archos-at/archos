@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Sequence  # noqa: F401
+from dataclasses import replace
 from typing import Any  # noqa: F401
 
 import numpy as np  # noqa: F401
@@ -38,6 +39,7 @@ from ifc_spatial.operators_guards import _geometry_or_answer  # noqa: F401
 from ifc_spatial.operators_guards import _no_geometry  # noqa: F401
 from ifc_spatial.operators_guards import _require  # noqa: F401
 from ifc_spatial.operators_guards import _wrong_kind  # noqa: F401
+from ifc_spatial.operators_measures import SPACE_AREA_NAMES
 from ifc_spatial.operators_measures import _footprint_area  # noqa: F401
 from ifc_spatial.operators_measures import extent  # noqa: F401
 from ifc_spatial.operators_measures import floor_area  # noqa: F401
@@ -148,6 +150,58 @@ def _faces_outside(model: SpatialModel, element: Any) -> tuple[bool | None, str]
     return None, "weder IsExternal deklariert noch aus den Raumberührungen ableitbar"
 
 
+def _light_caveat(
+    openings: list[dict[str, Any]],
+    external: list[dict[str, Any]],
+    internal: list[dict[str, Any]],
+    unknown: list[dict[str, Any]],
+    without_geometry: list[str],
+    bounding: Answer[Any],
+) -> str:
+    caveat = (
+        "Gemessen ist die ROHBAULICHTE (die lichte Öffnung im Mauerwerk), nicht die Glasfläche und nicht "
+        "die Öffnung abzüglich Rahmen und Flügel — der Unterschied beträgt bei einem üblichen Fenster "
+        "15–25 %. Welche dieser Flächen die Bestimmung meint, entscheidet die Bestimmung. Kein Grenzwert "
+        "angewandt: der Prozentsatz stammt aus dem Regelwerk, nicht aus dem Modell."
+    )
+    if internal:
+        caveat += (
+            f" {len(internal)} innenliegende Öffnung(en) sind NICHT eingerechnet (eine Innentür belichtet "
+            "nicht von außen); sie stehen unter „interior“ mit Begründung."
+        )
+    if unknown:
+        caveat += (
+            f" Bei {len(unknown)} Öffnung(en) ließ sich außen/innen nicht bestimmen — sie sind WEDER "
+            "eingerechnet noch verworfen und stehen unter „undetermined“. Abhilfe: IsExternal an der Wand "
+            "setzen. Solange das offen ist, ist der Anteil eine Untergrenze."
+        )
+    if not external:
+        caveat += (
+            " Keine einzige außenliegende Öffnung an diesem Raum: der Anteil ist 0 %, was ein Befund über "
+            "die Zuordnung im Export sein kann und nicht zwingend über den Raum."
+        )
+    if any(entry["via"] != "IfcOpeningElement" for entry in openings):
+        caveat += (
+            " Für mindestens eine Öffnung war kein IfcOpeningElement mit Geometrie vorhanden; dort wurde "
+            "der Bauteilkörper gemessen, der den Rahmen einschließt und damit zu GROSS ist."
+        )
+    if without_geometry:
+        caveat += (
+            f" {len(without_geometry)} Öffnung(en) ohne verwertbare Geometrie sind NICHT enthalten — "
+            "die Summe ist insofern eine Untergrenze."
+        )
+    if bounding.provenance == "computed" and bounding.caveat:
+        caveat += f" Raumbegrenzung: {bounding.caveat}"
+    return caveat
+
+
+def _contradicting_floor_area(model: SpatialModel, space: Any, floor: Answer[float]) -> float | None:
+    if floor.agreement != "disagree":
+        return None
+    found = model.declared_quantity(space, SPACE_AREA_NAMES)
+    return None if found is None else float(found.value)
+
+
 def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[str, Any]]:
     method = f"lightEntryArea({space_global_id})"
     subject = _require(model, space_global_id, method)
@@ -244,42 +298,16 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
     total = sum(entry["area"] for entry in external)
     ratio = total / float(floor.value)
 
-    caveat = (
-        "Gemessen ist die ROHBAULICHTE (die lichte Öffnung im Mauerwerk), nicht die Glasfläche und nicht "
-        "die Öffnung abzüglich Rahmen und Flügel — der Unterschied beträgt bei einem üblichen Fenster "
-        "15–25 %. Welche dieser Flächen die Bestimmung meint, entscheidet die Bestimmung. Kein Grenzwert "
-        "angewandt: der Prozentsatz stammt aus dem Regelwerk, nicht aus dem Modell."
-    )
-    if internal:
-        caveat += (
-            f" {len(internal)} innenliegende Öffnung(en) sind NICHT eingerechnet (eine Innentür belichtet "
-            "nicht von außen); sie stehen unter „interior“ mit Begründung."
-        )
-    if unknown:
-        caveat += (
-            f" Bei {len(unknown)} Öffnung(en) ließ sich außen/innen nicht bestimmen — sie sind WEDER "
-            "eingerechnet noch verworfen und stehen unter „undetermined“. Abhilfe: IsExternal an der Wand "
-            "setzen. Solange das offen ist, ist der Anteil eine Untergrenze."
-        )
-    if not external:
-        caveat += (
-            " Keine einzige außenliegende Öffnung an diesem Raum: der Anteil ist 0 %, was ein Befund über "
-            "die Zuordnung im Export sein kann und nicht zwingend über den Raum."
-        )
-    if any(entry["via"] != "IfcOpeningElement" for entry in openings):
-        caveat += (
-            " Für mindestens eine Öffnung war kein IfcOpeningElement mit Geometrie vorhanden; dort wurde "
-            "der Bauteilkörper gemessen, der den Rahmen einschließt und damit zu GROSS ist."
-        )
-    if without_geometry:
-        caveat += (
-            f" {len(without_geometry)} Öffnung(en) ohne verwertbare Geometrie sind NICHT enthalten — "
-            "die Summe ist insofern eine Untergrenze."
-        )
-    if bounding.provenance == "computed" and bounding.caveat:
-        caveat += f" Raumbegrenzung: {bounding.caveat}"
+    caveat = _light_caveat(openings, external, internal, unknown, without_geometry, bounding)
 
-    return computed(
+    declared_floor = _contradicting_floor_area(model, subject, floor)
+    if declared_floor is not None:
+        caveat += (
+            f" Bodenfläche widersprüchlich: {floor.value:.2f} m² gemessen gegen {declared_floor:.2f} m² deklariert; "
+            "der Anteil ist auf die gemessene Fläche bezogen."
+        )
+
+    answer = computed(
         {
             "lightEntryArea": round(total, 4),
             "floorArea": round(float(floor.value), 4),
@@ -288,6 +316,7 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
             "openings": external,
             "interior": internal,
             "undetermined": unknown,
+            **({} if declared_floor is None else {"floorAreaDeclared": round(declared_floor, 4)}),
         },
         unit="m²",
         tolerance=abs(total) * AREA_RELATIVE_TOLERANCE,
@@ -295,6 +324,7 @@ def light_entry_area(model: SpatialModel, space_global_id: str) -> Answer[dict[s
         method=method,
         caveat=caveat,
     )
+    return answer if declared_floor is None else replace(answer, agreement="disagree")
 
 
 __all__ = [

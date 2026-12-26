@@ -57,6 +57,9 @@ def extent(model: SpatialModel, global_id: str) -> Answer[dict[str, Any]]:
     )
 
 
+SPACE_AREA_NAMES = ("NetFloorArea", "NetArea", "GrossFloorArea", "Area")
+
+
 def floor_area(model: SpatialModel, global_id: str, declared_area: float | None = None) -> Answer[float]:
     subject_id = global_id
     method = (
@@ -75,7 +78,7 @@ def floor_area(model: SpatialModel, global_id: str, declared_area: float | None 
     if declared_area is None:
         names = ("NetFloorArea", "GrossFloorArea")
         if model.kind_of(subject) == "space":
-            names = ("NetFloorArea", "NetArea", "GrossFloorArea", "Area")
+            names = SPACE_AREA_NAMES
         found = model.declared_quantity(subject, names)
         if found is None:
             return measured
