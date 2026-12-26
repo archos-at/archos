@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-23
+improvements:
+  - >
+    Once a proposed change to the model is carried out, discarded or undone, what the answer wrote before folds away
+    behind "What ARCHOS wrote before that", so only the card says how things stand now. Removing the colours of a
+    highlight leaves the answer standing: it is still true.

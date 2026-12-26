@@ -310,6 +310,18 @@ describe('InputArea', () => {
     }
   })
 
+  test('words a shorter placeholder in the narrow palette, where the project one would be cut off', () => {
+    mockPathname = '/app/projects/p-1/chat'
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width'), addEventListener: () => {}, removeEventListener: () => {} }))
+    try {
+      render(<InputArea isAuthenticated={true} />)
+      expect(screen.getByPlaceholderText(`Ask ${PRODUCT_NAME} anything …`)).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+      mockPathname = null
+    }
+  })
+
   test('takes text while the sign-in is still loading, and files it as the draft once it is settled', async () => {
     const before = mockDrafts
     mockDrafts = {}

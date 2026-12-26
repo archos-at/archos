@@ -13,7 +13,7 @@ import { formatDate } from '@/lib/format'
 import { startDocumentDownload } from '@/lib/documents/download'
 import { downloadFetched } from '@/lib/browser-download'
 import { changeDocuments, notifyDocumentsChanged } from '@/lib/documents/document-changes'
-import { documentDisplayName, type NamedDocument, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
+import { composeDocumentName, documentDisplayName, type NamedDocument, nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import { LEGAL_HOLD_REASON } from '@/lib/compliance/legal-hold-codes'
 import { documentBinResultSchema, type DocumentBinResult } from '@/lib/projects/document-bin-wire'
 import { INGEST_RUNNING } from '@/lib/documents/reingest-codes'
@@ -127,7 +127,8 @@ export function useDocumentActions({
 
   const storedName = documentDisplayName(document)
   const name = nameWithoutMarkdownEnding(storedName)
-  const isRenamed = storedName !== document.filename
+  const ownName = documentDisplayName({ ...document, displayName: null })
+  const isRenamed = storedName !== ownName
   const erases = document.status === HELD_STATUS
   const isPage = isPageFile(document)
 
@@ -167,9 +168,9 @@ export function useDocumentActions({
           }
           onRenamed?.(document.id, before)
           openPageNamed(document.id, nameWithoutMarkdownEnding(before ?? document.filename))
-          toast.success(tFiles('workspace.renameUndone', { name: nameWithoutMarkdownEnding(before ?? document.filename) }))
+          toast.success(tFiles('workspace.renameUndone', { name: nameWithoutMarkdownEnding(before ?? ownName) }))
         }
-        const said = stored === null ? t('rename.restored', { name: document.filename }) : t('rename.success', { name: nameWithoutMarkdownEnding(stored) })
+        const said = stored === null ? t('rename.restored', { name: ownName }) : t('rename.success', { name: nameWithoutMarkdownEnding(stored) })
         if (before === stored) toast.success(said)
         else toast.success(said, { ...undoToast(tFiles('folders.moveUndo'), undo) })
         return 'renamed'
@@ -180,7 +181,7 @@ export function useDocumentActions({
         setIsRenaming(false)
       }
     },
-    [document.id, document.filename, document.displayName, onRenamed, renameFailed, t, tFiles]
+    [document.id, ownName, document.displayName, onRenamed, renameFailed, t, tFiles]
   )
 
   const remove = useCallback(async (): Promise<boolean> => {
@@ -226,11 +227,12 @@ export function useDocumentActions({
     setDownloadFailed(false)
     setIsDownloading(true)
     try {
-      if (!(await (isPage ? downloadPage(document.id, name) : startDocumentDownload(document.id, name)))) setDownloadFailed(true)
+      const downloaded = isPage ? downloadPage(document.id, name) : startDocumentDownload(document.id, composeDocumentName(name, document.filename))
+      if (!(await downloaded)) setDownloadFailed(true)
     } finally {
       setIsDownloading(false)
     }
-  }, [document.id, name, isPage])
+  }, [document.id, document.filename, name, isPage])
 
   const downloadPdf = useCallback(async (): Promise<void> => {
     setDownloadFailed(false)

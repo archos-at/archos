@@ -29,7 +29,7 @@ import { changedDesign } from '@/shared/design-systems/changed-design'
 import { useServerProposal } from '../hooks/use-server-proposal'
 import { DECISION_BUTTON } from './card-chrome'
 import { ProposalReceipt } from './ProposalReceipt'
-import { FailureReasons } from './ProposalReceipts'
+import { FailureReasons } from './FailureReasons'
 
 type Before =
   { status: 'reading' } | { status: 'read'; system: DesignSystemDetail } | { status: 'unreadable' }

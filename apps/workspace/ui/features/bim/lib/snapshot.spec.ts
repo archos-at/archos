@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { MAX_SNAPSHOT_BYTES } from '@/lib/annotations/viewpoint-wire'
-import { downsizeSnapshot, fitWithin, type Raster } from './snapshot'
+import { downsizeSnapshot, fitWithin, pictureFrame, type Raster } from './snapshot'
 
 const raster = (width: number, height: number, sizes: number[]): Raster & { asked: number[][] } => {
   const asked: number[][] = []
@@ -23,6 +23,19 @@ describe('fitWithin', () => {
     expect(fitWithin(900, 1800)).toEqual({ width: 750, height: 1500 })
     expect(fitWithin(800, 600)).toEqual({ width: 800, height: 600 })
     expect(fitWithin(0, 0)).toEqual({ width: 0, height: 0 })
+  })
+})
+
+describe('pictureFrame', () => {
+  const stage = { width: 1000, height: 700 }
+
+  it('keeps the whole stage when nothing covers it', () => {
+    expect(pictureFrame(stage, { from: 0, to: 1 }, { x: 500, y: 100 })).toEqual({ x: 0, y: 0, ...stage })
+  })
+
+  it('leaves out what a panel covers and stays on the stage around the marked spot', () => {
+    expect(pictureFrame(stage, { from: 0, to: 0.6 }, { x: 300, y: 100 })).toEqual({ x: 0, y: 0, width: 600, height: 450 })
+    expect(pictureFrame(stage, { from: 0, to: 0.6 }, { x: 300, y: 350 }).y).toBe(125)
   })
 })
 

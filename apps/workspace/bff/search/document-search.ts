@@ -41,7 +41,7 @@ import {
   type SearchSort,
   searchShelfOf,
 } from './search-wire'
-import { searchAnnotations, searchConversations, searchFolders, searchProjects } from './providers'
+import { searchAnnotations, searchConversations, searchDecisions, searchFolders, searchProjects } from './providers'
 import { nameKey, needsDirectory, parseSearchText, resolveSearchText, type ResolvedSearchText, type SearchTextIntent } from './query-syntax'
 import { refreshStaleShelves } from './shelf-projection'
 import { newestStateFirst } from './newest-revisions'
@@ -547,6 +547,7 @@ export async function runTimedSearch(
         return
       }
       if (!text) return
+      if (kind === 'decision') sections.decision = sectionOf('decision', await searchDecisions(session, reach, text, pageFor(kind)), offset)
       if (kind === 'folder') sections.folder = sectionOf('folder', await searchFolders(reach, text, pageFor(kind)), offset)
       if (kind === 'project') sections.project = sectionOf('project', searchProjects(reach, text, pageFor(kind)), offset)
       if (kind === 'conversation') {

@@ -22,6 +22,7 @@ const providers = vi.hoisted(() => ({
   searchFolders: vi.fn(),
   searchProjects: vi.fn(),
   searchConversations: vi.fn(),
+  searchDecisions: vi.fn(),
 }))
 vi.mock('./providers', () => providers)
 vi.mock('@/lib/documents/shown-revision-links', () => ({ newestRevisions: vi.fn().mockResolvedValue(new Map()) }))
@@ -161,7 +162,7 @@ describe('runSearch', () => {
 
     const answer = await runSearch(session, {}, { text: 'Brandschutz', filters })
 
-    expect(answer.setAside).toEqual({ folder: 'document_filters', project: 'document_filters', conversation: 'document_filters' })
+    expect(answer.setAside).toEqual({ decision: 'document_filters', folder: 'document_filters', project: 'document_filters', conversation: 'document_filters' })
     expect(Object.keys(answer.sections).sort()).toEqual(['annotation', 'document'])
     expect(providers.searchFolders).not.toHaveBeenCalled()
     expect(providers.searchProjects).not.toHaveBeenCalled()
@@ -175,6 +176,7 @@ describe('runSearch', () => {
 
     expect(answer.setAside).toEqual({
       document: 'annotation_filters',
+      decision: 'annotation_filters',
       folder: 'annotation_filters',
       project: 'annotation_filters',
       conversation: 'annotation_filters',
@@ -555,7 +557,7 @@ describe('runSearch', () => {
   it('hands the project the reader is in to every kind it orders, and leaves the scope alone', async () => {
     await runSearch(session, {}, { text: 'Brandschutz', nearProjectId: PROJECT })
     expect(repository.searchDocumentPage).toHaveBeenLastCalledWith(reach, expect.anything(), expect.objectContaining({ nearProjectId: PROJECT }))
-    for (const provider of [providers.searchFolders, providers.searchAnnotations, providers.searchConversations]) {
+    for (const provider of [providers.searchFolders, providers.searchAnnotations, providers.searchConversations, providers.searchDecisions]) {
       expect(provider.mock.lastCall?.at(-1)).toMatchObject({ nearProjectId: PROJECT })
     }
   })

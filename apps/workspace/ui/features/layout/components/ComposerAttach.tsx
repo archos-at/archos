@@ -56,9 +56,9 @@ export const ComposerAttach: FC<ComposerAttachProps> = ({
   const effortChosen = useRef(false)
   const effortDescriptionId = useId()
   const refusalId = useId()
-  const effortHere = touch ? effort : null
+  const effortHere = effort ?? null
   const refused = refusal !== null
-  const opensMenu = touch || Boolean(connectors)
+  const opensMenu = touch || effortHere !== null || Boolean(connectors)
   const Glyph = connectors ? Plus : Paperclip
 
   const handleChange = (source: AttachSource) => (event: ChangeEvent<HTMLInputElement>) => {

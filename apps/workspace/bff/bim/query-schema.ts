@@ -1,6 +1,5 @@
 import 'server-only'
 import { z } from 'zod'
-import { normalizeProfileToken } from '@/lib/project-profile/legacy-names'
 import { BIM_ELEMENT_OFFSET_LIMIT, BIM_ELEMENTS_PAGE_LIMIT } from './types'
 
 export const BIM_FILTER_OPERATORS = [
@@ -40,23 +39,6 @@ const propertyFilterSchema = z
   )
 
 export type BimPropertyFilter = z.infer<typeof propertyFilterSchema>
-
-export const BIM_MAIN_USE = [
-  'residential',
-  'office',
-  'lodging',
-  'assembly',
-  'healthcare',
-  'agriculture',
-  'manufacturing',
-  'storage',
-  'other',
-] as const
-
-export const canonicalBimMainUse = (value: unknown): unknown =>
-  typeof value === 'string' ? normalizeProfileToken('main_use', value) : value
-
-export type BimMainUse = (typeof BIM_MAIN_USE)[number]
 
 export const bimFilterSchema = z
   .object({
@@ -114,41 +96,7 @@ const bimQueryObjectSchema = z
     z.object({ op: z.literal('overview') }).strict(),
     z.object({ op: z.literal('health') }).strict(),
     z.object({ op: z.literal('schedule') }).strict(),
-    z
-      .object({
-        op: z.literal('compliance'),
-        buildingClass: z
-          .number()
-          .int()
-          .min(1)
-          .max(5)
-          .nullish()
-          .describe(
-            'Building class 1 to 5, from the project data when known; a rule that needs it stands down with its reason otherwise.'
-          ),
-        mainUse: z
-          .preprocess(canonicalBimMainUse, z.enum(BIM_MAIN_USE).nullish())
-          .describe(
-            'The main use, from the project data when known; any other value makes rules stand down as not applicable.'
-          ),
-      })
-      .strict(),
-    z
-      .object({
-        op: z.literal('compliance-diff'),
-        baseModelId: z.guid().optional().describe(BASE_MODEL_DESCRIPTION),
-        buildingClass: z
-          .number()
-          .int()
-          .min(1)
-          .max(5)
-          .nullish()
-          .describe('Building class 1 to 5, from the project data when known.'),
-        mainUse: z
-          .preprocess(canonicalBimMainUse, z.enum(BIM_MAIN_USE).nullish())
-          .describe('The main use, from the project data when known.'),
-      })
-      .strict(),
+    z.object({ op: z.literal('compliance') }).strict(),
     z.object({ op: z.literal('profile') }).strict(),
     z
       .object({
@@ -167,6 +115,7 @@ const bimQueryObjectSchema = z
       .object({
         op: z.literal('compare'),
         baseModelId: z.guid().optional().describe(BASE_MODEL_DESCRIPTION),
+        baseStateId: z.guid().optional().describe('An earlier state of this same model, from cad-read `view: states`; instead of `baseModelId`.'),
         limit: z.number().int().min(100).max(50_000).default(20_000),
       })
       .strict(),
@@ -222,19 +171,14 @@ const bimQueryObjectSchema = z
     }
   })
 
-const LEGACY_BIM_FACT_NAMES = { gebaeudeklasse: 'buildingClass', hauptnutzung: 'mainUse' } as const
+/** What an older client still sends with `compliance`: the check reads values now, so there is nothing left for them to select. */
+const RETIRED_FACTS = new Set(['buildingClass', 'mainUse', 'gebaeudeklasse', 'hauptnutzung'])
 
-export function renameLegacyBimFactNames(raw: unknown): unknown {
+function withoutRetiredFacts(raw: unknown): unknown {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return raw
-  const next: Record<string, unknown> = { ...(raw as Record<string, unknown>) }
-  for (const [oldName, newName] of Object.entries(LEGACY_BIM_FACT_NAMES)) {
-    if (!(oldName in next)) continue
-    if (!(newName in next)) next[newName] = next[oldName]
-    delete next[oldName]
-  }
-  return next
+  return Object.fromEntries(Object.entries(raw).filter(([key]) => !RETIRED_FACTS.has(key)))
 }
 
-export const bimQuerySchema = z.preprocess(renameLegacyBimFactNames, bimQueryObjectSchema)
+export const bimQuerySchema = z.preprocess(withoutRetiredFacts, bimQueryObjectSchema)
 
 export type BimQuery = z.infer<typeof bimQueryObjectSchema>

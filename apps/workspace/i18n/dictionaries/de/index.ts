@@ -13,6 +13,8 @@ import { designSystems } from './design-systems'
 import { baseKnowledge } from './base-knowledge'
 import { lawMap } from './law-map'
 import { bim } from './bim'
+import { cad } from './cad'
+import { cadUpdates } from './cad-updates'
 import { knowledge } from './knowledge'
 import { research } from './research'
 import { pages } from './pages'
@@ -57,6 +59,7 @@ import { whatsNew } from './whats-new'
 import { mcpApps } from './mcp-apps'
 import { sheetReview } from './sheet-review'
 import { reviewMeetings } from './review-meetings'
+import { decisions } from './decisions'
 import { personalMemory } from './personal-memory'
 import { memoryNotes } from './memory-notes'
 import { memoryTopics } from './memory-topics'
@@ -83,6 +86,8 @@ export const de: Dictionary = {
   baseKnowledge,
   lawMap,
   bim,
+  cad,
+  cadUpdates,
   knowledge,
   research,
   pages,
@@ -123,6 +128,7 @@ export const de: Dictionary = {
   mcpApps,
   sheetReview,
   reviewMeetings,
+  decisions,
   personalMemory,
   memoryNotes,
   memoryTopics,

@@ -20,6 +20,11 @@ const state = vi.hoisted(() => ({
   failing: new Set<string>(),
   cleared: new Map<string, string[]>(),
   permits: new Map<string, unknown[]>(),
+  logged: new Map<string, { id: string; statement: string }[]>(),
+}))
+
+vi.mock('@/lib/project-decisions/shared-log', () => ({
+  sharedDecisions: vi.fn(async (_org: string, [projectId]: readonly string[]) => state.logged.get(projectId) ?? []),
 }))
 
 vi.mock('@/lib/authz/projects', () => ({
@@ -83,7 +88,7 @@ function profileOf(facts: Record<string, unknown> = {}, assumptions: Record<stri
   } as unknown as Project['profile']
 }
 
-const HOLZBAU = { federal_state: 'lower_austria', building_class: 4, construction_method: ['timber'], uses: ['residential'] }
+const HOLZBAU = { federal_state: 'lower_austria', 'building_class@bldg1': 4, 'construction_method@bldg1': ['timber'], 'uses@bldg1': ['residential'] }
 
 function closed(id: string, extra: Partial<Project> = {}): Project {
   return makeProject({
@@ -105,7 +110,7 @@ const current = makeProject({
 })
 const nearby = closed('closed-near', { profile: profileOf(HOLZBAU), startedOn: '2019-03-01', endedOn: '2021-11-30' })
 const mid = closed('closed-mid', { profile: profileOf({ federal_state: 'lower_austria' }, {}) })
-const far = closed('closed-far', { profile: profileOf({ federal_state: 'vienna', building_class: 1, construction_method: ['massivbau'] }) })
+const far = closed('closed-far', { profile: profileOf({ federal_state: 'vienna', 'building_class@bldg1': 1, 'construction_method@bldg1': ['massivbau'] }) })
 const activeTwin = makeProject({ id: 'active-twin', organizationId: ORG, profile: profileOf(HOLZBAU), status: 'active' })
 const hidden = closed('closed-hidden', { profile: profileOf(HOLZBAU) })
 
@@ -197,7 +202,7 @@ describe('getSimilarProjects: what each project shares and records', () => {
 
   it('marks a shared trait unconfirmed when either side has it only from its documents', async () => {
     const suggested = closed('closed-suggested', {
-      profile: profileOf({ federal_state: 'lower_austria' }, { building_class: suggestion(4) }),
+      profile: profileOf({ federal_state: 'lower_austria' }, { 'building_class@bldg1': suggestion(4) }),
     })
     state.visible = [suggested, current]
     const [found] = (await getSimilarProjects(session, 'current')).projects
@@ -242,22 +247,22 @@ describe('getSimilarProjects: what each project shares and records', () => {
     expect(byId['closed-near'].federal_state).toEqual({ value: 'Niederösterreich', confirmed: true })
   })
 
-  it('marks an OIB edition read from the documents as unconfirmed, and a confirmed one as confirmed', async () => {
+  it('marks a filing day read from the documents as unconfirmed, and a confirmed one as confirmed', async () => {
     const suggested = closed('closed-near', {
-      profile: profileOf(HOLZBAU, { oib_edition: suggestion('2019') }),
+      profile: profileOf(HOLZBAU, { 'filed_on@p1': suggestion('2019-03-14') }),
     })
-    const confirmed = closed('closed-mid', { profile: profileOf({ federal_state: 'lower_austria', oib_edition: '2015' }) })
+    const confirmed = closed('closed-mid', { profile: profileOf({ federal_state: 'lower_austria', 'filed_on@p1': '2015-09-02' }) })
     state.visible = [suggested, confirmed, far, current]
     const result = (await getSimilarProjects(session, 'current')).projects
     const byId = Object.fromEntries(result.map((project) => [project.id, project]))
-    expect(byId['closed-near'].oibEdition).toEqual({ value: '2019', confirmed: false })
-    expect(byId['closed-mid'].oibEdition).toEqual({ value: '2015', confirmed: true })
-    expect(byId['closed-far'].oibEdition).toBeNull()
+    expect(byId['closed-near'].filedOn).toEqual({ value: '2019-03-14', confirmed: false })
+    expect(byId['closed-mid'].filedOn).toEqual({ value: '2015-09-02', confirmed: true })
+    expect(byId['closed-far'].filedOn).toBeNull()
   })
 
   it('marks a federal state read from the documents as unconfirmed', async () => {
     const suggestedLand = closed('closed-near', {
-      profile: profileOf({ building_class: 4 }, { federal_state: suggestion('lower_austria') }),
+      profile: profileOf({ 'building_class@bldg1': 4 }, { federal_state: suggestion('lower_austria') }),
     })
     state.visible = [suggestedLand, current]
     const [only] = (await getSimilarProjects(session, 'current')).projects
@@ -276,6 +281,18 @@ describe('getSimilarProjects: what each project shares and records', () => {
     expect(near.decisions).toHaveLength(5)
     expect(near.decisions.map((entry) => entry.id)).toEqual(['d0', 'd1', 'd2', 'd3', 'd4'])
     expect(near.decisions.every((entry) => entry.kind === 'decision' || entry.kind === 'constraint')).toBe(true)
+  })
+
+  it('puts the decision log before the notes, as the word of a person', async () => {
+    state.memory.set('closed-near', [decision('note')])
+    state.logged.set('closed-near', [{ id: 'logged', statement: 'Fassade in Lärche' }])
+    const [near] = (await getSimilarProjects(session, 'current')).projects
+    state.logged.clear()
+    expect(near.decisions.map(({ id, content, origin }) => ({ id, content, origin }))).toMatchObject([
+      { id: 'logged', content: 'Fassade in Lärche', origin: 'person' },
+      { id: 'note' },
+    ])
+    expect(near.counts.decisions).toBe(2)
   })
 
   it('gives each decision its origin: a person, the documents, or the agent’s own note', async () => {

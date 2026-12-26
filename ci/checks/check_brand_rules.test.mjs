@@ -45,6 +45,7 @@ test('CSS: colour literals, shadows, app tokens and unknown tokens', () => {
   assert.equal(cssFindings('.a { background: rgba(0, 0, 0, 0.1); }', defined).length, 1)
   assert.deepEqual(cssFindings('/* #fff in a comment */ .a { box-shadow: none; }', defined), [])
   assert.equal(cssFindings('.a { box-shadow: 0 1px 2px var(--line); }', defined).length, 1)
+  assert.deepEqual(cssFindings('.a { box-shadow: 0 1px 2px var(--line); }', defined, { drawsProduct: true }), [])
   assert.ok(cssFindings('.a { border-radius: var(--radius-control); }', defined).some((m) => m.includes('app-only')))
   assert.ok(cssFindings('.a { padding: var(--space-5); }', defined).some((m) => m.includes('not a token')))
 })

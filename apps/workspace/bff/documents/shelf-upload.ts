@@ -78,6 +78,7 @@ export interface ShelfUploadInput {
   uploadKey?: string | null
   /** `warn` refuses a file that becomes the next revision while its title block reads older than the current one. */
   olderRevision?: OlderRevisionChoice
+  automatic?: { changeNote: string | null }
 }
 
 export type UploadConflictPolicy = NameConflictResolution | 'refuse' | { replaces: string }
@@ -86,6 +87,7 @@ export interface UploadDocumentResult {
   documentId: string
   status: DocumentStatus
   filename: string
+  versionId?: string
   unchanged?: true
   replaced?: true
   skipped?: true
@@ -415,12 +417,13 @@ export async function uploadToShelf(
   }
   const { documentId, filename, stored } = placed
 
-  await recordUploadedVersionOrForget(session, documentId, request, {
+  const version = await recordUploadedVersionOrForget(session, documentId, request, {
     fileId: stored.fileId,
     contentType: storedContentType(upload.file),
     fileSize: stored.fileSize,
     contentHash: stored.contentHash,
     originConversationId: input.originConversationId ?? null,
+    automatic: input.automatic,
     writtenBy: upload.file instanceof File ? undefined : upload.file.writtenBy,
   })
 
@@ -470,6 +473,7 @@ export async function uploadToShelf(
     documentId,
     status: await answeredStatusOf(session, documentId),
     filename,
+    versionId: version.id,
     ...(placed.replaced ? { replaced: true as const } : {}),
     ...ignored,
     ...(staleDraft ? { staleDraft } : {}),

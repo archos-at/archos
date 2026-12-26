@@ -23,12 +23,12 @@ describe('applyProjectProfileFact', () => {
   it('POSTs one add operation at the fact path', async () => {
     fetchMock.mockResolvedValueOnce(Response.json({}))
 
-    await applyProjectProfileFact('p-1', 'oib_edition', 'OIB 2019')
+    await applyProjectProfileFact('p-1', 'project_phase', 'submission_planning')
 
     expect(fetchMock).toHaveBeenCalledWith('/api/projects/p-1/profile/patches', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ patch: [{ op: 'add', path: '/facts/oib_edition', value: 'OIB 2019' }] }),
+      body: JSON.stringify({ patch: [{ op: 'add', path: '/facts/project_phase', value: 'submission_planning' }] }),
     })
   })
 })

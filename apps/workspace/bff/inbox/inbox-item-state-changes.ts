@@ -1,12 +1,15 @@
 import 'server-only'
-import { and, eq, inArray, gt, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
+import { and, eq, inArray, gt, isNotNull, isNull, ne, notInArray, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { inboxItems, type InboxItem, type InboxItemType } from '@/lib/db/schema/inbox'
 import type { ShareableResourceType } from '@/lib/db/schema/resource-shares'
 import { isNotTrue, atInstant, notAfterInstant } from '@/lib/db/predicates'
 import { canonicalItem } from './canonical-rows'
 import { foldedOnItsAnchor, groupAnchorPattern, type InboxTypeScope, isIn, typeFilter } from './inbox-item-predicates'
+import { NEVER_PUT_AWAY } from './inbox-vocabulary'
 import { storedInboxTypesOf } from './types'
+
+const mayBePutAway = notInArray(inboxItems.type, [...NEVER_PUT_AWAY])
 
 const markReadValues = () => ({ readAt: new Date(), count: 0 })
 
@@ -145,6 +148,7 @@ export async function archiveAllInboxItems(
         isNull(inboxItems.archivedAt),
         only.newsUpTo ? and(isIn('news'), notAfterInstant(inboxItems.updatedAt, only.newsUpTo)) : undefined,
         only.itemIds ? inArray(inboxItems.id, [...only.itemIds]) : undefined,
+        mayBePutAway,
         typeFilter(types),
       ),
     )
@@ -249,6 +253,7 @@ export async function archiveInboxItem(
   recipientUserId: string,
   itemId: string,
   types: InboxTypeScope,
+  { outOfReach = false }: { outOfReach?: boolean } = {},
 ): Promise<boolean> {
   const db = getDb()
   const rows = await db
@@ -259,6 +264,7 @@ export async function archiveInboxItem(
         eq(inboxItems.organizationId, organizationId),
         eq(inboxItems.recipientUserId, recipientUserId),
         eq(inboxItems.id, itemId),
+        outOfReach ? undefined : mayBePutAway,
         typeFilter(types),
       ),
     )

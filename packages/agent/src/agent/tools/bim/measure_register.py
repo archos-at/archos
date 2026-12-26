@@ -7,6 +7,7 @@ from pydantic import ValidationError
 
 from agent.common.action_outcome import ActionOutcome
 from agent.common.bff_http import SignedEnvelope
+from agent.common.tool_facts import note_evidence
 from agent.knowledge.ifc_spatial_client import call_spatial_tool
 from agent.knowledge.ifc_spatial_client import open_model
 from agent.knowledge.ifc_spatial_client import resolve_model_source
@@ -361,6 +362,8 @@ async def _measure(
     reply = _reply(name, detail, source, payload, handle)
     if not isinstance(reply, str):
         return reply
+    if not outcome.failed:
+        note_evidence(reply)
     evidence = _measurement_sources(name, payload, source=source, detail=detail)
     handed = await keep_measure_result(name, detail, source, payload, evidence)
     return f"{reply}\n{handed}" if handed else reply

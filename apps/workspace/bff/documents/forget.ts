@@ -7,6 +7,7 @@ import { files } from '@/lib/files/client'
 import { blobsKeptWithDocument } from '@/lib/files/kept-with-document'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { BFF_JOB_PRIORITY, type ForgetDocumentPayload, type JobAttempt } from '@/lib/jobs-queue/types'
+import { keepWordsForProject, wasOpenToProject } from '@/lib/project-decisions/deleted-documents'
 import { declareOrLeaveToReconcile } from './declare-changed'
 import { listFileIdsOnlyOf } from './forget-repository'
 import { releaseSupersededBy } from './repository/person-facts'
@@ -14,10 +15,12 @@ import { releaseSupersededBy } from './repository/person-facts'
 export type DeleteDocumentRow = (executor: DbExecutor) => Promise<number>
 
 export async function eraseDocument(documentId: string, organizationId: string, deleteRow: DeleteDocumentRow): Promise<void> {
+  const openToProject = await wasOpenToProject(organizationId, documentId)
   await withTenant({ organizationId }, () =>
     getDb().transaction(async (tx) => {
       const fileIds = await listFileIdsOnlyOf(documentId, organizationId, tx)
       const blobs = await blobsKeptWithDocument(organizationId, documentId, tx)
+      if (openToProject) await keepWordsForProject(organizationId, documentId, tx)
       if ((await deleteRow(tx)) === 0) throw new NotFoundError()
       const payload: ForgetDocumentPayload = { documentId, fileIds: [...new Set([...fileIds, ...blobs])] }
       await enqueueJob({ kind: 'forget_document', organizationId, payload, priority: BFF_JOB_PRIORITY.interactive }, tx)

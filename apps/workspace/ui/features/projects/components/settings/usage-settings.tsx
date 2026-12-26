@@ -15,6 +15,7 @@ import type { ProjectUsage } from '@/lib/budgets/project-usage'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { settingsCopy } from '@/i18n/namespaces/settings'
 import { formatCredits, formatTokens } from '@/lib/format'
+import { modelName } from '@/lib/model-config/model-makers'
 import { SettingsPanel } from '@/components/settings/settings-panel'
 import { ActivityPanel, type ProjectActivityView } from '../overview/activity-panel'
 
@@ -100,7 +101,9 @@ export function UsageSettings({ projectId, usage, activity, canEditLimit }: Usag
                 {usage.perModel.map((entry) => (
                   <Item key={entry.model}>
                     <ItemContent>
-                      <ItemTitle className="font-mono text-xs">{entry.model}</ItemTitle>
+                      <ItemTitle className="text-xs" title={entry.model}>
+                        {modelName(entry.model)}
+                      </ItemTitle>
                     </ItemContent>
                     <ItemActions className="text-muted-foreground gap-4 text-xs tabular-nums">
                       <span>{t('project.usage.requests', { count: entry.month.events })}</span>

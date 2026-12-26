@@ -36,7 +36,7 @@ describe('ConnectAgentCard', () => {
     render(<ConnectAgentCard state={F.notConfigured} guideHref={GUIDE} />)
 
     const notice = screen.getByTestId('connect-agent-notice')
-    expect(notice).toHaveTextContent('Not available on this installation')
+    expect(notice).toHaveTextContent('Your own assistants are not switched on')
     expect(notice).not.toHaveTextContent(/WORKOS|AUTHKIT/i)
     expect(screen.queryByRole('tab')).not.toBeInTheDocument()
   })

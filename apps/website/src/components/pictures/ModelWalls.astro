@@ -1,0 +1,11 @@
+---
+// Traced on the drawing, in its own pixels.
+const WALLS = [
+  { hidden: true, shape: 'M1144 339 1322 237V311L1144 412Z' },
+  { hidden: true, shape: 'M1322 237 1407 288V358L1322 311Z' },
+  { hidden: false, shape: 'M1230 393 1407 291V358L1230 460Z' },
+  { hidden: false, shape: 'M1144 339 1226 385 1230 393V460L1144 412Z' },
+];
+---
+
+{WALLS.map(({ hidden, shape }, i) => <path class:list={['model-wall fades', { 'is-hidden': hidden }]} data-wall-shape={i} d={shape} />)}

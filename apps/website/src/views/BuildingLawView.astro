@@ -1,5 +1,4 @@
 ---
-import { Image } from 'astro:assets';
 import BaseLayout from '../layouts/BaseLayout.astro';
 import CTABand from '../components/CTABand.astro';
 import FAQ from '../components/FAQ.astro';
@@ -8,6 +7,7 @@ import Hero from '../components/Hero.astro';
 import InfoList from '../components/InfoList.astro';
 import SectionIntro from '../components/SectionIntro.astro';
 import TextLink from '../components/TextLink.astro';
+import NotesPicture from '../components/pictures/NotesPicture.astro';
 import GuidelineMap from '../components/knowledge/GuidelineMap.astro';
 import { STATE_SLUGS, glossaryPath, statePath } from '../i18n/knowledge-paths';
 import { navigation } from '../i18n/nav';
@@ -16,7 +16,6 @@ import { localePath, type Locale } from '../i18n/paths';
 import { format, t } from '../i18n/ui';
 import { GUIDELINES_AS_OF, editionGroups, guidelinesOf, type Part } from '../lib/guideline-editions';
 import { withName } from '../lib/identity';
-import { productImages, SCREENSHOT_QUALITY, SCREENSHOT_WIDTHS, SIZES } from '../lib/media';
 import { postOfPage } from '../lib/page-posts';
 
 interface Props {
@@ -102,14 +101,7 @@ const pending = c.pending.cases
     <SectionIntro title={c.intro.title} lead={c.intro.lead} text={c.intro.text}>
       <TextLink href={postOfPage('buildingLaw', locale)} arrow>{c.intro.postLink}</TextLink>
     </SectionIntro>
-    <Image
-      src={productImages.floorPlanQuery}
-      widths={SCREENSHOT_WIDTHS}
-      sizes={SIZES.container}
-      quality={SCREENSHOT_QUALITY}
-      alt={c.intro.imageAlt}
-      style="display: block; width: 100%; height: auto; margin: var(--space-8) 0 var(--space-16); background: var(--surface-sunken);"
-    />
+    <div class="law-picture"><NotesPicture locale={locale} alt={c.intro.imageAlt} /></div>
     <FeatureTiles items={c.items} columns={3} />
   </section>
 
@@ -133,6 +125,7 @@ const pending = c.pending.cases
 </BaseLayout>
 
 <style>
+  .law-picture { margin-block: var(--space-12) var(--space-16); }
   .bl-anchor { scroll-margin-top: var(--space-24); }
   :global(.bl-intro) { margin-bottom: var(--space-12); }
   .bl-register { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--space-8); margin: 0; padding: 0; list-style: none; }

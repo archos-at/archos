@@ -1,0 +1,15 @@
+---
+# area: bim
+# date: 2026-12-25
+improvements:
+  - >
+    The requirement check of a building model and the 3D model are one
+    picture: numbers tie each line of the list to its place, and the building
+    opens at the storey you look at.
+  - >
+    When you open the model from an answer in which ARCHOS judged elements,
+    what it judged stands on top, unmet requirements first. Arrows walk
+    through every place, each with its measured value.
+  - >
+    Below stand the values the model itself holds, smallest first, and the
+    elements without one. A place becomes an annotation with one click.

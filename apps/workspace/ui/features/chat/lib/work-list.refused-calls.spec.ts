@@ -58,7 +58,7 @@ describe.each([
       { calls: 2, misses: 0, failed: 0, marks: [{ verb: 'law' }, { verb: 'search' }] },
     ])
     expect(openPoints(tDe, workRounds(steps))).toEqual([])
-    expect(derivationOverview(steps, [])).toMatchObject({ steps: 1, failed: 0, open: 0 })
+    expect(derivationOverview(steps, [])).toMatchObject({ steps: 2, failed: 0, open: 0 })
   })
 
   test('a round of nothing but refused calls is no step of its own; the next one says what it was for', () => {
@@ -80,12 +80,12 @@ describe.each([
   test('the calls of a script count as made good by a later run of it', () => {
     const script = seen(foldScene(repeatedScriptScene()))
     expect(idsOf(script)).toEqual(['call:s4', 'call:s5'])
-    expect(derivationOverview(script, [])).toMatchObject({ steps: 1, failed: 0, open: 0 })
+    expect(derivationOverview(script, [])).toMatchObject({ steps: 2, failed: 0, open: 0 })
   })
 
   test('a call the agent gave up stays, in plain words', () => {
     const given = seen(foldScene(givenUpCallScene()))
-    expect(derivationOverview(given, [])).toMatchObject({ steps: 2, failed: 3 })
+    expect(derivationOverview(given, [])).toMatchObject({ steps: 4, failed: 3 })
     const parts = Object.fromEntries(rowsOf(given).map((row) => [row.id, workParts(tDe, row.action)]))
     expect(parts['call:r2']).toMatchObject({
       result: 'fehlgeschlagen',

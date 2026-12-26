@@ -90,16 +90,27 @@ describe("the answer's places on the plan beside the chat (decision 16)", () => 
     render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" />)
     const layer = await screen.findByTestId('plan-answer-1')
 
-    expect(within(layer).getAllByTestId('plan-answer-letter').map((letter) => letter.textContent)).toEqual(['A', 'B'])
+    expect(within(layer).getAllByTestId('plan-answer-letter').map((letter) => letter.dataset.letter)).toEqual(['A', 'B'])
     const regions = within(layer).getAllByTestId('plan-answer-region')
-    expect(regions).toHaveLength(1)
+    expect(regions).toHaveLength(2)
     const rings = within(layer).getAllByTestId('plan-answer-ring')
     expect(rings.map((ring) => ring.dataset.unsure ?? null)).toEqual([null, 'true'])
-    for (const mark of [...rings, ...regions]) expect(mark.className).toContain('plan-evidence')
+    for (const mark of rings) expect(mark.className).toContain('plan-evidence')
     for (const mark of [...rings, ...regions, ...within(layer).getAllByTestId('plan-answer-letter')]) {
       expect(mark.getAttribute('style') ?? '').not.toContain('--person')
     }
-    for (const letter of within(layer).getAllByTestId('plan-answer-letter')) expect(letter.firstElementChild).toHaveClass('bg-paper-ink')
+  })
+
+  it('opens one counted place when its ring is pressed, and goes home when that is pressed again', async () => {
+    render(<DocumentView placement="beside" file={mockFile} projectId="proj-1" />)
+    const [ring] = await screen.findAllByTestId('plan-answer-ring')
+    fireEvent.click(ring!)
+
+    const opened = await screen.findByTestId('plan-answer-counted')
+    expect(opened).toHaveAttribute('aria-pressed', 'true')
+    expect(opened).toHaveAccessibleName('1 of 1')
+    fireEvent.click(opened)
+    expect(useAnswerOnPlan.getState().pointed).toBeNull()
   })
 
   it('points from a letter on the plan to the same letter in the answer, and lights the one the text points at', async () => {

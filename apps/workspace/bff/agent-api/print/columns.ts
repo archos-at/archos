@@ -2,7 +2,11 @@ import type { OperationName } from '../catalog'
 import { isRecord } from '../json-record'
 import { bimElement, bimModels } from './bim-layouts'
 import { callOfRoute } from './call'
+import { cadChange, cadCheck, cadRead, cadShow } from './cad'
+import { officeReports } from './cad-reports'
+import { cadReleases, officeUpdates } from './cad-updates'
 import { isEmpty, type Row } from './cell'
+import { connectedComputers, modelCopies, modelSharing } from './connected-models'
 import { connector, connectorDirectory, connectors, connectorsInChat, foundTools, memberConnectors } from './connector-layouts'
 import { at, byteSize, type Chosen, column, counted, dayColumn, factLine, type Layout, list, namesOf, onlyFrom, record, titled, totalOf, unconfirmedNewer, within } from './layout'
 import { revisionCompare } from './revision-layouts'
@@ -10,7 +14,7 @@ import { citedSources, wikiPage } from './wiki-page-layout'
 import { classification, overview, projectMembers, projectRecord, projects, recordedPeople } from './project-layouts'
 import { moreFollow, words } from './shape'
 import { type Column, recordsIn } from './table'
-import { INBOX_COLUMNS, MARK_COLUMNS, projectIssue, projectIssues, RUN_COLUMNS, TEMPLATE_COLUMNS, WAITING_ON_COLUMNS } from './work-layouts'
+import { decision, decisions, decisionFolders, INBOX_COLUMNS, MARK_COLUMNS, projectIssue, projectIssues, RUN_COLUMNS, TEMPLATE_COLUMNS, WAITING_ON_COLUMNS } from './work-layouts'
 
 const whyItCalls = (attention: unknown): string | null => {
   if (at(attention, 'waits') === true) return 'waits for their answer'
@@ -392,6 +396,11 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'project-record-get': recordedPeople,
   'classification-evaluate': classification,
   'project-list': projects,
+  'cad-read': cadRead,
+  'cad-change-preview': cadChange,
+  'cad-change-withdraw': cadChange,
+  'cad-check': cadCheck,
+  'cad-show': cadShow,
   'conversation-list': list('conversations', 'conversations', CONVERSATION_COLUMNS),
   'inbox-list': list('items', 'inbox items', INBOX_COLUMNS, (body) => ({
     facts: [...onlyFrom(body, 'items that came or changed'), ...(factLine('In the whole inbox', [...counted({ pending: body.pending }), ...counted(body.counts)]).facts ?? [])],
@@ -417,10 +426,19 @@ export const CHOSEN_COLUMNS: Partial<Record<OperationName, Chosen>> = {
   'task-template-list': list('templates', 'task templates', TEMPLATE_COLUMNS),
   'project-annotation-list': projectIssues,
   'project-upload-list': uploads,
+  'project-decision-list': decisions,
+  'project-decision-get': decision,
+  'project-decision-folders': decisionFolders,
   'project-issue-get': projectIssue,
   'project-issue-chat-list': list('issues', 'issues', [column('messageId'), ...MARK_COLUMNS]),
   'project-issue-assignee-list': list('people', 'people', [column('userId'), column('name'), column('email'), column('is the person', 'you')]),
   'release-note-list': releaseNotes,
+  'organization-model-sharing-get': modelSharing,
+  'organization-computers-get': connectedComputers,
+  'organization-cad-updates-get': officeUpdates,
+  'organization-cad-reports-get': officeReports,
+  'platform-cad-releases-get': cadReleases,
+  'organization-model-copies-get': modelCopies,
   'project-parties-get': list('parties', 'parties', PARTY_COLUMNS, partyRulesAndRoles),
   'project-topics-get': list('topics', 'topics', TOPIC_COLUMNS, (body) => ({ facts: topicsReadOnly(body) })),
   'project-topic-get': list('mails', 'e-mails', TOPIC_MAIL_COLUMNS, topicPage),

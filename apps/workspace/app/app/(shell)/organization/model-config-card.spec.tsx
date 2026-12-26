@@ -1,14 +1,53 @@
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, test, vi } from 'vitest'
-import { render, screen, waitFor } from '@/test-utils'
+import { afterEach, beforeEach, describe, expect, it, test, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@/test-utils'
+import { I18nProvider } from '@/i18n'
 import { ModelConfigCard } from './model-config-card'
 
-const GROUP = {
-  id: 'answers',
-  label: 'Answers',
-  description: 'Writes the answer',
-  requirements: { requiredParameters: [], minContextLength: 0 },
+const GROUP = { label: '', description: '', requirements: { requiredParameters: [], minContextLength: 0 } }
+
+const config = {
+  agentGroups: [{ id: 'agent', ...GROUP }, { id: 'small', ...GROUP }],
+  defaults: { agent: 'anthropic/claude-opus-5.5', small: 'openai/gpt-6-luna' },
+  modelNames: { 'anthropic/claude-opus-5.5': 'Claude Opus 5.5', 'openai/gpt-6-luna': 'GPT-6 Luna' },
+  catalogSource: null,
+  zdrOnly: false,
+  zdrApplicable: true,
+  zdrCoverage: null,
+  activeVersion: null,
 }
+const versions = {
+  versions: [{ id: 'v1', version: 1, overrides: { small: { model: 'openai/gpt-6-luna' } }, comment: null, createdBy: 'u', createdAt: '2026-12-20T10:00:00Z' }],
+  activeVersionId: null,
+}
+
+afterEach(() => vi.unstubAllGlobals())
+
+describe('the models an office uses', () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => Response.json(url.startsWith('/api/organization/model-config/versions') ? versions : config))
+    )
+  })
+
+  it('are named as a person reads them, with the id only for whoever points at it', async () => {
+    render(
+      <I18nProvider initialLocale="en">
+        <ModelConfigCard />
+      </I18nProvider>
+    )
+    const chat = await screen.findByTestId('model-name-agent')
+    expect(chat).toHaveTextContent(/^Claude Opus 5\.5$/)
+    expect(chat.getAttribute('title')).toBe('anthropic/claude-opus-5.5')
+    expect(screen.getByTestId('model-name-small')).toHaveTextContent(/^GPT-6 Luna$/)
+    expect(screen.queryByText(/anthropic\/|openai\//)).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Version history/ }))
+    const entry = await screen.findByText(/^Helper tasks: GPT-6 Luna$/)
+    expect(entry.getAttribute('title')).toBe('openai/gpt-6-luna')
+  })
+})
 
 function stubOffice(): void {
   const office = { zdrOnly: false }
@@ -22,11 +61,11 @@ function stubOffice(): void {
       }
       if (url.startsWith('/api/organization/model-config/models')) {
         return Response.json({
-          models: [{ id: 'vendor/chosen', name: 'Chosen', contextLength: 8192, creditsPerRequest: null, zdrSafe: true }],
+          models: [{ id: 'vendor/chosen', name: 'Chosen One', contextLength: 8192, creditsPerRequest: null, zdrSafe: true }],
         })
       }
       return Response.json({
-        agentGroups: [GROUP],
+        agentGroups: [{ id: 'answers', label: 'Answers', description: 'Writes the answer', requirements: GROUP.requirements }],
         defaults: { answers: 'vendor/default' },
         catalogSource: null,
         zdrOnly: office.zdrOnly,
@@ -36,10 +75,8 @@ function stubOffice(): void {
   )
 }
 
-afterEach(() => vi.unstubAllGlobals())
-
 describe('ModelConfigCard', () => {
-  test('keeps a model chosen but not saved yet when the zero-retention switch is turned', async () => {
+  test('keeps a model chosen but not saved yet, by its name, when the zero-retention switch is turned', async () => {
     stubOffice()
     const user = userEvent.setup()
     render(<ModelConfigCard />)
@@ -50,7 +87,8 @@ describe('ModelConfigCard', () => {
     await user.click(screen.getByRole('switch'))
 
     await waitFor(() => expect(screen.getByRole('switch')).toBeChecked())
-    expect(screen.getByText('vendor/chosen')).toBeInTheDocument()
+    expect(screen.getByTestId('model-name-answers')).toHaveTextContent(/^Chosen One$/)
+    expect(screen.getByTestId('model-name-answers').getAttribute('title')).toBe('vendor/chosen')
     expect(screen.getByRole('button', { name: 'Save as new version' })).toBeInTheDocument()
   })
 })

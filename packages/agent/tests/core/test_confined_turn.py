@@ -17,7 +17,7 @@ PATCH = {
     "type": "project_profile_patch",
     "title": "Projektkontext aktualisieren: Honorar",
     "rationale": "Laut Honorarvertrag.",
-    "patch": [{"op": "add", "path": "/facts/gebaeudeklasse", "value": "GK4"}],
+    "patch": [{"op": "add", "path": "/facts/building_class@bldg1", "value": 4}],
 }
 
 
@@ -138,7 +138,7 @@ class TestTheReflectionStageSeesWhatEarlierTurnsWereShown:
 
         result = await cr._load_setup(
             types.SimpleNamespace(organization_id="org", user_id="u1"),
-            types.SimpleNamespace(query_text="q", subject=None),
+            types.SimpleNamespace(query_text="q", subject=None, asked_on_computer=None),
             [],
             conversation_id="c1",
             thread_id="t1",

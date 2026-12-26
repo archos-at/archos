@@ -96,6 +96,23 @@
         "shape": "bim-model-shape-get"
       }
     },
+    "cad-change": {
+      "discriminator": "act",
+      "defaultValue": null,
+      "routes": {
+        "preview": "cad-change-preview",
+        "apply": "cad-change-apply",
+        "revert": "cad-change-revert",
+        "withdraw": "cad-change-withdraw",
+        "check": "cad-check",
+        "show": "cad-show",
+        "publish": "cad-publish",
+        "link": "cad-link",
+        "unlink": "cad-unlink",
+        "sharing": "cad-sharing",
+        "copies-delete": "cad-copies-delete"
+      }
+    },
     "connector-setup-change": {
       "discriminator": "act",
       "defaultValue": null,
@@ -120,6 +137,7 @@
         "confidential-release": "organization-confidential-release-set",
         "member-connectors": "organization-member-connectors-set",
         "deleted-folder-content": "organization-deleted-folder-content-set",
+        "model-sharing": "organization-model-sharing-set",
         "download-log-retention": "organization-download-log-retention-set",
         "web-search": "organization-web-search-set"
       }
@@ -681,7 +699,13 @@
         "project-topic-rename": "project-memory-topic-rename",
         "organization-update": "organization-memory-update",
         "organization-delete": "organization-memory-delete",
-        "extract-experience": "project-experience-extract"
+        "extract-experience": "project-experience-extract",
+        "decision-record": "project-decision-record",
+        "decision-correct": "project-decision-correct",
+        "decision-decide": "project-decision-decide",
+        "decision-replaces": "project-decision-replaces-set",
+        "decision-answer": "project-decision-answer",
+        "decision-attach": "project-decision-attachments-set"
       }
     },
     "memory-get": {
@@ -690,7 +714,8 @@
       "routes": {
         "project": "project-memory-list",
         "personal": "personal-memory-list",
-        "organization": "organization-memory-list"
+        "organization": "organization-memory-list",
+        "decision-folders": "project-decision-folders"
       }
     },
     "norm-sort": {
@@ -714,7 +739,10 @@
         "settings": "organization-settings-update",
         "instructions": "organization-instructions-set",
         "model-config": "organization-model-config-set",
-        "model-config-activate": "organization-model-config-version-activate"
+        "model-config-activate": "organization-model-config-version-activate",
+        "computer-end": "organization-computer-end",
+        "cad-updates": "organization-cad-updates-set",
+        "cad-reports": "organization-cad-reports-set"
       }
     },
     "organization-get": {
@@ -726,6 +754,10 @@
         "download-log": "organization-download-log-list",
         "conventions": "office-conventions-list",
         "holds": "hold-list",
+        "computers": "organization-computers-get",
+        "model-copies": "organization-model-copies-get",
+        "cad-updates": "organization-cad-updates-get",
+        "cad-reports": "organization-cad-reports-get",
         "usage": "organization-usage-get",
         "usage-notice": "organization-usage-notice-get",
         "budgets": "organization-budget-get"
@@ -757,6 +789,7 @@
         "confidential-release": "organization-confidential-release-get",
         "member-connectors": "organization-member-connectors-get",
         "deleted-folder-content": "organization-deleted-folder-content-get",
+        "model-sharing": "organization-model-sharing-get",
         "widget-token": "widget-token-get"
       }
     },
@@ -789,6 +822,15 @@
         "topic-rename": "personal-memory-topic-rename",
         "topic-delete": "personal-memory-topic-delete",
         "clear": "personal-memory-clear"
+      }
+    },
+    "platform-cad-release": {
+      "discriminator": "act",
+      "defaultValue": "get",
+      "routes": {
+        "get": "platform-cad-releases-get",
+        "rollout": "platform-cad-release-rollout-set",
+        "withdraw": "platform-cad-release-withdraw"
       }
     },
     "preference-change": {
@@ -850,7 +892,9 @@
         "base": "project-base-get",
         "findings": "project-document-findings",
         "document-roles": "document-role-list",
-        "brief": "cross-project-brief"
+        "brief": "cross-project-brief",
+        "decisions": "project-decision-list",
+        "decision": "project-decision-get"
       }
     },
     "project-intake-change": {
@@ -890,7 +934,8 @@
         "person-erase": "project-person-delete",
         "base-confirm": "project-base-confirm",
         "delete": "project-delete",
-        "restore": "project-restore"
+        "restore": "project-restore",
+        "decision-folder": "project-decision-folder-rename"
       }
     },
     "proposal-change": {
@@ -1040,6 +1085,89 @@
     },
     "project-create": {
       "body": true
+    },
+    "project-decision-answer": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-attachments-set": {
+      "params": [
+        "decisionId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-correct": {
+      "params": [
+        "decisionId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-decide": {
+      "params": [
+        "decisionId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-folder-rename": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-folders": {
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-get": {
+      "params": [
+        "decisionId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-list": {
+      "query": [
+        "standing",
+        "folder",
+        "query",
+        "forEverybody",
+        "waitingForMe",
+        "nearTo",
+        "asFiles",
+        "limit",
+        "cursor"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-record": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "project-decision-replaces-set": {
+      "params": [
+        "decisionId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "project-delete": {
       "body": true,
@@ -2659,6 +2787,7 @@
         "assignee",
         "due",
         "order",
+        "anchor",
         "projectId",
         "since",
         "limit",
@@ -3162,7 +3291,8 @@
     "inbox-waiting-on-remind": {
       "params": [
         "id"
-      ]
+      ],
+      "body": true
     },
     "memory-note-create": {
       "body": true
@@ -3695,9 +3825,7 @@
     "bim-checks-export": {
       "query": [
         "modelId",
-        "model",
-        "buildingClass",
-        "mainUse"
+        "model"
       ],
       "renamed": {
         "projectId": "params.id"
@@ -3736,6 +3864,85 @@
       "params": [
         "modelId"
       ]
+    },
+    "cad-change-apply": {
+      "params": [
+        "changeId"
+      ],
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-change-preview": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-change-revert": {
+      "params": [
+        "changeId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-change-withdraw": {
+      "params": [
+        "changeId"
+      ],
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-check": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-copies-delete": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-link": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-publish": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-read": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-sharing": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-show": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
+    },
+    "cad-unlink": {
+      "body": true,
+      "renamed": {
+        "projectId": "params.id"
+      }
     },
     "diagram-file": {
       "body": true,
@@ -3899,9 +4106,23 @@
     "organization-budget-set": {
       "body": true
     },
+    "organization-cad-reports-get": {},
+    "organization-cad-reports-set": {
+      "body": true
+    },
+    "organization-cad-updates-get": {},
+    "organization-cad-updates-set": {
+      "body": true
+    },
     "organization-colleague-invite": {
       "body": true
     },
+    "organization-computer-end": {
+      "params": [
+        "deviceId"
+      ]
+    },
+    "organization-computers-get": {},
     "organization-confidential-release-get": {},
     "organization-confidential-release-set": {
       "body": true
@@ -3983,11 +4204,16 @@
       ]
     },
     "organization-model-config-version-list": {},
+    "organization-model-copies-get": {},
     "organization-model-search": {
       "query": [
         "group",
         "q"
       ]
+    },
+    "organization-model-sharing-get": {},
+    "organization-model-sharing-set": {
+      "body": true
     },
     "organization-role-create": {
       "body": true
@@ -4125,6 +4351,19 @@
       ]
     },
     "platform-audit-portal-link": {},
+    "platform-cad-release-rollout-set": {
+      "params": [
+        "version"
+      ],
+      "body": true
+    },
+    "platform-cad-release-withdraw": {
+      "params": [
+        "version"
+      ],
+      "body": true
+    },
+    "platform-cad-releases-get": {},
     "platform-card-list": {},
     "platform-citation-health-export": {
       "query": [
@@ -4572,6 +4811,11 @@
     "bim-model-shape-get",
     "bim-model-source-get",
     "bin-entry-run-get",
+    "cad-change-preview",
+    "cad-change-withdraw",
+    "cad-check",
+    "cad-read",
+    "cad-show",
     "citation-format",
     "citation-style-get",
     "classification-evaluate",
@@ -4677,6 +4921,9 @@
     "office-shelf-folder-norms-list",
     "office-shelf-root-sort-get",
     "organization-budget-get",
+    "organization-cad-reports-get",
+    "organization-cad-updates-get",
+    "organization-computers-get",
     "organization-confidential-release-get",
     "organization-countries-get",
     "organization-deleted-folder-content-get",
@@ -4689,7 +4936,9 @@
     "organization-memory-list",
     "organization-model-config-get",
     "organization-model-config-version-list",
+    "organization-model-copies-get",
     "organization-model-search",
+    "organization-model-sharing-get",
     "organization-role-list",
     "organization-settings-get",
     "organization-storage-get",
@@ -4706,6 +4955,7 @@
     "platform-answer-feedback-export",
     "platform-answer-feedback-get",
     "platform-answer-feedback-options-get",
+    "platform-cad-releases-get",
     "platform-card-list",
     "platform-citation-health-export",
     "platform-citation-health-get",
@@ -4753,6 +5003,9 @@
     "project-base-get",
     "project-cleanup-propose",
     "project-consistency-check",
+    "project-decision-folders",
+    "project-decision-get",
+    "project-decision-list",
     "project-document-findings",
     "project-folder-access-get",
     "project-folder-bin-list",

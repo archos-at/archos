@@ -10,6 +10,8 @@ export interface BimHighlightSpec {
   match?: Record<string, unknown>
   label: string
   status: BimHighlightStatus
+  /** The reading of the model the verdict is about. */
+  ruleId?: string
 }
 
 export function useBimHighlightGroups(
@@ -21,11 +23,7 @@ export function useBimHighlightGroups(
 
   useEffect(() => {
     const groups: BimHighlightSpec[] = JSON.parse(key)
-    const literal = groups.map((group) => ({
-      globalIds: group.globalIds ?? [],
-      label: group.label,
-      status: group.status,
-    }))
+    const literal = groups.map(({ match: _match, globalIds = [], ...said }) => ({ ...said, globalIds }))
     if (!modelId || !groups.some((group) => group.match)) {
       setResolved({ data: literal, isLoading: false, error: null })
       return
@@ -45,11 +43,7 @@ export function useBimHighlightGroups(
         }
         try {
           const elements = await walkBimElements(modelId, group.match, controller.signal)
-          next.push({
-            globalIds: elements.map((element) => element.globalId),
-            label: group.label,
-            status: group.status,
-          })
+          next.push({ ...literal[index], globalIds: elements.map((element) => element.globalId) })
         } catch {
           failed = true
           next.push(literal[index])

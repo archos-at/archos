@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-23
+fixes:
+  - >
+    A model copied from Archicad now says the same thing everywhere it is shown: which version is the newest, whether
+    copying is on and since when, and which version answers read. A copy no longer shows as "Published" or "Draft".

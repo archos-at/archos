@@ -395,23 +395,6 @@
   },
   {
     "type": "dependency",
-    "from": "ui/features/cards/components/ifc-data-cards/ifc-compliance-card.tsx",
-    "to": "ui/features/bim/hooks/use-bim-model.ts",
-    "unresolvedTo": "@/features/bim/hooks/use-bim-model",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
     "from": "ui/features/cards/components/ifc-data-cards/ifc-diff-card.tsx",
     "to": "ui/features/bim/lib/model-index.ts",
     "unresolvedTo": "@/features/bim/lib/model-index",
@@ -569,23 +552,6 @@
     "from": "ui/features/cards/components/RevisionCompareCard.tsx",
     "to": "ui/features/documents/components/revision-compare/lib/tint.ts",
     "unresolvedTo": "@/features/documents/components/revision-compare/lib/tint",
-    "dependencyTypes": [
-      "aliased",
-      "aliased-tsconfig",
-      "aliased-tsconfig-paths",
-      "local",
-      "import"
-    ],
-    "rule": {
-      "severity": "error",
-      "name": "feature-deep-import"
-    }
-  },
-  {
-    "type": "dependency",
-    "from": "ui/features/cards/components/RevisionCompareCard.tsx",
-    "to": "ui/features/knowledge/components/page-place-button.tsx",
-    "unresolvedTo": "@/features/knowledge/components/page-place-button",
     "dependencyTypes": [
       "aliased",
       "aliased-tsconfig",

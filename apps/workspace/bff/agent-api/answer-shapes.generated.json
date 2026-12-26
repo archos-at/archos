@@ -889,7 +889,8 @@
   "bim-model-get": [
     "{",
     "  id: string; arrivedAt: string; displayName: string | null; documentId: string; elementCount: number;",
-    "  errorMessage: string | null; filename: string; projectId: string | null; schemaVersion: string | null;",
+    "  errorMessage: string | null; extractedAt: string | null; filename: string;",
+    "  newerVersion: \"failed\" | \"reading\" | null; projectId: string | null; schemaVersion: string | null;",
     "  searchKeysIndexed: boolean; status: \"extracting\" | \"failed\" | \"pending\" | \"ready\";",
     "  summary: BimModelSummary | null; updatedAt: string;",
     "}",
@@ -931,20 +932,22 @@
     "BimUnit = { siScale: number; symbol: string }"
   ],
   "bim-model-list": [
-    "{ models: ListedBimModel[]; nextCursor: string | null }",
-    "ListedBimModel = {",
+    "{ models: Model[]; nextCursor: string | null }",
+    "Model = {",
     "  id: string; arrivedAt: string; displayName: string | null; documentId: string; elementCount: number;",
-    "  errorMessage: string | null; filename: string; projectId: string | null; schemaVersion: string | null;",
+    "  errorMessage: string | null; extractedAt: string | null; filed: FiledState | null; filename: string;",
+    "  newerVersion: \"failed\" | \"reading\" | null; projectId: string | null; schemaVersion: string | null;",
     "  searchKeysIndexed: boolean; shelf: \"office\" | \"project\";",
     "  status: \"extracting\" | \"failed\" | \"pending\" | \"ready\"; summary: BimModelDigest | BimModelSummary | null;",
     "  updatedAt: string;",
     "}",
+    "FiledState = { at: string; by: string | null; copied: boolean; version: number }",
     "BimModelDigest = {",
     "  buildingNames: string[]; fileSizeBytes: number; projectName: string | null; quantityTotals: QuantityTotal;",
     "  schema: string | null; siteName: string | null; storeys: Storey[]; totals: Total;",
     "}",
     "BimModelSummary = {",
-    "  buildingNames: string[]; fileSizeBytes: number; header: BimHeader; health: BimHealth | null;",
+    "  buildingNames: string[]; fileSizeBytes: number; header: BimHeader; health: BimHealth {…} | null;",
     "  materialNames: string[]; parseMs: number; projectName: string | null; propertySetNames: string[];",
     "  quantitySetNames: string[]; quantityTotals: QuantityTotal; schema: string | null; siteName: string | null;",
     "  spatial: BimSpatialNode {…} | null; storeys: BimStorey {…}[]; totals: Total; truncatedAt: number | null;",
@@ -956,7 +959,9 @@
     "BimHeader = {",
     "  author: string[]; description: string[]; name: string | null; organization: string[];",
     "  originatingSystem: string | null; preprocessorVersion: string | null; timeStamp: string | null;",
-    "}",
+    "}"
+  ],
+  "bim-model-list#BimHealth": [
     "BimHealth = {",
     "  issues: BimIssue {…}[]; score: number; totals: { error: number; info: number; warning: number };",
     "}"
@@ -989,11 +994,10 @@
   ],
   "bim-model-query": [
     "{",
-    "  caveat?: string | null; comparedWith?: string; comparison?: BimComparison; compliance?: BimRuleResult[];",
-    "  complianceChanges?: BimComplianceChange[]; complianceShoppingList?: ComplianceShoppingList[];",
-    "  complianceSummary?: BimComplianceSummary; element?: Element {…} | null; elements?: BimElementListRow {…}[];",
-    "  groups?: BimGroupedCount {…}[]; health?: BimHealth {…}; model: Model {…};",
-    "  op: \"aggregate\" | \"compare\" | \"compliance-diff\" | \"compliance\" | \"element\" | \"elements\" | (7 more values);",
+    "  caveat?: string | null; comparison?: BimComparison; compliance?: BimSubjectReadings[];",
+    "  complianceShoppingList?: BimMissingTotal[]; complianceSummary?: BimReadingSummary; element?: Element | null;",
+    "  elements?: BimElementListRow[]; groups?: BimGroupedCount[]; health?: BimHealth {…}; model: Model {…};",
+    "  op: \"aggregate\" | \"compare\" | \"compliance\" | \"element\" | \"elements\" | \"health\" | (6 more values);",
     "  overview?: BimModelSummary {…}; profileSuggestions?: BimProfileSuggestion {…}[];",
     "  properties?: BimPropertyCatalogEntry {…}[];",
     "  propertyScan?: { complete: boolean; scanned: number; total: number }; schedule?: BimRoomSchedule {…};",
@@ -1005,21 +1009,30 @@
     "  counts: { added: number; changed: number; removed: number }; removed: BimElementRef {…}[];",
     "  totals: { base: number; revision: number }; truncated: boolean; unchangedCount: number;",
     "}",
-    "BimRuleResult = {",
-    "  applicable: boolean; clause: string; failed: number; failures: BimElementVerdict {…}[]; hint?: string;",
-    "  missing: BimMissingProperty {…}[]; notApplicableReason?: string; passed: number; richtlinie: string;",
-    "  ruleId: string; thresholdDe: string; titleDe: string; truncated: boolean; undecidable: number;",
-    "  unknowns: BimElementVerdict {…}[];",
+    "BimSubjectReadings = {",
+    "  missing: BimMissingProperty {…}[]; read: number; readings: BimReadingGroup {…}[]; ruleId: string;",
+    "  titleDe: string; truncated: boolean; unknowns: BimUnreadElement {…}[]; unread: number;",
     "}",
-    "BimComplianceChange = {",
-    "  after: { failed: number; passed: number; undecidable: number };",
-    "  before: { failed: number; passed: number; undecidable: number }; richtlinie: string; ruleId: string;",
-    "  titleDe: string; trend: \"broken\" | \"decidable\" | \"gone\" | \"moved\" | \"resolved\" | \"undecidable\";",
+    "BimMissingTotal = { elements: number; path: string; rules: string[] }",
+    "BimReadingSummary = {",
+    "  elementsRead: number; elementsUnread: number; subjects: number; subjectsWithGaps: number;",
+    "  subjectsWithoutElements: number;",
     "}",
-    "ComplianceShoppingList = { elements: number; path: string; rules: string[] }",
-    "BimComplianceSummary = {",
-    "  elementsFailed: number; elementsUndecidable: number; rulesApplicable: number; rulesEmpty: number;",
-    "  rulesFailing: number; rulesNotApplicable: number; rulesPassing: number; rulesUndecidable: number;",
+    "Element = {",
+    "  id: number; bounds: [number, number, number, number, number, number] | null;",
+    "  classifications: BimClassification {…}[]; containerKind: string | null; containerName: string | null;",
+    "  expressId: number; globalId: string; ifcType: string; materials: string[]; modelId: string;",
+    "  name: string | null; objectType: string | null; predefinedType: string | null;",
+    "  properties: Record<string, Record<string, boolean | number | string | null>>;",
+    "  quantities: Record<string, Record<string, number>>; searchKeys: Record<string, string[]> | null;",
+    "  storeyGlobalId: string | null; storeyName: string | null; tag: string | null; typeName: string | null;",
+    "}",
+    "BimElementListRow = {",
+    "  expressId: number; globalId: string; ifcType: string; materials: string[]; name: string | null;",
+    "  predefinedType: string | null; storeyName: string | null; tag: string | null; typeName: string | null;",
+    "}",
+    "BimGroupedCount = {",
+    "  elements: number; key: string | null; measured: number; metric: number | null; truncated: boolean;",
     "}"
   ],
   "bim-model-query#BimChangedElement": [
@@ -1031,30 +1044,13 @@
   "bim-model-query#BimClassification": [
     "BimClassification = { identification: string | null; name: string | null; system: string | null }"
   ],
-  "bim-model-query#BimElementListRow": [
-    "BimElementListRow = {",
-    "  expressId: number; globalId: string; ifcType: string; materials: string[]; name: string | null;",
-    "  predefinedType: string | null; storeyName: string | null; tag: string | null; typeName: string | null;",
-    "}"
-  ],
   "bim-model-query#BimElementRef": [
     "BimElementRef = { globalId: string; ifcType: string; name: string | null; storeyName: string | null }"
-  ],
-  "bim-model-query#BimElementVerdict": [
-    "BimElementVerdict = {",
-    "  globalId: string; name: string | null; reading: string; status: \"fail\" | \"pass\" | \"undecidable\";",
-    "  storeyName: string | null;",
-    "}"
   ],
   "bim-model-query#BimFieldChange": [
     "BimFieldChange = {",
     "  after: boolean | number | string | null; before: boolean | number | string | null; delta: number | null;",
     "  field: string;",
-    "}"
-  ],
-  "bim-model-query#BimGroupedCount": [
-    "BimGroupedCount = {",
-    "  elements: number; key: string | null; measured: number; metric: number | null; truncated: boolean;",
     "}"
   ],
   "bim-model-query#BimHeader": [
@@ -1090,7 +1086,8 @@
   ],
   "bim-model-query#BimProfileSuggestion": [
     "BimProfileSuggestion = {",
-    "  confidence: \"high\" | \"low\" | \"medium\"; evidence: string; key: string; value: number | string;",
+    "  confidence: \"high\" | \"low\" | \"medium\"; evidence: string; key: string; name: string;",
+    "  value: string[] | number | string;",
     "}"
   ],
   "bim-model-query#BimPropertyCatalogEntry": [
@@ -1101,6 +1098,12 @@
   ],
   "bim-model-query#BimQuantityRow": [
     "BimQuantityRow = { elements: number; group: string; missing: number; value: number | null }"
+  ],
+  "bim-model-query#BimReadElement": [
+    "BimReadElement = { globalId: string; name: string | null; storeyName: string | null }"
+  ],
+  "bim-model-query#BimReadingGroup": [
+    "BimReadingGroup = { elements: BimReadElement {…}[]; reading: string; total: number; value: string }"
   ],
   "bim-model-query#BimRoomRow": [
     "BimRoomRow = {",
@@ -1137,16 +1140,8 @@
   "bim-model-query#BimUnits": [
     "BimUnits = { area: BimUnit {…} | null; length: BimUnit {…} | null; volume: BimUnit {…} | null }"
   ],
-  "bim-model-query#Element": [
-    "Element = {",
-    "  id: number; bounds: [number, number, number, number, number, number] | null;",
-    "  classifications: BimClassification {…}[]; containerKind: string | null; containerName: string | null;",
-    "  expressId: number; globalId: string; ifcType: string; materials: string[]; modelId: string;",
-    "  name: string | null; objectType: string | null; predefinedType: string | null;",
-    "  properties: Record<string, Record<string, boolean | number | string | null>>;",
-    "  quantities: Record<string, Record<string, number>>; searchKeys: Record<string, string[]> | null;",
-    "  storeyGlobalId: string | null; storeyName: string | null; tag: string | null; typeName: string | null;",
-    "}"
+  "bim-model-query#BimUnreadElement": [
+    "BimUnreadElement = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
   ],
   "bim-model-query#Model": [
     "Model = { id: string; elementCount: number; filename: string; schema: string | null }"
@@ -1179,6 +1174,990 @@
     "  status: \"done\" | \"failed\" | \"running\"; total: number;",
     "}",
     "Refused = { folderId: string; reason: \"failed\" | \"forbidden\" | \"gone\" | \"legal_hold\" | \"name_taken\" }"
+  ],
+  "cad-change-apply": [
+    "{",
+    "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change[]; createdAt: string;",
+    "  finishedAt: string | null; leftOut: { guid?: string; what: string; why: string }[]; leftOutByPerson: string[];",
+    "  outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[]; picture: CadPicture | null;",
+    "  projectId: string; reason: string | null; rehearsed: boolean; revertOf: string | null;",
+    "  revertedBy: string | null; revertible: boolean;",
+    "  status: \"applied\" | \"applying\" | \"dismissed\" | \"previewed\" | \"refused\" | \"superseded\" | (2 more values);",
+    "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\"; title: string;",
+    "  unrehearsed: Unrehearsed[]; waiting: \"away\" | \"drawing\" | \"question\" | null;",
+    "}",
+    "Caution = { elements: string[]; text: string }",
+    "Change = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom; part?: string;",
+    "  section?: Section; story: number | null; type: string | null; unit?: string;",
+    "}",
+    "CadChangeOutcome = {",
+    "  alsoChanged?: AlsoChanged {…}[]; answered?: number; confirmedElements?: number; conflicts?: CadConflict {…}[];",
+    "  elements?: number; error?: Error {…}; missed?: Missed {…}[]; notConfirmed?: NotConfirmed {…}[];",
+    "  outdatedZones?: OutdatedZone[]; rehearsed?: boolean; undoName?: string; unverified?: number;",
+    "  updatedZones?: UpdatedZone {…}[]; verified?: number; zonesFollow?: boolean;",
+    "}",
+    "OutdatedZone = {",
+    "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
+    "  story?: number | null;",
+    "}",
+    "CadPicture = {",
+    "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
+    "  fields?: Record<string, Field {…}>; identities?: Record<string, Record<string, string>>;",
+    "  plan: Plan {…} | null; unlike?: string[]; valuesRead?: { elements: number; of: number };",
+    "}",
+    "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }",
+    "MeasuredFrom = {",
+    "  point: \"projectZero\" | \"seaLevel\" | \"story\" | \"wallBase\" | \"wallTop\"; story?: number; storyName?: string;",
+    "}",
+    "Section = { after?: After {…}; before?: Before {…} }"
+  ],
+  "cad-change-apply#After": [
+    "After = { innerFace?: number; outerFace?: number; thickness: number }"
+  ],
+  "cad-change-apply#AlsoChanged": [
+    "AlsoChanged = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom; part?: string;",
+    "  section?: Section; story: number | null; type: string | null; unit?: string;",
+    "}"
+  ],
+  "cad-change-apply#Area": [
+    "Area = { after: number | null; before: number }"
+  ],
+  "cad-change-apply#Before": [
+    "Before = { innerFace?: number; outerFace?: number; thickness: number }"
+  ],
+  "cad-change-apply#Below": [
+    "Below = { base: number; height: number; outlines: [number, number][][] }"
+  ],
+  "cad-change-apply#CadConflict": [
+    "CadConflict = {",
+    "  elementId: string | null; field: string | null; guid: string | null; now: unknown; seen: unknown;",
+    "  type: string | null;",
+    "}"
+  ],
+  "cad-change-apply#Composite": [
+    "Composite = {",
+    "  isNew?: boolean; layers: { core: boolean; name: string; thickness: number }[]; thickness: number;",
+    "}"
+  ],
+  "cad-change-apply#Error": [
+    "Error = {",
+    "  changed: \"all\" | \"none\" | \"unknown\";",
+    "  code: \"archicad\" | \"drawing\" | \"drift\" | \"internal\" | \"invalid\" | \"refused\" | (3 more values);",
+    "  message: string;",
+    "}"
+  ],
+  "cad-change-apply#Field": [
+    "Field = { measure: \"angle\" | \"area\" | \"length\" | \"volume\" | null; name: string }"
+  ],
+  "cad-change-apply#Missed": [
+    "Missed = { field: string | null; guid: string | null; message: string; note?: string | null }"
+  ],
+  "cad-change-apply#NotConfirmed": [
+    "NotConfirmed = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; found: unknown; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom;",
+    "  part?: string; section?: Section; story: number | null; type: string | null; unit?: string;",
+    "}"
+  ],
+  "cad-change-apply#Plan": [
+    "Plan = {",
+    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "}"
+  ],
+  "cad-change-apply#Shape": [
+    "Shape = {",
+    "  base?: number; closed: boolean; color?: string; guid: string | null; height?: number; leftBy?: string;",
+    "  name?: string | null; points: [number, number][]; role: \"changed\" | \"context\" | \"left\"; type: string;",
+    "}"
+  ],
+  "cad-change-apply#Touche": [
+    "Touche = {",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "}"
+  ],
+  "cad-change-apply#UpdatedZone": [
+    "UpdatedZone = {",
+    "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
+    "  story?: number | null;",
+    "}"
+  ],
+  "cad-change-preview": [
+    "{",
+    "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change[]; createdAt: string;",
+    "  finishedAt: string | null; leftOut: { guid?: string; what: string; why: string }[]; leftOutByPerson: string[];",
+    "  outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[]; picture: CadPicture | null;",
+    "  projectId: string; reason: string | null; rehearsed: boolean; revertOf: string | null;",
+    "  revertedBy: string | null; revertible: boolean;",
+    "  status: \"applied\" | \"applying\" | \"dismissed\" | \"previewed\" | \"refused\" | \"superseded\" | (2 more values);",
+    "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\"; title: string;",
+    "  unrehearsed: Unrehearsed[]; waiting: \"away\" | \"drawing\" | \"question\" | null;",
+    "}",
+    "Caution = { elements: string[]; text: string }",
+    "Change = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom; part?: string;",
+    "  section?: Section; story: number | null; type: string | null; unit?: string;",
+    "}",
+    "CadChangeOutcome = {",
+    "  alsoChanged?: AlsoChanged {…}[]; answered?: number; confirmedElements?: number; conflicts?: CadConflict {…}[];",
+    "  elements?: number; error?: Error {…}; missed?: Missed {…}[]; notConfirmed?: NotConfirmed {…}[];",
+    "  outdatedZones?: OutdatedZone[]; rehearsed?: boolean; undoName?: string; unverified?: number;",
+    "  updatedZones?: UpdatedZone {…}[]; verified?: number; zonesFollow?: boolean;",
+    "}",
+    "OutdatedZone = {",
+    "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
+    "  story?: number | null;",
+    "}",
+    "CadPicture = {",
+    "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
+    "  fields?: Record<string, Field {…}>; identities?: Record<string, Record<string, string>>;",
+    "  plan: Plan {…} | null; unlike?: string[]; valuesRead?: { elements: number; of: number };",
+    "}",
+    "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }",
+    "MeasuredFrom = {",
+    "  point: \"projectZero\" | \"seaLevel\" | \"story\" | \"wallBase\" | \"wallTop\"; story?: number; storyName?: string;",
+    "}",
+    "Section = { after?: After {…}; before?: Before {…} }"
+  ],
+  "cad-change-preview#After": [
+    "After = { innerFace?: number; outerFace?: number; thickness: number }"
+  ],
+  "cad-change-preview#AlsoChanged": [
+    "AlsoChanged = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom; part?: string;",
+    "  section?: Section; story: number | null; type: string | null; unit?: string;",
+    "}"
+  ],
+  "cad-change-preview#Area": [
+    "Area = { after: number | null; before: number }"
+  ],
+  "cad-change-preview#Before": [
+    "Before = { innerFace?: number; outerFace?: number; thickness: number }"
+  ],
+  "cad-change-preview#Below": [
+    "Below = { base: number; height: number; outlines: [number, number][][] }"
+  ],
+  "cad-change-preview#CadConflict": [
+    "CadConflict = {",
+    "  elementId: string | null; field: string | null; guid: string | null; now: unknown; seen: unknown;",
+    "  type: string | null;",
+    "}"
+  ],
+  "cad-change-preview#Composite": [
+    "Composite = {",
+    "  isNew?: boolean; layers: { core: boolean; name: string; thickness: number }[]; thickness: number;",
+    "}"
+  ],
+  "cad-change-preview#Error": [
+    "Error = {",
+    "  changed: \"all\" | \"none\" | \"unknown\";",
+    "  code: \"archicad\" | \"drawing\" | \"drift\" | \"internal\" | \"invalid\" | \"refused\" | (3 more values);",
+    "  message: string;",
+    "}"
+  ],
+  "cad-change-preview#Field": [
+    "Field = { measure: \"angle\" | \"area\" | \"length\" | \"volume\" | null; name: string }"
+  ],
+  "cad-change-preview#Missed": [
+    "Missed = { field: string | null; guid: string | null; message: string; note?: string | null }"
+  ],
+  "cad-change-preview#NotConfirmed": [
+    "NotConfirmed = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; found: unknown; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom;",
+    "  part?: string; section?: Section; story: number | null; type: string | null; unit?: string;",
+    "}"
+  ],
+  "cad-change-preview#Plan": [
+    "Plan = {",
+    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "}"
+  ],
+  "cad-change-preview#Shape": [
+    "Shape = {",
+    "  base?: number; closed: boolean; color?: string; guid: string | null; height?: number; leftBy?: string;",
+    "  name?: string | null; points: [number, number][]; role: \"changed\" | \"context\" | \"left\"; type: string;",
+    "}"
+  ],
+  "cad-change-preview#Touche": [
+    "Touche = {",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "}"
+  ],
+  "cad-change-preview#UpdatedZone": [
+    "UpdatedZone = {",
+    "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
+    "  story?: number | null;",
+    "}"
+  ],
+  "cad-change-revert": [
+    "{",
+    "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change[]; createdAt: string;",
+    "  finishedAt: string | null; leftOut: { guid?: string; what: string; why: string }[]; leftOutByPerson: string[];",
+    "  outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[]; picture: CadPicture | null;",
+    "  projectId: string; reason: string | null; rehearsed: boolean; revertOf: string | null;",
+    "  revertedBy: string | null; revertible: boolean;",
+    "  status: \"applied\" | \"applying\" | \"dismissed\" | \"previewed\" | \"refused\" | \"superseded\" | (2 more values);",
+    "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\"; title: string;",
+    "  unrehearsed: Unrehearsed[]; waiting: \"away\" | \"drawing\" | \"question\" | null;",
+    "}",
+    "Caution = { elements: string[]; text: string }",
+    "Change = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom; part?: string;",
+    "  section?: Section; story: number | null; type: string | null; unit?: string;",
+    "}",
+    "CadChangeOutcome = {",
+    "  alsoChanged?: AlsoChanged {…}[]; answered?: number; confirmedElements?: number; conflicts?: CadConflict {…}[];",
+    "  elements?: number; error?: Error {…}; missed?: Missed {…}[]; notConfirmed?: NotConfirmed {…}[];",
+    "  outdatedZones?: OutdatedZone[]; rehearsed?: boolean; undoName?: string; unverified?: number;",
+    "  updatedZones?: UpdatedZone {…}[]; verified?: number; zonesFollow?: boolean;",
+    "}",
+    "OutdatedZone = {",
+    "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
+    "  story?: number | null;",
+    "}",
+    "CadPicture = {",
+    "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
+    "  fields?: Record<string, Field {…}>; identities?: Record<string, Record<string, string>>;",
+    "  plan: Plan {…} | null; unlike?: string[]; valuesRead?: { elements: number; of: number };",
+    "}",
+    "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }",
+    "MeasuredFrom = {",
+    "  point: \"projectZero\" | \"seaLevel\" | \"story\" | \"wallBase\" | \"wallTop\"; story?: number; storyName?: string;",
+    "}",
+    "Section = { after?: After {…}; before?: Before {…} }"
+  ],
+  "cad-change-revert#After": [
+    "After = { innerFace?: number; outerFace?: number; thickness: number }"
+  ],
+  "cad-change-revert#AlsoChanged": [
+    "AlsoChanged = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom; part?: string;",
+    "  section?: Section; story: number | null; type: string | null; unit?: string;",
+    "}"
+  ],
+  "cad-change-revert#Area": [
+    "Area = { after: number | null; before: number }"
+  ],
+  "cad-change-revert#Before": [
+    "Before = { innerFace?: number; outerFace?: number; thickness: number }"
+  ],
+  "cad-change-revert#Below": [
+    "Below = { base: number; height: number; outlines: [number, number][][] }"
+  ],
+  "cad-change-revert#CadConflict": [
+    "CadConflict = {",
+    "  elementId: string | null; field: string | null; guid: string | null; now: unknown; seen: unknown;",
+    "  type: string | null;",
+    "}"
+  ],
+  "cad-change-revert#Composite": [
+    "Composite = {",
+    "  isNew?: boolean; layers: { core: boolean; name: string; thickness: number }[]; thickness: number;",
+    "}"
+  ],
+  "cad-change-revert#Error": [
+    "Error = {",
+    "  changed: \"all\" | \"none\" | \"unknown\";",
+    "  code: \"archicad\" | \"drawing\" | \"drift\" | \"internal\" | \"invalid\" | \"refused\" | (3 more values);",
+    "  message: string;",
+    "}"
+  ],
+  "cad-change-revert#Field": [
+    "Field = { measure: \"angle\" | \"area\" | \"length\" | \"volume\" | null; name: string }"
+  ],
+  "cad-change-revert#Missed": [
+    "Missed = { field: string | null; guid: string | null; message: string; note?: string | null }"
+  ],
+  "cad-change-revert#NotConfirmed": [
+    "NotConfirmed = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; found: unknown; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom;",
+    "  part?: string; section?: Section; story: number | null; type: string | null; unit?: string;",
+    "}"
+  ],
+  "cad-change-revert#Plan": [
+    "Plan = {",
+    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "}"
+  ],
+  "cad-change-revert#Shape": [
+    "Shape = {",
+    "  base?: number; closed: boolean; color?: string; guid: string | null; height?: number; leftBy?: string;",
+    "  name?: string | null; points: [number, number][]; role: \"changed\" | \"context\" | \"left\"; type: string;",
+    "}"
+  ],
+  "cad-change-revert#Touche": [
+    "Touche = {",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "}"
+  ],
+  "cad-change-revert#UpdatedZone": [
+    "UpdatedZone = {",
+    "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
+    "  story?: number | null;",
+    "}"
+  ],
+  "cad-change-withdraw": [
+    "{",
+    "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change[]; createdAt: string;",
+    "  finishedAt: string | null; leftOut: { guid?: string; what: string; why: string }[]; leftOutByPerson: string[];",
+    "  outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[]; picture: CadPicture | null;",
+    "  projectId: string; reason: string | null; rehearsed: boolean; revertOf: string | null;",
+    "  revertedBy: string | null; revertible: boolean;",
+    "  status: \"applied\" | \"applying\" | \"dismissed\" | \"previewed\" | \"refused\" | \"superseded\" | (2 more values);",
+    "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\"; title: string;",
+    "  unrehearsed: Unrehearsed[]; waiting: \"away\" | \"drawing\" | \"question\" | null;",
+    "}",
+    "Caution = { elements: string[]; text: string }",
+    "Change = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom; part?: string;",
+    "  section?: Section; story: number | null; type: string | null; unit?: string;",
+    "}",
+    "CadChangeOutcome = {",
+    "  alsoChanged?: AlsoChanged {…}[]; answered?: number; confirmedElements?: number; conflicts?: CadConflict {…}[];",
+    "  elements?: number; error?: Error {…}; missed?: Missed {…}[]; notConfirmed?: NotConfirmed {…}[];",
+    "  outdatedZones?: OutdatedZone[]; rehearsed?: boolean; undoName?: string; unverified?: number;",
+    "  updatedZones?: UpdatedZone {…}[]; verified?: number; zonesFollow?: boolean;",
+    "}",
+    "OutdatedZone = {",
+    "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
+    "  story?: number | null;",
+    "}",
+    "CadPicture = {",
+    "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
+    "  fields?: Record<string, Field {…}>; identities?: Record<string, Record<string, string>>;",
+    "  plan: Plan {…} | null; unlike?: string[]; valuesRead?: { elements: number; of: number };",
+    "}",
+    "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }",
+    "MeasuredFrom = {",
+    "  point: \"projectZero\" | \"seaLevel\" | \"story\" | \"wallBase\" | \"wallTop\"; story?: number; storyName?: string;",
+    "}",
+    "Section = { after?: After {…}; before?: Before {…} }"
+  ],
+  "cad-change-withdraw#After": [
+    "After = { innerFace?: number; outerFace?: number; thickness: number }"
+  ],
+  "cad-change-withdraw#AlsoChanged": [
+    "AlsoChanged = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom; part?: string;",
+    "  section?: Section; story: number | null; type: string | null; unit?: string;",
+    "}"
+  ],
+  "cad-change-withdraw#Area": [
+    "Area = { after: number | null; before: number }"
+  ],
+  "cad-change-withdraw#Before": [
+    "Before = { innerFace?: number; outerFace?: number; thickness: number }"
+  ],
+  "cad-change-withdraw#Below": [
+    "Below = { base: number; height: number; outlines: [number, number][][] }"
+  ],
+  "cad-change-withdraw#CadConflict": [
+    "CadConflict = {",
+    "  elementId: string | null; field: string | null; guid: string | null; now: unknown; seen: unknown;",
+    "  type: string | null;",
+    "}"
+  ],
+  "cad-change-withdraw#Composite": [
+    "Composite = {",
+    "  isNew?: boolean; layers: { core: boolean; name: string; thickness: number }[]; thickness: number;",
+    "}"
+  ],
+  "cad-change-withdraw#Error": [
+    "Error = {",
+    "  changed: \"all\" | \"none\" | \"unknown\";",
+    "  code: \"archicad\" | \"drawing\" | \"drift\" | \"internal\" | \"invalid\" | \"refused\" | (3 more values);",
+    "  message: string;",
+    "}"
+  ],
+  "cad-change-withdraw#Field": [
+    "Field = { measure: \"angle\" | \"area\" | \"length\" | \"volume\" | null; name: string }"
+  ],
+  "cad-change-withdraw#Missed": [
+    "Missed = { field: string | null; guid: string | null; message: string; note?: string | null }"
+  ],
+  "cad-change-withdraw#NotConfirmed": [
+    "NotConfirmed = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; found: unknown; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom;",
+    "  part?: string; section?: Section; story: number | null; type: string | null; unit?: string;",
+    "}"
+  ],
+  "cad-change-withdraw#Plan": [
+    "Plan = {",
+    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "}"
+  ],
+  "cad-change-withdraw#Shape": [
+    "Shape = {",
+    "  base?: number; closed: boolean; color?: string; guid: string | null; height?: number; leftBy?: string;",
+    "  name?: string | null; points: [number, number][]; role: \"changed\" | \"context\" | \"left\"; type: string;",
+    "}"
+  ],
+  "cad-change-withdraw#Touche": [
+    "Touche = {",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "}"
+  ],
+  "cad-change-withdraw#UpdatedZone": [
+    "UpdatedZone = {",
+    "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
+    "  story?: number | null;",
+    "}"
+  ],
+  "cad-check": [
+    "CadPending | Row | Row2 | (1 more shapes)",
+    "CadPending = { callId: string; status: \"running\" }",
+    "Row = { check: CadCheckView; status: \"checked\" }",
+    "Row2 = { document: CadFiledView; status: \"filed\" }",
+    "CadCheckView = {",
+    "  cadProjectName: string; changedSince: boolean | null; checkedAt: string; report: CadCheckReport;",
+    "}",
+    "CadFiledView = {",
+    "  complete: boolean | null; coverage: { inFile: number; inModel: number; type: string }[] | null;",
+    "  documentId: string; filename: string;",
+    "}",
+    "CadCheckReport = {",
+    "  coverage: { inFile: number; inModel: number; type: string }[] | null; elementCount: number;",
+    "  subjects: BimSubjectReadings[]; truncated: boolean;",
+    "}",
+    "BimSubjectReadings = {",
+    "  missing: BimMissingProperty[]; read: number; readings: BimReadingGroup {…}[]; ruleId: string; titleDe: string;",
+    "  truncated: boolean; unknowns: BimUnreadElement {…}[]; unread: number;",
+    "}",
+    "BimMissingProperty = { elements: number; path: string }"
+  ],
+  "cad-check#BimReadElement": [
+    "BimReadElement = { globalId: string; name: string | null; storeyName: string | null }"
+  ],
+  "cad-check#BimReadingGroup": [
+    "BimReadingGroup = { elements: BimReadElement {…}[]; reading: string; total: number; value: string }"
+  ],
+  "cad-check#BimUnreadElement": [
+    "BimUnreadElement = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
+  ],
+  "cad-copies-delete": [
+    "{ result: null }"
+  ],
+  "cad-link": [
+    "{ changes: Change[]; check: CadCheckView | null; models: CadModelView[]; unlinked: CadModelView[] }",
+    "Change = {",
+    "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change2[]; createdAt: string;",
+    "  finishedAt: string | null; leftOut: { guid?: string; what: string; why: string }[]; leftOutByPerson: string[];",
+    "  outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[]; projectId: string; reason: string | null;",
+    "  rehearsed: boolean; revertOf: string | null; revertedBy: string | null; revertible: boolean;",
+    "  status: \"applied\" | \"applying\" | \"dismissed\" | \"previewed\" | \"refused\" | \"superseded\" | (2 more values);",
+    "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\"; title: string;",
+    "  unrehearsed: Unrehearsed[]; waiting: \"away\" | \"drawing\" | \"question\" | null;",
+    "}",
+    "CadCheckView = {",
+    "  cadProjectName: string; changedSince: boolean | null; checkedAt: string; report: CadCheckReport {…};",
+    "}",
+    "CadModelView = {",
+    "  cadVersion: string; deviceId: string; deviceName: string | null; highlighted: boolean; instanceId: string;",
+    "  linkedModelId: string | null; linkedProjectId: string | null; linkedProjectName: string | null;",
+    "  projectKey: string; projectKind: \"solo\" | \"teamwork\" | \"untitled\"; projectName: string;",
+    "  selection: Selection {…} | null; shares: boolean | null; warning: string | null;",
+    "}",
+    "Caution = { elements: string[]; text: string }",
+    "Change2 = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom {…}; part?: string;",
+    "  section?: Section {…}; story: number | null; type: string | null; unit?: string;",
+    "}",
+    "CadChangeOutcome = {",
+    "  alsoChanged?: AlsoChanged {…}[]; answered?: number; confirmedElements?: number; conflicts?: CadConflict {…}[];",
+    "  elements?: number; error?: Error {…}; missed?: Missed {…}[]; notConfirmed?: NotConfirmed {…}[];",
+    "  outdatedZones?: OutdatedZone[]; rehearsed?: boolean; undoName?: string; unverified?: number;",
+    "  updatedZones?: UpdatedZone {…}[]; verified?: number; zonesFollow?: boolean;",
+    "}",
+    "OutdatedZone = {",
+    "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
+    "  story?: number | null;",
+    "}",
+    "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }"
+  ],
+  "cad-link#After": [
+    "After = { innerFace?: number; outerFace?: number; thickness: number }"
+  ],
+  "cad-link#AlsoChanged": [
+    "AlsoChanged = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom {…}; part?: string;",
+    "  section?: Section {…}; story: number | null; type: string | null; unit?: string;",
+    "}"
+  ],
+  "cad-link#Area": [
+    "Area = { after: number | null; before: number }"
+  ],
+  "cad-link#Before": [
+    "Before = { innerFace?: number; outerFace?: number; thickness: number }"
+  ],
+  "cad-link#BimMissingProperty": [
+    "BimMissingProperty = { elements: number; path: string }"
+  ],
+  "cad-link#BimReadElement": [
+    "BimReadElement = { globalId: string; name: string | null; storeyName: string | null }"
+  ],
+  "cad-link#BimReadingGroup": [
+    "BimReadingGroup = { elements: BimReadElement {…}[]; reading: string; total: number; value: string }"
+  ],
+  "cad-link#BimSubjectReadings": [
+    "BimSubjectReadings = {",
+    "  missing: BimMissingProperty {…}[]; read: number; readings: BimReadingGroup {…}[]; ruleId: string;",
+    "  titleDe: string; truncated: boolean; unknowns: BimUnreadElement {…}[]; unread: number;",
+    "}"
+  ],
+  "cad-link#BimUnreadElement": [
+    "BimUnreadElement = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
+  ],
+  "cad-link#CadCheckReport": [
+    "CadCheckReport = {",
+    "  coverage: { inFile: number; inModel: number; type: string }[] | null; elementCount: number;",
+    "  subjects: BimSubjectReadings {…}[]; truncated: boolean;",
+    "}"
+  ],
+  "cad-link#CadConflict": [
+    "CadConflict = {",
+    "  elementId: string | null; field: string | null; guid: string | null; now: unknown; seen: unknown;",
+    "  type: string | null;",
+    "}"
+  ],
+  "cad-link#Error": [
+    "Error = {",
+    "  changed: \"all\" | \"none\" | \"unknown\";",
+    "  code: \"archicad\" | \"drawing\" | \"drift\" | \"internal\" | \"invalid\" | \"refused\" | (3 more values);",
+    "  message: string;",
+    "}"
+  ],
+  "cad-link#MeasuredFrom": [
+    "MeasuredFrom = {",
+    "  point: \"projectZero\" | \"seaLevel\" | \"story\" | \"wallBase\" | \"wallTop\"; story?: number; storyName?: string;",
+    "}"
+  ],
+  "cad-link#Missed": [
+    "Missed = { field: string | null; guid: string | null; message: string; note?: string | null }"
+  ],
+  "cad-link#NotConfirmed": [
+    "NotConfirmed = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; found: unknown; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom {…};",
+    "  part?: string; section?: Section {…}; story: number | null; type: string | null; unit?: string;",
+    "}"
+  ],
+  "cad-link#Section": [
+    "Section = { after?: After {…}; before?: Before {…} }"
+  ],
+  "cad-link#Selection": [
+    "Selection = { count: number; guids: string[]; types?: Record<string, number> | null }"
+  ],
+  "cad-link#Touche": [
+    "Touche = {",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "}"
+  ],
+  "cad-link#UpdatedZone": [
+    "UpdatedZone = {",
+    "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
+    "  story?: number | null;",
+    "}"
+  ],
+  "cad-publish": [
+    "CadPending | Row | Row2 | (1 more shapes)",
+    "CadPending = { callId: string; status: \"running\" }",
+    "Row = { check: CadCheckView; status: \"checked\" }",
+    "Row2 = { document: CadFiledView; status: \"filed\" }",
+    "CadCheckView = {",
+    "  cadProjectName: string; changedSince: boolean | null; checkedAt: string; report: CadCheckReport;",
+    "}",
+    "CadFiledView = {",
+    "  complete: boolean | null; coverage: { inFile: number; inModel: number; type: string }[] | null;",
+    "  documentId: string; filename: string;",
+    "}",
+    "CadCheckReport = {",
+    "  coverage: { inFile: number; inModel: number; type: string }[] | null; elementCount: number;",
+    "  subjects: BimSubjectReadings[]; truncated: boolean;",
+    "}",
+    "BimSubjectReadings = {",
+    "  missing: BimMissingProperty[]; read: number; readings: BimReadingGroup {…}[]; ruleId: string; titleDe: string;",
+    "  truncated: boolean; unknowns: BimUnreadElement {…}[]; unread: number;",
+    "}",
+    "BimMissingProperty = { elements: number; path: string }"
+  ],
+  "cad-publish#BimReadElement": [
+    "BimReadElement = { globalId: string; name: string | null; storeyName: string | null }"
+  ],
+  "cad-publish#BimReadingGroup": [
+    "BimReadingGroup = { elements: BimReadElement {…}[]; reading: string; total: number; value: string }"
+  ],
+  "cad-publish#BimUnreadElement": [
+    "BimUnreadElement = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
+  ],
+  "cad-read": [
+    "Record<string, unknown> | CadChangeView | CadPending | CadProjectView | (5 more shapes)",
+    "CadChangeView = {",
+    "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change[]; createdAt: string;",
+    "  finishedAt: string | null; leftOut: { guid?: string; what: string; why: string }[]; leftOutByPerson: string[];",
+    "  outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[]; picture: CadPicture | null;",
+    "  projectId: string; reason: string | null; rehearsed: boolean; revertOf: string | null;",
+    "  revertedBy: string | null; revertible: boolean;",
+    "  status: \"applied\" | \"applying\" | \"dismissed\" | \"previewed\" | \"refused\" | \"superseded\" | (2 more values);",
+    "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\"; title: string;",
+    "  unrehearsed: Unrehearsed {…}[]; waiting: \"away\" | \"drawing\" | \"question\" | null;",
+    "}",
+    "CadPending = { callId: string; status: \"running\" }",
+    "CadProjectView = {",
+    "  changes: Change2 {…}[]; check: CadCheckView {…} | null; models: CadModelView {…}[];",
+    "  unlinked: CadModelView {…}[];",
+    "}",
+    "Caution = { elements: string[]; text: string }",
+    "Change = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom {…}; part?: string;",
+    "  section?: Section {…}; story: number | null; type: string | null; unit?: string;",
+    "}",
+    "CadChangeOutcome = {",
+    "  alsoChanged?: AlsoChanged {…}[]; answered?: number; confirmedElements?: number; conflicts?: CadConflict {…}[];",
+    "  elements?: number; error?: Error {…}; missed?: Missed {…}[]; notConfirmed?: NotConfirmed {…}[];",
+    "  outdatedZones?: OutdatedZone[]; rehearsed?: boolean; undoName?: string; unverified?: number;",
+    "  updatedZones?: UpdatedZone {…}[]; verified?: number; zonesFollow?: boolean;",
+    "}",
+    "OutdatedZone = {",
+    "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
+    "  story?: number | null;",
+    "}",
+    "CadPicture = {",
+    "  carried?: { count: number; type: string }[]; composites: Record<string, Composite {…}>;",
+    "  fields?: Record<string, Field {…}>; identities?: Record<string, Record<string, string>>;",
+    "  plan: Plan {…} | null; unlike?: string[]; valuesRead?: { elements: number; of: number };",
+    "}"
+  ],
+  "cad-read#After": [
+    "After = { innerFace?: number; outerFace?: number; thickness: number }"
+  ],
+  "cad-read#AlsoChanged": [
+    "AlsoChanged = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom {…}; part?: string;",
+    "  section?: Section {…}; story: number | null; type: string | null; unit?: string;",
+    "}"
+  ],
+  "cad-read#Area": [
+    "Area = { after: number | null; before: number }"
+  ],
+  "cad-read#Before": [
+    "Before = { innerFace?: number; outerFace?: number; thickness: number }"
+  ],
+  "cad-read#Below": [
+    "Below = { base: number; height: number; outlines: [number, number][][] }"
+  ],
+  "cad-read#BimMissingProperty": [
+    "BimMissingProperty = { elements: number; path: string }"
+  ],
+  "cad-read#BimReadElement": [
+    "BimReadElement = { globalId: string; name: string | null; storeyName: string | null }"
+  ],
+  "cad-read#BimReadingGroup": [
+    "BimReadingGroup = { elements: BimReadElement {…}[]; reading: string; total: number; value: string }"
+  ],
+  "cad-read#BimSubjectReadings": [
+    "BimSubjectReadings = {",
+    "  missing: BimMissingProperty {…}[]; read: number; readings: BimReadingGroup {…}[]; ruleId: string;",
+    "  titleDe: string; truncated: boolean; unknowns: BimUnreadElement {…}[]; unread: number;",
+    "}"
+  ],
+  "cad-read#BimUnreadElement": [
+    "BimUnreadElement = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
+  ],
+  "cad-read#CadCheckReport": [
+    "CadCheckReport = {",
+    "  coverage: { inFile: number; inModel: number; type: string }[] | null; elementCount: number;",
+    "  subjects: BimSubjectReadings {…}[]; truncated: boolean;",
+    "}"
+  ],
+  "cad-read#CadCheckView": [
+    "CadCheckView = {",
+    "  cadProjectName: string; changedSince: boolean | null; checkedAt: string; report: CadCheckReport {…};",
+    "}"
+  ],
+  "cad-read#CadConflict": [
+    "CadConflict = {",
+    "  elementId: string | null; field: string | null; guid: string | null; now: unknown; seen: unknown;",
+    "  type: string | null;",
+    "}"
+  ],
+  "cad-read#CadModelView": [
+    "CadModelView = {",
+    "  cadVersion: string; deviceId: string; deviceName: string | null; highlighted: boolean; instanceId: string;",
+    "  linkedModelId: string | null; linkedProjectId: string | null; linkedProjectName: string | null;",
+    "  projectKey: string; projectKind: \"solo\" | \"teamwork\" | \"untitled\"; projectName: string;",
+    "  selection: Selection {…} | null; shares: boolean | null; warning: string | null;",
+    "}"
+  ],
+  "cad-read#Change2": [
+    "Change2 = {",
+    "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change[]; createdAt: string;",
+    "  finishedAt: string | null; leftOut: { guid?: string; what: string; why: string }[]; leftOutByPerson: string[];",
+    "  outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[]; projectId: string; reason: string | null;",
+    "  rehearsed: boolean; revertOf: string | null; revertedBy: string | null; revertible: boolean;",
+    "  status: \"applied\" | \"applying\" | \"dismissed\" | \"previewed\" | \"refused\" | \"superseded\" | (2 more values);",
+    "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\"; title: string;",
+    "  unrehearsed: Unrehearsed {…}[]; waiting: \"away\" | \"drawing\" | \"question\" | null;",
+    "}"
+  ],
+  "cad-read#Composite": [
+    "Composite = {",
+    "  isNew?: boolean; layers: { core: boolean; name: string; thickness: number }[]; thickness: number;",
+    "}"
+  ],
+  "cad-read#Error": [
+    "Error = {",
+    "  changed: \"all\" | \"none\" | \"unknown\";",
+    "  code: \"archicad\" | \"drawing\" | \"drift\" | \"internal\" | \"invalid\" | \"refused\" | (3 more values);",
+    "  message: string;",
+    "}"
+  ],
+  "cad-read#Field": [
+    "Field = { measure: \"angle\" | \"area\" | \"length\" | \"volume\" | null; name: string }"
+  ],
+  "cad-read#MeasuredFrom": [
+    "MeasuredFrom = {",
+    "  point: \"projectZero\" | \"seaLevel\" | \"story\" | \"wallBase\" | \"wallTop\"; story?: number; storyName?: string;",
+    "}"
+  ],
+  "cad-read#Missed": [
+    "Missed = { field: string | null; guid: string | null; message: string; note?: string | null }"
+  ],
+  "cad-read#NotConfirmed": [
+    "NotConfirmed = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; found: unknown; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom {…};",
+    "  part?: string; section?: Section {…}; story: number | null; type: string | null; unit?: string;",
+    "}"
+  ],
+  "cad-read#Plan": [
+    "Plan = {",
+    "  below?: Below {…}[]; height?: number; shapes: Shape {…}[]; story: number | null; storyName: string | null;",
+    "}"
+  ],
+  "cad-read#Section": [
+    "Section = { after?: After {…}; before?: Before {…} }"
+  ],
+  "cad-read#Selection": [
+    "Selection = { count: number; guids: string[]; types?: Record<string, number> | null }"
+  ],
+  "cad-read#Shape": [
+    "Shape = {",
+    "  base?: number; closed: boolean; color?: string; guid: string | null; height?: number; leftBy?: string;",
+    "  name?: string | null; points: [number, number][]; role: \"changed\" | \"context\" | \"left\"; type: string;",
+    "}"
+  ],
+  "cad-read#Touche": [
+    "Touche = {",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "}"
+  ],
+  "cad-read#Unrehearsed": [
+    "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }"
+  ],
+  "cad-read#UpdatedZone": [
+    "UpdatedZone = {",
+    "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
+    "  story?: number | null;",
+    "}"
+  ],
+  "cad-sharing": [
+    "{ models: CadSharedModelView[] }",
+    "CadSharedModelView = {",
+    "  id: string; current: boolean | null; documentId: string | null; name: string; standing: ModelCopyStanding;",
+    "}",
+    "ModelCopyStanding = {",
+    "  answers: Row | Row2 | { kind: \"newest\" } | (1 more shapes);",
+    "  copying: Copying | { kind: \"not-sent\" } | { kind: \"office-off\" } | (1 more shapes);",
+    "  newest: ModelCopyMoment | null;",
+    "}",
+    "Row = { at: string; by: string | null; kind: \"by-hand\" }",
+    "Row2 = { at: string; by: string | null; kind: \"earlier\"; newer: \"failed\" | \"reading\" }",
+    "Copying = { by: string | null; kind: \"paused\"; since: string }",
+    "ModelCopyMoment = { at: string; by: string | null }"
+  ],
+  "cad-show": [
+    "Record<string, unknown>"
+  ],
+  "cad-unlink": [
+    "{ changes: Change[]; check: CadCheckView | null; models: CadModelView[]; unlinked: CadModelView[] }",
+    "Change = {",
+    "  id: string; cadProjectName: string; cautions: Caution[]; changes: Change2[]; createdAt: string;",
+    "  finishedAt: string | null; leftOut: { guid?: string; what: string; why: string }[]; leftOutByPerson: string[];",
+    "  outcome: CadChangeOutcome | null; outdatedZones: OutdatedZone[]; projectId: string; reason: string | null;",
+    "  rehearsed: boolean; revertOf: string | null; revertedBy: string | null; revertible: boolean;",
+    "  status: \"applied\" | \"applying\" | \"dismissed\" | \"previewed\" | \"refused\" | \"superseded\" | (2 more values);",
+    "  stays: string[]; supersededBy: string | null; takeBack: \"not\" | \"partly\" | \"whole\"; title: string;",
+    "  unrehearsed: Unrehearsed[]; waiting: \"away\" | \"drawing\" | \"question\" | null;",
+    "}",
+    "CadCheckView = {",
+    "  cadProjectName: string; changedSince: boolean | null; checkedAt: string; report: CadCheckReport {…};",
+    "}",
+    "CadModelView = {",
+    "  cadVersion: string; deviceId: string; deviceName: string | null; highlighted: boolean; instanceId: string;",
+    "  linkedModelId: string | null; linkedProjectId: string | null; linkedProjectName: string | null;",
+    "  projectKey: string; projectKind: \"solo\" | \"teamwork\" | \"untitled\"; projectName: string;",
+    "  selection: Selection {…} | null; shares: boolean | null; warning: string | null;",
+    "}",
+    "Caution = { elements: string[]; text: string }",
+    "Change2 = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom {…}; part?: string;",
+    "  section?: Section {…}; story: number | null; type: string | null; unit?: string;",
+    "}",
+    "CadChangeOutcome = {",
+    "  alsoChanged?: AlsoChanged {…}[]; answered?: number; confirmedElements?: number; conflicts?: CadConflict {…}[];",
+    "  elements?: number; error?: Error {…}; missed?: Missed {…}[]; notConfirmed?: NotConfirmed {…}[];",
+    "  outdatedZones?: OutdatedZone[]; rehearsed?: boolean; undoName?: string; unverified?: number;",
+    "  updatedZones?: UpdatedZone {…}[]; verified?: number; zonesFollow?: boolean;",
+    "}",
+    "OutdatedZone = {",
+    "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
+    "  story?: number | null;",
+    "}",
+    "Unrehearsed = { command: string; note: string | null; reason: string; step: number; touches?: Touche {…}[] }"
+  ],
+  "cad-unlink#After": [
+    "After = { innerFace?: number; outerFace?: number; thickness: number }"
+  ],
+  "cad-unlink#AlsoChanged": [
+    "AlsoChanged = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom {…}; part?: string;",
+    "  section?: Section {…}; story: number | null; type: string | null; unit?: string;",
+    "}"
+  ],
+  "cad-unlink#Area": [
+    "Area = { after: number | null; before: number }"
+  ],
+  "cad-unlink#Before": [
+    "Before = { innerFace?: number; outerFace?: number; thickness: number }"
+  ],
+  "cad-unlink#BimMissingProperty": [
+    "BimMissingProperty = { elements: number; path: string }"
+  ],
+  "cad-unlink#BimReadElement": [
+    "BimReadElement = { globalId: string; name: string | null; storeyName: string | null }"
+  ],
+  "cad-unlink#BimReadingGroup": [
+    "BimReadingGroup = { elements: BimReadElement {…}[]; reading: string; total: number; value: string }"
+  ],
+  "cad-unlink#BimSubjectReadings": [
+    "BimSubjectReadings = {",
+    "  missing: BimMissingProperty {…}[]; read: number; readings: BimReadingGroup {…}[]; ruleId: string;",
+    "  titleDe: string; truncated: boolean; unknowns: BimUnreadElement {…}[]; unread: number;",
+    "}"
+  ],
+  "cad-unlink#BimUnreadElement": [
+    "BimUnreadElement = { globalId: string; name: string | null; reading: string; storeyName: string | null }"
+  ],
+  "cad-unlink#CadCheckReport": [
+    "CadCheckReport = {",
+    "  coverage: { inFile: number; inModel: number; type: string }[] | null; elementCount: number;",
+    "  subjects: BimSubjectReadings {…}[]; truncated: boolean;",
+    "}"
+  ],
+  "cad-unlink#CadConflict": [
+    "CadConflict = {",
+    "  elementId: string | null; field: string | null; guid: string | null; now: unknown; seen: unknown;",
+    "  type: string | null;",
+    "}"
+  ],
+  "cad-unlink#Error": [
+    "Error = {",
+    "  changed: \"all\" | \"none\" | \"unknown\";",
+    "  code: \"archicad\" | \"drawing\" | \"drift\" | \"internal\" | \"invalid\" | \"refused\" | (3 more values);",
+    "  message: string;",
+    "}"
+  ],
+  "cad-unlink#MeasuredFrom": [
+    "MeasuredFrom = {",
+    "  point: \"projectZero\" | \"seaLevel\" | \"story\" | \"wallBase\" | \"wallTop\"; story?: number; storyName?: string;",
+    "}"
+  ],
+  "cad-unlink#Missed": [
+    "Missed = { field: string | null; guid: string | null; message: string; note?: string | null }"
+  ],
+  "cad-unlink#NotConfirmed": [
+    "NotConfirmed = {",
+    "  action: \"create\" | \"delete\" | \"modify\" | \"set\"; after: unknown;",
+    "  afterStatus?: \"calculated\" | \"default\" | \"own\"; before: unknown;",
+    "  beforeStatus?: \"calculated\" | \"default\" | \"own\"; elementId: string | null; field: string | null;",
+    "  follows?: boolean; found: unknown; guid: string | null; kept?: boolean; measuredFrom?: MeasuredFrom {…};",
+    "  part?: string; section?: Section {…}; story: number | null; type: string | null; unit?: string;",
+    "}"
+  ],
+  "cad-unlink#Section": [
+    "Section = { after?: After {…}; before?: Before {…} }"
+  ],
+  "cad-unlink#Selection": [
+    "Selection = { count: number; guids: string[]; types?: Record<string, number> | null }"
+  ],
+  "cad-unlink#Touche": [
+    "Touche = {",
+    "  does: \"changes\" | \"publishes\" | \"reads\" | \"removes\" | \"stores\" | \"unloads\" | (1 more values); what: string;",
+    "}"
+  ],
+  "cad-unlink#UpdatedZone": [
+    "UpdatedZone = {",
+    "  area?: Area {…}; elementId?: string | null; guid: string; name?: string | null; number?: string | null;",
+    "  story?: number | null;",
+    "}"
   ],
   "citation-format": [
     "{ text: string }"
@@ -1524,7 +2503,7 @@
     "HandOut = { collections: string[]; restricting: boolean }",
     "Project = {",
     "  id: string; address: string | null; collection: string; current: boolean; federal_state: string | null;",
-    "  name: string; oibEdition: { confirmed: boolean; value: string } | null; period: Period;",
+    "  filedOn: { confirmed: boolean; value: string } | null; name: string; period: Period;",
     "  status: \"active\" | \"closed\" | \"paused\";",
     "}",
     "Period = { end: string | null; start: string }"
@@ -1534,7 +2513,7 @@
     "HandOut = { collections: string[]; restricting: boolean }",
     "Project = {",
     "  id: string; address: string | null; collection: string; current: boolean; federal_state: string | null;",
-    "  name: string; oibEdition: { confirmed: boolean; value: string } | null; period: Period;",
+    "  filedOn: { confirmed: boolean; value: string } | null; name: string; period: Period;",
     "  status: \"active\" | \"closed\" | \"paused\";",
     "}",
     "Period = { end: string | null; start: string }"
@@ -1545,9 +2524,9 @@
     "  projectsInScope: number; projectsSearched: number; projectsUnread: string[];",
     "}",
     "Decision = {",
-    "  collection: string; confirmed: boolean; content: string; evidence: Evidence[];",
+    "  collection: string; confirmed: boolean; content: string; decisionId: string | null; evidence: Evidence[];",
     "  kind: \"constraint\" | \"decision\"; origin: \"agent\" | \"documents\" | \"person\"; project: Project;",
-    "  recordedAt: string; restricted: boolean;",
+    "  reason: string | null; recordedAt: string; restricted: boolean;",
     "}",
     "HandOut = { collections: string[]; restricting: boolean }",
     "Hit = {",
@@ -1706,13 +2685,13 @@
     "  coverage?: ReadingCoverage | null; createdAt: string; displayName?: string | null;",
     "  docReferences?: DocumentReference[] | null; dossier?: Dossier | null; editedAt?: string | null;",
     "  errorMessage?: string | null; fileSize: number | null; filename: string; folderId?: string | null;",
-    "  inFlight?: { findable: boolean; stage: \"reading\" } | InFlight | { stage: \"queued\" } | null;",
+    "  inFlight?: { findable: boolean; stage: \"reading\" } | InFlight | { stage: \"model-read\" } | null | (1 more shapes);",
     "  lifecycle?: \"active\" | \"archived\" | null; mailThread: MailThread | null; marks?: MarkTally {…} | null;",
-    "  originPath?: string | null; pageCount?: number | null; pageFacts: PageShelfFacts {…} | null;",
-    "  quarantine?: Quarantine {…} | null; retryable?: boolean; revision?: RevisionLinks {…} | null;",
-    "  revisionFacts?: RevisionFacts {…} | null; sourceDeletedAt?: string | null; status: string | null;",
-    "  summary?: string | null; tags?: string[] | null; topics?: string[] | null; updatedAt: string;",
-    "  versionCount?: number | null;",
+    "  modelCopy?: ModelCopy {…} | null; originPath?: string | null; pageCount?: number | null;",
+    "  pageFacts: PageShelfFacts {…} | null; quarantine?: Quarantine {…} | null; retryable?: boolean;",
+    "  revision?: RevisionLinks {…} | null; revisionFacts?: RevisionFacts {…} | null;",
+    "  sourceDeletedAt?: string | null; status: string | null; summary?: string | null; tags?: string[] | null;",
+    "  topics?: string[] | null; updatedAt: string; versionCount?: number | null;",
     "  versionState?: \"changes_requested\" | \"discarded\" | \"draft\" | \"in_review\" | \"published\" | \"rejected\" | null | (1 more values);",
     "}",
     "FileAssignee = { email: string | null; name: string | null; profilePictureUrl: string | null; userId: string }",
@@ -1739,6 +2718,9 @@
   "document-by-name-resolve#ChangeSummary": [
     "ChangeSummary = { basis: \"previous\" | RevisionRef {…}; text: string }"
   ],
+  "document-by-name-resolve#Copying": [
+    "Copying = { by: string | null; kind: \"paused\"; since: string }"
+  ],
   "document-by-name-resolve#DossierDate": [
     "DossierDate = {",
     "  date: string; kind: \"deadline\" | \"issued\" | \"meeting\" | \"other\" | \"plan_date\" | \"received\" | (1 more values);",
@@ -1761,6 +2743,19 @@
   ],
   "document-by-name-resolve#MarkTally": [
     "MarkTally = { forYou: number; open: number; proposed: number }"
+  ],
+  "document-by-name-resolve#ModelCopy": [
+    "ModelCopy = { name: string; standing: ModelCopyStanding {…} }"
+  ],
+  "document-by-name-resolve#ModelCopyMoment": [
+    "ModelCopyMoment = { at: string; by: string | null }"
+  ],
+  "document-by-name-resolve#ModelCopyStanding": [
+    "ModelCopyStanding = {",
+    "  answers: Row {…} | Row2 {…} | { kind: \"newest\" } | (1 more shapes);",
+    "  copying: Copying {…} | { kind: \"not-sent\" } | { kind: \"office-off\" } | (1 more shapes);",
+    "  newest: ModelCopyMoment {…} | null;",
+    "}"
   ],
   "document-by-name-resolve#NewestRevision": [
     "NewestRevision = {",
@@ -1810,6 +2805,12 @@
   ],
   "document-by-name-resolve#RevisionRef": [
     "RevisionRef = { id: string; filename: string }"
+  ],
+  "document-by-name-resolve#Row": [
+    "Row = { at: string; by: string | null; kind: \"by-hand\" }"
+  ],
+  "document-by-name-resolve#Row2": [
+    "Row2 = { at: string; by: string | null; kind: \"earlier\"; newer: \"failed\" | \"reading\" }"
   ],
   "document-by-name-resolve#Suggestion": [
     "Suggestion = {",
@@ -1924,14 +2925,14 @@
     "  coverage?: ReadingCoverage | null; createdAt: string; displayName?: string | null;",
     "  docReferences?: DocumentReference[] | null; dossier?: Dossier | null; editedAt?: string | null;",
     "  errorMessage?: string | null; fileSize: number | null; filename: string; folderId?: string | null;",
-    "  inFlight?: { findable: boolean; stage: \"reading\" } | InFlight | { stage: \"queued\" } | null;",
+    "  inFlight?: { findable: boolean; stage: \"reading\" } | InFlight | { stage: \"model-read\" } | null | (1 more shapes);",
     "  lifecycle?: \"active\" | \"archived\" | null; mailOrigins?: DocumentMailOriginView {…}[];",
-    "  mailThread: MailThread {…} | null; marks?: MarkTally {…} | null; originPath?: string | null;",
-    "  pageCount?: number | null; pageFacts: PageShelfFacts {…} | null; projectId: string | null;",
-    "  quarantine?: Quarantine {…} | null; retryable?: boolean; revision?: RevisionLinks {…} | null;",
-    "  revisionFacts?: RevisionFacts {…} | null; sourceDeletedAt?: string | null; status: string | null;",
-    "  summary?: string | null; tags?: string[] | null; topics?: string[] | null; updatedAt: string;",
-    "  versionCount?: number | null; also versionState;",
+    "  mailThread: MailThread {…} | null; marks?: MarkTally {…} | null; modelCopy?: ModelCopy {…} | null;",
+    "  originPath?: string | null; pageCount?: number | null; pageFacts: PageShelfFacts {…} | null;",
+    "  projectId: string | null; quarantine?: Quarantine {…} | null; retryable?: boolean;",
+    "  revision?: RevisionLinks {…} | null; revisionFacts?: RevisionFacts {…} | null;",
+    "  sourceDeletedAt?: string | null; status: string | null; summary?: string | null; tags?: string[] | null;",
+    "  topics?: string[] | null; updatedAt: string; also versionCount, versionState;",
     "}",
     "FileAssignee = { email: string | null; name: string | null; profilePictureUrl: string | null; userId: string }",
     "PhotoCapture = { camera?: string; capturedAt?: string; latitude?: number; longitude?: number }",
@@ -1955,6 +2956,9 @@
   ],
   "document-get#ChangeSummary": [
     "ChangeSummary = { basis: \"previous\" | RevisionRef {…}; text: string }"
+  ],
+  "document-get#Copying": [
+    "Copying = { by: string | null; kind: \"paused\"; since: string }"
   ],
   "document-get#DocumentMailOriginView": [
     "DocumentMailOriginView = {",
@@ -1989,6 +2993,19 @@
   ],
   "document-get#MarkTally": [
     "MarkTally = { forYou: number; open: number; proposed: number }"
+  ],
+  "document-get#ModelCopy": [
+    "ModelCopy = { name: string; standing: ModelCopyStanding {…} }"
+  ],
+  "document-get#ModelCopyMoment": [
+    "ModelCopyMoment = { at: string; by: string | null }"
+  ],
+  "document-get#ModelCopyStanding": [
+    "ModelCopyStanding = {",
+    "  answers: Row {…} | Row2 {…} | { kind: \"newest\" } | (1 more shapes);",
+    "  copying: Copying {…} | { kind: \"not-sent\" } | { kind: \"office-off\" } | (1 more shapes);",
+    "  newest: ModelCopyMoment {…} | null;",
+    "}"
   ],
   "document-get#NewestRevision": [
     "NewestRevision = {",
@@ -2039,6 +3056,12 @@
   "document-get#RevisionRef": [
     "RevisionRef = { id: string; filename: string }"
   ],
+  "document-get#Row": [
+    "Row = { at: string; by: string | null; kind: \"by-hand\" }"
+  ],
+  "document-get#Row2": [
+    "Row2 = { at: string; by: string | null; kind: \"earlier\"; newer: \"failed\" | \"reading\" }"
+  ],
   "document-get#Suggestion": [
     "Suggestion = {",
     "  basis: \"content\" | \"name\" | \"sheet\" | \"title_block\"; confidence: number; of: RevisionRef {…}; reason: string;",
@@ -2056,13 +3079,13 @@
     "  coverage?: ReadingCoverage | null; createdAt: string; displayName?: string | null;",
     "  docReferences?: DocumentReference[] | null; dossier?: Dossier | null; editedAt?: string | null;",
     "  errorMessage?: string | null; fileSize: number | null; filename: string; folderId?: string | null;",
-    "  inFlight?: { findable: boolean; stage: \"reading\" } | InFlight | { stage: \"queued\" } | null;",
+    "  inFlight?: { findable: boolean; stage: \"reading\" } | InFlight | { stage: \"model-read\" } | null | (1 more shapes);",
     "  lifecycle?: \"active\" | \"archived\" | null; mailThread: MailThread | null; marks?: MarkTally {…} | null;",
-    "  originPath?: string | null; pageCount?: number | null; pageFacts: PageShelfFacts {…} | null;",
-    "  quarantine?: Quarantine {…} | null; retryable?: boolean; revision?: RevisionLinks {…} | null;",
-    "  revisionFacts?: RevisionFacts {…} | null; sourceDeletedAt?: string | null; status: string | null;",
-    "  summary?: string | null; tags?: string[] | null; topics?: string[] | null; updatedAt: string;",
-    "  versionCount?: number | null;",
+    "  modelCopy?: ModelCopy {…} | null; originPath?: string | null; pageCount?: number | null;",
+    "  pageFacts: PageShelfFacts {…} | null; quarantine?: Quarantine {…} | null; retryable?: boolean;",
+    "  revision?: RevisionLinks {…} | null; revisionFacts?: RevisionFacts {…} | null;",
+    "  sourceDeletedAt?: string | null; status: string | null; summary?: string | null; tags?: string[] | null;",
+    "  topics?: string[] | null; updatedAt: string; versionCount?: number | null;",
     "  versionState?: \"changes_requested\" | \"discarded\" | \"draft\" | \"in_review\" | \"published\" | \"rejected\" | null | (1 more values);",
     "}",
     "FileAssignee = { email: string | null; name: string | null; profilePictureUrl: string | null; userId: string }",
@@ -2089,6 +3112,9 @@
   "document-list#ChangeSummary": [
     "ChangeSummary = { basis: \"previous\" | RevisionRef {…}; text: string }"
   ],
+  "document-list#Copying": [
+    "Copying = { by: string | null; kind: \"paused\"; since: string }"
+  ],
   "document-list#DossierDate": [
     "DossierDate = {",
     "  date: string; kind: \"deadline\" | \"issued\" | \"meeting\" | \"other\" | \"plan_date\" | \"received\" | (1 more values);",
@@ -2111,6 +3137,19 @@
   ],
   "document-list#MarkTally": [
     "MarkTally = { forYou: number; open: number; proposed: number }"
+  ],
+  "document-list#ModelCopy": [
+    "ModelCopy = { name: string; standing: ModelCopyStanding {…} }"
+  ],
+  "document-list#ModelCopyMoment": [
+    "ModelCopyMoment = { at: string; by: string | null }"
+  ],
+  "document-list#ModelCopyStanding": [
+    "ModelCopyStanding = {",
+    "  answers: Row {…} | Row2 {…} | { kind: \"newest\" } | (1 more shapes);",
+    "  copying: Copying {…} | { kind: \"not-sent\" } | { kind: \"office-off\" } | (1 more shapes);",
+    "  newest: ModelCopyMoment {…} | null;",
+    "}"
   ],
   "document-list#NewestRevision": [
     "NewestRevision = {",
@@ -2161,6 +3200,12 @@
   "document-list#RevisionRef": [
     "RevisionRef = { id: string; filename: string }"
   ],
+  "document-list#Row": [
+    "Row = { at: string; by: string | null; kind: \"by-hand\" }"
+  ],
+  "document-list#Row2": [
+    "Row2 = { at: string; by: string | null; kind: \"earlier\"; newer: \"failed\" | \"reading\" }"
+  ],
   "document-list#Suggestion": [
     "Suggestion = {",
     "  basis: \"content\" | \"name\" | \"sheet\" | \"title_block\"; confidence: number; of: RevisionRef {…}; reason: string;",
@@ -2200,7 +3245,8 @@
     "{ model: BimModelHeader | null }",
     "BimModelHeader = {",
     "  id: string; arrivedAt: string; displayName: string | null; documentId: string; elementCount: number;",
-    "  errorMessage: string | null; filename: string; projectId: string | null; schemaVersion: string | null;",
+    "  errorMessage: string | null; extractedAt: string | null; filename: string;",
+    "  newerVersion: \"failed\" | \"reading\" | null; projectId: string | null; schemaVersion: string | null;",
     "  searchKeysIndexed: boolean; status: \"extracting\" | \"failed\" | \"pending\" | \"ready\";",
     "  summary: BimModelSummary | null; updatedAt: string;",
     "}",
@@ -2687,9 +3733,9 @@
     "  coverage: ReadingCoverage | null; createdAt: string; currentRevisionId: string | null;",
     "  displayName: string | null; docReferences?: DocumentReference[]; dossier?: Dossier;",
     "  errorMessage: string | null; fileSize: number | null; filename: string;",
-    "  inFlight: { findable: boolean; stage: \"reading\" } | InFlight | { stage: \"queued\" } | null;",
-    "  openVersion: OpenVersion | null; pageCount?: number; quarantine: Quarantine | null;",
-    "  revision: RevisionLinks {…} | null; revisionFacts?: RevisionFacts {…};",
+    "  inFlight: { findable: boolean; stage: \"reading\" } | InFlight | { stage: \"model-read\" } | null | (1 more shapes);",
+    "  modelCopy: ModelCopy | null; openVersion: OpenVersion | null; pageCount?: number;",
+    "  quarantine: Quarantine {…} | null; revision: RevisionLinks {…} | null; revisionFacts?: RevisionFacts {…};",
     "  scope: \"office_shelf\" | \"personal\" | \"project\" | \"session\";",
     "  status: \"cancelled\" | \"completed\" | \"failed\" | \"pending\" | \"processing\" | \"quarantined\" | (2 more values);",
     "  summary?: string; tags?: string[]; topics?: string[]; updatedAt: string; versionCount: number;",
@@ -2715,16 +3761,17 @@
     "  retryAt: string; stage: \"waiting\";",
     "  waitingFor: \"allowance_spent\" | \"converter_unreachable\" | \"database_unreachable\" | \"index_unreachable\" | \"key_unreachable\" | \"provider_busy\" | (2 more values);",
     "}",
+    "ModelCopy = { name: string; standing: ModelCopyStanding {…} }",
     "OpenVersion = {",
     "  id: string;",
     "  state: \"changes_requested\" | \"discarded\" | \"draft\" | \"in_review\" | \"published\" | \"rejected\" | (1 more values);",
-    "}",
-    "Quarantine = {",
-    "  after_transcription?: boolean; checked?: \"full\" | \"partial\"; omitted?: number; reasons: Reason2 {…}[];",
     "}"
   ],
   "document-status#ChangeSummary": [
     "ChangeSummary = { basis: \"previous\" | RevisionRef {…}; text: string }"
+  ],
+  "document-status#Copying": [
+    "Copying = { by: string | null; kind: \"paused\"; since: string }"
   ],
   "document-status#DossierDate": [
     "DossierDate = {",
@@ -2746,9 +3793,24 @@
   "document-status#DossierPlace": [
     "DossierPlace = { address?: string; municipality?: string; state?: string }"
   ],
+  "document-status#ModelCopyMoment": [
+    "ModelCopyMoment = { at: string; by: string | null }"
+  ],
+  "document-status#ModelCopyStanding": [
+    "ModelCopyStanding = {",
+    "  answers: Row {…} | Row2 {…} | { kind: \"newest\" } | (1 more shapes);",
+    "  copying: Copying {…} | { kind: \"not-sent\" } | { kind: \"office-off\" } | (1 more shapes);",
+    "  newest: ModelCopyMoment {…} | null;",
+    "}"
+  ],
   "document-status#NewestRevision": [
     "NewestRevision = {",
     "  id: string; filename: string; index: string | null; standing: \"confirmed\" | \"open\" | \"unclear\"; steps: number;",
+    "}"
+  ],
+  "document-status#Quarantine": [
+    "Quarantine = {",
+    "  after_transcription?: boolean; checked?: \"full\" | \"partial\"; omitted?: number; reasons: Reason2 {…}[];",
     "}"
   ],
   "document-status#Reason": [
@@ -2784,6 +3846,12 @@
   ],
   "document-status#RevisionRef": [
     "RevisionRef = { id: string; filename: string }"
+  ],
+  "document-status#Row": [
+    "Row = { at: string; by: string | null; kind: \"by-hand\" }"
+  ],
+  "document-status#Row2": [
+    "Row2 = { at: string; by: string | null; kind: \"earlier\"; newer: \"failed\" | \"reading\" }"
   ],
   "document-status#Suggestion": [
     "Suggestion = {",
@@ -2824,7 +3892,7 @@
     "  revisionOfIgnored?: \"archived\" | \"different_collection\" | \"different_shelf\" | \"unavailable\";",
     "  skipped?: boolean; staleDraft?: { versionId: string; versionNumber: number };",
     "  status: \"cancelled\" | \"completed\" | \"failed\" | \"pending\" | \"processing\" | \"quarantined\" | (2 more values);",
-    "  unchanged?: boolean;",
+    "  unchanged?: boolean; versionId?: string;",
     "}"
   ],
   "document-upload-link": [
@@ -2839,8 +3907,8 @@
     "Version = {",
     "  id: string; approvedAt: string | null; approvedBy: string | null; baseVersionId?: string | null;",
     "  behind?: Behind | null; bytesReadable?: boolean; changeNote?: string | null; contentHash: string | null;",
-    "  contentType: string | null; createdAt: string; createdBy: string; createdByActor?: \"agent\" | \"human\";",
-    "  documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
+    "  contentType: string | null; copiedAt?: string; createdAt: string; createdBy: string;",
+    "  createdByActor?: \"agent\" | \"human\"; documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
     "  origin?: \"draft\" | \"filing\" | \"upload\"; publishedAt: string | null; publishedBy: string | null;",
     "  restoredFromVersionId?: string | null; reviewComment: string | null; reviewedAt: string | null;",
     "  reviewedBy: string | null;",
@@ -2863,8 +3931,8 @@
     "Version = {",
     "  id: string; approvedAt: string | null; approvedBy: string | null; baseVersionId?: string | null;",
     "  behind?: Behind | null; bytesReadable?: boolean; changeNote?: string | null; contentHash: string | null;",
-    "  contentType: string | null; createdAt: string; createdBy: string; createdByActor?: \"agent\" | \"human\";",
-    "  documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
+    "  contentType: string | null; copiedAt?: string; createdAt: string; createdBy: string;",
+    "  createdByActor?: \"agent\" | \"human\"; documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
     "  origin?: \"draft\" | \"filing\" | \"upload\"; publishedAt: string | null; publishedBy: string | null;",
     "  restoredFromVersionId?: string | null; reviewComment: string | null; reviewedAt: string | null;",
     "  reviewedBy: string | null;",
@@ -2886,8 +3954,8 @@
     "Version = {",
     "  id: string; approvedAt: string | null; approvedBy: string | null; baseVersionId?: string | null;",
     "  behind?: Behind | null; bytesReadable?: boolean; changeNote?: string | null; contentHash: string | null;",
-    "  contentType: string | null; createdAt: string; createdBy: string; createdByActor?: \"agent\" | \"human\";",
-    "  documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
+    "  contentType: string | null; copiedAt?: string; createdAt: string; createdBy: string;",
+    "  createdByActor?: \"agent\" | \"human\"; documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
     "  origin?: \"draft\" | \"filing\" | \"upload\"; publishedAt: string | null; publishedBy: string | null;",
     "  restoredFromVersionId?: string | null; reviewComment: string | null; reviewedAt: string | null;",
     "  reviewedBy: string | null;",
@@ -2907,8 +3975,8 @@
     "Version = {",
     "  id: string; approvedAt: string | null; approvedBy: string | null; baseVersionId?: string | null;",
     "  behind?: Behind | null; bytesReadable?: boolean; changeNote?: string | null; contentHash: string | null;",
-    "  contentType: string | null; createdAt: string; createdBy: string; createdByActor?: \"agent\" | \"human\";",
-    "  documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
+    "  contentType: string | null; copiedAt?: string; createdAt: string; createdBy: string;",
+    "  createdByActor?: \"agent\" | \"human\"; documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
     "  origin?: \"draft\" | \"filing\" | \"upload\"; publishedAt: string | null; publishedBy: string | null;",
     "  restoredFromVersionId?: string | null; reviewComment: string | null; reviewedAt: string | null;",
     "  reviewedBy: string | null;",
@@ -2928,8 +3996,8 @@
     "Version = {",
     "  id: string; approvedAt: string | null; approvedBy: string | null; baseVersionId?: string | null;",
     "  behind?: Behind | null; bytesReadable?: boolean; changeNote?: string | null; contentHash: string | null;",
-    "  contentType: string | null; createdAt: string; createdBy: string; createdByActor?: \"agent\" | \"human\";",
-    "  documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
+    "  contentType: string | null; copiedAt?: string; createdAt: string; createdBy: string;",
+    "  createdByActor?: \"agent\" | \"human\"; documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
     "  origin?: \"draft\" | \"filing\" | \"upload\"; publishedAt: string | null; publishedBy: string | null;",
     "  restoredFromVersionId?: string | null; reviewComment: string | null; reviewedAt: string | null;",
     "  reviewedBy: string | null;",
@@ -2949,8 +4017,8 @@
     "Version = {",
     "  id: string; approvedAt: string | null; approvedBy: string | null; baseVersionId?: string | null;",
     "  behind?: Behind | null; bytesReadable?: boolean; changeNote?: string | null; contentHash: string | null;",
-    "  contentType: string | null; createdAt: string; createdBy: string; createdByActor?: \"agent\" | \"human\";",
-    "  documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
+    "  contentType: string | null; copiedAt?: string; createdAt: string; createdBy: string;",
+    "  createdByActor?: \"agent\" | \"human\"; documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
     "  origin?: \"draft\" | \"filing\" | \"upload\"; publishedAt: string | null; publishedBy: string | null;",
     "  restoredFromVersionId?: string | null; reviewComment: string | null; reviewedAt: string | null;",
     "  reviewedBy: string | null;",
@@ -2973,8 +4041,8 @@
     "Version = {",
     "  id: string; approvedAt: string | null; approvedBy: string | null; baseVersionId?: string | null;",
     "  behind?: Behind | null; bytesReadable?: boolean; changeNote?: string | null; contentHash: string | null;",
-    "  contentType: string | null; createdAt: string; createdBy: string; createdByActor?: \"agent\" | \"human\";",
-    "  documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
+    "  contentType: string | null; copiedAt?: string; createdAt: string; createdBy: string;",
+    "  createdByActor?: \"agent\" | \"human\"; documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
     "  origin?: \"draft\" | \"filing\" | \"upload\"; publishedAt: string | null; publishedBy: string | null;",
     "  restoredFromVersionId?: string | null; reviewComment: string | null; reviewedAt: string | null;",
     "  reviewedBy: string | null;",
@@ -2994,8 +4062,8 @@
     "Version = {",
     "  id: string; approvedAt: string | null; approvedBy: string | null; baseVersionId?: string | null;",
     "  behind?: Behind | null; bytesReadable?: boolean; changeNote?: string | null; contentHash: string | null;",
-    "  contentType: string | null; createdAt: string; createdBy: string; createdByActor?: \"agent\" | \"human\";",
-    "  documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
+    "  contentType: string | null; copiedAt?: string; createdAt: string; createdBy: string;",
+    "  createdByActor?: \"agent\" | \"human\"; documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
     "  origin?: \"draft\" | \"filing\" | \"upload\"; publishedAt: string | null; publishedBy: string | null;",
     "  restoredFromVersionId?: string | null; reviewComment: string | null; reviewedAt: string | null;",
     "  reviewedBy: string | null;",
@@ -3015,8 +4083,8 @@
     "Version = {",
     "  id: string; approvedAt: string | null; approvedBy: string | null; baseVersionId?: string | null;",
     "  behind?: Behind | null; bytesReadable?: boolean; changeNote?: string | null; contentHash: string | null;",
-    "  contentType: string | null; createdAt: string; createdBy: string; createdByActor?: \"agent\" | \"human\";",
-    "  documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
+    "  contentType: string | null; copiedAt?: string; createdAt: string; createdBy: string;",
+    "  createdByActor?: \"agent\" | \"human\"; documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
     "  origin?: \"draft\" | \"filing\" | \"upload\"; publishedAt: string | null; publishedBy: string | null;",
     "  restoredFromVersionId?: string | null; reviewComment: string | null; reviewedAt: string | null;",
     "  reviewedBy: string | null;",
@@ -3036,8 +4104,8 @@
     "Version = {",
     "  id: string; approvedAt: string | null; approvedBy: string | null; baseVersionId?: string | null;",
     "  behind?: Behind | null; bytesReadable?: boolean; changeNote?: string | null; contentHash: string | null;",
-    "  contentType: string | null; createdAt: string; createdBy: string; createdByActor?: \"agent\" | \"human\";",
-    "  documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
+    "  contentType: string | null; copiedAt?: string; createdAt: string; createdBy: string;",
+    "  createdByActor?: \"agent\" | \"human\"; documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
     "  origin?: \"draft\" | \"filing\" | \"upload\"; publishedAt: string | null; publishedBy: string | null;",
     "  restoredFromVersionId?: string | null; reviewComment: string | null; reviewedAt: string | null;",
     "  reviewedBy: string | null;",
@@ -3057,8 +4125,8 @@
     "Version = {",
     "  id: string; approvedAt: string | null; approvedBy: string | null; baseVersionId?: string | null;",
     "  behind?: Behind | null; bytesReadable?: boolean; changeNote?: string | null; contentHash: string | null;",
-    "  contentType: string | null; createdAt: string; createdBy: string; createdByActor?: \"agent\" | \"human\";",
-    "  documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
+    "  contentType: string | null; copiedAt?: string; createdAt: string; createdBy: string;",
+    "  createdByActor?: \"agent\" | \"human\"; documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
     "  origin?: \"draft\" | \"filing\" | \"upload\"; publishedAt: string | null; publishedBy: string | null;",
     "  restoredFromVersionId?: string | null; reviewComment: string | null; reviewedAt: string | null;",
     "  reviewedBy: string | null;",
@@ -3082,8 +4150,8 @@
     "Version = {",
     "  id: string; approvedAt: string | null; approvedBy: string | null; baseVersionId?: string | null;",
     "  behind?: Behind | null; bytesReadable?: boolean; changeNote?: string | null; contentHash: string | null;",
-    "  contentType: string | null; createdAt: string; createdBy: string; createdByActor?: \"agent\" | \"human\";",
-    "  documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
+    "  contentType: string | null; copiedAt?: string; createdAt: string; createdBy: string;",
+    "  createdByActor?: \"agent\" | \"human\"; documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
     "  origin?: \"draft\" | \"filing\" | \"upload\"; publishedAt: string | null; publishedBy: string | null;",
     "  restoredFromVersionId?: string | null; reviewComment: string | null; reviewedAt: string | null;",
     "  reviewedBy: string | null;",
@@ -3103,8 +4171,8 @@
     "Version = {",
     "  id: string; approvedAt: string | null; approvedBy: string | null; baseVersionId?: string | null;",
     "  behind?: Behind | null; bytesReadable?: boolean; changeNote?: string | null; contentHash: string | null;",
-    "  contentType: string | null; createdAt: string; createdBy: string; createdByActor?: \"agent\" | \"human\";",
-    "  documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
+    "  contentType: string | null; copiedAt?: string; createdAt: string; createdBy: string;",
+    "  createdByActor?: \"agent\" | \"human\"; documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
     "  origin?: \"draft\" | \"filing\" | \"upload\"; publishedAt: string | null; publishedBy: string | null;",
     "  restoredFromVersionId?: string | null; reviewComment: string | null; reviewedAt: string | null;",
     "  reviewedBy: string | null;",
@@ -3124,8 +4192,8 @@
     "Version = {",
     "  id: string; approvedAt: string | null; approvedBy: string | null; baseVersionId?: string | null;",
     "  behind?: Behind | null; bytesReadable?: boolean; changeNote?: string | null; contentHash: string | null;",
-    "  contentType: string | null; createdAt: string; createdBy: string; createdByActor?: \"agent\" | \"human\";",
-    "  documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
+    "  contentType: string | null; copiedAt?: string; createdAt: string; createdBy: string;",
+    "  createdByActor?: \"agent\" | \"human\"; documentId: string; fileSize: number | null; mailOrigins?: MailOrigin[];",
     "  origin?: \"draft\" | \"filing\" | \"upload\"; publishedAt: string | null; publishedBy: string | null;",
     "  restoredFromVersionId?: string | null; reviewComment: string | null; reviewedAt: string | null;",
     "  reviewedBy: string | null;",
@@ -3885,8 +4953,9 @@
     "  resourceType: \"conversation\" | \"document\" | \"organization\" | \"product_feedback\" | \"project\" | \"upload_batch\";",
     "  snoozedUntil?: string | null; state: \"archived\" | \"inert\" | \"read\" | \"resolved\" | \"unread\";",
     "  subject: string | null;",
-    "  type: \"agent.asks_you\" | \"agent.intake_ready\" | \"agent.proposal_waiting\" | \"agent.revision_checked\" | \"agent.work_done\" | \"agent.work_failed\" | (48 more values);",
+    "  type: \"agent.asks_you\" | \"agent.intake_ready\" | \"agent.proposal_waiting\" | \"agent.revision_checked\" | \"agent.work_done\" | \"agent.work_failed\" | (51 more values);",
     "  updatedAt: string; uploadReport?: UploadReport | null; variant: string | null; via?: string | null;",
+    "  waiting?: number | null;",
     "}",
     "UploadReport = {",
     "  byType: ByType[]; documents: number; documentsNotFullyRead: number; factSamples: FactSample[]; facts: number;",
@@ -3922,7 +4991,7 @@
     "  id: string; canRemind: boolean; dueOn: string | null; excerpt: string | null; external: boolean; href: string;",
     "  people: People[]; projectId: string | null; projectName: string | null; related: string | null;",
     "  remindedOn: string | null; since: string; subject: string | null;",
-    "  type: \"agent.asks_you\" | \"agent.intake_ready\" | \"agent.proposal_waiting\" | \"agent.revision_checked\" | \"agent.work_done\" | \"agent.work_failed\" | (48 more values);",
+    "  type: \"agent.asks_you\" | \"agent.intake_ready\" | \"agent.proposal_waiting\" | \"agent.revision_checked\" | \"agent.work_done\" | \"agent.work_failed\" | (51 more values);",
     "}",
     "People = { name: string | null; promisedFor?: string | null; userId: string }"
   ],
@@ -4289,9 +5358,56 @@
     "  supersedesId: string | null;",
     "}"
   ],
+  "organization-cad-reports-get": [
+    "{ level: \"errors\" | \"off\" | \"on\"; set: Set | null }",
+    "Set = { by: string | null; chosenAt: string }"
+  ],
+  "organization-cad-reports-set": [
+    "{ level: \"errors\" | \"off\" | \"on\"; set: Set | null }",
+    "Set = { by: string | null; chosenAt: string }"
+  ],
+  "organization-cad-updates-get": [
+    "{",
+    "  choice: Choice | Choice2 | { mode: \"automatic\" };",
+    "  newest: { publishedAt: string; version: string; withdrawn: boolean } | null; set: Set | null;",
+    "}",
+    "Choice = { approvedVersion: string | null; first?: string[]; mode: \"manual\" }",
+    "Choice2 = { delayDays: number; first?: string[]; mode: \"delayed\" }",
+    "Set = { by: string | null; chosenAt: string }"
+  ],
+  "organization-cad-updates-set": [
+    "{",
+    "  choice: Choice | Choice2 | { mode: \"automatic\" };",
+    "  newest: { publishedAt: string; version: string; withdrawn: boolean } | null; set: Set | null;",
+    "}",
+    "Choice = { approvedVersion: string | null; first?: string[]; mode: \"manual\" }",
+    "Choice2 = { delayDays: number; first?: string[]; mode: \"delayed\" }",
+    "Set = { by: string | null; chosenAt: string }"
+  ],
   "organization-colleague-invite": [
     "{ invitation: Invitation }",
     "Invitation = { id: string; email: string; expiresAt: string; roleSlug: string | null }"
+  ],
+  "organization-computer-end": [
+    "{ result: null }"
+  ],
+  "organization-computers-get": [
+    "{ computers: OfficeComputerView[]; notConnected: OfficePerson[] }",
+    "OfficeComputerView = {",
+    "  id: string; cadVersions: string[]; connectedAt: string; hiddenProjects: number; knownNewest: boolean;",
+    "  lastSeenAt: string | null; live: boolean; mine: boolean; model: string | null; name: string | null;",
+    "  newerArrives: { by: \"later\"; from: string } | NewerArrive | null; newerVersion: string | null; person: Person;",
+    "  platform: string | null; previewAfter: string | null; projects: { id: string; name: string }[];",
+    "  triesFirst: boolean; update: OfficeComputerUpdate | null; updatesBy: \"automatic\" | \"notify\" | \"off\" | null;",
+    "  updatesItself: boolean; version: string | null;",
+    "}",
+    "OfficePerson = { id: string; name: string }",
+    "NewerArrive = { by: \"installer\" | \"itself\" | \"off\" | \"office\" }",
+    "Person = { id: string; name: string | null }",
+    "OfficeComputerUpdate = {",
+    "  at: string; outcome: \"failed\" | \"installed\" | \"rolled_back\" | \"staged\" | \"started\" | \"withdrawn\";",
+    "  part: \"connector\" | \"installer\"; reason: string | null; version: string;",
+    "}"
   ],
   "organization-confidential-release-get": [
     "{ forbidden: boolean }"
@@ -4429,8 +5545,8 @@
   "organization-model-config-get": [
     "{",
     "  activeVersion: ActiveVersion | null; agentGroups: AgentGroupDefinition[]; catalogSource: CatalogSource | null;",
-    "  defaults: Record<string, string | null>; updatedAt: string | null; updatedBy: string | null;",
-    "  zdrApplicable: boolean | null; zdrCoverage: ZdrCoverage | null; zdrOnly: boolean;",
+    "  defaults: Record<string, string | null>; modelNames: Record<string, string>; updatedAt: string | null;",
+    "  updatedBy: string | null; zdrApplicable: boolean | null; zdrCoverage: ZdrCoverage | null; zdrOnly: boolean;",
     "}",
     "ActiveVersion = {",
     "  id: string; comment: string | null; createdAt: string; createdBy: string; modelSnapshot: unknown;",
@@ -4471,6 +5587,22 @@
     "  organizationId: string; overrides: unknown; version: number;",
     "}"
   ],
+  "organization-model-copies-get": [
+    "{ hidden: number; models: OfficeModelView[] }",
+    "OfficeModelView = {",
+    "  id: string; copies: number; document: { id: string; name: string } | null; firstCopyAt: string | null;",
+    "  mayDelete: boolean; name: string; project: { id: string; name: string }; standing: ModelCopyStanding;",
+    "}",
+    "ModelCopyStanding = {",
+    "  answers: Row | Row2 | { kind: \"newest\" } | (1 more shapes);",
+    "  copying: Copying | { kind: \"not-sent\" } | { kind: \"office-off\" } | (1 more shapes);",
+    "  newest: ModelCopyMoment | null;",
+    "}",
+    "Row = { at: string; by: string | null; kind: \"by-hand\" }",
+    "Row2 = { at: string; by: string | null; kind: \"earlier\"; newer: \"failed\" | \"reading\" }",
+    "Copying = { by: string | null; kind: \"paused\"; since: string }",
+    "ModelCopyMoment = { at: string; by: string | null }"
+  ],
   "organization-model-search": [
     "{ catalogSource: CatalogSource; group: string; models: Model[] }",
     "CatalogSource = {",
@@ -4480,6 +5612,14 @@
     "Model = {",
     "  id: string; contextLength: number; creditsPerRequest: number | null; name: string; zdrSafe: boolean | null;",
     "}"
+  ],
+  "organization-model-sharing-get": [
+    "{ choice: Choice | { kind: \"default\" } | { kind: \"unrecorded\" }; on: boolean }",
+    "Choice = { at: string; by: string | null; kind: \"recorded\" }"
+  ],
+  "organization-model-sharing-set": [
+    "{ choice: Choice | { kind: \"default\" } | { kind: \"unrecorded\" }; on: boolean }",
+    "Choice = { at: string; by: string | null; kind: \"recorded\" }"
   ],
   "organization-role-create": [
     "{ role: OrganizationRoleView }",
@@ -4735,6 +5875,27 @@
   ],
   "platform-audit-portal-link": [
     "{ link: string }"
+  ],
+  "platform-cad-release-rollout-set": [
+    "{",
+    "  share: number | null; updatedAt: string; updatedByEmail: string | null; version: string;",
+    "  withdrawnAt: string | null; withdrawnReason: string | null;",
+    "}"
+  ],
+  "platform-cad-release-withdraw": [
+    "{",
+    "  share: number | null; updatedAt: string; updatedByEmail: string | null; version: string;",
+    "  withdrawnAt: string | null; withdrawnReason: string | null;",
+    "}"
+  ],
+  "platform-cad-releases-get": [
+    "{ release: Release | null; versions: CadReleaseVersionView[] }",
+    "Release = { commit: string; files: File[]; publishedAt: string; version: string }",
+    "CadReleaseVersionView = {",
+    "  share: number | null; updatedAt: string; updatedByEmail: string | null; version: string;",
+    "  withdrawnAt: string | null; withdrawnReason: string | null;",
+    "}",
+    "File = { bytes: number; file: string; kind: string; system: string }"
   ],
   "platform-card-list": [
     "{",
@@ -5814,9 +6975,9 @@
   ],
   "project-base-get#Leave": [
     "Leave = {",
-    "  basis: \"jurisdiction\" | \"office\" | \"project\" | \"stated\"; certainty: \"unverified\" | \"verified\";",
-    "  country: string; coverage: \"core\" | \"full\" | \"none\" | \"open\" | null; entitled: boolean;",
-    "  municipalLaw: boolean | null; places: string[]; territoryId: string;",
+    "  basis: \"jurisdiction\" | \"project\" | \"stated\"; certainty: \"unverified\" | \"verified\"; country: string;",
+    "  coverage: \"core\" | \"full\" | \"none\" | \"open\" | null; entitled: boolean; municipalLaw: boolean | null;",
+    "  places: string[]; territoryId: string;",
     "}"
   ],
   "project-base-get#Period": [
@@ -5926,6 +7087,437 @@
   ],
   "project-create#Input": [
     "Input = { key: string; suggested: boolean; value: string[] | boolean | number | string | null }"
+  ],
+  "project-decision-answer": [
+    "{ answered: Answered[] }",
+    "Answered = { decision: Decision | null; decisionId: string; refused: string | null }",
+    "Decision = {",
+    "  id: string; alongside: Alongside[]; appliesTo: string | null; askedName: string | null;",
+    "  askedUserId: string | null; asksIfOver: string | null; beside: Beside[]; byAgent: boolean;",
+    "  confirmedAt: string | null; confirmedByName: string | null; confirmedByUserId: string | null;",
+    "  createdAt: string; createdByName: string | null; decidedByName: string | null; decidedByUserId: string | null;",
+    "  decidedOn: string | null; folder: string | null; internal: boolean; may: May; nowHolds: NowHold[];",
+    "  number: number; path: string; promisedFor: string | null; question: string | null; questionAt: string | null;",
+    "  questionByName: string | null; readByNames: string[] | null; reason: string | null; remindedAt: string | null;",
+    "  replacedBy: ReplacedBy[]; replaces: Replace[]; returnedAt: string | null; revision: number;",
+    "  saidOver: SaidOver {…} | null; sources: Source {…}[];",
+    "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
+    "  waitsForMe: boolean; withoutProof: boolean;",
+    "}",
+    "Alongside = {",
+    "  appliesTo: string | null; decisionId: string; folder: string | null; number: number; statement: string;",
+    "}",
+    "Beside = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "May = {",
+    "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; outdate: boolean; putRight: boolean;",
+    "  remind: boolean; replace: boolean; sayOver: boolean; sort: boolean; stillHolds: boolean; takeBack: boolean;",
+    "  unsure: boolean; withdraw: boolean;",
+    "}",
+    "NowHold = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "ReplacedBy = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "Replace = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}"
+  ],
+  "project-decision-answer#SaidOver": [
+    "SaidOver = { askedName: string | null; at: string; byName: string | null; note: string | null }"
+  ],
+  "project-decision-answer#Source": [
+    "Source = {",
+    "  id: string; addedAt: string; addedByName: string | null; changedAt: string | null; documentId: string | null;",
+    "  documentName: string | null; kind: \"file\" | \"page\" | null; label: string | null; mayTakeOff: boolean;",
+    "  quote: string | null; state: \"changed\" | \"deleted\" | \"here\" | \"in-bin\" | \"no-access\" | null;",
+    "  versionId: string | null;",
+    "}"
+  ],
+  "project-decision-attachments-set": [
+    "{ decision: Decision }",
+    "Decision = {",
+    "  id: string; alongside: Alongside[]; appliesTo: string | null; askedName: string | null;",
+    "  askedUserId: string | null; asksIfOver: string | null; beside: Beside[]; byAgent: boolean;",
+    "  confirmedAt: string | null; confirmedByName: string | null; confirmedByUserId: string | null;",
+    "  createdAt: string; createdByName: string | null; decidedByName: string | null; decidedByUserId: string | null;",
+    "  decidedOn: string | null; folder: string | null; internal: boolean; may: May; nowHolds: NowHold[];",
+    "  number: number; path: string; promisedFor: string | null; question: string | null; questionAt: string | null;",
+    "  questionByName: string | null; readByNames: string[] | null; reason: string | null; remindedAt: string | null;",
+    "  replacedBy: ReplacedBy[]; replaces: Replace[]; returnedAt: string | null; revision: number;",
+    "  saidOver: SaidOver | null; sources: Source {…}[];",
+    "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
+    "  waitsForMe: boolean; withoutProof: boolean;",
+    "}",
+    "Alongside = {",
+    "  appliesTo: string | null; decisionId: string; folder: string | null; number: number; statement: string;",
+    "}",
+    "Beside = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "May = {",
+    "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; outdate: boolean; putRight: boolean;",
+    "  remind: boolean; replace: boolean; sayOver: boolean; sort: boolean; stillHolds: boolean; takeBack: boolean;",
+    "  unsure: boolean; withdraw: boolean;",
+    "}",
+    "NowHold = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "ReplacedBy = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "Replace = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "SaidOver = { askedName: string | null; at: string; byName: string | null; note: string | null }"
+  ],
+  "project-decision-attachments-set#Source": [
+    "Source = {",
+    "  id: string; addedAt: string; addedByName: string | null; changedAt: string | null; documentId: string | null;",
+    "  documentName: string | null; kind: \"file\" | \"page\" | null; label: string | null; mayTakeOff: boolean;",
+    "  quote: string | null; state: \"changed\" | \"deleted\" | \"here\" | \"in-bin\" | \"no-access\" | null;",
+    "  versionId: string | null;",
+    "}"
+  ],
+  "project-decision-correct": [
+    "{ decision: Decision }",
+    "Decision = {",
+    "  id: string; alongside: Alongside[]; appliesTo: string | null; askedName: string | null;",
+    "  askedUserId: string | null; asksIfOver: string | null; beside: Beside[]; byAgent: boolean;",
+    "  confirmedAt: string | null; confirmedByName: string | null; confirmedByUserId: string | null;",
+    "  createdAt: string; createdByName: string | null; decidedByName: string | null; decidedByUserId: string | null;",
+    "  decidedOn: string | null; folder: string | null; internal: boolean; may: May; nowHolds: NowHold[];",
+    "  number: number; path: string; promisedFor: string | null; question: string | null; questionAt: string | null;",
+    "  questionByName: string | null; readByNames: string[] | null; reason: string | null; remindedAt: string | null;",
+    "  replacedBy: ReplacedBy[]; replaces: Replace[]; returnedAt: string | null; revision: number;",
+    "  saidOver: SaidOver | null; sources: Source {…}[];",
+    "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
+    "  waitsForMe: boolean; withoutProof: boolean;",
+    "}",
+    "Alongside = {",
+    "  appliesTo: string | null; decisionId: string; folder: string | null; number: number; statement: string;",
+    "}",
+    "Beside = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "May = {",
+    "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; outdate: boolean; putRight: boolean;",
+    "  remind: boolean; replace: boolean; sayOver: boolean; sort: boolean; stillHolds: boolean; takeBack: boolean;",
+    "  unsure: boolean; withdraw: boolean;",
+    "}",
+    "NowHold = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "ReplacedBy = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "Replace = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "SaidOver = { askedName: string | null; at: string; byName: string | null; note: string | null }"
+  ],
+  "project-decision-correct#Source": [
+    "Source = {",
+    "  id: string; addedAt: string; addedByName: string | null; changedAt: string | null; documentId: string | null;",
+    "  documentName: string | null; kind: \"file\" | \"page\" | null; label: string | null; mayTakeOff: boolean;",
+    "  quote: string | null; state: \"changed\" | \"deleted\" | \"here\" | \"in-bin\" | \"no-access\" | null;",
+    "  versionId: string | null;",
+    "}"
+  ],
+  "project-decision-decide": [
+    "{ decision: Decision }",
+    "Decision = {",
+    "  id: string; alongside: Alongside[]; appliesTo: string | null; askedName: string | null;",
+    "  askedUserId: string | null; asksIfOver: string | null; beside: Beside[]; byAgent: boolean;",
+    "  confirmedAt: string | null; confirmedByName: string | null; confirmedByUserId: string | null;",
+    "  createdAt: string; createdByName: string | null; decidedByName: string | null; decidedByUserId: string | null;",
+    "  decidedOn: string | null; folder: string | null; internal: boolean; may: May; nowHolds: NowHold[];",
+    "  number: number; path: string; promisedFor: string | null; question: string | null; questionAt: string | null;",
+    "  questionByName: string | null; readByNames: string[] | null; reason: string | null; remindedAt: string | null;",
+    "  replacedBy: ReplacedBy[]; replaces: Replace[]; returnedAt: string | null; revision: number;",
+    "  saidOver: SaidOver | null; sources: Source {…}[];",
+    "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
+    "  waitsForMe: boolean; withoutProof: boolean;",
+    "}",
+    "Alongside = {",
+    "  appliesTo: string | null; decisionId: string; folder: string | null; number: number; statement: string;",
+    "}",
+    "Beside = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "May = {",
+    "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; outdate: boolean; putRight: boolean;",
+    "  remind: boolean; replace: boolean; sayOver: boolean; sort: boolean; stillHolds: boolean; takeBack: boolean;",
+    "  unsure: boolean; withdraw: boolean;",
+    "}",
+    "NowHold = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "ReplacedBy = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "Replace = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "SaidOver = { askedName: string | null; at: string; byName: string | null; note: string | null }"
+  ],
+  "project-decision-decide#Source": [
+    "Source = {",
+    "  id: string; addedAt: string; addedByName: string | null; changedAt: string | null; documentId: string | null;",
+    "  documentName: string | null; kind: \"file\" | \"page\" | null; label: string | null; mayTakeOff: boolean;",
+    "  quote: string | null; state: \"changed\" | \"deleted\" | \"here\" | \"in-bin\" | \"no-access\" | null;",
+    "  versionId: string | null;",
+    "}"
+  ],
+  "project-decision-folder-rename": [
+    "{ moved: number }"
+  ],
+  "project-decision-folders": [
+    "{",
+    "  folders: Folder[]; officeFolders: { count: number; name: string }[]; parts: { count: number; name: string }[];",
+    "}",
+    "Folder = {",
+    "  holds: number; name: string; open: number; outdated: number; replaced: number; unconfirmed: number;",
+    "}"
+  ],
+  "project-decision-get": [
+    "{ decision: Decision; history: History[] }",
+    "Decision = {",
+    "  id: string; alongside: Alongside[]; appliesTo: string | null; askedName: string | null;",
+    "  askedUserId: string | null; asksIfOver: string | null; beside: Beside[]; byAgent: boolean;",
+    "  confirmedAt: string | null; confirmedByName: string | null; confirmedByUserId: string | null;",
+    "  createdAt: string; createdByName: string | null; decidedByName: string | null; decidedByUserId: string | null;",
+    "  decidedOn: string | null; folder: string | null; internal: boolean; may: May; nowHolds: NowHold[];",
+    "  number: number; path: string; promisedFor: string | null; question: string | null; questionAt: string | null;",
+    "  questionByName: string | null; readByNames: string[] | null; reason: string | null; remindedAt: string | null;",
+    "  replacedBy: ReplacedBy[]; replaces: Replace[]; returnedAt: string | null; revision: number;",
+    "  saidOver: SaidOver {…} | null; sources: Source {…}[];",
+    "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
+    "  waitsForMe: boolean; withoutProof: boolean;",
+    "}",
+    "History = {",
+    "  act: \"attachments_set\" | \"beside_set\" | \"confirmed\" | \"corrected\" | \"decided\" | \"denied\" | (9 more values);",
+    "  at: string; attached: (string | null)[]; before: Record<string, string | null>;",
+    "  besideBefore: BesideBefore {…}[]; byAgent: boolean; byName: string | null; note: string | null;",
+    "  replacedBefore: ReplacedBefore {…}[]; source: \"agent\" | \"app\" | \"elicitation\"; takenOff: (string | null)[];",
+    "}",
+    "Alongside = {",
+    "  appliesTo: string | null; decisionId: string; folder: string | null; number: number; statement: string;",
+    "}",
+    "Beside = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "May = {",
+    "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; outdate: boolean; putRight: boolean;",
+    "  remind: boolean; replace: boolean; sayOver: boolean; sort: boolean; stillHolds: boolean; takeBack: boolean;",
+    "  unsure: boolean; withdraw: boolean;",
+    "}",
+    "NowHold = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "ReplacedBy = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "Replace = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}"
+  ],
+  "project-decision-get#BesideBefore": [
+    "BesideBefore = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}"
+  ],
+  "project-decision-get#ReplacedBefore": [
+    "ReplacedBefore = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}"
+  ],
+  "project-decision-get#SaidOver": [
+    "SaidOver = { askedName: string | null; at: string; byName: string | null; note: string | null }"
+  ],
+  "project-decision-get#Source": [
+    "Source = {",
+    "  id: string; addedAt: string; addedByName: string | null; changedAt: string | null; documentId: string | null;",
+    "  documentName: string | null; kind: \"file\" | \"page\" | null; label: string | null; mayTakeOff: boolean;",
+    "  quote: string | null; state: \"changed\" | \"deleted\" | \"here\" | \"in-bin\" | \"no-access\" | null;",
+    "  versionId: string | null;",
+    "}"
+  ],
+  "project-decision-list": [
+    "{ decisions: Decision[]; folders: Folder[]; leads: boolean; mayRecord: boolean; nextCursor: string | null }",
+    "Decision = {",
+    "  id: string; alongside: Alongside[]; appliesTo: string | null; askedName: string | null;",
+    "  askedUserId: string | null; asksIfOver: string | null; beside: Beside[]; byAgent: boolean;",
+    "  confirmedAt: string | null; confirmedByName: string | null; confirmedByUserId: string | null;",
+    "  createdAt: string; createdByName: string | null; decidedByName: string | null; decidedByUserId: string | null;",
+    "  decidedOn: string | null; file?: string; folder: string | null; internal: boolean; may: May;",
+    "  nowHolds: NowHold[]; number: number; path: string; promisedFor: string | null; question: string | null;",
+    "  questionAt: string | null; questionByName: string | null; readByNames: string[] | null; reason: string | null;",
+    "  remindedAt: string | null; replacedBy: ReplacedBy[]; replaces: Replace[]; returnedAt: string | null;",
+    "  revision: number; saidOver: SaidOver {…} | null; sources: Source {…}[];",
+    "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
+    "  waitsForMe: boolean; withoutProof: boolean;",
+    "}",
+    "Folder = {",
+    "  holds: number; name: string; open: number; outdated: number; replaced: number; unconfirmed: number;",
+    "}",
+    "Alongside = {",
+    "  appliesTo: string | null; decisionId: string; folder: string | null; number: number; statement: string;",
+    "}",
+    "Beside = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "May = {",
+    "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; outdate: boolean; putRight: boolean;",
+    "  remind: boolean; replace: boolean; sayOver: boolean; sort: boolean; stillHolds: boolean; takeBack: boolean;",
+    "  unsure: boolean; withdraw: boolean;",
+    "}",
+    "NowHold = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "ReplacedBy = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "Replace = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}"
+  ],
+  "project-decision-list#SaidOver": [
+    "SaidOver = { askedName: string | null; at: string; byName: string | null; note: string | null }"
+  ],
+  "project-decision-list#Source": [
+    "Source = {",
+    "  id: string; addedAt: string; addedByName: string | null; changedAt: string | null; documentId: string | null;",
+    "  documentName: string | null; kind: \"file\" | \"page\" | null; label: string | null; mayTakeOff: boolean;",
+    "  quote: string | null; state: \"changed\" | \"deleted\" | \"here\" | \"in-bin\" | \"no-access\" | null;",
+    "  versionId: string | null;",
+    "}"
+  ],
+  "project-decision-record": [
+    "{ decision: Decision }",
+    "Decision = {",
+    "  id: string; alongside: Alongside[]; appliesTo: string | null; askedName: string | null;",
+    "  askedUserId: string | null; asksIfOver: string | null; beside: Beside[]; byAgent: boolean;",
+    "  confirmedAt: string | null; confirmedByName: string | null; confirmedByUserId: string | null;",
+    "  createdAt: string; createdByName: string | null; decidedByName: string | null; decidedByUserId: string | null;",
+    "  decidedOn: string | null; folder: string | null; internal: boolean; may: May; nowHolds: NowHold[];",
+    "  number: number; path: string; promisedFor: string | null; question: string | null; questionAt: string | null;",
+    "  questionByName: string | null; readByNames: string[] | null; reason: string | null; remindedAt: string | null;",
+    "  replacedBy: ReplacedBy[]; replaces: Replace[]; returnedAt: string | null; revision: number;",
+    "  saidOver: SaidOver | null; sources: Source {…}[];",
+    "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
+    "  waitsForMe: boolean; withoutProof: boolean;",
+    "}",
+    "Alongside = {",
+    "  appliesTo: string | null; decisionId: string; folder: string | null; number: number; statement: string;",
+    "}",
+    "Beside = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "May = {",
+    "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; outdate: boolean; putRight: boolean;",
+    "  remind: boolean; replace: boolean; sayOver: boolean; sort: boolean; stillHolds: boolean; takeBack: boolean;",
+    "  unsure: boolean; withdraw: boolean;",
+    "}",
+    "NowHold = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "ReplacedBy = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "Replace = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "SaidOver = { askedName: string | null; at: string; byName: string | null; note: string | null }"
+  ],
+  "project-decision-record#Source": [
+    "Source = {",
+    "  id: string; addedAt: string; addedByName: string | null; changedAt: string | null; documentId: string | null;",
+    "  documentName: string | null; kind: \"file\" | \"page\" | null; label: string | null; mayTakeOff: boolean;",
+    "  quote: string | null; state: \"changed\" | \"deleted\" | \"here\" | \"in-bin\" | \"no-access\" | null;",
+    "  versionId: string | null;",
+    "}"
+  ],
+  "project-decision-replaces-set": [
+    "{ decision: Decision }",
+    "Decision = {",
+    "  id: string; alongside: Alongside[]; appliesTo: string | null; askedName: string | null;",
+    "  askedUserId: string | null; asksIfOver: string | null; beside: Beside[]; byAgent: boolean;",
+    "  confirmedAt: string | null; confirmedByName: string | null; confirmedByUserId: string | null;",
+    "  createdAt: string; createdByName: string | null; decidedByName: string | null; decidedByUserId: string | null;",
+    "  decidedOn: string | null; folder: string | null; internal: boolean; may: May; nowHolds: NowHold[];",
+    "  number: number; path: string; promisedFor: string | null; question: string | null; questionAt: string | null;",
+    "  questionByName: string | null; readByNames: string[] | null; reason: string | null; remindedAt: string | null;",
+    "  replacedBy: ReplacedBy[]; replaces: Replace[]; returnedAt: string | null; revision: number;",
+    "  saidOver: SaidOver | null; sources: Source {…}[];",
+    "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
+    "  waitsForMe: boolean; withoutProof: boolean;",
+    "}",
+    "Alongside = {",
+    "  appliesTo: string | null; decisionId: string; folder: string | null; number: number; statement: string;",
+    "}",
+    "Beside = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "May = {",
+    "  answer: boolean; attach: boolean; correct: boolean; decide: boolean; outdate: boolean; putRight: boolean;",
+    "  remind: boolean; replace: boolean; sayOver: boolean; sort: boolean; stillHolds: boolean; takeBack: boolean;",
+    "  unsure: boolean; withdraw: boolean;",
+    "}",
+    "NowHold = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "ReplacedBy = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "Replace = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}",
+    "SaidOver = { askedName: string | null; at: string; byName: string | null; note: string | null }"
+  ],
+  "project-decision-replaces-set#Source": [
+    "Source = {",
+    "  id: string; addedAt: string; addedByName: string | null; changedAt: string | null; documentId: string | null;",
+    "  documentName: string | null; kind: \"file\" | \"page\" | null; label: string | null; mayTakeOff: boolean;",
+    "  quote: string | null; state: \"changed\" | \"deleted\" | \"here\" | \"in-bin\" | \"no-access\" | null;",
+    "  versionId: string | null;",
+    "}"
   ],
   "project-delete": [
     "{ purgeAfter: string; status: string }"
@@ -7879,40 +9471,47 @@
     "{ proposal: Proposal | Proposal2 | Proposal3 | (2 more shapes) }",
     "Proposal = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
-    "  decidedBy: string | null; decidedByName: string | null; kind: \"file_operation\"; onBehalfOf: string;",
-    "  onBehalfOfName: string | null; originConversationId: string | null; originMessageId: string | null;",
-    "  payload: Payload; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
-    "  results: Row[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
+    "  decidedBy: string | null; decidedByName: string | null; decisions?: Decision[]; kind: \"operation\";",
+    "  onBehalfOf: string; onBehalfOfName: string | null; originConversationId: string | null;",
+    "  originMessageId: string | null; payload: Payload; projectId: string | null;",
+    "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row {…}[] | null;",
+    "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
     "}",
     "Proposal2 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
-    "  decidedBy: string | null; decidedByName: string | null; kind: \"memory\"; onBehalfOf: string;",
+    "  decidedBy: string | null; decidedByName: string | null; kind: \"file_operation\"; onBehalfOf: string;",
     "  onBehalfOfName: string | null; originConversationId: string | null; originMessageId: string | null;",
-    "  payload: Payload2; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
-    "  results: Row[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
+    "  payload: Payload2 {…}; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
+    "  results: Row {…}[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
     "}",
     "Proposal3 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
-    "  decidedBy: string | null; decidedByName: string | null; kind: \"office_shelf_norm\"; onBehalfOf: string;",
+    "  decidedBy: string | null; decidedByName: string | null; kind: \"memory\"; onBehalfOf: string;",
     "  onBehalfOfName: string | null; originConversationId: string | null; originMessageId: string | null;",
-    "  payload: Payload3; projectId: string | null; proposedByKind: \"person\"; results: Row[] | null;",
-    "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
+    "  payload: Payload3 {…}; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
+    "  results: Row {…}[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
     "}",
-    "Payload = {",
-    "  basis?: \"content\" | \"name\" | null; new_folder?: New_folder | null; note?: string | null;",
-    "  operation: \"assign\" | \"create_folder\" | \"move\" | \"rename\"; operations: Operation {…}[];",
+    "Decision = {",
+    "  id: string; alongside: Alongside {…}[]; appliesTo: string | null; askedName: string | null;",
+    "  asksIfOver: string | null; beside: Beside {…}[]; createdByName: string | null; decidedByName: string | null;",
+    "  decidedOn: string | null; folder: string | null; internal: boolean; number: number; question: string | null;",
+    "  questionByName: string | null; readByNames: string[] | null; reason: string | null; replaces: Replace {…}[];",
+    "  revision: number; saidOver: SaidOver {…} | null; sources: Source {…}[];",
+    "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
+    "  withoutProof: boolean;",
     "}",
-    "Row = {",
-    "  answer?: string; conflict?: Conflict {…}; cut?: boolean; from?: string; itemId?: string; label: string;",
-    "  ok: boolean; reason?: string; reasonCode?: string; scope?: \"organization\" | \"project\"; tool?: string;",
-    "}",
-    "Payload2 = {",
-    "  confidence: \"high\" | \"low\" | \"medium\"; content: string;",
-    "  kind: \"constraint\" | \"decision\" | \"derived_fact\" | \"open_question\" | \"preference\";",
-    "  scope: \"organization\" | \"project\"; supersedes?: string | null; topic?: string | null;",
-    "}",
-    "Payload3 = { documents: Document {…}[] }",
-    "New_folder = { description?: string | null; path: string }"
+    "Payload = { input: Input {…}; operation: string; summary: string }"
+  ],
+  "proposal-apply#Alongside": [
+    "Alongside = {",
+    "  appliesTo: string | null; decisionId: string; folder: string | null; number: number; statement: string;",
+    "}"
+  ],
+  "proposal-apply#Beside": [
+    "Beside = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}"
   ],
   "proposal-apply#Conflict": [
     "Conflict = {",
@@ -7920,17 +9519,60 @@
     "  reason: \"name_conflict\"; suggestedName: string;",
     "}"
   ],
-  "proposal-apply#Document": [
-    "Document = {",
-    "  id: string; designation: string | null; editionLabel?: string | null;",
-    "  kind?: \"authority_directive\" | \"commentary\" | \"guideline\" | \"statute\" | \"technical_standard\"; name: string;",
-    "}"
+  "proposal-apply#Input": [
+    "Input = { body?: unknown; ifMatch?: string; params?: Record<string, string>; query?: Record<string, unknown> }"
+  ],
+  "proposal-apply#New_folder": [
+    "New_folder = { description?: string | null; path: string }"
   ],
   "proposal-apply#Operation": [
     "Operation = {",
     "  current?: string | null; document?: string | null; document_id?: string | null; folder_name?: string | null;",
     "  member?: string | null; new_display_name?: string | null; parent_folder?: string | null;",
     "  reason?: string | null; source?: \"office\" | \"project\" | null; target_folder?: string | null;",
+    "}"
+  ],
+  "proposal-apply#Payload2": [
+    "Payload2 = {",
+    "  basis?: \"content\" | \"name\" | null; new_folder?: New_folder {…} | null; note?: string | null;",
+    "  operation: \"assign\" | \"create_folder\" | \"move\" | \"rename\"; operations: Operation {…}[];",
+    "}"
+  ],
+  "proposal-apply#Payload3": [
+    "Payload3 = {",
+    "  confidence: \"high\" | \"low\" | \"medium\"; content: string;",
+    "  kind: \"constraint\" | \"decision\" | \"derived_fact\" | \"open_question\" | \"preference\";",
+    "  scope: \"organization\" | \"project\"; supersedes?: string | null; topic?: string | null;",
+    "}"
+  ],
+  "proposal-apply#Replace": [
+    "Replace = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}"
+  ],
+  "proposal-apply#Row": [
+    "Row = {",
+    "  answer?: string; conflict?: Conflict {…}; cut?: boolean; from?: string; itemId?: string;",
+    "  keptAnswer?: Record<string, unknown>; label: string; ok: boolean; reason?: string; reasonCode?: string;",
+    "  scope?: \"organization\" | \"project\"; tool?: string;",
+    "}"
+  ],
+  "proposal-apply#SaidOver": [
+    "SaidOver = { askedName: string | null; at: string; byName: string | null; note: string | null }"
+  ],
+  "proposal-apply#Source": [
+    "Source = {",
+    "  id: string; addedAt: string; addedByName: string | null; changedAt: string | null; documentId: string | null;",
+    "  documentName: string | null; kind: \"file\" | \"page\" | null; label: string | null; mayTakeOff: boolean;",
+    "  quote: string | null; state: \"changed\" | \"deleted\" | \"here\" | \"in-bin\" | \"no-access\" | null;",
+    "  versionId: string | null;",
+    "}"
+  ],
+  "proposal-apply#Target": [
+    "Target = {",
+    "  id: string; name: string | null;",
+    "  type: \"bim_model\" | \"conversation\" | \"document\" | \"folder\" | \"inbound_mail\" | \"mail_thread\" | (4 more values);",
     "}"
   ],
   "proposal-create": [
@@ -7940,40 +9582,47 @@
     "{ proposal: Proposal | Proposal2 | Proposal3 | (2 more shapes) }",
     "Proposal = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
-    "  decidedBy: string | null; decidedByName: string | null; kind: \"file_operation\"; onBehalfOf: string;",
-    "  onBehalfOfName: string | null; originConversationId: string | null; originMessageId: string | null;",
-    "  payload: Payload; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
-    "  results: Row[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
+    "  decidedBy: string | null; decidedByName: string | null; decisions?: Decision[]; kind: \"operation\";",
+    "  onBehalfOf: string; onBehalfOfName: string | null; originConversationId: string | null;",
+    "  originMessageId: string | null; payload: Payload; projectId: string | null;",
+    "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row {…}[] | null;",
+    "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
     "}",
     "Proposal2 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
-    "  decidedBy: string | null; decidedByName: string | null; kind: \"memory\"; onBehalfOf: string;",
+    "  decidedBy: string | null; decidedByName: string | null; kind: \"file_operation\"; onBehalfOf: string;",
     "  onBehalfOfName: string | null; originConversationId: string | null; originMessageId: string | null;",
-    "  payload: Payload2; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
-    "  results: Row[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
+    "  payload: Payload2 {…}; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
+    "  results: Row {…}[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
     "}",
     "Proposal3 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
-    "  decidedBy: string | null; decidedByName: string | null; kind: \"office_shelf_norm\"; onBehalfOf: string;",
+    "  decidedBy: string | null; decidedByName: string | null; kind: \"memory\"; onBehalfOf: string;",
     "  onBehalfOfName: string | null; originConversationId: string | null; originMessageId: string | null;",
-    "  payload: Payload3; projectId: string | null; proposedByKind: \"person\"; results: Row[] | null;",
-    "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
+    "  payload: Payload3 {…}; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
+    "  results: Row {…}[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
     "}",
-    "Payload = {",
-    "  basis?: \"content\" | \"name\" | null; new_folder?: New_folder | null; note?: string | null;",
-    "  operation: \"assign\" | \"create_folder\" | \"move\" | \"rename\"; operations: Operation {…}[];",
+    "Decision = {",
+    "  id: string; alongside: Alongside {…}[]; appliesTo: string | null; askedName: string | null;",
+    "  asksIfOver: string | null; beside: Beside {…}[]; createdByName: string | null; decidedByName: string | null;",
+    "  decidedOn: string | null; folder: string | null; internal: boolean; number: number; question: string | null;",
+    "  questionByName: string | null; readByNames: string[] | null; reason: string | null; replaces: Replace {…}[];",
+    "  revision: number; saidOver: SaidOver {…} | null; sources: Source {…}[];",
+    "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
+    "  withoutProof: boolean;",
     "}",
-    "Row = {",
-    "  answer?: string; conflict?: Conflict {…}; cut?: boolean; from?: string; itemId?: string; label: string;",
-    "  ok: boolean; reason?: string; reasonCode?: string; scope?: \"organization\" | \"project\"; tool?: string;",
-    "}",
-    "Payload2 = {",
-    "  confidence: \"high\" | \"low\" | \"medium\"; content: string;",
-    "  kind: \"constraint\" | \"decision\" | \"derived_fact\" | \"open_question\" | \"preference\";",
-    "  scope: \"organization\" | \"project\"; supersedes?: string | null; topic?: string | null;",
-    "}",
-    "Payload3 = { documents: Document {…}[] }",
-    "New_folder = { description?: string | null; path: string }"
+    "Payload = { input: Input {…}; operation: string; summary: string }"
+  ],
+  "proposal-dismiss#Alongside": [
+    "Alongside = {",
+    "  appliesTo: string | null; decisionId: string; folder: string | null; number: number; statement: string;",
+    "}"
+  ],
+  "proposal-dismiss#Beside": [
+    "Beside = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}"
   ],
   "proposal-dismiss#Conflict": [
     "Conflict = {",
@@ -7981,11 +9630,11 @@
     "  reason: \"name_conflict\"; suggestedName: string;",
     "}"
   ],
-  "proposal-dismiss#Document": [
-    "Document = {",
-    "  id: string; designation: string | null; editionLabel?: string | null;",
-    "  kind?: \"authority_directive\" | \"commentary\" | \"guideline\" | \"statute\" | \"technical_standard\"; name: string;",
-    "}"
+  "proposal-dismiss#Input": [
+    "Input = { body?: unknown; ifMatch?: string; params?: Record<string, string>; query?: Record<string, unknown> }"
+  ],
+  "proposal-dismiss#New_folder": [
+    "New_folder = { description?: string | null; path: string }"
   ],
   "proposal-dismiss#Operation": [
     "Operation = {",
@@ -7994,44 +9643,94 @@
     "  reason?: string | null; source?: \"office\" | \"project\" | null; target_folder?: string | null;",
     "}"
   ],
+  "proposal-dismiss#Payload2": [
+    "Payload2 = {",
+    "  basis?: \"content\" | \"name\" | null; new_folder?: New_folder {…} | null; note?: string | null;",
+    "  operation: \"assign\" | \"create_folder\" | \"move\" | \"rename\"; operations: Operation {…}[];",
+    "}"
+  ],
+  "proposal-dismiss#Payload3": [
+    "Payload3 = {",
+    "  confidence: \"high\" | \"low\" | \"medium\"; content: string;",
+    "  kind: \"constraint\" | \"decision\" | \"derived_fact\" | \"open_question\" | \"preference\";",
+    "  scope: \"organization\" | \"project\"; supersedes?: string | null; topic?: string | null;",
+    "}"
+  ],
+  "proposal-dismiss#Replace": [
+    "Replace = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}"
+  ],
+  "proposal-dismiss#Row": [
+    "Row = {",
+    "  answer?: string; conflict?: Conflict {…}; cut?: boolean; from?: string; itemId?: string;",
+    "  keptAnswer?: Record<string, unknown>; label: string; ok: boolean; reason?: string; reasonCode?: string;",
+    "  scope?: \"organization\" | \"project\"; tool?: string;",
+    "}"
+  ],
+  "proposal-dismiss#SaidOver": [
+    "SaidOver = { askedName: string | null; at: string; byName: string | null; note: string | null }"
+  ],
+  "proposal-dismiss#Source": [
+    "Source = {",
+    "  id: string; addedAt: string; addedByName: string | null; changedAt: string | null; documentId: string | null;",
+    "  documentName: string | null; kind: \"file\" | \"page\" | null; label: string | null; mayTakeOff: boolean;",
+    "  quote: string | null; state: \"changed\" | \"deleted\" | \"here\" | \"in-bin\" | \"no-access\" | null;",
+    "  versionId: string | null;",
+    "}"
+  ],
+  "proposal-dismiss#Target": [
+    "Target = {",
+    "  id: string; name: string | null;",
+    "  type: \"bim_model\" | \"conversation\" | \"document\" | \"folder\" | \"inbound_mail\" | \"mail_thread\" | (4 more values);",
+    "}"
+  ],
   "proposal-get": [
     "{ proposal: Proposal | Proposal2 | Proposal3 | (2 more shapes) }",
     "Proposal = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
-    "  decidedBy: string | null; decidedByName: string | null; kind: \"file_operation\"; onBehalfOf: string;",
-    "  onBehalfOfName: string | null; originConversationId: string | null; originMessageId: string | null;",
-    "  payload: Payload; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
-    "  results: Row[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
+    "  decidedBy: string | null; decidedByName: string | null; decisions?: Decision[]; kind: \"operation\";",
+    "  onBehalfOf: string; onBehalfOfName: string | null; originConversationId: string | null;",
+    "  originMessageId: string | null; payload: Payload; projectId: string | null;",
+    "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row {…}[] | null;",
+    "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
     "}",
     "Proposal2 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
-    "  decidedBy: string | null; decidedByName: string | null; kind: \"memory\"; onBehalfOf: string;",
+    "  decidedBy: string | null; decidedByName: string | null; kind: \"file_operation\"; onBehalfOf: string;",
     "  onBehalfOfName: string | null; originConversationId: string | null; originMessageId: string | null;",
-    "  payload: Payload2; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
-    "  results: Row[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
+    "  payload: Payload2 {…}; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
+    "  results: Row {…}[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
     "}",
     "Proposal3 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
-    "  decidedBy: string | null; decidedByName: string | null; kind: \"office_shelf_norm\"; onBehalfOf: string;",
+    "  decidedBy: string | null; decidedByName: string | null; kind: \"memory\"; onBehalfOf: string;",
     "  onBehalfOfName: string | null; originConversationId: string | null; originMessageId: string | null;",
-    "  payload: Payload3; projectId: string | null; proposedByKind: \"person\"; results: Row[] | null;",
-    "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
+    "  payload: Payload3 {…}; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
+    "  results: Row {…}[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
     "}",
-    "Payload = {",
-    "  basis?: \"content\" | \"name\" | null; new_folder?: New_folder | null; note?: string | null;",
-    "  operation: \"assign\" | \"create_folder\" | \"move\" | \"rename\"; operations: Operation {…}[];",
+    "Decision = {",
+    "  id: string; alongside: Alongside {…}[]; appliesTo: string | null; askedName: string | null;",
+    "  asksIfOver: string | null; beside: Beside {…}[]; createdByName: string | null; decidedByName: string | null;",
+    "  decidedOn: string | null; folder: string | null; internal: boolean; number: number; question: string | null;",
+    "  questionByName: string | null; readByNames: string[] | null; reason: string | null; replaces: Replace {…}[];",
+    "  revision: number; saidOver: SaidOver {…} | null; sources: Source {…}[];",
+    "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
+    "  withoutProof: boolean;",
     "}",
-    "Row = {",
-    "  answer?: string; conflict?: Conflict {…}; cut?: boolean; from?: string; itemId?: string; label: string;",
-    "  ok: boolean; reason?: string; reasonCode?: string; scope?: \"organization\" | \"project\"; tool?: string;",
-    "}",
-    "Payload2 = {",
-    "  confidence: \"high\" | \"low\" | \"medium\"; content: string;",
-    "  kind: \"constraint\" | \"decision\" | \"derived_fact\" | \"open_question\" | \"preference\";",
-    "  scope: \"organization\" | \"project\"; supersedes?: string | null; topic?: string | null;",
-    "}",
-    "Payload3 = { documents: Document {…}[] }",
-    "New_folder = { description?: string | null; path: string }"
+    "Payload = { input: Input {…}; operation: string; summary: string }"
+  ],
+  "proposal-get#Alongside": [
+    "Alongside = {",
+    "  appliesTo: string | null; decisionId: string; folder: string | null; number: number; statement: string;",
+    "}"
+  ],
+  "proposal-get#Beside": [
+    "Beside = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}"
   ],
   "proposal-get#Conflict": [
     "Conflict = {",
@@ -8039,17 +9738,60 @@
     "  reason: \"name_conflict\"; suggestedName: string;",
     "}"
   ],
-  "proposal-get#Document": [
-    "Document = {",
-    "  id: string; designation: string | null; editionLabel?: string | null;",
-    "  kind?: \"authority_directive\" | \"commentary\" | \"guideline\" | \"statute\" | \"technical_standard\"; name: string;",
-    "}"
+  "proposal-get#Input": [
+    "Input = { body?: unknown; ifMatch?: string; params?: Record<string, string>; query?: Record<string, unknown> }"
+  ],
+  "proposal-get#New_folder": [
+    "New_folder = { description?: string | null; path: string }"
   ],
   "proposal-get#Operation": [
     "Operation = {",
     "  current?: string | null; document?: string | null; document_id?: string | null; folder_name?: string | null;",
     "  member?: string | null; new_display_name?: string | null; parent_folder?: string | null;",
     "  reason?: string | null; source?: \"office\" | \"project\" | null; target_folder?: string | null;",
+    "}"
+  ],
+  "proposal-get#Payload2": [
+    "Payload2 = {",
+    "  basis?: \"content\" | \"name\" | null; new_folder?: New_folder {…} | null; note?: string | null;",
+    "  operation: \"assign\" | \"create_folder\" | \"move\" | \"rename\"; operations: Operation {…}[];",
+    "}"
+  ],
+  "proposal-get#Payload3": [
+    "Payload3 = {",
+    "  confidence: \"high\" | \"low\" | \"medium\"; content: string;",
+    "  kind: \"constraint\" | \"decision\" | \"derived_fact\" | \"open_question\" | \"preference\";",
+    "  scope: \"organization\" | \"project\"; supersedes?: string | null; topic?: string | null;",
+    "}"
+  ],
+  "proposal-get#Replace": [
+    "Replace = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}"
+  ],
+  "proposal-get#Row": [
+    "Row = {",
+    "  answer?: string; conflict?: Conflict {…}; cut?: boolean; from?: string; itemId?: string;",
+    "  keptAnswer?: Record<string, unknown>; label: string; ok: boolean; reason?: string; reasonCode?: string;",
+    "  scope?: \"organization\" | \"project\"; tool?: string;",
+    "}"
+  ],
+  "proposal-get#SaidOver": [
+    "SaidOver = { askedName: string | null; at: string; byName: string | null; note: string | null }"
+  ],
+  "proposal-get#Source": [
+    "Source = {",
+    "  id: string; addedAt: string; addedByName: string | null; changedAt: string | null; documentId: string | null;",
+    "  documentName: string | null; kind: \"file\" | \"page\" | null; label: string | null; mayTakeOff: boolean;",
+    "  quote: string | null; state: \"changed\" | \"deleted\" | \"here\" | \"in-bin\" | \"no-access\" | null;",
+    "  versionId: string | null;",
+    "}"
+  ],
+  "proposal-get#Target": [
+    "Target = {",
+    "  id: string; name: string | null;",
+    "  type: \"bim_model\" | \"conversation\" | \"document\" | \"folder\" | \"inbound_mail\" | \"mail_thread\" | (4 more values);",
     "}"
   ],
   "proposal-list": [
@@ -8060,39 +9802,47 @@
     "}",
     "Proposal2 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
-    "  decidedBy: string | null; decidedByName: string | null; kind: \"file_operation\"; onBehalfOf: string;",
-    "  onBehalfOfName: string | null; originConversationId: string | null; originMessageId: string | null;",
-    "  payload: Payload; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
-    "  results: Row[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
+    "  decidedBy: string | null; decidedByName: string | null; decisions?: Decision[]; kind: \"operation\";",
+    "  onBehalfOf: string; onBehalfOfName: string | null; originConversationId: string | null;",
+    "  originMessageId: string | null; payload: Payload; projectId: string | null;",
+    "  proposedByKind: \"agent\" | \"person\" | \"piloti\"; results: Row {…}[] | null;",
+    "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\"; targets?: Target {…}[];",
     "}",
     "Proposal3 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
-    "  decidedBy: string | null; decidedByName: string | null; kind: \"memory\"; onBehalfOf: string;",
+    "  decidedBy: string | null; decidedByName: string | null; kind: \"file_operation\"; onBehalfOf: string;",
     "  onBehalfOfName: string | null; originConversationId: string | null; originMessageId: string | null;",
-    "  payload: Payload2; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
-    "  results: Row[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
+    "  payload: Payload2 {…}; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
+    "  results: Row {…}[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
     "}",
     "Proposal4 = {",
     "  id: string; canDecide: boolean; canOnlyDismiss?: boolean; createdAt: string; decidedAt: string | null;",
-    "  decidedBy: string | null; decidedByName: string | null; kind: \"office_shelf_norm\"; onBehalfOf: string;",
+    "  decidedBy: string | null; decidedByName: string | null; kind: \"memory\"; onBehalfOf: string;",
     "  onBehalfOfName: string | null; originConversationId: string | null; originMessageId: string | null;",
-    "  payload: Payload3; projectId: string | null; proposedByKind: \"person\"; results: Row[] | null;",
-    "  status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
+    "  payload: Payload3 {…}; projectId: string | null; proposedByKind: \"agent\" | \"person\" | \"piloti\";",
+    "  results: Row {…}[] | null; status: \"applied\" | \"dismissed\" | \"failed\" | \"partially_applied\" | \"proposed\";",
     "}",
-    "Payload = {",
-    "  basis?: \"content\" | \"name\" | null; new_folder?: New_folder {…} | null; note?: string | null;",
-    "  operation: \"assign\" | \"create_folder\" | \"move\" | \"rename\"; operations: Operation {…}[];",
+    "Decision = {",
+    "  id: string; alongside: Alongside {…}[]; appliesTo: string | null; askedName: string | null;",
+    "  asksIfOver: string | null; beside: Beside {…}[]; createdByName: string | null; decidedByName: string | null;",
+    "  decidedOn: string | null; folder: string | null; internal: boolean; number: number; question: string | null;",
+    "  questionByName: string | null; readByNames: string[] | null; reason: string | null; replaces: Replace {…}[];",
+    "  revision: number; saidOver: SaidOver {…} | null; sources: Source {…}[];",
+    "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
+    "  withoutProof: boolean;",
     "}",
-    "Row = {",
-    "  answer?: string; conflict?: Conflict {…}; cut?: boolean; from?: string; itemId?: string; label: string;",
-    "  ok: boolean; reason?: string; reasonCode?: string; scope?: \"organization\" | \"project\"; tool?: string;",
-    "}",
-    "Payload2 = {",
-    "  confidence: \"high\" | \"low\" | \"medium\"; content: string;",
-    "  kind: \"constraint\" | \"decision\" | \"derived_fact\" | \"open_question\" | \"preference\";",
-    "  scope: \"organization\" | \"project\"; supersedes?: string | null; topic?: string | null;",
-    "}",
-    "Payload3 = { documents: Document {…}[] }"
+    "Payload = { input: Input {…}; operation: string; summary: string }"
+  ],
+  "proposal-list#Alongside": [
+    "Alongside = {",
+    "  appliesTo: string | null; decisionId: string; folder: string | null; number: number; statement: string;",
+    "}"
+  ],
+  "proposal-list#Beside": [
+    "Beside = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}"
   ],
   "proposal-list#Conflict": [
     "Conflict = {",
@@ -8100,11 +9850,8 @@
     "  reason: \"name_conflict\"; suggestedName: string;",
     "}"
   ],
-  "proposal-list#Document": [
-    "Document = {",
-    "  id: string; designation: string | null; editionLabel?: string | null;",
-    "  kind?: \"authority_directive\" | \"commentary\" | \"guideline\" | \"statute\" | \"technical_standard\"; name: string;",
-    "}"
+  "proposal-list#Input": [
+    "Input = { body?: unknown; ifMatch?: string; params?: Record<string, string>; query?: Record<string, unknown> }"
   ],
   "proposal-list#New_folder": [
     "New_folder = { description?: string | null; path: string }"
@@ -8114,6 +9861,49 @@
     "  current?: string | null; document?: string | null; document_id?: string | null; folder_name?: string | null;",
     "  member?: string | null; new_display_name?: string | null; parent_folder?: string | null;",
     "  reason?: string | null; source?: \"office\" | \"project\" | null; target_folder?: string | null;",
+    "}"
+  ],
+  "proposal-list#Payload2": [
+    "Payload2 = {",
+    "  basis?: \"content\" | \"name\" | null; new_folder?: New_folder {…} | null; note?: string | null;",
+    "  operation: \"assign\" | \"create_folder\" | \"move\" | \"rename\"; operations: Operation {…}[];",
+    "}"
+  ],
+  "proposal-list#Payload3": [
+    "Payload3 = {",
+    "  confidence: \"high\" | \"low\" | \"medium\"; content: string;",
+    "  kind: \"constraint\" | \"decision\" | \"derived_fact\" | \"open_question\" | \"preference\";",
+    "  scope: \"organization\" | \"project\"; supersedes?: string | null; topic?: string | null;",
+    "}"
+  ],
+  "proposal-list#Replace": [
+    "Replace = {",
+    "  confirmed: boolean; decisionId: string | null; holds: boolean; number: number | null;",
+    "  statement: string | null;",
+    "}"
+  ],
+  "proposal-list#Row": [
+    "Row = {",
+    "  answer?: string; conflict?: Conflict {…}; cut?: boolean; from?: string; itemId?: string;",
+    "  keptAnswer?: Record<string, unknown>; label: string; ok: boolean; reason?: string; reasonCode?: string;",
+    "  scope?: \"organization\" | \"project\"; tool?: string;",
+    "}"
+  ],
+  "proposal-list#SaidOver": [
+    "SaidOver = { askedName: string | null; at: string; byName: string | null; note: string | null }"
+  ],
+  "proposal-list#Source": [
+    "Source = {",
+    "  id: string; addedAt: string; addedByName: string | null; changedAt: string | null; documentId: string | null;",
+    "  documentName: string | null; kind: \"file\" | \"page\" | null; label: string | null; mayTakeOff: boolean;",
+    "  quote: string | null; state: \"changed\" | \"deleted\" | \"here\" | \"in-bin\" | \"no-access\" | null;",
+    "  versionId: string | null;",
+    "}"
+  ],
+  "proposal-list#Target": [
+    "Target = {",
+    "  id: string; name: string | null;",
+    "  type: \"bim_model\" | \"conversation\" | \"document\" | \"folder\" | \"inbound_mail\" | \"mail_thread\" | (4 more values);",
     "}"
   ],
   "push-device-list": [
@@ -8546,7 +10336,7 @@
     "}",
     "Query = {",
     "  annotationFilters?: AnnotationFilter; cursor?: string; dir?: \"asc\" | \"desc\"; facets?: boolean;",
-    "  filters?: Filter; kinds?: (\"annotation\" | \"conversation\" | \"document\" | \"folder\" | \"project\")[];",
+    "  filters?: Filter; kinds?: (\"annotation\" | \"conversation\" | \"decision\" | \"document\" | \"folder\" | \"project\")[];",
     "  limit?: number; nearProjectId?: string;",
     "  sort?: \"added\" | \"author\" | \"document_date\" | \"document_type\" | \"folder\" | \"name\" | (8 more values);",
     "  text?: string;",
@@ -8596,7 +10386,7 @@
     "}",
     "Query = {",
     "  annotationFilters?: AnnotationFilter; cursor?: string; dir?: \"asc\" | \"desc\"; facets?: boolean;",
-    "  filters?: Filter; kinds?: (\"annotation\" | \"conversation\" | \"document\" | \"folder\" | \"project\")[];",
+    "  filters?: Filter; kinds?: (\"annotation\" | \"conversation\" | \"decision\" | \"document\" | \"folder\" | \"project\")[];",
     "  limit?: number; nearProjectId?: string;",
     "  sort?: \"added\" | \"author\" | \"document_date\" | \"document_type\" | \"folder\" | \"name\" | (8 more values);",
     "  text?: string;",
@@ -8643,7 +10433,7 @@
     "}",
     "Query = {",
     "  annotationFilters?: AnnotationFilter; cursor?: string; dir?: \"asc\" | \"desc\"; facets?: boolean;",
-    "  filters?: Filter; kinds?: (\"annotation\" | \"conversation\" | \"document\" | \"folder\" | \"project\")[];",
+    "  filters?: Filter; kinds?: (\"annotation\" | \"conversation\" | \"decision\" | \"document\" | \"folder\" | \"project\")[];",
     "  limit?: number; nearProjectId?: string;",
     "  sort?: \"added\" | \"author\" | \"document_date\" | \"document_type\" | \"folder\" | \"name\" | (8 more values);",
     "  text?: string;",
@@ -8689,7 +10479,7 @@
     "  contentTypes?: string[]; coverage?: ReadingCoverage; createdAt: string; displayName: string | null;",
     "  docReferences?: DocumentReference[]; dossier?: Dossier; errorMessage: string | null; fileSize: number | null;",
     "  filename: string; folderId: string | null;",
-    "  inFlight?: { findable: boolean; stage: \"reading\" } | InFlight | { stage: \"queued\" } | null;",
+    "  inFlight?: { findable: boolean; stage: \"reading\" } | InFlight | { stage: \"model-read\" } | null | (1 more shapes);",
     "  lifecycle: \"active\" | \"archived\"; originPath: string | null; pageCount?: number;",
     "  publishedVersionId: string | null; quarantine: Quarantine | null; revisionFacts?: RevisionFacts;",
     "  status: string; summary?: string; tags?: string[]; topics?: string[]; updatedAt: string; uploadedAt: string;",
@@ -9436,14 +11226,14 @@
     "  tag?: FacetCount[]; uploader?: FacetCount[];",
     "}",
     "Section = {",
-    "  annotation?: SearchSection; conversation?: SearchSection2; document?: SearchSection3 {…};",
-    "  folder?: SearchSection4 {…}; project?: SearchSection5 {…};",
+    "  annotation?: SearchSection; conversation?: SearchSection2; decision?: SearchSection3 {…};",
+    "  document?: SearchSection4 {…}; folder?: SearchSection5 {…}; project?: SearchSection6 {…};",
     "}",
     "SetAside = {",
     "  annotation?: \"annotation_filters\" | \"document_filters\";",
     "  conversation?: \"annotation_filters\" | \"document_filters\";",
-    "  document?: \"annotation_filters\" | \"document_filters\"; folder?: \"annotation_filters\" | \"document_filters\";",
-    "  project?: \"annotation_filters\" | \"document_filters\";",
+    "  decision?: \"annotation_filters\" | \"document_filters\"; document?: \"annotation_filters\" | \"document_filters\";",
+    "  folder?: \"annotation_filters\" | \"document_filters\"; project?: \"annotation_filters\" | \"document_filters\";",
     "}",
     "SearchUnderstood = { parts: SearchSyntaxPart {…}[]; terms: string[] }",
     "FacetCount = { count: number; label: string | null; value: string }",
@@ -9470,6 +11260,13 @@
     "ConversationHit = {",
     "  id: string; excerpt: string | null; kind: \"conversation\"; projectId: string | null;",
     "  projectName: string | null; title: string; updatedAt: string;",
+    "}"
+  ],
+  "workspace-search#DecisionHit": [
+    "DecisionHit = {",
+    "  id: string; appliesTo: string | null; day: string; excerpt: string | null; folder: string | null;",
+    "  kind: \"decision\"; number: number; projectId: string; projectName: string;",
+    "  standing: \"confirmed\" | \"not_decided\" | \"open\" | \"outdated\" | \"replaced\" | \"unconfirmed\"; statement: string;",
     "}"
   ],
   "workspace-search#DocumentHit": [
@@ -9504,18 +11301,24 @@
   ],
   "workspace-search#SearchSection3": [
     "SearchSection3 = {",
-    "  hits: DocumentHit {…}[]; nextCursor: string | null; olderHidden?: boolean; similar?: number; total: number;",
+    "  hits: DecisionHit {…}[]; nextCursor: string | null; olderHidden?: boolean; similar?: number; total: number;",
     "  totalIsLowerBound: boolean;",
     "}"
   ],
   "workspace-search#SearchSection4": [
     "SearchSection4 = {",
-    "  hits: FolderHit {…}[]; nextCursor: string | null; olderHidden?: boolean; similar?: number; total: number;",
+    "  hits: DocumentHit {…}[]; nextCursor: string | null; olderHidden?: boolean; similar?: number; total: number;",
     "  totalIsLowerBound: boolean;",
     "}"
   ],
   "workspace-search#SearchSection5": [
     "SearchSection5 = {",
+    "  hits: FolderHit {…}[]; nextCursor: string | null; olderHidden?: boolean; similar?: number; total: number;",
+    "  totalIsLowerBound: boolean;",
+    "}"
+  ],
+  "workspace-search#SearchSection6": [
+    "SearchSection6 = {",
     "  hits: ProjectHit {…}[]; nextCursor: string | null; olderHidden?: boolean; similar?: number; total: number;",
     "  totalIsLowerBound: boolean;",
     "}"

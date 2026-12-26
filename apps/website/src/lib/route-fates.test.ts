@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { PENDING_TARGETS, ROUTE_FATES, fateOf, redirects } from '../../redirects.mjs';
 import { GLOSSARY_SLUGS, STATE_SLUGS, TOPICS, glossaryPath, statePath, topicPath } from '../i18n/knowledge-paths';
-import { LOCALES, ROUTES } from '../i18n/paths';
+import { LOCALES, ROUTES, isUnlisted } from '../i18n/paths';
 import { CATEGORY_IDS, blogPath } from './categories';
 
 const CONTENT = join(import.meta.dir, '../content/blog');
@@ -35,6 +35,11 @@ describe('route fates', () => {
       if (to === 'gone') continue;
       expect({ from, ok: live.has(to) || PENDING_TARGETS.has(to) }).toEqual({ from, ok: true });
     }
+  });
+
+  test('no 301 lands on a page hidden from search engines', () => {
+    const hidden = [...ROUTE_FATES].filter(([, to]) => to !== 'gone' && isUnlisted(to));
+    expect(hidden).toEqual([]);
   });
 
   test('one hop: no target is itself an old address', () => {

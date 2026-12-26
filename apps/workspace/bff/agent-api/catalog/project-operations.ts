@@ -4,6 +4,7 @@ import { crossProjectOperations } from './cross-project'
 import { foldersOperations } from './folders'
 import { knowledgeContextOperations } from './knowledge-context'
 import { MERGED_ROUTES } from './merged-routes'
+import { projectDecisionOperations } from './project-decisions'
 import { projectIntakeReadingOperations } from './project-intake-reading'
 import { projectsOperations } from './projects'
 import { routesNamed } from './route-named'
@@ -11,6 +12,7 @@ import { routesNamed } from './route-named'
 const ROUTES = [
   ...projectsOperations,
   ...projectIntakeReadingOperations,
+  ...projectDecisionOperations,
   ...crossProjectOperations,
   ...foldersOperations,
   ...knowledgeContextOperations,
@@ -49,6 +51,12 @@ export const projectGet = mergeOperations({
     'confirms; `findings` what the documents say about each other (a contradiction with the ' +
     'profile or between documents, a missing document or plan, pages not fully read), with their sources; `document-roles` ' +
     'which document is the Baugenehmigung, the Lageplan and so on, and the roles still missing.',
+  valueText: {
+    decisions:
+      '`decisions` is the decision log, the place to answer what was decided, by whom, when and why: `confirmed` holds, `unconfirmed` waits for one ' +
+      'person and does not hold yet, `open` is a question nobody decided, `replaced`, `outdated` and `not_decided` are history. It is written with memory-change.',
+    decision: '`decision` is one entry of the decision log with its sources and everything done to it.',
+  },
   discriminator: 'view',
   defaultValue: 'row',
   variants: routesNamed(ROUTES, MERGED_ROUTES['project-get']),
@@ -71,6 +79,7 @@ export const projectUpdate = mergeOperations({
     'as an external planner, which grants no access: who may open the project is a project role the person sets; ' +
     '`person-erase` is the data-protection erasure and cannot be undone; `delete` moves the project to the recently deleted list (`confirmName`, ' +
     'its exact name) and `restore` brings it back until it is purged. Read the current state with project-get first.',
+  valueText: { 'decision-folder': '`decision-folder` renames a folder of the project’s decision log or puts two together, for a project lead.' },
   discriminator: 'set',
   variants: routesNamed(ROUTES, MERGED_ROUTES['project-update']),
 })

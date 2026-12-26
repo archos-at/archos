@@ -3,12 +3,8 @@
  *
  * The BCF download route.
  *
- * Two things have to hold, and neither is about the archive's contents (that
- * is `lib/bim/bcf.spec.ts`): the response must present as a FILE — a browser
- * that renders the bytes inline instead of saving them has silently lost the
- * export — and the facts in the URL must reach the service unchanged, because
- * a Gebäudeklasse that gets dropped between the panel and the export produces
- * an archive whose fire-resistance thresholds belong to a different building.
+ * The response must present as a FILE: a browser that renders the bytes inline
+ * instead of saving them has silently lost the export.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -61,35 +57,22 @@ describe('GET /api/projects/[id]/bim/checks/export', () => {
     )
   })
 
-  it('passes the project facts through to the catalogue run', async () => {
-    await call(`?modelId=${MODEL_ID}&buildingClass=4&mainUse=wohnen`)
+  it('names the model by its id', async () => {
+    await call(`?modelId=${MODEL_ID}`)
 
     expect(exportAccessibleComplianceBcf).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId: 'org-1' }),
       'proj-1',
-      { modelId: MODEL_ID, modelName: null, buildingClass: 4, mainUse: 'residential' }
+      { modelId: MODEL_ID, modelName: null }
     )
   })
 
-  it('drops a fact it cannot read rather than guessing one', async () => {
-    await call(`?modelId=${MODEL_ID}&buildingClass=7`)
-
-    expect(exportAccessibleComplianceBcf).toHaveBeenCalledWith(expect.anything(), 'proj-1', {
-      modelId: MODEL_ID,
-      modelName: null,
-      buildingClass: null,
-      mainUse: null,
-    })
-  })
-
   it('accepts a model addressed by file name, the way a chat answer links one', async () => {
-    await call('?model=Haus-A_V3.ifc&buildingClass=4')
+    await call('?model=Haus-A_V3.ifc')
 
     expect(exportAccessibleComplianceBcf).toHaveBeenCalledWith(expect.anything(), 'proj-1', {
       modelId: null,
       modelName: 'Haus-A_V3.ifc',
-      buildingClass: 4,
-      mainUse: null,
     })
   })
 

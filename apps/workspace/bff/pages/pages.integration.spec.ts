@@ -303,6 +303,21 @@ describe.skipIf(!url)('a page, against Postgres', () => {
     expect(await versions(id)).toEqual(['1 superseded human', '2 published human', '3 draft human'])
   })
 
+  it('lies with a decision as it read when it was attached, though somebody wrote in it a moment before and goes on after', async () => {
+    const { documentToAttach } = await import('@/lib/project-decisions/sources')
+    const attached = async (id: string) => (await as(anna, () => documentToAttach(anna, { organizationId: ORG, projectId }, id))).source.contentHash
+    const hashOf = (text: string) => `sha256:${createHash('sha256').update(text).digest('hex')}`
+    const { id } = await create('Protokoll Nutzergespräch')
+    await save(id, '25 Haken')
+    const then = await attached(id)
+    expect(then).toBe(hashOf('25 Haken'))
+    await save(id, '28 Haken')
+    await settleAt(later())
+    expect(await currentText(id)).toBe('28 Haken')
+    const [kept] = Array.from(await as(anna, () => db.execute<{ file_id: string }>(sql`SELECT file_id FROM document_versions WHERE document_id = ${id}::uuid AND content_hash = ${then}`)))
+    expect(new TextDecoder().decode(stored.get(kept.file_id))).toBe('25 Haken')
+  })
+
   it('leaves no file behind that no version names', async () => {
     const before = stored.size
     const { id } = await create('Dateien')

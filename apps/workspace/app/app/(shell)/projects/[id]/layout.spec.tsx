@@ -23,7 +23,7 @@ vi.mock('@/lib/projects/repository', () => ({
 vi.mock('@/lib/projects/folder-service', () => ({ projectRootAccess: vi.fn(async () => 'write') }))
 vi.mock('@/lib/projects/project-status', () => ({ lifecycleViewOf: () => ({}) }))
 vi.mock('@/lib/projects/settings-access', () => ({ holdsManageEvenWhenClosed: vi.fn(async () => false) }))
-vi.mock('@/lib/authz/feature-flags', () => ({ isInboundMailEnabled: () => false, isMailImportEnabled: () => false }))
+vi.mock('@/lib/authz/feature-flags', () => ({ isDecisionLogEnabled: () => false, isInboundMailEnabled: () => false, isMailImportEnabled: () => false }))
 vi.mock('@/lib/inbound-mail/access', () => ({ requireMailReviewer: vi.fn() }))
 vi.mock('@/components/shell', () => ({ NavigationTrailLabel: () => null, ProjectSectionFrame: ({ children }: { children: ReactNode }) => children }))
 vi.mock('@/features/documents/components/file-preview-host', () => ({ FilePreviewBridge: ({ children }: { children: ReactNode }) => children }))

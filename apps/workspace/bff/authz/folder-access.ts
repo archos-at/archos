@@ -121,6 +121,12 @@ export async function getRestrictedFolderIds(organizationId: string, projectId: 
   return [...computeFolderAccess(folders, ANY_MEMBER, '').hiddenFolderIds]
 }
 
+/** Whether every member of the project reads this folder, one in the bin by the rights it had there. */
+export async function isFolderOpenToProject(organizationId: string, projectId: string, folderId: string | null): Promise<boolean> {
+  const folders = folderId === null ? null : await loadCustomFolderTree(organizationId, projectId)
+  return !folders || atLeast(computeFolderAccess(folders, ANY_MEMBER, '').levelOf(folderId), 'read')
+}
+
 export async function isFolderVisibleTo(
   session: AuthorizedSession,
   projectId: string,

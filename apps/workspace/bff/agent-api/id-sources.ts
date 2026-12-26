@@ -8,9 +8,11 @@ const PEOPLE = 'people-list `of: organization`'
 const SOURCES: Readonly<Record<string, string>> = {
   annotationId: 'issue-get `view: list`',
   annotationIds: 'issue-get `view: list`',
+  changeId: 'cad-change `act: preview`',
   captureId: 'platform-knowledge-citation-capture',
   conversationId: 'conversation-get `view: list`',
   countryId: 'knowledge-get `view: coverage`',
+  decisionId: 'project-get `view: decisions`',
   documentId: DOCUMENTS,
   documentIds: DOCUMENTS,
   entityId: 'the list of what is held: project-list, document-list, conversation-get `view: list` or people-list `of: organization`',
