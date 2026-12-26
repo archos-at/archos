@@ -77,6 +77,8 @@ export const features: typeof en.features = {
       preview: 'Dokumente ansehen',
       ask_on_plan: 'Auf dem Plan fragen',
       annotations: 'Anmerkungen und offene Punkte',
+      plan_rounds: 'Planläufe',
+      review_guests: 'Externe zum Plan einladen',
       decisions: 'Entscheidungen festhalten',
       review_meetings: 'Besprechungen und Protokolle',
       measure: 'Pläne messen',

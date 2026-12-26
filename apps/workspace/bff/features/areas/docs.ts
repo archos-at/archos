@@ -12,6 +12,16 @@ export const DOCS = {
       'uploads-row-open',
     ],
     agentTools: ['list_files', 'read_file', 'grep', 'glob', 'ls', 'read_document', 'look'],
+    operations: [
+      'document-rename', 'document-copy-run-start', 'document-copy-run-get', 'document-copy-run-resolve', 'document-copy-run-undo',
+      'document-move', 'document-tags-update', 'document-archive', 'document-unarchive', 'document-status', 'document-reingest',
+      'document-ingest-cancel', 'document-by-name-resolve', 'document-upload', 'document-upload-link', 'project-folder-list',
+      'project-folder-create', 'project-folder-ensure', 'project-folder-update', 'project-folder-delete', 'document-list',
+      'document-role-list', 'project-document-findings', 'document-role-declare', 'document-role-clear', 'project-upload-list',
+      'upload-arriving-get', 'upload-batch-open', 'upload-batch-seal', 'upload-batch-get', 'project-folder-access-get',
+      'project-folder-access-set', 'project-reindex', 'project-consistency-check',
+    ],
+    proof: 'ui/features/documents/components/project-file-workspace-new-page.spec.tsx',
   },
   'docs.pages': {
     clicks: [
@@ -32,14 +42,28 @@ export const DOCS = {
       'page-redo', 'page-indent', 'page-outdent',
     ],
     agentTools: ['ops__wiki_add', 'ops__wiki_edit', 'ops__wiki_read'],
+    operations: ['wiki-read', 'wiki-sources-get', 'wiki-rendition-get', 'wiki-add', 'wiki-duplicate', 'wiki-arrange', 'wiki-edit'],
+    proof: 'ui/features/documents/components/document-view/document-view-page.spec.tsx',
   },
   'docs.office_shelf': {
     uses: [{ event: 'document_uploaded', where: { source: ['web'], shelf: ['office_shelf'] } }],
     visits: ['/app/office-shelf'],
+    operations: [
+      'office-shelf-folder-bin-list', 'office-shelf-folder-restore', 'office-shelf-folder-bin-purge', 'office-shelf-folder-list',
+      'office-shelf-folder-create', 'office-shelf-folder-ensure', 'office-shelf-folder-update', 'office-shelf-folder-delete',
+      'office-shelf-folder-norms-list', 'office-shelf-folder-norms-decide',
+    ],
+    proof: 'ui/features/documents/components/office-shelf-workspace.spec.tsx',
   },
   'docs.personal_shelf': {
     uses: [{ event: 'document_uploaded', where: { source: ['web'], shelf: ['personal_shelf'] } }],
     visits: ['/app/personal-shelf'],
+    operations: [
+      'personal-shelf-folder-list', 'personal-shelf-folder-create', 'personal-shelf-folder-ensure', 'personal-shelf-folder-update',
+      'personal-shelf-folder-delete', 'personal-shelf-folder-bin-list', 'personal-shelf-folder-restore',
+      'personal-shelf-folder-bin-purge',
+    ],
+    proof: 'bff/personal-shelf/service.spec.ts',
   },
   'docs.preview': {
     uses: ['document_opened', { event: 'document_downloaded', where: { access: ['open'] } }],
@@ -47,10 +71,16 @@ export const DOCS = {
       'project-start-documents-open', 'document-view-back', 'document-view-ask', 'document-view-details-toggle', 'document-view-expand',
       'document-view-status-details', 'document-download', 'document-read-again',
     ],
+    operations: [
+      'document-get', 'document-text-get', 'document-visual-details-get', 'document-summary-get', 'document-file-get',
+      'document-page-picture-get', 'document-preview-get', 'document-thumbnail-get',
+    ],
+    proof: 'ui/features/documents/components/document-view/document-view-layout.spec.tsx',
   },
   'docs.ask_on_plan': {
     uses: [{ event: 'document_frame_drawn', where: { outcome: ['asked'] } }],
     clicks: ['plan-frame-ask', 'plan-tool-ask', 'composer-frame-clear', 'answer-place-letter', 'plan-answer-letter'],
+    proof: 'ui/features/documents/components/document-view/document-view-frame.spec.tsx',
   },
   'docs.annotations': {
     uses: [
@@ -64,13 +94,38 @@ export const DOCS = {
       'answer-excerpt-hand-over', 'hand-over-submit', 'hand-over-cancel', 'hand-over-again', 'handed-point-open', 'issue-assignee',
       'open-points-issue-open', 'issue-open-chat', 'issue-resolve', 'issue-dismiss', 'issue-reopen', 'review-tool-annotate',
       'review-tool-chat', 'review-card-close', 'review-with-agent', 'review-row-remind', 'review-note-all', 'review-note-group',
-      'review-note-all-confirm', 'review-send-done', 'review-response-choice', 'review-response-submit', 'review-response-row',
-      'review-start-meeting', 'review-create-minutes', 'review-open-minutes', 'document-view-invite', 'document-view-meeting',
+      'review-note-all-confirm', 'review-send-done',
+      'review-start-meeting', 'review-create-minutes', 'review-open-minutes', 'document-view-meeting',
       'document-view-minutes', 'review-photo-add', 'review-photo-take', 'review-photo-retry', 'review-photo-open', 'review-photo-remove',
       'review-photo-previous', 'review-photo-next',
     ],
     agentTools: ['annotation_create', 'annotation_list', 'canvas__mark', 'canvas__marks', 'ops__annotation_create'],
-    operations: ['annotation-create', 'annotation-batch-create', 'project-issue-create'],
+    operations: [
+      'annotation-photo-upload', 'annotation-photo-get', 'annotation-photo-delete', 'answer-annotation-draft',
+      'answer-annotation-create', 'annotation-remind', 'annotation-send-done', 'project-annotation-list', 'project-issue-create',
+      'project-issue-get', 'project-issue-update', 'project-issue-chat-list', 'project-issue-reply-create',
+      'project-issue-assignee-list', 'annotation-list', 'annotation-create', 'annotation-batch-create', 'annotation-get',
+      'annotation-update', 'annotation-set-aside', 'annotation-set-aside-undo', 'annotation-recheck', 'annotation-delete',
+      'annotation-reply-create', 'annotation-reply-update', 'annotation-reply-delete', 'document-thread-ensure',
+      'document-annotations-export', 'project-annotations-export', 'site-photo-check', 'site-photo-check-get',
+      'site-photo-proposal-decide',
+    ],
+    proof: 'ui/features/documents/components/open-points/open-points-panel.spec.tsx',
+  },
+  'docs.plan_rounds': {
+    flags: ['review-invites'],
+    clicks: [
+      'document-view-invite', 'start-review-add', 'start-review-role', 'start-review-remove', 'start-review-close-round',
+      'start-review-submit', 'review-response-choice', 'review-response-submit', 'review-response-row',
+    ],
+    operations: ['drawing-review-get', 'drawing-review-start', 'drawing-review-change', 'drawing-review-respond'],
+    proof: 'ui/features/documents/components/document-view/document-view-round.spec.tsx',
+  },
+  'docs.review_guests': {
+    partOf: 'docs.plan_rounds',
+    clicks: ['review-guest-role-select', 'review-guest-invite-submit', 'review-guest-link-copy', 'review-guest-link-revoke'],
+    operations: ['review-guest-link-list', 'review-guest-invite', 'review-guest-link-revoke'],
+    proof: 'ui/features/documents/components/review/guests/guest-links.spec.tsx',
   },
   'docs.decisions': {
     flags: ['decision-log'],
@@ -92,7 +147,12 @@ export const DOCS = {
       'decisions-filter-remove', 'decisions-filter-reset', 'decisions-filter-show', 'decisions-sent-back', 'decisions-waiting',
       'decisions-whole-project', 'open-points-undecided',
     ],
-    operations: ['project-decision-record', 'project-decision-answer', 'project-decision-list', 'project-decision-get'],
+    operations: [
+      'project-decision-list', 'project-decision-get', 'project-decision-record', 'project-decision-correct',
+      'project-decision-decide', 'project-decision-replaces-set', 'project-decision-answer', 'project-decision-attachments-set',
+      'project-decision-folders', 'project-decision-folder-rename',
+    ],
+    proof: 'ui/features/decisions/components/decisions-panel.spec.tsx',
   },
   'docs.review_meetings': {
     flags: ['review-meetings'],
@@ -105,6 +165,11 @@ export const DOCS = {
       'minutes-copy-external', 'minutes-contents-toggle', 'minutes-output-pick', 'minutes-distribution-person', 'minutes-send',
       'minutes-save',
     ],
+    operations: [
+      'review-meeting-get', 'review-meeting-proposal-get', 'review-meeting-start', 'review-meeting-change', 'review-meeting-record',
+      'review-minutes-draft-get', 'review-minutes-save', 'review-minutes-get', 'review-minutes-bcf',
+    ],
+    proof: 'ui/features/documents/components/review/meeting/meeting.spec.tsx',
   },
   'docs.measure': {
     flags: ['drawing-measure'],
@@ -114,12 +179,15 @@ export const DOCS = {
       'review-count-kinds-more', 'review-tool-measure', 'not-raised-earlier-show',
     ],
     agentTools: ['drawing_measure'],
+    operations: ['document-measure'],
+    proof: 'ui/features/documents/components/review/measure/measure-tape.spec.tsx',
   },
   'docs.measure_scale': {
     partOf: 'docs.measure',
     uses: ['drawing_calibration_set', 'drawing_calibration_withdrawn'],
     clicks: ['plan-room-check-scale'],
     operations: ['drawing-calibration-list', 'drawing-calibration-set', 'drawing-calibration-withdraw'],
+    proof: 'bff/drawing-calibrations/service.spec.ts',
   },
   'docs.measure_rooms': {
     partOf: 'docs.measure',
@@ -133,9 +201,10 @@ export const DOCS = {
       'detected-rooms-keep', 'detected-rooms-export', 'review-room-keep', 'review-room-ask', 'review-layer-rooms', 'review-more-rooms',
     ],
     operations: [
-      'document-rooms-list', 'document-rooms-read', 'document-rooms-keep', 'document-rooms-export', 'document-room-update',
-      'document-room-correction-revert',
+      'document-rooms-list', 'document-rooms-export', 'document-rooms-read', 'document-room-update',
+      'document-room-correction-revert', 'document-rooms-keep',
     ],
+    proof: 'ui/features/documents/components/document-view/rooms-table.spec.tsx',
   },
   'docs.versions': {
     uses: [
@@ -151,7 +220,17 @@ export const DOCS = {
       'review-revisions-open', 'review-revision-open', 'review-revision-back', 'review-revision-compare', 'review-revision-swipe',
       'review-compare-older', 'review-carried-toggle', 'review-carried-retry',
     ],
-    operations: ['document-revision-compare'],
+    operations: [
+      'revision-changes-get', 'revision-change-note', 'revision-change-align', 'revision-compare-again', 'document-review-list',
+      'document-version-list', 'document-version-fork', 'document-version-state-get', 'document-version-content-get',
+      'document-version-content-replace', 'document-version-file-replace', 'document-version-diff', 'document-version-reviewer-list',
+      'document-version-submit', 'document-version-approve', 'document-version-reject', 'document-version-request-changes',
+      'document-revision-compare', 'document-revision-link-set', 'document-revision-candidates', 'document-revision-list',
+      'document-revision-state-get', 'document-revision-upload', 'document-revision-question-get',
+      'document-revision-question-answer', 'document-version-publish', 'document-version-withdraw', 'document-version-discard',
+      'document-version-restore',
+    ],
+    proof: 'ui/features/documents/components/revisions/revisions.spec.tsx',
   },
   'docs.search': {
     uses: [
@@ -164,10 +243,22 @@ export const DOCS = {
       'filter-fact-add', 'files-search-within-folder', 'files-search-within-shelf', 'files-show-in-folder', 'files-search-clear',
     ],
     agentTools: ['knowledge_search'],
+    operations: [
+      'project-sheet-list', 'saved-search-list', 'saved-search-create', 'saved-search-update', 'saved-search-delete',
+      'workspace-search', 'workspace-search-suggest', 'workspace-search-export',
+    ],
+    proof: 'ui/features/search/components/saved-searches-menu.spec.tsx',
   },
   'docs.filing': {
     uses: [{ event: 'proposal_decided', where: { kind: ['file_operation'] } }],
     agentTools: ['write_file', 'edit_file'],
+    operations: [
+      'document-move-run-start', 'document-move-run-get', 'document-move-run-resolve', 'document-move-run-undo',
+      'document-name-match', 'project-root-sort-get', 'project-root-sort-start', 'office-shelf-root-sort-get',
+      'office-shelf-root-sort-start', 'root-sort-run-get', 'root-sort-run-apply', 'root-sort-run-cancel', 'root-sort-run-undo',
+      'project-cleanup-propose', 'project-cleanup-confirm',
+    ],
+    proof: 'ui/features/documents/components/filing-bar.spec.tsx',
   },
   'docs.bin': {
     visits: ['/app/projects/[id]/files/bin'],
@@ -175,15 +266,27 @@ export const DOCS = {
       'bin-open', 'bin-folder-purge', 'bin-folder-restore', 'project-bin-restore', 'bin-purge-confirm', 'bin-entry-select',
       'bin-entries-select-all', 'bin-entries-restore', 'bin-entries-empty',
     ],
+    operations: [
+      'project-folder-bin-list', 'project-folder-restore', 'project-folder-bin-purge', 'bin-entry-run-start', 'bin-entry-run-get',
+      'document-delete', 'document-bin', 'document-restore', 'document-bin-terms-get', 'document-bin-run-start',
+      'document-bin-run-get', 'document-bin-run-restore', 'deletion-list',
+    ],
+    proof: 'ui/features/documents/components/folder-bin-panel.spec.tsx',
   },
   'docs.download': {
     uses: [{ event: 'document_downloaded', where: { access: ['download'] } }],
     clicks: ['document-download', 'document-download-pdf', 'document-version-download', 'document-zip-download', 'folder-zip-download'],
+    operations: ['document-download', 'run-file-rendition-get'],
+    proof: 'ui/features/documents/components/zip-download-entries.spec.tsx',
   },
   'docs.agent_authored': {
     flags: ['agent-authored-documents'],
     uses: [{ event: 'document_uploaded', where: { source: ['agent'] } }],
     agentTools: ['conversation_draft_file', 'ops__conversation_draft_file'],
-    operations: ['conversation-draft-file'],
+    operations: [
+      'conversation-draft-get', 'conversation-draft-download', 'conversation-draft-rendition-get', 'conversation-draft-file',
+      'conversation-draft-delete',
+    ],
+    proof: 'ui/features/cards/components/DocumentDraftCard.spec.tsx',
   },
 } as const satisfies Record<`docs.${string}`, Feature>

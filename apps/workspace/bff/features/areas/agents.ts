@@ -8,5 +8,6 @@ export const AGENTS = {
       { event: 'agent_operation_called', where: { door: ['mcp', 'a2a'] } }, 'agent_operation_missing',
       { event: 'answer_finished', where: { door: ['mcp', 'a2a'] } },
     ],
+    proof: 'ui/features/agent-connect/components/connect-agent-card.spec.tsx',
   },
 } as const satisfies Record<`agents.${string}`, Feature>

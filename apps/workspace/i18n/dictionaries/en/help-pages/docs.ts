@@ -99,6 +99,35 @@ export const docs = {
     ],
     ask: 'Add a note on the ground floor plan that the door width is missing at the plant room.',
   },
+  plan_rounds: {
+    summary: 'Invite everyone working on a sheet to go through it together by a set day.',
+    when: [
+      'Structure, services and site supervision should have looked at the working drawing by Friday.',
+      'You want to see at a glance who has to act on a point next.',
+      'A correction is drawn in, and whoever raised it should confirm it.',
+    ],
+    steps: [
+      'Open the plan and choose [[files.review.start.open]] in the menu with more actions.',
+      'Find the people and set who reviews, draws, responds or follows.',
+      'Set the day under [[files.review.start.due]] and choose [[files.review.start.submit]].',
+      'The list at the plan shows each open point with the person who has to act on it.',
+      'Once every point is settled, choose [[files.review.start.closeRound]].',
+    ],
+    ask: 'Start a review of the ground floor plan with my project team, due on Friday.',
+  },
+  review_guests: {
+    summary: 'Let someone outside the office look at a single plan and respond, without an account.',
+    when: [
+      'The structural engineer does not work in {productName} but should answer right on the plan.',
+      'A contractor should see this one sheet and nothing else of the project.',
+    ],
+    steps: [
+      'Open the plan and its review.',
+      'Enter the person’s name and company and set whether they respond or follow.',
+      'Choose [[files.review.guestInvite.submit]] and then [[files.review.guestInvite.copy]].',
+      'Send the link yourself. It opens this sheet only, and what is for the office alone stays in the office.',
+    ],
+  },
   decisions: {
     summary: 'Record what was decided in the project, by whom and why.',
     when: [

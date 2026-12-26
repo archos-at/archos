@@ -9,17 +9,21 @@ export const MODEL = {
       'model-card-open', 'model-measure', 'model-section', 'model-element-properties', 'model-details-structure', 'model-capture',
       'model-copy-link', 'model-cube-turn', 'model-version-open',
     ],
+    operations: ['bim-model-list', 'bim-model-get', 'bim-model-source-get', 'bim-model-shape-get', 'document-model-get'],
+    proof: 'ui/features/bim/components/model-view.spec.tsx',
   },
   'model.tables': {
     partOf: 'model.viewer',
     uses: [{ event: 'report_exported', where: { kind: ['room_schedule'] } }],
     clicks: ['model-schedule-export', 'model-details-tables'],
+    proof: 'bff/bim/schedule.spec.ts',
   },
   'model.check': {
     partOf: 'model.viewer',
     uses: ['model_check_run', 'model_check_exported'],
     clicks: ['model-check-ask', 'model-check-export-bcf', 'bim-confirm-save', 'model-details-check'],
-    operations: ['bim-check-list', 'bim-check-confirm'],
+    operations: ['bim-check-list', 'bim-check-confirm', 'bim-check-withdraw', 'bim-checks-export'],
+    proof: 'ui/features/bim/components/ifc-compliance-panel.spec.tsx',
   },
   'model.marks': {
     partOf: 'model.viewer',
@@ -28,6 +32,8 @@ export const MODEL = {
       'model-annotate', 'model-element-annotate', 'model-details-marks', 'model-mark-start', 'model-mark-jump', 'model-marks-bcf-export',
       'model-marks-bcf-import', 'bcf-file-import', 'bcf-file-download',
     ],
+    operations: ['annotation-viewpoint-get', 'annotation-viewpoint-snapshot-get', 'model-marks-bcf-export', 'model-marks-bcf-import'],
+    proof: 'app/api/documents/[id]/annotations/bcf.route.spec.ts',
   },
   'model.in_chat': {
     partOf: 'model.viewer',
@@ -35,6 +41,7 @@ export const MODEL = {
     uses: ['bim_query_executed'],
     agentTools: ['bim_model_query', 'ifc_measure', 'ops__bim_model_query', 'ifc_query'],
     operations: ['bim-model-query'],
+    proof: 'bff/bim/model-service.agent-query.spec.ts',
   },
   'model.cad': {
     flags: ['cad-connector'],
@@ -54,5 +61,13 @@ export const MODEL = {
       'cad-setup-again', 'cad-setup-leave', 'cad-setup-open', 'cad-setup-project', 'cad-sign-in', 'cad-without-model', 'user-menu-cad',
       'user-menu-cad-installation',
     ],
+    operations: [
+      'cad-read', 'cad-change-preview', 'cad-change-apply', 'cad-change-revert', 'cad-change-withdraw', 'cad-check', 'cad-publish',
+      'cad-show', 'cad-link', 'cad-unlink', 'cad-sharing', 'cad-copies-delete', 'organization-cad-reports-get',
+      'organization-cad-reports-set', 'organization-cad-updates-get', 'organization-cad-updates-set', 'organization-computers-get',
+      'organization-computer-end', 'organization-model-copies-get', 'organization-model-sharing-get',
+      'organization-model-sharing-set',
+    ],
+    proof: 'bff/cad/journey.spec.ts',
   },
 } as const satisfies Record<`model.${string}`, Feature>

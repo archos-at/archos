@@ -1,4 +1,5 @@
 import type { AppRoute } from '@/lib/navigation/app-routes'
+import type { OperationName } from '@/lib/agent-api/catalog'
 import type { ProductEvent } from './feature'
 
 type Reasons<Name extends string> = Readonly<Partial<Record<Name, string>>>
@@ -86,3 +87,8 @@ export const TOOLS_OF_NO_FEATURE = {
   workspace__search: "search_operations's name before 2026-12-15",
   execute: 'code the agent runs for any feature; what it serves is in its input',
 } as const satisfies Reasons<string>
+
+/** Beside the operator console's, which all start with `platform-`. */
+export const OPERATIONS_OF_NO_FEATURE = {
+  'widget-token-get': 'the token a page needs to load the map widget',
+} as const satisfies Reasons<OperationName>

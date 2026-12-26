@@ -17,12 +17,23 @@ export const AUTOMATION = {
       'template-edit-save', 'template-delete', 'task-template-customize', 'task-template-follow', 'task-page-running-follow',
       'grounding-add', 'grounding-apply', 'grounding-norm', 'grounding-norm-pick',
     ],
-    operations: ['task-create'],
+    operations: [
+      'task-list', 'task-get', 'task-create', 'task-delegate', 'task-update', 'task-delete', 'task-run-start',
+      'project-task-run-list', 'task-run-review', 'task-run-get', 'task-run-cancel', 'task-template-list', 'task-template-save',
+      'task-template-update', 'task-template-delete',
+    ],
+    proof: 'ui/features/tasks/components/tasks-panel.spec.tsx',
   },
   'automation.skills': {
     flags: ['skills'],
     uses: ['skill_created', 'skill_updated', 'skill_deleted', 'skill_enabled_changed'],
     visits: ['/app/projects/[id]/skills', '/app/projects/[id]/settings/skills'],
     clicks: ['skill-open', 'skill-toggle', 'skill-save', 'new-skill'],
+    operations: [
+      'skill-list', 'skill-search', 'skill-get', 'skill-invocable-list', 'skill-create', 'skill-update', 'skill-delete',
+      'skill-curated-set-enabled', 'skill-review', 'skill-category-list', 'skill-category-create', 'skill-category-update',
+      'skill-category-delete',
+    ],
+    proof: 'ui/features/skills/components/skills-section.spec.tsx',
   },
 } as const satisfies Record<`automation.${string}`, Feature>

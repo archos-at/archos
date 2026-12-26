@@ -24,6 +24,8 @@ export const USE_CASES = {
     'docs.measure_scale',
     'docs.measure_rooms',
     'docs.annotations',
+    'docs.plan_rounds',
+    'docs.review_guests',
     'docs.versions',
     'model.viewer',
     'model.tables',
@@ -68,6 +70,8 @@ export const USE_CASES = {
   'work-together': [
     'team.sharing',
     'team.mentions_assignments',
+    'docs.plan_rounds',
+    'docs.review_guests',
     'team.inbox',
     'team.push',
     'projects.members',

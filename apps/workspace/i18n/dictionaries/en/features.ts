@@ -75,6 +75,8 @@ export const features = {
       preview: 'View documents',
       ask_on_plan: 'Ask on the plan',
       annotations: 'Annotations and open points',
+      plan_rounds: 'Plan reviews',
+      review_guests: 'Invite people from outside to a plan',
       decisions: 'Record decisions',
       review_meetings: 'Review meetings and minutes',
       measure: 'Measure plans',

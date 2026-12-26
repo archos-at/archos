@@ -99,6 +99,35 @@ export const docs: typeof en.helpPages.features.docs = {
     ],
     ask: 'Setz im Grundriss Erdgeschoß eine Anmerkung, dass beim Technikraum die Türbreite fehlt.',
   },
+  plan_rounds: {
+    summary: 'Alle, die an einem Blatt arbeiten, zu einer gemeinsamen Durchsicht mit Frist einladen.',
+    when: [
+      'Der Ausführungsplan soll bis Freitag von Statik, Haustechnik und Bauleitung angesehen sein.',
+      'Sie wollen auf einen Blick sehen, bei wem ein Punkt gerade liegt.',
+      'Eine Korrektur ist eingearbeitet, und wer sie angemerkt hat, soll sie bestätigen.',
+    ],
+    steps: [
+      'Öffnen Sie den Plan und wählen Sie im Menü für weitere Aktionen [[files.review.start.open]].',
+      'Suchen Sie die Personen und legen Sie fest, wer prüft, zeichnet, Stellung nimmt oder mitliest.',
+      'Geben Sie unter [[files.review.start.due]] an, bis wann, und wählen Sie [[files.review.start.submit]].',
+      'Die Liste am Plan zeigt jeden offenen Punkt bei der Person, bei der er liegt.',
+      'Sind alle Punkte erledigt, wählen Sie [[files.review.start.closeRound]].',
+    ],
+    ask: 'Starte für den Grundriss Erdgeschoß einen Planlauf mit meinem Projektteam bis Freitag.',
+  },
+  review_guests: {
+    summary: 'Jemanden außerhalb des Büros einen einzelnen Plan ansehen und Stellung nehmen lassen, ohne Konto.',
+    when: [
+      'Der Statiker arbeitet nicht in {productName}, soll aber direkt am Plan antworten.',
+      'Eine Firma soll nur dieses eine Blatt sehen und sonst nichts vom Projekt.',
+    ],
+    steps: [
+      'Öffnen Sie den Plan und dort den Planlauf.',
+      'Geben Sie Name und Firma der Person ein und legen Sie fest, ob sie Stellung nimmt oder mitliest.',
+      'Wählen Sie [[files.review.guestInvite.submit]] und dann [[files.review.guestInvite.copy]].',
+      'Schicken Sie den Link selbst. Er öffnet nur dieses Blatt, und was nur fürs Büro ist, bleibt im Büro.',
+    ],
+  },
   decisions: {
     summary: 'Festhalten, was im Projekt entschieden wurde, von wem und warum.',
     when: [

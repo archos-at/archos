@@ -27,6 +27,8 @@ export interface Feature {
   readonly agentTools?: readonly string[]
   readonly operations?: readonly OperationName[]
   readonly gap?: string
+  /** The spec that fails when the feature breaks. */
+  readonly proof: string
 }
 
 /** Compiles only while nothing is left over; the error names what is. */

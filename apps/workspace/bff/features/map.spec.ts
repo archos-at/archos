@@ -1,7 +1,8 @@
-// @disk-inputs: app/**, shared/**, ui/**
+// @disk-inputs: app/**, bff/**, shared/**, ui/**
 /**
  * @vitest-environment node
  */
+import { existsSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { AGENT_OPERATIONS } from '@/lib/agent-api/catalog'
 import { nodesOf, parseSource, sourcesNaming, ts } from '@/test-utils/source-ast'
@@ -43,6 +44,21 @@ describe('the feature map', () => {
       return parent && FEATURE_IDS.indexOf(parent) >= FEATURE_IDS.indexOf(id)
     })
     expect(late).toEqual([])
+  })
+
+  it('has a test behind each feature, none of them skipped', () => {
+    const unproven = FEATURE_IDS.filter((id) => {
+      const { proof } = featureOf(id)
+      if (!existsSync(proof)) return true
+      const calls = nodesOf(parseSource(proof), ts.isCallExpression).map(({ expression }) => expression.getText())
+      return !calls.some((call) => /^(it|test)(\.each\(|$)/.test(call))
+    })
+    expect(unproven, 'name the spec in `proof` that fails when the feature breaks').toEqual([])
+  })
+
+  it('places each operation under one feature', () => {
+    const placed = FEATURE_IDS.flatMap((id) => featureOf(id).operations ?? [])
+    expect(placed.filter((name, at) => placed.indexOf(name) !== at)).toEqual([])
   })
 
   it('names the flag that holds each of its operations', () => {

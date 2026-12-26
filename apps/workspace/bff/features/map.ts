@@ -1,4 +1,5 @@
 import type { features } from '@/i18n/dictionaries/en/features'
+import type { OperationName } from '@/lib/agent-api/catalog'
 import type { AppRoute } from '@/lib/navigation/app-routes'
 import { AGENTS } from './areas/agents'
 import { AUTOMATION } from './areas/automation'
@@ -13,7 +14,7 @@ import { PERSON } from './areas/person'
 import { PROJECTS } from './areas/projects'
 import { TEAM } from './areas/team'
 import type { Feature, NarrowedUse, Nothing, ProductEvent } from './feature'
-import type { NOT_A_USE, NOT_A_VISIT } from './not-a-feature'
+import type { NOT_A_USE, NOT_A_VISIT, OPERATIONS_OF_NO_FEATURE } from './not-a-feature'
 
 export const FEATURES = {
   ...PROJECTS,
@@ -58,6 +59,9 @@ type NamesOf<Dictionary> = { [Area in keyof Dictionary & string]: `${Area}.${key
 
 export type EveryEventIsPlaced = Nothing<Exclude<ProductEvent, EventOf<Listed<'uses'>> | keyof typeof NOT_A_USE>>
 export type EveryRouteIsPlaced = Nothing<Exclude<AppRoute, Listed<'visits'> | keyof typeof NOT_A_VISIT>>
+export type EveryOperationIsPlaced = Nothing<
+  Exclude<OperationName, Listed<'operations'> | keyof typeof OPERATIONS_OF_NO_FEATURE | `platform-${string}`>
+>
 export type EveryParentExists = Nothing<Exclude<ParentOf<Entry>, FeatureId>>
 export type EveryFeatureIsNamed = Nothing<Exclude<FeatureId, NamesOf<typeof features.names>>>
 export type EveryNameIsOfAFeature = Nothing<Exclude<NamesOf<typeof features.names>, FeatureId>>
