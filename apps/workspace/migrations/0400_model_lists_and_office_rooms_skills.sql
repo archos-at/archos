@@ -2,18 +2,19 @@
 -- and keeps its door, window and room lists as one workbook that is refreshed with
 -- what people added; `office-rooms` draws a room from the office's favorites.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- model-lists: 6 files, revision c3a1712fb5235162947683bbbb55631a42783c309d95c83f2c4179a1c992fc73
+-- model-lists: 6 files, revision f201d3a25f20e7a7029cc421209b6b8aabf6e29c7b7f9ea4e4c3612c4ee06610
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'model-lists',
   $s_d648f54e$Counting everything in the model open in Archicad, or a door, window or room list as Excel? And whether a list made earlier is still up to date.$s_d648f54e$,
-  $s_3e8c627b$# Counts and lists from the open model
+  $s_b61e9ccb$# Counts and lists from the open model
 
 An office keeps lists of its doors, windows and rooms beside the model, types into them what the model does not know, and cannot tell a week later whether they still hold. Here one run reads the model, writes the workbook, and later refreshes it with everything people added.
 
-[`scripts/model-lists.js`](scripts/model-lists.js) does all of it; its head says every option. In ARCHOS's own chat:
+[`scripts/model-lists.js`](scripts/model-lists.js) does all of it; its head says every option.
 
 ```js
+// In ARCHOS's own chat
 import tools from "agent-tools"
 import { modelLists } from "/workspace/skills/model-lists/scripts/model-lists.js"
 const read = async (input) => (await tools.call_operation({ name: "cad-read", input: { id: "<project id>", ...input } })).data.result
@@ -37,9 +38,9 @@ Take them from a list or a skill of the office when there is one, in its order a
 
 The totals, then only what is wrong: `findings` holds numbers given twice, elements without a number, openings without a room beside them and openings lying on each other, which count twice. `unreadable` were counted but stand in no list. A curved or polygonal wall leaves the room of its openings empty. The count covers the whole floor plan, elements on hidden layers too.
 
-A refusal of the script names what the person has to change in their workbook. Pass it on; do not work around it by writing over the file.$s_3e8c627b$,
+A refusal of the script names what the person has to change in their workbook. Pass it on; do not work around it by writing over the file.$s_b61e9ccb$,
   $s_540b8a2b${"title":"Counts and lists from the open model"}$s_540b8a2b$::jsonb,
-  true, 'always', 'c3a1712fb5235162947683bbbb55631a42783c309d95c83f2c4179a1c992fc73', 'migration'
+  true, 'always', 'f201d3a25f20e7a7029cc421209b6b8aabf6e29c7b7f9ea4e4c3612c4ee06610', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -47,7 +48,7 @@ INSERT INTO "platform_skill_files" ("skill_id", "path", "content", "size", "sha2
 SELECT "platform_skills"."id", "file"."path", "file"."content", "file"."size", "file"."sha256", "file"."is_text"
 FROM "platform_skills"
 CROSS JOIN (VALUES
-  ('SKILL.md', convert_to($f_9d8f600d$---
+  ('SKILL.md', convert_to($f_8b9c58b2$---
 name: model-lists
 description: Counting everything in the model open in Archicad, or a door, window or room list as Excel? And whether a list made earlier is still up to date.
 metadata:
@@ -58,9 +59,10 @@ metadata:
 
 An office keeps lists of its doors, windows and rooms beside the model, types into them what the model does not know, and cannot tell a week later whether they still hold. Here one run reads the model, writes the workbook, and later refreshes it with everything people added.
 
-[`scripts/model-lists.js`](scripts/model-lists.js) does all of it; its head says every option. In ARCHOS's own chat:
+[`scripts/model-lists.js`](scripts/model-lists.js) does all of it; its head says every option.
 
 ```js
+// In ARCHOS's own chat
 import tools from "agent-tools"
 import { modelLists } from "/workspace/skills/model-lists/scripts/model-lists.js"
 const read = async (input) => (await tools.call_operation({ name: "cad-read", input: { id: "<project id>", ...input } })).data.result
@@ -85,7 +87,7 @@ Take them from a list or a skill of the office when there is one, in its order a
 The totals, then only what is wrong: `findings` holds numbers given twice, elements without a number, openings without a room beside them and openings lying on each other, which count twice. `unreadable` were counted but stand in no list. A curved or polygonal wall leaves the room of its openings empty. The count covers the whole floor plan, elements on hidden layers too.
 
 A refusal of the script names what the person has to change in their workbook. Pass it on; do not work around it by writing over the file.
-$f_9d8f600d$, 'UTF8'), 2953, '9d8f600d62a4bdf09f8ef65a25b2823fcd165993902782f7ec97f639de979079', true),
+$f_8b9c58b2$, 'UTF8'), 2955, '8b9c58b295addc4b518b420100ad799cbb65934b070ec37b6631d95a418966f5', true),
   ('scripts/kept-sheets.js', convert_to($f_ec08a2a1$import ExcelJS from "exceljs";
 import JSZip from "jszip";
 
@@ -670,13 +672,13 @@ export default async function () {
 $f_de9b74a9$, 'UTF8'), 2122, 'de9b74a995df6947beb19d0b1af8719135871b5f7814e4f6d9a0dc09e8260782', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'model-lists'
-  AND "platform_skills"."revision" = 'c3a1712fb5235162947683bbbb55631a42783c309d95c83f2c4179a1c992fc73'
+  AND "platform_skills"."revision" = 'f201d3a25f20e7a7029cc421209b6b8aabf6e29c7b7f9ea4e4c3612c4ee06610'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'model-lists' AND "created_by" = 'migration' AND "revision" = 'c3a1712fb5235162947683bbbb55631a42783c309d95c83f2c4179a1c992fc73'
+WHERE "name" = 'model-lists' AND "created_by" = 'migration' AND "revision" = 'f201d3a25f20e7a7029cc421209b6b8aabf6e29c7b7f9ea4e4c3612c4ee06610'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 -- office-rooms: 2 files, revision 494160955de0d2ac5c8b915f2cfcc6d15e51de5c755369a7af36dd48461617e6
