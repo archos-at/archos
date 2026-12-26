@@ -1,4 +1,4 @@
--- 0402: the platform skill model-stamps works out the rooms of a story from its
+-- 0403: the platform skill model-stamps works out the rooms of a story from its
 -- walls and proposes room stamps, flats and door numbers as one change.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
 -- model-stamps: 4 files, revision ec3ca7816ba8098fcd8785d9276bb132d33e45a691914ec18f58c4ca8142bfcc

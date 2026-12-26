@@ -1,8 +1,8 @@
--- 0405: two platform skills. `project-history` tells how a matter in a project developed,
+-- 0406: two platform skills. `project-history` tells how a matter in a project developed,
 -- dated and with sources, and marks contradictions and gaps in the record;
 -- `mail-filing` files a project's waiting mails by party, date and matter.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- project-history: 5 files, revision 92a808004c6def6d46490706c965b053eacf3cc03d6d564c53cf21770efc6868
+-- project-history: 5 files, revision 14e3a8bf76ce038c9f04ae5e8ffacc8af65430515ae66a777939c444f9679fba
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'project-history',
@@ -59,7 +59,7 @@ export default async () => chronicle(call, { projectId: "<project id>", language
 
 Offer the next step where there is one: to record the settled value as a decision, to ask the party in a mail, or to put the contradiction on the task list. Each goes to the person as a card first.$s_ce13e5b7$,
   $s_32ae3f0f${"title":"The history of a matter, dated and with sources"}$s_32ae3f0f$::jsonb,
-  true, 'always', '92a808004c6def6d46490706c965b053eacf3cc03d6d564c53cf21770efc6868', 'migration'
+  true, 'always', '14e3a8bf76ce038c9f04ae5e8ffacc8af65430515ae66a777939c444f9679fba', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -339,7 +339,7 @@ export async function chronicle(call, { projectId, entries, mentioned = [], lang
 
 export default async () => chronicle(sampleProject(), { projectId: "p", ...sampleEntries() });
 $f_a9775a82$, 'UTF8'), 17162, 'a9775a826a4afd46011749594afae9e31edda911604dcc0d75fc027e64c54b21', true),
-  ('scripts/record.js', convert_to($f_9b9b1f32$import { daysIn } from "/workspace/skills/project-history/scripts/values.js";
+  ('scripts/record.js', convert_to($f_22a03b9d$import { daysIn } from "/workspace/skills/project-history/scripts/values.js";
 import { sampleProject } from "/workspace/skills/project-history/scripts/sample-project.js";
 
 const PAGES = 6;
@@ -347,6 +347,7 @@ const SHOWN = 40;
 const THREADS = 8;
 const SHEETS = 6;
 const PASSAGE = 260;
+const NAMED = 10;
 const RECORDS = new Set(["meeting_minutes"]);
 const RECORD_NAME = /protokoll|besprechung|jour[\s_-]*fixe|aktenvermerk|baubericht|bautagesbericht|minutes|meeting|site[\s_-]*report/i;
 
@@ -445,11 +446,12 @@ export async function recordGaps(call, projectId, { documents, whole }) {
     pages(call, "mail-get", { view: "held", projectId, limit: 50 }, threadRows, 3),
   ]);
   const cited = findings.status === "fulfilled" ? findings.value.findings.filter(({ kind }) => kind === "missing_plan" || kind === "missing_document") : [];
+  const unread = documents.filter(({ notRead, status, held: kept }) => notRead > 0 || status === "failed" || kept);
   const waiting = held.status === "fulfilled" ? held.value.rows : [];
   return [
     ...missingNumbers(documents),
     ...cited.map(({ kind, label, sources }) => ({ kind: kind === "missing_plan" ? "cited plan not there" : "cited document not there", label, citedIn: sources.map(({ documentId, name }) => ({ documentId, name })) })),
-    ...documents.filter(({ notRead, status, held: kept }) => notRead > 0 || status === "failed" || kept).map(({ id, name, notRead, held: kept }) => ({ kind: "not read", documentId: id, name, pages: notRead || "all", ...(kept ? { held: true } : {}) })),
+    ...(unread.length ? [{ kind: "not read", count: unread.length, files: unread.slice(0, NAMED).map(({ id, name, notRead, held: kept }) => ({ documentId: id, name, pages: notRead || "all", ...(kept ? { held: true } : {}) })) }] : []),
     ...(waiting.length ? [{ kind: "mail waits to be filed", count: waiting.length, oldest: waiting.map(({ receivedAt }) => receivedAt.slice(0, 10)).sort()[0] }] : []),
     ...(whole ? [] : [{ kind: "more documents than were listed", listed: documents.length }]),
     ...[[findings, "findings"], [held, "held mail"]].filter(([one]) => one.status === "rejected").map(([one, what]) => ({ kind: "could not be looked up", what, reason: short(one.reason?.message, 160) })),
@@ -499,7 +501,7 @@ export async function collect(call, { projectId, asks }) {
     record: { documents: known.value.documents.length, from: days[0] ?? null, to: days.at(-1) ?? null },
     left: { documents: ranked.slice(SHOWN).map(({ hit }) => hit.name), threads: [...mail.left, ...mail.failed].map((id) => byId.get(id)?.name ?? id), revisionsOf: sheets.filter(({ id }) => !revised.has(id)).map(({ name }) => name), moreHits: answers.filter(({ sections }) => sections.document?.nextCursor).map(({ ask }) => ask) },
     gaps: [
-      ...gaps, ...failed,
+      ...gaps.filter(({ citedIn }) => !citedIn || citedIn.some(({ documentId }) => hits.has(documentId))), ...failed,
       ...answers.filter(({ contentFailed, contentPartial }) => contentFailed || contentPartial).map(({ ask, contentFailed }) => ({ kind: contentFailed ? "search saw only names" : "search saw only part", what: ask })),
       ...(answers.some(({ stillReading }) => stillReading > 0) ? [{ kind: "still being read", count: Math.max(...answers.map(({ stillReading }) => stillReading ?? 0)) }] : []),
       ...[[decided, "decisions"], [topics, "topics"], [models, "models"]].filter(([one]) => one.status === "rejected").map(([one, what]) => ({ kind: "could not be looked up", what, reason: short(one.reason?.message, 160) })),
@@ -508,7 +510,7 @@ export async function collect(call, { projectId, asks }) {
 }
 
 export default async () => collect(sampleProject(), { projectId: "p", asks: ["Attika Dämmung", "parapet insulation"] });
-$f_9b9b1f32$, 'UTF8'), 13733, '9b9b1f3249cda82ad3dcb8fabf46db7938084ff8ebe93d0343685dd649e6a665', true),
+$f_22a03b9d$, 'UTF8'), 13942, '22a03b9d8810d1d6b5a2f85a4fafafcfdd5e9deeb4747c5d36f79e965865b5cc', true),
   ('scripts/sample-project.js', convert_to($f_58f61aab$const document = (id, filename, date, more = {}) => ({
   id, filename, displayName: null, createdAt: "2026-12-20T08:00:00.000Z", status: "completed", versionCount: 1, mailThread: null, revision: null, coverage: { notRead: 0 },
   dossier: { documentType: more.type ?? "other", dates: date ? [{ kind: "issued", date }] : [] }, text: "", ...more,
@@ -647,13 +649,13 @@ export default () => [["18 cm", "0,18 m"], ["mind. 18 cm", "16 cm"], ["REI 90", 
 $f_f52d9445$, 'UTF8'), 4690, 'f52d9445165916d2671c3e16092b299c9d74c89b14d00087c2acb3bbc45fdffa', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'project-history'
-  AND "platform_skills"."revision" = '92a808004c6def6d46490706c965b053eacf3cc03d6d564c53cf21770efc6868'
+  AND "platform_skills"."revision" = '14e3a8bf76ce038c9f04ae5e8ffacc8af65430515ae66a777939c444f9679fba'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'project-history' AND "created_by" = 'migration' AND "revision" = '92a808004c6def6d46490706c965b053eacf3cc03d6d564c53cf21770efc6868'
+WHERE "name" = 'project-history' AND "created_by" = 'migration' AND "revision" = '14e3a8bf76ce038c9f04ae5e8ffacc8af65430515ae66a777939c444f9679fba'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 -- mail-filing: 3 files, revision 5a33488ce9e5c57b414132a00466261936d2a260122575052db106d3e00e1258
