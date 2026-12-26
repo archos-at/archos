@@ -416,6 +416,7 @@ export const cad: typeof en.cad = {
     createNamed: 'Projekt „{name}“ anlegen',
     creating: 'Projekt wird angelegt',
     newName: 'Neues Projekt',
+    otherOffice: 'Das Projekt liegt in einem anderen Büro',
     copyingAsked: 'Ob Fassungen von „{model}“ ins Projekt kopiert werden, fragt {productName} Sie gleich danach. Bis dahin kommt von diesem Rechner nichts ins Projekt.',
     copyingOff: 'Ihr Büro hat das Kopieren aus Archicad ausgeschaltet. Von „{model}“ kommt nichts ins Projekt.',
   },
@@ -449,6 +450,7 @@ export const cad: typeof en.cad = {
     signIn: 'Anmelden',
     switchTo: 'Zu „{office}“ wechseln',
     switching: 'Wird gewechselt',
+    switchFailed: 'Der Wechsel hat nicht geklappt. Bitte versuchen Sie es noch einmal.',
     install: 'Jetzt einrichten',
     update: 'Jetzt aktualisieren',
     without: 'Ohne Modell weiter',
@@ -538,6 +540,7 @@ export const cad: typeof en.cad = {
     description:
       'Verbinden Sie Archicad auf Ihrem Rechner, damit {productName} das geöffnete Modell lesen, prüfen und ändern kann. Jede Änderung wartet auf Ihr Ja.',
     here: 'Hier verbinden',
+    withOffice: 'Archicad mit „{office}“ verbinden',
     insideTitle: 'Einmal verbinden, dann sieht {productName} Ihr Modell.',
     insideAction: 'Archicad verbinden',
     insideWaiting: 'Bestätigen Sie im Archicad-Fenster',

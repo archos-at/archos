@@ -98,7 +98,7 @@ function Step({
         <LinkStep
           key={station.model.projectKey}
           model={station.model}
-          canCreate={office.canCreateProjects}
+          office={office}
           onLinked={(id) => onProject(id)}
           onOpenOutside={openOutside}
           loadProjects={loadProjects}
@@ -121,7 +121,7 @@ function Step({
         <LinkStep
           key={station.model.projectKey}
           model={station.model}
-          canCreate={office.canCreateProjects}
+          office={office}
           onLinked={connection.reload}
           onOpenOutside={openOutside}
           loadProjects={loadProjects}

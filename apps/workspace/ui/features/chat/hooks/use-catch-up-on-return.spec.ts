@@ -3,6 +3,12 @@ import { cleanup, renderHook } from '@testing-library/react'
 
 const hydrate = vi.hoisted(() => vi.fn<(conversationId: string) => Promise<void>>(async () => {}))
 const chats = vi.hoisted(() => ({ list: [] as { id: string; shared?: boolean; messages: unknown[] }[] }))
+const live = vi.hoisted(() => ({ say: (_event: unknown): void => {} }))
+vi.mock('@/features/collaboration/hooks/use-live-events', () => ({
+  useLiveEvents: ({ onEvent }: { onEvent: (event: unknown) => void }) => {
+    live.say = onEvent
+  },
+}))
 vi.mock('../store', () => ({
   useChatStore: { getState: () => ({ hydrateConversationMessages: hydrate, conversations: chats.list }) },
 }))
@@ -96,6 +102,31 @@ describe('the open chat catches up with the server', () => {
     vi.setSystemTime(new Date('2026-12-11T10:00:31Z'))
     comeBack()
     expect(hydrate).toHaveBeenCalledTimes(2)
+  })
+
+  it('when another window answered its question or got an answer, while this one stays in view', async () => {
+    chats.list = [{ id: 's_plan', messages: [{ id: 'm1', messageType: 'prompt' }] }]
+    renderHook(() => useCatchUpOnReturn('s_plan', null))
+
+    live.say({ kind: 'conversation.message', conversationId: 's_plan', messageId: 'm1' })
+    await vi.waitFor(() => expect(hydrate).toHaveBeenCalledTimes(1))
+    live.say({ kind: 'conversation.message', conversationId: 's_plan', messageId: 'm2' })
+    await vi.waitFor(() => expect(hydrate).toHaveBeenCalledTimes(2))
+  })
+
+  it('not for what this window wrote itself, nor for another chat', async () => {
+    chats.list = [
+      { id: 's_plan', messages: [{ id: 'm1', messageType: 'prompt', isPromptResponded: true }, { id: 'm2', messageType: 'agent_response' }] },
+      { id: 's_other', messages: [{ id: 'm3' }] },
+    ]
+    renderHook(() => useCatchUpOnReturn('s_plan', null))
+
+    live.say({ kind: 'conversation.message', conversationId: 's_plan', messageId: 'm1' })
+    live.say({ kind: 'conversation.message', conversationId: 's_plan', messageId: 'm2' })
+    live.say({ kind: 'conversation.message', conversationId: 's_other', messageId: 'm4' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(hydrate).not.toHaveBeenCalled()
   })
 
   it('only for the chat that is open, and not once none is', () => {
