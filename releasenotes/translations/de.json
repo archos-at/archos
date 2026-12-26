@@ -8940,6 +8940,10 @@
     "de": "Das ARCHOS-Menü in Archicad enthält jetzt den Eintrag „Installation und Deinstallation“, der die Palette öffnet. Dort sehen Sie, was installiert wurde und wie Sie es entfernen. Auch über das Menü bei Ihrem Namen in der Palette gelangen Sie dorthin."
   },
   {
+    "en": "The ARCHOS menu in Archicad now starts your work directly: update the lists, set the stamps or check the model, and the chat gets going, with buttons of the same name for lists and stamps. The menu also docks the chat left or right of the plan and reloads it.",
+    "de": "Das ARCHOS-Menü in Archicad startet Ihre Arbeit jetzt direkt: Aktualisieren Sie die Listen, richten Sie die Stempel ein oder prüfen Sie das Modell – der Chat startet, mit gleichnamigen Schaltflächen für Listen und Stempel. Über das Menü können Sie den Chat außerdem links oder rechts neben dem Plan andocken und neu laden."
+  },
+  {
     "en": "The ARCHOS wordmark at the top of the sidebar opens the project overview, from Persönlich as well as from a project.",
     "de": "Die ARCHOS-Wortmarke oben in der Seitenleiste öffnet die Projektübersicht, sowohl im Bereich „Persönlich“ als auch in einem Projekt."
   },
