@@ -7,12 +7,13 @@ import { requireProjectAccess } from '@/lib/authz/projects'
 import { isAutomationEnabled, isSkillsEnabled } from '@/lib/authz/feature-flags'
 import { getTranslations } from '@/i18n/server'
 import { navCopy } from '@/i18n/namespaces/nav'
+import { automationHrefs } from '@/features/tasks/lib/automation-hrefs'
 import { skillsHrefFor } from '@/features/automation/lib/skills-moved'
 import { TasksPanel } from '@/features/tasks/components/tasks-panel'
 
 interface AutomationPageProps {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ tab?: string; skill?: string }>
+  searchParams: Promise<{ tab?: string; skill?: string; template?: string }>
 }
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -29,13 +30,15 @@ export default async function AutomationPage({
       notFound()
     }
     const { id } = await params
-    const { tab, skill } = await searchParams
+    const { tab, skill, template } = await searchParams
     await requireProjectAccess(session, id, 'project:view')
     const movedTo = skillsHrefFor(id, { tab, skill })
     if (movedTo) redirect(movedTo)
     if (!isAutomationEnabled(session)) {
       notFound()
     }
+
+    if (template) redirect(automationHrefs(id).setUp(template))
 
     const project = { type: 'project', id } as const
     const [canManageJobs, canEdit] = await Promise.all([can(session, 'project:skills:manage', project), can(session, 'project:edit', project)])
