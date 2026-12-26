@@ -10,6 +10,7 @@ namespace {
 const std::int64_t LoadingPagePatienceMs = 1500;
 const std::int64_t BrowserPauseMs = 1000;
 const std::int64_t PointerLookMs = 250;
+const std::int64_t LifeQuestionMs = 5000;
 const short SmallestWidth = 320;
 const short SmallestHeight = 240;
 const short WaitingLineHeight = 24;
@@ -63,6 +64,7 @@ WorkspacePalette::WorkspacePalette (const PaletteContext& context) :
         }
     });
     keepPointerShape ();
+    watchLife ();
 }
 
 WorkspacePalette::~WorkspacePalette ()
@@ -268,6 +270,10 @@ void WorkspacePalette::giveBridgeToPage ()
     host->AddItem (new JS::Function ("openInBrowser", [this] (GS::Ref<JS::Base> path) {
         return answer (openInBrowser (textFrom (path)));
     }));
+    host->AddItem (new JS::Function ("alive", [this] (GS::Ref<JS::Base>) {
+        page.answered ();
+        return answer (true);
+    }));
     browser.RegisterAsynchJSObject (host);
 }
 
@@ -286,11 +292,44 @@ void WorkspacePalette::leaveLoadingPage ()
 
 void WorkspacePalette::openWorkspace ()
 {
+    openAddress (placeAddress (context.installation.origin, wanted, context.language));
+    wanted = WorkspacePlace::Start;
+}
+
+void WorkspacePalette::openAddress (const std::string& address)
+{
     page.opening ();
     project.shown (currentProject ());
     context.session.projectShown (currentProject ());
-    browser.LoadURL (uniText (placeAddress (context.installation.origin, wanted, context.language)));
-    wanted = WorkspacePlace::Start;
+    browser.LoadURL (uniText (address));
+}
+
+/* The DevKit never says that the process behind the page has died; the palette only stays blank. */
+void WorkspacePalette::watchLife ()
+{
+    context.mainThread.postLater (LifeQuestionMs, [] {
+        if (instance != nullptr) {
+            instance->askPage ();
+            instance->watchLife ();
+        }
+    });
+}
+
+void WorkspacePalette::askPage ()
+{
+    if (stage != Stage::ShowingWorkspace || !context.installation.hasAddress () || !IsVisible ()) {
+        return;
+    }
+    if (page.fellSilent ()) {
+        const std::string address = page.addressAfterSilence ();
+        if (address.empty ()) {
+            openWorkspace ();
+        } else {
+            openAddress (address);
+        }
+        return;
+    }
+    browser.ExecuteJS (uniText (lifeQuestion ()));
 }
 
 void WorkspacePalette::goTo (WorkspacePlace place)

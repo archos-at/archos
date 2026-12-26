@@ -17,6 +17,11 @@ On a Mac the palette refuses Bluetooth to every page. Archicad's `Info.plist` ha
 so macOS ends Archicad the moment a page asks, and the hosted sign-in page asks by itself
 (`navigator.bluetooth.getAvailability`, part of its bot detection).
 
+The browser inside Archicad (Chromium 118 in Archicad 30) can lose the process behind the page, and the DevKit does not
+say so: the palette stays blank. So the palette asks the page every few seconds whether it is alive, and opens it anew
+where it was after about 25 seconds of silence. Known cause: a click after the workspace was updated, which makes the
+page load itself again.
+
 | Folder | What is in it |
 |---|---|
 | `core/` | Protocol, address check, restart policy, dialogs and pages: C++14 without the DevKit, tested on Linux |
