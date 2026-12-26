@@ -10,6 +10,7 @@ import { POINTS, type Stroke } from '../lib/knowledge-story/stroke'
 const FOLLOW_MS = 90
 const SETTLED = 0.0004
 const CHUNK = 8
+const BELOW_TEXT = 24
 
 interface Line {
   sheet: number
@@ -249,7 +250,8 @@ export function tellKnowledgeStory(root: HTMLElement): void {
   const stage = root.querySelector<HTMLElement>('[data-stage]')
   const canvas = root.querySelector('canvas')
   const pen = canvas?.getContext('2d')
-  if (!stage || !canvas || !pen) return
+  const sentences = root.querySelector<HTMLElement>('[data-captions]')
+  if (!stage || !canvas || !pen || !sentences) return
   const captions = [...root.querySelectorAll<HTMLElement>('[data-caption]')]
   const labels = [...root.querySelectorAll<HTMLElement>('[data-label]')].map(
     (element): Label => ({ element, kind: element.dataset.label as LabelKind, index: Number(element.dataset.index) }),
@@ -287,7 +289,7 @@ export function tellKnowledgeStory(root: HTMLElement): void {
     const style = getComputedStyle(canvas)
     const [ink, paper, mark] = ['--ink', '--surface', '--markup'].map((name) => style.getPropertyValue(name))
     const shape: Shape = { tall: !wideStage.matches }
-    const top = shape.tall ? 150 : 0
+    const top = shape.tall ? sentences.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top + BELOW_TEXT : 0
     const view: Frame = shape.tall
       ? { x: wide / 2, y: top + (high - top - 30) / 2, unit: Math.min(wide / 7.3, (high - top) / 9.8) }
       : { x: wide * 0.675, y: high / 2 - 8, unit: Math.min((wide * 0.62) / 10, (high - 24) / 8.4) }

@@ -32,7 +32,7 @@ const ends = BEATS.map((_, i) => (i + 1) / BEATS.length);
       ))}
     </div>
     <div class="story-words ui-container">
-      <ol class="heading-1">
+      <ol class="heading-1" data-captions>
         {words.beats.map((beat) => <li data-caption>{beat}</li>)}
       </ol>
       <div class="story-told" aria-hidden="true">
@@ -87,15 +87,15 @@ const ends = BEATS.map((_, i) => (i + 1) / BEATS.length);
     .story-words ol { font: var(--text-heading-2); }
   }
 
-  @media (max-height: 480px) {
+  @media (max-height: 480px), (max-width: 359px) {
     .story-labels { font: var(--text-caption); }
     .story-work { display: none; }
   }
 
   @media (max-width: 1023px) and (max-aspect-ratio: 4/3) {
     .story-words { align-content: start; gap: var(--space-4); padding-top: var(--space-8); }
-    .story-words ol { max-width: none; white-space: normal; }
-    .story-words li { align-self: start; }
+    :where(.is-told) .story-words ol { max-width: none; white-space: normal; }
+    :where(.is-told) .story-words li { align-self: start; }
     .story-told { order: -1; }
   }
 </style>
