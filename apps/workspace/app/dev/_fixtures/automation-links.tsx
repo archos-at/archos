@@ -1,6 +1,6 @@
 'use client'
 
-import { useContext, useMemo, type JSX, type MouseEvent, type ReactNode } from 'react'
+import { useCallback, useContext, useMemo, type JSX, type MouseEvent, type ReactNode } from 'react'
 import { AppRouterContext } from 'next/dist/shared/lib/app-router-context.shared-runtime'
 import { takeCarried } from '@/shared/carried-to-chat'
 import { fixtureRuns } from './automation'
@@ -29,24 +29,32 @@ export function previewHref(href: string, message?: string): string | null {
 /** Leads every way into the signed-in app to the preview of the same place; a place without one stays shut. */
 export function AutomationPreviewLinks({ children }: { children: ReactNode }): JSX.Element {
   const router = useContext(AppRouterContext)
+  const lead = useCallback(
+    (preview: string) => {
+      const samePage = new URL(preview, window.location.origin).pathname === window.location.pathname
+      if (router && !samePage) router.push(preview)
+      else window.location.assign(preview)
+    },
+    [router],
+  )
   const inPreview = useMemo(
     () =>
       router && {
         ...router,
         push: (...[href, options]: Parameters<typeof router.push>) => {
           const preview = previewHref(href, takeCarried().message)
-          if (preview) window.location.assign(preview)
+          if (preview) lead(preview)
           else router.push(href, options)
         },
       },
-    [router],
+    [router, lead],
   )
   const follow = (event: MouseEvent): void => {
     const link = event.target instanceof Element ? event.target.closest('a') : null
     if (!link || !new URL(link.href).pathname.startsWith('/app')) return
     event.preventDefault()
     const preview = previewHref(link.href)
-    if (preview) window.location.assign(preview)
+    if (preview) lead(preview)
   }
   return (
     <AppRouterContext.Provider value={inPreview}>
