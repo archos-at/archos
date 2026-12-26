@@ -22,6 +22,7 @@ import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { AutomationPreviewLinks } from '../_fixtures/automation-links'
 import { installConnectionHealthFake } from '../_fixtures/connection-health'
 import { useFakeProposalClient } from '../_fixtures/fake-proposals'
+import { DevRailShell } from '../_fixtures/rail-shell'
 
 const CONFIG: AppConfig = { authRequired: false, fileUpload: getFileUploadConfigFromEnv() }
 const PROJECT = 'proj-demo'
@@ -180,6 +181,18 @@ function useRunBackend(view: View | null): boolean {
   return ready
 }
 
+const ANSWERED_AFTER_MS = 1_500
+
+/** An answer to the open question leads to the result the run then has. */
+function useAnsweredRun(view: View | null): void {
+  const answered = useChatStore((state) => state.isStreaming) && view === 'question'
+  useEffect(() => {
+    if (!answered) return
+    const ends = setTimeout(() => window.location.assign('/dev/automation-chat?view=approval'), ANSWERED_AFTER_MS)
+    return () => clearTimeout(ends)
+  }, [answered])
+}
+
 function Thread({ view }: { view: View }): JSX.Element {
   if (view === 'setup') {
     const message = new URLSearchParams(window.location.search).get('message')
@@ -212,21 +225,24 @@ export default function AutomationChatPreviewPage(): JSX.Element {
   }, [])
   const proposals = useFakeProposalClient(PROPOSALS)
   const ready = useRunBackend(proposals ? view : null)
+  useAnsweredRun(view)
   return (
     <I18nProvider initialLocale="de">
       <AppConfigProvider config={CONFIG}>
         <AutomationPreviewLinks>
-          <main className="bg-background @container/chat relative flex min-h-dvh flex-col" data-testid="automation-chat-preview">
-            {ready && view && (
-              <>
-                <ChatToolbar sessionTitle={view === 'setup' ? 'Automatisierung einrichten' : TITLE} conversationId={null} currentUserId={ME} />
-                <div className={`${THREAD_COLUMN} flex flex-1 flex-col gap-4 px-4 pb-8 pt-20`}>
-                  <Thread view={view} />
-                </div>
-                <InputArea isAuthenticated connectionMode="sse" canCollaborate />
-              </>
-            )}
-          </main>
+          <DevRailShell projectId={PROJECT} projectName="Wohnbau Seestadt C4" pathname={`/app/projects/${PROJECT}/chat`}>
+            <main className="bg-background @container/chat relative flex min-h-0 flex-1 flex-col overflow-y-auto" data-testid="automation-chat-preview">
+              {ready && view && (
+                <>
+                  <ChatToolbar sessionTitle={view === 'setup' ? 'Automatisierung einrichten' : TITLE} conversationId={null} currentUserId={ME} />
+                  <div className={`${THREAD_COLUMN} flex flex-1 flex-col gap-4 px-4 pb-8 pt-20`}>
+                    <Thread view={view} />
+                  </div>
+                  <InputArea isAuthenticated connectionMode="sse" canCollaborate />
+                </>
+              )}
+            </main>
+          </DevRailShell>
         </AutomationPreviewLinks>
       </AppConfigProvider>
     </I18nProvider>

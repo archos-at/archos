@@ -26,7 +26,7 @@ export function previewHref(href: string, message?: string): string | null {
   return place === 'chat' ? `${CHAT}?view=${chatViewOf(decodeURIComponent(url.href))}` : null
 }
 
-/** Leads every way into the signed-in app to the preview that shows the same place. */
+/** Leads every way into the signed-in app to the preview of the same place; a place without one stays shut. */
 export function AutomationPreviewLinks({ children }: { children: ReactNode }): JSX.Element {
   const router = useContext(AppRouterContext)
   const inPreview = useMemo(
@@ -43,10 +43,10 @@ export function AutomationPreviewLinks({ children }: { children: ReactNode }): J
   )
   const follow = (event: MouseEvent): void => {
     const link = event.target instanceof Element ? event.target.closest('a') : null
-    const preview = link && previewHref(link.href)
-    if (!preview) return
+    if (!link || !new URL(link.href).pathname.startsWith('/app')) return
     event.preventDefault()
-    window.location.assign(preview)
+    const preview = previewHref(link.href)
+    if (preview) window.location.assign(preview)
   }
   return (
     <AppRouterContext.Provider value={inPreview}>

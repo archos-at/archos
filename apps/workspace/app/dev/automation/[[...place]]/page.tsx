@@ -10,6 +10,7 @@ import { TasksPanel } from '@/features/tasks/components/tasks-panel'
 import { AutomationPreviewLinks } from '../../_fixtures/automation-links'
 import { AUTOMATION_PROJECT_ID, installAutomationShim } from '../../_fixtures/automation'
 import { installConnectionHealthFake } from '../../_fixtures/connection-health'
+import { DevRailShell } from '../../_fixtures/rail-shell'
 
 const BASE = '/dev/automation'
 
@@ -27,19 +28,21 @@ export default function AutomationDevPage({ params }: { params: Promise<{ place?
   return (
     <I18nProvider initialLocale="de">
       <AutomationPreviewLinks>
-        <main data-testid="automation-preview" className="bg-background text-foreground flex h-dvh flex-col">
-          <ProjectSectionFrame
-            projectId={AUTOMATION_PROJECT_ID}
-            projectName="Wohnbau Seestadt C4"
-            pathname="/app/projects/p1/automation"
-          >
-            {recommended ? (
-              <RecommendedPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs basePath={BASE} pathname={pathname} />
-            ) : (
-              <TasksPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs basePath={BASE} pathname={pathname} />
-            )}
-          </ProjectSectionFrame>
-        </main>
+        <DevRailShell projectId={AUTOMATION_PROJECT_ID} projectName="Wohnbau Seestadt C4" pathname="/app/projects/p1/automation">
+          <main data-testid="automation-preview" className="bg-background text-foreground flex min-h-0 flex-1 flex-col">
+            <ProjectSectionFrame
+              projectId={AUTOMATION_PROJECT_ID}
+              projectName="Wohnbau Seestadt C4"
+              pathname="/app/projects/p1/automation"
+            >
+              {recommended ? (
+                <RecommendedPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs basePath={BASE} pathname={pathname} />
+              ) : (
+                <TasksPanel projectId={AUTOMATION_PROJECT_ID} canManageJobs basePath={BASE} pathname={pathname} />
+              )}
+            </ProjectSectionFrame>
+          </main>
+        </DevRailShell>
       </AutomationPreviewLinks>
     </I18nProvider>
   )
