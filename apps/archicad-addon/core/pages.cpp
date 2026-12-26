@@ -95,4 +95,9 @@ std::string bluetoothRefusal ()
         "})();";
 }
 
+std::string lifeQuestion ()
+{
+    return "if(window.CadHost&&CadHost.alive)CadHost.alive();";
+}
+
 }

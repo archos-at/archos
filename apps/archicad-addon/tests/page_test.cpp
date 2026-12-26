@@ -52,6 +52,56 @@ void retriesFromTheMessagePage ()
     CHECK (!page.needsReload ());
 }
 
+void reopensAPageThatDiedWhereItWas ()
+{
+    PageWatch page (Origin);
+    page.opening ();
+    page.addressChanged (Origin + "/projects/1/documents");
+    page.finishedWithoutPage ();
+    page.answered ();
+    for (int question = 0; question < 4; ++question) {
+        CHECK (!page.fellSilent ());
+    }
+    CHECK (page.needsReload ());
+    CHECK (page.fellSilent ());
+    CHECK (page.addressAfterSilence () == Origin + "/projects/1/documents");
+    page.opening ();
+    CHECK (!page.needsReload ());
+}
+
+void opensTheStartWhenAPageDiesTwice ()
+{
+    PageWatch page (Origin);
+    page.addressChanged (Origin + "/projects");
+    CHECK (page.addressAfterSilence () == Origin + "/projects");
+    page.opening ();
+    page.addressChanged (Origin + "/projects");
+    CHECK (page.addressAfterSilence ().empty ());
+}
+
+void neverReopensAForeignPage ()
+{
+    PageWatch page (Origin);
+    page.addressChanged ("https://login.example.org/authorize");
+    CHECK (page.addressAfterSilence ().empty ());
+}
+
+void leavesAPageAloneThatAnswersLateOrNeverSpoke ()
+{
+    PageWatch page (Origin);
+    page.opening ();
+    for (int question = 0; question < 20; ++question) {
+        CHECK (!page.fellSilent ());
+    }
+    page.answered ();
+    for (int question = 0; question < 20; ++question) {
+        CHECK (!page.fellSilent ());
+        if (question % 4 == 3) {
+            page.answered ();
+        }
+    }
+}
+
 }
 
 int main ()
@@ -60,5 +110,9 @@ int main ()
     noticesASignInPageThatCannotBeReached ();
     keepsAnOpenPageWhenAFrameFails ();
     retriesFromTheMessagePage ();
+    reopensAPageThatDiedWhereItWas ();
+    opensTheStartWhenAPageDiesTwice ();
+    neverReopensAForeignPage ();
+    leavesAPageAloneThatAnswersLateOrNeverSpoke ();
     return checks::report ("page");
 }

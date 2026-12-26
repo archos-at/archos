@@ -69,6 +69,9 @@ private:
     void giveBridgeToPage ();
     void leaveLoadingPage ();
     void openWorkspace ();
+    void openAddress (const std::string& address);
+    void watchLife ();
+    void askPage ();
     void goTo (WorkspacePlace place);
     void reloadPage ();
     void dock (DockPlace place);
