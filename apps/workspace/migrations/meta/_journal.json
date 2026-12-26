@@ -2850,6 +2850,27 @@
       "when": 1798289040000,
       "tag": "0406_project_history_and_mail_filing_skills",
       "breakpoints": true
+    },
+    {
+      "idx": 407,
+      "version": "7",
+      "when": 1798289100000,
+      "tag": "0407_detail_review_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 408,
+      "version": "7",
+      "when": 1798289160000,
+      "tag": "0408_detail_returns_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 409,
+      "version": "7",
+      "when": 1798289220000,
+      "tag": "0409_detail_model_match_skill",
+      "breakpoints": true
     }
   ]
 }

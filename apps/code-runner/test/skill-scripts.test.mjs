@@ -669,6 +669,293 @@ export default async function () {
   assert.ok(office[0].text.includes("U 0.17") && !out[0].text.includes("U 0.17"));
 });
 
+const detailReview = { skip: folders.has("detail-review") ? false : "SKILLS_DIR holds no detail-review skill" };
+const DETAIL = `import { cutThrough, overview, readDetail, thicknessNamed } from "${MOUNT}detail-review/scripts/detail.js";
+import { measured } from "${MOUNT}detail-review/scripts/check.js";
+import { notesInArchicad, notesInDxf, notesOnPage } from "${MOUNT}detail-review/scripts/notes.js";
+import { changedInPlace, stretched, variantBeside, variantDxf } from "${MOUNT}detail-review/scripts/variant.js";
+import { sampleArchicad } from "${MOUNT}detail-review/scripts/archicad.js";
+import { sampleDxf, samplePdf, sampleShapes } from "${MOUNT}detail-review/scripts/sample-detail.js";
+const layers = (detail) => overview(detail).parts.map(({ thickness, labels }) => [thickness.mm, labels[0]?.names ?? null]);
+const ROLE = { Concrete: "structure", Insulation: "insulation", Membrane: "membrane", Gravel: "covering", Metal: "metal" };
+const check = (detail, options = {}) => measured(detail, { roles: Object.fromEntries(detail.parts.map(({ key, layer }) => [key, ROLE[layer]])), inside: [900, -150], outside: [900, 700], ...options });
+const refusal = async (asked) => { try { await asked(); return null; } catch (error) { return error.message; } };
+`;
+
+test("a detail reads the same from a DXF in any unit, a plotted PDF and a window of the open model", detailReview, async () => {
+  const source = `${DETAIL}
+export default async function () {
+  const sheet = sampleShapes();
+  sheet.areas.push(...sheet.areas.map(({ corners, ...one }) => ({ ...one, corners: corners.map(([x, y]) => [x + 5000, y]) })));
+  return {
+    layers: await Promise.all([
+      readDetail({ file: sampleDxf() }), readDetail({ file: sampleDxf({ units: 6, scale: 0.001 }) }), readDetail({ file: sampleDxf({ units: null, scale: 0.1 }) }),
+      readDetail({ file: await samplePdf() }), readDetail({ read: sampleArchicad(), drawing: "D-04" }),
+    ].map(async (detail) => layers(await detail))),
+    cut: cutThrough(await readDetail({ file: sampleDxf() }), [500, 600], [500, -50]).map(({ mm }) => mm),
+    doubt: overview(await readDetail({ file: await samplePdf(), scale: 20 })).doubt, drawings: overview(await readDetail({ file: sampleDxf({ shapes: sheet }) })).drawings.length,
+    named: ["Dämmung 18 cm", "d = 0,18 m", "2 x 8 cm", "10+8 cm", "1.250 mm", "EPS λ=0,035 e = 60 cm", "Anker M12", "24/48 mm", "mind. 15 cm"].map((text) => thicknessNamed(text)?.mm ?? null),
+    refused: [await refusal(() => readDetail({ file: sampleDxf({ units: null, shapes: { ...sampleShapes(), labels: [] } }) })), await refusal(() => readDetail({ file: new TextEncoder().encode("AC1032 binary") })), await refusal(() => readDetail({ read: sampleArchicad({ names: [["D-04", "Attika"], ["D-04b", "Attika"]] }), drawing: "Attika" }))],
+  };
+}`;
+  const body = await run("detail review reads", source, mountOf("detail-review"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { layers, refused, doubt, ...found } = body.value;
+  for (const one of layers) assert.deepEqual(one, [[2, 2], [220, 220], [160, 160], [10, null], [50, 50], [180, 180]]);
+  assert.deepEqual(found, { cut: [50, 10, 180, 220], drawings: 2, named: [180, 180, 160, 180, 1250, null, null, null, null] });
+  assert.match(doubt, /5 of 5 labels name 0\.5 times/);
+  assert.match(refused[0], /does not say its unit/);
+  assert.match(refused[1], /DWG/);
+  assert.match(refused[2], /several drawings/);
+});
+
+test("what is measured in a detail is what one measures by hand, and a limit needs its source", detailReview, async () => {
+  const source = `${DETAIL}
+export default async function () {
+  const plain = await readDetail({ file: sampleDxf() });
+  const wrapped = sampleShapes();
+  wrapped.areas.push({ layer: "Insulation", fill: "INSUL", corners: [[1690, 400], [1800, 400], [1800, 800], [1690, 800]] }, { layer: "Insulation", fill: "INSUL", corners: [[1690, 800], [2160, 800], [2160, 860], [1690, 860]] });
+  wrapped.areas[5].corners = wrapped.areas[5].corners.map(([x, y]) => [x, y + 60]);
+  const torn = sampleShapes();
+  torn.areas[2].corners = [[0, 436], [1000, 416], [1000, 426], [0, 446]];
+  torn.areas.push({ layer: "Membrane", fill: "SOLID", corners: [[1012, 406], [1800, 406], [1800, 600], [1790, 600], [1790, 416], [1012, 416]] });
+  torn.labels[2].text = "Dämmung 20 cm";
+  const heat = (findings) => findings.filter(({ kind }) => kind === "heat").map(({ insulation, usual }) => [insulation, usual]);
+  const found = check(await readDetail({ file: sampleDxf({ shapes: torn, dimensions: [{ from: [100, 220], to: [100, 400], written: "20" }] }) }));
+  return {
+    upstand: check(plain, { limits: { upstand: { min: 150, source: "Sample source" } } }).filter(({ kind }) => kind === "upstand").map(({ mm, short, source }) => [mm, short, source]),
+    heat: [heat(check(plain)), heat(check(await readDetail({ file: sampleDxf({ shapes: wrapped }) })))],
+    torn: ["upstand", "gap", "slope", "label", "dimension"].map((kind) => found.filter((one) => one.kind === kind).map(({ mm, percent, named }) => percent ?? (named ? [named, mm] : mm))),
+    refused: [await refusal(() => check(plain, { limits: { upstand: { min: 150 } } })), await refusal(() => check(plain, { inside: [900, 100] }))],
+  };
+}`;
+  const body = await run("detail review measures", source, mountOf("detail-review"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { refused, heat, ...found } = body.value;
+  assert.deepEqual(found, { upstand: [[120, 30, "Sample source"]], torn: [[140], [12], [0, 2], [[50, 10], [200, 180]], [180]] });
+  assert.deepEqual(heat[0], [[0, 180]]);
+  assert.ok(Math.abs(heat[1][0][0] - 60) <= 6, `the insulation over the parapet is 60 mm, found ${heat[1][0][0]}`);
+  assert.match(refused[0], /without a source/);
+  assert.match(refused[1], /lies in P2/);
+});
+
+test("notes and variants go into the drawing, and nothing that was drawn is lost", detailReview, async () => {
+  const source = `${DETAIL}
+const notes = [
+  { at: [1800, 650], topic: "physics", text: "No insulation on the inner side. Is that meant?", question: true },
+  { at: [1790, 580], topic: "sealing", text: "Check the upstand.", source: "Sample source" }, { at: [1790, 575], topic: "sealing", text: "And its fixing.", source: "Sample source" },
+];
+export default async function () {
+  const bytes = sampleDxf();
+  const detail = await readDetail({ file: bytes });
+  const noted = notesInDxf(bytes, detail, notes, { layer: "Notes" });
+  const again = await readDetail({ file: noted.bytes });
+  const wider = { through: [900, 310], direction: [0, 1], by: 20 };
+  const thicker = stretched(detail, wider);
+  const label = thicker.labelsToChange[0].note;
+  const variant = await readDetail({ file: variantDxf(bytes, detail, thicker, { [label]: "Dämmung 20 cm" }) });
+  const model = await readDetail({ read: sampleArchicad(), drawing: "D-04" });
+  const grown = stretched(model, wider);
+  const page = await readDetail({ file: await samplePdf() });
+  const placed = notesInArchicad(model, notes, { note: "Sets notes." });
+  const circles = placed.change.steps[0].params.circlesData.map(({ origin }) => [origin.x, origin.y]);
+  return {
+    circles: again.lines.filter(({ closed }) => closed).length, layers: layers(again).length, twice: notesInDxf(noted.bytes, again, notes, { layer: "Notes" }).already.length,
+    numbers: noted.placed.map(({ number, text }) => [number, text[0]]), apart: Math.min(...circles.flatMap((a, index) => circles.slice(index + 1).map((b) => Math.hypot(a[0] - b[0], a[1] - b[1])))) > placed.change.steps[0].params.circlesData[0].radius * 2,
+    items: notesOnPage(page, [{ ...notes[1], at: [1990, 1280], subject: "Upstand" }]).items,
+    variant: layers(variant).at(-1), box: variant.box, opens: [thicker.opens, thicker.overlaps, thicker.turned],
+    only: stretched(detail, { ...wider, parts: [detail.parts.at(-1).key] }).overlaps.length > 0,
+    commands: [placed.change, variantBeside(model, grown, { note: "Draws a variant.", title: "B" }).change, changedInPlace(model, grown, { note: "Changes the detail." }).change].map(({ steps }) => steps.map(({ command }) => command)),
+    refused: await refusal(() => notesInDxf(bytes, detail, [{ at: [0, 0], topic: "fire", text: "Too thin." }], { layer: "Notes" })),
+  };
+}`;
+  const body = await run("detail review draws", source, mountOf("detail-review"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { refused, items, ...found } = body.value;
+  assert.deepEqual(found, {
+    circles: 3, layers: 6, twice: 3, numbers: [[1, "N"], [2, "C"], [3, "A"]], apart: true,
+    variant: [200, 200], box: [0, -300, 2200, 822], opens: [[], [], []], only: true,
+    commands: [["elements_create_circles", "elements_create_line_elements", "elements_create_texts"], ["elements_create_hatches", "elements_create_labels", "elements_create_texts"], ["elements_modify_hatches", "elements_modify_labels"]],
+  });
+  const [{ x, y, ...item }] = items;
+  assert.deepEqual(item, { page: 1, shape: "point", kind: "defect", finding: "deviation", body: "Check the upstand.", basis: "Sample source", subject: "Upstand" });
+  assert.ok(Math.abs(x - 1990 / 2970.4) < 0.001 && Math.abs(y - (1 - 1280 / 2099)) < 0.001);
+  assert.match(refused, /names no source/);
+});
+
+const detailReturns = { skip: folders.has("detail-returns") ? false : "SKILLS_DIR holds no detail-returns skill" };
+const RETURN = `${DETAIL}
+import { listed, readReturn } from "${MOUNT}detail-returns/scripts/compare.js";
+import { conflicts, inArchicad, inDxf, takenOver } from "${MOUNT}detail-returns/scripts/takeover.js";
+import { changedShapes, markup } from "${MOUNT}detail-returns/scripts/sample-return.js";
+const moved = (shapes, dx, dy, size = 1) => { const go = ([x, y]) => [x * size + dx, y * size + dy]; return { areas: shapes.areas.map((one) => ({ ...one, corners: one.corners.map(go) })), labels: shapes.labels.map((one) => ({ ...one, at: go(one.at), tip: go(one.tip) })), title: { ...shapes.title, at: go(shapes.title.at) } }; };
+const brief = ({ changes }) => changes.map(({ kind, was, label, before, after, by, way, goesAlong = [], reaches }) => [kind, was ?? label, before ?? null, after ?? null, by ?? null, way ?? null, goesAlong.length, reaches?.up ?? 0].join(" | "));
+`;
+
+test("every change of a return is found once, wherever the drawing stands and however it was sent", detailReturns, async () => {
+  const source = `${RETURN}
+export default async function () {
+  const mine = await readDetail({ file: sampleDxf() });
+  const model = await readDetail({ read: sampleArchicad(), drawing: "D-04" });
+  const plot = await readDetail({ file: await samplePdf() });
+  const shapes = changedShapes();
+  const found = [[mine, sampleDxf({ shapes })], [mine, sampleDxf({ shapes: moved(shapes, 10000, -333) })], [mine, sampleDxf({ shapes, units: 6, scale: 0.001 })], [model, await samplePdf({ shapes, edit: markup })], [plot, await samplePdf({ shapes })]];
+  const several = async (insulation, gravel, facade, top) => {
+    const up = { 400: insulation, 410: insulation, 460: insulation + gravel, 800: top, 802: top };
+    const areas = sampleShapes().areas.map((one) => ({ ...one, corners: one.corners.map(([x, y]) => [x === 2160 ? x + facade : x, y + (up[y] ?? 0)]) }));
+    const { changes } = listed(await readReturn(mine, { file: sampleDxf({ shapes: moved({ ...sampleShapes(), areas }, 5000, 1200) }) }));
+    return changes.flatMap((one) => [one, ...(one.goesAlong ?? [])]).filter(({ after }) => after).map(({ label, before, after }) => [label.split(" ")[0], after - before].join(" ")).sort();
+  };
+  const marked = listed(await readReturn(plot, { file: await samplePdf({ edit: markup }) }));
+  return {
+    lists: await Promise.all(found.map(async ([own, file]) => brief(listed(await readReturn(own, { file }))))),
+    several: [await several(20, 0, 40, 0), await several(-10, -10, 30, 10), await several(0, -30, 0, -30)],
+    same: [brief(listed(await readReturn(mine, { file: sampleDxf() }))), marked.changes], marks: marked.marks.map(({ did, says, by, date, onWords, near }) => [did, says, by, date, onWords ?? null, near.length]),
+    refused: [await refusal(() => readReturn(mine, { file: sampleDxf({ shapes: moved(sampleShapes(), 0, 0, 2) }) })), await refusal(() => readReturn(mine, { file: sampleDxf({ shapes: { areas: [{ layer: "A", fill: "X", corners: [[0, 0], [77, 0], [77, 31], [0, 31]] }], labels: [], title: null } }) }))],
+  };
+}`;
+  const body = await run("detail returns reads", source, mountOf("detail-returns"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { lists, several, same, marks, refused } = body.value;
+  const expected = ["layer | Dämmung 18 cm | 180 | 200 | 20 | up | 2 | 0", "outline | Stahlbeton 22 cm |  |  | 50 | up | 2 | 50", "text | changed | Stahlbeton 22 cm | Stahlbeton 22 cm C30/37 |  |  | 0 | 0", "text | new |  | Blech 2 mm, gekantet |  |  | 0 | 0"];
+  for (const one of lists) assert.deepEqual(one, expected);
+  assert.deepEqual(several, [["Dämmung 20", "WDVS 40"], ["Dämmung -10", "Kies -10", "WDVS 30"], ["Kies -30"]]);
+  assert.deepEqual(same, [[], []]);
+  assert.deepEqual(marks, [["strikeout", "Stahlbeton 25 cm", "Statik", "2026-03-02", "Stahlbeton 22 cm", 0], ["freetext", "Dübel M12 statt M10", "Statik", "2026-03-02", null, 1], ["polygon", "", "Statik", "2026-03-02", null, 3]]);
+  assert.match(refused[0], /name 0\.5 times what is drawn/);
+  assert.match(refused[1], /hardly meet/);
+});
+
+test("only the chosen changes are taken over, and what they contradict is named", detailReturns, async () => {
+  const source = `${RETURN}
+export default async function () {
+  const bytes = sampleDxf();
+  const mine = await readDetail({ file: bytes });
+  const model = await readDetail({ read: sampleArchicad(), drawing: "D-04" });
+  const back = sampleDxf({ shapes: changedShapes() });
+  const found = await readReturn(mine, { file: back });
+  const keys = found.changes.map(({ key }) => key);
+  const left = async (taken) => brief(listed(await readReturn(await readDetail({ file: inDxf(bytes, mine, taken).bytes }), { file: back }))).map((one) => one.split(" | ").slice(0, 2).join(" "));
+  const gravel = sampleShapes();
+  gravel.areas[3].corners = gravel.areas[3].corners.map(([x, y]) => [x, y > 430 ? y + 30 : y]);
+  const higher = await readReturn(mine, { file: sampleDxf({ shapes: gravel }) });
+  const swap = sampleShapes();
+  swap.areas.splice(4, 1);
+  swap.areas.push({ layer: "Insulation", fill: "INSUL", corners: [[1700, 460], [1790, 460], [1790, 800], [1700, 800]] });
+  const swapped = await readReturn(model, { file: sampleDxf({ shapes: swap }) });
+  const same = await readReturn(mine, { file: sampleDxf({ shapes: swap }) });
+  const chamfer = sampleShapes();
+  chamfer.areas[0].corners = [[0, 0], [1800, 0], [1800, -300], [2000, -300], [2000, 800], [1800, 800], [1800, 300], [1700, 220], [0, 220]];
+  const inModel = await readReturn(model, { file: back });
+  const card = inArchicad(model, takenOver(model, inModel, { changes: inModel.changes.map(({ key }) => key) }), { note: "Takes the return over." }).change.steps;
+  const roles = Object.fromEntries(mine.parts.map(({ key, layer }) => [key, ROLE[layer]]));
+  const onlyLayer = sampleShapes();
+  onlyLayer.areas[1].corners = changedShapes().areas[1].corners;
+  const ran = takenOver(mine, await readReturn(mine, { file: sampleDxf({ shapes: onlyLayer }) }), { changes: ["C1"] });
+  return {
+    none: takenOver(mine, found, {}).moves.size, one: await left(takenOver(mine, found, { changes: ["C1"] })), all: await left(takenOver(mine, found, { changes: keys })),
+    conflict: conflicts(mine, takenOver(mine, higher, { changes: ["C1"] }), { roles, limits: { upstand: { min: 150, source: "Sample source" } } }).map(({ kind, before, mm, short, text }) => [kind, before ?? text, mm, short ?? null]),
+    ran: [ran.overlaps.length > 0, ran.labelsToChange.map(({ says, drawnNow }) => [says, drawnNow])],
+    card: card.map(({ command, params }) => [command, Object.values(params).at(-1).length]), created: card.find(({ command }) => command === "elements_create_labels").params.labelsData.map(({ text, style, layerIndex }) => [text, style.height, layerIndex]),
+    parts: [brief(listed(same)).map((one) => one.split(" | ").slice(0, 2).join(" ")), swapped.notFound.inReturn.map(({ label }) => label)],
+    reshaped: inArchicad(model, takenOver(model, await readReturn(model, { file: sampleDxf({ shapes: chamfer }) }), { changes: ["C1"] }), { note: "x" }).change.steps[0].params.hatchesWithDetails[0].coordinates.length,
+    refused: [await refusal(() => takenOver(mine, found, { changes: ["C9"] })), await refusal(async () => inDxf(bytes, mine, takenOver(mine, await readReturn(mine, { file: sampleDxf({ shapes: chamfer }) }), { changes: ["C1"] })))],
+  };
+}`;
+  const body = await run("detail returns takes over", source, mountOf("detail-returns"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { refused, ...found } = body.value;
+  assert.deepEqual(found, {
+    none: 0, one: ["outline Stahlbeton 22 cm", "text changed", "text new"], all: [], conflict: [["upstand", 120, 90, 60], ["label", "Kies 5 cm", 80, null]], ran: [true, [["Dämmung 18 cm", 200]]],
+    card: [["elements_modify_hatches", 6], ["elements_modify_labels", 5], ["elements_create_labels", 1]], created: [["Blech 2 mm, gekantet", 2.5, 1]],
+    parts: [["part gone", "part new"], ["WDVS 16 cm"]], reshaped: 9,
+  });
+  assert.match(refused[0], /no change C9/);
+  assert.match(refused[1], /other corners than before/);
+});
+
+const detailMatch = { skip: folders.has("detail-model-match") ? false : "SKILLS_DIR holds no detail-model-match skill" };
+const MATCH = `${DETAIL}
+import { listed, matched } from "${MOUNT}detail-model-match/scripts/match.js";
+import { matchAll } from "${MOUNT}detail-model-match/scripts/all.js";
+import { detailAsModel, detailChange, modelChange, sameBuildUp } from "${MOUNT}detail-model-match/scripts/adjust.js";
+import { sampleModel } from "${MOUNT}detail-model-match/scripts/sample-model.js";
+const box = (left, low, right, high) => [[left, low], [right, low], [right, high], [left, high]];
+const built = ({ facade = 160, right = 0, top = 800, slab = 220, layers = [["Gravel", 50], ["Membrane", 10], ["Insulation", 180]] } = {}) => [
+  { type: "Slab", id: "1", material: "Concrete", corners: box(-4000, 220 - slab, 2000, 220) },
+  { type: "Wall", id: "2", material: "Concrete", corners: box(1800 + right, 220, 2000 + right, top) },
+  { type: "Wall", id: "3", material: "Concrete", corners: box(1800 + right, -2500, 2000 + right, 220 - slab) },
+  { type: "Wall", id: "4", material: "Insulation", corners: box(2000 + right, -2500, 2000 + right + facade, top) },
+  { type: "Slab", id: "5", layers, corners: box(-4000, 220, 1800, 220 + layers.reduce((sum, [, mm]) => sum + mm, 0)) },
+];
+const brief = ({ findings }) => findings.map(({ kind, label, detail, model, differs, axis, goesAlong = [], propose }) => [kind, label, detail ?? null, model ?? null, differs, axis ? axis.detail + ":" + axis.model : null, goesAlong.length, propose.side].join(" | "));
+const seen = async (options) => { const read = sampleModel(options); return brief(await matched(read, await readDetail({ read, drawing: "D-04" }))); };`;
+
+test("a detail is measured against the model it was cut from, in either version and wherever it lies in its window", detailMatch, async () => {
+  const source = `${MATCH}
+export default async function () {
+  const shapes = sampleShapes();
+  const go = ([x, y]) => [x + 5000, y - 700];
+  const moved = { ...shapes, areas: shapes.areas.map((one) => ({ ...one, corners: one.corners.map(go) })), labels: shapes.labels.map((one) => ({ ...one, at: go(one.at), tip: go(one.tip) })) };
+  const several = async ([insulation, gravel, facade, slab, top], modern) => (await seen({ modern, solids: built({ facade, slab, top, layers: [["Gravel", 50 + gravel], ["Membrane", 10], ["Insulation", 180 + insulation]] }) })).map((one) => one.split(" | ")).map(([kind, label, , , differs]) => [kind, label.split(" ")[0], differs].join(" ")).sort();
+  const refused = async (work) => { try { await work(); return null; } catch (error) { return error.message.split(",")[0].split(":")[0]; } };
+  return {
+    fits: await seen({ solids: built() }),
+    fitsAsOneBody: await seen({ solids: built(), modern: false }),
+    fitsAsOneLayer: await seen({ solids: built({ layers: [["Insulation", 240]] }) }),
+    differs: await seen(), differsAsOneBody: await seen({ modern: false }), differsWhereMoved: await seen({ details: [["D-04", "Attika", moved]] }),
+    facade: await seen({ solids: built({ facade: 140 }) }), shifted: await seen({ solids: built({ right: 20 }) }),
+    opposite: await seen({ solids: built({ top: 780, layers: [["Gravel", 50], ["Membrane", 10], ["Insulation", 200]] }) }),
+    several: await Promise.all([[10, 0, 160, 220, 800], [-10, -40, 120, 220, 800], [0, -20, 160, 240, 780], [-20, 0, 160, 200, 830]].flatMap((change) => [true, false].map((modern) => several(change, modern)))),
+    unmarked: await refused(() => seen({ marked: false })),
+    elsewhere: await refused(() => seen({ solids: [{ type: "Wall", id: "1", material: "Concrete", corners: box(-90, 600, -60, 700) }] })),
+  };
+}`;
+  const body = await run("detail model match measures", source, mountOf("detail-model-match"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { value: result } = body;
+  const differs = ["thickness | Dämmung 18 cm | 180 | 160 | -20 |  | 1 | model", "edge | Stahlbeton 22 cm |  |  | -50 |  | 1 | detail"];
+  assert.deepEqual([result.fits, result.fitsAsOneBody, result.fitsAsOneLayer], [[], [], []]);
+  assert.deepEqual([result.differs, result.differsAsOneBody, result.differsWhereMoved], [differs, differs, differs]);
+  assert.deepEqual(result.facade, ["thickness | WDVS 16 cm | 160 | 140 | -20 | 260:240 | 0 | model"]);
+  assert.deepEqual(result.shifted, ["position | Stahlbeton 22 cm |  |  | 20 | 100:120 | 1 | detail"]);
+  assert.deepEqual(result.opposite, ["thickness | Dämmung 18 cm | 180 | 200 | 20 |  | 2 | model", "edge | Stahlbeton 22 cm |  |  | -20 |  | 1 | detail"]);
+  const several = [["thickness Dämmung 10"], ["thickness Dämmung -10", "thickness Kies -40", "thickness WDVS -40"], ["edge Stahlbeton -20", "thickness Kies -20", "thickness Stahlbeton 20"], ["edge Stahlbeton 30", "thickness Dämmung -20", "thickness Stahlbeton -20"]];
+  assert.deepEqual(result.several, several.flatMap((one) => [one, one]));
+  assert.match(result.unmarked, /^No marker leads to D-04 Attika/);
+  assert.match(result.elsewhere, /^The detail and the model do not lie on each other/);
+});
+
+test("an outdated detail does not count, a twin is asked about, and either side is brought in line", detailMatch, async () => {
+  const source = `${MATCH}
+export default async function () {
+  const same = sampleShapes();
+  const read = sampleModel({ details: [["D-04", "Attika", same], ["D-05", "Attika alt", same], ["D-06", "Sockel", same], ["D-06b", "Sockel", same]] });
+  const all = await matchAll(read);
+  const alsoOld = await matchAll(read, { only: ["D-05"] });
+  let detail = await readDetail({ read, drawing: "D-04" });
+  let found = await matched(read, detail);
+  const guids = await sameBuildUp(read, found, "D1");
+  const model = modelChange(found, "D1", { guids, name: "Roof 23", note: "Thicker insulation." }).change;
+  const wall = modelChange(found, "D2", { note: "Higher parapet." }).change.steps[0].params.wallsWithDetails[0];
+  const first = detailAsModel(detail, found, "D1");
+  const redrawn = detailChange(detail, first, { note: "As built." }).change.steps.map(({ command }) => command);
+  while (found.findings.length) { detail = detailAsModel(detail, found, found.findings[0].key).detail; found = await matched(read, detail); }
+  return {
+    differ: all.differ.map((one) => one.detail), outdated: all.outdated, ask: all.ask.map((one) => one.detail), alsoOld: alsoOld.differ.map((one) => one.detail),
+    skins: model.steps[0].params.compositeDataArray[0].skins.map(({ thickness, type }) => [thickness, type]), sets: model.sets.map(({ value, guids: own }) => [value, own.length]), height: wall.height,
+    words: first.labelsToChange.map(({ text }) => text), apart: [first.opens.length, first.overlaps.length], redrawn, left: listed(found).findings, shiftedByThem: found.shiftedByThem.map(({ label, differs, way }) => [label, differs, way]),
+  };
+}`;
+  const body = await run("detail model match adjusts", source, mountOf("detail-model-match"));
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, {
+    differ: ["D-04 Attika"], outdated: [{ detail: "D-05 Attika alt", why: 'named "alt"' }], ask: ["D-06 Sockel", "D-06b Sockel"], alsoOld: ["D-05 Attika alt"],
+    skins: [[0.05, "Other"], [0.18, "Core"]], sets: [["Roof 23", 1]], height: 0.58,
+    words: ["Dämmung 18 cm"], apart: [0, 0], redrawn: ["elements_modify_hatches", "elements_modify_labels"], left: [], shiftedByThem: [["Kies 5 cm", 10, "down"]],
+  });
+});
+
 test("a room from the office's favorites hangs its openings on its own walls, and one that does not fit is refused", { skip: folders.has("office-rooms") ? false : "SKILLS_DIR holds no office-rooms skill" }, async () => {
   const source = `import { roomSteps } from "${MOUNT}office-rooms/scripts/room.js";
 export default async function () {
