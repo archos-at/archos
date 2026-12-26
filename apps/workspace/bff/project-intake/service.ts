@@ -7,7 +7,6 @@ import { ConflictError, ForbiddenError, NotFoundError, ServiceUnavailableError }
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess, type ProjectPermission } from '@/lib/authz/projects'
 import type { ProjectIntakeRow } from '@/lib/db/schema/project-intakes'
-import { withTenant } from '@/lib/db/tenant-context'
 import { fetchBackendJobOutcome, JobProbeError } from '@/lib/jobs/backend-client'
 import { recordDecisionScore } from '@/lib/langfuse/decision-score'
 import type { ExtractableDocument } from '@/lib/project-experience/readable-files'
