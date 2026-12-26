@@ -69,7 +69,9 @@ export function DevRailChats({ pathname, empty = false, quiet = false, children 
   useLayoutEffect(() => {
     const { loadServerConversations } = useChatStore.getState()
     useChatStore.setState({ loadServerConversations: async () => {} })
-    return () => useChatStore.setState({ loadServerConversations })
+    return () => {
+      useChatStore.setState({ loadServerConversations })
+    }
   }, [])
   useEffect(() => {
     const conversations = empty ? [] : TITLES.map((title, index) => conversation(title, index, quiet ? {} : ATTENTION[index]))
