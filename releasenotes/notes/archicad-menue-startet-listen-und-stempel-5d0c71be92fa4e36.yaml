@@ -4,5 +4,5 @@
 features:
   - >
     The ARCHOS menu in Archicad now starts your work directly: update the lists, set the stamps or check the model, and
-    the chat opens and gets going. The same menu docks the chat left or right of the plan and reloads it. In the chat,
-    lists and stamps have buttons of their own.
+    the chat gets going, with buttons of the same name for lists and stamps. The menu also docks the chat left or right
+    of the plan and reloads it.
