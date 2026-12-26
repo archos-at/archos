@@ -10,8 +10,8 @@ import type { ProjectIntakeRow } from '@/lib/db/schema/project-intakes'
 import { withTenant } from '@/lib/db/tenant-context'
 import { fetchBackendJobOutcome, JobProbeError } from '@/lib/jobs/backend-client'
 import { recordDecisionScore } from '@/lib/langfuse/decision-score'
-import { extractableDocuments, type ExtractableDocument } from '@/lib/project-experience/readable-files'
-import { isFiledUnread } from '@/shared/config/project-formats'
+import type { ExtractableDocument } from '@/lib/project-experience/readable-files'
+import { filedDocuments, readableDocuments } from './filed-documents'
 import { withUnreadableSources } from './source-documents'
 import { getLocale } from '@/i18n/server'
 import type { ProjectIntakeDefinition } from '@/lib/project-profile/intake-types'
@@ -103,17 +103,6 @@ async function requireProject(organizationId: string, projectId: string) {
   const project = await findProjectInOrg(projectId, organizationId)
   if (!project) throw new NotFoundError()
   return project
-}
-
-async function filedDocuments(organizationId: string, projectId: string): Promise<{ readable: ExtractableDocument[]; filedUnread: number }> {
-  const project = await requireProject(organizationId, projectId)
-  const filed = await withTenant({ organizationId }, () => extractableDocuments(organizationId, projectId, project.collectionName))
-  const readable = filed.filter((document) => !isFiledUnread(document.fileName))
-  return { readable, filedUnread: filed.length - readable.length }
-}
-
-export async function readableDocuments(organizationId: string, projectId: string): Promise<ExtractableDocument[]> {
-  return (await filedDocuments(organizationId, projectId)).readable
 }
 
 export function contentKeyOf(document: Pick<ExtractableDocument, 'contentHash' | 'updatedAt'>): string {

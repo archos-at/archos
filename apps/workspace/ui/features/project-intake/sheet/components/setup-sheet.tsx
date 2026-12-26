@@ -1,5 +1,6 @@
 'use client'
 
+// The setup an office keeps while project-setup-window is off for it; all of sheet/ goes with it. Drop after release 2027-W13.
 import type { JSX, ReactNode } from 'react'
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'

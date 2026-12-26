@@ -78,7 +78,6 @@ import { useStableCallback } from '@/hooks/use-stable-callback'
 import { useFolderNavigation } from '../hooks/use-folder-navigation'
 import { useFolderTreeShown } from '../hooks/use-folder-tree-state'
 
-
 export interface FileWorkspaceProps {
   shelf: FileShelf
   renderHeader: (controls: ReactNode, state: { count: number | null }) => ReactNode

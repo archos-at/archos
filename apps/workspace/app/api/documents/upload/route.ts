@@ -1,6 +1,7 @@
 import { apiRoute, parseFormData } from '@/lib/api/handler'
 import { DOCUMENT_UPLOAD_LIMIT } from '@/lib/limits'
-import { BadRequestError } from '@/lib/api/errors'
+import { BadRequestError, ForbiddenError } from '@/lib/api/errors'
+import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { readRevisionOf } from '@/lib/documents/revision-upload'
 import { readNameConflictResolution } from '@/lib/documents/name-conflict'
 import { readOlderRevisionChoice } from '@/lib/documents/older-revision'
@@ -22,6 +23,12 @@ import { forgetLinkedUpload, linkedUploadFile, releaseLinkedUpload } from '@/lib
 
 const text = (value: FormDataEntryValue | null): string | undefined =>
   typeof value === 'string' && value ? value : undefined
+
+function mailReleaseIn(formData: FormData): boolean {
+  const released = readMailRelease(formData.get('mailRelease'))
+  if (released && actingReaderIsAgent()) throw new ForbiddenError('Only a person releases an e-mail to the whole project')
+  return released
+}
 
 type FileSource = File | { stagedFileId: string; name: string }
 
@@ -52,7 +59,7 @@ export const POST = apiRoute(
       folderId: text(formData.get('folderId')) ?? null,
       originPath: text(formData.get('originPath')) ?? null,
       screeningRelease: readScreeningRelease(formData.get('screeningRelease')),
-      mailRelease: readMailRelease(formData.get('mailRelease')),
+      mailRelease: mailReleaseIn(formData),
       uploadBatchId: readUploadBatchId(formData.get('uploadBatchId')),
       revisionOf: readRevisionOf(formData.get('revisionOf') ?? formData.get('fassungOf')),
       originConversationId: text(formData.get('originConversationId')) ?? null,

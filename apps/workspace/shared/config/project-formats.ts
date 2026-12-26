@@ -17,3 +17,5 @@ export const isFiledMail = (fileName: string): boolean => endsIn(fileName, ['.em
 
 /** A CAD original, which can be read once it is also filed as DXF or PDF. */
 export const isDrawingOriginal = (fileName: string): boolean => endsIn(fileName, ['.dwg', '.dwf', '.dgn'])
+
+export const withoutFiledUnread = <F extends { fileName: string }>(files: readonly F[]): F[] => files.filter((file) => !isFiledUnread(file.fileName))
