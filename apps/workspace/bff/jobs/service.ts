@@ -1,5 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
+import { withTenant } from '@/lib/db/tenant-context'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { FEATURE_FLAGS, requireAutomationEnabled } from '@/lib/authz/feature-flags'
@@ -11,7 +12,6 @@ import { readableBasis, sessionBasisReader } from '@/lib/tasks/basis-access'
 import { checkedGrounding, editedGrounding, taskViewFor, toTaskView } from './task-view'
 import { captureTemplateLink, planAfterPromptPatch, samePrompt, templatesFor, withFollowedPrompt } from '@/lib/task-templates/follow'
 import { currentBasis, pinnedBasis, runTitle, type PinnedBasis } from './run-basis'
-import { insertConversation } from '@/lib/conversations/repository'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { parkedBecause, SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
 import type { PlanDocuments } from '@/lib/runs/plan-documents'
@@ -32,10 +32,13 @@ import { JobSubmitError, JobSubmitSkippedError, type JobPriority } from './backe
 import * as repository from '@/lib/tasks/repository'
 import { dropScheduledRun, syncScheduledRun } from '@/lib/scheduling/scheduled-runs'
 import { requireMaySeeSubject, withoutUnreadableSubjects } from '@/lib/tasks/subject-access'
-import { decodeCursorParam, previousDecisionsBlock, toTaskRunViews } from '@/lib/tasks/service'
+import { decodeCursorParam, previousDecisionsBlock, previousResultBlock, toTaskRunViews } from '@/lib/tasks/service'
 import type { TaskListQuery, TaskPage, TaskRunView, TaskView } from '@/lib/tasks/task-wire'
 import { encodeDocumentListCursor } from '@/lib/documents/list-cursor'
-import { taskThreadConversationId } from '@/lib/tasks/task-thread'
+import { briefBlock } from '@/lib/tasks/brief'
+import { approverNames, checkedBrief } from '@/lib/tasks/brief-view'
+import { saveTaskAsTemplate } from '@/lib/task-templates/service'
+import { discardRunChat, openRunChat } from '@/lib/tasks/run-chat'
 import { isActiveTaskRunStatus, submittedRunStatus } from '@/lib/tasks/task-vocabulary'
 import { createRunMessage } from '@/lib/runs/service'
 import {
@@ -68,10 +71,10 @@ async function resolveAttachedSkill(
 async function requireDefinitionAccess(
   session: AuthorizedSession,
   projectId: string,
-  recurring: boolean,
+  managing: boolean,
 ): Promise<void> {
   await requireProjectAccess(session, projectId, 'project:edit')
-  if (recurring) {
+  if (managing) {
     await requireProjectAccess(session, projectId, 'project:skills:manage')
   }
 }
@@ -88,12 +91,13 @@ export async function listJobs(
     cursor: decodeCursorParam(query.cursor),
   })
   const rows = await withoutUnreadableSubjects(session, projectId, page.rows)
-  const [readable, templates] = await Promise.all([
+  const [readable, templates, approvers] = await Promise.all([
     readableBasis(sessionBasisReader(session, projectId), rows.map((row) => row.plan.grounding)),
     templatesFor(session.organizationId, rows.map((row) => row.plan)),
+    approverNames(session.organizationId, rows),
   ])
   return {
-    tasks: rows.map((row) => toTaskView(row, readable, templates)),
+    tasks: rows.map((row) => toTaskView(row, readable, templates, approvers)),
     nextCursor: page.next ? encodeDocumentListCursor(page.next) : null,
   }
 }
@@ -120,7 +124,7 @@ export async function createJob(
   assertJobsFeatureOn(session)
   const scheduleCron = input.scheduleCron ?? null
   const dueAt = input.dueAt ?? null
-  await requireDefinitionAccess(session, projectId, scheduleCron !== null)
+  await requireDefinitionAccess(session, projectId, scheduleCron !== null || input.brief?.scope === 'office')
 
   const scheduleTimezone = input.scheduleTimezone ?? 'UTC'
   const enabled = input.enabled ?? true
@@ -133,6 +137,7 @@ export async function createJob(
   const templateId = input.templateId ?? null
   const templates = await templatesFor(session.organizationId, [{ templateId }])
   const template = templateId ? templates.get(templateId) : undefined
+  const brief = await checkedBrief(session, projectId, input.brief)
 
   const definition = await repository.insertDefinition({
     projectId,
@@ -144,6 +149,7 @@ export async function createJob(
       skill: attached.skillSnapshot,
       dataSources: withAlwaysOnSources(input.dataSources ?? null),
       ...(grounding ? { grounding } : {}),
+      ...(brief ? { brief } : {}),
       ...(templateId ? { templateId, customized: !template || !samePrompt(template.prompt, input.prompt) } : {}),
     },
     requesterUserId: session.userId,
@@ -151,7 +157,18 @@ export async function createJob(
     ...schedule,
   })
   await syncScheduledRun(definition)
-  return toTaskView(definition, readable, templates)
+  if (brief?.scope === 'office') await saveTaskAsTemplate(session, projectId, definition.id, {})
+  return toTaskView(definition, readable, templates, await approverNames(session.organizationId, [definition]))
+}
+
+export async function createAndStartJob(
+  session: AuthorizedSession,
+  projectId: string,
+  { start, ...input }: CreateJobInput,
+  locale?: Locale,
+): Promise<{ task: TaskView; run?: TaskRunView }> {
+  const task = await createJob(session, projectId, input, locale)
+  return start ? { task, ...(await runJobNow(session, projectId, task.id)) } : { task }
 }
 
 export async function updateJob(
@@ -166,7 +183,8 @@ export async function updateJob(
   if (!existing || existing.projectId !== projectId) throw new NotFoundError('Task not found.')
 
   const scheduleCron = patch.scheduleCron !== undefined ? patch.scheduleCron : existing.scheduleCron
-  await requireDefinitionAccess(session, projectId, scheduleCron !== null)
+  const becomesTemplate = patch.brief?.scope === 'office' && existing.plan.brief?.scope !== 'office'
+  await requireDefinitionAccess(session, projectId, scheduleCron !== null || becomesTemplate)
   await requireMaySeeSubject(session, projectId, existing, 'Task not found.')
   if (patch.pinned !== undefined) await requireProjectAccess(session, projectId, 'project:skills:manage')
   const schedule = await patchedSchedule(existing, patch, () => repository.ranWhenDelegated(jobId, session.organizationId))
@@ -196,6 +214,12 @@ export async function updateJob(
     plan = grounding ? { ...rest, grounding } : rest
   }
 
+  if (patch.brief !== undefined) {
+    const brief = await checkedBrief(session, projectId, patch.brief)
+    const { brief: _dropped, ...rest } = plan
+    plan = brief ? { ...rest, brief } : rest
+  }
+
   const definition = await repository.updateDefinition(jobId, session.organizationId, {
     title: patch.name,
     plan,
@@ -206,6 +230,7 @@ export async function updateJob(
   if (!definition) throw new NotFoundError('Task not found.')
   await syncScheduledRun(definition)
   captureTemplateLink(session, existing, definition)
+  if (becomesTemplate) await saveTaskAsTemplate(session, projectId, jobId, {})
   if (patch.pinned && !existing.pinnedAt) {
     captureServer({
       event: 'task_pinned',
@@ -240,10 +265,11 @@ export async function runJobNow(
   body: RunTaskBody = { mode: 'latest' },
 ): Promise<{ run: TaskRunView }> {
   assertJobsFeatureOn(session)
-  await requireProjectAccess(session, projectId, 'project:skills:manage')
+  await requireProjectAccess(session, projectId, 'project:edit')
 
   const definition = await repository.findDefinition(jobId, session.organizationId)
   if (!definition || definition.projectId !== projectId) throw new NotFoundError('Task not found.')
+  await requireDefinitionAccess(session, projectId, definition.scheduleCron !== null)
   await requireMaySeeSubject(session, projectId, definition, 'Task not found.')
   if (!definition.enabled) throw new ConflictError('This task is disabled.')
   const pinned = body.mode === 'exact' ? await pinnedBasis(definition, body.fromRunId) : undefined
@@ -335,7 +361,15 @@ async function mintRunMessage(
   }
 }
 
-export async function fireJob(
+const PROMPT_SEPARATOR = '\n\n'
+
+/** Fired for the person the run belongs to: a schedule acts for nobody, and nobody may open or read a private chat. */
+export function fireJob(...firing: Parameters<typeof fireForRequester>): Promise<TaskRun> {
+  const [{ organizationId, requesterUserId }] = firing
+  return withTenant({ organizationId, userId: requesterUserId }, () => fireForRequester(...firing))
+}
+
+async function fireForRequester(
   stored: TaskDefinition,
   trigger: TaskRunTrigger,
   actor: string,
@@ -351,22 +385,34 @@ export async function fireJob(
     const filesChosen = pinned?.filesChosen ?? (definition.plan.grounding?.documents.length ?? 0) > 0
     const decisions = await previousDecisionsBlock(definition)
     const fired = buildFirePrompt({ prompt: definition.plan.prompt, skillName: definition.plan.skill.name })
-    const firePrompt = [fired, groundingBlock(basis, { newer: pinned?.newer, filesChosen }), decisions]
+    const instructions = [fired, briefBlock(definition.plan.brief), groundingBlock(basis, { newer: pinned?.newer, filesChosen }), decisions]
       .filter(Boolean)
-      .join('\n\n')
-    const thread = await createTaskThread(definition)
+      .join(PROMPT_SEPARATOR)
+    const room = AGENT_RUN_INPUT_MAX_CHARS - instructions.length - PROMPT_SEPARATOR.length
+    const firePrompt = [instructions, await previousResultBlock(definition, room)].filter(Boolean).join(PROMPT_SEPARATOR)
+    const title = runTitle(definition.title, basis)
+    const chat = await openRunChat({
+      runId,
+      organizationId,
+      projectId,
+      definitionId: definition.id,
+      requesterUserId: definition.requesterUserId,
+      title,
+      assignment: fired,
+      onlyForRequester: definition.plan.brief?.scope === 'me',
+    })
     const submitted = await submitAgentRun({
       organizationId,
       projectId,
       userId: definition.requesterUserId,
       ownerEmail: definition.requesterEmail,
-      title: runTitle(definition.title, basis),
+      title,
       prompt: firePrompt,
       skillSnapshot: definition.plan.skill.name ? definition.plan.skill : null,
       output: 'chat',
       dataSources: definition.plan.dataSources ?? null,
       runId,
-      conversationId: thread,
+      conversationId: chat,
       documents: planDocumentsOf(basis),
       priority: trigger === 'schedule' ? 'bulk' : 'interactive',
     })
@@ -381,6 +427,7 @@ export async function fireJob(
       firePrompt,
     })
   } catch (err) {
+    await discardRunChat(runId, organizationId)
     if (err instanceof JobSubmitSkippedError) {
       const detail =
         err.retryAfterSeconds != null
@@ -456,27 +503,6 @@ async function recordRun(
   })
   await repository.touchDefinitionLastRun(definition.id, run.createdAt)
   return run
-}
-
-export async function createTaskThread(definition: TaskDefinition): Promise<string | null> {
-  const id = taskThreadConversationId(definition.id)
-
-  try {
-    await insertConversation({
-      id,
-      organizationId: definition.organizationId,
-      createdBy: definition.requesterUserId,
-      title: `Aufgabe: ${definition.title}`,
-      projectId: definition.projectId,
-      visibility: 'project',
-      jobId: definition.id,
-      startedByAgent: true,
-    })
-    return id
-  } catch (err) {
-    console.warn('[definitions] failed to create the thread for definition', definition.id, err)
-    return null
-  }
 }
 
 export async function requireFireableNow(definitionId: string, organizationId: string): Promise<void> {

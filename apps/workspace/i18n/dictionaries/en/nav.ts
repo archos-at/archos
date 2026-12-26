@@ -64,7 +64,7 @@ export const nav = {
   },
   sectionSubtitles: {
     automation:
-      'What {productName} did while you were away, and what it will do next.',
+      '{productName} works on demand or on a schedule. Every run is a chat.',
     knowledge: 'What the knowledge base currently contains.',
     settings: 'Where this project stands, and how it is set up.',
     intake:
@@ -97,6 +97,7 @@ export const nav = {
     platform: 'Back to the platform',
     profile: 'Back to your profile',
     connectors: 'Back to your connectors',
+    help: 'Back to help',
   },
   tabTitle: {
     intake: 'Project brief',
@@ -151,6 +152,7 @@ export const nav = {
     switchingOrganization: 'Switching…',
     switchOrganizationFailed: 'Could not switch. Please try again.',
     settings: 'Settings',
+    help: 'Help',
     whatsNew: "What's new",
     whatsNewUnseen: 'New',
     productTour: 'Product tour',
