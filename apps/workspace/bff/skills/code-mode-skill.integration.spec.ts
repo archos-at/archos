@@ -30,7 +30,7 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
     const { findPlatformSkillRowByName, listPlatformSkillFiles } = await import('./platform-repository')
     await withPlatformAccess('code-mode skill integration spec', async () => {
       expect(await findPlatformSkillRowByName('execute')).toBeNull()
-      for (const name of ['code-mode', 'making-files', 'docx', 'xlsx', 'pptx', 'pdf', 'document-design', 'office-look', 'open-model', 'model-lists', 'office-rooms', 'model-stamps', 'project-history']) {
+      for (const name of ['code-mode', 'making-files', 'docx', 'xlsx', 'pptx', 'pdf', 'document-design', 'office-look', 'open-model', 'model-lists', 'office-rooms', 'model-stamps', 'project-history', 'mail-filing']) {
         const row = await findPlatformSkillRowByName(name)
         const files = await listPlatformSkillFiles(row!.id)
         const folder = validateSkillFolder({ name, files: files.map((file) => ({ path: file.path, bytes: file.content })) }, { holder: 'platform' })
@@ -79,40 +79,55 @@ describe.skipIf(!url)('the skills an agent picks from, against live Postgres', (
       expect(text).toContain('It moves their view only with `zoom: true`')
     })
   })
-  it('tell a project’s history through calls the workspace takes as they stand', async () => {
+  it('tell a project’s history and file its mails through calls the workspace takes as they stand', async () => {
     const { withPlatformAccess } = await import('@/lib/db/tenant-context')
     const { findPlatformSkillRowByName, listPlatformSkillFiles } = await import('./platform-repository')
     const { findDoorOperation } = await import('@/lib/agent-api/catalog')
     const { routeCall } = await import('@/lib/agent-api/variants')
     const { validateOperationInput } = await import('@/lib/agent-api/dispatch')
-    const folder = mkdtempSync(join(tmpdir(), 'project-history-'))
-    await withPlatformAccess('project-history skill integration spec', async () => {
-      for (const file of await listPlatformSkillFiles((await findPlatformSkillRowByName('project-history'))!.id)) {
-        if (!file.path.startsWith('scripts/')) continue
-        const text = Buffer.from(file.content).toString('utf8').replaceAll('/workspace/skills/project-history/scripts/', './').replaceAll('.js"', '.mjs"')
-        writeFileSync(join(folder, file.path.slice('scripts/'.length).replace(/\.js$/, '.mjs')), text)
+    const folder = mkdtempSync(join(tmpdir(), 'skill-scripts-'))
+    await withPlatformAccess('skill calls integration spec', async () => {
+      for (const skill of ['project-history', 'mail-filing']) {
+        for (const file of await listPlatformSkillFiles((await findPlatformSkillRowByName(skill))!.id)) {
+          if (!file.path.startsWith('scripts/')) continue
+          const text = Buffer.from(file.content).toString('utf8').replaceAll(`/workspace/skills/${skill}/scripts/`, './').replaceAll('.js"', '.mjs"')
+          writeFileSync(join(folder, file.path.slice('scripts/'.length).replace(/\.js$/, '.mjs')), text)
+        }
       }
     })
     const script = (name: string) => import(/* @vite-ignore */ pathToFileURL(join(folder, `${name}.mjs`)).href)
-    const [{ collect }, { chronicle }, { sampleProject, sampleEntries }] = await Promise.all([script('record'), script('chronicle'), script('sample-project')])
 
-    const id = (name: string) => `00000000-0000-4000-8000-${name.replace(/\D/g, '').padStart(12, '0')}`
-    const answer = sampleProject()
     const asked = new Set<string>()
     const refused: string[] = []
-    const call = async (name: string, input: Record<string, unknown>) => {
-      const real = JSON.parse(JSON.stringify(input), (key, value) => (/^(documentId|threadId|id)$/.test(key) ? id(value) : key === 'projectId' || key === 'shelf' ? PROJECT : value))
+    const check = (name: string, input: Record<string, unknown>) => {
+      const real = JSON.parse(JSON.stringify(input), (key, value) => {
+        if (/^(documentId|threadId|mailId|partId|mailThreadId|id)$/.test(key)) return `00000000-0000-4000-8000-${String(value).replace(/\D/g, '').padStart(12, '0')}`
+        return key === 'projectId' || key === 'shelf' ? PROJECT : value
+      })
+      asked.add(`${name} ${input.view ?? input.mode ?? input.act ?? ''}`.trim())
       const routed = routeCall(findDoorOperation(name)!, real)
-      if ('refusal' in routed) refused.push(`${name}: ${routed.refusal}`)
-      else validateOperationInput(routed.op, routed.input)
-      asked.add(`${name} ${input.view ?? input.mode ?? ''}`.trim())
+      try {
+        if ('refusal' in routed) refused.push(`${name}: ${routed.refusal}`)
+        else validateOperationInput(routed.op, routed.input)
+      } catch (error) {
+        refused.push(`${name}: ${String(error)}`)
+      }
+    }
+    const through = (answer: (name: string, input: Record<string, unknown>) => Promise<unknown>) => (name: string, input: Record<string, unknown>) => {
+      check(name, input)
       return answer(name, input)
     }
-    await collect(call, { projectId: 'p', asks: ['Attika'] })
-    await chronicle(call, { projectId: 'p', ...sampleEntries() })
+
+    const [{ collect }, { chronicle }, project] = await Promise.all([script('record'), script('chronicle'), script('sample-project')])
+    await collect(through(project.sampleProject()), { projectId: 'p', asks: ['Attika'] })
+    await chronicle(through(project.sampleProject()), { projectId: 'p', ...project.sampleEntries() })
+    const [{ filingPlan, waitingMails }, { sampleMailbox }] = await Promise.all([script('filing'), script('sample-mailbox')])
+    check('inbound-mail-change', filingPlan(await waitingMails(through(sampleMailbox()), 'p')).change)
+
     expect(refused).toEqual([])
     expect([...asked].sort()).toEqual([
-      'bim-model-list', 'document-find quotes', 'document-list documents', 'document-revision-get list', 'mail-get held', 'mail-get thread', 'mail-get threads',
+      'bim-model-list', 'document-find quotes', 'document-list documents', 'document-revision-get list', 'folder-list folders',
+      'inbound-mail-change file', 'mail-get held', 'mail-get held-one', 'mail-get parties', 'mail-get thread', 'mail-get threads',
       'mail-topic-get topics', 'project-get decisions', 'project-get findings', 'workspace-search',
     ])
   })

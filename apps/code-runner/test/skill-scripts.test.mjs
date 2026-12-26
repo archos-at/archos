@@ -725,3 +725,43 @@ export default async () => {
     revisions: [["A", "2026-08-03"], ["B", "2026-12-17"]], looked: ["held mail", "decisions", "models"], found: 5, nothing: [0, 0, 0], numbers: [5], fewNumbers: 0,
   });
 });
+
+test("a waiting mail goes by its party, date and matter when that is certain, and everything else is asked or left with its reason", { skip: folders.has("mail-filing") ? false : "SKILLS_DIR holds no mail-filing" }, async () => {
+  const source = `import { filingPlan, topicOf, waitingMails } from "${MOUNT}mail-filing/scripts/filing.js";
+import { sampleFolders, sampleMail, sampleMailbox } from "${MOUNT}mail-filing/scripts/sample-mailbox.js";
+const plan = async (mails, options, folders) => filingPlan(await waitingMails(sampleMailbox(mails, folders), "p"), options);
+const thread = { threadId: "t1", name: "Attika", folderPath: "Correspondence/Statik", preselected: true, full: false };
+const twice = { filename: "Same.pdf", preselected: false, duplicateOf: { name: "Same.pdf" } };
+const into = ({ change }) => change?.mails.map(({ parts, message }) => [parts.map(({ newFolderPath, name }) => newFolderPath + "/" + name), message.thread.action, message.thread.newFolderPath ?? message.thread.mailThreadId]) ?? null;
+const statik = (id, subject, more) => sampleMail(id, "statik.example", subject, more);
+export default async () => {
+  const first = await plan();
+  return {
+    first: into(first), asked: first.ask.map(({ mailId, options }) => [mailId, options.map((path) => path.split("/").at(-1))]), left: first.left.map(({ mailId, reason }) => [mailId, reason]),
+    answered: into(await plan(undefined, { choices: { 2: "Correspondence/Bauphysik", 3: "Correspondence" }, topics: { 3: "Angebot: Fassade" } })).map(([, , folder]) => folder),
+    reply: into(await plan([statik("1", "Re: Attika", { threadCandidates: [thread] })])), alone: into(await plan([statik("1", "Re: Attika", { threadCandidates: [thread] })], { eachAlone: true })),
+    sameDay: (await plan([statik("1", "Attika"), statik("2", "Decke"), statik("3", "AW: Attika")])).left.map(({ mailId }) => mailId),
+    numbered: into(await plan([statik("1", "Attika")], {}, [...sampleFolders, { id: "x", access: "write", path: "Correspondence/Statik/2026-12-17 – Attika" }]))[0][2],
+    night: into(await plan([statik("1", "Attika", { sentAt: "2026-12-16T23:30:00.000Z" })]))[0][2],
+    memory: into(await plan([sampleMail("1", "unknown.example", "Offer", { senderFolders: [{ path: "Correspondence/2026-01-02 – Offer", count: 1 }, { path: "Correspondence", count: 2 }] })]))[0][2],
+    readOnly: (await plan([statik("1", "Attika")], {}, sampleFolders.map((folder) => ({ ...folder, access: "read" })))).ask.length,
+    noSubject: (await plan([statik("1", "AW: ")])).ask.map(({ missing }) => missing),
+    twice: (await plan([statik("1", "Attika", { files: ["New.pdf", twice] })])).filed.map(({ files, notFiled }) => [files, notFiled]),
+    masked: (await plan([(() => { const mail = statik("1", "Attika"); mail.parts[0].contentFindings = [{}]; return mail; })()])).change, empty: await plan([]),
+    topics: ["RE: AW: [EXTERN] Plan 3/4", "Re Statik", "WG: Fwd: a:b?"].map(topicOf),
+  };
+}`;
+  const body = await run("mail-filing", source, mountOf("mail-filing"));
+  assert.equal(body.status, "ok", body.stderr);
+  const attika = "Correspondence/Statik/2026-12-17 – Attika";
+  assert.deepEqual(body.value, {
+    first: [[[`${attika} Bewehrung Achse 3/Calculation.pdf`], "create", `${attika} Bewehrung Achse 3`]],
+    asked: [["2", ["Bauphysik", "Brandschutz"]], ["3", []]], left: [["4", "the sender is not confirmed"]],
+    answered: [`${attika} Bewehrung Achse 3`, "Correspondence/Bauphysik/2026-12-17 – Attika Dämmung", "Correspondence/2026-12-17 – Angebot Fassade"],
+    reply: [[[`${attika}/Calculation.pdf`], "append", "t1"]], alone: [[[`${attika}/Calculation.pdf`], "create", attika]],
+    sameDay: ["3"], numbered: `${attika} (2)`, night: attika, memory: "Correspondence/2026-12-17 – Offer", readOnly: 1, noSubject: ["a subject"],
+    twice: [[["New.pdf"], [{ filename: "Same.pdf", already: "Same.pdf" }]]], masked: null,
+    empty: { change: null, filed: [], ask: [], left: [], waitingAfterThisRound: 0 },
+    topics: ["Plan 3 4", "Re Statik", "a b"],
+  });
+});
