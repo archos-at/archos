@@ -34,22 +34,37 @@ Language archicadLanguage ()
     return languageOfArchicad (utf8Text (archicad ().language));
 }
 
-short menuIn (Language language)
+DockPlace dockPlaceOf (short item)
 {
-    return language == Language::German ? MENU_GERMAN : MENU_ENGLISH;
+    return item == DOCK_LEFT ? DockPlace::Left : item == DOCK_RIGHT ? DockPlace::Right : DockPlace::Floating;
 }
 
-short installationMenuIn (Language language)
-{
-    return language == Language::German ? INSTALLATION_MENU_GERMAN : INSTALLATION_MENU_ENGLISH;
-}
+struct Menu {
+    short english;
+    short german;
+    GSFlags separators;
+    void (*chosen) (short item);
+
+    short in (Language language) const { return language == Language::German ? german : english; }
+};
+
+const Menu Show = { MENU_ENGLISH, MENU_GERMAN, MenuFlag_Default, [] (short) { WorkspacePalette::toggle (); } };
+const Menu Menus[] = {
+    Show,
+    { LISTS_MENU_ENGLISH, LISTS_MENU_GERMAN, MenuFlag_SeparatorBefore, [] (short) { WorkspacePalette::openAt (WorkspacePlace::Lists); } },
+    { STAMPS_MENU_ENGLISH, STAMPS_MENU_GERMAN, MenuFlag_Default, [] (short) { WorkspacePalette::openAt (WorkspacePlace::Stamps); } },
+    { CHECK_MENU_ENGLISH, CHECK_MENU_GERMAN, MenuFlag_Default, [] (short) { WorkspacePalette::openAt (WorkspacePlace::Check); } },
+    { DOCKING_MENU_ENGLISH, DOCKING_MENU_GERMAN, MenuFlag_SeparatorBefore, [] (short item) { WorkspacePalette::place (dockPlaceOf (item)); } },
+    { RELOAD_MENU_ENGLISH, RELOAD_MENU_GERMAN, MenuFlag_Default, [] (short) { WorkspacePalette::reload (); } },
+    { INSTALLATION_MENU_ENGLISH, INSTALLATION_MENU_GERMAN, MenuFlag_SeparatorBefore, [] (short) { WorkspacePalette::openAt (WorkspacePlace::Installation); } },
+};
 
 GSErrCode answerMenu (const API_MenuParams* params)
 {
-    if (params->menuItemRef.menuResID == INSTALLATION_MENU_GERMAN || params->menuItemRef.menuResID == INSTALLATION_MENU_ENGLISH) {
-        WorkspacePalette::openAt (WorkspacePlace::Installation);
-    } else {
-        WorkspacePalette::toggle ();
+    for (const Menu& menu : Menus) {
+        if (params->menuItemRef.menuResID == menu.english || params->menuItemRef.menuResID == menu.german) {
+            menu.chosen (static_cast<short> (params->menuItemRef.itemIndex));
+        }
     }
     return NoError;
 }
@@ -112,11 +127,13 @@ API_AddonType CheckEnvironment (API_EnvirParams* environment)
 GSErrCode RegisterInterface ()
 {
     const Language language = archicadLanguage ();
-    GSErrCode error = registerMenu (menuIn (language));
-    if (error == NoError) {
-        error = registerMenu (installationMenuIn (language));
+    for (const Menu& menu : Menus) {
+        const GSErrCode error = registerMenu (menu.in (language), menu.separators);
+        if (error != NoError) {
+            return error;
+        }
     }
-    return error;
+    return NoError;
 }
 
 GSErrCode Initialize ()
@@ -130,14 +147,16 @@ GSErrCode Initialize ()
     }
     starting->connector.reset (new ConnectorHost (starting->installation, *starting->mainThread, textsIn (language)));
     starting->palette.reset (new PaletteContext {
-        starting->installation, *starting->mainThread, starting->connector->session (), language, menuIn (language) });
+        starting->installation, *starting->mainThread, starting->connector->session (), language, Show.in (language) });
     addOn = std::move (starting);
     ACAPI_KeepInMemory (true);
     WorkspacePalette::useContext (*addOn->palette);
 
-    GSErrCode error = installMenuHandler (menuIn (language), answerMenu);
-    if (error == NoError) {
-        error = installMenuHandler (installationMenuIn (language), answerMenu);
+    GSErrCode error = NoError;
+    for (const Menu& menu : Menus) {
+        if (error == NoError) {
+            error = installMenuHandler (menu.in (language), answerMenu);
+        }
     }
     if (error == NoError) {
         error = WorkspacePalette::registerWithArchicad ();

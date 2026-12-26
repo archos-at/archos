@@ -384,6 +384,8 @@ export const cad: typeof en.cad = {
       check: 'Modell prüfen',
       change: 'Türen nummerieren',
       overview: 'Überblick',
+      lists: 'Listen aktualisieren',
+      stamps: 'Stempel setzen',
     },
     questions: {
       wall: 'Prüfe die Wände, die ich in Archicad ausgewählt habe: Passen Aufbau und Feuerwiderstand zu den Vorschriften?',
@@ -396,6 +398,8 @@ export const cad: typeof en.cad = {
       show: 'Zeige mir in Archicad die Wände im geöffneten Modell „{model}“, eingefärbt nach ihrer Dicke.',
       change: 'Nummeriere die Türen im geöffneten Modell „{model}“ durch.',
       overview: 'Gib mir einen Überblick über das geöffnete Modell „{model}“: Geschosse, Bauteile und was auffällt.',
+      lists: 'Aktualisiere die Türliste, Fensterliste und Raumliste zum geöffneten Modell „{model}“ als Excel-Datei. Gibt es im Projekt noch keine, lege sie an.',
+      stamps: 'Setze im geöffneten Modell „{model}“ die Raumstempel aus den Wänden und nummeriere Räume, Wohnungen und Türen nach der Regel unseres Büros.',
     },
   },
   link: {

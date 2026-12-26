@@ -370,6 +370,8 @@ export const cad = {
       check: 'Check model',
       change: 'Number doors',
       overview: 'Overview',
+      lists: 'Update lists',
+      stamps: 'Set stamps',
     },
     questions: {
       wall: 'Check the walls I selected in Archicad: do their build-up and fire resistance meet the rules?',
@@ -382,6 +384,8 @@ export const cad = {
       show: 'Show me the walls of the open model “{model}” in Archicad, coloured by their thickness.',
       change: 'Number the doors in the open model “{model}”.',
       overview: 'Give me an overview of the open model “{model}”: stories, elements and anything that stands out.',
+      lists: 'Update the door, window and room lists of the open model “{model}” as an Excel file. If the project has none yet, create them.',
+      stamps: 'Set the room stamps in the open model “{model}” from the walls, and number rooms, flats and doors by our office’s rule.',
     },
   },
   link: {

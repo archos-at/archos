@@ -24,11 +24,12 @@ namespace workspace_panel {
 GS::UniString uniText (const std::string& text);
 std::string utf8Text (const GS::UniString& text);
 
-GSErrCode registerMenu (short menu);
+GSErrCode registerMenu (short menu, GSFlags separators);
 GSErrCode installMenuHandler (short menu, APIMenuCommandProc* handler);
 void checkMenuItem (short menu, bool checked);
 void turnOffContextMenu (DG::Browser& browser);
 bool isDarkMode ();
+void tellPerson (const std::string& text);
 
 GSErrCode catchProjectEvents (APIProjectEventHandlerProc* handler);
 std::string currentProject ();

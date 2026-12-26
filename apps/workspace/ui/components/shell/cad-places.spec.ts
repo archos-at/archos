@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { dictionaries } from '@/i18n/dictionaries'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { PROGRAM_TASK_PARAMETER, PROGRAM_TASKS, type ProgramTask } from '@/lib/cad/program-page'
 import { CAD_PLACES, type CadPlace } from './cad-places'
 
 function strings(node: unknown, path = ''): [string, string][] {
@@ -47,12 +48,34 @@ describe('the way from the menu of the CAD program to what it installed and how 
     expect(JSON.parse(read('contracts/cad-addon-pipe.json')).places.installation).toBe(CAD_PLACES.ownInstallation.path)
   })
 
+  const menuItems = (menu: string): string[] => {
+    const block = read('apps/archicad-addon/palette/resources/addon.grc').split(`'STR#' ${menu} `)[1].split('\n}')[0]
+    return [...block.matchAll(/\/\* \[ *\d+\] \*\/ "([^^"]+)\^/g)].map(([, name]) => name.replaceAll('{productName}', PRODUCT_NAME))
+  }
+
   it('gives each menu item a resource of its own under the one title, since the CAD program shows a second item as a submenu', () => {
     const menus = read('apps/archicad-addon/palette/resources/addon.grc').split("'STR#' ").filter((block) => block.includes('"Menu" {'))
     expect(menus.length).toBeGreaterThan(1)
     for (const menu of menus) {
       expect(menu.split('\n}')[0].match(/\/\* \[ *\d+\] \*\//g)).toHaveLength(1)
     }
+  })
+
+  it.each([
+    ['GERMAN', 'de'],
+    ['ENGLISH', 'en'],
+  ] as const)('starts in %s what the tile of the same name in the chat asks, by the task the contract names', (suffix, locale) => {
+    const { about: _about, parameter, ...tasks } = JSON.parse(read('contracts/cad-addon-pipe.json')).places.tasks
+    expect(parameter).toBe(PROGRAM_TASK_PARAMETER)
+    expect(Object.values(tasks).sort()).toEqual([...PROGRAM_TASKS].sort())
+    for (const [name, task] of Object.entries(tasks)) {
+      expect(menuItems(`${name.toUpperCase()}_MENU_${suffix}`)).toEqual([dictionaries[locale].cad.starters.short[task as ProgramTask]])
+    }
+  })
+
+  it('has one submenu, for where the palette stands', () => {
+    expect(menuItems('DOCKING_MENU_GERMAN')).toEqual(['Links', 'Rechts', 'Frei'])
+    expect(menuItems('DOCKING_MENU_ENGLISH')).toEqual(['Left', 'Right', 'Floating'])
   })
 
   it.each([

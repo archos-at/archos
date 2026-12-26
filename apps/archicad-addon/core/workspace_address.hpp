@@ -6,7 +6,7 @@
 
 namespace workspace_panel {
 
-enum class WorkspacePlace { Start, Installation };
+enum class WorkspacePlace { Start, Installation, Lists, Stamps, Check };
 
 bool readWorkspaceOrigin (const std::string& address, std::string& origin);
 bool readInstalledOrigin (const std::string& installationJson, std::string& origin);
