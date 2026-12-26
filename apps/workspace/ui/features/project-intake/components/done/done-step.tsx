@@ -173,7 +173,7 @@ function TitleBlock({ view, projectName }: { view: IntakeView; projectName?: str
     >
       {drawn && (
         <div className="border-foreground/60 flex min-h-[280px] flex-col border p-4 max-md:border-b-0 md:border-r-0">
-          <p className="text-muted-foreground text-xs font-medium uppercase tracking-wide">{t('sheet.section')}</p>
+          <p className="text-muted-foreground text-xs font-medium">{t('sheet.section')}</p>
           <SectionDrawing
             storeys={storeys}
             escapeLevel={shown('escape_level_m')}

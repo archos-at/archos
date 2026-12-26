@@ -13,7 +13,7 @@ import {
   useWindowDragGuard,
 } from '@/features/documents/components/file-drop-overlay'
 import { useFileDragDrop, type DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
-import { isFolderUpload } from '@/features/documents/lib/folder-upload-plan'
+import { isFolderUpload } from '@/features/documents'
 import type { FilingFolderSuggestion } from '@/features/documents/lib/filing-suggestions'
 import { useTranslations, type Translator } from '@/i18n'
 import { intakeShellCopy } from '@/i18n/namespaces/intake-shell'

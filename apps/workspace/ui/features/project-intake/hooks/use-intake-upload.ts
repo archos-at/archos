@@ -1,10 +1,9 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { useDocumentUpload } from '@/features/documents'
+import { isFolderUpload, useDocumentUpload } from '@/features/documents'
 import { useFolderTree } from '@/features/documents/hooks/use-folder-tree'
 import { useShelfUpload } from '@/features/documents/hooks/use-shelf-upload'
-import { isFolderUpload } from '@/features/documents/lib/folder-upload-plan'
 import { takeDroppedFiles } from '@/features/documents/lib/dropped-file-handover'
 import type { DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
 import { projectEndpoints } from '@/features/documents/lib/file-shelf'

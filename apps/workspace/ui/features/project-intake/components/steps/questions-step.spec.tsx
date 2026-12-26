@@ -10,6 +10,7 @@ import {
 } from '@/app/dev/_fixtures/project-setup-questions'
 import { PRODUCT_NAME } from '@/lib/brand'
 import type { IntakeView } from '@/lib/project-intake/types'
+import { SetupFooter, StepFooterProvider, useStepFooterChannel } from '../setup-frame'
 import { QuestionsStep, questionRound } from './questions-step'
 import type { SetupStepProps } from './types'
 
@@ -48,6 +49,16 @@ function props(view: IntakeView, overrides: Partial<SetupStepProps> = {}): Setup
 
 function setup(view: IntakeView, overrides: Partial<SetupStepProps> = {}) {
   return render(<QuestionsStep {...props(view, overrides)} />)
+}
+
+function Framed(step: SetupStepProps) {
+  const { channel, progress, ownsPrimary, slotRef } = useStepFooterChannel()
+  return (
+    <StepFooterProvider value={channel}>
+      <QuestionsStep {...step} />
+      <SetupFooter step="questions" progress={progress} ownsPrimary={ownsPrimary} slotRef={slotRef} onNext={onNext} />
+    </StepFooterProvider>
+  )
 }
 
 const list = () => screen.getByTestId('questions-list')
@@ -262,7 +273,7 @@ describe('QuestionsStep', () => {
     })
 
     it('leads on to the profile without any of them, and back to the open questions', async () => {
-      setup(QUESTIONS_READY)
+      render(<Framed {...props(QUESTIONS_READY)} />)
       await open()
       await userEvent.click(screen.getAllByRole('button', { name: 'Back to the questions' })[0])
       expect(screen.getByTestId('questions-list')).toBeInTheDocument()

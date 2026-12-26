@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { choiceOutcome } from './choice-outcome'
 import { buildChosenTree } from './folder-tree'

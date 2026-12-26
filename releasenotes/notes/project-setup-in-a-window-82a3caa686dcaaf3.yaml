@@ -14,6 +14,7 @@ improvements:
     The setup asks only what changes the classification. Documents that would
     help stand on one short list, and none of them is required.
   - >
-    CAD drawings such as DWG and e-mails can now be filed in a project. They are
-    marked as not readable; file a drawing as DXF or PDF too, and it is read.
-    Older Office files such as DOC and XLS are taken and read as well.
+    CAD drawings such as DWG and e-mails can now be filed in a project, marked
+    as not readable. File a drawing as DXF or PDF too, and it is read.
+  - >
+    A project now takes and reads older Office files such as DOC and XLS.

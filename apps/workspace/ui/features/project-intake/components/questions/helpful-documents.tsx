@@ -6,8 +6,7 @@ import { BusyButton } from '@/components/ui/busy-button'
 import { Button } from '@/components/ui/button'
 import { Item, ItemList } from '@/components/ui/item'
 import { PAGE_TITLE_CLASS } from '@/components/ui/page-header'
-import { useFileDragDrop, type DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
-import { withZipAccepted } from '@/features/documents/lib/zip-types'
+import { useFileDragDrop, withZipAccepted, type DropInfo } from '@/features/documents'
 import { withProjectFormatsAccepted } from '@/features/documents/validation'
 import { useTranslations } from '@/i18n'
 import { intakeQuestionsStepCopy } from '@/i18n/namespaces/intake-questions-step'
@@ -20,7 +19,7 @@ type Answer = 'handedIn' | 'notThere'
 
 /** The first sentence says why; the rest of the register's reason is for whoever looks it up. */
 export function shortReason(reason: string): string {
-  return /^.*?\p{L}{3,}[.;](?=\s|$)/u.exec(reason)?.[0].replace(/;$/u, '.') ?? reason
+  return /^.*?\p{L}{4,}[.;](?=\s|$)/u.exec(reason)?.[0].replace(/;$/u, '.') ?? reason
 }
 
 export function HelpfulDocuments({

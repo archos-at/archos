@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { assertUploadTypeAllowed } from './upload-type'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/documents/vlm-capability', () => ({ isVlmConfigured: vi.fn(async () => false) }))
 vi.mock('./accepted-types', () => ({ acceptedTypesForFlags: vi.fn(() => ['.pdf', '.docx']) }))
 
