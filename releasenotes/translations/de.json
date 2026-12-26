@@ -956,6 +956,10 @@
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, erhält eine per Skript erstellte Datei – etwa eine PowerPoint-, Word- oder Excel-Datei oder ein PDF – jetzt als Datei zurück und nicht nur deren Namen und Größe. Dateien über 4 MiB werden als eine Stunde gültiger Download-Link zurückgegeben; der Agent kann sie in einem Projekt ablegen, ohne sie erneut zu senden."
   },
   {
+    "en": "A file an automation makes waits for approval before it is filed in the project. Whoever created the automation approves, unless the card names someone else.",
+    "de": "Eine von einer Automatisierung erstellte Datei wartet auf die Freigabe, bevor sie im Projekt abgelegt wird. Die Person, die die Automatisierung erstellt hat, gibt sie frei, sofern auf der Karte keine andere Person genannt ist."
+  },
+  {
     "en": "A file cannot be uploaded over one waiting in quarantine, not even by its uploader, so the held-back version never becomes part of the file's history. Delete the quarantined file first, or have it released.",
     "de": "Über eine Datei, die in Quarantäne wartet, lässt sich keine andere hochladen, auch nicht von ihrem Uploader, sodass die zurückgehaltene Fassung nie Teil des Verlaufs wird. Löschen Sie zuerst die Datei in Quarantäne oder lassen Sie sie freigeben."
   },
@@ -2386,6 +2390,14 @@
   {
     "en": "A rule from the special provisions of a guideline, such as those for Altersheime or Schutzhütten, now shows the use it is for, and comes after the general rules when the question is about another use. A question that names the use in other words, such as a hotel or a Seniorenwohnheim, or names the rule by its number, keeps it in its place.",
     "de": "Eine Regel aus den Sonderbestimmungen einer Richtlinie, etwa für Altersheime oder Schutzhütten, zeigt jetzt, für welche Nutzung sie gilt, und wird bei Fragen zu einer anderen Nutzung nach den allgemeinen Regeln eingeordnet. Nennt eine Frage die Nutzung mit einem anderen Begriff, etwa Hotel oder Seniorenwohnheim, oder die Regel anhand ihrer Nummer, bleibt sie an ihrer Stelle."
+  },
+  {
+    "en": "A run now knows the last result of its task, so an assignment such as \"What is new since the last run?\" has something to compare with.",
+    "de": "Ein Durchlauf kennt nun das letzte Ergebnis seiner Aufgabe, sodass eine Anweisung wie „Was ist neu seit dem letzten Durchlauf?“ etwas zum Vergleichen hat."
+  },
+  {
+    "en": "A run that did not take place, for example because the project was paused, says why in the list of runs.",
+    "de": "Bei einem nicht durchgeführten Lauf, etwa weil das Projekt pausiert wurde, wird der Grund in der Liste der Läufe angezeigt."
   },
   {
     "en": "A run that never finished no longer shows as starting or running forever. After a day it is marked failed, so you can start it again.",
@@ -4236,6 +4248,10 @@
     "de": "Die Automation berücksichtigt laufende und neue Ausführungen, meldet, wenn die Aufgabenliste nicht geladen werden konnte, und ein Doppelklick startet eine Aufgabe nicht mehr doppelt."
   },
   {
+    "en": "Automation no longer has a Skills tab. It led out of Automation into the project settings, where a project's skills still are, under their own tab.",
+    "de": "In Automation gibt es keinen Skills-Tab mehr. Über diesen gelangten Sie zu den Projekteinstellungen, wo die Skills eines Projekts weiterhin in einem eigenen Tab zu finden sind."
+  },
+  {
     "en": "Automation shows a week timetable: each scheduled run is a block in its time slot, so overlaps and free days are visible at a glance. Long empty stretches fold into a marked break.",
     "de": "Die Automatisierung zeigt einen Wochenstundenplan: Jeder geplante Lauf ist ein Block in seinem Zeitfenster, sodass Überschneidungen und freie Tage auf einen Blick sichtbar sind. Lange leere Zeiten klappen sich zu einer markierten Pause zusammen."
   },
@@ -5220,6 +5236,10 @@
     "de": "Jedes Projekt öffnet seine Übersicht jetzt in einem Dashboard: Aktivitäten dieses Monats, Dokumente, Memory, Mitglieder und die ähnlichsten früheren Projekte auf einen Blick – jeweils mit einem Klick zur Bearbeitung. Projektadmins können ein Nutzungslimit für das Projekt festlegen."
   },
   {
+    "en": "Each run of a task now has a chat of its own: the assignment stands at the top as \"Sent automatically\", with the result below it. Click a run to open its chat and go on asking right there.",
+    "de": "Jeder Durchlauf einer Aufgabe hat jetzt einen eigenen Chat: Oben steht der Auftrag mit „Automatisch gesendet“, darunter das Ergebnis. Klicken Sie auf einen Durchlauf, um den Chat zu öffnen und direkt dort weiterzufragen."
+  },
+  {
     "en": "Each search step of the Herleitung can now be folded. With three or more steps it arrives folded with only the latest open, so the conclusion stays in view.",
     "de": "Jeder Suchschritt der Herleitung lässt sich jetzt zuklappen. Ab drei Schritten kommt sie zugeklappt und zeigt nur den jüngsten offen, damit das Ergebnis sichtbar bleibt."
   },
@@ -5846,6 +5866,10 @@
   {
     "en": "If a quoted passage is not on the stated page, the document view now also checks the pages just before and after it, because a title page and contents often shift the numbering by two.",
     "de": "Steht eine zitierte Textstelle nicht auf der angegebenen Seite, prüft die Dokumentansicht jetzt auch die Seiten davor und danach, denn Titelblatt und Inhaltsverzeichnis verschieben die Seitenzählung oft um zwei Seiten."
+  },
+  {
+    "en": "If a result misses one of your criteria, the answer says so at the top.",
+    "de": "Wenn ein Ergebnis eines Ihrer Kriterien nicht erfüllt, steht das gleich am Anfang der Antwort."
   },
   {
     "en": "If a topic cannot be deleted because a file or a subtopic has the same name one level up, you are told so. A subtopic with the name of the topic itself is no obstacle any more.",
@@ -6878,6 +6902,10 @@
   {
     "en": "New tasks always deliver a researched report, filed in the project, and setting one up takes three steps instead of four. Existing tasks keep the kind of result they already deliver.",
     "de": "Neue Aufgaben liefern immer einen recherchierten Bericht, der im Projekt abgelegt wird, und Sie richten eine Aufgabe in drei statt vier Schritten ein. Bestehende Aufgaben behalten die Art ihres Ergebnisses."
+  },
+  {
+    "en": "New template: plan comparison, which lists the changes between a new plan and its previous version as a PDF.",
+    "de": "Neue Vorlage: Planvergleich, der die Änderungen zwischen einem neuen Plan und seiner Vorgängerversion als PDF auflistet."
   },
   {
     "en": "New versions of {productName} in Archicad now reach the office's computers by themselves, and one that does not start properly gives way to the installed version at once. Under Organization, Archicad, the office chooses whether its computers take it as soon as it is out, some days later or only once the office says yes.",
@@ -10376,6 +10404,10 @@
     "de": "Die Übersicht einer Richtlinie nennt jetzt jeden Punkt, den die Änderungsliste als neu kennzeichnet, einschließlich der Unterpunkte, und gibt an, wie alle gekennzeichneten Änderungen aufzulisten sind. Sie verwendet ausschließlich die Änderungsliste der angezeigten Ausgabe und weist darauf hin, wenn eine lange Liste nur teilweise gelesen wurde."
   },
   {
+    "en": "The overview shows each automation with its last run, and suggests three automations with an example of the result.",
+    "de": "Die Übersicht zeigt jede Automatisierung mit ihrem letzten Durchlauf und schlägt drei Automatisierungen jeweils mit einem Ergebnisbeispiel vor."
+  },
+  {
     "en": "The page about Archicad and the AI settings now say the same about what the AI providers keep. When it cannot be checked that every model runs at a provider that keeps nothing, both say so, and both say how many tasks are refused for want of such a provider.",
     "de": "Die Seite zu Archicad und die KI-Einstellungen machen jetzt dieselben Angaben dazu, welche Daten die KI-Anbieter speichern. Kann nicht überprüft werden, ob jedes Modell bei einem Anbieter läuft, der keine Daten speichert, weisen beide darauf hin und nennen, wie viele Aufgaben mangels eines solchen Anbieters abgelehnt werden."
   },
@@ -12100,6 +12132,10 @@
     "de": "Schlägt etwas fehl, nennt die Fehlermeldung jetzt eine kurze Referenz für den Support, die sich mit einem Klick kopieren lässt."
   },
   {
+    "en": "When something is unclear, a run stops, asks in its chat and tells you in the Postfach. It goes on once you have answered.",
+    "de": "Wenn etwas unklar ist, hält ein Durchlauf an, fragt in seinem Chat nach und informiert Sie im Postfach. Sobald Sie geantwortet haben, läuft er weiter."
+  },
+  {
     "en": "When such an agent searches for how to make a presentation, a report or a spreadsheet, the search now names the office's design system first and says how to make the file in it.",
     "de": "Wenn ein solcher Agent danach sucht, wie Sie eine Präsentation, einen Bericht oder eine Tabelle erstellen, nennt die Suche jetzt zuerst das Designsystem des Büros und erklärt, wie Sie die Datei damit erstellen."
   },
@@ -13266,6 +13302,10 @@
   {
     "en": "You see who else is in a page while you write.",
     "de": "Während Sie schreiben, sehen Sie, wer sich sonst noch auf der Seite befindet."
+  },
+  {
+    "en": "You set up an automation in the chat. {productName} asks what to do and what the result should look like, finds the documents itself and shows everything on one card. \"Create and start\" starts the first run at once; a schedule comes only if you add one, and \"Cancel\" creates nothing.",
+    "de": "Sie richten eine Automatisierung im Chat ein. {productName} fragt, was zu tun ist und wie das Ergebnis aussehen soll, findet die Dokumente selbst und zeigt alles auf einer Karte. „Erstellen und starten“ startet den ersten Durchlauf sofort; ein Zeitplan wird erst angelegt, wenn Sie einen hinzufügen, und „Abbrechen“ erstellt nichts."
   },
   {
     "en": "Your answer to a question Piloti asked in an Anmerkung now reaches Piloti, and it answers in the thread. In the Postfach such a question leads to the Prüfansicht to be answered there, and a row offers „Antworten“ and „Erledigen“ only when you can do that.",
