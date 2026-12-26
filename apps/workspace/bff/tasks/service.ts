@@ -35,7 +35,9 @@ import * as repository from './repository'
 import type { KeysetPage } from './repository'
 import type { TaskRunListQuery, TaskRunPage, TaskRunView } from './task-wire'
 import { withoutUnreadableSubjects } from './subject-access'
+import type { TaskBrief } from './brief'
 import { approverNames } from './brief-view'
+import { isActiveTaskRunStatus } from './task-vocabulary'
 import { announceApproval, awaitsApproval, resultWaitsForApproval } from './approval'
 
 export type TaskOutcomeStatus = 'success' | 'failure' | 'interrupted'
@@ -58,6 +60,8 @@ export async function loadRunForOutcome(backendJobId: string): Promise<TaskRun |
 
 export interface RecordOutcomeOptions {
   onlyIfActive?: boolean
+  /** The states this caller may end; without it, every active one. */
+  from?: readonly TaskRunStatus[]
 }
 
 type CompletedRun = { run: TaskRun; filed: { documentId: string; filename: string } | null }
@@ -79,7 +83,10 @@ export async function completeRunForOutcome(
   outcome: TaskOutcome,
   options: RecordOutcomeOptions = {},
 ): Promise<(CompletedRun & { first: boolean }) | null> {
-  const closed = await repository.closeActiveRun(run.id, run.organizationId, closingPatch(outcome))
+  // Asked before the run closes: a run whose files cannot be listed stays open, and the report is sent again.
+  const waits = outcome.status === 'success' && isActiveTaskRunStatus(run.status) && (await resultWaitsForApproval(run))
+  const patch = { ...closingPatch(outcome), ...(waits ? { filingStatus: 'awaiting_approval' as const } : {}) }
+  const closed = await repository.closeActiveRun(run.id, run.organizationId, patch, options.from)
   const standing = closed ?? (await repository.findRunById(run.id))
   if (!standing) return null
   await settleBlock(run, standing)
@@ -99,10 +106,7 @@ async function afterClose(run: TaskRun, closed: TaskRun, outcome: TaskOutcome): 
     metadata: { projectId: run.projectId, kind: run.kind, status },
   })
 
-  if (status === 'succeeded' && !closed.filingStatus && (await resultWaitsForApproval(closed))) {
-    const waiting = await repository.updateRun(run.id, run.organizationId, { filingStatus: 'awaiting_approval' })
-    return { run: waiting ?? closed, filed: null }
-  }
+  if (closed.filingStatus === 'awaiting_approval') return { run: closed, filed: null }
   if (status !== 'succeeded' || !outcome.report || !FILES_ITS_RESULT[run.kind]) {
     return { run: closed, filed: null }
   }
@@ -346,12 +350,13 @@ export const PREVIOUS_RESULT_MAX_CHARS = 12_000
 const PREVIOUS_RESULT_MIN_CHARS = 500
 
 export async function previousResultBlock(
-  definition: { id: string; organizationId: string },
+  definition: { id: string; organizationId: string; plan: { brief?: TaskBrief | null } },
   room: number,
 ): Promise<string> {
+  const onlyForItsCreator = definition.plan.brief?.scope === 'me'
   let previous: Awaited<ReturnType<typeof repository.findPreviousResult>>
   try {
-    previous = await repository.findPreviousResult(definition.id, definition.organizationId)
+    previous = await repository.findPreviousResult(definition.id, definition.organizationId, onlyForItsCreator)
   } catch (error) {
     console.warn('[runs] could not load the previous result for definition', definition.id, error)
     return ''

@@ -15,6 +15,7 @@ export function useWhenLine(task: TaskView, lastRun: TaskRunView | null): string
   const next = task.nextRunAt ?? computed?.toISOString() ?? null
   if (!scheduled) {
     const ran = lastRun?.createdAt ?? task.lastRunAt
+    if (!task.enabled) return `${t('brief.onDemandShort')} · ${t('board.paused')}`
     return `${t('brief.onDemandShort')} · ${ran ? t('board.lastRun', { when: formatAbsoluteTime(ran, locale) }) : t('board.neverRun')}`
   }
   const summary = whenSummary(tj, task, locale, { withTimezone: task.scheduleTimezone !== OFFICE_TIME_ZONE })

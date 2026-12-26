@@ -36,6 +36,7 @@ import {
 } from './draft-filing-parts'
 import { ConfidentialReleaseNotice } from './confidential-release-notice'
 import { RunApprovalBar, useApprovalOfFile } from './RunApprovalBar'
+import { useRunOfChatIsOpen } from '@/features/chat/run-of-chat'
 import { FileDraftThumbnail } from './FileDraftThumbnail'
 import { FileDraftViewer } from './FileDraftViewer'
 
@@ -192,6 +193,7 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
   const [justRemoved, setJustRemoved] = useState(false)
   const type = useMemo(() => draftFileType(path), [path])
   const approval = useApprovalOfFile(type.format)
+  const runOpen = useRunOfChatIsOpen()
   const name = draftFileName(path) || title
   const urls = props.urls ?? (conversationId ? draftFileUrls(conversationId, path, version) : null)
   const refused = type.filing === 'refused'
@@ -322,7 +324,7 @@ export const FileDraftCard: FC<FileDraftCardProps> = (props) => {
                 {t('cards.fileDraft.askForExcel')}
               </Button>
             )}
-            {filing.canFile && !refused && !approval && (
+            {filing.canFile && !refused && !approval && !runOpen && (
               <Button
                 size="sm"
                 className={FILE_WIDE_BUTTON}

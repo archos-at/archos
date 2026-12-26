@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/conversations/draft-backend', () => ({ listDraftPathsInBackend: vi.fn() }))
 vi.mock('@/lib/conversations/draft-filing', () => ({ fileConversationDraft: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn(), resolveInboxItemsFor: vi.fn() }))
-vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn() }))
+vi.mock('@/lib/authz/project-membership', () => ({ userHoldsProjectPermission: vi.fn(), userHoldsProjectPermissionStrict: vi.fn() }))
 
 import { ConflictError, ForbiddenError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
@@ -14,7 +14,7 @@ import { listDraftPathsInBackend } from '@/lib/conversations/draft-backend'
 import { fileConversationDraft } from '@/lib/conversations/draft-filing'
 import type { TaskRun } from '@/lib/db/schema/task-model'
 import { emitInboxItems, resolveInboxItemsFor } from '@/lib/inbox/service'
-import { resolvePeople } from '@/lib/sharing/directory'
+import { userHoldsProjectPermissionStrict } from '@/lib/authz/project-membership'
 import { announceApproval, resultWaitsForApproval } from './approval'
 import type { TaskBrief } from './brief'
 import { decideApproval } from './review'
@@ -51,7 +51,7 @@ beforeEach(() => {
   vi.resetAllMocks()
   vi.mocked(listDraftPathsInBackend).mockResolvedValue(['/drafts/Punkteliste.xlsx', '/drafts/Notiz.md'])
   vi.mocked(fileConversationDraft).mockResolvedValue({ documentId: 'doc-1' } as never)
-  vi.mocked(resolvePeople).mockResolvedValue(new Map([['user_anna', { name: 'Anna' }]]) as never)
+  vi.mocked(userHoldsProjectPermissionStrict).mockResolvedValue(true)
 })
 
 describe('which result waits', () => {
@@ -71,7 +71,7 @@ describe('which result waits', () => {
 describe('deciding', () => {
   it('files only the result in the agreed folder and settles the notice', async () => {
     await expect(decideApproval(as('user_creator'), run(), 'accepted')).resolves.toMatchObject({ filingStatus: 'filed', filedDocumentId: 'doc-1' })
-    expect(vi.mocked(fileConversationDraft).mock.calls.map(([, , file]) => file)).toEqual([{ path: '/drafts/Punkteliste.xlsx', folder: 'Protokolle' }])
+    expect(vi.mocked(fileConversationDraft).mock.calls.map(([, , file]) => file)).toEqual([{ path: '/drafts/Punkteliste.xlsx', folder: 'Protokolle', release: undefined }])
     expect(resolveInboxItemsFor).toHaveBeenCalledOnce()
   })
 
@@ -86,13 +86,26 @@ describe('deciding', () => {
     expect(vi.mocked(fileConversationDraft).mock.calls[1][2]).toMatchObject({ name: 'Punkteliste 2026-12-22.xlsx', force: true })
   })
 
-  it('is for the approver alone, and for the creator once that person has left', async () => {
+  it('is for the approver alone, and for the creator once that person may no longer file there', async () => {
     const annas = run({ plan: { brief: brief({ approverUserId: 'user_anna' }) } } as never)
     await expect(decideApproval(as('user_creator'), annas, 'accepted')).rejects.toBeInstanceOf(ForbiddenError)
     expect(fileConversationDraft).not.toHaveBeenCalled()
-    vi.mocked(resolvePeople).mockResolvedValue(new Map())
+    vi.mocked(userHoldsProjectPermissionStrict).mockRejectedValueOnce(new Error('directory down'))
+    await expect(decideApproval(as('user_creator'), annas, 'accepted')).rejects.toThrow('directory down')
+    expect(fileConversationDraft).not.toHaveBeenCalled()
+    vi.mocked(userHoldsProjectPermissionStrict).mockResolvedValue(false)
     await expect(decideApproval(as('user_creator'), annas, 'accepted')).resolves.toMatchObject({ filingStatus: 'filed' })
     await expect(decideApproval(as('user_other'), annas, 'accepted')).rejects.toBeInstanceOf(ForbiddenError)
+  })
+
+  it('passes on that the approver released a result drawn from restricted folders', async () => {
+    await decideApproval(as('user_creator'), run(), 'accepted', { release: true })
+    expect(vi.mocked(fileConversationDraft).mock.calls[0][2]).toMatchObject({ release: true })
+  })
+
+  it('is not taken back once the result is filed', async () => {
+    const filed = run({ review: 'accepted', filingStatus: 'filed' })
+    await expect(decideApproval(as('user_other'), filed, 'rejected')).rejects.toBeInstanceOf(ConflictError)
   })
 
   it('happens once, and says so when the file is gone', async () => {

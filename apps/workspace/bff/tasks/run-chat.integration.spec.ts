@@ -121,7 +121,7 @@ describe.skipIf(!url)('the chat of a run against live Postgres', () => {
     await asScheduler(() => ran('Falsch.', 1, 'rejected'))
     await asScheduler(() => ran('  ', 0))
 
-    expect((await asScheduler(() => tasks.findPreviousResult(definition, ORG)))?.report).toBe('Vier Pläne.')
+    expect((await asScheduler(() => tasks.findPreviousResult(definition, ORG, false)))?.report).toBe('Vier Pläne.')
   })
 
   it('waits for an answer once, and its result is then the answer given in its chat', async () => {
@@ -129,7 +129,7 @@ describe.skipIf(!url)('the chat of a run against live Postgres', () => {
     expect(await asScheduler(() => tasks.markRunWaiting(run, ORG))).toBeNull()
     await asMe(() => db.execute(sql`update task_runs set status = 'running', created_at = now() + interval '1 minute' where id = ${run}::uuid`))
     expect((await asScheduler(() => tasks.markRunWaiting(run, ORG)))?.status).toBe('waiting')
-    expect((await asScheduler(() => tasks.findPreviousResult(definition, ORG)))?.report).toBe('Vier Pläne.')
+    expect((await asScheduler(() => tasks.findPreviousResult(definition, ORG, false)))?.report).toBe('Vier Pläne.')
 
     const resultMessageId = crypto.randomUUID()
     await asMe(() =>
@@ -138,11 +138,13 @@ describe.skipIf(!url)('the chat of a run against live Postgres', () => {
       ])
     )
     await asMe(() => tasks.updateRun(run, ORG, { status: 'succeeded', resultMessageId, filingStatus: 'awaiting_approval' }))
-    expect((await asScheduler(() => tasks.findPreviousResult(definition, ORG)))?.report).toBe('Fünf Pläne.')
+    expect((await asScheduler(() => tasks.findPreviousResult(definition, ORG, false)))?.report).toBe('Fünf Pläne.')
   })
 
   it('hands on nothing from a chat only its owner reads', async () => {
     await asMe(() => db.execute(sql`update conversations set visibility = 'private' where organization_id = ${ORG}`))
-    expect(await asScheduler(() => tasks.findPreviousResult(definition, ORG))).toBeNull()
+    await asMe(() => db.execute(sql`update task_runs set plan = jsonb_set(plan, '{brief}', '{"scope": "me"}') where organization_id = ${ORG}`))
+    expect(await asScheduler(() => tasks.findPreviousResult(definition, ORG, false))).toBeNull()
+    expect((await asScheduler(() => tasks.findPreviousResult(definition, ORG, true)))?.report).toBe('Fünf Pläne.')
   })
 })

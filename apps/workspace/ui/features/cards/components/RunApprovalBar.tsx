@@ -5,7 +5,7 @@ import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { StackedLabel } from '@/components/ui/stacked-label'
 import { useAuth } from '@/adapters/auth'
-import { reviewRun } from '@/adapters/api/jobs-client'
+import { JobApiError, reviewRun } from '@/adapters/api/jobs-client'
 import { useChatStore } from '@/features/chat/store'
 import { documentFilesHref } from '@/features/documents/files-href'
 import { folderName } from '@/features/jobs'
@@ -14,7 +14,9 @@ import { useTranslations } from '@/i18n'
 import { tasksCopy } from '@/i18n/namespaces/tasks'
 import type { RunView } from '@/lib/runs/run-ledger-types'
 import { cn } from '@/lib/utils'
+import { confidentialSourcesIn, type ConfidentialSource } from '../hooks/use-draft-filing'
 import { DECISION_BUTTON } from './card-chrome'
+import { ConfidentialReleaseNotice } from './confidential-release-notice'
 
 export type RunWithApproval = RunView & { approval: NonNullable<RunView['approval']> }
 
@@ -32,19 +34,23 @@ export function RunApprovalBar({ run }: { run: RunWithApproval }): JSX.Element {
   const projectId = useChatStore((state) => state.projectId)
   const [filing, setFiling] = useState(false)
   const [failed, setFailed] = useState(false)
+  const [sources, setSources] = useState<ConfidentialSource[] | null>(null)
   const { state, approverUserId, approverName } = run.approval
   const folder = folderName(t, run.approval.folder)
   const mine = user?.id === approverUserId
   const filedId = run.report?.filedDocumentId ?? null
 
-  const approve = async (): Promise<void> => {
+  const approve = async (release?: boolean): Promise<void> => {
     if (!projectId || filing) return
     setFiling(true)
     setFailed(false)
     try {
-      await reviewRun(projectId, run.runId, 'accepted')
-    } catch {
-      setFailed(true)
+      await reviewRun(projectId, run.runId, 'accepted', release)
+      setSources(null)
+    } catch (error) {
+      const drawnFrom = error instanceof JobApiError ? confidentialSourcesIn(error.details) : null
+      setSources(drawnFrom)
+      setFailed(drawnFrom === null)
     }
     await readRunOfChat(projectId, run.runId)
     setFiling(false)
@@ -63,7 +69,7 @@ export function RunApprovalBar({ run }: { run: RunWithApproval }): JSX.Element {
           )}
         </div>
       </div>
-      {state === 'open' && mine && (
+      {state === 'open' && mine && !sources && (
         <Button
           size="sm"
           className={DECISION_BUTTON}
@@ -80,6 +86,13 @@ export function RunApprovalBar({ run }: { run: RunWithApproval }): JSX.Element {
         <Button asChild variant="secondary" size="sm" className={DECISION_BUTTON} data-testid="run-approval-open" data-attr="run-approval-open">
           <a href={documentFilesHref(projectId, filedId)}>{t('approval.openFile')}</a>
         </Button>
+      )}
+      {state === 'open' && (
+        <div className="basis-full empty:hidden">
+          <ConfidentialReleaseNotice
+            filing={{ releaseSources: sources, releaseRequest: 0, isFiling: filing, release: () => approve(true), keepConfidential: () => setSources(null) }}
+          />
+        </div>
       )}
       <Arrival className="basis-full">
         {failed && (

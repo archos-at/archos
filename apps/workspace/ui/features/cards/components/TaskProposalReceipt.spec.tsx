@@ -97,6 +97,25 @@ describe('an automation proposed in the chat', () => {
     await waitFor(() => expect(applied).toEqual([{ task: { scope: 'me', start: true } }]))
   })
 
+  it('names its creator as the approver once only they see it', async () => {
+    const annas = { ...input, body: { ...input.body, brief: { ...input.body.brief, approverUserId: 'user_anna' } } }
+    serve(proposal({ payload: { operation: 'task-create', input: annas, summary: 'Offene Punkte' } } as never))
+    render(card)
+    const create = await screen.findByRole('button', { name: /Create and start/ })
+    await userEvent.click(screen.getByRole('radio', { name: 'Only me' }))
+    expect(screen.getByRole('combobox')).toBeDisabled()
+    await userEvent.click(create)
+    await waitFor(() => expect(applied).toEqual([{ task: { scope: 'me', approverUserId: 'user_me', start: true } }]))
+  })
+
+  it('says when the first run could not start', async () => {
+    const keptAnswer = { task: { id: 'def-1' }, run: { id: 'run-1', status: 'error', conversationId: null } }
+    serve(proposal({ ...decidedByAnna('applied'), results: [{ keptAnswer }] } as never))
+    render(card)
+    expect(await screen.findByText('“Offene Punkte” is set up, but its first run could not start.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Open run' })).toBeNull()
+  })
+
   it('is only created by the second button', async () => {
     serve(proposal())
     render(card)

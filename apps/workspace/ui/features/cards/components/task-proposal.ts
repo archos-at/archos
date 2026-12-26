@@ -70,6 +70,8 @@ export function changedRows(before: TaskView | null, after: ProposedTask): Reado
 export interface CreatedTask {
   taskId: string
   run: Pick<TaskRunView, 'id' | 'conversationId' | 'runMessageId'> | null
+  /** The run was asked for, and never got under way. */
+  notStarted: boolean
 }
 
 export function createdTaskOf(answer: unknown): CreatedTask | null {
@@ -81,5 +83,6 @@ export function createdTaskOf(answer: unknown): CreatedTask | null {
   return {
     taskId,
     run: run && runId ? { id: runId, conversationId: text(run.conversationId), runMessageId: text(run.runMessageId) } : null,
+    notStarted: run?.status === 'skipped' || run?.status === 'error',
   }
 }

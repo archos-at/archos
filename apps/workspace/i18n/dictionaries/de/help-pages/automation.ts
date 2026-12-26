@@ -14,7 +14,7 @@ export const automation: typeof en.helpPages.features.automation = {
       'Prüfen Sie die Karte mit Auftrag, Grundlagen, Ergebnis und Freigabe und wählen Sie [[tasks.proposal.createAndStart]] oder [[tasks.proposal.createOnly]].',
       'Jeder Lauf ist ein eigener Chat. Fehlt {productName} etwas, fragt es dort nach und wartet auf Ihre Antwort.',
       'Ein Ergebnis, das eine Freigabe braucht, wird erst mit [[tasks.approval.approve]] im Projekt abgelegt.',
-      'Automatisierungen anlegen und ändern können nur Personen mit der Rolle Administrator im Projekt.',
+      'Wer im Projekt arbeiten darf, kann Automatisierungen anlegen. Einen Zeitplan einrichten können nur Personen mit der Rolle Administrator.',
     ],
     ask: 'Prüf jeden Montag um 7 Uhr die offenen Punkte in diesem Projekt und fass sie mir zusammen.',
   },

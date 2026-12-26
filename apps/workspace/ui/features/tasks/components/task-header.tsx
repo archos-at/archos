@@ -98,7 +98,7 @@ export function TaskHeader({
             <Play className="size-4" aria-hidden />
             {t('rerun.first')}
           </Button>
-          {scheduled && (
+          {(scheduled || !task.enabled) && (
             <Button type="button" size="sm" variant="secondary" onClick={() => void toggleEnabled()} data-testid="task-page-toggle-enabled">
               {task.enabled ? t('pane.pause') : t('pane.resume')}
             </Button>
@@ -123,13 +123,13 @@ export function TaskHeader({
                   {pinned ? t('pane.unpin') : t('pane.pin')}
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem onSelect={() => void saveTemplate()} data-testid="task-page-save-template">
+              {canPin && <DropdownMenuItem onSelect={() => void saveTemplate()} data-testid="task-page-save-template">
                 <Wand2 className="size-4" aria-hidden />
                 <span className="flex flex-col">
                   <span>{t('pane.saveTemplate')}</span>
                   <span className="text-meta text-muted-foreground">{t('pane.saveTemplateHint')}</span>
                 </span>
-              </DropdownMenuItem>
+              </DropdownMenuItem>}
             </DropdownMenuContent>
           </DropdownMenu>
         </div>

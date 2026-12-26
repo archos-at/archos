@@ -6,9 +6,10 @@ import { useChatStore } from './store'
 import type { RunView } from '@/lib/runs/run-ledger-types'
 import { fetchDatedRunView } from '@/lib/runs/run-view-client'
 import { runIdNamedBy } from '@/lib/tasks/task-thread'
-import { isActiveTaskRunStatus } from '@/lib/tasks/task-vocabulary'
+import { isActiveTaskRunStatus, RUN_STATUSES_WITH_A_JOB } from '@/lib/tasks/task-vocabulary'
 
-const SETTLES_WITHIN_MS = 3_000
+const READ_AGAIN_MS = 4_000
+const READS_WITHOUT_A_VIEW = 5
 
 interface RunsOfChats {
   views: Readonly<Record<string, RunView>>
@@ -28,25 +29,41 @@ export function readRunOfChat(projectId: string, runId: string): Promise<void> {
   return read
 }
 
+type OpenChat = Pick<ReturnType<typeof useChatStore.getState>, 'currentConversation' | 'projectId'>
+
+/** Every chat's id has the shape of a run's, so the server's mark says which chats a run opened. */
+const runNamedBy = ({ currentConversation, projectId }: OpenChat): string | null =>
+  projectId && currentConversation?.startedByAgent ? runIdNamedBy(currentConversation.id) : null
+
+const works = (view: RunView): boolean => RUN_STATUSES_WITH_A_JOB.includes(view.status)
+
 /** The run whose own chat is open, or null in every other chat. */
 export function useRunOfChat(): RunView | null {
-  const runId = useChatStore((state) => runIdNamedBy(state.currentConversation?.id ?? ''))
-  const projectId = useChatStore((state) => state.projectId)
-  return useRunsOfChats(({ views }) => (runId && projectId ? (views[runId] ?? null) : null))
+  const runId = useChatStore(runNamedBy)
+  return useRunsOfChats(({ views }) => (runId ? (views[runId] ?? null) : null))
 }
 
-/** Reads the run once per place that shows the chat, and again when an answer in it ends. */
+/** Whether the open chat's run may still turn out to need an approval. */
+export function useRunOfChatIsOpen(): boolean {
+  const runId = useChatStore(runNamedBy)
+  const run = useRunOfChat()
+  return runId !== null && (run === null || isActiveTaskRunStatus(run.status))
+}
+
+/** Reads the run of the open chat, again with each message in it, and every few seconds while a job works on it. */
 export function useReadRunOfChat(): void {
-  const runId = useChatStore((state) => runIdNamedBy(state.currentConversation?.id ?? ''))
+  const runId = useChatStore(runNamedBy)
   const projectId = useChatStore((state) => state.projectId)
   const answering = useChatStore((state) => state.isStreaming)
+  const messages = useChatStore((state) => state.currentConversation?.messages?.length ?? 0)
   useEffect(() => {
     if (!runId || !projectId || answering) return
     void readRunOfChat(projectId, runId)
-    const again = setTimeout(() => {
+    let missed = 0
+    const again = setInterval(() => {
       const view = useRunsOfChats.getState().views[runId]
-      if (view && isActiveTaskRunStatus(view.status)) void readRunOfChat(projectId, runId)
-    }, SETTLES_WITHIN_MS)
-    return () => clearTimeout(again)
-  }, [runId, projectId, answering])
+      if (view ? works(view) : missed++ < READS_WITHOUT_A_VIEW) void readRunOfChat(projectId, runId)
+    }, READ_AGAIN_MS)
+    return () => clearInterval(again)
+  }, [runId, projectId, answering, messages])
 }

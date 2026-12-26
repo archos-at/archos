@@ -40,6 +40,8 @@ it.each([
   ['a person writes', 'org_1', { ...answer, role: 'user' }, run],
   ['the agent asks again', 'org_1', { ...answer, messageType: 'prompt' }, run],
   ['the answer was stopped', 'org_1', { ...answer, metadata: { stopped: true } }, run],
+  ['the turn was refused', 'org_1', { ...answer, metadata: { refused: true } }, run],
+  ['the turn failed', 'org_1', { ...answer, metadata: { routing_decision: 'error' } }, run],
   ['the run has already ended', 'org_1', answer, { ...run, status: 'succeeded' } as TaskRun],
   ['another office writes', 'org_2', answer, run],
 ])('the run goes on waiting or stays as it is when %s', async (_when, organizationId, message, stored) => {

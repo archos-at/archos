@@ -289,6 +289,19 @@ describe('createJob', () => {
     expect(repository.insertDefinition).not.toHaveBeenCalled()
   })
 
+  it('creates nothing for the whole office when the person may not manage templates', async () => {
+    const brief = { output: { format: 'answer' as const, structure: [] }, rules: [], criteria: [], missing: [], folder: null, scope: 'office' as const }
+    vi.mocked(requireProjectAccess).mockImplementation(async (_session, _project, permission) => {
+      if (permission === 'project:skills:manage') throw new Error('forbidden')
+      return { role: 'project-editor' } as never
+    })
+    await expect(createJob(session, PROJECT, { name: 'Für alle', prompt: 'Sammle.', brief } as never)).rejects.toThrow('forbidden')
+    expect(repository.insertDefinition).not.toHaveBeenCalled()
+    vi.mocked(repository.findDefinition).mockResolvedValue(definitionRow())
+    await expect(updateJob(session, PROJECT, 'job-1', { brief } as never)).rejects.toThrow('forbidden')
+    expect(repository.updateDefinition).not.toHaveBeenCalled()
+  })
+
   it('needs project:skills:manage as well to give it a recurring trigger', async () => {
     await createJob(session, PROJECT, {
       name: 'Wochencheck',

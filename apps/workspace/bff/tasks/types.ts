@@ -7,4 +7,8 @@ export const reviewTaskSchema = z.object({
   decision: z.enum(TASK_REVIEWS),
   reason: z.string().trim().max(REVIEW_REASON_MAX_CHARS).optional(),
 })
-export type ReviewTaskInput = z.infer<typeof reviewTaskSchema>
+
+export const appReviewTaskSchema = reviewTaskSchema.extend({
+  release: z.boolean().optional(),
+})
+export type ReviewTaskInput = z.infer<typeof appReviewTaskSchema>

@@ -39,6 +39,7 @@ from .job_status import _current_job_status
 from .job_status import _finalize_cancelled_run
 from .job_status import _update_status_if_not_terminal
 from .report_passes import _bound_card_registry
+from .run_chat_hold import holding_run_chat
 from .run_ledger_fold import RunLedgerFold
 
 logger = logging.getLogger(__name__)
@@ -193,14 +194,15 @@ async def _execute_claimed(scope: JobScope, request: JobRequest) -> None:
         with request_trace_tag_context(request.request_trace_tags or {}):
             async with ExporterManager.from_exporters(exporters).start(context_state=run.state):
                 chat = own_chat_of(request, getattr(config.workflow, "checkpoint_db", None))
-                result = await _run(scope, request, run, agent_cls=agent_cls, models=models, tools=tools, chat=chat)
-                if getattr(result, "pending_interaction", None):
-                    await finish_asking(scope, request, result)
-                    return
-                outcome: JobOutcome = await persist(
-                    scope, request, run, result, agent_cls=agent_cls, models=models, builder=builder, config=config
-                )
-                await finish(scope, request, outcome)
+                async with holding_run_chat(chat, request.job_id):
+                    result = await _run(scope, request, run, agent_cls=agent_cls, models=models, tools=tools, chat=chat)
+                    if getattr(result, "pending_interaction", None):
+                        await finish_asking(scope, request, result)
+                        return
+                    outcome: JobOutcome = await persist(
+                        scope, request, run, result, agent_cls=agent_cls, models=models, builder=builder, config=config
+                    )
+                    await finish(scope, request, outcome)
 
 
 async def _claim(scope: JobScope, request: JobRequest) -> bool:

@@ -70,10 +70,10 @@ async function resolveAttachedSkill(
 async function requireDefinitionAccess(
   session: AuthorizedSession,
   projectId: string,
-  recurring: boolean,
+  managing: boolean,
 ): Promise<void> {
   await requireProjectAccess(session, projectId, 'project:edit')
-  if (recurring) {
+  if (managing) {
     await requireProjectAccess(session, projectId, 'project:skills:manage')
   }
 }
@@ -123,7 +123,7 @@ export async function createJob(
   assertJobsFeatureOn(session)
   const scheduleCron = input.scheduleCron ?? null
   const dueAt = input.dueAt ?? null
-  await requireDefinitionAccess(session, projectId, scheduleCron !== null)
+  await requireDefinitionAccess(session, projectId, scheduleCron !== null || input.brief?.scope === 'office')
 
   const scheduleTimezone = input.scheduleTimezone ?? 'UTC'
   const enabled = input.enabled ?? true
@@ -182,7 +182,8 @@ export async function updateJob(
   if (!existing || existing.projectId !== projectId) throw new NotFoundError('Task not found.')
 
   const scheduleCron = patch.scheduleCron !== undefined ? patch.scheduleCron : existing.scheduleCron
-  await requireDefinitionAccess(session, projectId, scheduleCron !== null)
+  const becomesTemplate = patch.brief?.scope === 'office' && existing.plan.brief?.scope !== 'office'
+  await requireDefinitionAccess(session, projectId, scheduleCron !== null || becomesTemplate)
   await requireMaySeeSubject(session, projectId, existing, 'Task not found.')
   if (patch.pinned !== undefined) await requireProjectAccess(session, projectId, 'project:skills:manage')
   const schedule = await patchedSchedule(existing, patch, () => repository.ranWhenDelegated(jobId, session.organizationId))
@@ -228,9 +229,7 @@ export async function updateJob(
   if (!definition) throw new NotFoundError('Task not found.')
   await syncScheduledRun(definition)
   captureTemplateLink(session, existing, definition)
-  if (patch.brief?.scope === 'office' && existing.plan.brief?.scope !== 'office') {
-    await saveTaskAsTemplate(session, projectId, jobId, {})
-  }
+  if (becomesTemplate) await saveTaskAsTemplate(session, projectId, jobId, {})
   if (patch.pinned && !existing.pinnedAt) {
     captureServer({
       event: 'task_pinned',

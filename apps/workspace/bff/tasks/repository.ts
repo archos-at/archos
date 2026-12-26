@@ -382,7 +382,8 @@ const ACTIVE_RUN_STATUSES = TASK_RUN_LIFECYCLE.liveStates
 export async function closeActiveRun(
   runId: string,
   organizationId: string,
-  patch: Pick<NewTaskRun, 'status' | 'error'>,
+  patch: Pick<NewTaskRun, 'status' | 'error' | 'filingStatus'>,
+  from: readonly TaskRunStatus[] = ACTIVE_RUN_STATUSES,
 ): Promise<TaskRun | null> {
   const db = getDb()
   const [row] = await db
@@ -392,7 +393,7 @@ export async function closeActiveRun(
       and(
         eq(taskRuns.id, runId),
         eq(taskRuns.organizationId, organizationId),
-        inArray(taskRuns.status, [...ACTIVE_RUN_STATUSES]),
+        inArray(taskRuns.status, [...from]),
       ),
     )
     .returning()
@@ -489,6 +490,7 @@ export async function listRejectedReviewsForDefinition(
 export async function findPreviousResult(
   definitionId: string,
   organizationId: string,
+  onlyForItsCreator: boolean,
 ): Promise<{ runAt: Date; report: string } | null> {
   const [row] = await getDb()
     .select({ runAt: taskRuns.createdAt, report: messages.content })
@@ -512,7 +514,9 @@ export async function findPreviousResult(
         eq(taskRuns.status, 'succeeded'),
         sql`${taskRuns.review} IS DISTINCT FROM 'rejected'`,
         sql`btrim(${messages.content}) <> ''`,
-        or(eq(conversations.visibility, 'project'), sql`${taskRuns.plan} -> 'brief' ->> 'scope' = 'me'`),
+        onlyForItsCreator
+          ? or(eq(conversations.visibility, 'project'), sql`${taskRuns.plan} -> 'brief' ->> 'scope' = 'me'`)
+          : eq(conversations.visibility, 'project'),
         isNull(conversations.deletedAt),
         conversationOpenToProjectReaders(),
       ),

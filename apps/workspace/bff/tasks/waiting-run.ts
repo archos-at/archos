@@ -20,14 +20,22 @@ interface WrittenMessage {
   metadata?: Record<string, unknown>
 }
 
+const NO_ANSWER_MARKS = ['stopped', 'refused'] as const
+
+/** A turn that was stopped, refused or failed left its text in the chat, and the question still open. */
+const isAnswer = ({ role, messageType, metadata }: WrittenMessage): boolean =>
+  role === 'assistant' &&
+  messageType === 'agent_response' &&
+  metadata?.routing_decision !== 'error' &&
+  !NO_ANSWER_MARKS.some((mark) => metadata?.[mark] === true)
+
 export async function endRunAnsweredIn(
   organizationId: string,
   conversationId: string,
   message: WrittenMessage,
 ): Promise<void> {
   const runId = runIdNamedBy(conversationId)
-  if (!runId || message.role !== 'assistant' || message.messageType !== 'agent_response') return
-  if (message.metadata?.stopped === true) return
+  if (!runId || !isAnswer(message)) return
   const run = await repository.findRunById(runId)
   if (run?.organizationId !== organizationId || run.status !== 'waiting') return
   await repository.updateRun(run.id, organizationId, { resultMessageId: message.id })

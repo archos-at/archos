@@ -193,7 +193,7 @@ function TaskBoardRow({
         {lastRun && <LastRun projectId={projectId} run={lastRun} />}
       </div>
       <div className="relative z-10 col-start-2 row-start-1 flex justify-end @min-[42rem]/board:col-start-3">
-        {!manage ? null : scheduled ? (
+        {!manage ? null : scheduled || !task.enabled ? (
           <Switch
             checked={task.enabled}
             onCheckedChange={(enabled) => onToggle(task, enabled)}

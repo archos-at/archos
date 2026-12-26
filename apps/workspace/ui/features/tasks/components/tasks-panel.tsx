@@ -333,6 +333,7 @@ export function TasksPanel({
       const restore = () => setRemovedIds((prev) => new Set([...prev].filter((id) => id !== job.id)))
       let undone = false
       const settle = () => {
+        window.removeEventListener('pagehide', settle)
         if (undone) return
         undone = true
         deleteJob(projectId, job.id).then(
@@ -343,6 +344,7 @@ export function TasksPanel({
           },
         )
       }
+      window.addEventListener('pagehide', settle)
       setRemovedIds((prev) => new Set([...prev, job.id]))
       go(TASK_LIST_PLACE, 'replace')
       toast(t('pane.deleted', { name: job.name }), {
@@ -373,7 +375,7 @@ export function TasksPanel({
   const pickedRunHref = pickedRun ? taskThreadHref(projectId, pickedRun) : null
   const pickedRunTaskId = pickedRun?.taskId ?? null
   useEffect(() => {
-    if (pickedRun === null) return
+    if (pickedRun === null || readPlaceFromUrl().runId === null) return
     if (pickedRunHref) router.replace(pickedRunHref)
     else go({ taskId: pickedRunTaskId, runId: null, allRuns: pickedRunTaskId === null }, 'replace')
     // eslint-disable-next-line react-hooks/exhaustive-deps

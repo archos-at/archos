@@ -2,13 +2,14 @@ import 'server-only'
 import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import { recordAuditEvent } from '@/lib/audit/service'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { userHoldsProjectPermissionStrict } from '@/lib/authz/project-membership'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { fileConversationDraft, type FiledConversationDraft } from '@/lib/conversations/draft-filing'
 import type { NewTaskRun, TaskReview, TaskRun } from '@/lib/db/schema/task-model'
 import { bestEffortInbox } from '@/lib/inbox/best-effort'
 import { resolveInboxItemsFor } from '@/lib/inbox/service'
-import { resolvePeople } from '@/lib/sharing/directory'
 import { approvalGroupKey, resultFilesOf } from './approval'
+import { filesAResult } from './brief'
 import { approverOf } from './brief-view'
 import * as repository from './repository'
 import { requireMaySeeSubject } from './subject-access'
@@ -20,8 +21,8 @@ type Filing = Pick<NewTaskRun, 'filingStatus' | 'filingDetail' | 'filedDocumentI
 async function requireApprover(session: AuthorizedSession, run: TaskRun): Promise<void> {
   const approver = approverOf(run)
   if (approver === session.userId) return
-  const stillHere = (await resolvePeople(session.organizationId, [approver])).has(approver)
-  if (!stillHere && run.requesterUserId === session.userId) return
+  const steppingIn = run.requesterUserId === session.userId
+  if (steppingIn && !(await userHoldsProjectPermissionStrict(session, run.projectId, approver, 'project:edit'))) return
   throw new ForbiddenError('Only the person this task names may approve its result')
 }
 
@@ -34,24 +35,30 @@ const datedName = (path: string, day: string): string => {
 const sameName = (error: unknown): boolean =>
   error instanceof ConflictError && (error.details as { reason?: string } | undefined)?.reason === 'same-name'
 
+interface FilingOptions {
+  request?: Request
+  /** The approver confirmed that a result drawn from restricted folders may go to everyone in the project. */
+  release?: boolean
+}
+
 async function fileOne(
   session: AuthorizedSession,
   run: TaskRun,
   conversationId: string,
   path: string,
-  request?: Request,
+  { request, release }: FilingOptions,
 ): Promise<FiledConversationDraft> {
   const folder = run.plan.brief?.folder ?? undefined
   try {
-    return await fileConversationDraft(session, conversationId, { path, folder }, request)
+    return await fileConversationDraft(session, conversationId, { path, folder, release }, request)
   } catch (error) {
     if (!sameName(error)) throw error
     const name = datedName(path, run.createdAt.toISOString().slice(0, 10))
-    return fileConversationDraft(session, conversationId, { path, folder, name, force: true }, request)
+    return fileConversationDraft(session, conversationId, { path, folder, name, release, force: true }, request)
   }
 }
 
-async function fileResult(session: AuthorizedSession, run: TaskRun, request?: Request): Promise<Filing> {
+async function fileResult(session: AuthorizedSession, run: TaskRun, options: FilingOptions): Promise<Filing> {
   const paths = await resultFilesOf(run)
   if (!run.conversationId || paths.length === 0) {
     throw new UnprocessableError('The chat of this run no longer has a file to put into the project', {
@@ -59,7 +66,7 @@ async function fileResult(session: AuthorizedSession, run: TaskRun, request?: Re
     })
   }
   const filed: FiledConversationDraft[] = []
-  for (const path of paths) filed.push(await fileOne(session, run, run.conversationId, path, request))
+  for (const path of paths) filed.push(await fileOne(session, run, run.conversationId, path, options))
   return { filingStatus: 'filed', filingDetail: null, filedDocumentId: filed[0].documentId }
 }
 
@@ -67,12 +74,14 @@ export async function decideApproval(
   session: AuthorizedSession,
   run: TaskRun,
   decision: TaskReview,
-  request?: Request,
+  options: FilingOptions = {},
 ): Promise<Filing | null> {
+  const decided = run.review !== null
+  if (decided && run.filingStatus === 'filed' && filesAResult(run.plan.brief)) throw new ConflictError('This result was already decided')
   if (run.filingStatus !== 'awaiting_approval') return null
-  if (run.review !== null) throw new ConflictError('This result was already decided')
+  if (decided) throw new ConflictError('This result was already decided')
   await requireApprover(session, run)
-  const filing = decision === 'accepted' ? await fileResult(session, run, request) : null
+  const filing = decision === 'accepted' ? await fileResult(session, run, options) : null
   await bestEffortInbox(`settling the approval of run ${run.id}`, run.organizationId, () =>
     resolveInboxItemsFor([
       { organizationId: run.organizationId, recipientUserId: approverOf(run), groupKey: approvalGroupKey(run) },
@@ -97,7 +106,7 @@ export async function reviewTask(
   }
 
   const reason = input.reason?.trim() || null
-  const filing = await decideApproval(session, run, input.decision, request)
+  const filing = await decideApproval(session, run, input.decision, { request, release: input.release })
   const reviewed = await repository.updateRun(run.id, session.organizationId, {
     ...filing,
     review: input.decision,

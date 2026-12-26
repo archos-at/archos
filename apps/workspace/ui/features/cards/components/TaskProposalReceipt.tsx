@@ -73,9 +73,11 @@ function ApproverSelect({
   value,
   viewer,
   onChange,
+  disabled,
 }: {
   projectId: string
   value: string
+  disabled: boolean
   viewer: { id: string; name: string | null } | null
   onChange: (userId: string) => void
 }): JSX.Element {
@@ -98,7 +100,7 @@ function ApproverSelect({
   const known = [...(viewer ? [{ id: viewer.id, label: you(viewer.name) }] : []), ...others]
   const options = known.some((person) => person.id === value) ? known : [...known, { id: value, label: t('brief.someone') }]
   return (
-    <Select value={value} onValueChange={onChange}>
+    <Select value={value} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger size="sm" aria-label={t('brief.label.approval')} className="max-w-full">
         <SelectValue />
       </SelectTrigger>
@@ -183,7 +185,7 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
   const runHref = projectId && created?.run ? runThreadHref(projectId, created.run) : null
   const taskHref = projectId && taskId ? `/app/projects/${encodeURIComponent(projectId)}/automation?schedule=${encodeURIComponent(taskId)}` : null
   const pageHref = projectId ? `/app/projects/${encodeURIComponent(projectId)}/automation` : null
-  const headline = { applied: updates ? 'updated' : created?.run ? 'started' : 'created', dismissed: updates ? 'unchanged' : 'cancelled', failed: 'failed' } as const
+  const headline = { applied: updates ? 'updated' : created?.notStarted ? 'notStarted' : created?.run ? 'started' : 'created', dismissed: updates ? 'unchanged' : 'cancelled', failed: 'failed' } as const
   const chat = useChatStore.getState
 
   return (
@@ -243,6 +245,7 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
                       value={approverId}
                       viewer={user?.id ? { id: user.id, name: user.name ?? null } : null}
                       onChange={setApprover}
+                      disabled={(scope ?? brief.scope) === 'me'}
                     />
                     <span className="text-muted-foreground text-xs">{t('brief.thenFiled', { folder: folderName(t, brief.folder) })}</span>
                   </span>
@@ -257,7 +260,9 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
                   value={scope ?? brief.scope}
                   onValueChange={(next: string) => {
                     const picked = BRIEF_SCOPES.find((one) => one === next)
-                    if (picked) setScope(picked)
+                    if (!picked) return
+                    setScope(picked)
+                    if (picked === 'me' && user?.id && (approver ?? brief.approverUserId)) setApprover(user.id)
                   }}
                 >
                   {BRIEF_SCOPES.map((one) => (

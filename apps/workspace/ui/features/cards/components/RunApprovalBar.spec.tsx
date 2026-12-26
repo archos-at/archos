@@ -1,17 +1,18 @@
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import userEvent from '@testing-library/user-event'
-import { render, screen } from '@/test-utils'
+import { render, screen, waitFor } from '@/test-utils'
 import { server } from '@/mocks/server'
 import type { RunView } from '@/lib/runs/run-ledger-types'
-import { useReadRunOfChat } from '@/features/chat/run-of-chat'
+import { useReadRunOfChat, useRunOfChatIsOpen } from '@/features/chat/run-of-chat'
 import { RunApprovalBar, useApprovalOfFile } from './RunApprovalBar'
 
 const RUN = '0e1b2c3d-1111-4111-8111-111111111111'
+const chat = vi.hoisted(() => ({ id: 's_0e1b2c3d_1111_4111_8111_111111111111', startedByAgent: true, messages: [] as unknown[] }))
 const viewer = vi.hoisted(() => ({ id: 'user_mia' }))
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ user: { id: viewer.id, name: 'Mia' }, isAuthenticated: true }) }))
 vi.mock('@/features/chat/store', () => {
-  const state = { projectId: 'proj-1', isStreaming: false, currentConversation: { id: 's_0e1b2c3d_1111_4111_8111_111111111111' } }
+  const state = { projectId: 'proj-1', isStreaming: false, currentConversation: chat }
   const useChatStore = (selector: (s: typeof state) => unknown) => selector(state)
   useChatStore.getState = () => state
   return { useChatStore }
@@ -32,18 +33,25 @@ const view = (approval: Partial<Approval>, filedDocumentId: string | null = null
 function File({ format }: { format: string }) {
   useReadRunOfChat()
   const run = useApprovalOfFile(format)
-  return run ? <RunApprovalBar run={run} /> : <p>no approval</p>
+  const open = useRunOfChatIsOpen()
+  return run ? <RunApprovalBar run={run} /> : <p>{open ? 'not known yet' : 'no approval'}</p>
 }
 
 let current: RunView
 let reviews: unknown[]
+let reads: number
 
 beforeEach(() => {
   viewer.id = 'user_mia'
   reviews = []
+  reads = 0
+  chat.startedByAgent = true
   current = view({})
   server.use(
-    http.get(`/api/projects/proj-1/runs/${RUN}`, () => HttpResponse.json(current)),
+    http.get(`/api/projects/proj-1/runs/${RUN}`, () => {
+      reads += 1
+      return HttpResponse.json(current)
+    }),
     http.post(`/api/projects/proj-1/runs/${RUN}/review`, async ({ request }) => {
       reviews.push(await request.json())
       current = view({ state: 'filed' }, 'doc-1')
@@ -75,5 +83,42 @@ describe('the result of a run that waits for approval', () => {
     await userEvent.click(await screen.findByRole('button', { name: /Approve and file/ }))
     expect(await screen.findByRole('alert')).toHaveTextContent('Filing did not work')
     expect(screen.getByTestId('run-approve')).toBeInTheDocument()
+  })
+
+  it('appears while someone watches the run end, with no answer of their own in between', async () => {
+    current = { ...view({}), status: 'running', approval: undefined }
+    render(<File format="excel" />)
+    await waitFor(() => expect(reads).toBe(1))
+    expect(screen.getByText('not known yet')).toBeInTheDocument()
+    current = view({})
+    expect(await screen.findByRole('button', { name: /Approve and file/ }, { timeout: 6_000 })).toBeInTheDocument()
+  }, 10_000)
+
+  it('asks for no run in a chat a person started', async () => {
+    chat.startedByAgent = false
+    render(<File format="excel" />)
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect(screen.getByText('no approval')).toBeInTheDocument()
+    expect(reads).toBe(0)
+  })
+
+  it('is filed after a confirmation when it draws on restricted folders', async () => {
+    const refusal = { error: 'restricted', code: 'CONFIDENTIAL_RELEASE_REQUIRED', details: { reason: 'confidential-release', sources: [{ kind: 'folder', name: 'Honorar' }] } }
+    server.use(
+      http.post(`/api/projects/proj-1/runs/${RUN}/review`, async ({ request }) => {
+        const body = (await request.json()) as { release?: boolean }
+        reviews.push(body)
+        if (!body.release) return HttpResponse.json(refusal, { status: 409 })
+        current = view({ state: 'filed' }, 'doc-1')
+        return HttpResponse.json({ run: {} })
+      }),
+    )
+    render(<File format="excel" />)
+    await userEvent.click(await screen.findByRole('button', { name: /Approve and file/ }))
+    expect(await screen.findByTestId('draft-confidential-sources')).toHaveTextContent('Honorar')
+    await userEvent.click(screen.getByTestId('draft-confidential-confirm'))
+    await userEvent.click(screen.getByTestId('draft-confidential-file'))
+    expect(await screen.findByText('Approved, filed in Protokolle')).toBeInTheDocument()
+    expect(reviews.at(-1)).toEqual({ decision: 'accepted', release: true })
   })
 })

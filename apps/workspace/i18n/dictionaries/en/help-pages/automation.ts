@@ -14,7 +14,7 @@ export const automation = {
       'Check the card with the instruction, the sources, the result and the approval, and choose [[tasks.proposal.createAndStart]] or [[tasks.proposal.createOnly]].',
       'Each run is a chat of its own. When {productName} is missing something, it asks there and waits for your answer.',
       'A result that needs approval is filed in the project only once you choose [[tasks.approval.approve]].',
-      'Only people with the admin role in the project can create and change automations.',
+      'Anyone who may work in the project can create automations. Only people with the admin role can give one a schedule.',
     ],
     ask: 'Every Monday at 7, check the open points in this project and sum them up for me.',
   },

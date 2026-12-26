@@ -435,6 +435,22 @@ describe('the task board and the page of a task', () => {
     expect(deleted).toHaveBeenCalledWith('proj-1', 'job-1')
   })
 
+  test('deleting is sent when the page is closed before the notice is gone', async () => {
+    const client = await import('@/adapters/api/jobs-client')
+    const deleted = vi.spyOn(client, 'deleteJob').mockResolvedValue(undefined)
+    renderPanel()
+    await settle()
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('task-board-row'))
+    })
+    fireEvent.click(screen.getByTestId('task-page-delete'))
+    await act(async () => {
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' }))
+    })
+    await act(async () => void window.dispatchEvent(new Event('pagehide')))
+    expect(deleted).toHaveBeenCalledExactlyOnceWith('proj-1', 'job-1')
+  })
+
   test('a `?schedule=` on the URL opens that task as a page in place of the list', async () => {
     window.history.replaceState(null, '', '/?schedule=job-1')
     renderPanel()
