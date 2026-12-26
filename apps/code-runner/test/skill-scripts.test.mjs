@@ -624,3 +624,66 @@ export default async function () {
   });
   assert.match(body.value.refused, /does not fit/);
 });
+
+const noPlans = folders.has("plan-revision") ? false : "SKILLS_DIR holds no plan-revision skill";
+const PLANS = `import { readFile, writeFile } from "node:fs/promises";
+import { planRevision } from "${MOUNT}plan-revision/scripts/plan-revision.js";
+import { sampleDxf } from "${MOUNT}plan-revision/scripts/sample-plans.js";
+const compared = async (before, after, more = {}) => {
+  await writeFile("/workspace/before.dxf", before);
+  await writeFile("/workspace/after.dxf", after);
+  return planRevision({ before: { file: "/workspace/before.dxf" }, after: { file: "/workspace/after.dxf" }, ...more });
+};
+const listed = ({ changes }) => changes.map(({ title, detail }) => [title, detail]);
+const refusal = (asked) => asked().then(() => null, (error) => error.message);
+`;
+
+test("two states of a floor plan give every change once, whatever unit, origin and wall pieces each file was saved with", { skip: noPlans }, async () => {
+  const source = `${PLANS}export default async function () {
+  const same = await compared(sampleDxf("before", { splitWalls: true }), sampleDxf("before", { unit: 0.001 }));
+  const plain = await compared(sampleDxf("before"), sampleDxf("after"));
+  const other = await compared(sampleDxf("before", { shift: [123.4, -56.7], unit: 0.01, splitWalls: true }), sampleDxf("after"));
+  const rebuilt = await compared(sampleDxf("before"), sampleDxf("before").replace(/Wand - Tragend(?=\\n2\\nSOLID(?![\\s\\S]*HATCH))/, "Beton-Wand"));
+  return { rebuilt: [listed(rebuilt), rebuilt.notes.wallsOnAnotherLayer], same: listed(same), plain: listed(plain), other: listed(other), shift: other.laid.shift.map((one) => Math.round(one * 100) / 100) };
+}`;
+  const body = await run("plan revision", source, mountOf("plan-revision"));
+  assert.equal(body.status, "ok", body.stderr);
+  const changes = [
+    ["Fenster entfällt", "Öffnung wird Wand"], ["Raumstempel geändert", "13,05 m² statt 20,70 m²"], ["Wand neu", "3,60 m lang, mit einer Tür"],
+    ["Raumstempel neu", "04 Abstellraum 7,20 m²"], ["Tür versetzt", "um 90 cm"], ["Aufbau geändert", "AW02 statt AW01"],
+  ];
+  assert.deepEqual(body.value, { rebuilt: [[], [{ layer: "Beton-Wand", area: 0.9 }]], same: [], plain: changes, other: changes, shift: [-123.4, 56.7] });
+});
+
+test("the drawing of the changes holds as much new and removed wall as the plans do, and what a person settled", { skip: noPlans }, async () => {
+  const source = `${PLANS}import { readDxf } from "${MOUNT}plan-revision/scripts/read-dxf.js";
+import { netArea } from "${MOUNT}plan-revision/scripts/geometry.js";
+export default async function () {
+  const [before, after] = [sampleDxf("before", { unit: 0.001 }), sampleDxf("after", { unit: 0.001 })];
+  const { changes } = await compared(before, after);
+  const settled = { [changes[5].key]: "unchanged", [changes[4].key]: "open" };
+  const drawn = await compared(before, after, { settled, write: "/workspace/Changes", title: "Ground floor" });
+  const plan = readDxf(await readFile("/workspace/Changes.dxf"));
+  const areas = (layer) => plan.fills.filter((fill) => fill.layer === layer).map(({ loops }) => netArea(loops));
+  const built = areas("PW_NEU").reduce((sum, area) => sum + area, 0);
+  return { unit: plan.unit, new: Math.round(1000 * built) / 1000, gone: areas("PW_ENTFAELLT").some((area) => Math.abs(area - 0.18) < 0.001), stamps: plan.texts.filter(({ layer }) => layer === "PW_ENTFAELLT").map(({ text }) => text), unsure: drawn.unsure, count: drawn.changes.length, grey: plan.texts.some(({ text, layer }) => text === "AW02" && layer === "PW_UNVERAENDERT") };
+}`;
+  const body = await run("plan revision drawn", source, mountOf("plan-revision"));
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, { unit: 0.001, new: 0.99, gone: true, stamps: ["20,70 m²"], unsure: [5], count: 5, grey: true });
+  assert.ok(body.files.some(({ path }) => path === "/workspace/Changes.pdf"));
+});
+
+test("a plan that cannot be compared is refused with what to do, not drawn", { skip: noPlans }, async () => {
+  const source = `${PLANS}export default async function () {
+  const plan = sampleDxf("before");
+  const wider = plan.replace(/\\n(\\d+\\.\\d{6})(?=\\n)/g, (_, value) => "\\n" + (value * 1.37).toFixed(6));
+  return { dwg: await refusal(() => compared("AC1032\\0\\0", plan)), empty: await refusal(() => compared("0\\nSECTION\\n2\\nENTITIES\\n0\\nENDSEC\\n0\\nEOF\\n", plan)), other: await refusal(() => compared(plan, wider)), key: await refusal(() => compared(plan, plan, { settled: { "1/1": "unchanged" } })) };
+}`;
+  const body = await run("plan revision refused", source, mountOf("plan-revision"));
+  assert.equal(body.status, "ok", body.stderr);
+  assert.match(body.value.dwg, /DWG file.*Save as > DXF/);
+  assert.match(body.value.empty, /no drawing/);
+  assert.match(body.value.other, /do not lie on each other/);
+  assert.match(body.value.key, /no change 1\/1/);
+});
