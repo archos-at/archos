@@ -2,6 +2,7 @@
 
 #include "connector_session.hpp"
 #include "devkit.hpp"
+#include "dock_place.hpp"
 #include "installation.hpp"
 #include "page_watch.hpp"
 #include "pages.hpp"
@@ -26,6 +27,8 @@ public:
     static void open ();
     static void openAt (WorkspacePlace place);
     static void toggle ();
+    static void reload ();
+    static void place (DockPlace place);
     static bool isOpen ();
     static bool wasClosedByPerson ();
     static void projectChanged (ProjectWatch::Event event);
@@ -66,6 +69,8 @@ private:
     void leaveLoadingPage ();
     void openWorkspace ();
     void goTo (WorkspacePlace place);
+    void reloadPage ();
+    void dock (DockPlace place);
     void followProject (ProjectWatch::Event event);
     void showUnreachable ();
     void keepPointerShape ();
