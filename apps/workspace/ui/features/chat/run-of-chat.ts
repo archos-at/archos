@@ -4,18 +4,19 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import { useChatStore } from './store'
 import type { RunView } from '@/lib/runs/run-ledger-types'
-import { fetchDatedRunView } from '@/lib/runs/run-view-client'
+import { fetchDatedRunView, RunViewError } from '@/lib/runs/run-view-client'
 import { runIdNamedBy } from '@/lib/tasks/task-thread'
 import { isActiveTaskRunStatus, RUN_STATUSES_WITH_A_JOB } from '@/lib/tasks/task-vocabulary'
 
 const READ_AGAIN_MS = 4_000
-const READS_WITHOUT_A_VIEW = 5
+const READS_AFTER_AN_ANSWER = 8
 
 interface RunsOfChats {
   views: Readonly<Record<string, RunView>>
+  absent: ReadonlySet<string>
 }
 
-const useRunsOfChats = create<RunsOfChats>()(() => ({ views: {} }))
+const useRunsOfChats = create<RunsOfChats>()(() => ({ views: {}, absent: new Set() }))
 const reading = new Map<string, Promise<void>>()
 
 export function readRunOfChat(projectId: string, runId: string): Promise<void> {
@@ -23,7 +24,10 @@ export function readRunOfChat(projectId: string, runId: string): Promise<void> {
   if (underWay) return underWay
   const read = fetchDatedRunView(projectId, runId)
     .then((view) => useRunsOfChats.setState(({ views }) => ({ views: { ...views, [runId]: view } })))
-    .catch(() => undefined)
+    .catch((error: unknown) => {
+      if (!(error instanceof RunViewError) || error.status !== 404) return
+      useRunsOfChats.setState(({ absent }) => ({ absent: new Set([...absent, runId]) }))
+    })
     .finally(() => reading.delete(runId))
   reading.set(runId, read)
   return read
@@ -31,11 +35,17 @@ export function readRunOfChat(projectId: string, runId: string): Promise<void> {
 
 type OpenChat = Pick<ReturnType<typeof useChatStore.getState>, 'currentConversation' | 'projectId'>
 
-/** Every chat's id has the shape of a run's, so the server's mark says which chats a run opened. */
+/** Every chat's id has the shape of a run's, and other chats the agent started have none: only a 404 tells them apart. */
 const runNamedBy = ({ currentConversation, projectId }: OpenChat): string | null =>
   projectId && currentConversation?.startedByAgent ? runIdNamedBy(currentConversation.id) : null
 
-const works = (view: RunView): boolean => RUN_STATUSES_WITH_A_JOB.includes(view.status)
+/** An answer ends its turn before it is saved, and only the save ends a waiting run, so that one is read a few times more. */
+function readsAgain(runId: string, reads: number): boolean {
+  const { views, absent } = useRunsOfChats.getState()
+  if (absent.has(runId)) return false
+  const view = views[runId]
+  return !view || RUN_STATUSES_WITH_A_JOB.includes(view.status) || (view.status === 'waiting' && reads < READS_AFTER_AN_ANSWER)
+}
 
 export function useRunOfChat(): RunView | null {
   const runId = useChatStore(runNamedBy)
@@ -46,22 +56,21 @@ export function useRunOfChat(): RunView | null {
 export function useRunOfChatIsOpen(): boolean {
   const runId = useChatStore(runNamedBy)
   const run = useRunOfChat()
-  return runId !== null && (run === null || isActiveTaskRunStatus(run.status))
+  const absent = useRunsOfChats((state) => runId !== null && state.absent.has(runId))
+  return runId !== null && !absent && (run === null || isActiveTaskRunStatus(run.status))
 }
 
-/** Reads the run of the open chat, again with each message in it, and every few seconds while a job works on it. */
 export function useReadRunOfChat(): void {
   const runId = useChatStore(runNamedBy)
   const projectId = useChatStore((state) => state.projectId)
   const answering = useChatStore((state) => state.isStreaming)
   const messages = useChatStore((state) => state.currentConversation?.messages?.length ?? 0)
   useEffect(() => {
-    if (!runId || !projectId || answering) return
+    if (!runId || !projectId || answering || useRunsOfChats.getState().absent.has(runId)) return
     void readRunOfChat(projectId, runId)
-    let missed = 0
+    let reads = 0
     const again = setInterval(() => {
-      const view = useRunsOfChats.getState().views[runId]
-      if (view ? works(view) : missed++ < READS_WITHOUT_A_VIEW) void readRunOfChat(projectId, runId)
+      if (readsAgain(runId, reads++)) void readRunOfChat(projectId, runId)
     }, READ_AGAIN_MS)
     return () => clearInterval(again)
   }, [runId, projectId, answering, messages])

@@ -108,6 +108,19 @@ describe('an automation proposed in the chat', () => {
     await waitFor(() => expect(applied).toEqual([{ task: { scope: 'me', approverUserId: 'user_me', start: true } }]))
   })
 
+  it('offers the whole office only to a person who may give it a template', async () => {
+    server.use(
+      http.get('/api/projects/proj-1/members', () =>
+        HttpResponse.json({ members: [{ userId: 'user_me', name: 'Mia Huber', email: 'mia@example.test', profilePictureUrl: null, role: 'project-editor', officeAccess: false }] }),
+      ),
+    )
+    serve(proposal())
+    render(card)
+    await screen.findByRole('button', { name: /Create and start/ })
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Whole office' })).toBeDisabled())
+    expect(screen.getByRole('radio', { name: 'Only me' })).toBeEnabled()
+  })
+
   it('says when the first run could not start', async () => {
     const keptAnswer = { task: { id: 'def-1' }, run: { id: 'run-1', status: 'error', conversationId: null } }
     serve(proposal(decidedByAnna('applied', [{ label: 'Offene Punkte', ok: true, keptAnswer }])))

@@ -167,6 +167,12 @@ describe('a run whose file waits for approval', () => {
     expect(vi.mocked(repository.closeActiveRun).mock.calls[0][2]).toMatchObject({ status: 'succeeded', filingStatus: 'awaiting_approval' })
   })
 
+  it('ends without waiting when it wrote no file', async () => {
+    vi.mocked(listDraftPathsInBackend).mockResolvedValueOnce([])
+    const { run: ended } = await complete(filing, { status: 'success', report: 'Diese Woche gibt es keine offenen Punkte.' })
+    expect([ended.status, ended.filingStatus]).toEqual(['succeeded', undefined])
+  })
+
   it('stays open while its files cannot be listed, so the approval is not lost', async () => {
     vi.mocked(listDraftPathsInBackend).mockRejectedValueOnce(new Error('drafts down'))
     await expect(completeRunForOutcome(filing, { status: 'success', report: 'Fertig.' })).rejects.toThrow('drafts down')

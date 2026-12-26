@@ -45,6 +45,7 @@ beforeEach(() => {
   viewer.id = 'user_mia'
   reviews = []
   reads = 0
+  chat.id = 's_0e1b2c3d_1111_4111_8111_111111111111'
   chat.startedByAgent = true
   current = view({})
   server.use(
@@ -92,6 +93,28 @@ describe('the result of a run that waits for approval', () => {
     expect(screen.getByText('not known yet')).toBeInTheDocument()
     current = view({})
     expect(await screen.findByRole('button', { name: /Approve and file/ }, { timeout: 6_000 })).toBeInTheDocument()
+  }, 10_000)
+
+  it('appears after a waiting run was answered, though the first read still says it waits', async () => {
+    current = { ...view({}), status: 'waiting', approval: undefined }
+    render(<File format="excel" />)
+    await waitFor(() => expect(reads).toBe(1))
+    current = view({})
+    expect(await screen.findByRole('button', { name: /Approve and file/ }, { timeout: 6_000 })).toBeInTheDocument()
+  }, 10_000)
+
+  it('leaves the file to be filed as usual in a chat the agent started without a run, and stops asking', async () => {
+    chat.id = 's_0e1b2c3d_1111_4111_8111_222222222222'
+    server.use(
+      http.get('/api/projects/proj-1/runs/:run', () => {
+        reads += 1
+        return HttpResponse.json({ error: 'gone' }, { status: 404 })
+      }),
+    )
+    render(<File format="excel" />)
+    expect(await screen.findByText('no approval')).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 4_500))
+    expect(reads).toBe(1)
   }, 10_000)
 
   it('asks for no run in a chat a person started', async () => {

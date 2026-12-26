@@ -68,34 +68,39 @@ function Lines({ lines }: { lines: TaskBrief['rules'] }): JSX.Element {
 
 const maySign = (person: ProjectMember): boolean => person.officeAccess === true || person.role !== 'project-viewer'
 
-function ApproverSelect({
-  projectId,
-  value,
-  viewer,
-  onChange,
-  disabled,
-}: {
-  projectId: string
-  value: string
-  disabled: boolean
-  viewer: { id: string; name: string | null } | null
-  onChange: (userId: string) => void
-}): JSX.Element {
-  const t = useTranslations(tasksCopy)
+function usePeople(projectId: string | null): readonly ProjectMember[] {
   const [people, setPeople] = useState<readonly ProjectMember[]>([])
   useEffect(() => {
+    if (!projectId) return
     let current = true
     listPeopleWithAccess(projectId).then(
-      (found) => current && setPeople(found.filter(maySign)),
+      (found) => current && setPeople(found),
       () => undefined
     )
     return () => {
       current = false
     }
   }, [projectId])
+  return people
+}
+
+function ApproverSelect({
+  people,
+  value,
+  viewer,
+  onChange,
+  disabled,
+}: {
+  people: readonly ProjectMember[]
+  value: string
+  disabled: boolean
+  viewer: { id: string; name: string | null } | null
+  onChange: (userId: string) => void
+}): JSX.Element {
+  const t = useTranslations(tasksCopy)
   const you = (name: string | null): string => (name ? t('brief.you', { name }) : t('brief.yourself'))
   const others = people
-    .filter((person) => person.userId !== viewer?.id)
+    .filter((person) => maySign(person) && person.userId !== viewer?.id)
     .map((person) => ({ id: person.userId, label: person.name }))
   const known = [...(viewer ? [{ id: viewer.id, label: you(viewer.name) }] : []), ...others]
   const options = known.some((person) => person.id === value) ? known : [...known, { id: value, label: t('brief.someone') }]
@@ -173,9 +178,14 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
   const [approver, setApprover] = useState<string | null>(null)
   const [scope, setScope] = useState<BriefScope | null>(null)
   const owner = before?.createdBy ?? proposal?.onBehalfOf ?? user?.id ?? null
-  const approverId = approver ?? brief?.approverUserId ?? owner
+  const people = usePeople(brief && proposal?.status === 'proposed' ? projectId : null)
+  const viewerHere = people.find((person) => person.userId === user?.id)
+  const mayShareWithOffice = !viewerHere || viewerHere.officeAccess === true || viewerHere.role === 'project-admin'
+  const onlyMine = (scope ?? brief?.scope) === 'me'
+  const named = approver ?? brief?.approverUserId ?? null
+  const approverId = onlyMine && user?.id ? user.id : (named ?? owner)
   const choices: TaskChoices = {
-    ...(approver ? { approverUserId: approver } : {}),
+    ...(onlyMine && named && user?.id ? { approverUserId: user.id } : approver ? { approverUserId: approver } : {}),
     ...(scope ? { scope } : {}),
   }
 
@@ -241,11 +251,11 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
                 <Row row="approval" changed={changed}>
                   <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
                     <ApproverSelect
-                      projectId={projectId}
+                      people={people}
                       value={approverId}
                       viewer={user?.id ? { id: user.id, name: user.name ?? null } : null}
                       onChange={setApprover}
-                      disabled={(scope ?? brief.scope) === 'me'}
+                      disabled={onlyMine}
                     />
                     <span className="text-muted-foreground text-xs">{t('brief.thenFiled', { folder: folderName(t, brief.folder) })}</span>
                   </span>
@@ -260,13 +270,11 @@ export function TaskProposalReceipt({ proposalId, operation, input, title }: Ope
                   value={scope ?? brief.scope}
                   onValueChange={(next: string) => {
                     const picked = BRIEF_SCOPES.find((one) => one === next)
-                    if (!picked) return
-                    setScope(picked)
-                    if (picked === 'me' && user?.id && (approver ?? brief.approverUserId)) setApprover(user.id)
+                    if (picked) setScope(picked)
                   }}
                 >
                   {BRIEF_SCOPES.map((one) => (
-                    <ToggleGroupItem key={one} value={one}>
+                    <ToggleGroupItem key={one} value={one} disabled={one === 'office' && !mayShareWithOffice}>
                       {t(`brief.scope.${one}`)}
                     </ToggleGroupItem>
                   ))}

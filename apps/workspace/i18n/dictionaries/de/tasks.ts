@@ -181,6 +181,7 @@ export const tasks: typeof en.tasks = {
     run: 'Jetzt ausführen: {name}',
     start: 'Starten',
     schedule: 'Zeitplan von „{name}“',
+    resume: '„{name}“ fortsetzen',
     paused: 'pausiert',
     allRuns: 'Alle Läufe',
   },

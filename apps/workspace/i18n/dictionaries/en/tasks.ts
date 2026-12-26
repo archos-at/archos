@@ -179,6 +179,7 @@ export const tasks = {
     run: 'Run now: {name}',
     start: 'Start',
     schedule: 'Schedule of “{name}”',
+    resume: 'Resume “{name}”',
     paused: 'paused',
     allRuns: 'All runs',
   },

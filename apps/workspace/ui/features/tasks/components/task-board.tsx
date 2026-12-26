@@ -197,7 +197,7 @@ function TaskBoardRow({
           <Switch
             checked={task.enabled}
             onCheckedChange={(enabled) => onToggle(task, enabled)}
-            aria-label={t('board.schedule', { name: task.name })}
+            aria-label={t(scheduled ? 'board.schedule' : 'board.resume', { name: task.name })}
             data-testid="task-board-toggle"
           />
         ) : (
