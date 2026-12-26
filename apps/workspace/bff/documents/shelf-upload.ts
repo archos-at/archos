@@ -68,7 +68,6 @@ export interface ShelfUploadInput {
   folderId: string | null
   originPath?: string | null
   screeningRelease?: boolean
-  /** The uploader lets the project see an e-mail nothing screens. */
   mailRelease?: boolean
   uploadBatchId?: string | null
   revisionOf?: string | null
