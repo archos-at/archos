@@ -1,5 +1,5 @@
 import { forwardRef, useSyncExternalStore, type AnchorHTMLAttributes, type JSX, type MouseEvent } from 'react'
-import { act, fireEvent, render, screen, waitFor, within } from '@/test-utils'
+import { fireEvent, render, screen, waitFor, within } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { automationFetch, AUTOMATION_PROJECT_ID, FIXTURE_TEMPLATES, fixtureTasks } from '@/app/dev/_fixtures/automation'
 
@@ -75,12 +75,10 @@ function AutomationRoutes(): JSX.Element {
 
 let consoleErrors: unknown[][] = []
 let unexpectedRequests: string[] = []
-let held: { path: string; release: () => void; gate: Promise<void> } | null = null
 
 beforeEach(() => {
   consoleErrors = []
   unexpectedRequests = []
-  held = null
   vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
     consoleErrors.push(args)
   })
@@ -89,14 +87,11 @@ beforeEach(() => {
     return Response.json({ error: 'not in the automation fixture' }, { status: 404 })
   })
   vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
-    const raw = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-    if (held && new URL(raw, window.location.origin).pathname === held.path) await held.gate
     return backend(input, init)
   })
 })
 
 afterEach(() => {
-  held?.release()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
   window.history.replaceState(null, '', '/')
@@ -110,18 +105,6 @@ function open(place: keyof typeof PLACES) {
 function expectCleanConsole() {
   expect(consoleErrors.map((args) => args.map(String).join(' '))).toEqual([])
   expect(unexpectedRequests).toEqual([])
-}
-
-function holdResponse(path: string): () => void {
-  let release = () => {}
-  const gate = new Promise<void>((resolve) => {
-    release = resolve
-  })
-  held = { path, gate, release }
-  return () => {
-    held = null
-    release()
-  }
 }
 
 /** The place the section nav marks: exactly one link is the current page, and the word rule stands under it alone. */
@@ -286,41 +269,14 @@ describe('a task from the wizard to its deletion', () => {
   })
 })
 
-describe('a run page', () => {
-  test('shows the request, the result and what to do next, and never the previous run’s report while the next one loads', async () => {
+describe('the list of runs', () => {
+  test('a click on a run opens its chat', async () => {
     open('tasks')
     fireEvent.click(await screen.findByTestId('task-board-runs'))
     await screen.findByTestId('task-runs-page')
-    fireEvent.click(await screen.findByRole('button', { name: /Stellplatznachweis Bauteil B/ }))
-
-    const page = await screen.findByTestId('run-page')
-    expect(within(page).getByRole('heading', { level: 2 })).toHaveTextContent('Stellplatznachweis Bauteil B')
-    expect(within(page).getByRole('region', { name: 'Request' })).toHaveTextContent('Prüfe, ob die Stellplätze in der Tiefgarage')
-    const result = within(page).getByTestId('run-result')
-    expect(await within(result).findByTestId('run-result-report')).toHaveTextContent('Die Stellplätze reichen')
-    expect(within(result).getByTestId('run-result-actions')).toBeInTheDocument()
-    expect(within(page).getByTestId('run-page-promote')).toHaveTextContent('Save as a task')
-
-    fireEvent.click(within(page).getByTestId('run-page-back'))
-    await screen.findByTestId('task-runs-page')
-    fireEvent.click(await screen.findByRole('button', { name: /Belichtung Bauteil A/ }))
-    const next = await screen.findByTestId('run-page')
-    expect(await within(next).findByTestId('run-result-report')).toHaveTextContent('Zwei Räume sind zu knapp belichtet')
-
-    const release = holdResponse(`/api/projects/${AUTOMATION_PROJECT_ID}/runs/r-chat-1`)
-    act(() => {
-      window.history.replaceState(null, '', `${PLACES.tasks}?task=r-chat-1`)
-      window.dispatchEvent(new PopStateEvent('popstate'))
-    })
-    const back = screen.getByTestId('run-page')
-    await waitFor(() => expect(within(back).getByRole('heading', { level: 2 })).toHaveTextContent('Stellplatznachweis Bauteil B'))
-    expect(within(back).getByTestId('run-result-loading')).toBeInTheDocument()
-    expect(back).not.toHaveTextContent('Zwei Räume sind zu knapp belichtet')
-    expect(within(back).queryByTestId('run-result-report')).not.toBeInTheDocument()
-
-    await act(async () => release())
-    expect(await within(back).findByTestId('run-result-report')).toHaveTextContent('Die Stellplätze reichen')
-    expect(back).not.toHaveTextContent('Zwei Räume sind zu knapp belichtet')
+    fireEvent.click(await screen.findByRole('link', { name: /Stellplatznachweis Bauteil B/ }))
+    expect(window.location.pathname).toBe(`/app/projects/${AUTOMATION_PROJECT_ID}/chat`)
+    expect(new URLSearchParams(window.location.search).get('session')).toBe('c-r-chat-1')
 
     expectCleanConsole()
   })

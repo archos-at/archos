@@ -12,7 +12,7 @@ export const automation = {
       'In your project, open [[nav.sections.automation]] and choose [[tasks.create.task]].',
       'Write the instruction like a chat message and choose [[jobs.builder.next]].',
       'Decide whether the task runs once, repeatedly or only when you start it.',
-      'Look everything over once more and create the task. You will find its results with the task.',
+      'Look everything over once more and create the task. Each run is a chat of its own, which you open from the task.',
       'Only people with the admin role in the project can create and change tasks.',
     ],
     ask: 'Every Monday at 7, check the open points in this project and sum them up for me.',

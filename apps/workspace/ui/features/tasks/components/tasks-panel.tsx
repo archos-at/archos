@@ -15,7 +15,7 @@ import { toast } from 'sonner'
 import { useSwapFade } from '@/hooks/use-swap-fade'
 import { cn } from '@/lib/utils'
 import { AutomationPlaces } from './automation-places'
-import { RunPage } from './run-page'
+import { RunLinkNotice } from './run-link-notice'
 import { TaskBoard } from './task-board'
 import { TaskPage } from './task-page'
 import { draftFromTemplate } from '../lib/template-draft'
@@ -32,7 +32,7 @@ import {
 } from '../lib/panel-url'
 import { TaskList } from './task-list'
 import { runProblem } from '../lib/run-problem'
-import { type TaskFilter, type TaskRunView } from '../lib/task-view'
+import { taskThreadHref, type TaskFilter, type TaskRunView } from '../lib/task-view'
 
 const RUN_LIST_PAGE = 200
 
@@ -81,7 +81,6 @@ export function TasksPanel({
   const pendingRef = useRef(false)
   const generationRef = useRef(0)
   const projectIdRef = useRef(projectId)
-  const runEverResolvedRef = useRef(false)
 
   const go = useCallback((next: PanelPlace, how: 'push' | 'replace' = 'push') => {
     setPlace(next)
@@ -218,11 +217,6 @@ export function TasksPanel({
 
   const openTask = useCallback((job: Job) => go({ taskId: job.id, runId: null, allRuns: false }), [go])
 
-  const openRun = useCallback(
-    (run: TaskRunView) => go({ taskId: null, runId: run.id, allRuns: false }),
-    [go],
-  )
-
   const openCreate = useCallback(() => {
     setEditing(null)
     setWizardDraft(null)
@@ -315,23 +309,24 @@ export function TasksPanel({
     go(TASK_LIST_PLACE, 'replace')
   }, [go])
 
-  const handlePromoteToTask = useCallback((draft: ScheduleDraft) => {
-    setWizardDraft(draft)
+  const saveRunAsTask = useCallback((run: TaskRunView) => {
+    setWizardDraft({ name: run.title, prompt: run.goal ?? '' })
     setEditing(null)
     setMode('wizard')
   }, [])
 
   const pickedRun = place.runId === null ? null : (tasks.find((row) => row.id === place.runId) ?? null)
-  const shownTaskId = place.taskId ?? pickedRun?.taskId ?? null
+  const shownTaskId = place.taskId
   const shownTask = shownTaskId === null ? null : (jobs.find((job) => job.id === shownTaskId) ?? null)
 
+  const pickedRunHref = pickedRun ? taskThreadHref(projectId, pickedRun) : null
+  const pickedRunTaskId = pickedRun?.taskId ?? null
   useEffect(() => {
-    runEverResolvedRef.current = false
-  }, [place.runId])
-
-  useEffect(() => {
-    if (pickedRun !== null) runEverResolvedRef.current = true
-  }, [pickedRun])
+    if (pickedRun === null) return
+    if (pickedRunHref) router.replace(pickedRunHref)
+    else go({ taskId: pickedRunTaskId, runId: null, allRuns: pickedRunTaskId === null }, 'replace')
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pickedRun?.id, pickedRunHref, pickedRunTaskId])
 
   const isList = mode === 'list'
   const view = shownTask ? 'task' : place.runId !== null ? 'run' : place.allRuns ? 'runs' : 'board'
@@ -364,12 +359,13 @@ export function TasksPanel({
 
   const feed = (
     <TaskList
+      projectId={projectId}
       tasks={tasks}
       loading={loading}
       failed={failed}
       filter={filter}
       onFilterChange={setFilter}
-      onSelectTask={openRun}
+      onSaveAsTask={canManageJobs ? saveRunAsTask : undefined}
       onRetry={reload}
     />
   )
@@ -423,24 +419,16 @@ export function TasksPanel({
                 task={shownTask}
                 lastRun={lastRunOf(shownTask.id)}
                 lastGroundedRun={groundedRunOf(shownTask.id)}
-                pickedRunId={place.runId}
-                pickedRun={pickedRun}
                 canManage={canManageJobs}
                 onChanged={handleJobChanged}
                 onDeleted={handleJobDeleted}
                 onEdit={openEdit}
                 onRan={() => void load(true)}
-                onPickRun={(run) => go({ taskId: shownTask.id, runId: run?.id ?? null, allRuns: false }, 'replace')}
                 onBack={() => go(TASK_LIST_PLACE)}
               />
             ) : view === 'run' ? (
-              <RunPage
-                projectId={projectId}
-                run={pickedRun}
-                resolving={loading}
-                goneReason={runEverResolvedRef.current ? 'deleted' : 'unresolved'}
-                canManageJobs={canManageJobs}
-                onPromoteToTask={handlePromoteToTask}
+              <RunLinkNotice
+                resolving={loading || pickedRun !== null}
                 onBack={() => go({ taskId: null, runId: null, allRuns: true })}
               />
             ) : view === 'runs' ? (

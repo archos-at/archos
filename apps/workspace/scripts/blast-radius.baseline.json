@@ -266,6 +266,7 @@
   "bff/conversations/restricted-egress.ts": 416,
   "bff/conversations/restricted-use-repository.ts": 683,
   "bff/conversations/restricted-use.ts": 680,
+  "bff/conversations/run-chat-rows.ts": 703,
   "bff/conversations/shelf-titles.ts": 573,
   "bff/conversations/tags.ts": 278,
   "bff/conversations/temporary-repository.ts": 343,

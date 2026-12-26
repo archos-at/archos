@@ -21,7 +21,6 @@ export const runs: typeof en.runs = {
     waiting: 'Antworten Sie unten im Verlauf',
     doneFiled: 'Bericht abgelegt in Projekt › Berichte',
     doneInline: 'Der Bericht liegt hier im Verlauf',
-    doneAbove: 'Der Bericht steht oben',
     failed: 'Fehlgeschlagen: {reason}',
     cancelled: 'auf Ihren Wunsch beendet',
     interrupted: 'Bericht aus dem Vorhandenen geschrieben',

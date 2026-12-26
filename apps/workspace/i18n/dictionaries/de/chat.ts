@@ -201,6 +201,7 @@ export const chat: typeof en.chat = {
     evening: 'Guten Abend',
     withName: '{greeting}, {name}.',
   },
+  sentAutomatically: 'Automatisch gesendet · {time}',
   roles: {
     input: 'Eingabe',
     result: 'Ergebnis',

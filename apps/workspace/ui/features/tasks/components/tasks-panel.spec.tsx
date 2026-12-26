@@ -7,6 +7,12 @@ import type { Job } from '@/adapters/api/jobs-client'
 import { TASKS_POLL_MS, TasksPanel } from './tasks-panel'
 import type { TaskRunView } from '../lib/task-view'
 
+const replace = vi.hoisted(() => vi.fn())
+vi.mock('next/navigation', async (importOriginal) => {
+  const router = { push: vi.fn(), replace, refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }
+  return { ...(await importOriginal<typeof import('next/navigation')>()), useRouter: () => router }
+})
+
 vi.mock('@/components/shell/project-section-frame', () => ({
   ProjectSectionActions: ({ children }: { children: ReactNode }) => <>{children}</>,
   ProjectSectionTabs: ({ children }: { children: ReactNode }) => <>{children}</>,
@@ -140,6 +146,7 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
+  replace.mockReset()
   vi.useRealTimers()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -337,45 +344,44 @@ describe('the views', () => {
 })
 
 describe('a run and its deep link', () => {
-  test('a `?task=` on the URL opens that run as a page, not as a drawer', async () => {
-    window.history.replaceState(null, '', '/?task=task-1')
-    renderPanel()
-    await settle()
-    const page = screen.getByTestId('run-page')
-    expect(within(page).getByRole('heading', { level: 2 })).toHaveTextContent('Aktenvermerk Fluchtwege')
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-  })
-
-  test('a `?task=` naming a run of a task opens the task with that run shown', async () => {
-    tasks = [row({ id: 'run-9', taskId: 'job-1', status: 'succeeded' })]
+  test('a `?task=` on the URL goes on to the chat of that run', async () => {
+    tasks = [row({ id: 'run-9', taskId: 'job-1', conversationId: 's_run_9' })]
     window.history.replaceState(null, '', '/?task=run-9')
     renderPanel()
     await settle()
-    expect(within(screen.getByTestId('task-page')).getByRole('heading', { level: 2 })).toHaveTextContent('Wöchentlicher Brandschutz-Scan')
-    expect(screen.getByTestId('run-result')).toHaveAttribute('data-run-id', 'run-9')
+    expect(replace).toHaveBeenCalledWith('/app/projects/proj-1/chat?session=s_run_9')
   })
 
-  test('opening a run from the feed puts it on the URL, and going back returns to the feed', async () => {
+  test('a run without a chat leads to its task instead', async () => {
+    tasks = [row({ id: 'run-9', taskId: 'job-1', status: 'skipped', conversationId: null })]
+    window.history.replaceState(null, '', '/?task=run-9')
     renderPanel()
     await settle()
-    await openAllRuns()
-    expect(new URL(window.location.href).searchParams.get('view')).toBe('runs')
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('task-row'))
-    })
-    expect(new URL(window.location.href).searchParams.get('task')).toBe('task-1')
-    await act(async () => {
-      fireEvent.click(screen.getByTestId('run-page-back'))
-    })
-    expect(new URL(window.location.href).searchParams.get('task')).toBeNull()
-    expect(screen.getByTestId('task-list')).toBeInTheDocument()
+    expect(replace).not.toHaveBeenCalled()
+    expect(within(screen.getByTestId('task-page')).getByRole('heading', { level: 2 })).toHaveTextContent('Wöchentlicher Brandschutz-Scan')
+    expect(new URL(window.location.href).searchParams.get('schedule')).toBe('job-1')
   })
 
-  test('a link naming no row here says "not here", not "deleted"', async () => {
+  test('a link naming no row here says so, and leads back to every run', async () => {
     window.history.replaceState(null, '', '/?task=elsewhere')
     renderPanel()
     await settle()
     expect(screen.getByText(/could not be found here/i)).toBeInTheDocument()
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('run-link-back'))
+    })
+    expect(screen.getByTestId('task-list')).toBeInTheDocument()
+  })
+
+  test('saving a run as a task fills the builder with its request', async () => {
+    tasks = [row({ goal: 'Fasse die Fluchtweglängen zusammen' })]
+    renderPanel()
+    await settle()
+    await openAllRuns()
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('task-row-promote'))
+    })
+    expect(screen.getByTestId('schedule-wizard')).toHaveTextContent('Aktenvermerk Fluchtwege')
   })
 })
 

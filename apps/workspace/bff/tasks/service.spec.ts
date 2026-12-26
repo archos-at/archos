@@ -11,6 +11,7 @@ vi.mock('./repository', () => ({
   updateRun: vi.fn(),
   closeActiveRun: vi.fn(),
   listRejectedReviewsForDefinition: vi.fn(),
+  findPreviousResult: vi.fn(),
   findRunById: vi.fn(),
 }))
 vi.mock('./basis-access', () => ({ readableBasis: vi.fn(async () => new Map()), sessionBasisReader: vi.fn((session: { userId: string }, projectId: string) => ({ userId: session.userId, projectId })) }))
@@ -48,6 +49,9 @@ import {
   completeRunForOutcome,
   PREVIOUS_DECISIONS_HEADER,
   previousDecisionsBlock,
+  PREVIOUS_RESULT_HEADER,
+  PREVIOUS_RESULT_MAX_CHARS,
+  previousResultBlock,
   recordRunOutcome,
   reviewTask,
   toTaskRunViews,
@@ -180,6 +184,39 @@ describe('reviewTask', () => {
     vi.mocked(repository.findRunInProject).mockResolvedValueOnce(null)
 
     await expect(reviewTask(reviewer, 'proj-1', 'run-x', { decision: 'accepted' })).rejects.toBeInstanceOf(NotFoundError)
+  })
+})
+
+describe('previousResultBlock', () => {
+  const runAt = new Date('2026-12-14T07:00:00Z')
+
+  it('quotes the last result with its date, as something to compare with', async () => {
+    vi.mocked(repository.findPreviousResult).mockResolvedValueOnce({ runAt, report: 'Drei neue Pläne.' })
+
+    const block = await previousResultBlock(definition, 48_000)
+
+    expect(repository.findPreviousResult).toHaveBeenCalledWith('job-1', 'org_1')
+    expect(block.startsWith(`### ${PREVIOUS_RESULT_HEADER}`)).toBe(true)
+    expect(block).toContain('2026-12-14T07:00:00.000Z')
+    expect(block).toContain('<previous_result>\nDrei neue Pläne.\n</previous_result>')
+  })
+
+  it('stays within its bound and within the room, and is left out when there is hardly any', async () => {
+    const report = 'x'.repeat(100_000)
+    vi.mocked(repository.findPreviousResult).mockResolvedValue({ runAt, report })
+
+    expect((await previousResultBlock(definition, 48_000)).match(/x+/)?.[0]).toHaveLength(PREVIOUS_RESULT_MAX_CHARS)
+    expect((await previousResultBlock(definition, 2_000)).length).toBeLessThanOrEqual(2_000)
+    expect(await previousResultBlock(definition, 600)).toBe('')
+  })
+
+  it('is empty on the first run, and never stops a run from firing', async () => {
+    vi.mocked(repository.findPreviousResult).mockResolvedValueOnce(null)
+    expect(await previousResultBlock(definition, 48_000)).toBe('')
+
+    vi.mocked(repository.findPreviousResult).mockRejectedValueOnce(new Error('db gone'))
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    expect(await previousResultBlock(definition, 48_000)).toBe('')
   })
 })
 

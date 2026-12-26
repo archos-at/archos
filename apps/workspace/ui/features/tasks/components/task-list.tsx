@@ -25,22 +25,24 @@ import {
 import { TaskRunRow } from './task-run-row'
 
 export interface TaskListProps {
+  projectId: string
   tasks: readonly TaskRunView[]
   loading?: boolean
   failed?: boolean
   filter: TaskFilter
   onFilterChange: (filter: TaskFilter) => void
-  onSelectTask: (task: TaskRunView) => void
+  onSaveAsTask?: (task: TaskRunView) => void
   onRetry?: () => void
 }
 
 export function TaskList({
+  projectId,
   tasks,
   loading,
   failed,
   filter,
   onFilterChange,
-  onSelectTask,
+  onSaveAsTask,
   onRetry,
 }: TaskListProps): JSX.Element {
   const t = useTranslations(tasksCopy)
@@ -153,7 +155,7 @@ export function TaskList({
                   </SectionLabel>
                   <ul className="bg-sheet overflow-hidden rounded-lg shadow-sm" data-testid="task-rows">
                     {group.tasks.map((task) => (
-                      <TaskRunRow key={task.id} task={task} onSelect={onSelectTask} />
+                      <TaskRunRow key={task.id} projectId={projectId} task={task} onSaveAsTask={onSaveAsTask} />
                     ))}
                   </ul>
                 </motion.section>

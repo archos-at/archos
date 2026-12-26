@@ -12,7 +12,7 @@ export const automation: typeof en.helpPages.features.automation = {
       'Öffnen Sie im Projekt [[nav.sections.automation]] und wählen Sie [[tasks.create.task]].',
       'Schreiben Sie den Auftrag wie eine Nachricht im Chat und wählen Sie [[jobs.builder.next]].',
       'Legen Sie fest, ob die Aufgabe einmal, regelmäßig oder nur auf Knopfdruck laufen soll.',
-      'Sehen Sie alles noch einmal durch und legen Sie die Aufgabe an. Die Ergebnisse finden Sie dann bei dieser Aufgabe.',
+      'Sehen Sie alles noch einmal durch und legen Sie die Aufgabe an. Jeder Lauf ist ein eigener Chat, den Sie bei dieser Aufgabe öffnen.',
       'Aufgaben anlegen und ändern können nur Personen mit der Rolle Administrator im Projekt.',
     ],
     ask: 'Prüf jeden Montag um 7 Uhr die offenen Punkte in diesem Projekt und fass sie mir zusammen.',
