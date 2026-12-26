@@ -1,4 +1,4 @@
--- Reverse 0400. Lossy: waiting runs end as interrupted, open approvals and result messages go, and templates lose their brief.
+-- Reverse 0402. Lossy: waiting runs end as interrupted, open approvals and result messages go, and templates lose their brief.
 UPDATE "task_runs" SET "status" = 'interrupted', "finished_at" = now() WHERE "status" = 'waiting';
 --> statement-breakpoint
 UPDATE "task_runs" SET "filing_status" = NULL WHERE "filing_status" = 'awaiting_approval';

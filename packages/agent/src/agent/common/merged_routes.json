@@ -857,6 +857,7 @@
       "routes": {
         "saved-searches": "saved-search-list",
         "release-notes": "release-note-list",
+        "help": "help-get",
         "user": "user-preference-get",
         "push": "push-preference-get",
         "push-devices": "push-device-list",
@@ -4094,6 +4095,14 @@
       ],
       "body": true
     },
+    "help-get": {
+      "query": [
+        "page",
+        "query",
+        "projectId",
+        "locale"
+      ]
+    },
     "office-conventions-decide": {
       "body": true
     },
@@ -4892,6 +4901,7 @@
     "feedback-report-list",
     "feedback-thread-get",
     "files-browse",
+    "help-get",
     "hold-list",
     "ifc-measure",
     "inbound-mail-address-get",

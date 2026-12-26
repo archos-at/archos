@@ -422,3 +422,118 @@ export default async function () {
   assert.deepEqual([area.x, area.y, area.w, frame.gap, frame.footer], [2, 1, 6, 0.5, 5.125], "1 in top, 2 in sides, 0.5 in bottom and gap");
   assert.equal(columns[1].x - (columns[0].x + columns[0].w), 0.5, "columns() keeps the design system's gap");
 });
+
+test("a refreshed element list keeps what people added beside its element, and a check names what the model changed", { skip: folders.has("model-lists") ? false : "SKILLS_DIR holds no model-lists skill" }, async () => {
+  const mounted = [...designMount, ...mountOf("model-lists")];
+  const source = `import { readFile, writeFile } from "node:fs/promises";
+import ExcelJS from "exceljs";
+import { modelLists } from "${MOUNT}model-lists/scripts/model-lists.js";
+import { sampleElements, sampleModel } from "${MOUNT}model-lists/scripts/sample-model.js";
+const file = "/workspace/Lists.xlsx";
+const open = async () => { const workbook = new ExcelJS.Workbook(); await workbook.xlsx.load(await readFile(file)); return workbook; };
+const cellOf = (sheet, text) => { let found = null; sheet.eachRow((row) => row.eachCell((cell) => { if (cell.value === text) found ??= cell; })); return found; };
+const refusal = (asked) => modelLists(asked).then(() => null, (error) => error.message);
+export default async function () {
+  const base = { project: "School", language: "de" };
+  await modelLists({ ...base, read: sampleModel(), file });
+  const edited = await open();
+  const doors = edited.getWorksheet("Türliste");
+  const [head, notes] = [cellOf(doors, "Anmerkung").row, cellOf(doors, "Anmerkung").col];
+  const [gone, stays] = [cellOf(doors, "T1").row, cellOf(doors, "T2").row];
+  doors.getCell(gone, notes).value = "steel frame";
+  doors.getCell(stays, notes).value = "EI 30";
+  doors.getCell(head, notes + 2).value = "Price";
+  doors.getCell(stays, notes + 2).value = { formula: "D" + stays + "*100", result: 90 };
+  const width = "D" + stays;
+  doors.getCell(width).note = "measured on site";
+  doors.getCell(width).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } };
+  const own = edited.addWorksheet("Own");
+  own.getCell("A1").value = { formula: "Türliste!" + width + "*2", result: 1.8 };
+  own.getCell("A2").value = { formula: "SUM(Türliste!D" + gone + ":D" + stays + ")", result: 1.8 };
+  own.getCell("A3").value = { formula: "Türliste!D" + gone, result: 0.9 };
+  await writeFile(file, new Uint8Array(await edited.xlsx.writeBuffer()));
+
+  const elements = sampleElements().filter(({ id }) => id !== "T1");
+  const kept = elements.find(({ id }) => id === "T2");
+  kept.details.width = 1.1;
+  elements.push({ ...structuredClone(kept), guid: kept.guid.replace(/.$/, "9"), id: "T9" });
+  const check = await modelLists({ ...base, read: sampleModel(elements), before: file });
+  await modelLists({ ...base, read: sampleModel(elements), before: file, file });
+  const fresh = await open();
+  const sheet = fresh.getWorksheet("Türliste");
+  const row = cellOf(sheet, "T2").row;
+  const again = await modelLists({ ...base, read: sampleModel(elements), before: file });
+  const other = sampleElements().map((one) => ({ ...one, guid: one.guid.replace(/^./, "9") }));
+  return {
+    check: { upToDate: check.upToDate, doors: check.changes.doors },
+    sheets: fresh.worksheets.map(({ name }) => name),
+    kept: [sheet.getCell(row, notes).value, sheet.getCell(row, cellOf(sheet, "Price").col).value.formula === "D" + row + "*100"],
+    marked: [sheet.getCell("D" + row).note, sheet.getCell("D" + row).fill.fgColor?.argb],
+    formulas: ["A1", "A2", "A3"].map((at) => fresh.getWorksheet("Own").getCell(at).formula.replaceAll("D" + row, "T2").replaceAll("D" + cellOf(sheet, "T9").row, "T9")),
+    removed: Boolean(cellOf(fresh.getWorksheet("Entfallen"), "Anmerkung: steel frame")),
+    again: again.upToDate,
+    otherModel: await refusal({ ...base, read: sampleModel(other), before: file }),
+  };
+}`;
+  const body = await run("element lists", source, mounted);
+  assert.equal(body.status, "ok", body.stderr);
+  const { check, sheets, kept, marked, formulas, removed, again, otherModel } = body.value;
+  assert.equal(check.upToDate, false);
+  assert.deepEqual([check.doors.added.count, check.doors.removed.first, check.doors.changed.first[0].differs], [1, [{ label: "T1" }], [{ column: "Breite (m)", was: 0.9, is: 1.1 }]]);
+  assert.deepEqual(sheets, ["Zählung", "Türliste", "Fensterliste", "Raumliste", "Own", "Entfallen"]);
+  assert.deepEqual(kept, ["EI 30", true]);
+  assert.deepEqual(marked, ["measured on site", "FFFFFF00"], "a comment and a colour on a cell of the model stay with the element");
+  assert.deepEqual(formulas, ["Türliste!T2*2", "SUM(Türliste!T2:T9)", "#REF!"], "a formula on a sheet of their own follows the elements");
+  assert.ok(removed, "the note of a door that left the model stands on the sheet of what was removed");
+  assert.equal(again, true);
+  assert.match(otherModel, /another project/);
+});
+
+test("a refresh keeps the columns and the language of the workbook, and a door between two rooms is added up nowhere twice", { skip: folders.has("model-lists") ? false : "SKILLS_DIR holds no model-lists skill" }, async () => {
+  const source = `import { readFile } from "node:fs/promises";
+import ExcelJS from "exceljs";
+import { modelLists } from "${MOUNT}model-lists/scripts/model-lists.js";
+import { sampleElements, sampleModel } from "${MOUNT}model-lists/scripts/sample-model.js";
+const file = "/workspace/Lists.xlsx";
+export default async function () {
+  const read = sampleModel(sampleElements().map((one) => ({ ...one, properties: { fire: "EI 30" } })));
+  await modelLists({ project: "School", language: "de", read, file, columns: { doors: ["width", { title: "Brandschutz", property: "fire" }, { title: "Stempel" }, "id"] } });
+  const { upToDate } = await modelLists({ project: "School", read, before: file, file });
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(await readFile(file));
+  const summed = [];
+  workbook.getWorksheet("Raumliste").eachRow((row) => row.eachCell((cell, column) => { if (cell.formula) summed.push(column); }));
+  return { upToDate, doors: workbook.getWorksheet("Türliste").getRow(4).values.slice(1, 5), summed };
+}`;
+  const body = await run("a refresh with nothing named", source, [...designMount, ...mountOf("model-lists")]);
+  assert.equal(body.status, "ok", body.stderr);
+  assert.deepEqual(body.value, { upToDate: true, doors: ["Breite (m)", "Brandschutz", "Stempel", "Nr."], summed: [3] });
+});
+
+test("a room from the office's favorites hangs its openings on its own walls, and one that does not fit is refused", { skip: folders.has("office-rooms") ? false : "SKILLS_DIR holds no office-rooms skill" }, async () => {
+  const source = `import { roomSteps } from "${MOUNT}office-rooms/scripts/room.js";
+export default async function () {
+  const room = { story: 0, width: 9, depth: 7.5, height: 3.2, walls: { sides: "Partition", window: "Outside", corridor: "Inside" }, zone: { favorite: "Teaching", name: "Classroom", number: 1 } };
+  const windows = (count) => [{ type: "window", wall: "window", favorite: "Window", width: 2.2, height: 1.8, sill: 0.9, count }];
+  const sides = ["south", "east", "north", "west"].map((windowSide) => roomSteps({ ...room, windowSide, openings: windows(3) }).steps);
+  let refused = null;
+  try { roomSteps({ ...room, openings: windows(5) }); } catch (error) { refused = error.message; }
+  return { sides, refused };
+}`;
+  const body = await run("office rooms", source, mountOf("office-rooms"));
+  assert.equal(body.status, "ok", body.stderr);
+  const outward = [[0, -1], [1, 0], [0, 1], [-1, 0]];
+  body.value.sides.forEach(([walls, windows], facing) => {
+    const { wallsData } = walls.params;
+    for (const { ownerWallId, centerOffset } of windows.params.windowsData) {
+      const wall = wallsData[Number(/elements\[(\d)\]/.exec(ownerWallId.resultOf.path)[1])];
+      const [dx, dy] = [wall.endCoordinate.x - wall.begCoordinate.x, wall.endCoordinate.y - wall.begCoordinate.y];
+      const length = Math.hypot(dx, dy);
+      assert.equal(wall.favoriteName, "Outside");
+      assert.equal(wall.offset, 0, "an offset kept in the favorite would move the wall off the clear measure");
+      assert.deepEqual([Math.round(dy / length) + 0, Math.round(-dx / length) + 0], outward[facing], "the window wall faces the side asked for");
+      assert.ok(centerOffset > 1.1 && centerOffset < length - 1.1);
+    }
+  });
+  assert.match(body.value.refused, /does not fit/);
+});

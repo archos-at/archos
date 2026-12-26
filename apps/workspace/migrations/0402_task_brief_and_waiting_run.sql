@@ -1,4 +1,4 @@
--- 0400: a run can wait for a person's answer and its result for their approval; an office
+-- 0402: a run can wait for a person's answer and its result for their approval; an office
 -- template keeps how its result has to look. `result_message_id` is the chat message that holds
 -- the result when the run ended with an answer in its chat instead of its own message.
 ALTER TABLE "task_runs"
