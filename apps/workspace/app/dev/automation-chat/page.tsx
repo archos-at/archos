@@ -178,6 +178,7 @@ function useRunBackend(view: View | null): boolean {
     setReady(true)
     return () => {
       window.fetch = real
+      setReady(false)
     }
   }, [view])
   return ready
