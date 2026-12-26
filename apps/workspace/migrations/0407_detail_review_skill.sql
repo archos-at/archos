@@ -2,7 +2,7 @@
 -- plotted PDF or a detail window of the open model, measures it, sets numbered
 -- notes with their source and draws variants.
 -- Generated through bff/skills/folder.ts; a skill of that name is left as it is.
--- detail-review: 10 files, revision a70ff1574709d91f662852981af835dc1b341382a999315a4f7ea0d1a137fbcc
+-- detail-review: 10 files, revision b16214519f4d4489fa7d416ac3dcba2a4ce43b9395a188fafaf5858ffdf3125c
 INSERT INTO "platform_skills" ("name", "description", "body", "metadata", "published", "delivery", "revision", "created_by")
 VALUES (
   'detail-review',
@@ -80,7 +80,7 @@ const higher = stretched(detail, { through: [1795, 520], direction: [0, 1], by: 
 - Say what was not looked at: the subjects left out, what could not be read, details that were only named.
 - A detail the person wants to use again can be kept: offer to file the checked drawing with the office's documents.$s_0160a98a$,
   $s_f431a16b${"title":"Look over a construction detail"}$s_f431a16b$::jsonb,
-  true, 'always', 'a70ff1574709d91f662852981af835dc1b341382a999315a4f7ea0d1a137fbcc', 'migration'
+  true, 'always', 'b16214519f4d4489fa7d416ac3dcba2a4ce43b9395a188fafaf5858ffdf3125c', 'migration'
 )
 ON CONFLICT ("name") DO NOTHING;
 --> statement-breakpoint
@@ -476,7 +476,7 @@ export default async function () {
   return { layers: sampleShapes().areas.length, findings };
 }
 $f_fbdbac86$, 'UTF8'), 12743, 'fbdbac8611fdbdba62e57326b8410dc6f9b5e809fa367a6a4371173a5e73976a', true),
-  ('scripts/detail.js', convert_to($f_3f373053$import { readFile } from "node:fs/promises";
+  ('scripts/detail.js', convert_to($f_655fe8be$import { readFile } from "node:fs/promises";
 import { areaOf, boxOf, distance, isInside, jointOf, placeIn, pointsOf, round, roundPoint, stretches, thicknessesOf, toShape } from "/workspace/skills/detail-review/scripts/geometry.js";
 import { shapesOfDxf } from "/workspace/skills/detail-review/scripts/dxf.js";
 import { shapesOfPdf } from "/workspace/skills/detail-review/scripts/pdf.js";
@@ -598,15 +598,15 @@ function outlinesAsAreas(outlines, areas) {
 const corners = ([left, low, right, high]) => [[left, low], [right, high]];
 
 /** Drawings that lie apart in one file, so that a sheet with several details is not read as one. */
-function groupsOf(areas) {
-  const groups = areas.map((area) => ({ box: boxOf(area.corners), areas: [area] }));
+export function groupsOf(areas, near) {
+  const groups = areas.map((area) => ({ box: boxOf(pointsOf(area)), areas: [area] }));
   const [left, low, right, high] = boxOf(areas.flatMap(pointsOf));
-  const apart = 0.04 * Math.max(right - left, high - low);
+  const apart = near ?? 0.04 * Math.max(right - left, high - low);
   const touch = ({ box: a }, { box: b }) => a[0] - apart < b[2] && a[2] + apart > b[0] && a[1] - apart < b[3] && a[3] + apart > b[1];
   for (let index = 0; index < groups.length;) {
-    const near = groups.findIndex((other, at) => at > index && touch(groups[index], other));
-    if (near < 0) { index += 1; continue; }
-    const [other] = groups.splice(near, 1);
+    const next = groups.findIndex((other, at) => at > index && touch(groups[index], other));
+    if (next < 0) { index += 1; continue; }
+    const [other] = groups.splice(next, 1);
     groups[index] = { box: boxOf([...corners(groups[index].box), ...corners(other.box)]), areas: [...groups[index].areas, ...other.areas] };
     index = 0;
   }
@@ -716,8 +716,8 @@ export default async function () {
   const detail = await readDetail({ file: sampleDxf() });
   return { ...overview(detail), cut: cutThrough(detail, [500, 600], [500, -50]) };
 }
-$f_3f373053$, 'UTF8'), 17144, '3f373053ae6c6a17579b6bd708a9468e2de93f20845f5787c5d39228d0ae10f0', true),
-  ('scripts/dxf.js', convert_to($f_403b0be8$import { readFile } from "node:fs/promises";
+$f_655fe8be$, 'UTF8'), 17167, '655fe8be8c28b0cdc713657c26ed5a5af323f3a76d80f5f621e4cc65d9e5e763', true),
+  ('scripts/dxf.js', convert_to($f_84e73afa$import { readFile } from "node:fs/promises";
 import { along, arcPoints, bentSide, boxOf, distance, isInside, movedShape, signedArea } from "/workspace/skills/detail-review/scripts/geometry.js";
 import { sampleDxf } from "/workspace/skills/detail-review/scripts/sample-detail.js";
 
@@ -947,7 +947,7 @@ function encoded(text, utf8) {
  * moves   Map of entity id to a function from a point in millimetres to its new place
  * texts   Map of entity id to its new text
  * remove  Set of entity ids
- * add     { layer, shapes: [{ points | circle: {at, radius} | text, at, size }] } in millimetres, on a layer of their own
+ * add     { layer, like, shapes: [{ points | circle: {at, radius} | text, at, size }] } in millimetres; `like` is the id of a text whose style new texts take
  */
 export function changedDxf(bytes, millimetres, { moves = new Map(), texts = new Map(), remove = new Set(), add } = {}) {
   const file = parseDxf(bytes);
@@ -995,9 +995,11 @@ export function changedDxf(bytes, millimetres, { moves = new Map(), texts = new 
     const owner = entities.map(({ tags }) => first(tags.slice(0, tags.findIndex(([code]) => code === 100) + 1), 330)).find(Boolean);
     const head = (type, kinds) => [[0, type], ...(modern ? [[5, handle()], ...(owner ? [[330, owner]] : []), [100, "AcDbEntity"]] : []), [8, add.layer], ...(modern ? [[100, kinds]] : [])];
     const coordinates = (code, [x, y]) => [[code, written(x)], [code + 10, written(y)], [code + 20, "0"]];
+    const model = add.like && file.records.find(({ section, tags }) => section === "ENTITIES" && first(tags, 5)?.trim() === add.like);
+    const style = model ? [[7], [62], ...(model.type === "TEXT" ? [[41], [51]] : [])].flatMap(([code]) => { const own = first(model.tags, code); return own === undefined ? [] : [[code, own]]; }) : [];
     const tail = add.shapes.flatMap((one) => {
       if (one.circle) return [...head("CIRCLE", "AcDbCircle"), ...coordinates(10, one.circle.at), [40, written(one.circle.radius)]];
-      if (one.text) return [...head("TEXT", "AcDbText"), ...coordinates(10, one.at), [40, written(one.size)], [1, one.text.replace(/\n/g, " ")], ...(one.centred ? [[72, "1"], ...coordinates(11, one.at)] : []), ...(modern ? [[100, "AcDbText"]] : []), ...(one.centred ? [[73, "2"]] : [])];
+      if (one.text) return [...head("TEXT", "AcDbText"), ...coordinates(10, one.at), [40, written(one.size)], [1, one.text.replace(/\n/g, " ")], ...style, ...(one.centred ? [[72, "1"], ...coordinates(11, one.at)] : []), ...(modern ? [[100, "AcDbText"]] : []), ...(one.centred ? [[73, "2"]] : [])];
       return one.points.slice(1).flatMap((point, index) => [...head("LINE", "AcDbLine"), ...coordinates(10, one.points[index]), ...coordinates(11, point)]);
     });
     extra.set(file.records.find(({ section, type, start }) => section === "ENTITIES" && type === "ENDSEC" && start > 0).start, tail);
@@ -1020,7 +1022,7 @@ export default async function () {
   const { shapes, unread, millimetres } = shapesOfDxf(sampleDxf());
   return { shapes: shapes.length, box: boxOf(shapes.flatMap(({ corners }) => corners ?? [])), unread, millimetres };
 }
-$f_403b0be8$, 'UTF8'), 20255, '403b0be8324dddd11decd5c6566b1c81568c80376b0fd1bad36128eb7b4d6cf7', true),
+$f_84e73afa$, 'UTF8'), 20637, '84e73afaac0a1aca7eeea0f59251c2526c06d877b667d1699504d6fd33a24e17', true),
   ('scripts/geometry.js', convert_to($f_92d74561$export const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 export const minus = (a, b) => [a[0] - b[0], a[1] - b[1]];
 export const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
@@ -1300,7 +1302,7 @@ export default async function () {
   return { twice: notesInDxf(sampleDxf(), marked, notes, { layer: "Notes" }).already.length, circles: marked.lines.filter(({ closed }) => closed).length, items: notesOnPage(await readDetail({ file: await samplePdf() }), notes).items, commands: notesInArchicad(model, notes, { note: "Sets two notes." }).change.steps.map(({ command }) => command) };
 }
 $f_b44f2cf5$, 'UTF8'), 8385, 'b44f2cf5b824a5f08a15fbb9c28ff0c71d0a7eb5bc4a04f4826dd6fdb9b1de64', true),
-  ('scripts/pdf.js', convert_to($f_f86848ce$import { readFile } from "node:fs/promises";
+  ('scripts/pdf.js', convert_to($f_56547d44$import { readFile } from "node:fs/promises";
 import { getDocumentProxy, getResolvedPDFJS } from "unpdf";
 import { boxOf, distance } from "/workspace/skills/detail-review/scripts/geometry.js";
 import { areasFrom } from "/workspace/skills/detail-review/scripts/dxf.js";
@@ -1309,9 +1311,11 @@ import { samplePdf } from "/workspace/skills/detail-review/scripts/sample-detail
 const MILLIMETRES_PER_POINT = 25.4 / 72;
 const CURVE_STEPS = 8;
 const SMALLEST = 0.5;
+const WITHOUT_MARKUP = { annotationMode: 0 };
+const hex = (args) => (typeof args[0] === "string" ? args[0] : `#${[...args].map((value) => Math.round(value).toString(16).padStart(2, "0")).join("")}`);
 
 const times = (a, b) => [a[0] * b[0] + a[2] * b[1], a[1] * b[0] + a[3] * b[1], a[0] * b[2] + a[2] * b[3], a[1] * b[2] + a[3] * b[3], a[0] * b[4] + a[2] * b[5] + a[4], a[1] * b[4] + a[3] * b[5] + a[5]];
-const placed = (m, [x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
+export const placed = (m, [x, y]) => [m[0] * x + m[2] * y + m[4], m[1] * x + m[3] * y + m[5]];
 
 function pathsOf(data, matrix) {
   const paths = [];
@@ -1342,12 +1346,12 @@ const ringOf = ({ points }) => { const own = withoutRepeats(points); return own.
 
 /** What is drawn on a page, in points from its lower left corner as a person sees it: areas from fills and from the outlines that clip a hatch, and lines. */
 async function paintedOn(page, OPS) {
-  const { fnArray, argsArray } = await page.getOperatorList();
+  const { fnArray, argsArray } = await page.getOperatorList(WITHOUT_MARKUP);
   const view = page.getViewport({ scale: 1 });
   const upright = times([1, 0, 0, -1, 0, view.height], view.transform);
   const fills = new Set([OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
   const strokes = new Set([OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke]);
-  let state = { matrix: upright, fill: "#000000" };
+  let state = { matrix: upright, fill: "#000000", stroke: "#000000" };
   const kept = [];
   const shapes = [];
   let clips = false;
@@ -1368,7 +1372,8 @@ async function paintedOn(page, OPS) {
     else if (operation === OPS.transform) state = { ...state, matrix: times(state.matrix, args) };
     else if (operation === OPS.paintFormXObjectBegin) { kept.push(state); if (args[0]) state = { ...state, matrix: times(state.matrix, args[0]) }; }
     else if (operation === OPS.paintFormXObjectEnd) state = kept.pop() ?? state;
-    else if (operation === OPS.setFillRGBColor) state = { ...state, fill: typeof args[0] === "string" ? args[0] : `#${[...args].map((value) => Math.round(value).toString(16).padStart(2, "0")).join("")}` };
+    else if (operation === OPS.setFillRGBColor) state = { ...state, fill: hex(args) };
+    else if (operation === OPS.setStrokeRGBColor) state = { ...state, stroke: hex(args) };
     else if (operation === OPS.setFillColorN) state = { ...state, fill: "hatch" };
     else if (operation === OPS.clip || operation === OPS.eoClip) clips = true;
     else if (operation === OPS.constructPath) {
@@ -1377,7 +1382,7 @@ async function paintedOn(page, OPS) {
       const rings = paths.map(ringOf).filter((ring) => ring.length > 2);
       if (fills.has(paint) && rings.length) add(rings, state.fill);
       else if (clips && paint === OPS.endPath && rings.length) add(rings, "hatch");
-      if (strokes.has(paint)) for (const { points, closed } of paths) shapes.push({ points: withoutRepeats(closed ? [...points, points[0]] : points), ...(closed ? { closed } : {}) });
+      if (strokes.has(paint)) for (const { points, closed } of paths) shapes.push({ points: withoutRepeats(closed ? [...points, points[0]] : points), ...(closed ? { closed } : {}), colour: state.stroke });
       clips = false;
     }
   });
@@ -1407,7 +1412,7 @@ function linesOfText(items, upright) {
 }
 
 export async function openPdf(path) {
-  return getDocumentProxy(typeof path === "string" ? new Uint8Array(await readFile(path)) : path);
+  return getDocumentProxy(new Uint8Array(typeof path === "string" ? await readFile(path) : path), { verbosity: 0 });
 }
 
 const scalesIn = (texts) => [...new Set(texts.flatMap(({ text }) => [...text.matchAll(/(?<![\d.,:])1\s*:\s*(\d{1,4}(?:[.,]5)?)(?![\d:%])/g)].map(([, value]) => Number(value.replace(",", ".")))).filter((value) => value >= 1 && value <= 1000))];
@@ -1446,7 +1451,7 @@ export default async function () {
   const { shapes, page } = await shapesOfPdf(await samplePdf());
   return { areas: shapes.filter(({ corners }) => corners).length, texts: shapes.filter(({ text }) => text).map(({ text }) => text), scale: page.scale };
 }
-$f_f86848ce$, 'UTF8'), 9383, 'f86848ce6a430933839f7d98521555648daea1c61cc931a9fb1ed800853c3774', true),
+$f_56547d44$, 'UTF8'), 9635, '56547d442878827604706e870fb5994472d15fe15472785b4bcb63855d47b1f4', true),
   ('scripts/sample-detail.js', convert_to($f_747be0f6$import { mkdir, writeFile } from "node:fs/promises";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 
@@ -1528,7 +1533,7 @@ export default async function () {
   return ["parapet.dxf", "parapet.pdf"];
 }
 $f_747be0f6$, 'UTF8'), 5738, '747be0f6e1519f2fea51729c32613eaa9b700ade6eff00acad29a283f5a374a9', true),
-  ('scripts/variant.js', convert_to($f_7aa4ba52$import { boxOf, distance, dot, edgesOf, isInside, jointOf, minus, movedShape, round, thicknessesOf, toShape, unit } from "/workspace/skills/detail-review/scripts/geometry.js";
+  ('scripts/variant.js', convert_to($f_9d2c5540$import { boxOf, distance, dot, edgesOf, isInside, jointOf, minus, movedShape, round, thicknessesOf, toShape, unit } from "/workspace/skills/detail-review/scripts/geometry.js";
 import { changedDxf } from "/workspace/skills/detail-review/scripts/dxf.js";
 import { inMetres, named, sampleArchicad } from "/workspace/skills/detail-review/scripts/archicad.js";
 import { partOf, readDetail } from "/workspace/skills/detail-review/scripts/detail.js";
@@ -1545,12 +1550,25 @@ const SETTINGS = {
 };
 const READ_ONLY = { style: ["lineCount", "boxWidth", "boxHeight", "nonBreaking"], leaderLine: ["begCoordinate", "midCoordinate", "endCoordinate"] };
 
-const mapShape = (shape, move) => { const own = movedShape(shape, move); return own.corners ? { ...own, thicknesses: thicknessesOf(own) } : own; };
+export const mapShape = (shape, move) => { const own = movedShape(shape, move); return own.corners ? { ...own, thicknesses: thicknessesOf(own) } : own; };
 
 function overlaps(first, second) {
   const deep = (point, shape) => isInside(point, shape) && Math.min(...edgesOf(shape).map((side) => toShape(point, { points: side }))) > 1;
   const probes = (shape) => edgesOf(shape).flatMap(([a, b]) => [0, 0.25, 0.5, 0.75].map((share) => [a[0] + (b[0] - a[0]) * share, a[1] + (b[1] - a[1]) * share]));
   return probes(first).some((point) => deep(point, second)) || probes(second).some((point) => deep(point, first));
+}
+
+/** What no longer fits once parts have moved: joints that open, and parts that run into each other. */
+export function misfits(before, after) {
+  const [opens, over] = [[], []];
+  after.parts.forEach((first, index) => after.parts.slice(index + 1).forEach((second, offset) => {
+    const [a, b] = [before.parts[index], before.parts[index + 1 + offset]];
+    if (first === a && second === b) return;
+    const [was, is] = [jointOf(a, b), jointOf(first, second)];
+    if (was.gap <= 0.5 && is.gap > 0.5) opens.push({ parts: [a.key, b.key], gap: is.gap, at: is.at });
+    if (overlaps(first, second) && !overlaps(a, b)) over.push([a.key, b.key]);
+  }));
+  return { opens, overlaps: over };
 }
 
 /**
@@ -1600,23 +1618,15 @@ export function stretched(detail, { through, direction, by, parts, within }) {
   next.leaders = detail.leaders.map((line) => { const end = line.points.find((point) => tips.has(point.map((value) => round(value)).join())); return end ? apply(line, (point) => (point === end || distance(point, end) < 0.01 ? push(point) : point)) : line; });
   next.dimensions = detail.dimensions.map((one) => (chosen ? one : apply(one)));
   next.box = boxOf(next.parts.flatMap(({ corners }) => corners));
-  const [opens, over] = [[], []];
   const labelled = [];
-  next.parts.forEach((first, index) => next.parts.slice(index + 1).forEach((second, offset) => {
-    const [a, b] = [detail.parts[index], detail.parts[index + 1 + offset]];
-    if (first === a && second === b) return;
-    const [was, is] = [jointOf(a, b), jointOf(first, second)];
-    if (was.gap <= 0.5 && is.gap > 0.5) opens.push({ parts: [a.key, b.key], gap: is.gap, at: is.at });
-    if (overlaps(first, second) && !overlaps(a, b)) over.push([a.key, b.key]);
-  }));
   for (const { key, before, after } of changed) if (before !== after) for (const { text, named, note } of partOf(detail, key).labels ?? []) if (named) labelled.push({ part: key, note, text, drawnNow: after });
-  return { detail: next, moves, changed, turned, opens, overlaps: over, labelsToChange: labelled, dimensionsMoved: next.dimensions.filter((one, index) => one !== detail.dimensions[index]).map(({ id }) => id) };
+  return { detail: next, moves, changed, turned, ...misfits(detail, next), labelsToChange: labelled, dimensionsMoved: next.dimensions.filter((one, index) => one !== detail.dimensions[index]).map(({ id }) => id) };
 }
 
 /** The own DXF with the variant in it, as bytes for a new file; `texts` maps the id of a note to its new words. Everything else stays as it was drawn. */
 export const variantDxf = (bytes, detail, { moves }, texts = {}) => changedDxf(bytes, detail.millimetres, { moves, texts: new Map(Object.entries(texts)) });
 
-const picked = (raw, type) => Object.fromEntries((SETTINGS[type] ?? []).filter((key) => raw[key] !== undefined && !(key.endsWith("Id") && !named(raw[key])) && !(key === "fillId" && named(raw.buildingMaterialId))).map((key) => [key, READ_ONLY[key] ? Object.fromEntries(Object.entries(raw[key]).filter(([name]) => !READ_ONLY[key].includes(name))) : raw[key]]));
+export const picked = (raw, type) => Object.fromEntries((SETTINGS[type] ?? []).filter((key) => raw[key] !== undefined && !(key.endsWith("Id") && !named(raw[key])) && !(key === "fillId" && named(raw.buildingMaterialId))).map((key) => [key, READ_ONLY[key] ? Object.fromEntries(Object.entries(raw[key]).filter(([name]) => !READ_ONLY[key].includes(name))) : raw[key]]));
 const metric = ({ x, y }) => [x * 1000, y * 1000];
 
 /** The settings and places of one element drawn in Archicad, with every place sent through `move`. */
@@ -1691,14 +1701,14 @@ export default async function () {
   const beside = variantBeside(model, stretched(model, { through: insulation.thicknesses[0].at, direction: [0, 1], by: 20 }), { note: "Draws a variant beside the detail.", title: "Variant B" });
   return { changed: thicker.changed, opens: thicker.opens, overlaps: thicker.overlaps, labelsToChange: thicker.labelsToChange, read: again.parts.find(({ id }) => id === insulation.id).thicknesses[0].mm, commands: beside.change.steps.map(({ command }) => command) };
 }
-$f_7aa4ba52$, 'UTF8'), 13698, '7aa4ba52d449d655610ebfdbfca9c68d4cc42705065c759ca79e37ab9627c93c', true)
+$f_9d2c5540$, 'UTF8'), 13901, '9d2c554024dede456627559cf372ad1dca00d9309a122f446dd23f4eb0fcbac8', true)
 ) AS "file"("path", "content", "size", "sha256", "is_text")
 WHERE "platform_skills"."name" = 'detail-review'
-  AND "platform_skills"."revision" = 'a70ff1574709d91f662852981af835dc1b341382a999315a4f7ea0d1a137fbcc'
+  AND "platform_skills"."revision" = 'b16214519f4d4489fa7d416ac3dcba2a4ce43b9395a188fafaf5858ffdf3125c'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_files" WHERE "skill_id" = "platform_skills"."id");
 --> statement-breakpoint
 INSERT INTO "platform_skill_audit" ("skill_id", "skill_name", "action", "revision", "delivery", "published", "actor")
 SELECT "id", "name", 'import', "revision", "delivery", "published", 'migration'
 FROM "platform_skills"
-WHERE "name" = 'detail-review' AND "created_by" = 'migration' AND "revision" = 'a70ff1574709d91f662852981af835dc1b341382a999315a4f7ea0d1a137fbcc'
+WHERE "name" = 'detail-review' AND "created_by" = 'migration' AND "revision" = 'b16214519f4d4489fa7d416ac3dcba2a4ce43b9395a188fafaf5858ffdf3125c'
   AND NOT EXISTS (SELECT 1 FROM "platform_skill_audit" WHERE "skill_id" = "platform_skills"."id");

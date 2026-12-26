@@ -24,7 +24,6 @@ class Window:
 
     @property
     def shown_as(self) -> str:
-        """GetDatabases says Detail and GetContainingDatabases says Details."""
         return "Details" if self.kind == "Detail" else self.kind
 
 
@@ -109,8 +108,6 @@ def _label(given: dict) -> dict:
 
 
 def _creates(kind: str, items: str, drawn: Callable[[dict], dict], elsewhere: Callable | None = None) -> Callable:
-    """A handler that draws in the window `databaseId` names, and on the plan as `elsewhere` does."""
-
     def create(archicad: Archicad, given: dict) -> dict:
         database = given.get("databaseId", {}).get("guid", "").upper()
         if database not in archicad.windows:

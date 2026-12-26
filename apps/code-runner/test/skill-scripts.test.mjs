@@ -711,6 +711,89 @@ export default async function () {
   assert.match(refused, /names no source/);
 });
 
+const detailReturns = { skip: folders.has("detail-returns") ? false : "SKILLS_DIR holds no detail-returns skill" };
+const RETURN = `${DETAIL}
+import { listed, readReturn } from "${MOUNT}detail-returns/scripts/compare.js";
+import { conflicts, inArchicad, inDxf, takenOver } from "${MOUNT}detail-returns/scripts/takeover.js";
+import { changedShapes, markup } from "${MOUNT}detail-returns/scripts/sample-return.js";
+const moved = (shapes, dx, dy, size = 1) => { const go = ([x, y]) => [x * size + dx, y * size + dy]; return { areas: shapes.areas.map((one) => ({ ...one, corners: one.corners.map(go) })), labels: shapes.labels.map((one) => ({ ...one, at: go(one.at), tip: go(one.tip) })), title: { ...shapes.title, at: go(shapes.title.at) } }; };
+const brief = ({ changes }) => changes.map(({ kind, was, label, before, after, by, way, goesAlong = [], reaches }) => [kind, was ?? label, before ?? null, after ?? null, by ?? null, way ?? null, goesAlong.length, reaches?.up ?? 0].join(" | "));
+`;
+
+test("every change of a return is found once, wherever the drawing stands and however it was sent", detailReturns, async () => {
+  const source = `${RETURN}
+export default async function () {
+  const mine = await readDetail({ file: sampleDxf() });
+  const model = await readDetail({ read: sampleArchicad(), drawing: "D-04" });
+  const plot = await readDetail({ file: await samplePdf() });
+  const shapes = changedShapes();
+  const found = [[mine, sampleDxf({ shapes })], [mine, sampleDxf({ shapes: moved(shapes, 10000, -333) })], [mine, sampleDxf({ shapes, units: 6, scale: 0.001 })], [model, await samplePdf({ shapes, edit: markup })], [plot, await samplePdf({ shapes })]];
+  const marked = listed(await readReturn(plot, { file: await samplePdf({ edit: markup }) }));
+  return {
+    lists: await Promise.all(found.map(async ([own, file]) => brief(listed(await readReturn(own, { file }))))),
+    same: [brief(listed(await readReturn(mine, { file: sampleDxf() }))), marked.changes], marks: marked.marks.map(({ did, says, by, date, onWords, near }) => [did, says, by, date, onWords ?? null, near.length]),
+    refused: [await refusal(() => readReturn(mine, { file: sampleDxf({ shapes: moved(sampleShapes(), 0, 0, 2) }) })), await refusal(() => readReturn(mine, { file: sampleDxf({ shapes: { areas: [{ layer: "A", fill: "X", corners: [[0, 0], [77, 0], [77, 31], [0, 31]] }], labels: [], title: null } }) }))],
+  };
+}`;
+  const body = await run("detail returns reads", source, mountOf("detail-returns"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { lists, same, marks, refused } = body.value;
+  const expected = ["layer | Dämmung 18 cm | 180 | 200 | 20 | up | 2 | 0", "outline | Stahlbeton 22 cm |  |  | 50 | up | 2 | 50", "text | changed | Stahlbeton 22 cm | Stahlbeton 22 cm C30/37 |  |  | 0 | 0", "text | new |  | Blech 2 mm, gekantet |  |  | 0 | 0"];
+  for (const one of lists) assert.deepEqual(one, expected);
+  assert.deepEqual(same, [[], []]);
+  assert.deepEqual(marks, [["strikeout", "Stahlbeton 25 cm", "Statik", "2026-03-02", "Stahlbeton 22 cm", 0], ["freetext", "Dübel M12 statt M10", "Statik", "2026-03-02", null, 1], ["polygon", "", "Statik", "2026-03-02", null, 3]]);
+  assert.match(refused[0], /name 0\.5 times what is drawn/);
+  assert.match(refused[1], /hardly meet/);
+});
+
+test("only the chosen changes are taken over, and what they contradict is named", detailReturns, async () => {
+  const source = `${RETURN}
+export default async function () {
+  const bytes = sampleDxf();
+  const mine = await readDetail({ file: bytes });
+  const model = await readDetail({ read: sampleArchicad(), drawing: "D-04" });
+  const back = sampleDxf({ shapes: changedShapes() });
+  const found = await readReturn(mine, { file: back });
+  const keys = found.changes.map(({ key }) => key);
+  const left = async (taken) => brief(listed(await readReturn(await readDetail({ file: inDxf(bytes, mine, taken).bytes }), { file: back }))).map((one) => one.split(" | ").slice(0, 2).join(" "));
+  const gravel = sampleShapes();
+  gravel.areas[3].corners = gravel.areas[3].corners.map(([x, y]) => [x, y > 430 ? y + 30 : y]);
+  const higher = await readReturn(mine, { file: sampleDxf({ shapes: gravel }) });
+  const swap = sampleShapes();
+  swap.areas.splice(4, 1);
+  swap.areas.push({ layer: "Insulation", fill: "INSUL", corners: [[1700, 460], [1790, 460], [1790, 800], [1700, 800]] });
+  const swapped = await readReturn(model, { file: sampleDxf({ shapes: swap }) });
+  const same = await readReturn(mine, { file: sampleDxf({ shapes: swap }) });
+  const chamfer = sampleShapes();
+  chamfer.areas[0].corners = [[0, 0], [1800, 0], [1800, -300], [2000, -300], [2000, 800], [1800, 800], [1800, 300], [1700, 220], [0, 220]];
+  const inModel = await readReturn(model, { file: back });
+  const card = inArchicad(model, takenOver(model, inModel, { changes: inModel.changes.map(({ key }) => key) }), { note: "Takes the return over." }).change.steps;
+  const roles = Object.fromEntries(mine.parts.map(({ key, layer }) => [key, ROLE[layer]]));
+  const onlyLayer = sampleShapes();
+  onlyLayer.areas[1].corners = changedShapes().areas[1].corners;
+  const ran = takenOver(mine, await readReturn(mine, { file: sampleDxf({ shapes: onlyLayer }) }), { changes: ["C1"] });
+  return {
+    none: takenOver(mine, found, {}).moves.size, one: await left(takenOver(mine, found, { changes: ["C1"] })), all: await left(takenOver(mine, found, { changes: keys })),
+    conflict: conflicts(mine, takenOver(mine, higher, { changes: ["C1"] }), { roles, limits: { upstand: { min: 150, source: "Sample source" } } }).map(({ kind, before, mm, short, text }) => [kind, before ?? text, mm, short ?? null]),
+    ran: [ran.overlaps.length > 0, ran.labelsToChange.map(({ says, drawnNow }) => [says, drawnNow])],
+    card: card.map(({ command, params }) => [command, Object.values(params).at(-1).length]), created: card.find(({ command }) => command === "elements_create_labels").params.labelsData.map(({ text, style, layerIndex }) => [text, style.height, layerIndex]),
+    parts: [brief(listed(same)).map((one) => one.split(" | ").slice(0, 2).join(" ")), swapped.notFound.inReturn.map(({ label }) => label)],
+    reshaped: inArchicad(model, takenOver(model, await readReturn(model, { file: sampleDxf({ shapes: chamfer }) }), { changes: ["C1"] }), { note: "x" }).change.steps[0].params.hatchesWithDetails[0].coordinates.length,
+    refused: [await refusal(() => takenOver(mine, found, { changes: ["C9"] })), await refusal(async () => inDxf(bytes, mine, takenOver(mine, await readReturn(mine, { file: sampleDxf({ shapes: chamfer }) }), { changes: ["C1"] })))],
+  };
+}`;
+  const body = await run("detail returns takes over", source, mountOf("detail-returns"));
+  assert.equal(body.status, "ok", body.stderr);
+  const { refused, ...found } = body.value;
+  assert.deepEqual(found, {
+    none: 0, one: ["outline Stahlbeton 22 cm", "text changed", "text new"], all: [], conflict: [["upstand", 120, 90, 60], ["label", "Kies 5 cm", 80, null]], ran: [true, [["Dämmung 18 cm", 200]]],
+    card: [["elements_modify_hatches", 6], ["elements_modify_labels", 5], ["elements_create_labels", 1]], created: [["Blech 2 mm, gekantet", 2.5, 1]],
+    parts: [["part gone", "part new"], ["WDVS 16 cm"]], reshaped: 9,
+  });
+  assert.match(refused[0], /no change C9/);
+  assert.match(refused[1], /other corners than before/);
+});
+
 test("a room from the office's favorites hangs its openings on its own walls, and one that does not fit is refused", { skip: folders.has("office-rooms") ? false : "SKILLS_DIR holds no office-rooms skill" }, async () => {
   const source = `import { roomSteps } from "${MOUNT}office-rooms/scripts/room.js";
 export default async function () {
