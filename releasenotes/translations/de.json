@@ -572,12 +572,20 @@
     "de": "Ein verbundener Agent kann jetzt die Gesetze und Richtlinien auflisten, die Ihr Büro heranzieht, inklusive der jeweiligen ID. Fragt er, welche Fassung galt, und gibt die falsche ID an, nennt die Antwort die ähnlichsten IDs und den Aufruf, der sie auflistet."
   },
   {
+    "en": "A connected assistant now sees the pictures its scripts fetch or make, photos from a phone included.",
+    "de": "Ein verbundener Assistent sieht jetzt auch die Bilder, die seine Skripte abrufen oder erstellen, einschließlich Fotos von einem Smartphone."
+  },
+  {
     "en": "A connected assistant such as Claude now has separate tools for reading, changing and deleting in ARCHOS, so you can decide for each whether it asks first; an edit made with the changing tool replaces what stood there. Set your permissions again, because what you allowed or blocked for the former single tool does not carry over: if you had blocked it, the three new tools are not blocked.",
     "de": "Ein verbundener Assistent wie Claude verfügt in ARCHOS jetzt über separate Tools zum Lesen, Ändern und Löschen. Für jedes Tool können Sie festlegen, ob es zuerst nachfragt; eine Änderung mit dem Änderungs-Tool ersetzt den bisherigen Inhalt. Legen Sie Ihre Berechtigungen erneut fest, denn Ihre Freigaben oder Sperren für das frühere einzelne Tool werden nicht übernommen: Wenn Sie es gesperrt hatten, sind die drei neuen Tools nicht gesperrt."
   },
   {
     "en": "A connected assistant such as Claude or Claude Code now loads your office's skills as its own skills, including the ones {productName} follows to make PowerPoint, Word, Excel and PDF files, with their scripts. Any other assistant finds and reads the same skills by searching them.",
     "de": "Ein angebundener Assistent wie Claude oder Claude Code lädt die Skills Ihres Büros jetzt als eigene Skills, einschließlich jener, die {productName} zum Erstellen von PowerPoint-, Word-, Excel- und PDF-Dateien samt Skripten verwendet. Andere Assistenten finden und lesen dieselben Skills, indem sie danach suchen."
+  },
+  {
+    "en": "A connected assistant that asks for something the wrong way is told which call does it, and never pointed at one that deletes. A recheck with nothing to look for says so.",
+    "de": "Ein angebundener Assistent, der etwas falsch anfragt, erhält den Hinweis, welcher Aufruf dafür zuständig ist, und wird nie auf einen löschenden Aufruf verwiesen. Eine erneute Prüfung ohne Suchkriterien meldet, dass nichts zu prüfen ist."
   },
   {
     "en": "A connection that hangs while it is being set up is retried after a few seconds, and the chat says it is restoring the connection also when you return to a tab mid-answer.",
@@ -670,6 +678,10 @@
   {
     "en": "A date in a project note, such as a submission deadline, is no longer mistaken for a phone number and dropped.",
     "de": "Ein Datum in einer Projektnotiz, etwa eine Einreichfrist, wird nicht mehr für eine Telefonnummer gehalten und verworfen."
+  },
+  {
+    "en": "A daylight survey of a model now says when one window is counted for several rooms, and when a declared floor area contradicts the drawn one.",
+    "de": "Eine Tageslichtuntersuchung eines Modells meldet jetzt, wenn ein Fenster für mehrere Räume gezählt wird und wenn eine angegebene Geschossfläche der im Plan dargestellten widerspricht."
   },
   {
     "en": "A decision and its exception now name each other: say that both hold, and each page shows the other one.",
@@ -3424,6 +3436,10 @@
     "de": "Ein Agent, den Sie mit ARCHOS verbinden, liest jetzt im Leitfaden, den er zuerst öffnet, die wenigen Schritte für sieben alltägliche Aufgaben: einen Plansatz prüfen, eine Frage zum Baurecht mit Quellen beantworten, Dokumente ablegen, finden und lesen, eine Prüfrunde mit Besprechung und Protokoll durchführen, Arbeit einer Aufgabe zuweisen, ein Dokument entwerfen und ablegen sowie Fragen zum Gebäudemodell stellen."
   },
   {
+    "en": "An agent you connect to the workspace now reads less and has fewer steps to go through before it starts on your request.",
+    "de": "Ein Agent, den Sie mit dem Workspace verbinden, muss jetzt weniger lesen und weniger Schritte durchlaufen, bevor er mit Ihrer Anfrage beginnt."
+  },
+  {
     "en": "An agent you connect to the workspace now sees which fields each step answers before it runs it, so it gets to the result with fewer tries.",
     "de": "Ein Agent, den Sie mit dem Workspace verbinden, sieht jetzt vor der Ausführung, welche Felder jeder Schritt ausfüllt, und kommt so mit weniger Versuchen zum Ergebnis."
   },
@@ -3554,6 +3570,10 @@
   {
     "en": "An answer that itself says something it relies on is still open or not checked, such as which edition binds at the site, no longer shows high confidence beside that remark: it shows medium, and the chip says why.",
     "de": "Eine Antwort, die selbst darauf hinweist, dass eine ihrer Grundlagen noch offen oder ungeprüft ist – etwa welche Fassung am Standort maßgeblich ist –, wird neben diesem Hinweis nicht mehr mit hoher, sondern mit mittlerer Konfidenz angezeigt; der Chip nennt den Grund."
+  },
+  {
+    "en": "An answer that lists your project's files no longer says the search found no sources, and no longer shows \"Without source citation\" under it. Both still appear when a search of documents or building law really found nothing.",
+    "de": "Eine Antwort, die die Dateien Ihres Projekts auflistet, sagt nicht mehr, dass die Suche keine Quellen gefunden hat, und zeigt darunter nicht mehr „Ohne Quellenangabe“. Beides erscheint weiterhin, wenn eine Suche in Dokumenten oder im Baurecht tatsächlich nichts findet."
   },
   {
     "en": "An answer that looked nothing up no longer claims to rest on general expertise; its line now says only that nothing was looked up and no source is cited.",
@@ -4786,6 +4806,10 @@
   {
     "en": "Connected agents now name a shelf the same way in every request: a project, the office shelf or their own shelf. A request with a missing or wrong shelf now says which three choices exist and where to look up the projects.",
     "de": "Verbundene Agents geben in jeder Anfrage einheitlich eine Ablage an: eine Projektablage, die Büroablage oder ihre eigene Ablage. Bei einer Anfrage ohne oder mit falscher Ablage wird jetzt angezeigt, welche drei Optionen es gibt und wo Sie die Projekte nachschlagen können."
+  },
+  {
+    "en": "Connected agents now see that listing or uploading documents needs a shelf, and that an edition lookup needs the legislating territory, so these requests no longer fail on a first, refused call.",
+    "de": "Verbundene Agents erkennen jetzt, dass zum Auflisten oder Hochladen von Dokumenten eine Ablage und für die Abfrage einer Ausgabe das zuständige Gesetzgebungsgebiet erforderlich ist, sodass diese Anfragen nicht mehr beim ersten abgelehnten Aufruf scheitern."
   },
   {
     "en": "Connected assistants such as Claude find the right function in ARCHOS far more often from plain words, in English and in German. Asking who works on a project now leads straight to its people.",
@@ -11876,6 +11900,10 @@
     "de": "Wenn ein Briefkopf oder Bericht als Quelle für Ihren Entwurf gelesen wird, wird ein farbiger Balken auf der Seite nicht mehr mit der Textfarbe verwechselt."
   },
   {
+    "en": "When a measurement is refused because the dimensions disagree with the drawing, it names each one with its written and drawn value and its place on the sheet.",
+    "de": "Wird ein Maß zurückgewiesen, weil die Abmessungen nicht mit der Zeichnung übereinstimmen, werden die einzelnen Maße mit ihrem eingetragenen und gezeichneten Wert sowie ihrer Position auf dem Blatt angeführt."
+  },
+  {
     "en": "When a model cannot be drawn in 3D, the page now says why and leads you to its rooms and elements.",
     "de": "Die Seite zeigt jetzt an, warum ein Modell nicht in 3D dargestellt werden kann, und führt Sie zu seinen Räumen und Elementen."
   },
@@ -12258,6 +12286,10 @@
   {
     "en": "When the agent changes a page, the new text is simply there: no more question whether to keep it. At the top right you see when it was changed, can show what is different, or take it back, even days later.",
     "de": "Wenn der Agent eine Seite ändert, steht der neue Text einfach da: Sie müssen nicht mehr entscheiden, ob Sie ihn übernehmen möchten. Oben rechts sehen Sie, wann die Änderung erfolgt ist, können die Unterschiede anzeigen oder sie auch noch Tage später rückgängig machen."
+  },
+  {
+    "en": "When the agent judges a building model, it is now asked to mark every element it judged, across all topics. A mark can show the value the agent measured, such as the clear width of a door.",
+    "de": "Wenn der Agent ein Gebäudemodell beurteilt, wird er nun aufgefordert, jedes beurteilte Element zu allen Themen zu markieren. Eine Markierung kann den vom Agenten gemessenen Wert anzeigen, etwa die lichte Breite einer Tür."
   },
   {
     "en": "When the agent links to a run of a task that was skipped or could not start, the link now opens that run. It used to end at \"Not found\".",
