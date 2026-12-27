@@ -138,7 +138,7 @@ export function SidebarUserMenu({
           email={user?.email}
           organizationName={organizationName}
           introduces={compact}
-          inside={inside}
+          insideProgram={inside}
           authRequired={authRequired}
           canManagePlatform={canManagePlatform}
           organizations={organizations}

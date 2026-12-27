@@ -60,8 +60,7 @@ export interface AccountMenuProps {
   organizationName?: string | null
   /** The button that opened the menu shows initials alone, so the menu says whose it is. */
   introduces: boolean
-  /** Shown by the CAD program, the menu holds what concerns the window beside the drawing. */
-  inside: boolean
+  insideProgram: boolean
   authRequired: boolean
   canManagePlatform: boolean
   organizations: readonly SwitchableOrganization[]
@@ -78,7 +77,7 @@ export function AccountMenu({
   email,
   organizationName,
   introduces,
-  inside,
+  insideProgram,
   authRequired,
   canManagePlatform,
   organizations,
@@ -103,16 +102,16 @@ export function AccountMenu({
         introduces={introduces}
         note={authRequired ? null : t('userMenu.authNotConfigured')}
       />
-      {!inside && (
+      {!insideProgram && (
         <>
           <Place href="/app/profile" icon={UserRound} label={t('userMenu.profile')} />
           <Place href="/app/memory" icon={Brain} label={t('userMenu.memory')} testId="user-menu-memory" />
         </>
       )}
       <CadPlaces />
-      {!inside && <Place href="/app/organization" icon={Building2} label={t('userMenu.organization')} />}
+      {!insideProgram && <Place href="/app/organization" icon={Building2} label={t('userMenu.organization')} />}
       {organizations.length > 1 && <OrganizationSwitcherMenu organizations={organizations} />}
-      {canManagePlatform && !inside && <Place href="/app/platform" icon={ServerCog} label={t('userMenu.platform')} />}
+      {canManagePlatform && !insideProgram && <Place href="/app/platform" icon={ServerCog} label={t('userMenu.platform')} />}
 
       <Divider />
       <DropdownMenuChoice
@@ -134,7 +133,7 @@ export function AccountMenu({
 
       <Divider />
       <Place href={HELP_PATH} icon={CircleHelp} label={t('userMenu.help')} testId="user-menu-help" />
-      {!inside && (
+      {!insideProgram && (
         <>
           <Place href="/app/whats-new" icon={Sparkles} label={t('userMenu.whatsNew')} mark={unseenNews ? t('userMenu.whatsNewUnseen') : undefined} />
           <DropdownMenuItem onSelect={() => onStartTour()} className={ACCOUNT_MENU_ROW}>

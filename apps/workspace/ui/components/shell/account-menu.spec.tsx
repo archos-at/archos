@@ -19,7 +19,7 @@ const ACCOUNT: AccountMenuProps = {
   email: 'anna.berger@example.at',
   organizationName: 'Musterarchitektur ZT GmbH',
   introduces: false,
-  inside: false,
+  insideProgram: false,
   authRequired: true,
   canManagePlatform: false,
   organizations: [],
