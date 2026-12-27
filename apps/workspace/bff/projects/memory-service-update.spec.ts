@@ -261,7 +261,7 @@ describe('an edited note is matched by what it says now', () => {
 
     const result = await updateProjectMemoryItem(owner, 'item-1', { content: 'Die Attika ist 1,20 m hoch' })
 
-    expect(embedNote).toHaveBeenCalledWith('[derived_fact] Die Attika ist 1,20 m hoch')
+    expect(embedNote).toHaveBeenCalledWith('org-1', '[derived_fact] Die Attika ist 1,20 m hoch')
     expect(set).toHaveBeenNthCalledWith(
       2,
       expect.objectContaining({ embedding: [0.1, 0.2], embeddingModel: 'model-a' })

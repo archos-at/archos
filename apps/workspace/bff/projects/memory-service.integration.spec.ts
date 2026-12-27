@@ -50,7 +50,7 @@ function topicVector(text: string): number[] {
 }
 
 function useEmbedder(): void {
-  vi.mocked(embedNote).mockImplementation(async (text) => ({
+  vi.mocked(embedNote).mockImplementation(async (_organizationId, text) => ({
     vector: topicVector(text),
     fingerprint: FINGERPRINT,
   }))
@@ -246,7 +246,7 @@ describe.skipIf(!url)('memory consolidation against live Postgres', () => {
       const timing = {}
       expect(await digestFor(projectId, timing)).toBeNull()
       expect(timing).toMatchObject({ dense: 'skipped' })
-      expect(vi.mocked(embedNote).mock.calls[0][1]?.signal?.aborted).toBe(true)
+      expect(vi.mocked(embedNote).mock.calls[0][2]?.signal?.aborted).toBe(true)
       expect(embedNotes).not.toHaveBeenCalled()
     })
 
@@ -264,7 +264,7 @@ describe.skipIf(!url)('memory consolidation against live Postgres', () => {
       const timing = {}
       expect(await digestFor(projectId, timing)).toBe(withoutEmbedder)
       expect(timing).toMatchObject({ dense: 'skipped' })
-      expect(vi.mocked(embedNotes).mock.calls[0][0]).toHaveLength(3)
+      expect(vi.mocked(embedNotes).mock.calls[0][1]).toHaveLength(3)
     })
 
     it('waits for the vector when a note carries one, and ranks by it', async () => {
@@ -272,7 +272,7 @@ describe.skipIf(!url)('memory consolidation against live Postgres', () => {
       useEmbedder()
       await remember(projectId, 'constraint', 'Smoke extraction is natural in the stairwell')
       await remember(projectId, 'decision', 'The Flachdach is extensively planted')
-      vi.mocked(embedNote).mockImplementation(async (text) => ({
+      vi.mocked(embedNote).mockImplementation(async (_organizationId, text) => ({
         vector: topicVector(/Attika/.test(text) ? 'smoke extraction' : text),
         fingerprint: FINGERPRINT,
       }))

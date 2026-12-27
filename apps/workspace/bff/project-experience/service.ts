@@ -149,6 +149,7 @@ async function askBackend(body: ExperienceRequest): Promise<ExperienceResponse |
       headers: {
         'Content-Type': 'application/json',
         ...internalServiceHeaders(getBackendUrl()),
+        'x-organization-id': body.organizationId,
       },
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(EXTRACTION_TIMEOUT_MS),

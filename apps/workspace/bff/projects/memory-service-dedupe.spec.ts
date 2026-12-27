@@ -118,7 +118,7 @@ describe('createProjectMemoryItem write-time de-duplication', () => {
     expect((values.mock.calls[0][0] as { content: string }).content).toBe(
       '[Begriff entfernt] gehen an [IBAN entfernt].'
     )
-    expect(String(vi.mocked(embedNote).mock.calls[0][0])).not.toContain('AT61')
+    expect(String(vi.mocked(embedNote).mock.calls[0][1])).not.toContain('AT61')
   })
 
   it('inserts when no active duplicate exists', async () => {
