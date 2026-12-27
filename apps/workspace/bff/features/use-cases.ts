@@ -20,6 +20,7 @@ export const USE_CASES = {
     'docs.measure',
     'docs.measure_scale',
     'docs.measure_rooms',
+    'docs.plan_drawings',
     'docs.annotations',
     'docs.plan_rounds',
     'docs.review_guests',

@@ -915,6 +915,14 @@
         "Raumbuch als Excel aus dem Plan"
       ]
     },
+    "document-read#drawings": {
+      "en": [
+        "show what was sketched over the plan"
+      ],
+      "de": [
+        "Zeichnungen auf dem Plan ansehen"
+      ]
+    },
     "document-read#text": {
       "en": [
         "read the contents of a text file"
@@ -1400,6 +1408,30 @@
       ],
       "de": [
         "erkannte Räume übernehmen"
+      ]
+    },
+    "drawing-change#draw": {
+      "en": [
+        "draw the escape route onto the floor plan"
+      ],
+      "de": [
+        "Fluchtweg in den Grundriss einzeichnen"
+      ]
+    },
+    "drawing-change#drawings-copy": {
+      "en": [
+        "copy the drawings from the previous version onto this one"
+      ],
+      "de": [
+        "Zeichnungen der vorigen Fassung übernehmen"
+      ]
+    },
+    "drawing-change#drawing-delete": {
+      "en": [
+        "remove a drawing from the plan"
+      ],
+      "de": [
+        "Zeichnung vom Plan entfernen"
       ]
     },
     "drawing-change#rooms-read": {

@@ -18,11 +18,11 @@ import { callOperation } from './dispatch'
 import { callOperationTool, describeOperation, searchOperations } from './discovery'
 import { visibleBackendOperations, visibleOperations, visibleVariants } from './policy'
 import { documentRead } from './catalog/document-operations'
-import { reviewChange } from './catalog/review-operations'
+import { drawingChange, reviewChange } from './catalog/review-operations'
 import type { AgentPrincipal } from './principal'
 import { FEATURE_FLAGS } from '@/lib/authz/feature-flags'
 
-const MEASURING = ['drawing-change', 'drawing-measure'] as const
+const MEASURING = ['drawing-measure'] as const
 
 const MEASURING_READS = ['rooms', 'rooms-export', 'measure'] as const
 const DOCUMENT = '5b1e7c2a-9d4f-4c3b-8a6e-2f1d0c9b8a7e'
@@ -80,7 +80,8 @@ describe('an operation behind a feature flag on the door', () => {
   })
 
   it('offers the values of an operation behind the flag only where the organization holds it', () => {
-    expect(visibleVariants(without, documentRead)).toEqual(['text', 'page', 'page-sources', 'visual', 'model'])
+    expect(visibleVariants(without, documentRead)).toEqual(['text', 'page', 'page-sources', 'visual', 'model', 'drawings'])
+    expect(visibleVariants(without, drawingChange)).toEqual(['draw', 'drawings-copy', 'drawing-delete'])
     expect(visibleVariants(holding, documentRead)).toEqual(expect.arrayContaining([...MEASURING_READS]))
   })
 

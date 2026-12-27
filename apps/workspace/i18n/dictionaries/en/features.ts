@@ -82,6 +82,7 @@ export const features = {
       measure: 'Measure plans',
       measure_scale: 'Set the scale',
       measure_rooms: 'Measure rooms',
+      plan_drawings: 'Draw on plans',
       versions: 'Compare and release versions',
       search: 'Search',
       filing: 'Sort files into folders',

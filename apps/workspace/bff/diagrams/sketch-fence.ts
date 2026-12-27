@@ -232,6 +232,10 @@ export function readSketchFence(body: string): SketchFence {
   } catch {
     return { ok: false, refusal: 'malformed-json' }
   }
+  return readSketchScene(scene)
+}
+
+export function readSketchScene(scene: unknown): SketchFence {
   try {
     return checked(scene)
   } catch (error) {

@@ -1,7 +1,7 @@
 'use client'
 
 import type { JSX, ReactNode } from 'react'
-import { MessageSquarePlus, Ruler, Sparkles, type LucideIcon } from 'lucide-react'
+import { MessageSquarePlus, Pencil, Ruler, Sparkles, type LucideIcon } from 'lucide-react'
 import { RailTool, ToolbarRail } from '@/components/ui/toolbar-rail'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
@@ -24,12 +24,14 @@ export function PlanTools({
   onArm,
   refused = {},
   help = {},
+  onDraw,
 }: {
   offered: ReadonlySet<FileTool>
   view: FileViewState
   onArm: (tool: FileTool) => void
   refused?: Partial<Record<BarTool, string>>
   help?: Partial<Record<BarTool, ReactNode>>
+  onDraw?: () => void
 }): JSX.Element | null {
   const t = useTranslations(filesCopy)
   const words = WORDS.filter(({ tool }) => offered.has(tool))
@@ -50,6 +52,16 @@ export function PlanTools({
           data-attr={attr}
         />
       ))}
+      {onDraw && (
+        <RailTool
+          label={t('preview.drawings.draw')}
+          hint={t('preview.drawings.drawHint')}
+          icon={Pencil}
+          onClick={onDraw}
+          data-testid="plan-tool-draw"
+          data-attr="plan-tool-draw"
+        />
+      )}
     </ToolbarRail>
   )
 }

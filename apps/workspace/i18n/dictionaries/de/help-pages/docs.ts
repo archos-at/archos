@@ -200,6 +200,21 @@ export const docs: typeof en.helpPages.features.docs = {
     ],
     ask: 'Lies alle Räume mit ihren Flächen aus diesem Plan und zeig sie mir als Liste.',
   },
+  plan_drawings: {
+    summary: 'Von Hand über einen Plan skizzieren, sichtbar für alle im Projekt.',
+    when: [
+      'Ein Strich über dem Plan sagt es schneller als ein Satz.',
+      'Sie wollen eine Idee am Plan ausprobieren, ohne die Datei zu ändern.',
+      'Sie wollen sehen, was auf den vorigen Index gezeichnet wurde.',
+    ],
+    steps: [
+      'Öffnen Sie den Plan und wählen Sie [[files.preview.drawings.draw]].',
+      'Zeichnen Sie und wählen Sie [[files.preview.drawings.done]].',
+      'Sobald etwas gezeichnet ist, blendet der Schalter [[files.preview.drawings.label]] rechts oben am Plan es aus und ein.',
+      'Der Pfeil daneben legt die Zeichnungen älterer Fassungen blass über den Plan.',
+    ],
+    ask: 'Zeichne den Fluchtweg in diesen Grundriss ein.',
+  },
   versions: {
     summary: 'Sehen, was sich zwischen zwei Planständen geändert hat, und eine Fassung freigeben.',
     when: [

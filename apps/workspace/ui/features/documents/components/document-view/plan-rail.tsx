@@ -26,6 +26,7 @@ export function PlanRail({ state, footPx }: { state: DocumentViewState; footPx: 
           offered={state.planTools}
           view={fileView.state}
           onArm={fileView.take}
+          onDraw={state.drawings.mayDraw && review.revisions.isCurrent && !state.comparison ? () => state.drawings.draw(viewPage) : undefined}
           refused={state.refusedTools}
           help={{
             measure: <MeasureHelp touch={touch} place="rail" onSheet={review.tape.unscaled(review.tape.page ?? viewPage)} />,

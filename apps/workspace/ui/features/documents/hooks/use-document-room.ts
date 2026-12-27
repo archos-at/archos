@@ -219,6 +219,7 @@ export function useDocumentRoom(
   { enabled, transport }: { enabled: boolean; transport?: RoomTransport }
 ) {
   const listeners = useRef(new Set<(event: AnnotationsChanged) => void>())
+  const drawingListeners = useRef(new Set<() => void>())
   const pointer = useRef<{ cursor: RoomCursor | null; tool: RoomTool; draft: RoomDraft | null; chat: string | null }>({
     cursor: null,
     tool: 'select',
@@ -227,6 +228,7 @@ export function useDocumentRoom(
   })
 
   const onEvent = useCallback((event: RoomEvent) => {
+    if (event.kind === 'drawings.changed') for (const listener of [...drawingListeners.current]) listener()
     if (event.kind !== 'annotations.changed') return
     for (const listener of [...listeners.current]) listener(event)
   }, [])
@@ -329,6 +331,13 @@ export function useDocumentRoom(
     }
   }, [])
 
+  const onDrawingsChanged = useCallback((listener: () => void) => {
+    drawingListeners.current.add(listener)
+    return () => {
+      drawingListeners.current.delete(listener)
+    }
+  }, [])
+
   const { peerId, status, self } = channel
   return useMemo(
     () => ({
@@ -343,8 +352,9 @@ export function useDocumentRoom(
       sendChat,
       sendSelection,
       onAnnotationsChanged,
+      onDrawingsChanged,
     }),
-    [peerId, status, self, peers, highlights, sendCursor, sendViewport, sendDraft, sendChat, sendSelection, onAnnotationsChanged]
+    [peerId, status, self, peers, highlights, sendCursor, sendViewport, sendDraft, sendChat, sendSelection, onAnnotationsChanged, onDrawingsChanged]
   )
 }
 
