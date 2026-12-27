@@ -2,6 +2,8 @@ import { render, screen, within } from '@/test-utils'
 import { describe, expect, test, vi } from 'vitest'
 import type { LawMap } from '@/lib/base-knowledge/platform/law-map'
 import type { RevisionView } from '@/lib/base-knowledge/platform/wire'
+import type { ReviewUnit } from '@/lib/base-knowledge/platform/law-map-review'
+import { Entries } from './law-map-entries'
 import { namer, RecordBody } from './law-map-record'
 
 vi.mock('@/adapters/auth/use-auth', () => ({ useAuth: () => ({ user: { id: 'viewer' } }) }))
@@ -81,6 +83,16 @@ describe('RecordBody', () => {
     body({ ...CASE, readerDoubts: [{ claim: 'entry', kind: 'left_out', detail: 'Point 2.2 is excepted.' }] })
     expect(screen.getByTestId('reader-doubts')).toHaveTextContent('The entry leaves something out: Point 2.2 is excepted.')
     expect(screen.queryByTestId('agent-approval')).not.toBeInTheDocument()
+  })
+
+  test.each([
+    ['opens an entry with a doubt beside the button that confirms it', [{ claim: 'entry' as const, kind: 'left_out' as const, detail: 'Point 2.2 is excepted.' }], true],
+    ['keeps an entry without a doubt closed', undefined, false],
+  ])('%s', (_, readerDoubts, open) => {
+    const unit = { key: 'unit', revisions: [{ ...CASE, readerDoubts }] } as unknown as ReviewUnit
+    render(<Entries unit={unit} map={MAP} captures={new Map()} />)
+    expect(screen.getByRole('button')).toHaveAttribute('aria-expanded', String(open))
+    expect(screen.queryAllByTestId('reader-doubts')).toHaveLength(open ? 1 : 0)
   })
 
   test('says nothing of an agent on a record a person approved', () => {

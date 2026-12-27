@@ -106,12 +106,13 @@ function Record({ revision, map }: { revision: RevisionView; map: LawMap }): JSX
 
 export function Entries({ unit, map, captures }: { unit: ReviewUnit; map: LawMap; captures: ReadonlyMap<string, CaptureView> }): JSX.Element {
   const t = useTranslations(lawMapCopy)
-  const [shown, setShown] = useState(false)
+  const [asked, setAsked] = useState<boolean | null>(null)
+  const shown = asked ?? unit.revisions.some((revision) => (revision.readerDoubts?.length ?? 0) > 0)
   const bindings = unit.revisions.filter((revision) => revision.type === 'relation' && claimOf(revision, 'relationType') === 'makes_binding')
   const records = unit.revisions.filter((revision) => !bindings.includes(revision))
   return (
     <div className="flex flex-col gap-3">
-      <button type="button" className="text-muted-foreground hover:text-foreground self-start text-xs underline underline-offset-2" aria-expanded={shown} onClick={() => setShown((now) => !now)} data-testid={`entries-${unit.key}`}>
+      <button type="button" className="text-muted-foreground hover:text-foreground self-start text-xs underline underline-offset-2" aria-expanded={shown} onClick={() => setAsked(!shown)} data-testid={`entries-${unit.key}`}>
         {shown ? t('hideEntries') : t('entries', { count: unit.revisions.length })}
       </button>
       {shown ? (
