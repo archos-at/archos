@@ -4160,6 +4160,10 @@
     "de": "Fragen Sie im Chat, wie sich die Gebäudeklasse eines bestehenden Gebäudes durch die geplanten Arbeiten ändert: Die Antwort nennt die aktuelle und die künftige Gebäudeklasse, was für die Entscheidung noch fehlt und welches Dokument die Frage klärt."
   },
   {
+    "en": "Ask the agent for a plan with its drawings, and you get the PDF with what was drawn over it, where before you got the plan without them.",
+    "de": "Bitten Sie den Agenten um einen Plan mit Einzeichnungen, erhalten Sie nun das PDF mit den eingezeichneten Inhalten statt eines Plans ohne Einzeichnungen."
+  },
+  {
     "en": "Ask the agent how something in your project developed and why, and it answers with what holds today and a dated table from your documents, mails, minutes and decisions, each entry with its source. It marks where sources contradict each other and says plainly what is missing from the project, such as minutes that were never filed.",
     "de": "Fragen Sie den Agenten, wie und warum sich etwas in Ihrem Projekt entwickelt hat. Er antwortet mit dem aktuellen Stand und einer datierten Tabelle aus Ihren Dokumenten, E-Mails, Protokollen und Entscheidungen – jeder Eintrag mit Quelle. Er kennzeichnet widersprüchliche Quellen und weist klar darauf hin, was im Projekt fehlt, etwa nie abgelegte Protokolle."
   },
