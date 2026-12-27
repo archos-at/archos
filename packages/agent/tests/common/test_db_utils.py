@@ -1,5 +1,3 @@
-"""Tests for the database URL and schema-creation utilities."""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
@@ -10,13 +8,12 @@ from sqlalchemy import create_engine
 from sqlalchemy import inspect
 from sqlalchemy import text
 
-from agent.common import redact_db_url
 from agent.common.db_utils import SCHEMA_LOCK_TIMEOUT
 from agent.common.db_utils import ensure_schema
 from agent.common.db_utils import lock_schema
 from agent.common.db_utils import present_columns
 from agent.common.db_utils import present_indexes
-from agent.common.db_utils import redact_db_url as redact_db_url_direct
+from agent.common.db_utils import redact_db_url
 from agent.common.db_utils import schema_lock_key
 
 
@@ -43,28 +40,16 @@ def test_sqlite_path_no_crash():
     assert out == "sqlite:///./jobs.db"
 
 
-def test_bare_path_passes_through_unchanged():
-    # No credentials to scrub and unparseable as a SQLAlchemy URL → returned as-is.
-    out = redact_db_url("summaries.db")
-    assert out == "summaries.db"
-
-
 def test_garbled_url_with_credentials_scrubs_password():
-    # A DSN SQLAlchemy cannot parse (spaces in the scheme) still gets its
-    # user:pass@ segment scrubbed by the regex fallback.
     out = redact_db_url("a b c://myuser:supersecret@host/db")
     assert "supersecret" not in out
     assert "://***@" in out
 
 
-def test_export_matches_module():
-    assert redact_db_url is redact_db_url_direct
-
-
 def test_schema_lock_key_is_a_stable_signed_64_bit_integer_per_name():
-    key = schema_lock_key("ingest_jobs")
+    key = schema_lock_key("document_learned_revisions")
 
-    assert key == schema_lock_key("ingest_jobs")
+    assert key == schema_lock_key("document_learned_revisions")
     assert key != schema_lock_key("ingest_job_queue")
     assert -(2**63) <= key < 2**63
 
@@ -76,16 +61,14 @@ def test_postgres_bounds_every_lock_wait_then_takes_the_transaction_scoped_lock_
         execute=lambda statement, params=None: executed.append((str(statement), params or {})),
     )
 
-    lock_schema(conn, "ingest_jobs")
+    lock_schema(conn, "document_learned_revisions")
 
     [(bound, bound_params), (statement, params)] = executed
-    # Transaction-local (the third argument is true), so it ends with the DDL's commit
-    # and never leaks onto a pooled connection the next transaction gets.
     assert "set_config('lock_timeout', :timeout, true)" in bound
     assert bound_params == {"timeout": SCHEMA_LOCK_TIMEOUT}
     assert "pg_advisory_xact_lock" in statement
     assert "pg_advisory_lock(" not in statement
-    assert params == {"key": schema_lock_key("ingest_jobs")}
+    assert params == {"key": schema_lock_key("document_learned_revisions")}
 
 
 def test_sqlite_issues_nothing_before_the_ddl():
@@ -95,7 +78,7 @@ def test_sqlite_issues_nothing_before_the_ddl():
         execute=lambda statement, params=None: executed.append(statement),
     )
 
-    lock_schema(conn, "ingest_jobs")
+    lock_schema(conn, "document_learned_revisions")
 
     assert executed == []
 

@@ -1,12 +1,6 @@
 import { withName } from '../lib/identity';
 import type { Locale } from './paths';
 
-/**
- * Shared strings: the shell (header, footer, skip link, language switch) and the
- * labels of shared components. Page copy lives in `pages/<key>.ts`. Both
- * locales have identical keys: `en` is typed as `typeof de`, so a missing key
- * fails `astro check`. The brand name is `{name}`, filled by `withName`.
- */
 const de = {
   skipLink: 'Zum Inhalt springen',
   mainNavLabel: 'Hauptnavigation',
@@ -15,7 +9,15 @@ const de = {
   homeLabel: '{name} – Startseite',
   switchLanguage: 'Sprache wechseln',
   navPlatform: 'Plattform',
+  navBuildingModel: 'KI im Modell',
+  navBuildingLaw: 'Baurecht',
+  navRevisions: 'Planstände',
+  navFirms: 'Company Brain',
+  navAssistants: 'Claude & ChatGPT',
   navSecurity: 'Datensicherheit',
+  navGlossary: 'Glossar',
+  navArchitectureAi: 'KI in der Architektur',
+  navComparison: 'KI-Programme im Vergleich',
   navBlog: 'Blog',
   changelog: 'Neuerungen',
   login: 'Login',
@@ -27,6 +29,7 @@ const de = {
   linkedin: 'LinkedIn',
   footerFunding: 'Gefördert von der aws – Austria Wirtschaftsservice',
   fundingLogoAlt: 'aws – Austria Wirtschaftsservice',
+  footerDrawing: 'Ein Viadukt am Wasser, links gemauert, rechts erst gezeichnet. An der Kante steht ein Mensch. Im Spiegelbild ist der Viadukt schon fertig.',
   footerNote: '© {year} {name}',
   cookieSettings: 'Cookie-Einstellungen',
   consentText: 'Wir messen die Nutzung dieser Website ohne Cookies. Mit Ihrer Zustimmung setzen wir Cookies, um Besuche über mehrere Tage zu verstehen.',
@@ -42,15 +45,15 @@ const de = {
   galleryDot: 'Folie {index}',
   galleryPrevious: 'Vorherige Folie',
   galleryNext: 'Nächste Folie',
-  playVideo: 'Video abspielen',
   aiImage: 'KI-generiertes Bild',
   breadcrumbHome: 'Start',
   rssTitle: '{name} Blog',
-  // The post blocks (src/components/blocks).
   blockTakeaways: 'Das Wichtigste in Kürze',
   blockSource: 'Quelle',
+  blockSources: 'Quellen',
   blockSourceLink: 'Zur Quelle',
   blockChartCategory: 'Kategorie',
+  blockTable: 'Tabelle',
   blockCompareSlider: 'Trennlinie zwischen {before} und {after}',
   blockCompareValue: 'Links {before}, rechts {after}, Trennlinie bei {position} Prozent',
   blockMarker: 'Markierung {index}: {title}',
@@ -60,7 +63,7 @@ const de = {
   blockDerivedOne: 'Abgeleitet aus einer Quelle',
   sourceKinds: {
     building_law: 'Baurecht',
-    office: 'Büroablage',
+    office: 'Bürobibliothek',
     project: 'Projekt',
     web: 'Web',
     measurement: 'Modellmessung',
@@ -77,7 +80,15 @@ const en: UiCopy = {
   homeLabel: '{name} – Home page',
   switchLanguage: 'Switch language',
   navPlatform: 'Platform',
+  navBuildingModel: 'AI in the model',
+  navBuildingLaw: 'Building law',
+  navRevisions: 'Plan revisions',
+  navFirms: 'Company brain',
+  navAssistants: 'Claude & ChatGPT',
   navSecurity: 'Data security',
+  navGlossary: 'Glossary',
+  navArchitectureAi: 'AI in architecture',
+  navComparison: 'AI programs compared',
   navBlog: 'Blog',
   changelog: 'What’s new',
   login: 'Login',
@@ -89,6 +100,7 @@ const en: UiCopy = {
   linkedin: 'LinkedIn',
   footerFunding: 'Funded by aws – Austria Wirtschaftsservice',
   fundingLogoAlt: 'aws – Austria Wirtschaftsservice',
+  footerDrawing: 'A viaduct over water, built in stone on the left and only drawn on the right. A person stands at the edge. In the reflection the viaduct is already finished.',
   footerNote: '© {year} {name}',
   cookieSettings: 'Cookie settings',
   consentText: 'We measure how this website is used without cookies. With your consent we set cookies to understand visits across several days.',
@@ -104,14 +116,15 @@ const en: UiCopy = {
   galleryDot: 'Slide {index}',
   galleryPrevious: 'Previous slide',
   galleryNext: 'Next slide',
-  playVideo: 'Play video',
   aiImage: 'AI-generated image',
   breadcrumbHome: 'Home',
   rssTitle: '{name} Blog',
   blockTakeaways: 'Key takeaways',
   blockSource: 'Source',
+  blockSources: 'Sources',
   blockSourceLink: 'Open the source',
   blockChartCategory: 'Category',
+  blockTable: 'Table',
   blockCompareSlider: 'Divider between {before} and {after}',
   blockCompareValue: '{before} on the left, {after} on the right, divider at {position} percent',
   blockMarker: 'Marker {index}: {title}',
@@ -121,7 +134,7 @@ const en: UiCopy = {
   blockDerivedOne: 'Derived from one source',
   sourceKinds: {
     building_law: 'Building law',
-    office: 'Office archive',
+    office: 'Office library',
     project: 'Project',
     web: 'Web',
     measurement: 'Model measurement',
@@ -130,15 +143,12 @@ const en: UiCopy = {
 
 const dictionaries: Record<Locale, UiCopy> = { de, en };
 
-/** The shared strings in `locale`, brand name filled in. */
 export function t(locale: Locale): UiCopy {
   return withName(dictionaries[locale]);
 }
 
-/** The language code shown by the language switch: the other locale's code is the link text. */
 export const localeCodes: Record<Locale, string> = { de: 'DE', en: 'EN' };
 
-/** Fills `{index}`-style placeholders in a string. Brand name is `withName`'s job, not this. */
 export function format(template: string, values: Record<string, string | number>): string {
   return template.replace(/\{(\w+)\}/g, (token, key: string) => (key in values ? String(values[key]) : token));
 }

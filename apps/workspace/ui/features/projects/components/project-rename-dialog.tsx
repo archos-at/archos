@@ -16,7 +16,6 @@ import { Field, FieldLabel } from '@/components/ui/field'
 import { ApiRequestError } from '@/adapters/api/api-error'
 import { renameProject } from '@/adapters/api/project-lifecycle-client'
 import { Input } from '@/components/ui/input'
-import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 
@@ -27,11 +26,6 @@ interface ProjectRenameDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
-/**
- * Rename the project, opened from the Overview hero's menu. Backed by
- * `PATCH /api/projects/[id]` (`project:manage`); the caller only offers it
- * when the user holds that capability, and a 403 is still surfaced gracefully.
- */
 export function ProjectRenameDialog({
   projectId,
   projectName,
@@ -43,8 +37,6 @@ export function ProjectRenameDialog({
   const [name, setName] = useState(projectName)
   const [pending, setPending] = useState(false)
 
-  // Opened from outside (the menu), so the field is seeded on open rather than
-  // in the handler: it must show the current name, not the one at mount.
   useEffect(() => {
     if (open) setName(projectName)
   }, [open, projectName])
@@ -69,7 +61,9 @@ export function ProjectRenameDialog({
       router.refresh()
     } catch (error) {
       if (error instanceof ApiRequestError) {
-        toast.error(error.status === 403 ? t('overview.rename.forbidden') : t('overview.rename.error'))
+        toast.error(
+          error.status === 403 ? t('overview.rename.forbidden') : t('overview.rename.error')
+        )
       } else {
         toast.error(error instanceof Error ? error.message : t('overview.rename.error'))
       }
@@ -97,9 +91,6 @@ export function ProjectRenameDialog({
               value={name}
               maxLength={255}
               autoFocus
-              // One field, one submit: the soft keyboard's action key is the
-              // shortest path out of a dialog that opens with the keyboard
-              // already up.
               enterKeyHint="done"
               onChange={(event) => setName(event.target.value)}
             />
@@ -107,22 +98,18 @@ export function ProjectRenameDialog({
           <DialogFooter className="mt-5">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => handleOpenChange(false)}
               disabled={pending}
             >
               {t('overview.rename.cancel')}
             </Button>
-            <Button type="submit" disabled={!canSave} className="min-w-24">
-              <Spinner
-                size="sm"
-                aria-hidden={!pending}
-                className={
-                  pending
-                    ? 'duration-snap transition-opacity ease-out motion-reduce:transition-none'
-                    : 'opacity-0'
-                }
-              />
+            <Button
+              type="submit"
+              disabled={!canSave && !pending}
+              loading={pending}
+              className="min-w-24"
+            >
               {pending ? t('overview.rename.saving') : t('overview.rename.save')}
             </Button>
           </DialogFooter>

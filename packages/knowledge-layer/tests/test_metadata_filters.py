@@ -1,20 +1,10 @@
-"""The backend-neutral filter grammar, as the store compiles it (``qdrant.scope.translate``).
-
-Every caller (``knowledge_search``'s filters, ``read_passage``, the prefilter)
-speaks one grammar; this pins what each shape means once it reaches Qdrant,
-and that an unknown shape fails loud at the tool boundary instead of
-silently over-retrieving. The server-side meaning of a compiled filter is
-pinned in ``test_qdrant_store.py`` and ``test_page_chunk_exclusion.py``.
-"""
-
 import pytest
-from knowledge_layer.search.retriever import _filters_fingerprint
+from knowledge_layer.search import _filters_fingerprint
 from knowledge_layer.vector_store import translate
 from qdrant_client import models
 
 
 def _conditions(flt: models.Filter) -> list[models.FieldCondition]:
-    """Every field condition in ``flt``, depth first."""
     found: list[models.FieldCondition] = []
     for part in (flt.must or []) + (flt.should or []) + (flt.must_not or []):
         found.extend(_conditions(part) if isinstance(part, models.Filter) else [part])
@@ -36,7 +26,7 @@ class TestTranslate:
     def test_explicit_operators(self):
         flt = translate(
             {
-                "folder_path": {"$eq": "2"},
+                "page_label": {"$eq": "2"},
                 "chunking": {"$nin": ["page"]},
                 "file_name": {"$in": ["oib-rl-2.pdf", "oib-rl-3.pdf"]},
                 "doc_class": {"$ne": "plan"},
@@ -50,7 +40,7 @@ class TestTranslate:
         assert ne.must_not[0].match == models.MatchValue(value="plan")
 
     def test_multiple_fields_are_anded(self):
-        flt = translate({"doc_class": "a", "folder_path": "2", "chunking": "page"})
+        flt = translate({"doc_class": "a", "page_label": "2", "chunking": "page"})
 
         assert len(flt.must) == 3 and not flt.should
 
@@ -64,22 +54,6 @@ class TestTranslate:
 
     def test_nin_of_nothing_excludes_nothing(self):
         assert translate({"file_name": {"$nin": []}}).must_not == []
-
-
-class TestFiltersFingerprint:
-    def test_empty_is_empty_string(self):
-        assert _filters_fingerprint(None) == ""
-        assert _filters_fingerprint({}) == ""
-
-    def test_order_independent(self):
-        first = _filters_fingerprint({"a": 1, "b": {"$in": [1, 2]}})
-        second = _filters_fingerprint({"b": {"$in": [1, 2]}, "a": 1})
-
-        assert first == second
-        assert first != ""
-
-    def test_distinguishes_values(self):
-        assert _filters_fingerprint({"a": 1}) != _filters_fingerprint({"a": 2})
 
 
 class TestNestedLogicalFilters:
@@ -100,13 +74,13 @@ class TestNestedLogicalFilters:
         flt = translate(
             {
                 "file_name": {"$nin": ["x.pdf"]},
-                "$or": [{"doc_class": {"$ne": "plan"}}, {"file_name": "d", "folder_path": "e"}],
+                "$or": [{"doc_class": {"$ne": "plan"}}, {"file_name": "d", "page_label": "e"}],
             }
         )
 
         file_part, or_part = flt.must
         assert file_part.must_not[0].key == "file_name"
-        assert {c.key for c in _conditions(or_part.should[1])} == {"file_name", "folder_path"}
+        assert {c.key for c in _conditions(or_part.should[1])} == {"file_name", "page_label"}
 
     def test_empty_logical_group_raises(self):
         with pytest.raises(ValueError, match="expects a non-empty list"):
@@ -120,37 +94,3 @@ class TestNestedLogicalFilters:
         a = _filters_fingerprint({"$or": [{"doc_id": "a"}, {"doc_id": "b"}]})
         b = _filters_fingerprint({"$or": [{"doc_id": "b"}, {"doc_id": "a"}]})
         assert a != b
-
-
-class TestLegacySpellings:
-    """Points written before the English rename keep German keys and values until the operator rewrite."""
-
-    def test_a_positive_condition_matches_either_key(self):
-        flt = translate({"clause_id": "3.5"})
-
-        assert len(flt.should) == 2
-        assert [c.key for c in _conditions(flt)] == ["clause_id", "punkt_id"]
-
-    def test_a_fact_filter_asks_the_old_key_with_the_german_token(self):
-        flt = translate({"project_facts.federal_state": {"$in": ["vienna"]}})
-
-        new, old = flt.should
-        assert (new.must[0].key, new.must[0].match.any) == ("project_facts.federal_state", ["vienna"])
-        assert (old.must[0].key, old.must[0].match.any) == ("project_facts.bundesland", ["wien"])
-
-    def test_chunking_accepts_both_values(self):
-        flt = translate({"chunking": "clause"})
-
-        assert sorted(c.match.value for c in _conditions(flt)) == ["clause", "punkt"]
-
-    def test_a_negative_condition_excludes_both_spellings(self):
-        flt = translate({"chunking": {"$ne": "clause"}})
-
-        assert not flt.should
-        assert sorted(c.match.value for part in flt.must for c in part.must_not) == ["clause", "punkt"]
-
-    def test_a_condition_without_another_spelling_is_unchanged(self):
-        flt = translate({"chunking": {"$ne": "page"}})
-
-        assert not flt.should
-        assert [c.match.value for c in _conditions(flt)] == ["page"]

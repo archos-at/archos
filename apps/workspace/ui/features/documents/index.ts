@@ -1,28 +1,52 @@
-/**
- * What another feature may take from `components/`, `hooks/` and `lib/` here:
- * the upload and drop hooks, the drop zone, and what the E-Mail-Eingang needs
- * to file into Dateien.
- *
- * The rest of the feature's public surface is its top-level modules, imported
- * by name (`@/features/documents/store`, `/utils`, `/types`): the seam rule
- * (`feature-deep-import`) lets a feature reach those directly. This file used
- * to re-export the whole feature, so a composer that needed one hook pulled
- * the orchestrator, persistence and validation in with it, and every spec that
- * rendered the composer re-ran on a change to any of them
- * (docs/audit/blast-radius-2026-10.md §7.5). Add here only what another
- * feature imports from `components/`, `hooks/` or `lib/`.
- */
-
 export { useFileUpload } from './hooks/use-file-upload'
-export { useFileDragDrop } from './hooks/use-file-drag-drop'
+export { useFileDragDrop, type DropInfo } from './hooks/use-file-drag-drop'
+export { isFolderUpload } from './lib/folder-upload-plan'
+export { isMailArchive } from './lib/mail-archive'
+export { isZipArchive, withZipAccepted } from './lib/zip-types'
 export { FileUploadZone } from './components/FileUploadZone'
 export { HeldUploadDecision } from './components/held-upload-decision'
 export { UploadAnywayButton } from './components/upload-anyway'
-// The E-Mail-Eingang files attachments into Dateien: it picks the folder, shows
-// the extension chip, and links a filed document.
-export { FolderPickerSheet } from './components/folder-picker-sheet'
+export { NameConflictDialog } from './components/name-conflict/name-conflict-dialog'
+export { useNameConflictPrompt } from './hooks/use-name-conflict-prompt'
+export { nameConflictOfResponse, uploadConflictRow } from './lib/name-conflict'
+export { FolderPickerList, FolderPickerSheet, PickerRow } from './components/folder-picker-sheet'
+export { NewFolderDialog } from './components/new-folder-dialog'
 export { FileExtChip } from './components/file-ext-chip'
 export { documentFilesHref } from './lib/document-question'
-// The E-Mail-Eingang offers to follow a Verlauf on the same card as the Verlauf's own tab.
-export { FollowCard, FollowCardHint } from './components/mail-thread/follow-card'
+export { reviewFilesHref, withBack } from './lib/open-review'
+export { FollowSwitch } from './components/mail-thread/follow-switch'
 export { InboundMailWaitingLine } from './components/inbound-mail-waiting-line'
+export { FolderBreadcrumbRow } from './components/folder-navigation'
+export { FolderAccessMark } from './components/folder-access-mark'
+export { OFFICE_SHELF_FILES_HREF } from './components/office-shelf-places'
+export {
+  OfficeShelfHeader,
+  OfficeShelfWorkspace,
+  type OfficeShelfWorkspaceProps,
+} from './components/office-shelf-workspace'
+export { FileSearchField, TOOL_ROW_SEARCH_CLASS } from './components/file-search-bar'
+export { UploadFab } from './components/upload-fab'
+export { usePhoneLayout } from './hooks/use-phone-layout'
+export { useDocumentUpload, type StoredUpload } from './hooks/use-document-upload'
+export type { FileItem } from './file-types'
+export { ProjectUppyUpload as ShelfUploadControl } from './components/project-uppy-upload'
+export { FileDropOverlay } from './components/file-drop-overlay'
+export { Composer, type ComposerSend } from './components/review/composer'
+export { MarkBody } from './components/review/mark-body'
+export { MarkPlace } from './components/review/mark-place'
+export {
+  useDocumentReview,
+  type DocumentReview,
+  type ReviewDraft,
+} from './hooks/use-document-review'
+export { DraftCard, ThreadCard } from './components/review/thread-card'
+export { useCopyText } from './components/review/document-review/copy-link'
+export { MarkRowContent, markRowClassName } from './components/review/mark-row'
+export { markInk } from './components/review/review-page-layer'
+export { back, type FileViewState } from './lib/file-view-machine'
+export { useFilePeekBesideChat } from './components/file-preview-host'
+export { SelectionToggle } from './components/selection-toggle'
+export { FileGrid, FOLDER_GRID, RovingGrid } from './components/file-grid'
+export { FileTileBody, TileShell } from './components/file-tile'
+export { FOLDER_WELL, FolderCardFrame } from './components/folder-card-frame'
+export { FolderName } from './components/file-name'

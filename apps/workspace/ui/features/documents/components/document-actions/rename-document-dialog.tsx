@@ -1,36 +1,5 @@
 'use client'
 
-/**
- * Renaming a document.
- *
- * ## What is being edited, and what is not
- *
- * The field holds the STEM. The extension sits beside it as text, because it is
- * a fact about the bytes rather than a part of the name a person chose — the
- * same reason Finder and Explorer preselect only the stem when you press F2.
- * Showing it (rather than hiding it, or letting it be edited into a lie) is
- * Nielsen's visibility heuristic applied to the one detail people get wrong:
- * nobody has to wonder whether they just turned a PDF into something else.
- *
- * The file itself does not move. `filename` addresses the stored object and
- * every chunk the retrieval index holds for the document, so a rename writes a
- * display name and leaves the identity alone — which is why it is instant, and
- * why it can be undone by renaming again. The description says so in one line,
- * where the person deciding can read it.
- *
- * ## Recovery, not just prevention
- *
- * A document that has been renamed offers "restore original name" in the same
- * dialog. Renaming is reversible by construction and the control makes that
- * visible, which is the difference between a system a person will try things in
- * and one they will not touch.
- *
- * Errors are refused BEFORE the request and explained in place, next to the
- * field, in the sentence that says which rule was broken — never as a toast
- * after a round trip. The rules come from `@/lib/documents/display-name`, the
- * same module the server validates with.
- */
-
 import { useEffect, useState, type FormEvent } from 'react'
 import { useTranslations } from '@/i18n'
 import { Button } from '@/components/ui/button'
@@ -47,23 +16,24 @@ import { Input } from '@/components/ui/input'
 import {
   composeDocumentName,
   documentDisplayName,
+  nameWithoutMarkdownEnding,
   splitDocumentName,
   validateDocumentName,
   type DocumentNameError,
 } from '@/lib/documents/display-name'
-import type { ActionableDocument } from './use-document-actions'
+import { isPageFile } from '../../document-kind'
+import type { ActionableDocument, RenameOutcome } from './use-document-actions'
+import { pagesCopy } from '@/i18n/namespaces/pages'
 import { DOCUMENT_SCOPE_COPY, type DocumentScope } from './document-scope'
 
 export interface RenameDocumentDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   document: ActionableDocument
-  /** Which namespace holds the words ('files' or 'office_shelf'). */
   scope: DocumentScope
-  /** `null` restores the file's own name. Resolves once the request settles. */
-  onRename: (displayName: string | null) => Promise<boolean>
-  /** In-flight flag from `useDocumentActions` — drives the pending state. */
+  onRename: (displayName: string | null) => Promise<RenameOutcome>
   pending?: boolean
+  onCloseAutoFocus?: (event: Event) => void
 }
 
 export function RenameDocumentDialog({
@@ -73,34 +43,35 @@ export function RenameDocumentDialog({
   scope,
   onRename,
   pending = false,
+  onCloseAutoFocus,
 }: RenameDocumentDialogProps) {
   const t = useTranslations(DOCUMENT_SCOPE_COPY[scope])
+  const tPages = useTranslations(pagesCopy)
   const currentName = documentDisplayName(document)
-  const { stem, extension } = splitDocumentName(currentName)
+  const ownName = documentDisplayName({ ...document, displayName: null })
+  const written = document.displayName?.trim() || document.filename
+  const { extension } = splitDocumentName(written)
+  const stem = extension !== '' && currentName.endsWith(extension) ? currentName.slice(0, -extension.length) : currentName
   const [value, setValue] = useState(stem)
-  const [error, setError] = useState<DocumentNameError | null>(null)
+  const [error, setError] = useState<DocumentNameError | 'nameTaken' | null>(null)
+  const [takenName, setTakenName] = useState('')
 
-  // Re-seed whenever the dialog opens, or the document under it changes. The
-  // dialog is mounted by surfaces that reuse it across documents (the preview
-  // pane switches files without unmounting), so a stale stem is a real state,
-  // not a theoretical one.
   useEffect(() => {
     if (!open) return
     setValue(stem)
     setError(null)
-    // `stem` is derived from the document's current name; re-seeding on it would
-    // also fight a user's typing after an optimistic parent update.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, document.id])
 
-  const nextName = composeDocumentName(value, currentName)
-  const unchanged = nextName === currentName
-  const isRenamed = currentName !== document.filename
+  const nextName = composeDocumentName(value, written)
+  const unchanged = value.trim() === stem || nextName === currentName
+  const isPage = isPageFile(document)
+  const isRenamed = !isPage && currentName !== ownName
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     if (pending) return
-    const validated = validateDocumentName(nextName)
+    const validated = validateDocumentName(nextName, { isTitle: isPage })
     if (!validated.ok) {
       setError(validated.reason)
       return
@@ -109,32 +80,38 @@ export function RenameDocumentDialog({
       onOpenChange(false)
       return
     }
-    if (await onRename(validated.value)) onOpenChange(false)
+    settle(await onRename(validated.value), validated.value)
   }
 
   const handleRestore = async () => {
     if (pending) return
-    if (await onRename(null)) onOpenChange(false)
+    settle(await onRename(null), ownName)
+  }
+
+  const settle = (outcome: RenameOutcome, asked: string) => {
+    if (outcome === 'renamed') onOpenChange(false)
+    if (outcome !== 'nameTaken') return
+    setTakenName(isPage ? nameWithoutMarkdownEnding(asked) : asked)
+    setError('nameTaken')
   }
 
   return (
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        // Never close mid-flight: the same rule the shared ConfirmDialog applies.
         if (pending) return
         onOpenChange(next)
       }}
     >
-      <DialogContent className="sm:max-w-[440px]">
-        <form onSubmit={handleSubmit}>
+      <DialogContent className="sm:max-w-[440px]" onCloseAutoFocus={onCloseAutoFocus}>
+        <form onSubmit={(event) => void handleSubmit(event)}>
           <DialogHeader>
-            <DialogTitle className="text-base leading-snug">{t('rename.title')}</DialogTitle>
-            <DialogDescription>{t('rename.description')}</DialogDescription>
+            <DialogTitle className="text-base leading-snug">{isPage ? tPages('rename.title') : t('rename.title')}</DialogTitle>
+            <DialogDescription>{isPage ? tPages('rename.description') : t('rename.description')}</DialogDescription>
           </DialogHeader>
 
           <Field className="mt-4">
-            <FieldLabel htmlFor="document-rename-input">{t('rename.label')}</FieldLabel>
+            <FieldLabel htmlFor="document-rename-input">{isPage ? tPages('rename.label') : t('rename.label')}</FieldLabel>
             <div className="flex items-center gap-2">
               <Input
                 id="document-rename-input"
@@ -143,30 +120,18 @@ export function RenameDocumentDialog({
                   setValue(event.target.value)
                   setError(null)
                 }}
-                // The stem, selected. Opening straight into "type the new name"
-                // is the whole interaction; making someone clear the field first
-                // is the part every renaming UI that gets this wrong shares.
                 autoFocus
                 onFocus={(event) => event.currentTarget.select()}
-                // `autoFocus` means the soft keyboard is already up when the
-                // dialog opens, so its action key is the fastest way to finish —
-                // and this is a one-field form, so Enter submits it. "Done"
-                // rather than the return glyph says that.
-                //
-                // A filename is a string, not a sentence: autocapitalize would
-                // title-case the stem the reader deliberately kept lowercase, and
-                // autocorrect rewrites the German compound nouns and abbreviations
-                // these files are named with.
                 enterKeyHint="done"
                 autoCapitalize="off"
                 autoCorrect="off"
                 spellCheck={false}
                 disabled={pending}
                 aria-invalid={error !== null}
-                aria-describedby={error ? 'document-rename-error' : 'document-rename-hint'}
+                aria-describedby={error ? 'document-rename-error' : isPage ? undefined : 'document-rename-hint'}
                 className="flex-1"
               />
-              {extension !== '' && (
+              {extension !== '' && !isPage && (
                 <span
                   className="shrink-0 rounded-inline bg-muted px-2 py-1 font-mono text-xs text-muted-foreground"
                   data-testid="rename-extension"
@@ -176,13 +141,15 @@ export function RenameDocumentDialog({
               )}
             </div>
             {error ? (
-              <FieldError id="document-rename-error">{t(`rename.errors.${error}`)}</FieldError>
+              <FieldError id="document-rename-error" data-testid="rename-error">
+                {isPage ? tPages(`rename.${error}`, { name: takenName }) : t(`rename.errors.${error}`, { name: takenName })}
+              </FieldError>
             ) : (
-              <FieldDescription id="document-rename-hint">{t('rename.hint')}</FieldDescription>
+              !isPage && <FieldDescription id="document-rename-hint">{t('rename.hint')}</FieldDescription>
             )}
           </Field>
 
-          <DialogFooter className="mt-5">
+          <DialogFooter className="mt-5 sm:flex-wrap">
             {/* Recovery sits with the other controls rather than in a menu one
                 level up: the person who wants the original name back is already
                 looking at the field that took it away. */}

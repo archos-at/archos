@@ -1,25 +1,25 @@
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { PlatformAccessProvider } from '@/features/platform/platform-access'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 import { CountryKnowledge } from './country-knowledge'
 import { CountryPage } from './countries/country-page'
 
+const push = vi.hoisted(() => vi.fn())
+const replace = vi.hoisted(() => vi.fn())
+vi.mock('next/navigation', async (original) => ({
+  ...(await original<typeof import('next/navigation')>()),
+  useRouter: () => ({ push, replace, refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
+}))
+
 vi.mock('sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn() },
 }))
 
-/** Who is looking: `u` wrote the fixture's request, anybody else did not. */
 const viewer = vi.hoisted(() => ({ id: 'reviewer' }))
 vi.mock('@/adapters/auth/use-auth', () => ({ useAuth: () => ({ user: { id: viewer.id } }) }))
-
-/**
- * Platform → Länder (ADR-0165): the list of countries with their stage and next
- * step, one country's page with each section and its empty state, all from the
- * real routes' shapes; a request opened from the review section asks before its
- * next step runs, and read-only staff get no write control.
- */
 
 const OVERVIEW = {
   countries: [{ countryId: 'AT', released: { authority: 2, work: 3 }, openRequests: 1, entitledOffices: 4, overdueEditions: 1 }],
@@ -36,6 +36,7 @@ const REQUEST = {
   submittedAt: '2026-11-10T00:00:00Z',
   publishedAt: null,
   approvals: [],
+  awaiting: ['domain_expert'],
   releases: [],
   revisions: [
     {
@@ -51,8 +52,7 @@ const REQUEST = {
 
 const fetchMock = vi.fn()
 
-/** The routes as a stateful stand-in: a verdict the review route takes is on the request read next. */
-function serve(overviewStatus = 200, request: typeof REQUEST & { captures?: unknown[] } = REQUEST) {
+function serve(overviewStatus = 200, request: typeof REQUEST & { captures?: unknown[] } = REQUEST, decided: unknown = { status: 'approved', awaiting: [] }) {
   let decision: string | null = null
   fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
     if (url === '/api/platform/knowledge') {
@@ -65,7 +65,7 @@ function serve(overviewStatus = 200, request: typeof REQUEST & { captures?: unkn
       decision = JSON.parse(String(init.body)).decisions[0].decision
       return Response.json({ recorded: 1 })
     }
-    if (init?.method === 'POST') return Response.json({ status: 'approved' })
+    if (init?.method === 'POST') return Response.json(decided)
     const [revision] = request.revisions
     return Response.json({ ...request, revisions: [{ ...revision, claims: revision.claims.map((claim) => ({ ...claim, decision })) }] })
   })
@@ -73,9 +73,12 @@ function serve(overviewStatus = 200, request: typeof REQUEST & { captures?: unkn
 
 beforeEach(() => {
   viewer.id = 'reviewer'
-  // The review section of the country page, where a request opens.
+  push.mockReset()
+  replace.mockReset()
   window.history.replaceState(null, '', '?section=review')
   fetchMock.mockReset()
+  vi.mocked(toast.success).mockClear()
+  vi.mocked(toast.error).mockClear()
   vi.stubGlobal('fetch', fetchMock)
 })
 
@@ -99,15 +102,38 @@ describe('CountryKnowledge', () => {
     expect(within(row).getByText('Review 1 request')).toBeInTheDocument()
   })
 
-  test('opens the request a link names on the list', async () => {
+  test('a tap anywhere on a row opens that row’s country, not the last row’s (no link stretched over a table row)', async () => {
     serve()
-    window.history.replaceState(null, '', '?request=cr-1')
+    push.mockClear()
+    const user = userEvent.setup()
     render(
       <PlatformAccessProvider permissions={[PLATFORM_PERMISSIONS.settingsView]}>
         <CountryKnowledge />
       </PlatformAccessProvider>,
     )
-    expect(await screen.findByTestId('change-request-panel')).toBeInTheDocument()
+    const row = await screen.findByTestId('country-row-AT')
+    expect(within(row).getByRole('link', { name: 'Austria' }).className).not.toMatch(/after:absolute/)
+    await user.click(within(row).getByText('Published'))
+    expect(push).toHaveBeenCalledWith('/app/platform/countries/AT')
+  })
+
+  test('sends a link that names a request on the list to that request on its country’s law map', async () => {
+    serve()
+    window.history.replaceState(null, '', '?request=0b8f6d2e-6a51-4d6c-9a0e-4b2f9f1c2d3e')
+    render(
+      <PlatformAccessProvider permissions={[PLATFORM_PERMISSIONS.settingsView]}>
+        <CountryKnowledge />
+      </PlatformAccessProvider>,
+    )
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/app/platform/countries/at/map?request=0b8f6d2e-6a51-4d6c-9a0e-4b2f9f1c2d3e'))
+  })
+
+  test('opens a request from the review section on the law map, where it is reviewed and released', async () => {
+    serve()
+    const user = userEvent.setup()
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview]))
+    await user.click(await screen.findByRole('button', { name: 'Review' }))
+    expect(push).toHaveBeenCalledWith('/app/platform/countries/at/map?request=cr-1')
   })
 
   test('a country page starts on its overview with the next step, and each section says what to do when empty', async () => {
@@ -120,14 +146,46 @@ describe('CountryKnowledge', () => {
     expect(await screen.findByTestId('country-review-waiting')).toHaveTextContent('MA 37')
     await user.click(screen.getByRole('tab', { name: 'Works and editions' }))
     expect(await screen.findByText('No texts yet')).toBeInTheDocument()
-    // With no draft open, a person still adds a document: the dialog opens one (add-document-dialog.spec.tsx).
-    expect(screen.getByRole('button', { name: 'Add a document' })).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Sources' }))
     expect(await screen.findByText('No source yet')).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Rules' }))
     expect(await screen.findByText('No rules yet')).toBeInTheDocument()
     await user.click(screen.getByRole('tab', { name: 'Quality' }))
     expect(await screen.findByText('No test questions yet')).toBeInTheDocument()
+  })
+
+  test('offers to add a document only to staff who may', async () => {
+    serve()
+    window.history.replaceState(null, '', '?section=works')
+    const reading = render(withPermissions([PLATFORM_PERMISSIONS.settingsView]))
+    expect(await screen.findByText('No texts yet')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add a document' })).not.toBeInTheDocument()
+    expect(screen.getByText(/You can view this country’s works/)).toBeInTheDocument()
+    reading.unmount()
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeWrite]))
+    expect(await screen.findByRole('button', { name: 'Add a document' })).toBeInTheDocument()
+  })
+
+  test.each([
+    ['a finished run', { startedAt: '2026-11-11T10:00:00Z', finishedAt: '2026-11-11T10:40:00Z', inPreview: false, cases: 35, settled: 35, passed: 31 }, /31 of 35 passed/],
+    ['a run still going', { startedAt: '2026-11-11T10:00:00Z', finishedAt: null, inPreview: false, cases: 35, settled: 12, passed: 11 }, /12 of 35 answered so far, 11 of them passed/],
+    ['a run over a change request', { startedAt: '2026-11-11T10:00:00Z', finishedAt: '2026-11-11T10:40:00Z', inPreview: true, cases: 3, settled: 3, passed: 3 }, /questions of a change request in preview/],
+    ['no run', null, /No run yet/],
+  ])('shows how many test questions a country has and how the last run went: %s', async (_name, lastGoldenRun, words) => {
+    serve()
+    const routed = fetchMock.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>
+    const [country] = OVERVIEW.countries
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) =>
+      url === '/api/platform/knowledge' ? Response.json({ ...OVERVIEW, countries: [{ ...country, released: { ...country.released, golden_case: 35 }, lastGoldenRun }] }) : routed(url, init),
+    )
+    window.history.replaceState(null, '', '/')
+    const user = userEvent.setup()
+    render(withPermissions([PLATFORM_PERMISSIONS.settingsView]))
+    expect(await screen.findByTestId('country-section-overview')).toHaveTextContent(words)
+    await user.click(screen.getByRole('tab', { name: 'Quality' }))
+    expect(await screen.findByTestId('country-section-quality')).toHaveTextContent(words)
+    expect(screen.getByTestId('country-section-quality')).toHaveTextContent('35 test questions published')
+    expect(screen.queryByText('No test questions yet')).not.toBeInTheDocument()
   })
 
   test('lists a country’s texts by work and edition, and a draft to attach one in', async () => {
@@ -165,258 +223,5 @@ describe('CountryKnowledge', () => {
     serve(403)
     render(withPermissions([PLATFORM_PERMISSIONS.settingsView]))
     expect(await screen.findByText('No access to platform knowledge')).toBeInTheDocument()
-  })
-
-  test('names the record and its fields in words, and says what to do now', async () => {
-    serve()
-    const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    const record = await screen.findByTestId('change-request-record')
-    expect(within(record).getByText('Authority')).toBeInTheDocument()
-    expect(within(record).getByText('Decides for')).toBeInTheDocument()
-    expect(within(record).getByText('Wien')).toBeInTheDocument()
-    expect(within(record).queryByText('competenceTerritoryIds')).not.toBeInTheDocument()
-    expect(screen.getByTestId('change-request-next')).toHaveTextContent('Check each entry against its source')
-  })
-
-  test('keeps approval closed until every entry is correct, then asks before approving', async () => {
-    serve()
-    const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    expect(await screen.findByRole('button', { name: 'Approve' })).toBeDisabled()
-    expect(screen.getByText('Entries still to check: 1')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'All correct' }))
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Approve' })).toBeEnabled())
-    await user.click(screen.getByRole('button', { name: 'Approve' }))
-    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining('/decision'), expect.anything())
-    const dialog = await screen.findByRole('dialog', { name: 'Approve this change request?' })
-    await user.click(within(dialog).getByRole('button', { name: 'Approve' }))
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith(
-        '/api/platform/knowledge/change-requests/cr-1/decision',
-        expect.objectContaining({ method: 'POST', body: JSON.stringify({ decision: 'approve', role: 'domain_expert' }) }),
-      ),
-    )
-  })
-
-  test('offers to reject, not approve, a request with a wrong entry', async () => {
-    serve()
-    const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    await user.click(await screen.findByRole('button', { name: 'Not correct' }))
-    expect(await screen.findByRole('button', { name: 'Reject request' })).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled()
-  })
-
-  test('shows read-only staff no write control', async () => {
-    serve()
-    const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    await screen.findByTestId('change-request-panel')
-    expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Correct' })).not.toBeInTheDocument()
-    expect(screen.getByText('not checked')).toBeInTheDocument()
-  })
-
-  test('shows the quote taken from a pasted page, and accepting it records that the source was checked', async () => {
-    const pasted = {
-      ...REQUEST,
-      captures: [{ captureId: 'cap-1', changeRequestId: 'cr-1', basis: 'operator_supplied', sourceId: null, sourceOrigin: null, countsAsFetched: false, url: 'https://www.wien.gv.at/ma37', finalUrl: null, contentType: 'text/plain', sha256: 'a'.repeat(64), bytes: 9, textChars: 9, retrievedAt: '2026-11-10T00:00:00Z' }],
-      revisions: [{ ...REQUEST.revisions[0], citations: [{ captureId: 'cap-1', quote: 'Magistratsabteilung 37' }] }],
-    }
-    serve(200, pasted as unknown as typeof REQUEST)
-    const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    const record = await screen.findByTestId('change-request-record')
-    expect(within(record).getByText('Magistratsabteilung 37')).toBeInTheDocument()
-    expect(within(record).getByText('pasted, not fetched')).toBeInTheDocument()
-    await user.click(within(record).getByRole('button', { name: 'Checked against the source, all correct' }))
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith(
-        '/api/platform/knowledge/change-requests/cr-1/review',
-        expect.objectContaining({
-          body: JSON.stringify({ decisions: [{ revisionId: 'r1', claimPath: 'competenceTerritoryIds', decision: 'accepted', sourceChecked: true }] }),
-        }),
-      ),
-    )
-  })
-
-  test('a page fetched through a source nobody else reviewed is checked like a pasted one', async () => {
-    const capture = { captureId: 'cap-1', changeRequestId: 'cr-1', basis: 'fetched', sourceId: 'xa-own', sourceOrigin: 'draft', countsAsFetched: false, url: 'https://attacker.example/law', finalUrl: null, contentType: 'text/html', sha256: 'a'.repeat(64), bytes: 9, textChars: 9, retrievedAt: '2026-11-10T00:00:00Z' }
-    const fetched = { ...REQUEST, captures: [capture], revisions: [{ ...REQUEST.revisions[0], citations: [{ captureId: 'cap-1', quote: 'Magistratsabteilung 37' }] }] }
-    serve(200, fetched as unknown as typeof REQUEST)
-    const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    const record = await screen.findByTestId('change-request-record')
-    expect(within(record).getByText('fetched through an unreviewed source')).toBeInTheDocument()
-    await user.click(within(record).getByRole('button', { name: 'Checked against the source, all correct' }))
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith(
-        '/api/platform/knowledge/change-requests/cr-1/review',
-        expect.objectContaining({
-          body: JSON.stringify({ decisions: [{ revisionId: 'r1', claimPath: 'competenceTerritoryIds', decision: 'accepted', sourceChecked: true }] }),
-        }),
-      ),
-    )
-  })
-
-  test('accepting a manifestation whose text was uploaded, or fetched through an unreviewed source, records that the text was checked; a fetched one does not', async () => {
-    const text = { revisionId: 'r1', recordId: 'manifestation:oib-rl-1-2019-text', editionId: 'edition:oib-rl-1-2019', corpusFile: 'oib-rl-1-2019.pdf', sha256: 'a'.repeat(64), bytes: 9, pages: null, sourceId: null, url: null, attachedBy: 'u', attachedAt: '2026-11-10T00:00:00Z' }
-    const withText = (origin: 'upload' | 'url', countsAsFetched = origin === 'url') => ({
-      ...REQUEST,
-      revisions: [{ ...REQUEST.revisions[0], recordId: text.recordId, type: 'manifestation', claims: [{ path: 'corpusFile', value: text.corpusFile, decision: null }] }],
-      texts: [{ ...text, origin, countsAsFetched, sourceOrigin: origin === 'upload' ? null : countsAsFetched ? 'released' : 'draft', url: origin === 'url' ? 'https://www.oib.or.at/rl1.pdf' : null }],
-    })
-    const sent = (sourceChecked: boolean) =>
-      expect.objectContaining({ body: JSON.stringify({ decisions: [{ revisionId: 'r1', claimPath: 'corpusFile', decision: 'accepted', sourceChecked }] }) })
-    const user = userEvent.setup()
-
-    serve(200, withText('upload') as unknown as typeof REQUEST)
-    const first = render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    const uploaded = await screen.findByTestId('change-request-record')
-    expect(within(uploaded).getByText(/uploaded, or fetched through a source nobody else has reviewed/)).toBeInTheDocument()
-    await user.click(within(uploaded).getByRole('button', { name: 'Checked against the source, all correct' }))
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/platform/knowledge/change-requests/cr-1/review', sent(true)))
-    first.unmount()
-    window.history.replaceState(null, '', '?section=review')
-
-    // A text fetched through a source its own request proposed is held the same way (migration 0224).
-    fetchMock.mockClear()
-    serve(200, withText('url', false) as unknown as typeof REQUEST)
-    const second = render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    const unreviewed = await screen.findByTestId('change-request-record')
-    expect(within(unreviewed).getByText('fetched through an unreviewed source')).toBeInTheDocument()
-    await user.click(within(unreviewed).getByRole('button', { name: 'Checked against the source, all correct' }))
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/platform/knowledge/change-requests/cr-1/review', sent(true)))
-    second.unmount()
-    window.history.replaceState(null, '', '?section=review')
-
-    // Positive control: a text the product fetched from a configured source asks for no such check.
-    fetchMock.mockClear()
-    serve(200, withText('url') as unknown as typeof REQUEST)
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    const fetched = await screen.findByTestId('change-request-record')
-    expect(within(fetched).queryByText(/uploaded, not fetched from a source/)).not.toBeInTheDocument()
-    await user.click(within(fetched).getByRole('button', { name: 'All correct' }))
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/platform/knowledge/change-requests/cr-1/review', sent(false)))
-  })
-
-  test('offers the author an approval alone only with the permission, and asks for a reason first (ADR-0176)', async () => {
-    viewer.id = 'u'
-    serve()
-    const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAlone]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    await user.click(await screen.findByRole('button', { name: 'Approve without a second review' }))
-    const dialog = await screen.findByRole('dialog', { name: 'Approve without a second review?' })
-    const confirm = within(dialog).getByRole('button', { name: 'Approve without a second review' })
-    expect(confirm).toBeDisabled()
-    const reason = 'Nobody else on the platform team this week.'
-    await user.type(within(dialog).getByTestId('approve-alone-reason'), reason)
-    await user.click(confirm)
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith(
-        '/api/platform/knowledge/change-requests/cr-1/decision',
-        expect.objectContaining({ body: JSON.stringify({ decision: 'approve', role: 'domain_expert', override: { reason } }) }),
-      ),
-    )
-  })
-
-  test('offers no approval alone to an author without the permission', async () => {
-    viewer.id = 'u'
-    serve()
-    const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Approve without a second review' })).not.toBeInTheDocument()
-  })
-
-  test('marks a request approved alone, and lets another person confirm or dispute its second review', async () => {
-    serve(200, {
-      ...REQUEST,
-      status: 'published',
-      approval: 'single',
-      secondReview: { state: 'due', by: null, at: null },
-      secondReviewRoles: [
-        { role: 'counsel', state: 'due', by: null, at: null },
-        { role: 'domain_expert', state: 'due', by: null, at: null },
-      ],
-    } as typeof REQUEST)
-    const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAsDomainExpert]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    const badges = await screen.findByTestId('approval-badges')
-    expect(badges).toHaveTextContent('Approved without a second review')
-    expect(badges).toHaveTextContent('Second review due')
-    expect(screen.getByTestId('second-review-roles')).toHaveTextContent('Second review due as: counsel, domain expert')
-    expect(screen.getByTestId('second-review-confirm')).toBeDisabled()
-    await user.click(screen.getByRole('button', { name: 'All correct' }))
-    await waitFor(() => expect(screen.getByTestId('second-review-confirm')).toBeEnabled())
-    await user.click(screen.getByTestId('second-review-dispute'))
-    const dialog = await screen.findByRole('dialog', { name: 'Dispute the approval?' })
-    await user.click(within(dialog).getByRole('button', { name: 'Dispute' }))
-    await waitFor(() =>
-      expect(fetchMock).toHaveBeenCalledWith(
-        '/api/platform/knowledge/change-requests/cr-1/decision',
-        expect.objectContaining({ body: JSON.stringify({ decision: 'reject', role: 'domain_expert' }) }),
-      ),
-    )
-  })
-
-  test('gives the second review in the due role the reviewer holds, and offers it to nobody who holds none', async () => {
-    serve(200, {
-      ...REQUEST,
-      status: 'approved',
-      approval: 'single',
-      secondReview: { state: 'due', by: null, at: null },
-      secondReviewRoles: [{ role: 'counsel', state: 'due', by: null, at: null }],
-    } as typeof REQUEST)
-    const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAsDomainExpert]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    await screen.findByTestId('second-review-roles')
-    expect(screen.queryByTestId('second-review-dispute')).not.toBeInTheDocument()
-  })
-
-  test('offers to reject an approved request whose second review disputed it, and no publish', async () => {
-    serve(200, { ...REQUEST, status: 'approved', approval: 'single', secondReview: { state: 'disputed', by: 'x', at: '2026-11-10T00:00:00Z' } } as typeof REQUEST)
-    const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    expect(await screen.findByTestId('change-request-step-reject')).toBeEnabled()
-    expect(screen.queryByRole('button', { name: 'Publish to preview' })).not.toBeInTheDocument()
-  })
-
-  test('offers no approval alone while a pasted page is unchecked: another person checks it first (migration 0218)', async () => {
-    viewer.id = 'u'
-    serve(200, { ...REQUEST, sourcesUnchecked: true } as typeof REQUEST)
-    const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAlone]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    await user.click(await screen.findByRole('button', { name: 'All correct' }))
-    // Every entry correct, and still neither an approval alone nor a plain approve, which four eyes would refuse.
-    await screen.findByText(/another person approves it/)
-    expect(screen.queryByRole('button', { name: 'Approve without a second review' })).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Approve' })).toBeDisabled()
-  })
-
-  test('offers no approval alone once the request is approved as domain expert', async () => {
-    viewer.id = 'u'
-    serve(200, { ...REQUEST, approvals: [{ approver: 'u', role: 'domain_expert', decisionSource: 'app', decidedAt: '2026-11-10T00:00:00Z', overrideReason: 'x'.repeat(25) }] } as typeof REQUEST)
-    const user = userEvent.setup()
-    render(withPermissions([PLATFORM_PERMISSIONS.settingsView, PLATFORM_PERMISSIONS.knowledgeReview, PLATFORM_PERMISSIONS.knowledgeApproveAlone]))
-    await user.click(await screen.findByRole('button', { name: 'Review' }))
-    await screen.findByTestId('change-request-next')
-    expect(screen.queryByRole('button', { name: 'Approve without a second review' })).not.toBeInTheDocument()
   })
 })

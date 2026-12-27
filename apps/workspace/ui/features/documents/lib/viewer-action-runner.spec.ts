@@ -1,8 +1,4 @@
-/**
- * The runner of a viewer action (ADR-0144): the person's own read decides what
- * may open, the viewer moves the way the person's own clicks move it, and every
- * undo says whether it put anything back.
- */
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ViewerActionCall, ViewerActionName } from '@/features/chat/lib/viewer-actions'
 import { useChatStore } from '@/features/chat/store'
@@ -41,7 +37,6 @@ const call = (name: ViewerActionName, args: Partial<ViewerActionCall['args']> = 
   },
 })
 
-/** `GET /api/documents/{id}` over these rows; an id not among them is a 404 (or `status`). */
 const documents = (rows: Row[], status = 404) =>
   vi.fn(async (input: RequestInfo | URL) => {
     const id = decodeURIComponent(String(input).split('/').pop() ?? '')
@@ -98,6 +93,18 @@ describe('the read before anything moves', () => {
 })
 
 describe('a place beside the chat', () => {
+  it('opens nothing when the person went to another chat during the read (KAN-111)', async () => {
+    const read = documents([row('doc-1', 'Baubeschreibung.pdf')])
+    const slow = vi.fn(async (input: RequestInfo | URL) => {
+      useChatStore.setState({ currentConversation: { id: 'other' } as never })
+      return read(input)
+    })
+    const outcome = await createViewerActionRunner(deps(slow as never)).run(call('open_document'))
+    useChatStore.setState({ currentConversation: null })
+    expect(outcome).toEqual({ outcome: 'superseded' })
+    expect(useFilePreviewStore.getState().file).toBeNull()
+  })
+
   it('opens the passage in the peek without taking over the composer, and the undo shuts it', async () => {
     const runner = createViewerActionRunner(deps(documents([row('doc-1', 'Baubeschreibung.pdf')])))
 
@@ -112,6 +119,16 @@ describe('a place beside the chat', () => {
     expect(outcome.where).toBe('beside')
     expect(outcome.undo()).toBe(true)
     expect(useFilePreviewStore.getState().file).toBeNull()
+  })
+
+  it.each([
+    ['highlight_passage', { page: 2, passage: '**Frist** am 3. Mai' }, '**Frist** am 3. Mai'],
+    ['highlight_region', { page: 2, region: [0.1, 0.2, 0.3, 0.4] }, null],
+    ['open_document', { page: 2 }, null],
+  ] as const)('drops the page the agent names in a text file, and any box on it (%s)', async (name, args, passage) => {
+    const runner = createViewerActionRunner(deps(documents([row('doc-1', 'Protokoll.md', { contentType: 'text/markdown' })])))
+    await runner.run(call(name, { ...args, region: 'region' in args ? [...args.region] : null }))
+    expect(useFilePreviewStore.getState().viewerTarget).toEqual({ fileId: 'doc-1', page: null, passage, regions: null, key: `va_${name}` })
   })
 
   it('puts back the document that was open before', async () => {
@@ -140,6 +157,50 @@ describe('a place beside the chat', () => {
     const runner = createViewerActionRunner(deps(documents([row('doc-1', 'Grundriss.pdf')])))
     await runner.run(call('highlight_region', { page: 1, region: [0.1, 0.2, 0.3, 0.4] }))
     expect(useFilePreviewStore.getState().viewerTarget?.regions?.length).toBe(1)
+  })
+
+  it('marks every region a citation names, with its label, not only the first', async () => {
+    const runner = createViewerActionRunner(deps(documents([row('doc-1', 'Grundriss.pdf')])))
+    const regions = [
+      { box: [0.1, 0.2, 0.4, 0.6] as [number, number, number, number] },
+      { box: [0.5, 0.1, 0.9, 0.3] as [number, number, number, number], label: 'B' },
+    ]
+    await runner.run({ ...call('highlight_region', { page: 1, region: [0.1, 0.2, 0.3, 0.4] }), regions })
+    expect(useFilePreviewStore.getState().viewerTarget?.regions).toEqual(regions)
+  })
+})
+
+describe('a run another one overtook', () => {
+  const held = () => {
+    const waiting: Array<() => void> = []
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      const id = decodeURIComponent(String(input).split('/').pop() ?? '')
+      await new Promise<void>((resolve) => waiting.push(resolve))
+      return new Response(JSON.stringify({ document: row(id, `${id}.pdf`) }), { status: 200 })
+    })
+    return { fetcher: fetcher as unknown as typeof fetch, answer: (index: number) => waiting[index]?.() }
+  }
+
+  it('moves nothing when its read answers after a later run’s, so the later source stays', async () => {
+    const { fetcher, answer } = held()
+    const runner = createViewerActionRunner(deps(documents([]), { fetcher }))
+    const earlier = runner.run(call('open_document', { document_id: 'doc-1' }))
+    const later = runner.run(call('open_document', { document_id: 'doc-2' }))
+    answer(1)
+    expect((await later).outcome).toBe('shown')
+    answer(0)
+    expect((await earlier).outcome).toBe('superseded')
+    expect(useFilePreviewStore.getState().file?.id).toBe('doc-2')
+  })
+
+  it('leaves the document the person opened while its read was under way', async () => {
+    const { fetcher, answer } = held()
+    const runner = createViewerActionRunner(deps(documents([]), { fetcher }))
+    const pending = runner.run(call('open_document'))
+    useFilePreviewStore.getState().open({ id: 'theirs', filename: 'Andere.pdf' } as FileItem, 'peek')
+    answer(0)
+    expect((await pending).outcome).toBe('superseded')
+    expect(useFilePreviewStore.getState().file?.id).toBe('theirs')
   })
 })
 
@@ -248,8 +309,21 @@ describe('a model element', () => {
     })
     const outcome = await createViewerActionRunner(deps(documents([model]), { currentHref: () => here, navigate })).run(focus)
     if (outcome.outcome !== 'shown') throw new Error('expected shown')
-    // The stage keeps its view in the query and rewrites it as the person works in it (`router.replace`).
     here = '/app/projects/proj-1/files?model=Haus+A.ifc&element=0aB&cam=iso'
+
+    expect(outcome.undoable?.()).toBe(true)
+    expect(outcome.undo()).toBe(true)
+    expect(here).toBe('/app/projects/proj-1/chat?c=1')
+  })
+
+  it('goes back once the link has opened the model as its own document in the view', async () => {
+    let here = '/app/projects/proj-1/chat?c=1'
+    const navigate = vi.fn((href: string) => {
+      here = href
+    })
+    const outcome = await createViewerActionRunner(deps(documents([model]), { currentHref: () => here, navigate })).run(focus)
+    if (outcome.outcome !== 'shown') throw new Error('expected shown')
+    here = '/app/projects/proj-1/files?doc=doc-ifc'
 
     expect(outcome.undoable?.()).toBe(true)
     expect(outcome.undo()).toBe(true)
@@ -263,7 +337,6 @@ describe('a model element', () => {
     })
     const outcome = await createViewerActionRunner(deps(documents([model]), { currentHref: () => here, navigate })).run(focus)
     if (outcome.outcome !== 'shown') throw new Error('expected shown')
-    // Another model on the same page is not the view this action opened.
     here = '/app/projects/proj-1/files?model=Haus+B.ifc'
     expect(outcome.undoable?.()).toBe(false)
     here = '/app/projects/proj-1/chat'

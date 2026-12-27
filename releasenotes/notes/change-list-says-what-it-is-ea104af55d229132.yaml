@@ -1,0 +1,13 @@
+---
+# area: building-law
+# date: 2026-12-18
+fixes:
+  - >
+    When you ask what changed in a guideline, the answer now says that the
+    OIB change list marks its changes in colour and that this text does not
+    show the marks yet, and gives the search that sets both editions side by
+    side. A change list is no longer described as if it were law.
+  - >
+    A search narrowed to one document's title no longer shows folders of your
+    office, excerpts end on a whole word, and the suggested next read stays
+    with the best result.

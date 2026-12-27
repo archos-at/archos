@@ -1,36 +1,22 @@
 'use client'
 
-/**
- * The workspace search inside the ⌘K palette: live hits grouped by kind as
- * the reader types, the way to every hit („Alle Treffer für …“) as the last
- * search row, and, while the field is empty, what the search reaches, the
- * recent searches and the saved ones.
- *
- * A hit is drawn by the result list's own row components (`HitRow`) inside a
- * cmdk option (`ResultRowFrameProvider`), so the palette and the search page
- * show one hit with the same parts. In the palette the row is compact: the
- * name, one line of where and what, and the passage on one line under it, on
- * every row that has one, so the rows hold still while the arrows walk them.
- */
-
 import type { JSX } from 'react'
 import { createContext, useContext } from 'react'
 import type { LucideIcon } from 'lucide-react'
-import { Bookmark, History, RotateCw, Search, Users } from 'lucide-react'
+import { ArrowRight, Building2, CircleCheck, FileText, Folder, MessageSquare, MessageSquareWarning, RotateCw, SpellCheck } from 'lucide-react'
 
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useDelayedFlag } from '@/hooks/use-transient-flag'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { cn } from '@/lib/utils'
-import type { SavedSearchView } from '@/lib/search/saved-search-client'
-import { SEARCH_KINDS, type SearchHit, type SearchResponse, type SearchScopeQuery } from '@/lib/search/search-wire'
+import { SEARCH_KINDS, type SearchHit, type SearchKind, type SearchResponse, type SearchScopeQuery } from '@/lib/search/search-wire'
 import { PALETTE_HITS_PER_KIND } from '../hooks/use-palette-search'
+import type { OpenedEntry } from '../lib/recent-opened'
 import { hitHref } from '../lib/search-hrefs'
 import {
   PALETTE_HIT_CLASS,
   PALETTE_STALE_CLASS,
-  PaletteAside,
   PaletteEmpty,
   PaletteGlyph,
   PaletteGroupHeading,
@@ -41,40 +27,23 @@ import {
 } from './palette-atoms'
 import { ResultRowFrameProvider, type ResultRowFrameProps } from './search-atoms'
 import { HitRow, HitScopeProvider } from './search-result-list'
+import { understoodNone } from './understood-chips'
 
-/** Every row this module adds carries this prefix, so the palette's filter can rank them above the commands. */
 export const PALETTE_SEARCH_VALUE_PREFIX = 'search:'
 export const PALETTE_ALL_RESULTS_VALUE = `${PALETTE_SEARCH_VALUE_PREFIX}all`
+export const PALETTE_SUGGESTION_VALUE = `${PALETTE_SEARCH_VALUE_PREFIX}suggestion`
 export const PALETTE_RETRY_VALUE = `${PALETTE_SEARCH_VALUE_PREFIX}retry`
 const hitValue = (href: string): string => `${PALETTE_SEARCH_VALUE_PREFIX}hit:${href}`
 export const paletteHitValue = (hit: SearchHit): string => hitValue(hitHref(hit))
 export const isPaletteHitValue = (value: string): boolean => value.startsWith(`${PALETTE_SEARCH_VALUE_PREFIX}hit:`)
-/** Where a hit's option goes: its value without the prefix. */
 export const paletteHitHref = (value: string): string => value.slice(`${PALETTE_SEARCH_VALUE_PREFIX}hit:`.length)
-
-type CommandFilter = (value: string, search: string, keywords?: string[]) => number
-
-/**
- * The palette's cmdk filter: its own search rows always match and rank first
- * (the server decided they match; the typed words need not spell them, a
- * passage on page 7 does not contain its document's name), every other row by
- * cmdk's own scoring.
- */
-export function paletteFilter(defaultFilter: CommandFilter): CommandFilter {
-  return (value, search, keywords) => (value.startsWith(PALETTE_SEARCH_VALUE_PREFIX) ? 2 : defaultFilter(value, search, keywords))
-}
 
 const OpenContext = createContext<(href: string) => void>(() => {})
 
-/** A hit's row as a palette option: Enter or a click opens where the workspace shows it. */
 function PaletteHitFrame({ href, testId, className, children }: ResultRowFrameProps): JSX.Element {
   const open = useContext(OpenContext)
   return (
     <CommandItem
-      // Mounted with the answer, not a render later once cmdk has scored it:
-      // the server already decided it matches (`paletteFilter` ranks it first
-      // regardless), and a row cmdk drew one commit late landed the panel's new
-      // height after the glide (`useHeightGlide`) had measured, so it jumped.
       forceMount
       value={hitValue(href)}
       onSelect={() => open(href)}
@@ -87,42 +56,24 @@ function PaletteHitFrame({ href, testId, className, children }: ResultRowFramePr
 }
 
 export interface PaletteSearchResultsProps {
-  /** The words in the field. */
   text: string
-  /** The words the answer is for; lags `text` while a newer answer is on its way. */
   answered: string
   response: SearchResponse | null
   loading: boolean
   failed: boolean
-  /** Open a hit, or the search page, and close the palette. */
   onOpen: (href: string) => void
-  /** Ask again after a failed answer; given, the failure's row offers it instead of the search page. */
   onRetry?: () => void
-  /**
-   * Pick a hit instead of opening it: the composer's `#`, which puts the hit
-   * into the message. Given, a hit's Enter or click picks it.
-   */
+  onSuggestion?: (text: string) => void
   onPick?: (hit: SearchHit) => void
-  /** The search page asking `text` at the palette's scope; null leaves the row out, and the status stands as a line of its own. */
   allHref: string | null
-  /** Hits of each kind shown. */
   perKind?: number
-  /** The scope the palette searched in; a row leaves out the shelf it already says. */
   scope?: SearchScopeQuery
   itemClassName?: string
 }
 
-/**
- * How long a search runs before the palette says it is still searching: the
- * field's progress line and the quieter hits both wait for it, so one wait is
- * one change on screen. The debounce and an ordinary answer fit inside it, so
- * typing never dims the hits on every key.
- */
 export const PALETTE_LATE_ANSWER_MS = 300
-/** Once said, how long „still searching“ stays, so an answer just past the threshold does not blink it. */
 export const PALETTE_LATE_HOLD_MS = 200
 
-/** What was typed, answered: three hits of each kind, then the way to all of them. */
 export function PaletteSearchResults({
   text,
   answered,
@@ -131,6 +82,7 @@ export function PaletteSearchResults({
   failed,
   onOpen,
   onRetry,
+  onSuggestion,
   onPick,
   allHref,
   perKind = PALETTE_HITS_PER_KIND,
@@ -140,29 +92,23 @@ export function PaletteSearchResults({
   const t = useTranslations(searchCopy)
   const words = text.trim()
   const stale = answered !== words
+  const highlight = response?.understood ? response.understood.terms.join(' ') : answered
   const shown = paletteHits(response, perKind)
   const anyHits = shown.length > 0
   const busy = !failed && (loading || stale)
   const late = useDelayedFlag(busy && anyHits, PALETTE_LATE_ANSWER_MS, PALETTE_LATE_HOLD_MS)
-  // „3 von 14“ only where there are more than the rows show: a bare 14 over
-  // three rows promised hits the palette has no way to reach but the page.
   const tCount = (kind: (typeof SEARCH_KINDS)[number]): string | null => {
     const section = response?.sections[kind]
     const shownHere = Math.min(section?.hits.length ?? 0, perKind)
-    if (!section || (section.total <= shownHere && !section.totalIsLowerBound)) return null
-    const total = section.totalIsLowerBound ? t('totalAtLeast', { count: section.total }) : String(section.total)
+    const matching = section ? section.total - (section.similar ?? 0) : 0
+    const counted = section && matching > shownHere ? matching : (section?.total ?? 0)
+    if (!section || counted <= shownHere) return null
+    const total = section.totalIsLowerBound ? t('totalAtLeast', { count: counted }) : String(counted)
     return t('palette.ofTotal', { shown: shownHere, total })
   }
-  // What the search is doing. Searching is said by the field's own progress
-  // line (`CommandInput busy`) and here only to a screen reader: a „Sucht…“
-  // that came and went at the row's end on every key was the panel's flicker.
-  // An answer that found nothing, or failed, is shown.
-  const status = failed ? t('error') : busy ? t('loading') : response && !anyHits ? t('palette.noHits') : null
-  // On `loading`, not on the words alone: `loading` turns on a render after
-  // the keystroke, the render in which cmdk drops the commands the words do not
-  // match, so the placeholder and the shorter command list arrive in one frame.
-  // On the words, the placeholder stood one frame over the whole command list.
+  const contentFailed = !busy && !failed && response?.contentFailed === true
   const firstAnswer = loading && !failed && response === null
+  const suggestion = busy || failed ? null : (response?.suggestion ?? null)
   const empty = !busy && (failed || (response !== null && !anyHits))
   const oneProject = scope.scope === 'project' ? null : sharedProject(shown)
   const rowScope: SearchScopeQuery = oneProject ? { scope: 'project', projectId: oneProject.id } : scope
@@ -185,15 +131,11 @@ export function PaletteSearchResults({
               key={kind}
               heading={<PaletteGroupHeading count={tCount(kind)}>{t(`kinds.${kind}`)}</PaletteGroupHeading>}
               forceMount
-              // No entrance of its own: the hits take the placeholder's place at
-              // full strength while the card's height glides, and a fade from
-              // nothing in the same frame read as the panel blinking blank.
               className={late ? PALETTE_STALE_CLASS : undefined}
-              aria-busy={late || undefined}
               data-testid={`palette-group-${kind}`}
             >
               {hits.map((hit) => (
-                <HitRow key={`${hit.kind}:${hit.id}`} hit={hit} text={answered} />
+                <HitRow key={`${hit.kind}:${hit.id}`} hit={hit} text={highlight} />
               ))}
             </CommandGroup>
           )
@@ -201,27 +143,21 @@ export function PaletteSearchResults({
       </ResultRowFrameProvider>
       </HitScopeProvider>
       {firstAnswer ? <PaletteHitsSkeleton /> : null}
-      {allHref === null ? (
-        status ? (
-          <PaletteStatusLine busy={loading && !failed} testId="palette-search-status">
-            {status}
-          </PaletteStatusLine>
-        ) : null
-      ) : (
-        <>
-          {empty ? (
-            <PaletteEmpty
-              title={failed ? t('error') : t('palette.noHitsFor', { text: words })}
-              hint={failed ? (onRetry ? t('palette.retryHint') : undefined) : t('palette.noHitsHint')}
-              testId="palette-search-status"
-            />
-          ) : (
-            <span className="sr-only" aria-live="polite" data-testid="palette-search-status">
-              {status}
-            </span>
-          )}
+      {allHref === null ? null : (
           <CommandGroup forceMount>
-            {failed && onRetry ? (
+            {suggestion && onSuggestion ? (
+              <CommandItem
+                forceMount
+                value={PALETTE_SUGGESTION_VALUE}
+                onSelect={() => onSuggestion(suggestion)}
+                className={itemClassName}
+                data-testid="palette-search-suggestion"
+              >
+                <PaletteGlyph icon={SpellCheck} />
+                <PaletteLabel>{t('suggestion.ask', { text: suggestion })}</PaletteLabel>
+              </CommandItem>
+            ) : null}
+            {(failed || contentFailed) && onRetry ? (
               <CommandItem forceMount value={PALETTE_RETRY_VALUE} onSelect={onRetry} className={itemClassName} data-testid="palette-search-retry">
                 <PaletteGlyph icon={RotateCw} />
                 <PaletteLabel>{t('palette.retry')}</PaletteLabel>
@@ -231,29 +167,74 @@ export function PaletteSearchResults({
               forceMount
               value={PALETTE_ALL_RESULTS_VALUE}
               onSelect={() => onOpen(allHref)}
-              // Under the placeholder no row is lit: an Enter now waits for the
-              // answer and opens its best hit, so the highlight appears once, on
-              // that hit, rather than standing here and jumping up to it.
-              className={cn(itemClassName, firstAnswer && 'data-[selected=true]:bg-transparent')}
+              className={cn(itemClassName, 'font-medium', firstAnswer && 'data-[selected=true]:bg-transparent')}
               data-testid="palette-workspace-search"
             >
-              <PaletteGlyph icon={Search} />
-              {/* Nothing here is no promise of nothing there: the page searches with filters, and further than three of a kind. */}
-              <PaletteLabel>{empty ? t('palette.continueInSearch') : t('palette.allResults', { text: words })}</PaletteLabel>
+              {/* Nothing here is no promise of nothing there: the page searches with filters, and further than a few of a kind. */}
+              <span className="min-w-0 truncate">{empty ? t('palette.continueInSearch') : allResultsLabel(t, response)}</span>
+              <ArrowRight className="text-muted-foreground" aria-hidden />
             </CommandItem>
           </CommandGroup>
-        </>
       )}
     </OpenContext.Provider>
   )
 }
 
-/**
- * The one project every hit shown lives in, when there are several hits and
- * they agree: the palette then names it once above them rather than on each
- * row. Null when any hit is a project itself, sits in the Büroablage, or in
- * another project.
- */
+export type PaletteSearchStatusProps = Pick<
+  PaletteSearchResultsProps,
+  'text' | 'answered' | 'response' | 'loading' | 'failed' | 'perKind' | 'scope'
+> & { retryable?: boolean; inline?: boolean }
+
+export function PaletteSearchStatus({
+  text,
+  answered,
+  response,
+  loading,
+  failed,
+  perKind = PALETTE_HITS_PER_KIND,
+  scope = {},
+  retryable = false,
+  inline = false,
+}: PaletteSearchStatusProps): JSX.Element | null {
+  const t = useTranslations(searchCopy)
+  const { locale } = useLocale()
+  const words = text.trim()
+  const anyHits = paletteHits(response, perKind).length > 0
+  const busy = !failed && (loading || answered !== words)
+  const status = failed ? t('error') : busy ? t('loading') : response && !anyHits ? t('palette.noHits') : null
+  const contentFailed = !busy && !failed && response?.contentFailed === true
+  if (contentFailed && (inline || anyHits)) {
+    return <PaletteStatusLine testId="palette-search-status">{t(anyHits ? 'contentFailed.hits' : 'contentFailed.title')}</PaletteStatusLine>
+  }
+  if (inline) {
+    return status ? (
+      <PaletteStatusLine busy={loading && !failed} testId="palette-search-status">
+        {status}
+      </PaletteStatusLine>
+    ) : null
+  }
+  if (busy || (!failed && (response === null || anyHits))) {
+    return (
+      <span className="sr-only" aria-live="polite" data-testid="palette-search-status">
+        {status}
+      </span>
+    )
+  }
+  if (failed) return <PaletteEmpty title={t('error')} hint={retryable ? t('palette.retryHint') : undefined} testId="palette-search-status" />
+  if (contentFailed) return <PaletteEmpty title={t('contentFailed.title')} hint={t('contentFailed.empty')} testId="palette-search-status" />
+  const older = SEARCH_KINDS.some((kind) => response?.sections[kind]?.olderHidden)
+  const reading = response?.stillReading ?? 0
+  const readingHint = reading > 0 ? t('stillReading.none', { count: reading }) : null
+  const narrowed = scope.scope !== undefined && scope.scope !== 'office' && scope.scope !== 'office_and_own'
+  return (
+    <PaletteEmpty
+      title={t('palette.noHitsFor', { text: words })}
+      hint={older ? t('older.onlyOlder') : (understoodNone(t, response?.understood, narrowed, locale) ?? readingHint ?? (response?.suggestion ? undefined : t('palette.noHitsHint')))}
+      testId="palette-search-status"
+    />
+  )
+}
+
 export function sharedProject(hits: readonly SearchHit[]): { id: string; name: string } | null {
   if (hits.length < 2) return null
   let shared: { id: string; name: string } | null = null
@@ -266,89 +247,57 @@ export function sharedProject(hits: readonly SearchHit[]): { id: string; name: s
   return shared
 }
 
-/** The hits the results show, in their order: each kind's first `perKind`, the kinds in the contract's order. */
 export function paletteHits(response: SearchResponse | null, perKind: number = PALETTE_HITS_PER_KIND): SearchHit[] {
   return SEARCH_KINDS.flatMap((kind): SearchHit[] => response?.sections[kind]?.hits.slice(0, perKind) ?? [])
 }
 
-export interface PaletteSearchStartProps {
-  /** Whether the palette stands in a project, which the search is then scoped to. */
-  inProject: boolean
-  recent: readonly string[]
-  /** null while they are read. */
-  saved: readonly SavedSearchView[] | null
-  onRecent: (text: string) => void
-  onSaved: (item: SavedSearchView) => void
-  onOpenSearch: () => void
+type Translate = (key: string, values?: Record<string, string | number>) => string
+
+function allResultsLabel(t: Translate, response: SearchResponse | null): string {
+  const sections = SEARCH_KINDS.map((kind) => response?.sections[kind]).filter((section) => section !== undefined)
+  const total = sections.reduce((sum, section) => sum + section.total, 0)
+  if (total === 0 || sections.some((section) => section.totalIsLowerBound)) return t('palette.allResults')
+  return t('palette.allResultsCount', { count: total })
+}
+
+const OPENED_ICON: Record<SearchKind, LucideIcon> = {
+  document: FileText,
+  annotation: MessageSquareWarning,
+  decision: CircleCheck,
+  folder: Folder,
+  project: Building2,
+  conversation: MessageSquare,
+}
+
+function openedWhere(t: Translate, entry: OpenedEntry): string {
+  const kind = entry.kind === 'document' ? null : t(`palette.opened.${entry.kind}`)
+  const place = entry.officeShelf ? t('where.officeShelf') : entry.projectName
+  return [kind, place, entry.folderName].filter((part): part is string => Boolean(part)).join(t('where.separator'))
+}
+
+export interface PaletteRecentOpenedProps {
+  entries: readonly OpenedEntry[]
+  onOpen: (href: string) => void
   itemClassName?: string
 }
 
-/**
- * The palette before anything is typed: the search page with one line on what
- * the search reaches (so nobody has to guess whether a plan's content is
- * searched), then the reader's recent and saved searches.
- */
-export function PaletteSearchStart({ inProject, recent, saved, onRecent, onSaved, onOpenSearch, itemClassName }: PaletteSearchStartProps): JSX.Element {
+export function PaletteRecentOpened({ entries, onOpen, itemClassName }: PaletteRecentOpenedProps): JSX.Element | null {
   const t = useTranslations(searchCopy)
+  if (entries.length === 0) return null
   return (
-    <>
-      <CommandGroup forceMount>
-        <CommandItem forceMount value={PALETTE_ALL_RESULTS_VALUE} onSelect={onOpenSearch} className={itemClassName} data-testid="palette-workspace-search">
-          <PaletteGlyph icon={Search} top />
-          <PaletteLabel hint={t(inProject ? 'palette.hint.project' : 'palette.hint.office')} hintTestId="palette-search-hint">
-            {t('palette.open')}
-          </PaletteLabel>
+    <CommandGroup heading={t('palette.recentOpened')} forceMount data-testid="palette-recent-opened">
+      {entries.map((entry) => (
+        <CommandItem
+          key={entry.href}
+          forceMount
+          value={`${PALETTE_SEARCH_VALUE_PREFIX}opened:${entry.href}`}
+          onSelect={() => onOpen(entry.href)}
+          className={cn(itemClassName, PALETTE_HIT_CLASS, 'gap-3')}
+        >
+          <PaletteGlyph icon={OPENED_ICON[entry.kind]} top />
+          <PaletteLabel hint={openedWhere(t, entry) || undefined}>{entry.title}</PaletteLabel>
         </CommandItem>
-      </CommandGroup>
-      {recent.length > 0 ? (
-        <CommandGroup heading={t('palette.recent')} data-testid="palette-recent">
-          {recent.map((entry) => (
-            <PaletteRow key={entry} value={`${PALETTE_SEARCH_VALUE_PREFIX}recent:${entry}`} icon={History} onSelect={() => onRecent(entry)} className={itemClassName}>
-              {entry}
-            </PaletteRow>
-          ))}
-        </CommandGroup>
-      ) : null}
-      {saved && saved.length > 0 ? (
-        <CommandGroup heading={t('saved.label')} data-testid="palette-saved">
-          {saved.map((item) => (
-            <PaletteRow
-              key={item.id}
-              value={`${PALETTE_SEARCH_VALUE_PREFIX}saved:${item.id}`}
-              icon={item.ownedByMe ? Bookmark : Users}
-              onSelect={() => onSaved(item)}
-              className={itemClassName}
-              aside={item.ownedByMe ? undefined : item.ownerName ? t('saved.byColleague', { name: item.ownerName }) : t('saved.fromColleague')}
-            >
-              {item.name}
-            </PaletteRow>
-          ))}
-        </CommandGroup>
-      ) : null}
-    </>
-  )
-}
-
-function PaletteRow({
-  value,
-  icon,
-  onSelect,
-  className,
-  aside,
-  children,
-}: {
-  value: string
-  icon: LucideIcon
-  onSelect: () => void
-  className?: string
-  aside?: string
-  children: string
-}): JSX.Element {
-  return (
-    <CommandItem value={value} onSelect={onSelect} className={className}>
-      <PaletteGlyph icon={icon} />
-      <PaletteLabel>{children}</PaletteLabel>
-      {aside ? <PaletteAside>{aside}</PaletteAside> : null}
-    </CommandItem>
+      ))}
+    </CommandGroup>
   )
 }

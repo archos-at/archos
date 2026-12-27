@@ -1,17 +1,11 @@
 /**
  * @vitest-environment node
  */
-/**
- * The live channels' stream: who the reader is comes first, a channel the
- * reader may not be in is never opened, a revoked one is dropped on the next
- * re-check, the connection carries at most eight channels, and every exit
- * leaves no listener behind on the hub.
- */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
+vi.mock('@/lib/person-inks/repository', () => ({ personInk: vi.fn(async () => 3) }))
 vi.mock('@/lib/sharing/directory', () => ({
   loadOrganizationDirectory: vi.fn(
     async () => new Map([['user_1', { userId: 'user_1', email: null, name: 'Anna Berger', profilePictureUrl: null }]])
@@ -37,7 +31,6 @@ const SESSION = {
 
 const ANNA = { peerId: 'peer_abcdef12', userId: 'user_1', name: 'Anna Berger', kind: 'person' as const }
 
-/** Read frames off an SSE response as they come. */
 function reader(response: Response) {
   const body = response.body!.getReader()
   const decoder = new TextDecoder()
@@ -111,7 +104,7 @@ describe('openRealtimeStream', () => {
     await settle()
 
     expect(read.frames).toEqual([
-      { kind: 'welcome', self: { userId: 'user_1', name: 'Anna Berger', kind: 'person' } },
+      { kind: 'welcome', self: { userId: 'user_1', name: 'Anna Berger', kind: 'person', ink: 3 } },
       { kind: 'event', ch: 'doc:doc_1', event: { kind: 'viewport', peer: ANNA, viewport: { page: 2, y: 0.5 } } },
     ])
     await read.cancel()
@@ -201,7 +194,7 @@ describe('openRealtimeStream', () => {
     expect(hubStats()).toEqual({ topics: 0, listeners: 0 })
   })
 
-  it('carries what Piloti is reading, as a Piloti peer acting for its person', async () => {
+  it('carries what the agent is reading, as the agent\'s peer acting for its person', async () => {
     const read = reader(await openRealtimeStream(SESSION, ['doc:doc_1'], request('')))
     await settle()
 
@@ -217,7 +210,7 @@ describe('openRealtimeStream', () => {
       ch: 'doc:doc_1',
       event: {
         kind: 'activity',
-        peer: { peerId: 'piloti-conv_42', userId: 'user_1', name: PRODUCT_NAME, kind: 'piloti', forName: 'Anna Berger' },
+        peer: { peerId: 'agent-conv_42', userId: 'user_1', name: PRODUCT_NAME, kind: 'agent', forName: 'Anna Berger' },
         state: 'reading',
         box: { page: 1, x: 0.1, y: 0.2, w: 0.3, h: 0.1 },
         label: 'Fluchtweg prüfen',

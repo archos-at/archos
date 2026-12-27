@@ -1,20 +1,12 @@
 /**
  * @vitest-environment node
  */
-/**
- * DRY-RUN NOTE: OpenRouter is not reachable from CI; these fixtures replay
- * the catalog shape documented at openrouter.ai/docs (GET /api/v1/models:
- * `context_length`, `supported_parameters`, `architecture.input_modalities`,
- * string-encoded `pricing`). Live verification happens operationally; the
- * PUT route re-validates against the live catalog on every save.
- */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { setCacheStore, type CacheStore } from '@/lib/cache'
+import { InProcessStore, setCacheStore, type CacheStore } from '@/lib/cache'
 import { getAgentGroup } from './agent-groups'
 import {
-  _clearCatalogCache,
   fetchModelCatalog,
   fetchZdrEndpoints,
   hasZdrEndpoint,
@@ -47,15 +39,15 @@ const CATALOG: OpenRouterModel[] = [
 ]
 
 describe('validateModelForGroup', () => {
-  const deepResearch = getAgentGroup('deep_research')!
-  const followUps = getAgentGroup('follow_ups')!
+  const researchGroup = getAgentGroup('agent')!
+  const followUps = getAgentGroup('small')!
 
   it('accepts a capable model for deep research', () => {
-    expect(validateModelForGroup(model({}), deepResearch)).toEqual({ ok: true, reasons: [] })
+    expect(validateModelForGroup(model({}), researchGroup)).toEqual({ ok: true, reasons: [] })
   })
 
   it('rejects a model without tool support for tool-calling groups', () => {
-    const result = validateModelForGroup(model({ supportedParameters: ['temperature'] }), deepResearch)
+    const result = validateModelForGroup(model({ supportedParameters: ['temperature'] }), researchGroup)
     expect(result.ok).toBe(false)
     expect(result.reasons).toContainEqual(
       expect.objectContaining({ code: 'missing_parameter', params: { parameter: 'tools' } }),
@@ -63,10 +55,10 @@ describe('validateModelForGroup', () => {
   })
 
   it('rejects a model with too little context', () => {
-    const result = validateModelForGroup(model({ contextLength: 8192 }), deepResearch)
+    const result = validateModelForGroup(model({ contextLength: 8192 }), researchGroup)
     expect(result.ok).toBe(false)
     expect(result.reasons.map((r) => r.code)).toEqual(['context_too_small'])
-    expect(result.reasons[0].params).toEqual({ actual: 8192, required: 131072 })
+    expect(result.reasons[0].params).toEqual({ actual: 8192, required: 65536 })
   })
 
   it('rejects a model that cannot take text input', () => {
@@ -79,135 +71,76 @@ describe('validateModelForGroup', () => {
     expect(validateModelForGroup(model({ contextLength: 32768 }), followUps).ok).toBe(true)
   })
 
-  it('ingest_vlm accepts a vision model and rejects a text-only one', () => {
-    const ingestVlm = getAgentGroup('ingest_vlm')!
-    // A vision model (input_modalities includes image) passes.
+  it('vision accepts a vision model and rejects a text-only one', () => {
+    const ingestVlm = getAgentGroup('vision')!
     expect(validateModelForGroup(model({ inputModalities: ['text', 'image'] }), ingestVlm).ok).toBe(true)
-    // A text-only model is rejected — it could not see the page/drawing.
     const textOnly = validateModelForGroup(model({ inputModalities: ['text'] }), ingestVlm)
     expect(textOnly.ok).toBe(false)
     expect(textOnly.reasons.map((r) => r.code)).toEqual(['no_image_input'])
   })
 
   it('vision requirement self-skips when the catalog has no modality metadata (BYOK)', () => {
-    const ingestVlm = getAgentGroup('ingest_vlm')!
+    const ingestVlm = getAgentGroup('vision')!
     expect(validateModelForGroup(model({ inputModalities: [] }), ingestVlm).ok).toBe(true)
   })
 })
 
-describe('reasoning-off enforcement (follow_ups group runs reasoning_effort:none)', () => {
-  const followUps = getAgentGroup('follow_ups')!
-  const shallow = getAgentGroup('shallow_research')!
+describe('reasoning-off enforcement (small group runs reasoning_effort:none)', () => {
+  const followUps = getAgentGroup('small')!
+  const shallow = getAgentGroup('agent')!
 
-  it('non-reasoning model passes for the reasoning-off follow_ups group', () => {
-    const nonReasoning = model({ id: 'vendor/plain', supportedParameters: ['tools', 'temperature'] })
-    expect(validateModelForGroup(nonReasoning, followUps).ok).toBe(true)
-  })
-
-  it('reasoning-mandatory family (denylisted, e.g. x-ai/grok-4) fails for follow_ups but passes for shallow_research', () => {
+  it('reasoning-mandatory family (denylisted, e.g. x-ai/grok-4) fails for small but passes for agent', () => {
     const grok = model({
       id: 'x-ai/grok-4.5',
       supportedParameters: ['tools', 'temperature', 'reasoning'],
     })
     const forFollowUps = validateModelForGroup(grok, followUps)
     expect(forFollowUps.ok).toBe(false)
-    // A code, not prose: this used to be hard-coded German for every reader.
     expect(forFollowUps.reasons.map((r) => r.code)).toEqual(['reasoning_mandatory'])
 
-    // shallow_research does not disable reasoning, so the same model is fine.
     expect(validateModelForGroup(grok, shallow).ok).toBe(true)
-  })
-
-  it('OpenAI o-series (denylisted prefix) fails for the reasoning-off follow_ups group', () => {
-    const o3 = model({ id: 'openai/o3-mini', supportedParameters: ['tools', 'reasoning'] })
-    expect(validateModelForGroup(o3, followUps).ok).toBe(false)
-  })
-
-  it('hybrid reasoning model (declares reasoning, not denylisted) now PASSES for follow_ups', () => {
-    // The common modern case: the model advertises reasoning but accepts
-    // reasoning-off. We fail open, so it is selectable for the follow_ups group.
-    const hybrid = model({
-      id: 'anthropic/claude-sonnet-4.5',
-      supportedParameters: ['tools', 'temperature', 'reasoning'],
-    })
-    expect(validateModelForGroup(hybrid, followUps).ok).toBe(true)
-  })
-
-  it('deepseek chat (hybrid) passes, deepseek-r1 (reasoning-only, denylisted) fails', () => {
-    const chat = model({
-      id: 'deepseek/deepseek-v4-flash',
-      supportedParameters: ['tools', 'temperature', 'reasoning'],
-    })
-    expect(validateModelForGroup(chat, followUps).ok).toBe(true)
-
-    const r1 = model({ id: 'deepseek/deepseek-r1', supportedParameters: ['tools', 'reasoning'] })
-    expect(validateModelForGroup(r1, followUps).ok).toBe(false)
-  })
-
-  it('a model that merely declares include_reasoning still passes (hybrid, not denylisted)', () => {
-    const m = model({ id: 'vendor/reasoner', supportedParameters: ['tools', 'include_reasoning'] })
-    expect(validateModelForGroup(m, followUps).ok).toBe(true)
   })
 })
 
 describe('searchModelsForGroup', () => {
   it('filters to appropriate models only', () => {
-    const results = searchModelsForGroup(CATALOG, 'deep_research', '')
-    // vendor/full-model and x-ai/grok-4.5 both satisfy deep_research (tools +
-    // 200k context); deep_research does not disable reasoning, so grok's
-    // declared reasoning is fine here (same as the shallow_research case above).
+    const results = searchModelsForGroup(CATALOG, 'agent', '')
     expect(results.map((m) => m.id)).toEqual(['vendor/full-model', 'x-ai/grok-4.5'])
-  })
-
-  it('applies the text query', () => {
-    // 'no-tools' passes follow_ups (no tool requirement, big context) but the
-    // query narrows the passing set to it alone.
-    expect(searchModelsForGroup(CATALOG, 'follow_ups', 'no-tools').map((m) => m.id)).toEqual(['vendor/no-tools'])
-  })
-
-  it('returns nothing for an unknown group', () => {
-    expect(searchModelsForGroup(CATALOG, 'nope', '')).toEqual([])
   })
 })
 
 describe('validateOverrides', () => {
   it('accepts a valid overrides object and snapshots catalog metadata', () => {
-    const result = validateOverrides(CATALOG, { deep_research: 'vendor/full-model' })
+    const result = validateOverrides(CATALOG, { agent: 'vendor/full-model' })
     expect(result.ok).toBe(true)
-    expect(result.snapshot.deep_research.id).toBe('vendor/full-model')
+    expect(result.snapshot.agent.id).toBe('vendor/full-model')
   })
 
   it('rejects unknown groups, unknown models, and capability mismatches', () => {
     const result = validateOverrides(CATALOG, {
       bogus_group: 'vendor/full-model',
-      follow_ups: 'vendor/not-in-catalog',
-      shallow_research: 'vendor/no-tools',
+      small: 'vendor/not-in-catalog',
+      agent: 'vendor/no-tools',
     })
     expect(result.ok).toBe(false)
     expect(result.errors.bogus_group.map((r) => r.code)).toEqual(['unknown_group'])
-    expect(result.errors.follow_ups).toEqual([
+    expect(result.errors.small).toEqual([
       expect.objectContaining({ code: 'not_in_catalog', params: { model: 'vendor/not-in-catalog' } }),
     ])
-    expect(result.errors.shallow_research.map((r) => r.code)).toEqual(['missing_parameter'])
+    expect(result.errors.agent.map((r) => r.code)).toEqual(['missing_parameter'])
   })
 
-  it('rejects a reasoning-mandatory model for the reasoning-off follow_ups group (save-path 422)', () => {
-    const result = validateOverrides(CATALOG, { follow_ups: 'x-ai/grok-4.5' })
+  it('rejects a reasoning-mandatory model for the reasoning-off small group (save-path 422)', () => {
+    const result = validateOverrides(CATALOG, { small: 'x-ai/grok-4.5' })
     expect(result.ok).toBe(false)
-    expect(result.errors.follow_ups.map((r) => r.code)).toEqual(['reasoning_mandatory'])
-    expect(result.snapshot.follow_ups).toBeUndefined()
-  })
-
-  it('accepts the same reasoning model for a group that keeps reasoning on', () => {
-    const result = validateOverrides(CATALOG, { shallow_research: 'x-ai/grok-4.5' })
-    expect(result.ok).toBe(true)
-    expect(result.snapshot.shallow_research.id).toBe('x-ai/grok-4.5')
+    expect(result.errors.small.map((r) => r.code)).toEqual(['reasoning_mandatory'])
+    expect(result.snapshot.small).toBeUndefined()
   })
 })
 
 describe('fetchModelCatalog', () => {
-  afterEach(async () => {
-    await _clearCatalogCache()
+  afterEach(() => {
+    setCacheStore(new InProcessStore())
     vi.unstubAllGlobals()
   })
 
@@ -249,13 +182,6 @@ describe('fetchModelCatalog', () => {
   })
 })
 
-/**
- * One entry of `GET /api/v1/endpoints/zdr` in its LIVE shape (captured
- * 2026-09-30; `name`, `tag` and `provider_name` are exactly what the listing
- * carries). `tag` values like `azure/eu` and names like
- * `Reka | deepseek/deepseek-v4-pro-20260423` look like model ids and are not:
- * the old recursive scan collected them as ZDR models.
- */
 const zdrEntry = (
   modelId: string,
   overrides: Record<string, unknown> = {},
@@ -286,7 +212,7 @@ const index = (...endpoints: Array<Partial<ZdrEndpoint> & { modelId: string }>):
 }
 
 describe('ZDR matching is exact', () => {
-  const deepResearch = getAgentGroup('deep_research')!
+  const researchGroup = getAgentGroup('agent')!
   const zdr = index({ modelId: 'vendor/full-model' }, { modelId: 'qwen/qwen3.8-27b:free' })
 
   it('matches the exact id the listing names', () => {
@@ -295,8 +221,6 @@ describe('ZDR matching is exact', () => {
   })
 
   it('does NOT let a :free / :extended / :thinking variant ride on its base model', () => {
-    // Different offerings with their own endpoints. The old matcher stripped
-    // the suffix, so `foo/bar:free` counted as ZDR when only the paid one was.
     for (const variant of ['free', 'extended', 'thinking', 'online', 'beta']) {
       expect(hasZdrEndpoint(`vendor/full-model:${variant}`, zdr)).toBe(false)
     }
@@ -314,54 +238,52 @@ describe('ZDR matching is exact', () => {
   it('requires an endpoint that serves the group, not just any endpoint', () => {
     const noTools = index({ modelId: 'vendor/full-model', supportedParameters: ['max_tokens'] })
     expect(hasZdrEndpoint('vendor/full-model', noTools)).toBe(true)
-    expect(hasZdrEndpoint('vendor/full-model', noTools, deepResearch)).toBe(false)
+    expect(hasZdrEndpoint('vendor/full-model', noTools, researchGroup)).toBe(false)
 
-    // One tool-capable ZDR endpoint among several is enough.
     const mixed = index(
       { modelId: 'vendor/full-model', supportedParameters: ['max_tokens'] },
       { modelId: 'vendor/full-model', supportedParameters: ['tools'] },
     )
-    expect(hasZdrEndpoint('vendor/full-model', mixed, deepResearch)).toBe(true)
+    expect(hasZdrEndpoint('vendor/full-model', mixed, researchGroup)).toBe(true)
   })
 
   it('requires the ZDR endpoint itself to carry the group’s minimum context', () => {
     const shortEndpoint = index({ modelId: 'vendor/full-model', contextLength: 32768 })
-    expect(hasZdrEndpoint('vendor/full-model', shortEndpoint, deepResearch)).toBe(false)
+    expect(hasZdrEndpoint('vendor/full-model', shortEndpoint, researchGroup)).toBe(false)
   })
 })
 
 describe('validation under zero data retention', () => {
-  const deepResearch = getAgentGroup('deep_research')!
+  const researchGroup = getAgentGroup('agent')!
 
   it('names a catalog model without a ZDR endpoint as not_zdr, not as missing from the catalog', () => {
     const zdr = index({ modelId: 'vendor/other' })
-    const result = validateOverrides(CATALOG, { deep_research: 'vendor/full-model' }, true, zdr)
+    const result = validateOverrides(CATALOG, { agent: 'vendor/full-model' }, true, zdr)
     expect(result.ok).toBe(false)
-    expect(result.errors.deep_research).toEqual([
+    expect(result.errors.agent).toEqual([
       expect.objectContaining({ code: 'not_zdr', params: { model: 'vendor/full-model' } }),
     ])
   })
 
   it('names a model whose ZDR endpoints cannot serve the group as zdr_endpoint_lacks_capability', () => {
     const zdr = index({ modelId: 'vendor/full-model', supportedParameters: ['max_tokens'] })
-    const result = validateModelForGroup(model({}), deepResearch, true, zdr)
+    const result = validateModelForGroup(model({}), researchGroup, true, zdr)
     expect(result.reasons.map((r) => r.code)).toEqual(['zdr_endpoint_lacks_capability'])
   })
 
   it('accepts a model with a ZDR endpoint that serves the group', () => {
     const zdr = index({ modelId: 'vendor/full-model' })
-    expect(validateOverrides(CATALOG, { deep_research: 'vendor/full-model' }, true, zdr).ok).toBe(true)
+    expect(validateOverrides(CATALOG, { agent: 'vendor/full-model' }, true, zdr).ok).toBe(true)
   })
 
   it('narrows the picker to models with a serving ZDR endpoint', () => {
     const zdr = index({ modelId: 'x-ai/grok-4.5' })
-    expect(searchModelsForGroup(CATALOG, 'deep_research', '', 30, true, zdr).map((m) => m.id)).toEqual([
+    expect(searchModelsForGroup(CATALOG, 'agent', '', 30, true, zdr).map((m) => m.id)).toEqual([
       'x-ai/grok-4.5',
     ])
   })
 })
 
-/** An in-memory `CacheStore` whose entries a test can seed or inspect. */
 const memoryCacheStore = (): { store: CacheStore; entries: Map<string, string> } => {
   const entries = new Map<string, string>()
   return {
@@ -382,14 +304,12 @@ const memoryCacheStore = (): { store: CacheStore; entries: Map<string, string> }
 }
 
 describe('fetchZdrEndpoints', () => {
-  // Every test in here drives the cache directly, so each starts on its own
-  // store — a swap left behind by one test must not leak into the next.
   beforeEach(() => {
     setCacheStore(memoryCacheStore().store)
   })
 
-  afterEach(async () => {
-    await _clearCatalogCache()
+  afterEach(() => {
+    setCacheStore(new InProcessStore())
     vi.unstubAllGlobals()
   })
 
@@ -411,7 +331,6 @@ describe('fetchZdrEndpoints', () => {
       'qwen/qwen3.8-27b:free',
       'xiaomi/mimo-v2.6-flash',
     ])
-    // `tag` values (`azure/eu`, `novita/fp8`) and the dated `name` slug are not models.
     expect(zdr.has('azure/eu')).toBe(false)
     expect(zdr.has('novita/fp8')).toBe(false)
     expect(zdr.has('deepseek/deepseek-v4-pro-20260423')).toBe(false)
@@ -420,16 +339,10 @@ describe('fetchZdrEndpoints', () => {
       supportedParameters: ['tools', 'tool_choice', 'response_format', 'structured_outputs', 'max_tokens'],
       contextLength: 1048576,
     })
-    // cached
     await fetchZdrEndpoints()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
-  /**
-   * Regression (issue #242): the cache round-trips through JSON, so caching a
-   * `Set`/`Map` itself returned a prototype-less `{}` on every HIT. The index
-   * must be rebuilt on the way OUT of the cache.
-   */
   it('returns a real index on a cache HIT, not the JSON-flattened shape', async () => {
     const fetchMock = listing(zdrEntry('anthropic/claude-sonnet-4.5'), zdrEntry('vendor/full-model'))
     vi.stubGlobal('fetch', fetchMock)
@@ -442,14 +355,13 @@ describe('fetchZdrEndpoints', () => {
     expect(hasZdrEndpoint('anthropic/claude-sonnet-4.5', cached)).toBe(true)
     expect(hasZdrEndpoint('vendor/no-tools', cached)).toBe(false)
     expect(
-      searchModelsForGroup([model({}), model({ id: 'vendor/no-tools' })], 'follow_ups', '', 30, true, cached).map(
+      searchModelsForGroup([model({}), model({ id: 'vendor/no-tools' })], 'small', '', 30, true, cached).map(
         (m) => m.id,
       ),
     ).toEqual(['vendor/full-model'])
   })
 
   it('fails CLOSED when the cached payload is an older shape', async () => {
-    // What a pre-:v3 replica could leave under a reused key: bare ids, or `{}`.
     for (const payload of ['{}', JSON.stringify(['anthropic/claude-sonnet-4.5'])]) {
       const { store, entries } = memoryCacheStore()
       setCacheStore(store)

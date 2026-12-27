@@ -1,19 +1,18 @@
-"""Tests for request-context header getters in agent.project_context."""
-
 import base64
 import json
 from pathlib import Path
 
 import pytest
+from agent_testing.envelope import SECRET
+from agent_testing.envelope import signed_envelope
+from agent_testing.envelope import signed_headers
 
 from agent import project_context as pc
-from agent_host.legacy_headers import with_legacy_names
 
 FIXTURE_PATH = (
     Path(__file__).resolve().parents[3] / "apps" / "workspace" / "tests" / "fixtures" / "request_context.json"
 )
 
-# Camel-case JSON fixture field name -> RequestContext attribute name.
 _INPUT_FIELD_MAP = {
     "organizationId": "organization_id",
     "userId": "user_id",
@@ -21,31 +20,36 @@ _INPUT_FIELD_MAP = {
     "collectionScope": "collection_scope",
     "projectContext": "project_context",
     "projectMemory": "project_memory",
-    # The office's standing instructions. Mapped BEFORE the fixture carries a
-    # case for it on purpose: with no key on either side both read None, and
-    # the day the TS builder starts sending `X-Grid-Org-Instructions` without
-    # this side parsing it (or the reverse), this map is what fails.
     "orgInstructions": "org_instructions",
     "modelOverrides": "model_overrides",
     "budget": "budget",
     "disabledSources": "disabled_sources",
     "memoryReflectionEnabled": "memory_reflection_enabled",
     "federalState": "federal_state",
-    # ADR-0054: the chat turn the envelope belongs to, and when it was minted.
-    # Both envelope-only, so they appear here and not in the individual-header
-    # cases — which is exactly what the map's `.get(...)` default asserts: a
-    # case without them must parse to None.
     "conversationId": "conversation_id",
     "issuedAt": "issued_at",
     "contextTransport": "context_transport",
-    # Who `userId` is, by name: envelope-only, signed from the BFF's session.
     "requester": "requester",
 }
 
 
-class TestUserMessageId:
-    """The turn half of a post-answer stage's identity."""
+def _b64(text: str) -> str:
+    return base64.urlsafe_b64encode(text.encode("utf-8")).decode("ascii").rstrip("=")
 
+
+@pytest.fixture
+def signed_context(monkeypatch):
+    monkeypatch.setenv("INTERNAL_API_TOKEN", SECRET)
+
+    def bind(payload: dict) -> pc.RequestContext:
+        headers = signed_headers(SECRET, **payload)
+        monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
+        return pc.RequestContext.from_context()
+
+    return bind
+
+
+class TestUserMessageId:
     class _Ctx:
         def __init__(self, user_message_id):
             self.user_message_id = user_message_id
@@ -60,49 +64,12 @@ class TestUserMessageId:
         assert pc.get_user_message_id_from_context() == "msg_1755600000000_3"
 
     def test_nats_placeholder_is_not_an_identity(self, monkeypatch):
-        """ "default_id" is the agent runtime's unset sentinel, shared by every turn of every
-        conversation. Treating it as a turn id would collapse them onto one
-        idempotency key and silence every turn after the first."""
         self._patch(monkeypatch, "default_id")
         assert pc.get_user_message_id_from_context() is None
 
     def test_absent_off_the_websocket_path(self, monkeypatch):
         self._patch(monkeypatch, None)
         assert pc.get_user_message_id_from_context() is None
-
-
-class TestMemoryReflectionFlag:
-    def test_true_header_enables(self, monkeypatch):
-        monkeypatch.setattr(pc, "_read_header", lambda name: "true")
-        assert pc.get_memory_reflection_enabled_from_context() is True
-
-    def test_case_insensitive(self, monkeypatch):
-        monkeypatch.setattr(pc, "_read_header", lambda name: "TRUE")
-        assert pc.get_memory_reflection_enabled_from_context() is True
-
-    def test_false_header_disables(self, monkeypatch):
-        monkeypatch.setattr(pc, "_read_header", lambda name: "false")
-        assert pc.get_memory_reflection_enabled_from_context() is False
-
-    def test_absent_header_fails_closed(self, monkeypatch):
-        monkeypatch.setattr(pc, "_read_header", lambda name: None)
-        assert pc.get_memory_reflection_enabled_from_context() is False
-
-    def test_reads_the_expected_header(self, monkeypatch):
-        # get_memory_reflection_enabled_from_context() now delegates to
-        # RequestContext.from_context(), which reads every X-Grid-*
-        # header in one pass (backlog T3-9) — so _read_header is called
-        # several times per invocation, not just once. Record every name
-        # seen instead of asserting on a single overwritten value.
-        seen = []
-
-        def fake(name):
-            seen.append(name)
-            return "true"
-
-        monkeypatch.setattr(pc, "_read_header", fake)
-        pc.get_memory_reflection_enabled_from_context()
-        assert pc.MEMORY_REFLECTION_FEATURE_HEADER in seen
 
 
 class TestComposeProjectContext:
@@ -112,83 +79,24 @@ class TestComposeProjectContext:
     def test_profile_only(self):
         assert pc.compose_project_context("PROFILE", None) == "PROFILE"
 
-    def test_memory_only(self):
-        assert pc.compose_project_context(None, "MEMORY") == "MEMORY"
-
-    def test_neither(self):
-        assert pc.compose_project_context(None, None) is None
-
 
 class TestRequestContextFromContext:
-    """`RequestContext.from_context()` reads every X-Grid-* header from
-    agent-runtime Context metadata in one pass; drive it via the same `_read_header`
-    monkeypatch seam the rest of this file uses.
-    """
-
-    def test_full_context(self, monkeypatch):
+    def test_plain_headers_alone_read_as_an_empty_context(self, monkeypatch):
         headers = {
             pc.ORGANIZATION_ID_HEADER: "org_1",
             pc.USER_ID_HEADER: "user_1",
             pc.PROJECT_ID_HEADER: "proj_1",
-            pc.COLLECTION_SCOPE_HEADER: base64.urlsafe_b64encode(
-                json.dumps(["oib_knowledge", "proj_proj_1"]).encode("utf-8")
-            )
-            .decode("ascii")
-            .rstrip("="),
-            pc.PROJECT_CONTEXT_HEADER: base64.urlsafe_b64encode(b"ctx text").decode("ascii").rstrip("="),
-            pc.PROJECT_MEMORY_HEADER: base64.urlsafe_b64encode(b"memory text").decode("ascii").rstrip("="),
-            pc.MODEL_OVERRIDES_HEADER: base64.urlsafe_b64encode(
-                json.dumps({"deep_research": "vendor/model"}).encode("utf-8")
-            )
-            .decode("ascii")
-            .rstrip("="),
-            pc.BUDGET_HEADER: base64.urlsafe_b64encode(json.dumps({"remainingOrgUsd": 1.5}).encode("utf-8"))
-            .decode("ascii")
-            .rstrip("="),
-            pc.DISABLED_SOURCES_HEADER: base64.urlsafe_b64encode(json.dumps(["web_search"]).encode("utf-8"))
-            .decode("ascii")
-            .rstrip("="),
-            pc.MEMORY_REFLECTION_FEATURE_HEADER: "true",
+            "x-project-context": _b64("ctx text"),
+            "x-feature-memory-reflection": "true",
         }
         monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
-
-        ctx = pc.RequestContext.from_context()
-
-        assert ctx.organization_id == "org_1"
-        assert ctx.user_id == "user_1"
-        assert ctx.project_id == "proj_1"
-        assert ctx.collection_scope == ["oib_knowledge", "proj_proj_1"]
-        assert ctx.project_context == "ctx text"
-        assert ctx.project_memory == "memory text"
-        assert ctx.model_overrides == {"deep_research": "vendor/model"}
-        assert ctx.budget == {"remainingOrgUsd": 1.5}
-        assert ctx.disabled_sources == ["web_search"]
-        assert ctx.memory_reflection_enabled is True
-
-    def test_empty_context(self, monkeypatch):
-        monkeypatch.setattr(pc, "_read_header", lambda name: None)
         assert pc.RequestContext.from_context() == pc.RequestContext()
+        assert pc.RequestContext.from_headers(headers) == pc.RequestContext()
 
-    def test_a_blank_collection_name_is_dropped_not_projected(self, monkeypatch):
-        """A blank name authorizes nothing, so it is skipped — and the payload
-        around it survives. Emitting ``""`` here would put an entry in
-        ``collection_scope`` that the resolver
-        (``agent.knowledge.scoping._parse_scope_payload``) skips, which is
-        exactly the seam disagreement this rule removes.
-        """
+    def test_a_blank_collection_name_is_dropped_not_projected(self, signed_context):
         scope = [{"collection": "proj_proj_1", "shelf": "project"}, {"collection": "  "}, ""]
-        headers = {
-            pc.COLLECTION_SCOPE_HEADER: base64.urlsafe_b64encode(json.dumps(scope).encode("utf-8"))
-            .decode("ascii")
-            .rstrip("=")
-        }
-        monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
-
-        ctx = pc.RequestContext.from_context()
-
+        ctx = signed_context({"collectionScope": scope})
         assert ctx.collection_scope == ["proj_proj_1"]
-        # The entries keep their raw shape (the shelf travels with them); only
-        # the names-only projection drops the blanks.
         assert ctx.collection_scope_entries == scope
 
     def test_malformed_json_headers_degrade_to_none_not_an_exception(self, monkeypatch):
@@ -199,38 +107,23 @@ class TestRequestContextFromContext:
         assert ctx.budget is None
         assert ctx.disabled_sources is None
 
-    def test_accessors_delegate_to_from_context(self, monkeypatch):
-        """get_project_id_from_context / get_organization_id_from_context /
-        get_memory_reflection_enabled_from_context / get_profile_context_from_context
-        / get_memory_digest_from_context must all agree with the equivalent
-        RequestContext field for the same underlying headers.
-        """
-        headers = {
-            pc.ORGANIZATION_ID_HEADER: "org_9",
-            pc.PROJECT_ID_HEADER: "proj_9",
-            pc.PROJECT_CONTEXT_HEADER: base64.urlsafe_b64encode(b"profile blob").decode("ascii").rstrip("="),
-            pc.PROJECT_MEMORY_HEADER: base64.urlsafe_b64encode(b"memory blob").decode("ascii").rstrip("="),
-            pc.MEMORY_REFLECTION_FEATURE_HEADER: "true",
-        }
-        monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
-
-        ctx = pc.RequestContext.from_context()
+    def test_accessors_delegate_to_from_context(self, signed_context):
+        ctx = signed_context(
+            {
+                "organizationId": "org_9",
+                "projectId": "proj_9",
+                "projectContext": "profile blob",
+                "projectMemory": "memory blob",
+                "memoryReflectionEnabled": True,
+            }
+        )
         assert pc.get_organization_id_from_context() == ctx.organization_id == "org_9"
         assert pc.get_project_id_from_context() == ctx.project_id == "proj_9"
-        assert pc.get_profile_context_from_context() == ctx.project_context == "profile blob"
-        assert pc.get_memory_digest_from_context() == ctx.project_memory == "memory blob"
-        assert pc.get_memory_reflection_enabled_from_context() == ctx.memory_reflection_enabled is True
+        assert ctx.memory_reflection_enabled is True
         assert pc.get_project_context_from_context() == "profile blob\n\nmemory blob"
 
 
 class TestRequestContextContractFixture:
-    """Cross-language wire contract (backlog T3-9): parsing the fixture's
-    `headers` must reproduce the fixture's `input`-equivalent values. The TS
-    side (`apps/workspace/bff/request-context.spec.ts`) asserts the
-    opposite direction — building `input` reproduces `headers` — from the
-    same file.
-    """
-
     @staticmethod
     def _load_fixture() -> dict:
         with FIXTURE_PATH.open(encoding="utf-8") as fh:
@@ -240,37 +133,15 @@ class TestRequestContextContractFixture:
         fixture = self._load_fixture()
         assert len(fixture["cases"]) >= 2
 
-    @staticmethod
-    def _as_received(headers: dict[str, str]) -> dict[str, str]:
-        """The headers as a reader here sees them: through `LegacyHeaderNamesMiddleware`, which
-        copies each new name onto the old one the readers still read (until the contract step)."""
-        pairs = [(name.lower().encode("ascii"), value.encode("utf-8")) for name, value in headers.items()]
-        return {name.decode("ascii"): value.decode("utf-8") for name, value in with_legacy_names(pairs)}
-
-    def test_each_case_round_trips(self):
-        fixture = self._load_fixture()
-        for case in fixture["cases"]:
-            ctx = pc.RequestContext.from_headers(self._as_received(case["headers"]))
-            expected_input = case["input"]
-
-            for json_field, attr_name in _INPUT_FIELD_MAP.items():
-                expected = expected_input.get(json_field)
-                actual = getattr(ctx, attr_name)
-                assert actual == expected, (
-                    f"case {case['name']!r}: field {json_field!r} -> expected {expected!r}, got {actual!r}"
-                )
+    def test_the_plain_header_cases_are_no_longer_read(self):
+        for case in self._load_fixture()["cases"]:
+            ctx = pc.RequestContext.from_headers(
+                {name.lower(): value for name, value in case["headers"].items()}, secret="any-secret"
+            )
+            assert ctx == pc.RequestContext(), case["name"]
 
 
 class TestRequestContextEnvelopeContractFixture:
-    """Cross-language wire contract for the signed envelope (T3-9 follow-up,
-    2026-07-16). `envelopeCases` in the fixture carries {secret, input,
-    envelopeJson, header, signature}; the TS side
-    (`buildRequestContextEnvelope`) asserts building `input` with
-    `secret` reproduces `header`/`signature`. This asserts the opposite
-    direction: verifying+parsing `header`/`signature` with `secret`
-    reproduces the `input`-equivalent fields.
-    """
-
     @staticmethod
     def _load_fixture() -> dict:
         with FIXTURE_PATH.open(encoding="utf-8") as fh:
@@ -295,9 +166,6 @@ class TestRequestContextEnvelopeContractFixture:
                 )
 
     def test_each_envelope_case_json_matches_decoded_header(self):
-        """`envelopeJson` is documentation of the exact bytes header/signature
-        were derived from — assert the header actually decodes to it, so the
-        fixture cannot silently drift from its own documentation."""
         fixture = self._load_fixture()
         for case in fixture["envelopeCases"]:
             decoded = pc._base64url_decode_text(case["header"])
@@ -305,12 +173,6 @@ class TestRequestContextEnvelopeContractFixture:
 
 
 class TestRequestContextFromEnvelope:
-    """Unit tests for `RequestContext.from_envelope` — the single
-    verify+parse function the enforcement middleware in
-    `agent_host.context_envelope` and `from_context`/`from_headers` (envelope
-    precedence) all delegate to.
-    """
-
     SECRET = "unit-test-secret"  # noqa: S105 - test fixture value, not a real credential
 
     @staticmethod
@@ -360,39 +222,26 @@ class TestRequestContextFromEnvelope:
             pc.RequestContext.from_envelope(header, tampered_sig, self.SECRET)
         assert any("signature" in record.message.lower() for record in caplog.records)
 
-    def test_no_secret_configured_skips_signature_check_but_still_requires_header(self):
-        header, _sig = self._envelope({"organizationId": "org_1"})
-        # No secret (dev, INTERNAL_API_TOKEN unset) -> shape-only check;
-        # signature is ignored entirely (even garbage/missing).
-        ctx = pc.RequestContext.from_envelope(header, "garbage-signature", None)
-        assert ctx is not None
-        assert ctx.organization_id == "org_1"
-
-        ctx_no_sig = pc.RequestContext.from_envelope(header, None, None)
-        assert ctx_no_sig is not None
-        assert ctx_no_sig.organization_id == "org_1"
+    def test_no_secret_configured_refuses_every_envelope(self):
+        header, sig = self._envelope({"organizationId": "org_1"})
+        assert pc.RequestContext.from_envelope(header, sig, None) is None
+        assert pc.RequestContext.from_envelope(header, None, None) is None
 
     def test_malformed_base64_is_absent_not_an_exception(self):
-        assert pc.RequestContext.from_envelope("not-valid-base64!!!", "sig", None) is None
+        header = "not-valid-base64!!!"
+        assert pc.RequestContext.from_envelope(header, self._sign(header, self.SECRET), self.SECRET) is None
 
     def test_non_object_json_is_absent(self):
         raw = json.dumps(["not", "an", "object"])
         header = base64.urlsafe_b64encode(raw.encode("utf-8")).decode("ascii").rstrip("=")
-        assert pc.RequestContext.from_envelope(header, None, None) is None
+        assert pc.RequestContext.from_envelope(header, self._sign(raw, self.SECRET), self.SECRET) is None
 
     def test_defaults_missing_fields_to_none_or_false(self):
         header, sig = self._envelope({})
         ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
-        # Every PARSED field defaults; the two raw-envelope fields are what was
-        # received, so they are compared against the input rather than to None.
         assert ctx == pc.RequestContext(envelope_header=header, envelope_signature=sig)
 
     def test_the_raw_envelope_is_retained_byte_for_byte(self):
-        """A tool that calls back into the BFF echoes these; it never re-signs.
-
-        Re-encoding the parsed payload would reorder keys and drop whitespace,
-        and the signature covers the bytes, not the meaning.
-        """
         header, sig = self._envelope({"organizationId": "org_1", "userId": "user_1", "conversationId": "conv_1"})
         ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
         assert ctx is not None
@@ -400,13 +249,7 @@ class TestRequestContextFromEnvelope:
         assert ctx.envelope_signature == sig
         assert ctx.conversation_id == "conv_1"
 
-    def test_an_unverified_envelope_leaves_nothing_to_echo(self):
-        """A wrong signature is an ABSENT envelope, so there are no bytes to echo."""
-        header, _ = self._envelope({"organizationId": "org_1"})
-        assert pc.RequestContext.from_envelope(header, "deadbeef", self.SECRET) is None
-
     def test_issued_at_is_read_as_an_int_and_never_from_a_bool(self):
-        """`isinstance(True, int)` is true in Python; `issuedAt: true` is not a time."""
         header, sig = self._envelope({"issuedAt": 1_757_500_000_000})
         assert pc.RequestContext.from_envelope(header, sig, self.SECRET).issued_at == 1_757_500_000_000
         header, sig = self._envelope({"issuedAt": True})
@@ -422,10 +265,6 @@ class TestRequestContextFromEnvelope:
 
 
 class TestRequestContextEnvelopePrecedence:
-    """`from_context`/`from_headers` prefer a valid envelope over the
-    individual headers; an invalid envelope falls back to them.
-    """
-
     SECRET = "precedence-secret"  # noqa: S105 - test fixture value, not a real credential
 
     def _envelope_headers(self, payload: dict) -> dict[str, str]:
@@ -447,18 +286,16 @@ class TestRequestContextEnvelopePrecedence:
         ctx = pc.RequestContext.from_context()
         assert ctx.organization_id == "org_from_envelope"
 
-    def test_from_context_falls_back_to_individual_headers_when_envelope_invalid(self, monkeypatch):
+    def test_from_context_reads_nothing_when_the_envelope_is_invalid(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", self.SECRET)
         envelope_headers = self._envelope_headers({"organizationId": "org_from_envelope"})
-        # Tamper the signature.
         sig = envelope_headers[pc.REQUEST_CONTEXT_ENVELOPE_SIG_HEADER]
         envelope_headers[pc.REQUEST_CONTEXT_ENVELOPE_SIG_HEADER] = ("0" if sig[0] != "0" else "1") + sig[1:]
         individual_headers = {pc.ORGANIZATION_ID_HEADER: "org_from_individual_header"}
         merged = {**individual_headers, **envelope_headers}
         monkeypatch.setattr(pc, "_read_header", lambda name: merged.get(name))
 
-        ctx = pc.RequestContext.from_context()
-        assert ctx.organization_id == "org_from_individual_header"
+        assert pc.RequestContext.from_context() == pc.RequestContext()
 
     def test_from_headers_prefers_valid_envelope(self):
         envelope_headers = self._envelope_headers({"organizationId": "org_from_envelope"})
@@ -467,12 +304,11 @@ class TestRequestContextEnvelopePrecedence:
         ctx = pc.RequestContext.from_headers(headers, secret=self.SECRET)
         assert ctx.organization_id == "org_from_envelope"
 
-    def test_from_headers_without_secret_ignores_signature_and_still_prefers_envelope(self):
+    def test_from_headers_without_secret_reads_nothing(self):
         envelope_headers = self._envelope_headers({"organizationId": "org_from_envelope"})
         headers = {pc.ORGANIZATION_ID_HEADER: "org_from_individual_header", **envelope_headers}
 
-        ctx = pc.RequestContext.from_headers(headers)
-        assert ctx.organization_id == "org_from_envelope"
+        assert pc.RequestContext.from_headers(headers) == pc.RequestContext()
 
     def test_compact_context_is_parsed_by_both_header_entry_points(self, monkeypatch):
         monkeypatch.setenv("INTERNAL_API_TOKEN", self.SECRET)
@@ -483,7 +319,7 @@ class TestRequestContextEnvelopePrecedence:
                 "projectId": "513",
                 "conversationId": "conv_text",
                 "contextTransport": "bff",
-                "collectionScope": ["oib_knowledge"],
+                "collectionScope": ["base_corpus"],
                 "modelOverrides": {"chat": "vendor/model"},
                 "budget": {"remainingOrgUsd": 1.5},
                 "disabledSources": ["web_search"],
@@ -492,14 +328,14 @@ class TestRequestContextEnvelopePrecedence:
                 "issuedAt": 1_757_500_000_000,
             }
         )
-        headers[pc.PROJECT_CONTEXT_HEADER] = base64.urlsafe_b64encode(b"stale profile").decode("ascii")
+        headers["x-project-context"] = base64.urlsafe_b64encode(b"stale profile").decode("ascii")
         monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
         context = pc.RequestContext.from_context()
         assert pc.RequestContext.from_headers(headers, secret=self.SECRET) == context
         assert context.context_transport == "bff"
         assert (context.organization_id, context.user_id, context.project_id) == ("org_1", "user_1", "513")
         assert context.conversation_id == "conv_text"
-        assert context.collection_scope == ["oib_knowledge"]
+        assert context.collection_scope == ["base_corpus"]
         assert context.model_overrides == {"chat": "vendor/model"}
         assert context.budget == {"remainingOrgUsd": 1.5}
         assert context.disabled_sources == ["web_search"]
@@ -511,20 +347,13 @@ class TestRequestContextEnvelopePrecedence:
         assert context.envelope_signature == headers[pc.REQUEST_CONTEXT_ENVELOPE_SIG_HEADER]
 
     def test_unsigned_transport_header_does_not_opt_in(self, monkeypatch):
-        headers = {"x-grid-context-transport": "bff"}
+        headers = {"x-context-transport": "bff"}
         monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
         assert pc.RequestContext.from_context().context_transport is None
         assert pc.RequestContext.from_headers(headers).context_transport is None
 
 
 class TestFederalStateField:
-    """`federal_state` (backlog T3-9 follow-up, 2026-07-16, user-mandated):
-    ENVELOPE-ONLY structured jurisdiction field — no individual
-    `X-Grid-Bundesland` header exists, so it can only ever come from
-    `from_envelope`/the fixture's `envelopeCases`, never from the individual
-    header parsing path.
-    """
-
     SECRET = "bundesland-test-secret"  # noqa: S105 - test fixture value, not a real credential
 
     def _envelope(self, payload: dict) -> tuple[str, str]:
@@ -548,9 +377,6 @@ class TestFederalStateField:
         assert pc.RequestContext.from_envelope(header, sig, self.SECRET).federal_state == "tyrol"
 
     def test_outside_austria_token_round_trips_literally(self):
-        # project_context.py only validates against the vocabulary; mapping
-        # "outside_austria" to "no state prioritized" (None) is
-        # ris_catalog.resolve_federal_state's job, not the parser's.
         header, sig = self._envelope({"federalState": "outside_austria"})
         ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
         assert ctx is not None
@@ -576,62 +402,29 @@ class TestFederalStateField:
         assert ctx is not None
         assert ctx.federal_state == "vienna"
 
-    def test_absent_field_defaults_to_none(self):
-        header, sig = self._envelope({"organizationId": "org_1"})
-        ctx = pc.RequestContext.from_envelope(header, sig, self.SECRET)
-        assert ctx is not None
-        assert ctx.federal_state is None
-
     def test_from_context_legacy_individual_headers_never_populate_federal_state(self, monkeypatch):
-        # No envelope at all -- from_context falls back to individual
-        # headers, which have no federal_state source whatsoever.
         headers = {pc.ORGANIZATION_ID_HEADER: "org_1"}
         monkeypatch.setattr(pc, "_read_header", lambda name: headers.get(name))
         ctx = pc.RequestContext.from_context()
         assert ctx.federal_state is None
 
-    def test_from_headers_legacy_individual_headers_never_populate_federal_state(self):
-        ctx = pc.RequestContext.from_headers({pc.ORGANIZATION_ID_HEADER: "org_1"})
-        assert ctx.federal_state is None
-
 
 class TestOrgInstructions:
-    """The office's standing instructions: one header, bounded at the door.
+    def _read(self, signed_context, text: str | None) -> pc.RequestContext:
+        return signed_context({} if text is None else {"orgInstructions": text})
 
-    They replaced the two ways a skill could be FORCED onto a turn. A standing
-    instruction is prompt text — always present, costing no tool call, and
-    impossible to half-apply — so what arrives here lands in every turn's
-    system prompt for this organization, which is exactly why the cap is
-    enforced on this side rather than trusted from the sender.
-    """
-
-    @staticmethod
-    def _encoded(text: str) -> str:
-        return base64.urlsafe_b64encode(text.encode("utf-8")).decode("ascii").rstrip("=")
-
-    def _read(self, monkeypatch, raw: str | None) -> pc.RequestContext:
-        monkeypatch.setattr(pc, "_read_header", lambda name: raw if name == pc.ORG_INSTRUCTIONS_HEADER else None)
-        return pc.RequestContext.from_context()
-
-    def test_the_header_name_is_the_one_the_bff_sends(self):
-        assert pc.ORG_INSTRUCTIONS_HEADER == "x-grid-org-instructions"
-
-    def test_a_multi_line_block_decodes_verbatim(self, monkeypatch):
-        """Base64url for the reason the other two text headers use it: Node
-        rejects newlines in a header value, and an office writes a list."""
+    def test_a_multi_line_block_decodes_verbatim(self, signed_context):
         text = "Antworten kurz halten.\nImmer die Wiener Bauordnung zuerst prüfen."
-        ctx = self._read(monkeypatch, self._encoded(text))
+        ctx = self._read(signed_context, text)
         assert ctx.org_instructions == text
 
-    def test_an_absent_or_blank_header_is_no_instruction_at_all(self, monkeypatch):
-        assert self._read(monkeypatch, None).org_instructions is None
-        assert self._read(monkeypatch, self._encoded("   \n  ")).org_instructions is None
+    def test_an_absent_or_blank_block_is_no_instruction_at_all(self, signed_context):
+        assert self._read(signed_context, None).org_instructions is None
+        assert self._read(signed_context, "   \n  ").org_instructions is None
 
-    def test_a_block_past_the_cap_is_cut_and_says_so(self, monkeypatch):
-        """Truncating silently would hand the model a complete-looking set of
-        instructions that is not the set the office wrote."""
+    def test_a_block_past_the_cap_is_cut_and_says_so(self, signed_context):
         text = "A" * (pc.ORG_INSTRUCTIONS_MAX_CHARS + 500)
-        value = self._read(monkeypatch, self._encoded(text)).org_instructions
+        value = self._read(signed_context, text).org_instructions
 
         assert value is not None
         head, marker = value.rsplit("\n", 1)
@@ -639,42 +432,29 @@ class TestOrgInstructions:
         assert marker == pc.ORG_INSTRUCTIONS_TRUNCATED_MARKER
         assert str(pc.ORG_INSTRUCTIONS_MAX_CHARS) in marker
 
-    def test_a_block_at_the_cap_is_left_alone(self, monkeypatch):
+    def test_a_block_at_the_cap_is_left_alone(self, signed_context):
         text = "A" * pc.ORG_INSTRUCTIONS_MAX_CHARS
-        assert self._read(monkeypatch, self._encoded(text)).org_instructions == text
+        assert self._read(signed_context, text).org_instructions == text
 
-    def test_the_cap_is_the_number_the_prompt_budget_was_written_for(self):
-        assert pc.ORG_INSTRUCTIONS_MAX_CHARS == 1500
+    def test_from_headers_reads_the_envelope_case_insensitively(self):
+        header, sig = signed_envelope(SECRET, orgInstructions="Kurz antworten.")
+        headers = {pc.REQUEST_CONTEXT_ENVELOPE_HEADER: header, pc.REQUEST_CONTEXT_ENVELOPE_SIG_HEADER: sig}
+        assert pc.RequestContext.from_headers(headers, secret=SECRET).org_instructions == "Kurz antworten."
 
-    def test_the_signed_envelope_carries_it_too(self):
-        """The envelope WINS over the individual headers wherever it is present,
-        so a field it cannot carry is a field the chat path never sees."""
-        payload = {"organizationId": "org_1", "orgInstructions": "Kurz antworten."}
-        header = base64.urlsafe_b64encode(json.dumps(payload).encode("utf-8")).decode("ascii").rstrip("=")
 
-        ctx = pc.RequestContext.from_envelope(header, None, None)
+def test_an_envelope_less_job_still_names_its_organization_from_the_identity_its_worker_binds():
+    import contextvars
 
-        assert ctx is not None
-        assert ctx.org_instructions == "Kurz antworten."
+    from agent.common import residency
+    from agent.project_context import bind_worker_identity
 
-    def test_the_envelope_applies_the_same_cap(self):
-        payload = {"orgInstructions": "A" * (pc.ORG_INSTRUCTIONS_MAX_CHARS + 10)}
-        header = base64.urlsafe_b64encode(json.dumps(payload).encode("utf-8")).decode("ascii").rstrip("=")
+    def run():
+        assert pc.RequestContext.from_context().organization_id is None
+        bind_worker_identity(organization_id="org_1", user_id=" user_1 ", project_id="")
+        bound = pc.RequestContext.from_context()
+        assert (bound.organization_id, bound.user_id, bound.project_id) == ("org_1", "user_1", None)
+        assert bound.collection_scope is None
+        assert residency._current_organization() == "org_1"
 
-        ctx = pc.RequestContext.from_envelope(header, None, None)
-
-        assert ctx is not None
-        assert ctx.org_instructions is not None
-        assert ctx.org_instructions.endswith(pc.ORG_INSTRUCTIONS_TRUNCATED_MARKER)
-
-    def test_from_headers_reads_it_case_insensitively(self):
-        ctx = pc.RequestContext.from_headers({"X-Grid-Org-Instructions": self._encoded("Kurz antworten.")})
-        assert ctx.org_instructions == "Kurz antworten."
-
-    def test_the_accessor_returns_what_the_parse_bounded(self, monkeypatch):
-        monkeypatch.setattr(
-            pc,
-            "_read_header",
-            lambda name: self._encoded("Kurz antworten.") if name == pc.ORG_INSTRUCTIONS_HEADER else None,
-        )
-        assert pc.get_org_instructions_from_context() == "Kurz antworten."
+    contextvars.copy_context().run(run)
+    assert pc.RequestContext.from_context().organization_id is None

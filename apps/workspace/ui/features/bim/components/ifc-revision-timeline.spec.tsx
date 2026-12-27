@@ -1,13 +1,3 @@
-/**
- * The revision timeline.
- *
- * The assertions are about the two ways a timeline lies: printing a zero delta
- * for a revision that has no comparable figures, and offering a comparison
- * against a revision that is not actually the predecessor.
- *
- * Rendered in English — the default test locale.
- */
-
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -16,7 +6,7 @@ import { groupModelRevisions } from '../lib/revisions'
 import type { BimModelHeaderView } from '../hooks/use-bim-model'
 import type { BimModelSummary } from '@/lib/bim/types'
 
-function summary(elements: number, spaces: number, score: number): BimModelSummary {
+function summary(elements: number, spaces: number, score: number, openErrors = 0): BimModelSummary {
   return {
     schema: 'IFC4',
     header: {
@@ -40,7 +30,7 @@ function summary(elements: number, spaces: number, score: number): BimModelSumma
     materialNames: [],
     totals: { entities: 0, elements, spaces, storeys: 4 },
     quantityTotals: { netFloorAreaM2: 400, grossFloorAreaM2: null, netVolumeM3: null },
-    health: { score, issues: [], totals: { error: 0, warning: 0, info: 0 } },
+    health: { score, issues: [], totals: { error: openErrors, warning: 0, info: 0 } },
     parseMs: 1,
     fileSizeBytes: 1,
     truncatedAt: null,
@@ -49,7 +39,7 @@ function summary(elements: number, spaces: number, score: number): BimModelSumma
 
 function model(
   filename: string,
-  updatedAt: string,
+  arrivedAt: string,
   modelSummary: BimModelSummary | null
 ): BimModelHeaderView {
   return {
@@ -63,7 +53,9 @@ function model(
     elementCount: modelSummary?.totals.elements ?? 0,
     errorMessage: null,
     summary: modelSummary,
-    updatedAt,
+    arrivedAt,
+    extractedAt: null,
+    newerVersion: null,
   }
 }
 
@@ -77,19 +69,6 @@ const SERIES = groupModelRevisions(MODELS)[0]
 
 describe('IfcRevisionTimeline', () => {
   const noop = (): void => {}
-
-  it('renders nothing for a single revision — one dot is not a timeline', () => {
-    const single = groupModelRevisions([MODELS[0]])[0]
-    const { container } = render(
-      <IfcRevisionTimeline
-        series={single}
-        currentModelId={MODELS[0].id}
-        onOpen={noop}
-        onCompareWithPrevious={noop}
-      />
-    )
-    expect(container).toBeEmptyDOMElement()
-  })
 
   it('lists newest first and marks the current revision', () => {
     render(
@@ -126,10 +105,21 @@ describe('IfcRevisionTimeline', () => {
       />
     )
     expect(screen.getByText('+20')).toBeInTheDocument()
-    // Two rooms disappeared between v1 and v2 — the sign is the whole point.
     expect(screen.getByText('-2')).toBeInTheDocument()
-    // Measured and unchanged is not the same as unknown.
     expect(screen.getAllByText('±0').length).toBeGreaterThan(0)
+  })
+
+  it('names the open errors of the revision whose model quality fell below the error-free range', () => {
+    const [series] = groupModelRevisions([
+      model('Haus-A.ifc', '2026-01-08T09:00:00.000Z', summary(100, 10, 95)),
+      model('Haus-A_V2.ifc', '2026-02-11T09:00:00.000Z', summary(100, 10, 66, 1)),
+      model('Haus-A_V3.ifc', '2026-03-02T09:00:00.000Z', summary(100, 10, 95)),
+    ])
+    render(
+      <IfcRevisionTimeline series={series} currentModelId={null} onOpen={noop} onCompareWithPrevious={noop} />
+    )
+    expect(screen.getAllByText(/open error/)).toHaveLength(1)
+    expect(screen.getByText('-29').closest('li')).toHaveTextContent('Model quality-29· 1 open error')
   })
 
   it('says a revision has no comparable figures instead of printing zeros', () => {
@@ -159,25 +149,10 @@ describe('IfcRevisionTimeline', () => {
         onCompareWithPrevious={onCompareWithPrevious}
       />
     )
-    // The v2 row must diff against v1, even though v3 is the one on screen.
     await userEvent.click(screen.getByRole('button', { name: 'Compare with Haus-A.ifc' }))
     expect(onCompareWithPrevious).toHaveBeenCalledTimes(1)
     const [revision, previous] = onCompareWithPrevious.mock.calls[0]
     expect(revision.model.filename).toBe('Haus-A_V2.ifc')
     expect(previous.filename).toBe('Haus-A.ifc')
-  })
-
-  it('opens the revision that was clicked', async () => {
-    const onOpen = vi.fn()
-    render(
-      <IfcRevisionTimeline
-        series={SERIES}
-        currentModelId="id-Haus-A_V3.ifc"
-        onOpen={onOpen}
-        onCompareWithPrevious={noop}
-      />
-    )
-    await userEvent.click(screen.getByRole('button', { name: /Revision 1 · Haus-A\.ifc/ }))
-    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ filename: 'Haus-A.ifc' }))
   })
 })

@@ -1,11 +1,6 @@
-/**
- * Dictation inside the real composer: where a transcript lands, and that a
- * failure leaves the message alone. The microphone itself is faked away (the
- * button has its own spec); the insertion rule and the composer are real.
- */
 import { render, screen, fireEvent } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, test, vi } from 'vitest'
+import { describe, expect, onTestFinished, test, vi } from 'vitest'
 import type { DictationButtonProps } from '@/features/dictation'
 
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn(), message: vi.fn() } }))
@@ -28,7 +23,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -55,21 +49,37 @@ vi.mock('@/features/documents', () => ({
 vi.mock('./FileSourcesTab', () => ({ FileSourcesTab: () => null }))
 vi.mock('@/features/documents/components/file-preview-dialog', () => ({ FilePreviewDialog: () => null }))
 
-// A stand-in microphone: two buttons that deliver what a recording would.
 vi.mock('@/features/dictation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/dictation')>()),
-  DictationButton: ({ onTranscript, onError }: DictationButtonProps) => (
+  DictationButton: ({ onTranscript, onError, readContext, channel }: DictationButtonProps) => (
     <>
+      <button
+        type="button"
+        onClick={(event) => {
+          event.currentTarget.dataset.context = readContext?.() ?? ''
+        }}
+      >
+        read context
+      </button>
       <button type="button" onClick={() => onTranscript('the fire rating')}>
         fake transcript
       </button>
       <button type="button" onClick={() => onError('The recording could not be transcribed.')}>
         fake failure
       </button>
+      <button
+        type="button"
+        onClick={() =>
+          channel?.publish({ state: { phase: 'recording', elapsedSeconds: 1, levels: [] }, toggle: vi.fn(), release: vi.fn() })
+        }
+      >
+        fake recording
+      </button>
     </>
   ),
 }))
 
+import { useChatStore } from '@/features/chat/store'
 import { InputArea } from './InputArea'
 
 function composer(): HTMLTextAreaElement {
@@ -77,6 +87,25 @@ function composer(): HTMLTextAreaElement {
 }
 
 describe('InputArea dictation', () => {
+  test('a recording opens the resting composer, so its strip has a row of its own', () => {
+    const before = useChatStore.getState().currentConversation
+    onTestFinished(() => void useChatStore.setState({ currentConversation: before }))
+    const now = new Date()
+    useChatStore.setState({
+      currentConversation: {
+        id: 'chat-1', userId: 'u1', projectId: null, title: 'Fluchtwege', createdAt: now, updatedAt: now,
+        messages: [{ id: 'm1', role: 'user', content: 'Welche Fluchtweglänge gilt?', timestamp: now }],
+      },
+    })
+    const { container } = render(<InputArea isAuthenticated={true} />)
+    expect(container.querySelector('[data-resting]')).not.toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: 'fake recording' }))
+
+    expect(screen.getByTestId('dictation-strip')).toBeInTheDocument()
+    expect(container.querySelector('[data-resting]')).toBeNull()
+  })
+
   test('appends to the end when the composer never had a caret', async () => {
     render(<InputArea isAuthenticated={true} />)
 
@@ -118,5 +147,20 @@ describe('InputArea dictation', () => {
 
     expect(screen.getByRole('alert').textContent).toContain('The recording could not be transcribed.')
     expect(composer().value).toBe('Mein Entwurf')
+  })
+
+  test('the cleanup reads only the draft before the caret, masked like a chat message', async () => {
+    const user = userEvent.setup()
+    render(<InputArea isAuthenticated={true} />)
+    const draft = 'Bitte an AT61 1904 3002 3457 3201 überweisen. Danach:'
+    await user.type(composer(), draft)
+    const caret = draft.indexOf(' Danach')
+    composer().setSelectionRange(caret, caret)
+    fireEvent.select(composer())
+
+    const reader = screen.getByRole('button', { name: 'read context' })
+    fireEvent.click(reader)
+
+    expect(reader.dataset.context).toBe('Bitte an [IBAN entfernt] überweisen.')
   })
 })

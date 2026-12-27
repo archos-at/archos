@@ -1,0 +1,9 @@
+---
+# area: building-law
+# date: 2026-12-17
+fixes:
+  - >
+    Searching the documents from outside a project, for example "OIB 2", now
+    works without naming a shelf: it reads the office shelf and the OIB
+    guidelines, as the description of the search says, instead of asking for a
+    shelf first.

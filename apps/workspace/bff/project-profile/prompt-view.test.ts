@@ -63,40 +63,14 @@ describe('project profile prompt view', () => {
     )
   })
 
-  it('builds a stored display projection without calling AI-Q', () => {
-    // Keys outside the intake definition fall back to humanized labels.
+  it('builds a stored display projection without calling the agent backend', () => {
     const display = buildProjectProfileDisplay(profile)
     expect(display.keyFacts).toEqual([
       { label: 'Floors above', value: '5' },
       { label: 'Protected zone', value: 'Yes' },
       { label: 'Use', value: 'lodging' },
     ])
-    expect(display.missingInfo).toEqual(['Building class'])
-  })
-
-  it('uses intake question and option labels for known fact keys', () => {
-    const meta = {
-      confidence: 'confirmed' as const,
-      source: 'onboarding' as const,
-      updatedAt: '2026-07-02T00:00:00.000Z',
-    }
-    const intakeProfile: ProjectProfile = {
-      facts: {
-        federal_state: { value: 'vienna', ...meta },
-        'building_name@bldg1': { value: 'Haupthaus', ...meta },
-        'building_type@bldg1': { value: 'building', ...meta },
-      },
-      goals: {},
-      unknowns: ['escape_level_m@bldg1'],
-      assumptions: {},
-    }
-    const display = buildProjectProfileDisplay(intakeProfile)
-    // Intake (stage) order, not alphabetical: module A before module C.
-    expect(display.keyFacts).toEqual([
-      { label: 'Bundesland', value: 'Wien' },
-      { label: 'Bauwerkstyp · Haupthaus', value: 'Gebäude' },
-    ])
-    expect(display.missingInfo).toEqual(['Fluchtniveau (Zielzustand)'])
+    expect(display.missingInfo).toEqual(['Gebäudeklasse'])
   })
 
   it('applies safe add and replace patches only under profile paths', () => {
@@ -333,7 +307,6 @@ describe('project profile prompt view: what a reading found (ADR-0111)', () => {
       '- storeys_above_ground@bldg1: 3 | alternativ: 4 (Einreichplan Schnitt.pdf, S. 2) | alternativ: 5',
     ])
     expect(view).not.toContain('ZITAT')
-    // The section sits after the assumptions and before nothing else.
     expect(view.indexOf('contested:')).toBeGreaterThan(view.indexOf('assumptions:'))
   })
 
@@ -420,7 +393,6 @@ describe('project profile prompt view: what a reading found (ADR-0111)', () => {
   })
 })
 
-/** The `- key=value` lines of the `confirmed:` section, the way the Python agent tier reads them. */
 function facts(view: string): string[] {
   const lines = view.split('\n')
   const start = lines.indexOf('confirmed:')

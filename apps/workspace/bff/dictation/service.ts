@@ -1,18 +1,6 @@
-/**
- * Voice dictation, server side: one recording in, the composer's text out.
- *
- * The BFF owns who may dictate and how much; the Python route
- * (`apps/agent-host/src/agent_host/routes/dictation.py`) owns the provider call,
- * because that is where the organization's credential, its data policy and the
- * provider limiter already live. Nothing here touches a budget: dictation is
- * booked on the ledger by the backend as an unbilled activity, and the
- * `DICTATION_LIMIT` rate limit on the route is its bound instead.
- *
- * Every failure is an `ApiError` the composer shows inline; none of them
- * touches the chat.
- */
-
 import 'server-only'
+import { agentHostFetch } from '@/lib/agent-host-fetch'
+import { captureServer } from '@/lib/analytics/posthog-server'
 import {
   BadRequestError,
   PayloadTooLargeError,
@@ -24,30 +12,39 @@ import { getBackendUrl } from '@/lib/backend-proxy'
 import { internalServiceHeaders } from '@/lib/internal-auth'
 import {
   MAX_DICTATION_AUDIO_BYTES,
+  MAX_DICTATION_DURATION_MS,
   dictationFormatOf,
   type DictationResult,
 } from './contract'
 
-/** The Python route's bound on a reported duration; a recording stops at 45 s. */
-const MAX_REPORTED_DURATION_MS = 120_000
+const BACKEND_TIMEOUT_MS = 300_000
 
-/** Two provider attempts of 25 s each, plus the hop. */
-const BACKEND_TIMEOUT_MS = 60_000
+export type DictationSecondsBucket = 'lt10' | '10to60' | '60to300' | 'gt300'
+
+export const dictationSecondsBucket = (durationMs: number | null): DictationSecondsBucket | undefined => {
+  if (durationMs === null) return undefined
+  if (durationMs < 10_000) return 'lt10'
+  if (durationMs <= 60_000) return '10to60'
+  return durationMs <= 300_000 ? '60to300' : 'gt300'
+}
 
 export interface DictationInput {
   audio: Blob
-  /** What the browser measured; the ledger keeps it when the provider reports no duration. */
   durationMs: number | null
-  /** The member's UI language: a wording hint only, never the transcription language. */
   locale: string | null
+  context?: string | null
+  part?: number | null
+  previous?: string | null
+  polish?: boolean
 }
 
 interface BackendDictationResponse {
   text?: string
+  transcript?: string
+  polished?: boolean
   error?: string | null
 }
 
-/** The backend's failure codes, as the error the composer shows. */
 function toApiError(code: string): Error {
   switch (code) {
     case 'audio_too_large':
@@ -71,15 +68,13 @@ function checkedFormat(audio: Blob): string {
 
 async function postToBackend(session: AuthorizedSession, body: object): Promise<Response> {
   const backendUrl = getBackendUrl()
-  // Outside the try: a deployment without the token is a 503, not a 502 for the recording.
   const serviceHeaders = internalServiceHeaders(backendUrl)
   try {
-    return await fetch(`${backendUrl}/v1/dictation`, {
+    return await agentHostFetch(`${backendUrl}/v1/dictation`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         ...serviceHeaders,
-        // Whose credential and data policy, and whose ledger row.
         'x-organization-id': session.organizationId,
         'x-user-id': session.userId,
       },
@@ -92,7 +87,6 @@ async function postToBackend(session: AuthorizedSession, body: object): Promise<
   }
 }
 
-/** Transcribe one recording for the member's composer. Throws an `ApiError` on every failure. */
 export async function transcribeDictation(
   session: AuthorizedSession,
   input: DictationInput,
@@ -100,13 +94,16 @@ export async function transcribeDictation(
   const format = checkedFormat(input.audio)
   const audioBase64 = Buffer.from(await input.audio.arrayBuffer()).toString('base64')
   const durationMs =
-    input.durationMs === null ? null : Math.min(Math.max(Math.round(input.durationMs), 0), MAX_REPORTED_DURATION_MS)
+    input.durationMs === null ? null : Math.min(Math.max(Math.round(input.durationMs), 0), MAX_DICTATION_DURATION_MS)
 
   const response = await postToBackend(session, {
     audio_base64: audioBase64,
     format,
     duration_ms: durationMs,
     locale: input.locale,
+    context: input.context || null,
+    previous: input.previous || null,
+    polish: input.polish ?? true,
   })
   if (!response.ok) {
     console.error('[Dictation] Backend error:', response.status, await response.text().catch(() => ''))
@@ -118,5 +115,20 @@ export async function transcribeDictation(
     console.warn('[Dictation] Transcription degraded:', data.error)
     throw toApiError(data.error)
   }
-  return { text: typeof data.text === 'string' ? data.text : '' }
+  const text = typeof data.text === 'string' ? data.text : ''
+  const transcript = typeof data.transcript === 'string' ? data.transcript : text
+  const polished = data.polished === true
+  captureServer({
+    event: 'dictation_used',
+    distinctId: session.userId,
+    organizationId: session.organizationId,
+    properties: {
+      seconds_bucket: dictationSecondsBucket(durationMs),
+      empty: transcript.trim() === '',
+      polished,
+      part: input.part ?? 0,
+      last: input.polish ?? true,
+    },
+  })
+  return { text, transcript, polished }
 }

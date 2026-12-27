@@ -1,8 +1,9 @@
 ---
 /**
- * A bar or line chart from a small table, drawn on the server: an SVG for the marks, HTML for
- * every word and number, and the same values as a table for a screen reader. No script.
- * Geometry: chart-model.ts. Contract: contracts.ts (`ChartBlock`). Rules: packages/brand/docs/components/Chart.md.
+ * A bar or line chart from a small table, drawn on the server: bars are boxes, lines an SVG,
+ * every word and number is HTML, and the same values stand in a table for a screen reader. No
+ * script. Geometry: chart-model.ts. Contract: contracts.ts (`ChartBlock`). Rules:
+ * packages/brand/docs/components/Chart.md.
  */
 import '../../styles/brand/blocks.css';
 import type { Locale } from '../../i18n/paths';
@@ -18,9 +19,10 @@ interface Props extends ChartBlock {
 const { locale, class: className, ...chart } = Astro.props;
 const ui = t(locale);
 const model = chartModel(chart, locale);
+const down = (top: number) => `--top: ${(top / PLOT_HEIGHT) * 100}%`;
 ---
 
-<figure class:list={['ui-block ui-chart', className]} data-dense={model.dense || undefined}>
+<figure class:list={['ui-block ui-chart', className]} data-named={(model.form === 'line' && model.named) || undefined}>
   <figcaption>
     <p class="ui-chart-title">{chart.title}</p>
     {chart.caption && <p class="ui-chart-caption">{chart.caption}</p>}
@@ -31,7 +33,7 @@ const model = chartModel(chart, locale);
       <ul class="ui-chart-legend" aria-hidden="true">
         {model.legend.map((entry) => (
           <li>
-            {chart.form === 'line' ? (
+            {model.form === 'line' ? (
               <svg class="ui-chart-key" viewBox="0 0 24 8">
                 <path class="ui-chart-line" data-slot={entry.slot} d="M2 4H22" />
               </svg>
@@ -47,47 +49,48 @@ const model = chartModel(chart, locale);
 
   {chart.axisLabel && <p class="ui-chart-axis-label" aria-hidden="true">{chart.axisLabel}</p>}
 
-  <div class="ui-chart-body" data-form={chart.form} style={`--tick-chars: ${model.tickChars}; --end-chars: ${model.endChars}`} aria-hidden="true">
-    <div class="ui-chart-ticks">
-      {model.ticks.map((tick) => <span class="ui-chart-tick" style={`--top: ${(tick.top / PLOT_HEIGHT) * 100}%`}>{tick.label}</span>)}
-    </div>
-    <div class="ui-chart-plot">
-      <svg class="ui-chart-svg" viewBox={`0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}`} preserveAspectRatio="none" focusable="false">
-        {model.ticks.filter((tick) => !tick.zero).map((tick) => <line class="ui-chart-grid" x1="0" x2={PLOT_WIDTH} y1={tick.top} y2={tick.top} />)}
-        {
-          model.bars.map((bar) => (
-            <rect class="ui-chart-bar" data-slot={bar.slot} x={bar.x} y={bar.y} width={bar.w} height={bar.h}>
-              <title>{bar.title}</title>
-            </rect>
-          ))
-        }
-        {model.lines.map((line) => <path class="ui-chart-line" data-slot={line.slot} d={line.path} />)}
-        {model.ticks.filter((tick) => tick.zero).map((tick) => <line class="ui-chart-grid" data-zero x1="0" x2={PLOT_WIDTH} y1={tick.top} y2={tick.top} />)}
-      </svg>
-      {model.dots.map((dot) => <span class="ui-chart-dot" data-slot={dot.slot} style={`--left: ${dot.left}%; --top: ${(dot.top / PLOT_HEIGHT) * 100}%`} />)}
-      {
-        model.values.map((value) => (
-          <span
-            class="ui-chart-value"
-            data-below={value.below || undefined}
-            data-align={value.align}
-            style={`--left: ${value.left}%; --top: ${(value.top / PLOT_HEIGHT) * 100}%`}
-          >
-            {value.text}
-          </span>
-        ))
-      }
-    </div>
-    <div class="ui-chart-xlabels" data-form={chart.form} style={`--count: ${model.xLabels.length}`}>
-      {
-        model.xLabels.map((label) => (
-          <span data-minor={label.minor || undefined} style={chart.form === 'line' ? `--left: ${label.left}%` : undefined}>
-            {label.text}
-          </span>
-        ))
-      }
-    </div>
-  </div>
+  {
+    model.form === 'bar' ? (
+      <div class="ui-chart-bars" style={`--start-chars: ${model.startChars}; --end-chars: ${model.endChars}; --zero: ${model.zero}%`} aria-hidden="true">
+        {model.bands.map((band) => (
+          <div class="ui-chart-band">
+            <span class="ui-chart-label">{band.label}</span>
+            <div class="ui-chart-tracks" data-series={band.tracks.length > 1 || undefined}>
+              {band.tracks.map((track) => (
+                <div class="ui-chart-track">
+                  {track.bars.map((bar) => <span class="ui-chart-bar" data-slot={bar.slot} style={`--from: ${bar.from}%; --span: ${bar.span}%`} title={bar.title} />)}
+                  <span class="ui-chart-value" data-below={track.value.below || undefined} style={`--at: ${track.value.at}%`}>{track.value.text}</span>
+                </div>
+              ))}
+              <span class="ui-chart-zero" />
+            </div>
+          </div>
+        ))}
+      </div>
+    ) : (
+      <div class="ui-chart-lines" style={`--tick-chars: ${model.tickChars}; --end-chars: ${model.endChars}; --named-chars: ${model.namedChars}`} aria-hidden="true">
+        <div class="ui-chart-ticks">
+          {model.ticks.map((tick) => <span class="ui-chart-tick" style={down(tick.top)}>{tick.label}</span>)}
+        </div>
+        <div class="ui-chart-plot">
+          <svg class="ui-chart-svg" viewBox={`0 0 ${PLOT_WIDTH} ${PLOT_HEIGHT}`} preserveAspectRatio="none" focusable="false">
+            {model.ticks.map((tick) => <line class="ui-chart-grid" data-zero={tick.zero || undefined} x1="0" x2={PLOT_WIDTH} y1={tick.top} y2={tick.top} />)}
+            {model.hits.map((hit) => (
+              <rect class="ui-chart-hit" x={hit.x} y="0" width={hit.width} height={PLOT_HEIGHT}>
+                <title>{hit.title}</title>
+              </rect>
+            ))}
+            {model.lines.map((line) => <path class="ui-chart-line" data-slot={line.slot} d={line.path} />)}
+          </svg>
+          {model.dots.map((dot) => <span class="ui-chart-dot" data-slot={dot.slot} style={`--left: ${dot.left}%; ${down(dot.top)}`} />)}
+          {model.ends.map((end) => <span class="ui-chart-end" style={down(end.top)}><span>{end.name}{' '}</span>{end.text}</span>)}
+        </div>
+        <div class="ui-chart-xlabels">
+          {model.xLabels.map((label) => <span data-hidden={label.hidden} style={`--left: ${label.left}%`}>{label.text}</span>)}
+        </div>
+      </div>
+    )
+  }
 
   <div class="ui-visually-hidden">
     <table>

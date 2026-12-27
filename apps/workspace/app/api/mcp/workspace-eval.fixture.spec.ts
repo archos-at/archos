@@ -2,59 +2,49 @@
 /**
  * @vitest-environment node
  */
-/**
- * The workspace eval's catalog, written by the production code
- * (`task be:eval:answer-suite -- --set workspace`, ADR-0123). What in-product
- * Piloti sees on its MCP door — every operation it may name, and what
- * `describe-operation` answers for each — is written to
- * `tests/fixtures/workspace/catalog.json`, which
- * `scripts/turn_census/fixture_workspace.py` serves. Beside it, what
- * `search-operations` returns for a fixed set of queries, English and German:
- * the fixture ranks with a Python mirror of the server's ranking
- * (`lib/text/operation-search.ts`, which `discovery.ts` ranks with), and
- * `tests/test_workspace_eval.py` holds that mirror to these lists.
- *
- * A change to the catalog, to a description or to the ranking fails here until
- * the fixture is regenerated, so the eval never measures a door production no
- * longer has:
- *
- *   UPDATE_FIXTURES=1 npx vitest run app/api/mcp/workspace-eval.fixture.spec.ts
- */
 
-import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
+import { expectGenerated } from '@/test-utils/generated-file'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/agent-api/telemetry', () => ({ recordOperationCalled: vi.fn(), recordCapabilityMissing: vi.fn() }))
 
-import { describeOperation, SENSITIVE_MATCH_NOTE, searchOperations } from '@/lib/agent-api/discovery'
-import { annotationsOf } from '@/lib/agent-api/operation'
-import { visibleOperations } from '@/lib/agent-api/policy'
+import { summariesOfValues } from '@/lib/agent-api/asked-likeness'
+import { describeOperation, searchOperations } from '@/lib/agent-api/discovery'
+import { searchableValues } from '@/lib/agent-api/discovery-search'
+import {
+  annotationsOf,
+  descriptionOf,
+  type DoorOperation,
+  isDestructiveVariant,
+  isMerged,
+  isShelfRoutes,
+  routesOf,
+  shelvesOf,
+  type VariantRoutes,
+} from '@/lib/agent-api/operation'
+import { visibleBackendOperations, visibleOperations, visibleVariants } from '@/lib/agent-api/policy'
 import type { AgentPrincipal } from '@/lib/agent-api/principal'
+import { REGISTRY_FLAG_SLUGS } from '@/lib/authz/feature-flags'
 
 const FILE = join(process.cwd(), 'tests/fixtures/workspace/catalog.json')
 const LIMIT = 10
 
 const session = {
   userId: 'user_eval',
-  email: 'eval@piloti.test',
+  email: 'eval@example.test',
   name: 'Eval',
   accessToken: '',
   organizationId: 'org_eval',
   organizationMembershipId: 'om_eval',
   role: 'admin' as const,
   permissions: [],
-  featureFlags: null,
+  featureFlags: [...REGISTRY_FLAG_SLUGS],
 }
-const piloti: AgentPrincipal = { actor: 'piloti', session, clientId: null, scopes: [] }
-const ctx = { principal: piloti, mode: 'search' as const }
+vi.stubEnv('REQUIRE_AUTH', 'true')
+const agent: AgentPrincipal = { actor: 'piloti', credential: 'turn', session, clientId: null, scopes: [] }
+const ctx = { principal: agent }
 
-/**
- * Queries a model writes for office work, each in both languages, then the
- * edge cases of the ranking. The German ones are what the people ask in; the
- * English ones what the catalog says.
- */
 export const SEARCH_QUERIES = [
   'add member project',
   'Mitglied zu Projekt hinzufügen',
@@ -86,7 +76,6 @@ export const SEARCH_QUERIES = [
   'Anmerkung beantworten',
   'conversation share',
   'Unterhaltung teilen',
-  // The edges the mirror must keep: blank lists all, a one-letter word is dropped, no usable word finds nothing.
   '',
   'a project list',
   '(a+)+$',
@@ -102,54 +91,89 @@ function searchNames(query: string): string[] {
   return operations.map((op) => op.name)
 }
 
-function describeText(name: string): string {
-  const result = describeOperation(ctx, { name })
+function described(name: string, variant?: string): { describe: string; describeText: string } {
+  const result = describeOperation(ctx, { name, ...(variant ? { variant } : {}) })
   const first = result.content[0]
-  return first && first.type === 'text' ? first.text : ''
+  const data = result.structuredContent as { summary: string; description: string; inputSchema: unknown; variants?: Record<string, string> }
+  const text = first && first.type === 'text' ? first.text : ''
+  const values = Object.entries(data.variants ?? {}).map(([value, line]) => `\n${value}: ${line}`).join('')
+  return {
+    describe: JSON.stringify(data),
+    describeText: text
+      .replace(values, () => (values ? '\n{values}' : ''))
+      .replace(JSON.stringify(data.inputSchema), () => '{inputSchema}')
+      .replace(data.description, () => '{description}')
+      .replace(data.summary, () => '{summary}'),
+  }
+}
+
+function variantsOf(op: DoorOperation) {
+  if (!isMerged(op)) return {}
+  const variants = Object.fromEntries(
+    visibleVariants(agent, op).map((value) => [value, op.variants[value] as VariantRoutes] as const).map(([value, routes]) => [
+      value,
+      {
+        summary: routes.summary,
+        domains: [...new Set(routesOf(routes).map((route) => route.domain))],
+        readOnly: annotationsOf(isShelfRoutes(routes) ? routes.project : routes).readOnlyHint,
+        destructive: isDestructiveVariant(routes),
+        routes: isShelfRoutes(routes) ? Object.fromEntries(shelvesOf(routes).map(([shelf, route]) => [shelf, route.name])) : { any: routes.name },
+        ...described(op.name, value),
+      },
+    ]),
+  )
+  return { discriminator: op.discriminator, defaultValue: op.defaultValue ?? null, variants }
 }
 
 function render(): string {
-  const operations = visibleOperations(piloti).map((op) => {
-    const annotations = annotationsOf(op)
+  const operations = visibleOperations(agent).map((op) => {
+    const annotations = annotationsOf(op, isMerged(op) ? visibleVariants(agent, op) : undefined)
     return {
       name: op.name,
       domain: op.domain,
       summary: op.summary,
-      description: op.description,
+      description: isMerged(op) ? descriptionOf(op, visibleVariants(agent, op)) : op.description,
       readOnly: annotations.readOnlyHint,
       destructive: annotations.destructiveHint,
-      describe: describeText(op.name),
+      ...described(op.name),
+      ...variantsOf(op),
     }
   })
+  const backend = visibleBackendOperations(agent).map((op) => ({
+    name: op.name,
+    domain: op.domain,
+    summary: op.summary,
+    description: op.description,
+    readOnly: op.annotations.readOnlyHint,
+    destructive: op.annotations.destructiveHint,
+    ...described(op.name),
+  }))
   const search = Object.fromEntries(SEARCH_QUERIES.map((query) => [query, searchNames(query)]))
+  const offered = new Set(searchableValues(agent, { code: true, query: '' }))
   const fixture = {
     comment:
       'Written by app/api/mcp/workspace-eval.fixture.spec.ts from the real catalog; served by ' +
-      'scripts/turn_census/fixture_workspace.py. Regenerate with UPDATE_FIXTURES=1.',
+      'evals/turn_census/fixture_workspace.py. Regenerate with `task generate`.',
     limit: LIMIT,
-    operations,
+    notOffered: Object.fromEntries(summariesOfValues().filter(([value]) => !offered.has(value))),
+    operations: [...operations, ...backend],
     search,
   }
   return `${JSON.stringify(fixture, null, 1)}\n`
 }
 
 describe('the workspace eval catalog', () => {
-  it('is what the production door shows in-product Piloti', () => {
+  it('is what the production door shows for the in-product agent', () => {
     const rendered = render()
-    if (process.env.UPDATE_FIXTURES === '1') writeFileSync(FILE, rendered)
-    expect(readFileSync(FILE, 'utf8')).toBe(rendered)
+    expectGenerated(FILE, rendered)
   })
 
-  it('finds for a German request what the English one finds', () => {
-    expect(searchNames('Mitglied zu Projekt hinzufügen')[0]).toBe('project-person-add')
-    expect(searchNames('add member project')[0]).toBe('project-person-add')
+  it('answers a German request as it answers the English one: what fits best is the person’s to do', () => {
+    const answers = ['Mitglied zu Projekt hinzufügen', 'add member project'].map((query) => {
+      const { next } = searchOperations(ctx, { query, limit: LIMIT }).structuredContent as { next: string }
+      return /^What fits best is “(.*?)”, and that is not offered to you/.exec(next)?.[1]
+    })
+    expect(answers[0]).toMatch(/member/)
+    expect(answers[1]).toBe(answers[0])
   })
-
-  it('does not let the people list pass for a project role: its hit says so, and the search says what is hidden', () => {
-    const result = searchOperations(ctx, { query: 'Mitglied zu Projekt hinzufügen', limit: LIMIT })
-    const content = result.structuredContent as { operations: { name: string; summary: string }[]; next: string }
-    expect(content.operations[0]).toMatchObject({ name: 'project-person-add', summary: expect.stringMatching(/grants no access/) })
-    expect(content.next.startsWith(SENSITIVE_MATCH_NOTE)).toBe(true)
-  })
-
 })

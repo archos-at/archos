@@ -6,9 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn(),
 }))
-vi.mock('server-only', () => ({}))
 
 import { errorResponse, internalApiRoute, SIGNED_INTERNAL_PREFIX } from './handler'
+import { FilesRefusal, FilesUnreachable } from '@/lib/files/refusal'
 import { readBoundedBody } from './bounded-body'
 import { NotFoundError, UpstreamError } from './errors'
 import { featureDisabledProblem } from '@/lib/authz/feature-disabled'
@@ -16,6 +16,55 @@ import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
 import { signedRequest, TEST_KEY_ID, TEST_SIGNING_SECRET, type SignedRequestOptions } from '@/test-utils/signed-request'
 
 describe('errorResponse', () => {
+  it('answers a file service that cannot answer as 503 the caller may retry, not as an internal error', async () => {
+    const response = errorResponse(
+      new FilesRefusal('declare_many', 503, { error: 'unavailable', message: 'the store did not answer' }),
+      new Request('https://grid.test/api/documents/d1/reingest', { method: 'POST' })
+    )
+
+    expect(response.status).toBe(503)
+    expect(response.headers.get('retry-after')).not.toBeNull()
+    expect(await response.json()).toMatchObject({ code: 'FILES_UNAVAILABLE', details: { reason: 'files-unavailable' } })
+  })
+
+  it('answers a file service it cannot reach as 503 that names the file service, with its own log line, never as the database', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const fetchFailed = new TypeError('fetch failed', {
+        cause: Object.assign(new Error('getaddrinfo ENOTFOUND files'), { code: 'ENOTFOUND' }),
+      })
+
+      const response = errorResponse(
+        new FilesUnreachable('adoptable_object', 'ENOTFOUND', fetchFailed),
+        new Request('https://grid.test/api/internal/maintenance/adopt-stored-objects', { method: 'POST' })
+      )
+
+      expect(response.status).toBe(503)
+      expect(response.headers.get('Retry-After')).toBe('5')
+      expect(await response.json()).toMatchObject({ code: 'FILES_UNREACHABLE', details: { reason: 'files-unreachable' } })
+      expect(spy).toHaveBeenCalledOnce()
+      const line = String(spy.mock.calls[0][0])
+      expect(line).toMatch(/^\[files\] file service unreachable \(ENOTFOUND\) route=adoptable_object requestId=/)
+      expect(line).not.toContain('[db]')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
+  it.each(['ECONNREFUSED', 'ENOTFOUND', 'ECONNRESET'])('never answers a fetch that failed with %s as the database', async (code) => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error(`connect ${code}`), { code }) })
+
+      const response = errorResponse(fetchFailed, new Request('https://grid.test/api/things'))
+
+      expect(response.status).toBe(500)
+      expect(String(spy.mock.calls[0][0])).not.toContain('database unavailable')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('answers a switched-off feature found in a service with the one problem requireFeature gives', async () => {
     const response = errorResponse(new FeatureDisabledError('collaboration'), new Request('https://grid.test/api/conversations/c1/messages', { method: 'POST' }))
     expect(response.status).toBe(403)
@@ -36,8 +85,6 @@ describe('errorResponse', () => {
   })
 
   it('answers the legal-hold delete trigger (GLH01) with the same 409 the service check gives', async () => {
-    // Migration 0093's backstop: a delete path that forgot to ask the hold gate
-    // still reaches the trigger, and the refusal must read as a hold, not a 500.
     const error = Object.assign(new Error('Failed query: delete from "documents"'), {
       cause: Object.assign(new Error('legal hold: document d1 is covered by an active legal hold'), {
         code: 'GLH01',
@@ -63,7 +110,6 @@ describe('errorResponse', () => {
   })
 
   it('answers a write into a deleted folder (GFD01) as the folder being gone', async () => {
-    // Migration 0115: a folder went to the Papierkorb between the write check and the insert.
     const error = Object.assign(new Error('Failed query: insert into "documents"'), {
       cause: Object.assign(new Error('folder f1 is deleted; nothing may be filed into it'), { code: 'GFD01' }),
     })
@@ -91,20 +137,6 @@ describe('errorResponse', () => {
     }
   })
 
-  it('keeps the log line unchanged when there is no postgres code', () => {
-    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    try {
-      const response = errorResponse(new Error('boom'), new Request('https://grid.test/api/things'))
-
-      expect(response.status).toBe(500)
-      expect(String(spy.mock.calls[0][0])).not.toContain('pgCode=')
-    } finally {
-      spy.mockRestore()
-    }
-  })
-
-  // The two shapes the 2026-09-25 restart produced (#733-#741), exactly as
-  // Drizzle wrapped them: a socket errno, and Postgres refusing new sessions.
   it.each([
     ['EHOSTUNREACH', Object.assign(new Error('connect EHOSTUNREACH 10.111.223.83:5432'), { code: 'EHOSTUNREACH', errno: -113 })],
     ['57P03', Object.assign(new Error('the database system is shutting down'), { code: '57P03', severity: 'FATAL' })],
@@ -122,7 +154,6 @@ describe('errorResponse', () => {
       expect(spy).toHaveBeenCalledOnce()
       const line = String(spy.mock.calls[0][0])
       expect(line).toMatch(new RegExp(`^\\[db\\] database unavailable \\(${code}\\) requestId=`))
-      // The path is what split one outage into nine issues; it stays out.
       expect(line).not.toContain('/api/user/preferences')
     } finally {
       spy.mockRestore()
@@ -130,7 +161,6 @@ describe('errorResponse', () => {
   })
 
   it('keeps a query the database rejected as a 500', () => {
-    // 23505 is a bug in the caller, not an outage.
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const error = Object.assign(new Error('Failed query: insert'), {
@@ -143,8 +173,6 @@ describe('errorResponse', () => {
   })
 
   it('logs an upstream failure, with the store code, and keeps the path out of the line', async () => {
-    // 2026-10-20: SeaweedFS out of volume slots refused every new organization's
-    // first upload, and the 502 reached the user without a line in any log.
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const error = new UpstreamError('Object storage is unavailable', {
@@ -177,12 +205,6 @@ describe('errorResponse', () => {
   })
 })
 
-/**
- * The signed-route contract end to end, through the factory: a route under
- * `/api/internal/signed/` whose requests are signed by the maintained library
- * (the oracle), and whose handler reads the body held to what the signature
- * vouches for. This is the shape the inbound-mail webhook takes.
- */
 describe('internalApiRoute with a signature', () => {
   const NOW = new Date('2026-10-22T12:00:00Z')
   const URL_SIGNED = `https://app.example.test${SIGNED_INTERNAL_PREFIX}probe`

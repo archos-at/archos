@@ -1,10 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   classifyPushSupport,
-  deviceOfSubscription,
+  closeNotifications,
   forgetThisDevice,
   readCapabilities,
-  urlBase64ToBytes,
   type PushCapabilities,
 } from './browser'
 import type { PushDeviceView } from './types'
@@ -28,7 +27,7 @@ describe('where a browser stands on notifications', () => {
     ['a browser without push', caps({ hasPushManager: false }), 'unsupported'],
     ['a browser without Notification', caps({ hasNotification: false, permission: null }), 'unsupported'],
     ['an iPhone in Safari (no push there at all)', caps({ isIos: true, hasPushManager: false, hasNotification: false }), 'needs-install'],
-    ['an iPhone with Piloti on the Home Screen', caps({ isIos: true, isStandalone: true }), 'default'],
+    ['an iPhone with the app on the Home Screen', caps({ isIos: true, isStandalone: true }), 'default'],
     ['an installed iPhone app that was refused', caps({ isIos: true, isStandalone: true, permission: 'denied' }), 'denied'],
   ])('%s', (_label, capabilities, expected) => {
     expect(classifyPushSupport(capabilities)).toBe(expected)
@@ -67,20 +66,6 @@ describe('reading the capabilities', () => {
   })
 })
 
-describe('keys and devices', () => {
-  it('decodes a URL-safe base64 key', () => {
-    expect(Array.from(urlBase64ToBytes('AQID'))).toEqual([1, 2, 3])
-  })
-
-  it('finds this browser among the person’s devices by its endpoint', () => {
-    const device = (endpoint: string) => ({ id: endpoint, endpoint }) as PushDeviceView
-    const devices = [device('https://a'), device('https://b')]
-    expect(deviceOfSubscription(devices, { endpoint: 'https://b' } as PushSubscription)?.id).toBe('https://b')
-    expect(deviceOfSubscription(devices, { endpoint: 'https://c' } as PushSubscription)).toBeNull()
-    expect(deviceOfSubscription(devices, null)).toBeNull()
-  })
-})
-
 describe('forgetting this browser, as sign-out does', () => {
   const ENDPOINT = 'https://fcm.googleapis.com/fcm/send/this'
   const device = (id: string, endpoint: string) => ({ id, endpoint }) as PushDeviceView
@@ -114,8 +99,6 @@ describe('forgetting this browser, as sign-out does', () => {
     Reflect.deleteProperty(navigator, 'clearAppBadge')
   })
 
-  // A slow server used to outlast sign-out's budget with the browser still
-  // subscribed, so the next person on the computer got the last one's inbox.
   it('unsubscribes, closes what is shown and clears the badge even when the server never answers', async () => {
     const order: string[] = []
     const { notification, subscription, clearAppBadge } = browserWith(order)
@@ -144,5 +127,21 @@ describe('forgetting this browser, as sign-out does', () => {
     }
     await forgetThisDevice(client)
     expect(order.slice(order.indexOf('unsubscribe'))).toEqual(['unsubscribe', 'list', 'remove:mine'])
+  })
+})
+
+describe('asking the worker to close notifications', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(navigator, 'serviceWorker')
+  })
+
+  it('posts the request under the new message and under the old one, which an installed worker one release old still reads', async () => {
+    const postMessage = vi.fn()
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: { getRegistration: vi.fn(async () => ({ active: { postMessage } })) },
+    })
+    await closeNotifications({ itemIds: ['item-1'] })
+    expect(postMessage).toHaveBeenCalledWith({ type: 'close-notifications', itemIds: ['item-1'] })
   })
 })

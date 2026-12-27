@@ -1,0 +1,8 @@
+---
+# area: building-law
+# date: 2026-12-17
+fixes:
+  - >
+    Asked about building law without a project, ARCHOS no longer calls an
+    edition binding for "this project". It now names the Land the law was read
+    for and says that no project site is stated.

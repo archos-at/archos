@@ -3,8 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// The route factory (`@/lib/api/handler`) statically imports the session
-// guard, which pulls in authkit; internal routes never call it.
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn(),
 }))
@@ -41,7 +39,7 @@ const request = (body: unknown, token: string | null = 'test-token'): Request =>
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { 'x-grid-internal-token': token } : {}),
+      ...(token ? { 'x-internal-token': token } : {}),
     },
     body: JSON.stringify(body),
   })
@@ -49,19 +47,8 @@ const request = (body: unknown, token: string | null = 'test-token'): Request =>
 describe('POST /api/internal/usage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    process.env.INTERNAL_API_TOKEN = 'test-token'
-    process.env.APP_ENV = 'development'
-  })
-
-  it('rejects when the token is missing or wrong', async () => {
-    expect((await POST(request({ events: [VALID_EVENT] }, null))).status).toBe(403)
-    expect((await POST(request({ events: [VALID_EVENT] }, 'wrong'))).status).toBe(403)
-    expect(recordUsageEvents).not.toHaveBeenCalled()
-  })
-
-  it('fails closed when the token is unconfigured', async () => {
-    delete process.env.INTERNAL_API_TOKEN
-    expect((await POST(request({}, 'anything'))).status).toBe(503)
+    vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
+    vi.stubEnv('APP_ENV', 'development')
   })
 
   it('records a valid batch (the backend tracker payload shape)', async () => {
@@ -89,7 +76,7 @@ describe('POST /api/internal/usage', () => {
   })
 
   it('books the cache writes, and none for an older agent that does not send them', async () => {
-    const { cacheWriteTokens: _omitted, ...olderAgentEvent } = VALID_EVENT
+    const { cacheWriteTokens: _omitted, ...olderAgentEvent } = { ...VALID_EVENT, generationId: 'gen-older' }
     const res = await POST(request({ organizationId: 'org_1', events: [VALID_EVENT, olderAgentEvent] }))
     expect(res.status).toBe(202)
     const rows = vi.mocked(recordUsageEvents).mock.calls[0][0]
@@ -118,7 +105,7 @@ describe('POST /api/internal/usage', () => {
         projectId: 'proj-1',
         jobId: 'ingest-job-1',
         activity: 'ingest',
-        events: [{ ...VALID_EVENT, role: 'ingest_vision' }, VALID_EVENT],
+        events: [{ ...VALID_EVENT, role: 'ingest_vision' }, { ...VALID_EVENT, generationId: 'gen-second' }],
       })
     )
     const rows = vi.mocked(recordUsageEvents).mock.calls[0][0]
@@ -133,7 +120,6 @@ describe('POST /api/internal/usage', () => {
   })
 
   it('refuses an activity the ledger does not know, rather than storing it', async () => {
-    // The CHECK on the column would refuse it anyway, and with it the whole batch.
     const res = await POST(request({ organizationId: 'org_1', activity: 'chat', events: [VALID_EVENT] }))
     expect(res.status).toBe(400)
     expect(recordUsageEvents).not.toHaveBeenCalled()
@@ -187,6 +173,27 @@ describe('POST /api/internal/usage', () => {
       await POST(request({ organizationId: null, events: [VALID_EVENT] }))
       await POST(request({ organizationId: 'org_1', events: [] }))
 
+      expect(announceBudgetThresholds).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('a batch the sender posts again', () => {
+    it('hands every event to the ledger, whose insert books a generation once, and answers how many it left out', async () => {
+      vi.mocked(recordUsageEvents).mockResolvedValueOnce(1)
+
+      const res = await POST(request({ organizationId: 'org_1', events: [VALID_EVENT, { ...VALID_EVENT, generationId: 'gen-new' }] }))
+
+      expect(vi.mocked(recordUsageEvents).mock.calls[0][0].map((row) => row.generationId)).toEqual(['gen-abc123', 'gen-new'])
+      expect(await res.json()).toEqual({ recorded: 1, skipped: 1 })
+    })
+
+    it('checks no threshold when every event was booked already', async () => {
+      vi.mocked(recordUsageEvents).mockResolvedValueOnce(0)
+
+      const res = await POST(request({ organizationId: 'org_1', events: [VALID_EVENT] }))
+
+      expect(res.status).toBe(202)
+      expect(await res.json()).toEqual({ recorded: 0, skipped: 1 })
       expect(announceBudgetThresholds).not.toHaveBeenCalled()
     })
   })

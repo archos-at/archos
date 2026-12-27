@@ -1,17 +1,9 @@
 /**
  * @vitest-environment node
  */
-/**
- * What a reading is submitted with (ADR-0111): the intake's own agent, the
- * job id the intake already claimed, the project's MAIN collection only (in
- * the payload and in the signed envelope alike), no project context, memory,
- * organization instructions, data sources, run row or thread, and the
- * priority of what started it.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/jobs/run-context', async (original) => ({
   ...(await original<typeof import('@/lib/jobs/run-context')>()),
   resolveRunContext: vi.fn(),
@@ -22,7 +14,16 @@ vi.mock('@/lib/jobs/backend-client', async (original) => ({
 }))
 vi.mock('@/lib/request-context', async (original) => ({
   ...(await original<typeof import('@/lib/request-context')>()),
-  buildRequestContextWireHeaders: vi.fn(() => ({ 'x-grid-request-context': 'signed' })),
+  buildRequestContextWireHeaders: vi.fn(() => ({ 'x-request-context': 'signed' })),
+}))
+
+vi.mock('@/lib/budgets/ingest-allowance', () => ({
+  ingestBudgetSnapshot: vi.fn(async () => ({
+    activity: 'ingest',
+    remainingOrgUsd: 12,
+    remainingUserUsd: null,
+    remainingProjectUsd: null,
+  })),
 }))
 
 import { submitJob } from '@/lib/jobs/backend-client'
@@ -33,6 +34,8 @@ import { intakeInstruction, mintIntakeJobId, submitIntakeRun } from './run'
 const PROJECT = '6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f'
 
 const CONTEXT: RunContext = {
+  kind: 'headless',
+  conversationId: null,
   budget: null,
   modelOverrides: { chat: 'model-x' },
   collectionScope: ['base_oib', 'proj_main', 'proj_main__restricted_1'],
@@ -42,6 +45,7 @@ const CONTEXT: RunContext = {
   memoryReflectionEnabled: true,
   orgInstructions: null,
   requester: null,
+  disabledSources: null,
 }
 
 const input = {
@@ -70,10 +74,8 @@ describe('submitIntakeRun', () => {
       job_id: 'intake-job-1',
       output: 'chat',
       skills: [],
-      collection_scope: ['proj_main'],
       project_context: null,
       project_memory: null,
-      memory_reflection_enabled: false,
       data_sources: null,
       organization_id: 'org-1',
       user_id: 'anna',
@@ -83,6 +85,7 @@ describe('submitIntakeRun', () => {
       priority: 'bulk',
       input: intakeInstruction('new', 'upload'),
     })
+    expect(payload).not.toHaveProperty('collection_scope')
     expect(payload).not.toHaveProperty('run_id')
     expect(payload).not.toHaveProperty('conversation_id')
 
@@ -93,6 +96,7 @@ describe('submitIntakeRun', () => {
       collectionScope: ['proj_main'],
       projectContext: null,
       projectMemory: null,
+      memoryReflectionEnabled: false,
       orgInstructions: null,
       conversationId: null,
     })
@@ -103,6 +107,18 @@ describe('submitIntakeRun', () => {
     await submitIntakeRun({ ...input, trigger: 'click', scope: 'all' })
     expect(vi.mocked(submitJob).mock.calls[0][0]).toMatchObject({ priority: 'interactive', input: intakeInstruction('all', 'click') })
   })
+
+  it('spends a reading after an upload from the ingest allowance, a clicked one from the work budget', async () => {
+    await submitIntakeRun(input)
+    const uploaded = vi.mocked(submitJob).mock.calls[0][0].budget_header
+    expect(JSON.parse(Buffer.from(uploaded ?? '', 'base64url').toString('utf8'))).toMatchObject({
+      activity: 'ingest',
+      remainingOrgUsd: 12,
+    })
+
+    await submitIntakeRun({ ...input, trigger: 'click' })
+    expect(vi.mocked(submitJob).mock.calls[1][0].budget_header).toBeNull()
+  })
 })
 
 describe('mintIntakeJobId', () => {
@@ -111,4 +127,5 @@ describe('mintIntakeJobId', () => {
     expect(id).toMatch(/^[a-zA-Z0-9_-]{1,64}$/)
     expect(mintIntakeJobId()).not.toBe(id)
   })
+
 })

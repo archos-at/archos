@@ -1,22 +1,12 @@
+// @disk-inputs: shared/brand/fonts/Switzer-Semibold.woff2
 /**
  * @vitest-environment node
- */
-/**
- * The Anmerkungen as a Protokoll (`./export.ts`).
- *
- * The read gate is the listing's: the document through
- * `getAccessibleDocument(…, 'read')` and the marks through `listAnnotations`,
- * both mocked here, so what is under test is that the export asks them and
- * nothing else, and what it makes of their answer: the order (by number), the
- * scope and Fassung filters, Piloti's unreviewed proposals left out or set
- * apart, who stands behind a mark and who wrote a reply, and the three files.
- * The bytes are read back with readers that share no code with the writers.
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/documents/access', () => ({ getAccessibleDocument: vi.fn() }))
-vi.mock('@/lib/documents/version-repository', () => ({ listDocumentVersions: vi.fn() }))
+vi.mock('@/lib/documents/version-repository', () => ({ latestRoundOf: vi.fn().mockResolvedValue(null), latestRoundsFor: vi.fn().mockResolvedValue(new Map()), lastRefusalOf: vi.fn().mockResolvedValue(null), listDocumentVersions: vi.fn() }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/i18n/server', async () => {
@@ -44,6 +34,8 @@ import type { AnnotationExportOptions } from './export-request'
 import {
   blocksToMarkdown,
   buildProtocol,
+  entryBlocks,
+  formatters,
   exportAnnotationProtocol,
   protocolFileName,
   selectMarks,
@@ -52,6 +44,7 @@ import {
 import { listAnnotations } from './service'
 import type { AnnotationReplyView, AnnotationView } from './types'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { noRoundFactsView } from '@/lib/annotations/round-facts'
 
 const SESSION = {
   userId: 'user_anna',
@@ -70,11 +63,12 @@ const reply = (overrides: Partial<AnnotationReplyView> = {}): AnnotationReplyVie
   createdBy: 'user_bernd',
   createdByName: 'Bernd Huber',
   createdAt: '2026-10-08T09:00:00.000Z',
-  addressesPiloti: false,
+  addressesAgent: false,
   ...overrides,
 })
 
 const mark = (overrides: Partial<AnnotationView> = {}): AnnotationView => ({
+  ...noRoundFactsView(),
   id: `a${overrides.number ?? 1}`,
   documentId: 'doc_1',
   number: 1,
@@ -112,7 +106,6 @@ const mark = (overrides: Partial<AnnotationView> = {}): AnnotationView => ({
   ...overrides,
 })
 
-/** A review as an office has one: out of order, a closed mark, an earlier Fassung's, Piloti's in both states. */
 const ANNOTATIONS: AnnotationView[] = [
   mark({
     number: 4,
@@ -189,7 +182,6 @@ const markdownOf = (options: Partial<AnnotationExportOptions> = {}) => {
 
 describe('selectMarks', () => {
   it('orders by number and keeps every open mark, those still open from an earlier Fassung too, without proposals', () => {
-    // Index C arrived before the Jour fixe: Nr. 3, set on Fassung 2, is still open and is still on the agenda.
     const { marks, proposals } = selectMarks(ANNOTATIONS, OPTIONS)
     expect(numbers(marks)).toEqual([1, 3, 4, 5])
     expect(proposals).toEqual([])
@@ -203,11 +195,10 @@ describe('selectMarks', () => {
     ])
   })
 
-  it('sets apart what Piloti proposed and nobody took over, only when asked, and by scope', () => {
+  it('sets apart what the agent proposed and nobody took over, only when asked, and by scope', () => {
     expect(numbers(selectMarks(ANNOTATIONS, { ...OPTIONS, includeProposals: true }).proposals)).toEqual([6])
     const all = selectMarks(ANNOTATIONS, { ...OPTIONS, scope: 'all', includeProposals: true })
     expect(numbers(all.proposals)).toEqual([6, 7])
-    // Never among the office's marks, whatever the scope.
     expect(numbers(all.marks)).not.toContain(6)
     expect(numbers(all.marks)).not.toContain(7)
   })
@@ -220,18 +211,16 @@ describe('the Protokoll', () => {
     expect(md).toContain('Dokument: Grundriss EG.pdf')
     expect(md).toContain('Fassung: Fassung 3 von 5 · Stand vom 14.08.2026')
     expect(md).toContain('Projekt: Wohnhaus Lindengasse')
-    // Nr. 3 came along from Fassung 2, so the open marks are those of every Fassung, and the entry says which.
     expect(md).toContain('Umfang: Offene Anmerkungen · alle Fassungen')
     expect(md).toContain('### Nr. 3 · Seite 1 · Hinweis · offen')
     expect(md).toContain('*auf Fassung 2 gesetzt*')
-    // 12:30 UTC is 14:30 in the office.
     expect(md).toContain('Exportiert am: 13.10.2026, 14:30')
     expect(md).toContain('Exportiert von: Anna Berger')
   })
 
   it('writes one entry per mark: number, page, kind, status, the text, Zuständige, Termin and the thread', () => {
     const md = markdownOf()
-    expect(md).toContain('### Nr. 4 · Seite 2 · Mangel · offen')
+    expect(md).toContain('### Nr. 4 · Seite 2 · Korrektur · offen')
     expect(md).toContain('Lichte Breite der Fluchttür fehlt.')
     expect(md).toContain('**Zuständig:** Bernd Huber')
     expect(md).toContain('**Termin:** 20.10.2026')
@@ -240,7 +229,7 @@ describe('the Protokoll', () => {
     expect(md.indexOf('Nr. 4 ·')).toBeLessThan(md.indexOf('Nr. 5 ·'))
   })
 
-  it("names whom Piloti wrote a reply for, and who stands behind a mark Piloti set", () => {
+  it("names whom the agent wrote a reply for, and who stands behind a mark the agent set", () => {
     const md = markdownOf()
     expect(md).toContain(`- **${PRODUCT_NAME} · für Anna Berger · 09.10.2026:** Erledigt: im Schnitt B-B mit 1,25 m kotiert.`)
     expect(md).toContain(`*von ${PRODUCT_NAME} gesetzt · für Anna Berger · 07.10.2026*`)
@@ -367,7 +356,7 @@ describe('exportAnnotationProtocol', () => {
     const file = await exportAnnotationProtocol(SESSION, 'doc_1', { ...OPTIONS, format: 'docx' })
     expect(file.mediaType).toBe('application/vnd.openxmlformats-officedocument.wordprocessingml.document')
     const xml = readZipEntries(file.bytes).get('word/document.xml') ?? ''
-    expect(xml).toContain('Nr. 4 · Seite 2 · Mangel · offen')
+    expect(xml).toContain('Nr. 4 · Seite 2 · Korrektur · offen')
     expect(xml).toContain(`${PRODUCT_NAME} · für Anna Berger`)
   })
 
@@ -376,16 +365,10 @@ describe('exportAnnotationProtocol', () => {
     expect(file.mediaType).toBe('application/pdf')
     const pdf = await readPdf(file.bytes)
     expect(pdf.text).toContain('Anmerkungen – Grundriss EG')
-    expect(pdf.text).toContain('Nr. 4 · Seite 2 · Mangel · offen')
+    expect(pdf.text).toContain('Nr. 4 · Seite 2 · Korrektur · offen')
     expect(pdf.text).toContain('Fassung 3 von 5')
   })
 
-  /**
-   * Art. 50(2) AI Act: the agent's marks and replies are in this file, so it is
-   * marked, as a person's document with a model's part in it. The control is
-   * the same export of the office's own marks alone, which carries no marking
-   * at all: nothing in it was generated.
-   */
   describe('the AI marking', () => {
     const COMPOSITE = 'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia'
     const officeOnly = async () => {
@@ -426,5 +409,51 @@ describe('exportAnnotationProtocol', () => {
       status: 422,
     })
     expect(recordAuditEvent).not.toHaveBeenCalled()
+  })
+})
+
+describe('a finding in the protocol (migration 0286)', () => {
+  const f = formatters('en', new Date('2026-10-09T10:00:00.000Z'))
+  const en = translatorFor(filesCopy, 'en')
+
+  it('names its state in the heading, its basis as the evidence, and where else the same finding is marked', () => {
+    const text = blocksToMarkdown(
+      entryBlocks(
+        mark({
+          number: 7,
+          page: 2,
+          kind: 'defect',
+          shape: 'region',
+          w: 0.1,
+          h: 0.1,
+          body: 'Balcony narrower than in the floor plan.',
+          basis: 'measured 1.18 m +/- 0.02 m; required 1.20 m',
+          finding: 'deviation',
+          findingGroupId: '7d1b2c3e-0000-4000-8000-000000000001',
+          alsoIn: [{ annotationId: 'b1', documentId: 'doc_2', documentName: 'Elevation East.pdf', number: 3, page: 1 }],
+        }),
+        en,
+        f
+      )
+    )
+    expect(text).toContain('Finding: Deviation')
+    expect(text).toContain('Evidence')
+    expect(text).toContain('measured 1.18 m')
+    expect(text).toContain('Also in')
+    expect(text).toContain('Elevation East.pdf')
+    expect(text).not.toContain('Basis')
+  })
+
+  it('names the words a mark on a passage of a text is about, not a page of it', () => {
+    const text = blocksToMarkdown(entryBlocks(mark({ number: 4, passage: { exact: 'Raumhöhe 2,50 m', prefix: '', suffix: '' } }), en, f))
+    expect(text).toContain('No. 4 · Passage')
+    expect(text).toContain('On “Raumhöhe 2,50 m”')
+    expect(text).not.toContain('Page 1')
+  })
+
+  it('leaves an ordinary annotation as it was: its basis is labelled Basis, and no state is named', () => {
+    const text = blocksToMarkdown(entryBlocks(mark({ basis: 'clause 2.3' }), en, f))
+    expect(text).toContain('Basis')
+    expect(text).not.toContain('Finding')
   })
 })

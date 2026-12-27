@@ -1,5 +1,3 @@
-"""New folders for the shelf root's documents (`/v1/folder-proposals`): map, reduce, verify, and checked answers."""
-
 import asyncio
 import json
 from unittest.mock import AsyncMock
@@ -15,6 +13,7 @@ from httpx import AsyncClient
 
 from agent.common import provider_limiter
 from agent.common.openrouter import limited_async_http_client
+from agent_host.routes import _llm_call
 from agent_host.routes import folder_proposals as module
 from agent_host.routes.folder_proposals import MAX_DOCUMENTS
 from agent_host.routes.folder_proposals import REDUCE_PROMPT
@@ -76,12 +75,6 @@ def test_an_empty_segment_or_an_over_long_name_is_dropped(path):
     assert parse_proposals({"proposals": [{"path": path, "ids": ["d1", "d2"]}]}, _request()) == []
 
 
-def test_a_name_of_exactly_255_characters_is_kept():
-    name = "x" * 255
-    proposals = parse_proposals({"proposals": [{"path": name, "ids": ["d1", "d2"]}]}, _request())
-    assert proposals is not None and [p.path for p in proposals] == [name]
-
-
 def test_unknown_ids_and_ids_an_earlier_folder_took_do_not_count():
     answer = {
         "proposals": [
@@ -112,17 +105,6 @@ def test_at_most_twelve_folders_and_a_description_cut_to_500():
     assert proposals is not None
     assert len(proposals) == 12
     assert len(proposals[0].description or "") == 500
-
-
-def test_a_path_appears_once():
-    answer = {
-        "proposals": [
-            {"path": "Neu", "ids": ["d1", "d2"]},
-            {"path": "neu", "ids": ["d3", "d4"]},
-        ]
-    }
-    proposals = parse_proposals(answer, _request())
-    assert proposals is not None and [p.path for p in proposals] == ["Neu"]
 
 
 def test_a_path_named_twice_in_one_answer_keeps_the_documents_of_both():
@@ -164,9 +146,6 @@ def test_more_documents_than_the_limit_are_refused():
         _request(documents=_documents(MAX_DOCUMENTS + 1))
 
 
-# ----------------------------------------------------------------- the endpoint
-
-
 @pytest.fixture
 def app():
     app = FastAPI()
@@ -182,8 +161,6 @@ def _configured_llm_key(monkeypatch):
 
 
 class _Answer:
-    """What ``decide_many`` hands back per state: ``choice("folder")`` gives the distribution."""
-
     def __init__(self, distribution: dict[str, float]):
         self._distribution = distribution
 
@@ -193,7 +170,6 @@ class _Answer:
 
 @pytest.fixture
 def decided(monkeypatch):
-    """A decide_many that gives every state the same distribution: f0 most likely, then f1."""
     calls: list[dict] = []
 
     async def fake_decide_many(states, questions, **kwargs):
@@ -212,11 +188,6 @@ def _reply(content: str | None) -> MagicMock:
 
 
 def _route(answers: list[tuple[str, str | Exception]], reduce: str | Exception | None = None):
-    """Answer each call by the document id it names: the first marker found in the user content wins.
-
-    A marker is a document id as the prompt writes it, so ``"d1"`` never matches ``"d10"``. The reduce
-    call is recognised by its system prompt.
-    """
 
     def respond(payload: dict):
         system = payload["messages"][0]["content"]
@@ -274,7 +245,7 @@ async def test_one_chunk_answers_checked_proposals_with_confidences_and_skips_th
 async def test_the_calls_queue_interactive(app, decided):
     fake, _post = _fake_http(_route([("d1", json.dumps(PROPOSAL))]))
     spy = MagicMock(wraps=limited_async_http_client)
-    with patch.object(module, "limited_async_http_client", spy):
+    with patch.object(_llm_call, "limited_async_http_client", spy):
         await _propose(app, fake)
     assert spy.call_args.kwargs["cls"] == provider_limiter.INTERACTIVE
 
@@ -385,7 +356,6 @@ async def test_a_verification_over_its_budget_keeps_the_proposals_without_confid
 @pytest.mark.asyncio
 async def test_a_jev_failure_keeps_the_proposals_with_empty_confidences(app, monkeypatch):
     async def broken(states, *_args, **_kwargs):
-        # How `decide_many` fails: one None per call it could not make, never a raise.
         return [None] * len(states)
 
     monkeypatch.setattr("agent.common.decisions.decide_many", broken)

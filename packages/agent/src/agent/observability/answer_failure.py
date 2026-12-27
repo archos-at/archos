@@ -1,22 +1,10 @@
-"""Why a chat turn ended without an answer: the ``answer_failed`` PostHog event.
-
-``answer_completed`` is emitted by the browser, so a turn whose page closed, or
-whose server ended it in a fault, left only a missing event (12 of 205 questions
-in 30 days). The chat host reports the ending itself, with a ``reason`` an
-analyst can group by and the ``message_id`` that joins it to the question, the
-trace (``trace_id_for_message``) and ``answer_completed``.
-
-Non-personal by rule: an enum, ids of our own rows, the exception's class name.
-Never the exception text (it can carry content).
-"""
-
 from __future__ import annotations
 
-from collections.abc import Iterator
 from typing import Any
 from typing import Final
 
 from agent.common.cost_tracking import BudgetExceededError
+from agent.common.rate_limit_errors import exception_chain
 from agent.observability import posthog_client
 
 PROVIDER_CREDITS: Final = "provider_credits"
@@ -28,23 +16,13 @@ WORKFLOW_ERROR: Final = "workflow_error"
 _TIMEOUT_NAMES = frozenset({"TimeoutError", "APITimeoutError", "ReadTimeout", "TurnDeadlineExceeded"})
 
 
-def _chain(exc: BaseException) -> Iterator[BaseException]:
-    seen: set[int] = set()
-    current: BaseException | None = exc
-    while current is not None and id(current) not in seen:
-        seen.add(id(current))
-        yield current
-        current = current.__cause__ or current.__context__
-
-
 def _status_of(error: BaseException) -> object:
     return getattr(error, "status_code", None) or getattr(getattr(error, "response", None), "status_code", None)
 
 
 def reason_for(exc: BaseException) -> str:
-    """The coarse reason a failure ended the turn, from the exception and what it wraps."""
     reasons: set[str] = set()
-    for error in _chain(exc):
+    for error in exception_chain(exc):
         status = _status_of(error)
         if status == 402:
             return PROVIDER_CREDITS
@@ -61,7 +39,6 @@ def reason_for(exc: BaseException) -> str:
 
 
 def reason_for_text(text: str | None) -> str:
-    """:func:`reason_for` for a failure that arrives as text (a ``RUN_ERROR`` the runtime built)."""
     lowered = (text or "").lower()
     if "402" in lowered and ("credit" in lowered or "payment" in lowered) or "insufficient credits" in lowered:
         return PROVIDER_CREDITS
@@ -81,7 +58,6 @@ def capture_answer_failed(
     error_type: str | None = None,
     conversation_id: str | None = None,
 ) -> None:
-    """Queue one ``answer_failed``. Never raises (the posthog client is no-throw)."""
     properties = {
         "message_id": message_id,
         "conversation_id": conversation_id,
@@ -102,7 +78,6 @@ CREDITS_MESSAGE: Final = (
 
 
 def report_turn_failed(turn: Any, reason: str, error_type: str | None = None) -> None:
-    """:func:`capture_answer_failed` for a running chat turn (message id, asker, office, conversation)."""
     capture_answer_failed(
         message_id=turn.message_id,
         reason=reason,

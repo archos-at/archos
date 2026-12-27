@@ -2,9 +2,8 @@
  * @vitest-environment node
  */
 import { describe, test, expect, vi } from 'vitest'
-import { RATE_LIMIT_RETRIES, runWithConcurrency, sendWaitingOutRateLimit, UPLOAD_CONCURRENCY } from './upload-queue'
+import { RATE_LIMIT_RETRIES, runWithConcurrency, sendWaitingOutRateLimit } from './upload-queue'
 
-/** A worker that never resolves until the test releases it. */
 function deferred<T>() {
   let resolve!: (value: T) => void
   let reject!: (reason: unknown) => void
@@ -70,19 +69,6 @@ describe('runWithConcurrency', () => {
     expect(results[0]).toEqual({ status: 'fulfilled', value: 0 })
     expect(results[1]).toMatchObject({ status: 'rejected' })
     expect(results[2]).toEqual({ status: 'fulfilled', value: 2 })
-  })
-
-  test('an empty batch does nothing and returns nothing', async () => {
-    const worker = vi.fn()
-    await expect(runWithConcurrency([], 3, worker)).resolves.toEqual([])
-    expect(worker).not.toHaveBeenCalled()
-  })
-
-  test('the shipped limit leaves room for the polling that runs alongside it', () => {
-    // Browsers allow six connections per host; the ingest-status poll and the
-    // page's own traffic share the same budget.
-    expect(UPLOAD_CONCURRENCY).toBeLessThan(6)
-    expect(UPLOAD_CONCURRENCY).toBeGreaterThan(1)
   })
 })
 

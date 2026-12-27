@@ -1,0 +1,7 @@
+---
+# area: collaboration
+# date: 2026-12-15
+fixes:
+  - >
+    Asked to remove a mark it had only proposed, the assistant no longer tries
+    a delete that is refused; it dismisses its proposal instead.

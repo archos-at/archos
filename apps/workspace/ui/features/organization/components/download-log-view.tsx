@@ -1,21 +1,5 @@
 'use client'
 
-/**
- * Organisation -> Download-Protokoll: who took which document out, and who
- * opened one in a folder with its own access list (ADR-0088).
- *
- * Personal data about staff, so the page is plain about three things before it
- * shows a row: what the log is for (security and accountability, nothing like
- * an activity report), how long it is kept, and that reading it is itself
- * recorded. There is deliberately no total per person, no chart and no ranking:
- * a list of events, newest first, filtered by the three questions an admin has
- * (who, which document, when) and nothing that aggregates.
- *
- * The server is the authority: it refuses anyone without `org:downloads:view`,
- * and it refuses to answer when it cannot record the read, in which case this
- * page shows the failure and no rows.
- */
-
 import { type FC, useCallback, useEffect, useRef, useState } from 'react'
 import { History, ScrollText } from 'lucide-react'
 
@@ -25,6 +9,7 @@ import {
   type DownloadLogEntry,
   type DownloadLogFilters,
 } from '@/adapters/api/download-log-client'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { Chip } from '@/components/ui/chip'
 import { ProjectClosedChip } from '@/components/projects/project-status'
@@ -46,24 +31,22 @@ export interface DownloadLogPerson {
 }
 
 interface DownloadLogViewProps {
-  /** The organization's members, for the person filter. Empty when WorkOS could not be asked. */
   people: readonly DownloadLogPerson[]
+  keptForDays?: number | null
 }
 
-/** Radix Select cannot hold an empty value, so "no filter" has its own. */
 const ANY = '__any__'
 
-export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
+export const DownloadLogView: FC<DownloadLogViewProps> = ({ people, keptForDays = null }) => {
   const t = useTranslations(organizationCopy)
   const { locale } = useLocale()
   const [draft, setDraft] = useState<DownloadLogFilters>(NO_FILTERS)
   const [applied, setApplied] = useState<DownloadLogFilters>(NO_FILTERS)
   const [entries, setEntries] = useState<DownloadLogEntry[] | null>(null)
   const [nextCursor, setNextCursor] = useState<string | null>(null)
-  const [retentionDays, setRetentionDays] = useState<number | null>(null)
+  const [retentionDays, setRetentionDays] = useState(keptForDays)
   const [loading, setLoading] = useState(false)
   const [failed, setFailed] = useState(false)
-  // The newest request wins: a slow first page must not overwrite a newer filter's rows.
   const requestRef = useRef(0)
 
   const load = useCallback(async (filters: DownloadLogFilters, cursor: string | null) => {
@@ -117,23 +100,19 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
 
   return (
     <div className="flex flex-col gap-4" data-testid="download-log">
-      <div className="text-muted-foreground flex flex-col gap-1 text-sm">
-        <p>{t('downloadLog.purpose')}</p>
-        <p>
-          {retentionDays !== null ? t('downloadLog.retention', { days: retentionDays }) : null}{' '}
-          {t('downloadLog.readRecorded')}
-        </p>
-      </div>
+      <p className="text-muted-foreground max-w-2xl text-pretty text-xs leading-5">
+        {[t('downloadLog.purpose'), retentionDays !== null && t('downloadLog.retention', { days: retentionDays }), t('downloadLog.readRecorded')].filter(Boolean).join(' ')}
+      </p>
 
       <form
-        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6"
+        className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
         aria-label={t('downloadLog.filters.label')}
         onSubmit={(event) => {
           event.preventDefault()
           apply()
         }}
       >
-        <Field className="lg:col-span-2">
+        <Field>
           <FieldLabel>{t('downloadLog.filters.person')}</FieldLabel>
           <Select
             value={draft.userId || ANY}
@@ -152,7 +131,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
             </SelectContent>
           </Select>
         </Field>
-        <Field className="lg:col-span-2">
+        <Field>
           <FieldLabel htmlFor="download-log-document">{t('downloadLog.filters.document')}</FieldLabel>
           <Input
             id="download-log-document"
@@ -161,6 +140,25 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
             placeholder={t('downloadLog.filters.documentPlaceholder')}
             onChange={(event) => setDraft({ ...draft, document: event.target.value })}
           />
+        </Field>
+        <Field>
+          <FieldLabel>{t('downloadLog.filters.kind')}</FieldLabel>
+          <Select
+            value={draft.kind || ANY}
+            onValueChange={(value) => setDraft({ ...draft, kind: value === ANY ? '' : value })}
+          >
+            <SelectTrigger className="w-full" aria-label={t('downloadLog.filters.kind')}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ANY}>{t('downloadLog.filters.allKinds')}</SelectItem>
+              {DOWNLOAD_LOG_KINDS.map((kind) => (
+                <SelectItem key={kind} value={kind}>
+                  {t(`downloadLog.kinds.${kind}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </Field>
         <Field>
           <FieldLabel htmlFor="download-log-from">{t('downloadLog.filters.from')}</FieldLabel>
@@ -182,26 +180,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
             onChange={(event) => setDraft({ ...draft, to: event.target.value })}
           />
         </Field>
-        <Field className="lg:col-span-2">
-          <FieldLabel>{t('downloadLog.filters.kind')}</FieldLabel>
-          <Select
-            value={draft.kind || ANY}
-            onValueChange={(value) => setDraft({ ...draft, kind: value === ANY ? '' : value })}
-          >
-            <SelectTrigger className="w-full" aria-label={t('downloadLog.filters.kind')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={ANY}>{t('downloadLog.filters.allKinds')}</SelectItem>
-              {DOWNLOAD_LOG_KINDS.map((kind) => (
-                <SelectItem key={kind} value={kind}>
-                  {t(`downloadLog.kinds.${kind}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <div className="flex items-end gap-2 lg:col-span-2">
+        <div className="flex items-end gap-2">
           <Button type="submit" disabled={loading}>
             {t('downloadLog.filters.apply')}
           </Button>
@@ -215,7 +194,7 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
         <EmptyState
           title={t('downloadLog.loadError')}
           action={
-            <Button variant="outline" size="sm" onClick={() => void load(applied, null)}>
+            <Button variant="secondary" size="sm" onClick={() => void load(applied, null)}>
               {t('downloadLog.retry')}
             </Button>
           }
@@ -289,10 +268,12 @@ export const DownloadLogView: FC<DownloadLogViewProps> = ({ people }) => {
               ))}
             </TableBody>
           </Table>
-          {failed && <p role="alert" className="text-error text-sm">{t('downloadLog.loadError')}</p>}
+          <Arrival>
+            {failed && <p role="alert" className="text-error text-sm">{t('downloadLog.loadError')}</p>}
+          </Arrival>
           {nextCursor && (
             <div>
-              <Button variant="outline" onClick={() => void load(applied, nextCursor)} disabled={loading}>
+              <Button variant="secondary" onClick={() => void load(applied, nextCursor)} disabled={loading}>
                 <History aria-hidden />
                 {loading ? t('downloadLog.loading') : t('downloadLog.loadMore')}
               </Button>

@@ -1,46 +1,22 @@
 'use client'
 
-/**
- * `/dev/turn-outcomes?scenario=handed_off&auto=1` — every way a turn ends other
- * than a plain answer, played through the REAL socket client, hook, fold,
- * projection, store and `ChatArea`, with a scripted v2 server behind a stubbed
- * `window.WebSocket` (`./fake-socket.ts`).
- *
- * The scenarios (`./scenarios.ts`): a hand-off to a run, an answer retracted
- * mid-stream, `RUN_ERROR` during the steps, mid-stream and at the finish, a
- * question the server never acknowledges (the 30 s ack timeout), Stop pressed
- * before the first step, during the steps and mid-reveal, a full job queue, a
- * choice prompt answered, a plan approved and handed off, and a file proposal
- * accepted. Each is what a reader sees when a turn does not simply
- * answer, which is exactly where the thread used to jump, lose its words or
- * say the wrong thing (wave-2 outcomes audit). The note under the picker says
- * what to watch for.
- *
- * `auto=1` answers prompts and presses the proposal's button by itself, for a
- * headless capture; without it the page waits for you. `window.__turnOutcomes`
- * records every body the server sent, with its time.
- *
- * Development only (the `/dev` layout 404s elsewhere).
- */
-
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { I18nProvider } from '@/i18n'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
-import { ChatArea } from '@/features/layout/components'
 import { InputArea } from '@/features/layout/components/InputArea'
 import { useChatStore } from '@/features/chat/store'
 import type { Conversation } from '@/features/chat/types'
+import { FloatingThread } from '../_fixtures/floating-thread'
 import { installFakeSocket, stubApi } from './fake-socket'
 import { PROJECT_ID, SCENARIO_IDS, SCENARIOS, type ScenarioId } from './scenarios'
 
 const config: AppConfig = { authRequired: false, fileUpload: getFileUploadConfigFromEnv() }
 
-// `useWebSocketChat` resets any other user id on mount, and the cross-user
-// guard then empties the thread (gotchas.md).
-const USER = 'default-user'
+const USER = NO_SIGN_IN_USER_ID
 const HARNESS_STORAGE_KEY = 'chat-store:turn-outcomes'
 const CONVERSATION_ID = 'turn-outcomes'
 
@@ -66,7 +42,6 @@ const openConversation = (project: boolean): Conversation => ({
   updatedAt: new Date(2026, 9, 1, 9),
 })
 
-/** Type the question into the real composer and press Enter, as a reader would. */
 const sendFromComposer = (question: string): boolean => {
   const textarea = document.querySelector<HTMLTextAreaElement>('textarea')
   if (!textarea) return false
@@ -83,11 +58,9 @@ const sendFromComposer = (question: string): boolean => {
   return true
 }
 
-/** What `auto=1` does once a prompt or a card is on screen: what a reader would. */
 const autoAnswer = (id: ScenarioId): void => {
   const respond = useChatStore.getState().respondToInteractionFn
   if (id === 'hitl_choice') respond?.('gk4')
-  if (id === 'hitl_plan') respond?.('approve')
   if (id === 'proposal_accept') {
     const accept = [...document.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('Übernehmen')
@@ -102,7 +75,7 @@ const isScenario = (value: string | null): value is ScenarioId =>
 export default function TurnOutcomesPage() {
   const params = useSearchParams()
   const requested = params.get('scenario')
-  const id: ScenarioId = isScenario(requested) ? requested : 'handed_off'
+  const id: ScenarioId = isScenario(requested) ? requested : 'answer_retracted'
   const auto = params.get('auto') === '1'
   const scenario = SCENARIOS[id]
   const [ready, setReady] = useState(false)
@@ -114,7 +87,6 @@ export default function TurnOutcomesPage() {
     const at = (ms: number, run: () => void) => timers.push(window.setTimeout(run, ms))
     let connected = false
 
-    // Before anything mounts: the socket the chat opens must be the fake one.
     const uninstallSocket = installFakeSocket(scenario, {
       onOpen: () => (connected = true),
       onBody: (body) => {
@@ -124,11 +96,11 @@ export default function TurnOutcomesPage() {
           ...(typeof body.name === 'string' ? { name: body.name } : {}),
         })
         const asks =
-          body.name === 'interaction_request' || (body.name === 'card' && id === 'proposal_accept')
+          body.outcome === 'awaiting_input' || (body.name === 'card' && id === 'proposal_accept')
         if (auto && asks) at(1500, () => autoAnswer(id))
       },
     })
-    const restoreFetch = stubApi(scenario)
+    const restoreFetch = stubApi()
 
     const previous = useChatStore.getState()
     const persistedAs = useChatStore.persist.getOptions().name
@@ -146,7 +118,6 @@ export default function TurnOutcomesPage() {
     const sendWhenOpen = () => {
       if (connected && sendFromComposer(scenario.question)) {
         probe.sentAt = performance.now()
-        // Stop, as the composer's button does it.
         if (scenario.stopAt !== undefined)
           at(scenario.stopAt, () => useChatStore.getState().stopStreaming?.())
         return
@@ -166,7 +137,7 @@ export default function TurnOutcomesPage() {
   }, [id, auto, scenario])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <div className="bg-background flex h-screen flex-col">
           <nav
@@ -182,7 +153,6 @@ export default function TurnOutcomesPage() {
                     ? 'text-foreground font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 }
-                // A fresh page per scenario: one scripted turn per socket.
                 prefetch={false}
                 onClick={(event) => {
                   event.preventDefault()
@@ -198,12 +168,7 @@ export default function TurnOutcomesPage() {
           <p className="text-muted-foreground px-4 py-2 text-xs" data-testid="turn-outcomes-note">
             {scenario.note}
           </p>
-          {ready && (
-            <>
-              <ChatArea isAuthenticated />
-              <InputArea isAuthenticated connectionMode="websocket" />
-            </>
-          )}
+          <FloatingThread ready={ready} composer={<InputArea isAuthenticated connectionMode="websocket" />} />
         </div>
       </AppConfigProvider>
     </I18nProvider>

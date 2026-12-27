@@ -34,9 +34,7 @@
  * ## About the numbers
  *
  * Every value below is a starting point chosen from what honest use costs, and
- * every one of them should be replaced by a measurement. The three migrated
- * from the retired `@/lib/sharing/rate-limit` keep their original budgets
- * exactly, so that change was an algorithm change and not a silent retune.
+ * every one of them should be replaced by a measurement.
  *
  * @typedef {{ limit: number, windowMs: number }} LimitBudget
  * @typedef {{ name: string, limit: number, windowMs: number, burst?: LimitBudget }} LimitRule
@@ -162,14 +160,8 @@ const WS_CONTROL_LIMIT = {
 /**
  * Structured BIM queries (`POST /api/bim/models/[modelId]/query`).
  *
- * A READ that travels as POST — the request is a nested filter object that
- * would be unreadable and over-long as a query string — so without its own
- * rule the factory's default charged it as a mutation. That shared bucket is
- * how reading a model broke uploading a document: the viewer pages a whole
- * model's elements sequentially, a real model is hundreds of pages, and the
- * pager first tripped `api-mutation`'s burst clause and then (each refusal
- * still spending a sustained point) drained the budget the UPLOAD route needed.
- * "Too many requests" on an upload, caused by looking at a viewer.
+ * A read that travels as POST. Its own bucket, because the viewer pages a whole
+ * model's elements and must not spend `api-mutation`, which other writes need.
  *
  * Sized against the legitimate worst case, which the catalog spec pins: a full
  * element walk of a model at the extraction cap must fit inside the sustained
@@ -189,20 +181,9 @@ const BIM_QUERY_LIMIT = {
 /**
  * The Prüfbuch as a BCF archive (`GET /api/projects/[id]/bim/checks/export`).
  *
- * The heaviest thing this product will do for one GET, and reads are not
- * defaulted — so it had no bound at all. It runs the full `compliance` op,
- * whose memo is keyed on `(modelId, Gebäudeklasse, Hauptnutzung)` and holds 64
- * entries process-wide; both facts are caller-supplied query parameters over a
- * 5-value range and a 9-value enum, so 54 URLs per model each miss the cache,
- * each parse the whole `rule_inputs` blob — tens of megabytes on a large model
- * — run the catalogue synchronously on the event loop, and build a ZIP in
- * memory. One project viewer could do that in a loop, for the whole
- * deployment, with plain GETs.
- *
- * Much tighter than `bim-query` because the two are not the same kind of read:
- * that one is sized for a pager walking a model page by page, this one is a
- * person pressing Export. Twelve a minute is more exports than anyone makes
- * and few enough that the cache cannot be walked.
+ * Each URL that misses the cache parses the model's whole `rule_inputs` blob on
+ * the event loop and builds a ZIP in memory. A person presses Export a few
+ * times; twelve a minute is too few to walk the cache.
  * @type {LimitRule}
  */
 const BIM_EXPORT_LIMIT = {
@@ -215,20 +196,8 @@ const BIM_EXPORT_LIMIT = {
 /**
  * A RIS document, read for a citation (`GET /api/ris/document`).
  *
- * A read, and reads are not defaulted — so this one had no bound at all, which
- * was the wrong answer for the only read in this product that makes a
- * THIRD-PARTY network call per request. The cost of one unbounded request is
- * not a database row: `RisClient._get_with_retries` will spend three attempts
- * with a 30 s timeout each plus 1 s and 2 s of backoff before it gives up, and
- * a Gesamtfassung is megabytes — so a loop here is a self-DoS on backend
- * workers AND an amplifier pointed at a government service that has done
- * nothing to deserve it.
- *
- * Sized for what a person does. Checking a citation is one open; reading an
- * answer with a dozen RIS sources and opening every one is a dozen. Sixty a
- * minute leaves that untouched and stops a loop dead; the burst clause is what
- * actually catches the loop, since a human cannot open six documents in five
- * seconds and a script does nothing else.
+ * One read may cost three attempts of 30 s against a public service. Opening
+ * every source of an answer is about a dozen; nobody opens six in five seconds.
  * @type {LimitRule}
  */
 const RIS_DOCUMENT_LIMIT = {
@@ -242,11 +211,8 @@ const RIS_DOCUMENT_LIMIT = {
  * Document uploads (`POST /api/office-shelf/documents/upload`, `/api/documents/upload`,
  * `/api/session/documents/upload`), one request per file.
  *
- * Its own bucket for the same reason `bim-query` has one: on the shared
- * `api-mutation` budget, dropping a folder of a few hundred files into the
- * Archiv spent the member's whole minute, and the chat opened next could not
- * save its answer, create its conversation or name it — every one a 429.
- * Uploading must not break chatting, and chatting must not refuse an upload.
+ * Its own bucket, so that uploading a folder never spends `api-mutation`, which
+ * the chat needs to save an answer, and chatting never refuses an upload.
  *
  * Sized for a folder upload at the client's three-at-a-time concurrency: small
  * files turn around in ~100 ms, so an honest batch peaks near thirty a second,
@@ -332,31 +298,81 @@ const FEEDBACK_REPORT_LIMIT = { name: 'feedback-report', limit: 10, windowMs: 60
 const FEEDBACK_REPLY_LIMIT = { name: 'feedback-reply', limit: 60, windowMs: 60 * 60 * 1000 }
 
 /**
+ * An image a member puts into feedback, uploaded into their office's bucket.
+ *
+ * Each upload is stored before the message is sent, so this rule bounds what one
+ * member can leave there. Ten images a report and a few reports an hour stay
+ * well inside it.
+ * @type {LimitRule}
+ */
+const FEEDBACK_IMAGE_LIMIT = { name: 'feedback-image', limit: 60, windowMs: 60 * 60 * 1000 }
+
+/**
+ * A photo a member adds to an annotation or a reply, uploaded into the
+ * document's bucket before the message is sent.
+ *
+ * A draft holds at most twelve unsent photos per document, so this bounds how
+ * often one member can fill and empty that; a site walk of a few dozen photos
+ * an hour stays well inside it.
+ * @type {LimitRule}
+ */
+const ANNOTATION_PHOTO_LIMIT = { name: 'annotation-photo', limit: 120, windowMs: 60 * 60 * 1000 }
+
+/**
+ * Reading a feedback image back through the BFF.
+ *
+ * Every read fetches the bytes from object storage, or from PostHog for an
+ * image the team put in a reply, whose rate limits the platform's Support work
+ * shares. A thread holds a few dozen images at most and the browser keeps each
+ * for a day, so this stops a loop, never a reader.
+ * @type {LimitRule}
+ */
+const FEEDBACK_IMAGE_READ_LIMIT = {
+  name: 'feedback-image-read',
+  limit: 600,
+  windowMs: 60 * 60 * 1000,
+  burst: { limit: 120, windowMs: 60 * 1000 },
+}
+
+/**
  * Dictating into the chat composer.
  *
  * Every call is a paid transcription the member is never billed for and no
  * budget counts (ADR-0015 budgets deliberately skip it), so this rule is the
- * only bound on what one member can make the platform spend. A recording is at
- * most 45 seconds, so one a minute is a person talking without pause; the
- * hourly clause is a long working session of dictated messages, and the burst
- * clause stops a stuck retry loop within the minute.
+ * only bound on what one member can make the platform spend. A recording is
+ * sent in parts of 30 to 90 seconds, cut at a pause, each one call; a person
+ * talking without pause makes two a minute. The hourly clause is a long working
+ * session of dictated messages, and the burst clause stops a stuck retry loop
+ * within the minute.
  * @type {LimitRule}
  */
 const DICTATION_LIMIT = {
   name: 'dictation',
-  limit: 120,
+  limit: 300,
   windowMs: 60 * 60 * 1000,
-  burst: { limit: 6, windowMs: 60 * 1000 },
+  burst: { limit: 10, windowMs: 60 * 1000 },
+}
+
+/**
+ * One hint for a decision being typed, per member: one model call for each pause in the sentence.
+ *
+ * @type {LimitRule}
+ */
+const DECISION_SUGGESTION_LIMIT = {
+  name: 'decision-suggestion',
+  limit: 300,
+  windowMs: 60 * 60 * 1000,
+  burst: { limit: 30, windowMs: 60 * 1000 },
 }
 
 /**
  * One HTTP request to the agent door, `/api/mcp` (ADR-0122), per member.
  *
  * Charged once per request after the caller is known (an external agent's
- * token, or Piloti's envelope: both are the same person's budget), before any
+ * token, or the agent's envelope: both are the same person's budget), before any
  * tool runs. It bounds the door, not the work: every operation it dispatches
  * still pays its own route's rule (`api-mutation`, `bim-query`, ...), and a
- * write by Piloti only files a proposal. A model making a tool call a second
+ * write by the agent only files a proposal. A model making a tool call a second
  * for ten minutes is far past an honest agent, which pauses to think between
  * calls; a stuck client loop is not, and the burst clause stops it within
  * seconds. A turn's few dozen calls fit with room to spare.
@@ -367,6 +383,14 @@ const MCP_REQUEST_LIMIT = {
   limit: 600,
   windowMs: 10 * 60 * 1000,
   burst: { limit: 30, windowMs: 5 * 1000 },
+}
+
+/** @type {LimitRule} */
+const AGENT_MCP_REQUEST_LIMIT = {
+  name: 'agent-mcp-request',
+  limit: 1500,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 5 * 1000 },
 }
 
 /**
@@ -448,16 +472,132 @@ const MAIL_ORIGINAL_DOWNLOAD_LIMIT = {
   burst: { limit: 10, windowMs: 60 * 1000 },
 }
 
+/**
+ * A guest's link (ADR-0214). The entry has no session, so it is charged twice,
+ * like the PostHog poke: per client address, which stops one guesser within
+ * seconds (a person opens their link a few times a day), and once for the
+ * whole deployment, which bounds what a spread-out guesser costs. A token is
+ * 48 random bytes, so these budgets guard the database, not the secret.
+ * @type {LimitRule}
+ */
+const GUEST_LINK_CLIENT_LIMIT = {
+  name: 'guest-link-client',
+  limit: 20,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 5, windowMs: 10 * 1000 },
+}
+
+/** @type {LimitRule} */
+const GUEST_LINK_LIMIT = {
+  name: 'guest-link',
+  limit: 600,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 5 * 1000 },
+}
+
+/**
+ * Every request a guest makes through their session, reads included: a guest
+ * is outside the office, and a review page loads the sheet, its items and the
+ * round once, then a request per click.
+ * @type {LimitRule}
+ */
+const GUEST_REQUEST_LIMIT = {
+  name: 'guest-request',
+  limit: 600,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 10 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_ENROLL_CLIENT_LIMIT = {
+  name: 'cad-enroll-client',
+  limit: 20,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 5, windowMs: 10 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_ENROLL_LIMIT = {
+  name: 'cad-enroll',
+  limit: 600,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 5 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_CONNECTOR_LIMIT = {
+  name: 'cad-connector',
+  limit: 2400,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 5 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_REPORT_LIMIT = {
+  name: 'cad-report',
+  limit: 15,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 2, windowMs: 60 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_INSTALLER_REPORT_INSTALL_LIMIT = {
+  name: 'cad-installer-report-install',
+  limit: 15,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 5, windowMs: 60 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_INSTALLER_REPORT_CLIENT_LIMIT = {
+  name: 'cad-installer-report-client',
+  limit: 300,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 30, windowMs: 10 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_INSTALLER_REPORT_LIMIT = {
+  name: 'cad-installer-report',
+  limit: 1200,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 60, windowMs: 5 * 1000 },
+}
+
+/** @type {LimitRule} */
+const CAD_CALL_LIMIT = {
+  name: 'cad-call',
+  limit: 600,
+  windowMs: 10 * 60 * 1000,
+  burst: { limit: 40, windowMs: 10 * 1000 },
+}
+
 module.exports = {
+  CAD_ENROLL_CLIENT_LIMIT,
+  CAD_ENROLL_LIMIT,
+  CAD_CONNECTOR_LIMIT,
+  CAD_REPORT_LIMIT,
+  CAD_INSTALLER_REPORT_INSTALL_LIMIT,
+  CAD_INSTALLER_REPORT_CLIENT_LIMIT,
+  CAD_INSTALLER_REPORT_LIMIT,
+  CAD_CALL_LIMIT,
+  GUEST_LINK_CLIENT_LIMIT,
+  GUEST_LINK_LIMIT,
+  GUEST_REQUEST_LIMIT,
   MAIL_ORIGINAL_DOWNLOAD_LIMIT,
   INBOUND_MAIL_ADDRESS_LIMIT,
   INBOUND_MAIL_ORGANIZATION_LIMIT,
   INBOUND_MAIL_SIGNING_KEY_LIMIT,
   INBOUND_MAIL_UNKNOWN_ADDRESS_LIMIT,
   MCP_REQUEST_LIMIT,
+  AGENT_MCP_REQUEST_LIMIT,
   DICTATION_LIMIT,
+  DECISION_SUGGESTION_LIMIT,
   FEEDBACK_REPORT_LIMIT,
   FEEDBACK_REPLY_LIMIT,
+  FEEDBACK_IMAGE_LIMIT,
+  FEEDBACK_IMAGE_READ_LIMIT,
+  ANNOTATION_PHOTO_LIMIT,
   POSTHOG_SUPPORT_POKE_LIMIT,
   POSTHOG_SUPPORT_POKE_TICKET_LIMIT,
   BIM_QUERY_LIMIT,

@@ -1,33 +1,17 @@
-/**
- * What a base-knowledge document's name and masthead say (ADR-0163): kind,
- * designation, edition, territory, issuer and, for a directive, the authority.
- * Pure; nothing here calls a model. Today the service passes the file name
- * alone: the copy's text is held until a person confirms it, so no summary or
- * search projection of it may feed the proposal. `title` and `summary` stay for
- * a masthead read that the licensed seam can make without retaining the text.
- *
- * A proposal, never a decision: the person confirms or corrects every value,
- * and an agent that read the masthead itself proposes through the same
- * operation with its own values, which win over these.
- */
-
 import type { LicenceClass } from '@/lib/db/schema/knowledge-records'
 import type { OfficeWorkKind } from '@/lib/base-knowledge/wire/vocab'
-import type { Addressee, EntryValues } from '../wire'
+import { ASK_FOR_LICENCE, UNKNOWN_EDITION, type Addressee, type EntryValues } from '../wire'
 
 export interface DocumentReading {
   fileName: string
   title?: string | null
   summary?: string | null
   documentType?: string | null
-  /** The search projection's federal state token of the document (`vienna`), when it read one. */
   federalState?: string | null
 }
 
-/** The territory each intake `federal_state` token names (`styria` is `AT-6`), from the released setup records (`subdivisionTerritories`). */
 export type SubdivisionTerritories = Readonly<Record<string, string>>
 
-/** Authorities a directive names, with the territory they decide for (the interim path, design §8.1). */
 const KNOWN_AUTHORITIES: readonly { pattern: RegExp; addressee: Addressee }[] = [
   { pattern: /\bMA\s?37\b|Baupolizei\s+Wien/i, addressee: { name: 'MA 37', territoryId: 'AT-9' } },
   { pattern: /\bMA\s?19\b/i, addressee: { name: 'MA 19', territoryId: 'AT-9' } },
@@ -35,12 +19,13 @@ const KNOWN_AUTHORITIES: readonly { pattern: RegExp; addressee: Addressee }[] = 
   { pattern: /\bMA\s?64\b/i, addressee: { name: 'MA 64', territoryId: 'AT-9' } },
 ]
 
-/** ÖNORM B 1600, ÖNORM EN 1991-1-1, DIN 4109-1, DIN EN 1992, OIB-Richtlinie 2, with an edition when printed. */
 const DESIGNATION =
-  /(?<![\p{L}\d])(ÖNORM|ONORM|OENORM|DIN|EN|ISO|SIA|OIB[- ]Richtlinie)\s*((?:EN\s+|ISO\s+)*[A-Z]?\s?\d+(?:[-.]\d+)*)(?:\s*[:]\s*(\d{4}(?:-\d{2}(?:-\d{2})?)?))?/iu
+  /(?<![\p{L}\d])(ÖNORM|ONORM|OENORM|DIN|EN|ISO|SIA|OIB[- ](?:Richtlinie|RL))(?:\s+|(?=\d))((?:EN\s+|ISO\s+)*[A-Z]?\s?(\d+)(?:[-.]\d+)*)(?:\s*[:]\s*(\d{4}(?:-\d{2}(?:-\d{2})?)?))?/giu
+const SHORTEST_STANDARD_NUMBER = 3
 
-const ISO_DATE = /\b(19|20)\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])\b/
-const YEAR = /\b(19|20)\d{2}\b/
+const DAY = /(?<!\d)((?:19|20)\d{2})[-_ ](0[1-9]|1[0-2])[-_ ](0[1-9]|[12]\d|3[01])(?!\d)/
+const MONTH = /(?<!\d)((?:19|20)\d{2})[-_ ](0[1-9]|1[0-2])(?![-_ ]?\d)/
+const YEAR = /(?<!\d)((?:19|20)\d{2})(?!\d)/
 
 const ISSUERS: readonly [RegExp, string][] = [
   [/^Ö?O?E?NORM$/i, 'Austrian Standards'],
@@ -64,45 +49,93 @@ function prefixOf(raw: string): string {
   return upper
 }
 
-interface Designation {
+export interface Designation {
   designation: string
   prefix: string
   edition: string | null
+  start: number
+  end: number
+}
+
+function isStandardNumber(prefix: string, leadingDigits: string): boolean {
+  return prefix === 'OIB-Richtlinie' || leadingDigits.length >= SHORTEST_STANDARD_NUMBER
+}
+
+export function readDesignations(text: string): Designation[] {
+  return [...text.matchAll(DESIGNATION)].flatMap((match) => {
+    const prefix = prefixOf(match[1])
+    if (!isStandardNumber(prefix, match[3])) return []
+    const number = match[2].replace(/\s+/g, ' ').trim()
+    const edition = match[4] ?? null
+    const base = `${prefix} ${number}`
+    return [{ designation: edition ? `${base}:${edition.slice(0, 4)}` : base, prefix, edition, start: match.index, end: match.index + match[0].length }]
+  })
 }
 
 export function readDesignation(text: string): Designation | null {
-  const match = DESIGNATION.exec(text)
-  if (!match) return null
-  const prefix = prefixOf(match[1])
-  const number = match[2].replace(/\s+/g, ' ').trim()
-  const edition = match[3] ?? null
-  const base = `${prefix} ${number}`
-  return { designation: edition ? `${base}:${edition.slice(0, 4)}` : base, prefix, edition }
+  return readDesignations(text)[0] ?? null
+}
+
+const BARE_STANDARD_NUMBER = /^([AB])[ _-]?(\d{4}(?:-\d+)*)(?=[ _.-]|$)/i
+const DATE_SHAPED = /^(19|20)\d{2}(?:-(0[1-9]|1[0-2])(?:-\d{2})?)?$/
+const DIRECTIVE = /\b(?:Weisung(?:en)?|Erlass(?:e)?|Rundschreiben|Dienstanweisung(?:en)?)\b/i
+const COMMENTARY = /\bKommentar|Kommentierung|Erläuterungen\s+zu|commentary/i
+const GUIDELINE = /\bLeitfaden|Richtlinie|Merkblatt|guideline|\bRVS\b/i
+const LAW = /\b(Bauordnung|Gesetz|Verordnung|Bautechnikverordnung|BauO|BO|LGBl|BGBl)\b/i
+
+function bareNumberOf(fileName: string): RegExpExecArray | null {
+  const bare = BARE_STANDARD_NUMBER.exec(fileName)
+  return bare && !DATE_SHAPED.test(bare[2]) ? bare : null
+}
+
+function heldByPlatform(designation: Designation | null): boolean {
+  return designation?.prefix === 'OIB-Richtlinie'
+}
+
+export type NormRecognition = { norm: false; platformHeld: boolean } | { norm: true; designation: string | null }
+
+export function recognizeNorm(reading: DocumentReading): NormRecognition {
+  const text = haystack(reading)
+  const designation = readDesignation(text)
+  if (heldByPlatform(designation)) return { norm: false, platformHeld: true }
+  if (designation) return { norm: true, designation: designation.designation }
+  const bare = bareNumberOf(reading.fileName)
+  if (bare) return { norm: true, designation: `ÖNORM ${bare[1].toUpperCase()} ${bare[2]}` }
+  if (DIRECTIVE.test(text) || GUIDELINE.test(text) || (COMMENTARY.test(text) && LAW.test(text))) return { norm: true, designation: null }
+  return { norm: false, platformHeld: false }
 }
 
 export function readKind(text: string, designation: Designation | null): OfficeWorkKind {
-  if (/\bWeisung|Erlass|Rundschreiben|Dienstanweisung/i.test(text)) return 'authority_directive'
-  if (/\bKommentar|Kommentierung|Erläuterungen\s+zu|commentary/i.test(text)) return 'commentary'
-  if (designation?.prefix === 'OIB-Richtlinie' || /\bLeitfaden|Richtlinie|Merkblatt|guideline/i.test(text)) {
-    return designation && designation.prefix !== 'OIB-Richtlinie' ? 'technical_standard' : 'guideline'
+  if (DIRECTIVE.test(text)) return 'authority_directive'
+  if (COMMENTARY.test(text)) return 'commentary'
+  if (heldByPlatform(designation) || GUIDELINE.test(text)) {
+    return designation && !heldByPlatform(designation) ? 'technical_standard' : 'guideline'
   }
   if (designation) return 'technical_standard'
-  if (/\b(Bauordnung|Gesetz|Verordnung|Bautechnikverordnung|BauO|LGBl|BGBl)\b/i.test(text)) return 'statute'
+  if (LAW.test(text)) return 'statute'
   return 'technical_standard'
 }
 
-/** Standards and commentaries are bought; a directive or a law is published by its author. */
-export function defaultLicence(kind: OfficeWorkKind): LicenceClass {
+export function defaultLicence(kind: OfficeWorkKind, askForLicence: boolean = ASK_FOR_LICENCE): LicenceClass {
+  if (!askForLicence) return 'public_open'
   return kind === 'authority_directive' || kind === 'statute' ? 'public_open' : 'licensed'
 }
 
-function readEdition(text: string, designation: Designation | null): { label: string | null; issuedOn: string | null } {
-  const date = ISO_DATE.exec(text)?.[0] ?? null
+function afterDesignation(reading: DocumentReading, text: string, designation: Designation | null): string {
+  if (designation) return text.slice(designation.end)
+  const bare = bareNumberOf(reading.fileName)
+  return bare ? text.replace(bare[0].replace(/_+/g, ' '), ' ') : text
+}
+
+function readEdition(rest: string, designation: Designation | null): { label: string | null; issuedOn: string | null } {
+  const day = DAY.exec(rest)
+  const date = day ? `${day[1]}-${day[2]}-${day[3]}` : null
   if (designation?.edition && designation.edition.length === 10) return { label: designation.edition, issuedOn: designation.edition }
   if (designation?.edition) return { label: designation.edition, issuedOn: date }
   if (date) return { label: date, issuedOn: date }
-  const year = YEAR.exec(text)?.[0] ?? null
-  return { label: year, issuedOn: null }
+  const month = MONTH.exec(rest)
+  if (month) return { label: `${month[1]}-${month[2]}`, issuedOn: null }
+  return { label: YEAR.exec(rest)?.[1] ?? null, issuedOn: null }
 }
 
 function readAddressees(text: string): Addressee[] {
@@ -121,20 +154,21 @@ function issuerOf(designation: Designation | null, addressees: Addressee[]): str
   return addressees[0]?.name ?? null
 }
 
-/** Every value the reading can propose; the caller's own values replace these one by one. */
 export function proposeFromReading(reading: DocumentReading, subdivisions: SubdivisionTerritories): EntryValues {
   const text = haystack(reading)
   const designation = readDesignation(text)
   const kind = readKind(text, designation)
   const addressees = kind === 'authority_directive' ? readAddressees(text) : []
-  const edition = readEdition(text, designation)
+  const edition = readEdition(afterDesignation(reading, text, designation), designation)
   const title = (reading.title?.trim() || reading.fileName.replace(/\.[a-z0-9]{2,5}$/i, '')).slice(0, 300)
   return {
     kind,
     title,
     designation: designation?.designation ?? null,
-    editionLabel: edition.label ?? 'unbekannt',
+    editionLabel: edition.label ?? UNKNOWN_EDITION,
     issuedOn: edition.issuedOn,
+    inForceFrom: null,
+    inForceTo: null,
     territoryIds: readTerritories(kind, reading, addressees, subdivisions),
     issuer: issuerOf(designation, addressees),
     addressees,

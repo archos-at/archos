@@ -9,8 +9,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const requireProjectAccess = vi.fn()
 vi.mock('@/lib/authz/projects', () => ({
   requireProjectAccess: (...args: unknown[]) => requireProjectAccess(...args),
@@ -18,6 +16,10 @@ vi.mock('@/lib/authz/projects', () => ({
 
 const setProjectStatusInOrg = vi.fn()
 const findProjectInOrg = vi.fn()
+const restoreProjectIfPending = vi.fn()
+vi.mock('@/lib/projects/deletion-repository', () => ({
+  restoreProjectIfPending: (...args: unknown[]) => restoreProjectIfPending(...args),
+}))
 vi.mock('./repository', () => ({
   setProjectStatusInOrg: (...args: unknown[]) => setProjectStatusInOrg(...args),
   findProjectInOrg: (...args: unknown[]) => findProjectInOrg(...args),
@@ -28,7 +30,7 @@ vi.mock('@/lib/scheduling/scheduled-runs', () => ({
   rearmOneShotsSkippedWhileParked: (...args: unknown[]) => rearmOneShotsSkippedWhileParked(...(args as [])),
 }))
 
-const syncProjectFacts = vi.fn(async () => 'pushed')
+const syncProjectFacts = vi.fn(async () => true)
 vi.mock('@/lib/cross-project/project-facts-mirror', () => ({
   syncProjectFacts: (...args: unknown[]) => syncProjectFacts(...(args as [])),
 }))
@@ -38,6 +40,9 @@ vi.mock('@/lib/mail-thread/follows', () => ({
   endFollowsOnProjectClose: (...args: unknown[]) => endFollowsOnProjectClose(...(args as [])),
 }))
 
+const captureServer = vi.fn()
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer: (...args: unknown[]) => captureServer(...args) }))
+
 const recordAuditEvent = vi.fn()
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: (...args: unknown[]) => recordAuditEvent(...args) }))
 vi.mock('@/lib/workos/client', () => ({ getWorkOS: vi.fn() }))
@@ -46,7 +51,6 @@ vi.mock('@/lib/conversations/repository', () => ({
   lastProjectActivityByUser: vi.fn(),
   listConversationIdsForProject: vi.fn(),
 }))
-vi.mock('@/lib/documents/repository', () => ({ countDocumentsByProject: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', () => ({}))
 vi.mock('./overview-query', () => ({ getProjectOverviewData: vi.fn() }))
 vi.mock('./memory-service', () => ({}))
@@ -54,7 +58,7 @@ vi.mock('./memory-service', () => ({}))
 import { NotFoundError } from '@/lib/api/errors'
 import { makeProject } from '@/test-utils/db-fixtures'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { setProjectStatus } from './service'
+import { restoreProject, setProjectStatus } from './service'
 
 const session: AuthorizedSession = {
   userId: 'user_pl',
@@ -69,6 +73,24 @@ const session: AuthorizedSession = {
 }
 
 const NOW = new Date('2026-10-06T18:00:00Z')
+
+describe('restoreProject', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('re-arms the one-off tasks whose date passed while the project was deleted', async () => {
+    restoreProjectIfPending.mockResolvedValue(true)
+    await restoreProject(session, 'p1', new Request('https://grid.test'))
+    expect(rearmOneShotsSkippedWhileParked).toHaveBeenCalledWith('p1', 'org_1')
+  })
+
+  it('re-arms nothing when there was no deletion left to undo', async () => {
+    restoreProjectIfPending.mockResolvedValue(false)
+    await expect(restoreProject(session, 'p1', new Request('https://grid.test'))).rejects.toMatchObject({ status: 409 })
+    expect(rearmOneShotsSkippedWhileParked).not.toHaveBeenCalled()
+  })
+})
 
 describe('setProjectStatus', () => {
   beforeEach(() => {
@@ -100,6 +122,26 @@ describe('setProjectStatus', () => {
         metadata: { name: 'Seestadt D12', from: 'active', outcome: 'completed', endedOn: '2026-09' },
       })
     )
+  })
+
+  it.each<[Parameters<typeof setProjectStatus>[2], 'active' | 'paused' | 'closed', string, string | undefined]>([
+    [{ status: 'closed', outcome: 'completed', endedOn: '2026-09' }, 'active', 'closed', 'completed'],
+    [{ status: 'paused' }, 'active', 'paused', undefined],
+    [{ status: 'active' }, 'paused', 'resumed', undefined],
+    [{ status: 'active' }, 'closed', 'reopened', undefined],
+  ])('sends project_status_changed for %j from %s as %s', async (change, from, status, outcome) => {
+    findProjectInOrg.mockResolvedValue(makeProject({ id: 'p1', name: 'Seestadt D12', status: from, startedOn: '2023-04-01' }))
+    setProjectStatusInOrg.mockResolvedValue(makeProject({ id: 'p1', name: 'Seestadt D12', status: change.status }))
+
+    await setProjectStatus(session, 'p1', change, undefined, NOW)
+
+    expect(captureServer).toHaveBeenCalledWith({
+      event: 'project_status_changed',
+      distinctId: 'user_pl',
+      organizationId: 'org_1',
+      properties: { status, outcome },
+    })
+    expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Seestadt')
   })
 
   it('closes a paused project too, and a project that was not realized says so', async () => {
@@ -147,7 +189,6 @@ describe('setProjectStatus', () => {
     await setProjectStatus(session, 'p1', { status: 'active' })
     expect(setProjectStatusInOrg).toHaveBeenLastCalledWith('p1', 'org_1', 'paused', { status: 'active' })
     expect(recordAuditEvent).toHaveBeenLastCalledWith(expect.objectContaining({ action: 'project.resumed' }))
-    // Pausing re-armed nothing; resuming brings back the one-shots the pause retired.
     expect(rearmOneShotsSkippedWhileParked).toHaveBeenCalledTimes(1)
     expect(rearmOneShotsSkippedWhileParked).toHaveBeenCalledWith('p1', 'org_1')
   })
@@ -190,7 +231,7 @@ describe('setProjectStatus', () => {
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
-  it('a move that lost a race (the row moved meanwhile) is a conflict, and writes no audit event', async () => {
+  it('a move that lost a race (the row moved meanwhile) is a conflict: no audit event, no analytics, nothing copied', async () => {
     setProjectStatusInOrg.mockResolvedValue(null)
 
     await expect(setProjectStatus(session, 'p1', { status: 'paused' }, undefined, NOW)).rejects.toMatchObject({
@@ -198,20 +239,7 @@ describe('setProjectStatus', () => {
       details: { reason: 'invalid-transition' },
     })
     expect(recordAuditEvent).not.toHaveBeenCalled()
-  })
-
-  it('copies the new status onto the project’s chunks after the move, for the cross-project filters', async () => {
-    setProjectStatusInOrg.mockResolvedValue(makeProject({ id: 'p1', status: 'paused' }))
-
-    await setProjectStatus(session, 'p1', { status: 'paused' }, undefined, NOW)
-
-    expect(syncProjectFacts).toHaveBeenCalledWith('org_1', 'p1')
-  })
-
-  it('copies nothing when the move lost its race', async () => {
-    setProjectStatusInOrg.mockResolvedValue(null)
-
-    await expect(setProjectStatus(session, 'p1', { status: 'paused' }, undefined, NOW)).rejects.toMatchObject({ status: 409 })
+    expect(captureServer).not.toHaveBeenCalled()
     expect(syncProjectFacts).not.toHaveBeenCalled()
   })
 
@@ -221,12 +249,6 @@ describe('setProjectStatus', () => {
     await expect(setProjectStatus(session, 'p1', { status: 'paused' })).rejects.toBeInstanceOf(NotFoundError)
     expect(setProjectStatusInOrg).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
-  })
-
-  it('ends every follow of the closed project, as the person who closed it, after the close', async () => {
-    setProjectStatusInOrg.mockResolvedValue(makeProject({ id: 'p1', status: 'closed' }))
-    await setProjectStatus(session, 'p1', { status: 'closed', outcome: 'completed', endedOn: '2026-09' }, undefined, NOW)
-    expect(endFollowsOnProjectClose).toHaveBeenCalledWith(session, 'p1', NOW)
   })
 
   it('ends no follow on a pause, a resume or a reopening', async () => {

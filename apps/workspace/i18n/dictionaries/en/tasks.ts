@@ -1,49 +1,271 @@
-/**
- * Tasks — the project's delegated work (ADR-0051).
- *
- * A task is work somebody handed to Piloti and walked away from: a chat handoff
- * („@Piloti prüf das bis Freitag"), a reviewer's „Piloti überarbeiten lassen",
- * or a schedule firing on its timer. The words here are about WORK, never about
- * a run — which is why the surface calls them Tasks in both languages now. It
- * used to say „Läufe" for the very same rows, and a person who asked for
- * something does not think of the answer as a run of anything.
- */
 export const tasks = {
-  /** The cadence inline on a detail: a task happened once. */
+  places: {
+    label: 'Automation',
+    tasks: 'Automations',
+    recommended: 'Recommended',
+  },
+  recommended: {
+    filterLabel: 'Filter templates',
+    all: 'All',
+    category: {
+      compare: 'Compare',
+      check: 'Check',
+      'plan-status': 'Plan status',
+      submission: 'Submission',
+      report: 'Report',
+    },
+    builtinHeading: 'From {productName}',
+    builtinHint: 'Templates we look after. Automations set up from one follow it until someone changes their instructions.',
+    officeHeading: 'From your office',
+    officeHint: 'Any automation can be saved as a template for every project. Automations set up from one follow it until someone changes their instructions.',
+    officeEmpty: 'Open an automation and choose “More” › “Save as a template for every project”.',
+    back: 'Back to Recommended',
+    setUp: 'Set up',
+    skill: 'Skill: {name}',
+    noSkill: '{productName} chooses the way',
+    savedBy: 'saved by {name}',
+    needsDocuments: '{count, plural, one {# file} other {# or more files}}',
+    needsGuideline: 'files + guideline',
+    loadError: 'The templates could not be loaded.',
+    retry: 'Try again',
+    empty: 'No templates in this category.',
+    fromTemplate: 'Template “{name}” from {source} · {skill}',
+    linkScope: 'The instructions follow the template: when it changes, so does this automation. Basis and schedule belong to this automation alone.',
+    sourceBuiltin: '{productName}',
+    sourceOffice: 'your office',
+    usedBy: '{count, plural, one {used by # automation} other {used by # automations}}',
+    unused: 'not used by an automation yet',
+    manage: {
+      more: 'Manage template',
+      edit: 'Edit',
+      delete: 'Delete',
+      editTitle: 'Edit template',
+      editDescription: 'Applies to every project of the office. Automations that follow the template take changed instructions from their next run. Customized automations stay as they are.',
+      name: 'Name',
+      description: 'Description',
+      category: 'Category',
+      prompt: 'Instructions',
+      save: 'Save',
+      saving: 'Saving …',
+      cancel: 'Cancel',
+      saved: 'Template saved.',
+      saveError: 'The template could not be saved.',
+      deleteTitle: 'Delete template',
+      deleteDescription: '“{name}” leaves “From your office” for every project. Automations that follow it keep its last instructions as their own version and keep running.',
+      deleteConfirm: 'Delete template',
+      deleted: 'Template deleted.',
+      deleteError: 'The template could not be deleted.',
+    },
+    cadence: {
+      manual: 'When I start it',
+      once: 'Once, on a date',
+      recurring: 'Recurring',
+      'new-files': 'When new files arrive',
+    },
+  },
+  grounding: {
+    legend: 'Basis',
+    badge: 'Applies to every run',
+    scope: {
+      project: '{productName} searches the whole project and the standards and laws.',
+      files: '{productName} reads only the files you choose.',
+      guidelines: '{productName} searches the whole project and checks only against the guidelines you choose.',
+      filesAndGuidelines: '{productName} reads only the files and guidelines you choose.',
+    },
+    documents: 'Files',
+    addDocuments: 'Choose files',
+    removeDocument: 'Remove {name}',
+    noDocuments: 'No files chosen',
+    needsDocuments: 'This template needs at least {count, plural, one {# file} other {# files}}.',
+    needsMore: 'Choose {count, plural, one {# more file} other {# more files}}',
+    needsGuideline: 'Choose a guideline or standard',
+    guideline: 'Guideline or standard',
+    optional: 'optional',
+    required: 'required',
+    none: 'None',
+    officeGuideline: 'Office guideline…',
+    pickerTitle: 'Choose files',
+    pickerSearch: 'Search files',
+    pickerProject: 'This project',
+    pickerOffice: 'Office library',
+    pickerChosen: '{count, plural, one {# chosen} other {# chosen}}',
+    pickerApply: 'Apply',
+    pickerEmpty: 'No file matches.',
+    pickerError: 'The files could not be loaded.',
+    guidelineSearchError: 'The guidelines could not be searched.',
+    guidelinePickerTitle: 'Office guideline',
+    documentCount: '{count, plural, one {# file} other {# files}}',
+    guidelineCount: '{count, plural, one {# guideline} other {# guidelines}}',
+    noGuideline: 'no guideline',
+    hiddenDocuments: '{count, plural, one {The basis includes a file you may not open.} other {The basis includes # files you may not open.}}',
+    hiddenKept: '{count, plural, one {The basis includes a file you may not open. It stays when you save.} other {The basis includes # files you may not open. They stay when you save.}}',
+  },
+  brief: {
+    label: { task: 'Assignment', start: 'Start', basis: 'Sources', output: 'Result', rules: 'Rules', criteria: 'Right when', approval: 'Approval', approvalAndFiling: 'Approval and filing', scope: 'Applies to' },
+    onDemandShort: 'On demand',
+    onDemand: 'On demand, whenever you like',
+    addSchedule: 'Add a schedule',
+    askSchedule: 'With a schedule, please.',
+    nextRun: 'next run {when}',
+    changed: 'Changed',
+    wholeProject: 'All documents of the project',
+    missing: 'Missing: {what}',
+    newest: 'Every run takes the newest version. New files I only suggest.',
+    assumed: 'Assumption',
+    format: { answer: 'Answer in the chat', excel: 'Excel list', word: 'Word document', pdf: 'PDF', powerpoint: 'PowerPoint presentation' },
+    withTemplate: '{format} from the office template “{template}”',
+    you: '{name} (you)',
+    yourself: 'You',
+    someone: 'Someone from the office',
+    thenFiled: 'then filed in {folder}',
+    projectFolder: 'the project files',
+    officeNeedsAdmin: 'Only an admin of the project can choose “Whole office”.',
+    approverThen: '{name}, then in {folder}',
+    scope: { project: 'This project', me: 'Only me', office: 'Whole office' },
+    howItWorks: 'How it works',
+  },
+  proposal: {
+    createAndStart: 'Create and start',
+    createOnly: 'Only create',
+    creating: 'Creating …',
+    apply: 'Apply the change',
+    applying: 'Applying …',
+    change: 'Change something',
+    changePrefill: 'Please change: ',
+    created: '“{name}” is created.',
+    started: '“{name}” is created, its first run is under way.',
+    notStarted: '“{name}” is set up, but its first run could not start.',
+    updated: 'The change to “{name}” is applied.',
+    cancel: 'Cancel',
+    cancelled: '“{name}” was not created.',
+    unchanged: '“{name}” stays as it was.',
+    back: 'Back to Automation',
+    failed: '“{name}” could not be taken over.',
+    openRun: 'Open the run',
+    openTask: 'Open the automation',
+    unreadable: 'The proposal cannot be read.',
+  },
+  approval: {
+    someone: 'Someone else',
+    open: 'Waiting for approval',
+    filed: 'Approved, filed in {folder}',
+    rejected: 'Not approved',
+    then: 'After that the file is in {folder}',
+    byOther: '{name} approves, then in {folder}',
+    approve: 'Approve and file',
+    approving: 'Filing …',
+    failed: 'Filing did not work. Please try again.',
+    folderGone: 'The folder {folder} could not be found for you.',
+    intoProjectFiles: 'File it in the project files',
+    openFile: 'Open the file',
+  },
+  suggestions: {
+    title: 'Suggestions for this project',
+    template: 'Template',
+    planCompare: { name: 'Plan comparison', about: 'Compares new plans with the previous version and delivers a PDF report.', file: 'Plan comparison.pdf', line1: 'A-201: door T03 moved', line2: 'A-201: wall W12 thicker', line3: 'A-202: no change' },
+    openPoints: { name: 'Open points of the week', about: 'Collects open points from the minutes in an Excel list.', file: 'Open points.xlsx', line1: 'Facade samples, for 3 weeks', line2: 'Slab statics, for 1 week', line3: 'Door list, new' },
+    siteMeeting: { name: 'Site meeting preparation', about: 'Puts together a Word document for the site meeting.', file: 'Site meeting.docx', line1: 'Open: 5 points', line2: 'New: 2 points', line3: 'Done: 4 points' },
+  },
+  start: {
+    fromSuggestion: 'Hello {productName}, please set up the automation “{name}” for me. {about}',
+    message: 'Hello {productName}, please help me set up an automation. Ask me what it should do and what should come out of it, then create it.',
+    fromTemplate: 'Hello {productName}, please set up the automation “{name}” from the template.',
+    change: 'Hello {productName}, I would like to change the automation “{name}”.',
+  },
+  board: {
+    loadError: 'The automations could not be loaded.',
+    empty: 'No automation yet',
+    emptyHint: 'Tell {productName} once what to do. Then start it on demand or on a schedule and get the result as a chat.',
+    newer: '{count, plural, one {# newer version} other {# newer versions}}',
+    lastRun: 'last {when}',
+    neverRun: 'not run yet',
+    run: 'Run now: {name}',
+    start: 'Start',
+    schedule: 'Schedule of “{name}”',
+    resume: 'Resume “{name}”',
+    paused: 'paused',
+    allRuns: 'All runs',
+  },
+  origin: {
+    label: 'Template',
+    follows: 'Follows the template “{name}” from {source}',
+    followsHint: 'When the template changes, the new instructions apply from the next run. Basis and schedule belong to this automation alone.',
+    customized: 'Own version of the template “{name}” from {source}',
+    customizedHint: 'Changes to the template do not reach this automation.',
+    customize: 'Customize',
+    follow: 'Follow the template again',
+    followTitle: 'Follow the template again?',
+    followDescription: 'The customized instructions of this automation are replaced by the current instructions of the template “{name}”.',
+    followConfirm: 'Follow the template',
+    cancel: 'Cancel',
+    followed: 'The automation follows the template again.',
+    followError: 'The automation could not be switched.',
+    promptFollows: 'Comes from the template “{name}”. If you change it, the automation becomes your own version and no longer takes changes to the template.',
+    promptCustomized: 'Your own version of the template “{name}”. Changes to the template do not reach this automation.',
+  },
+  pane: {
+    pinError: 'Pinning did not work.',
+    changeInChat: 'Change in chat',
+    pause: 'Pause',
+    resume: 'Resume',
+    unpin: 'Unpin',
+    deleted: '“{name}” is deleted.',
+    undoDelete: 'Undo',
+    pin: 'Pin',
+    more: 'More',
+    edit: 'Edit',
+    saveTemplate: 'Save as a template for every project',
+    saveTemplateHint: 'It then appears under Recommended › From your office',
+    templateSaved: 'Saved as an office template',
+    templateError: 'The template could not be saved',
+    delete: 'Delete',
+    newerCount: '{count, plural, one {# file has a newer version since the last run} other {# files have a newer version since the last run}}',
+    runs: 'Runs',
+  },
+  rerun: {
+    first: 'Run now',
+    started: 'The automation is running',
+    startedExact: 'The automation is running on the versions of {when}',
+    failed: 'The automation could not be started',
+  },
+  runs: {
+    first: 'first run',
+    same: 'same basis',
+    changed: 'other basis',
+    newer: '{count, plural, one {# newer version} other {# newer versions}}',
+    added: '{count, plural, one {# file added} other {# files added}}',
+    removed: '{count, plural, one {# file removed} other {# files removed}}',
+    guidelines: 'guideline changed',
+    basisLine: '{count, plural, one {# file} other {# files}} · versions of {date}',
+    noGuideline: 'no guideline',
+    noBasis: 'no basis recorded',
+    again: 'Run again with these versions',
+    againLabel: 'Run again with the versions of the run of {when}',
+    onOlder: 'on earlier versions',
+    pinnedTitle: 'Runs on the versions of {date}, not on the current state',
+    files: 'Files',
+    filesLabel: 'Files of the run of {when}',
+    newerMark: 'newer: {label}',
+    newerMarkUnlabelled: 'newer version',
+    open: 'Open chat',
+    openLabel: 'Open the chat of the run of {when}',
+    empty: 'Not run yet.',
+    loadError: 'The runs could not be loaded.',
+  },
   cadence: {
     once: 'One-off',
   },
   create: {
-    /** One-shot delegation happens in chat — this only links there. */
-    delegate: 'Delegate',
-    delegateHint: 'Delegation happens in chat: ask {productName} to take something on.',
-    /** The one create gesture: a task, whose wizard asks WHEN as one of its steps. */
-    task: 'New task',
+    task: 'New automation',
   },
-  /** List and timetable read the same tasks — the toggle is a preference, never a destination. */
-  view: {
-    label: 'View',
-    list: 'List',
-    timetable: 'Timetable',
-  },
-  /** The standing arrangements behind the runs — scheduled or manual. */
-  standing: {
-    heading: 'Standing tasks',
-    emptyTitle: 'No standing tasks yet',
-    emptyDescription:
-      'Create a task — with a rhythm it runs on its own, without one it waits for you.',
-  },
-  /** The filter row above the list. `unreviewed` is the one that matters. */
   filters: {
-    label: 'Filter tasks',
+    label: 'Filter automations',
     all: 'All',
     active: 'Running',
-    /** Finished, and nobody has said whether it was any good. An open loop. */
-    unreviewed: 'Unreviewed',
+    waiting: 'Waiting',
     failed: 'Failed',
-    showAll: 'Show all tasks',
+    showAll: 'Show all automations',
   },
-  /** Recency headings, so a long list reads as a timeline. */
   buckets: {
     today: 'Today',
     yesterday: 'Yesterday',
@@ -52,70 +274,43 @@ export const tasks = {
   },
   card: {
     openAria: 'Open “{title}”',
-    unreviewed: 'Not reviewed yet',
-    /** The visible word for the dot at the top right: a phone has no hover. */
-    toReview: 'To review',
   },
-  /** Where a result lives — one word per destination, on the card and in the drawer. */
   result: {
-    document: 'Open document',
-    /**
-     * The run's own message in its thread, which is the report, the account of
-     * the work and the failure alike (ADR-0062) — so „Open report" and „View
-     * thinking" are gone with the panel that used to show them separately.
-     */
-    conversation: 'Continue in chat',
+    failed: 'This run produced no result.',
+    notStarted: 'This run could not start. Run the automation again.',
+    skipped: 'This run was skipped. Run the automation again later.',
+    refused: {
+      projectPaused: 'The project was paused, so the automation did not run.',
+      projectClosed: 'The project was closed, so the automation did not run.',
+      automationOff: 'Automation was switched off for your office, so the automation did not run.',
+      requesterLeft: 'The person who created this automation no longer belongs to the office. Create the automation again so that it runs.',
+    },
   },
   detail: {
-    close: 'Close details',
-    /** Opens the wizard on this schedule. */
     edit: 'Edit',
-    result: 'Result',
-    /** The frozen ask: the requester's own sentence, as the run received it. */
-    request: 'Request',
     schedule: 'Schedule',
     prompt: 'Prompt',
-    /** The schedule's own runs — each of which is a task, so it says so. */
-    runs: 'Tasks',
-    /** Turns a one-off into a standing task, pre-filled. */
-    promote: 'Save as a standing task',
-    promoteHint: 'Opens the task wizard with this request filled in. Nothing is saved until the last step, and this run stays as it is.',
-    /** A deep link whose row is gone — deleted, or never visible to this reader. */
-    gone: 'This no longer exists. It may have been deleted.',
-    /**
-     * A deep link that never matched a row in this project. The link may target
-     * another project, or the item was deleted before this list loaded. Said as
-     * "not here" rather than "gone": the drawer never saw it, so it cannot claim
-     * it left.
-     */
+    runs: 'Automations',
+    promote: 'Save as an automation',
+    promoteLabel: 'Save “{title}” as an automation',
     goneUnresolved:
       'This could not be found here. The link may point to another project, or the item was deleted.',
-    /** The title over the gone body — never the close label over gone content. */
     goneTitle: 'Not found',
-    /** The title while a deep link is still being checked — no finding yet. */
     loadingTitle: 'Loading',
-    /** While the run's own account is being fetched for the block. */
-    runLoading: 'Loading what this run did…',
-    /** The read was refused. The row's own facts are shown instead. */
-    runUnavailable: 'The full account of this run could not be loaded.',
-    /** To the thread, beside the result — reading a run is not following one. */
-    openThread: 'Open in the conversation',
   },
   list: {
-    emptyTitle: 'Nothing delegated yet',
+    emptyTitle: 'No runs yet',
     emptyDescription:
-      'Ask {productName} to take something on in a chat, or send a draft back for revision — it turns up here.',
-    /** Nothing under a narrower filter, which is a different claim from nothing at all. */
+      'Everything {productName} does for this project is listed here: each run of an automation and each request you handed over in the chat.',
     emptyFiltered: {
       active: 'Nothing is running right now',
-      unreviewed: 'Everything finished has been reviewed',
+      waiting: 'Nothing is waiting',
       failed: 'Nothing has failed',
     },
-    errorTitle: 'The task list could not be loaded',
+    errorTitle: 'The automation list could not be loaded',
     errorDescription: 'The rest of the project is unaffected. Try again in a moment.',
     retry: 'Try again',
   },
-  /** One noun per kind, in the vocabulary the rest of the product uses. */
   kind: {
     'deep-research': 'Research',
     chat: 'Chat',
@@ -127,14 +322,15 @@ export const tasks = {
   status: {
     queued: 'Queued',
     running: 'Running',
+    waiting: 'Waiting for an answer',
+    approval: 'Waiting for approval',
+    filed: 'Filed',
+    rejected: 'Not approved',
     succeeded: 'Done',
     failed: 'Failed',
-    /** Stopped - by a person or by a budget. Not an error to look into. */
     interrupted: 'Stopped',
-    /** A fire that never reached the agent (a cap, a switched-off feature). */
     skipped: 'Skipped',
-    /** A fire whose submission broke - the visible failure the collapse added. */
-    error: 'Submission failed',
+    error: 'Not started',
   },
   review: {
     accepted: 'Accepted',

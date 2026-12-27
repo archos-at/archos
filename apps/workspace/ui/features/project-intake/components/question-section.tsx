@@ -14,73 +14,18 @@ import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
 import type { IntakeDecision, Need } from '@/lib/project-intake/types'
 import { usePressed } from '../hooks/use-pressed'
 import { questionOfNeed } from '../lib/display'
-import { DocumentHandIn } from './document-hand-in'
-import { IntakeSection } from './intake-atoms'
-import type { DropInfo } from '@/features/documents/hooks/use-file-drag-drop'
 
-/**
- * Rückfragen: the decisive needs no document has answered. Each is the
- * wizard's own control for that question (`QuestionControl`), with why Piloti
- * asks, where the answer is usually found, a „Nicht bekannt", and a place to
- * hand in the document that has it.
- */
-export function QuestionSection({
-  questions,
-  canDecide,
-  busy,
-  onDecide,
-  onFiles,
-}: {
-  questions: readonly Need[]
-  canDecide: boolean
-  busy: boolean
-  onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
-  onFiles: (files: File[], info?: DropInfo) => void
-}): JSX.Element | null {
-  const t = useTranslations(projectIntakeCopy)
-  if (questions.length === 0) return null
-  return (
-    <IntakeSection
-      label={t('questions.heading')}
-      count={questions.length}
-      description={t('questions.description')}
-      testId="intake-questions"
-    >
-      <ul className="space-y-3">
-        {questions.map((need) => (
-          <li key={need.key}>
-            <QuestionCard need={need} canDecide={canDecide} busy={busy} onDecide={onDecide} onFiles={onFiles} />
-          </li>
-        ))}
-      </ul>
-    </IntakeSection>
-  )
-}
-
-/**
- * One need's answer: the wizard's own control for its question, where the
- * value is usually found, „Übernehmen", and (unless the caller offers it for
- * several needs at once) „Nicht bekannt". Shared by the question card and a
- * document request, which may hold more than one need.
- */
 export function NeedAnswer({
   need,
   canDecide,
   busy,
   onDecide,
-  withUnknown = true,
-  showFoundIn = true,
   trailing,
 }: {
   need: Need
   canDecide: boolean
   busy: boolean
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
-  /** Offer „Nicht bekannt" for this need alone. */
-  withUnknown?: boolean
-  /** Say where the value is usually found; off where the document is already named. */
-  showFoundIn?: boolean
-  /** A further control in the row (the interview's „Überspringen"). */
   trailing?: ReactNode
 }): JSX.Element {
   const t = useTranslations(projectIntakeCopy)
@@ -99,7 +44,7 @@ export function NeedAnswer({
         onSetAnswer={(_key, value) => setDraft(value)}
         onSetMode={() => undefined}
       />
-      {showFoundIn && need.foundIn.length > 0 && (
+      {need.foundIn.length > 0 && (
         <p className="text-muted-foreground text-xs">
           {t('questions.foundIn', { documents: need.foundIn.join(', ') })}
         </p>
@@ -117,33 +62,30 @@ export function NeedAnswer({
         >
           {t('questions.answer')}
         </BusyButton>
-        {withUnknown && (
-          <BusyButton
-            type="button"
-            size="sm"
-            variant="ghost"
-            disabled={!canDecide}
-            busy={markingUnknown}
-            blocked={busy}
-            busyLabel={t('busy.unknown')}
-            aria-label={t('questions.unknownAria', { label: need.label })}
-            onClick={() => markUnknown(() => onDecide([{ key: need.key, action: 'unknown' }]))}
-          >
-            {t('questions.unknown')}
-          </BusyButton>
-        )}
+        <BusyButton
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={!canDecide}
+          busy={markingUnknown}
+          blocked={busy}
+          busyLabel={t('busy.unknown')}
+          aria-label={t('questions.unknownAria', { label: need.label })}
+          onClick={() => markUnknown(() => onDecide([{ key: need.key, action: 'unknown' }]))}
+        >
+          {t('questions.unknown')}
+        </BusyButton>
         {trailing}
       </div>
     </div>
   )
 }
 
-export function QuestionCard({
+function QuestionCard({
   need,
   canDecide,
   busy,
   onDecide,
-  onFiles,
   onSkip,
   position,
 }: {
@@ -151,11 +93,7 @@ export function QuestionCard({
   canDecide: boolean
   busy: boolean
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
-  /** Where the answer's document may be handed in; absent, the card offers none. */
-  onFiles?: (files: File[], info?: DropInfo) => void
-  /** Leave the question for later without saying anything about it. */
   onSkip?: () => void
-  /** „Frage 2 von 9", when the card is one of a series. */
   position?: string
 }): JSX.Element {
   const t = useTranslations(projectIntakeCopy)
@@ -179,38 +117,21 @@ export function QuestionCard({
             }
           />
         </div>
-        {onFiles && (
-          <div className="px-2 py-1.5">
-            <DocumentHandIn label={need.label} onFiles={onFiles} disabled={!canDecide} />
-          </div>
-        )}
       </RaisedCardBody>
     </RaisedCard>
   )
 }
 
-/**
- * Weitere Angaben: every need no document and no person has answered that
- * decides no class, asked one at a time in the wizard's order. This is the
- * interview: with no documents at all it is how a project is set up by hand,
- * so creating a project needs no choice between Piloti and the wizard. Each
- * question can be answered, marked unknown, or skipped for now; an answered
- * one leaves the list when the review is read again, a skipped one only for
- * this visit.
- */
 export function InterviewSection({
   needs,
   canDecide,
   busy,
   onDecide,
-  bare = false,
 }: {
   needs: readonly Need[]
   canDecide: boolean
   busy: boolean
   onDecide: (decisions: IntakeDecision[]) => Promise<boolean>
-  /** Without its own heading: the caller frames it (step 4 folds it away). */
-  bare?: boolean
 }): JSX.Element | null {
   const t = useTranslations(projectIntakeCopy)
   const [skipped, setSkipped] = useState<ReadonlySet<string>>(() => new Set())
@@ -218,10 +139,9 @@ export function InterviewSection({
   if (needs.length === 0) return null
   const current = waiting[0]
   const answered = needs.length - waiting.length
-  const body = (
-    <>
+  return (
+    <div data-testid="intake-interview">
       {current ? (
-        // Keyed by the question: a new one starts with an empty draft.
         <QuestionCard
           key={current.key}
           need={current}
@@ -239,17 +159,6 @@ export function InterviewSection({
           </Button>
         </p>
       )}
-    </>
-  )
-  if (bare) return <div data-testid="intake-interview">{body}</div>
-  return (
-    <IntakeSection
-      label={t('interview.heading')}
-      count={needs.length}
-      description={t('interview.description')}
-      testId="intake-interview"
-    >
-      {body}
-    </IntakeSection>
+    </div>
   )
 }

@@ -1,37 +1,23 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getTenantContext } from '@/lib/db/tenant-context'
 import type { BffJobRow } from '@/lib/db/schema/bff-job-queue'
 import { inJobSlice } from './slice-scope'
 import { emptyCounts, type ReindexProjectPayload } from './types'
 
-/** The row a run took; each case says which. */
 const takenRow = vi.fn<() => Promise<BffJobRow>>()
 
 const runReindexSlice = vi.fn()
 const runReingestFailedSlice = vi.fn()
 const runBimExtractJob = vi.fn()
-const runOfficeRenditionJob = vi.fn()
-vi.mock('@/lib/documents/extraction-jobs', () => ({
+vi.mock('@/lib/documents/model-extraction-job', () => ({
   runBimExtractJob: (...args: unknown[]) => runBimExtractJob(...args),
-  runOfficeRenditionJob: (...args: unknown[]) => runOfficeRenditionJob(...args),
 }))
 vi.mock('@/lib/documents/ingest-recovery', () => ({
   runReingestFailedSlice: (...args: unknown[]) => runReingestFailedSlice(...args),
 }))
 vi.mock('@/lib/documents/reindex', () => ({
   runReindexSlice: (...args: unknown[]) => runReindexSlice(...args),
-}))
-
-const runRestoreFolderSlice = vi.fn()
-const runPurgeBinnedChunksSlice = vi.fn()
-vi.mock('@/lib/projects/folder-bin-jobs', () => ({
-  runRestoreFolderSlice: (...args: unknown[]) => runRestoreFolderSlice(...args),
-  runPurgeBinnedChunksSlice: (...args: unknown[]) => runPurgeBinnedChunksSlice(...args),
-}))
-
-const runReportFilingJob = vi.fn()
-vi.mock('@/lib/tasks/service', () => ({
-  runReportFilingJob: (...args: unknown[]) => runReportFilingJob(...args),
 }))
 
 const runAgentWake = vi.fn()
@@ -44,14 +30,13 @@ vi.mock('@/lib/annotations/wake-stop-job', () => ({
   runAgentWakeStop: (...args: unknown[]) => runAgentWakeStop(...args),
 }))
 
-const resolvePinnedRequesterSession = vi.fn()
+const resolvePinnedRequesterSessionStrict = vi.fn()
 vi.mock('@/lib/auth/pinned-session', () => ({
-  resolvePinnedRequesterSession: (...args: unknown[]) => resolvePinnedRequesterSession(...args),
+  resolvePinnedRequesterSessionStrict: (...args: unknown[]) => resolvePinnedRequesterSessionStrict(...args),
 }))
 
 import { runHandler } from './run'
 
-/** One slice of the taken row, as the `bff-job` task runs it, its answer as the row would keep it. */
 async function runJobSlice() {
   const job = await takenRow()
   const result = await runHandler({ kind: job.kind, organizationId: job.lane, payload: job.payload, attempts: job.attempts })
@@ -92,14 +77,9 @@ beforeEach(() => {
   runReindexSlice.mockReset()
   runReingestFailedSlice.mockReset()
   runBimExtractJob.mockReset()
-  runOfficeRenditionJob.mockReset()
-  runReportFilingJob.mockReset()
-  runRestoreFolderSlice.mockReset()
-  runPurgeBinnedChunksSlice.mockReset()
   runAgentWake.mockReset()
-  // Who the identity provider says the requester is today: the role they hold now, not the one they clicked with.
-  resolvePinnedRequesterSession.mockReset()
-  resolvePinnedRequesterSession.mockImplementation(async ({ userId, email, organizationId }) => ({
+  resolvePinnedRequesterSessionStrict.mockReset()
+  resolvePinnedRequesterSessionStrict.mockImplementation(async ({ userId, email, organizationId }) => ({
     userId,
     email,
     name: null,
@@ -140,10 +120,7 @@ describe('runHandler', () => {
 
     expect(outcome.done).toBe(false)
     expect(outcome.payload).toMatchObject({ cursor: { createdAt: 'x', id: 'y' } })
-    // The session is the requester's identity in the LANE's organization, as the
-    // identity provider has it today (the membership of now, not of the click),
-    // with no access token to forward anywhere.
-    expect(resolvePinnedRequesterSession).toHaveBeenCalledWith({
+    expect(resolvePinnedRequesterSessionStrict).toHaveBeenCalledWith({
       userId: 'user-1',
       email: 'user@example.com',
       organizationId: 'org-1',
@@ -162,7 +139,7 @@ describe('runHandler', () => {
 
   it('does not carry on with the rights a requester had when they clicked', async () => {
     takenRow.mockResolvedValue(row())
-    resolvePinnedRequesterSession.mockResolvedValue({
+    resolvePinnedRequesterSessionStrict.mockResolvedValue({
       userId: 'user-1',
       email: 'user@example.com',
       name: null,
@@ -182,13 +159,21 @@ describe('runHandler', () => {
 
   it('ends a walk quietly for a requester who is no longer in the organization', async () => {
     takenRow.mockResolvedValue(row({ kind: 'reingest_failed', payload: { requester, cursor: null, counts: emptyCounts() } }))
-    resolvePinnedRequesterSession.mockResolvedValue(null)
+    resolvePinnedRequesterSessionStrict.mockResolvedValue(null)
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
     const outcome = await runJobSlice()
 
     expect(outcome.done).toBe(true) // finished, not failed: a retry would be refused the same way
     expect(runReingestFailedSlice).not.toHaveBeenCalled()
+    expect(runReindexSlice).not.toHaveBeenCalled()
+  })
+
+  it('fails the slice when the membership lookup gets no answer, for the queue to retry', async () => {
+    takenRow.mockResolvedValue(row())
+    resolvePinnedRequesterSessionStrict.mockRejectedValue(new Error('identity provider 503'))
+
+    await expect(runJobSlice()).rejects.toThrow('identity provider 503')
     expect(runReindexSlice).not.toHaveBeenCalled()
   })
 
@@ -214,43 +199,7 @@ describe('runHandler', () => {
     expect(runReindexSlice).not.toHaveBeenCalled()
   })
 
-  describe('the Papierkorb walks', () => {
-    const restore = {
-      projectId: 'p-1',
-      folderId: 'f-1',
-      jobId: '7d2c5e5e-8f0a-4c43-9d4c-2f6f0b1c2a11',
-      requester,
-      cursor: null,
-      counts: emptyCounts(),
-    }
-    const purge = { projectId: 'p-1', folderId: 'f-1', entryId: 'q-1', requester, cursor: null, documents: 0 }
-
-    it('runs a restore as the requester of today, and saves where it got to', async () => {
-      takenRow.mockResolvedValue(row({ kind: 'restore_folder_bin', payload: restore }))
-      runRestoreFolderSlice.mockImplementation(async (_session, state) => ({ done: false, payload: { ...state, cursor: 'doc-25' } }))
-
-      const outcome = await runJobSlice()
-
-      expect(resolvePinnedRequesterSession).toHaveBeenCalledWith({ userId: 'user-1', email: 'user@example.com', organizationId: 'org-1' })
-      expect(runRestoreFolderSlice.mock.calls[0][0]).toMatchObject({ organizationId: 'org-1', organizationMembershipId: 'om-now' })
-      expect(outcome).toMatchObject({ done: false, payload: { cursor: 'doc-25' } })
-    })
-
-    it('finishes a delete’s chunk purge as the system, whoever deleted, and says when the attempt is the last', async () => {
-      takenRow.mockResolvedValue(row({ kind: 'purge_binned_chunks', payload: purge, attempts: 3 }))
-      // The person who deleted has left: the purge still runs.
-      resolvePinnedRequesterSession.mockResolvedValue(null)
-      runPurgeBinnedChunksSlice.mockImplementation(async (_organizationId, state) => ({ done: true, payload: state }))
-
-      const outcome = await runJobSlice()
-
-      expect(outcome.done).toBe(true)
-      expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
-      expect(runPurgeBinnedChunksSlice).toHaveBeenCalledWith('org-1', expect.objectContaining(purge), { last: true })
-    })
-  })
-
-  it('runs a wake of Piloti, and hands its wait to the runner as a time, not as a failure', async () => {
+  it('runs a wake of the agent, and hands its wait to the runner as a time, not as a failure', async () => {
     const wake = {
       wakeId: '44444444-4444-4444-8444-444444444444',
       trigger: 'thread_mention',
@@ -284,7 +233,7 @@ describe('runHandler', () => {
 
     await expect(runJobSlice()).resolves.toEqual({ done: true, payload: stop })
     expect(runAgentWakeStop).toHaveBeenCalledWith('org-1', stop, { last: false })
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
+    expect(resolvePinnedRequesterSessionStrict).not.toHaveBeenCalled()
   })
 
   it('refuses a stored stop that does not parse, and a stop that threw', async () => {
@@ -318,9 +267,7 @@ describe('runHandler', () => {
       projectId: 'proj-1',
       documentId: 'doc-1',
       filename: 'haus.ifc',
-      storageKey: 'org/org-1/project/proj-1/doc/doc-1/haus.ifc',
-      storageBucket: null,
-      collectionName: 'proj_abc',
+      fileId: 'file-1',
     }
 
     it('runs bim_extract in the lane’s organization and answers done, with no session', async () => {
@@ -335,36 +282,6 @@ describe('runHandler', () => {
       expect(outcome.done).toBe(true)
       expect(runBimExtractJob).toHaveBeenCalledWith('org-1', expect.objectContaining(document), { last: false })
       expect(seenScope!).toMatchObject({ kind: 'tenant', organizationId: 'org-1' })
-      expect(runOfficeRenditionJob).not.toHaveBeenCalled()
-    })
-
-    it('runs office_rendition with the row’s own file name', async () => {
-      takenRow.mockResolvedValue(
-        row({ kind: 'office_rendition', payload: { ...document, filename: 'a.docx', fileName: 'a.docx' } })
-      )
-
-      const outcome = await runJobSlice()
-
-      expect(outcome.done).toBe(true)
-      expect(runOfficeRenditionJob).toHaveBeenCalledWith(
-        'org-1',
-        expect.objectContaining({ fileName: 'a.docx' }),
-        { last: false }
-      )
-    })
-
-    it('runs file_research_report for the reader’s identity or the pinned requester alike', async () => {
-      const payload = { runId: 'run-1', projectId: 'proj-1', report: '# Bericht', taskRunId: null, requester }
-      takenRow.mockResolvedValue(row({ kind: 'file_research_report', payload }))
-
-      expect((await runJobSlice()).done).toBe(true)
-      expect(runReportFilingJob).toHaveBeenCalledWith('org-1', expect.objectContaining(payload), { last: false })
-
-      runReportFilingJob.mockClear()
-      takenRow.mockResolvedValue(row({ kind: 'file_research_report', payload: { ...payload, requester: null } }))
-
-      expect((await runJobSlice()).done).toBe(true)
-      expect(runReportFilingJob.mock.calls[0][1].requester).toBeNull()
     })
 
     it('tells a handler when the attempt it runs is the last one the queue gives', async () => {
@@ -373,7 +290,6 @@ describe('runHandler', () => {
       await runJobSlice()
       expect(runBimExtractJob.mock.calls[0][2]).toEqual({ last: true })
 
-      // The runner's own knob, read where the BFF in the same pod can see it.
       vi.stubEnv('BFF_JOBS_MAX_ATTEMPTS', '5')
       await runJobSlice()
       expect(runBimExtractJob.mock.calls[1][2]).toEqual({ last: false })

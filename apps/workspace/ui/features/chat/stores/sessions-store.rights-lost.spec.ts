@@ -1,13 +1,4 @@
-/**
- * A chat the reader may no longer read (ADR-0088), in the browser's store.
- *
- * The server sends the list row without its title and flagged `contentLocked`,
- * and answers a read of its messages with 403 `RESOURCE_RIGHTS_LOST`. What a
- * browser cached of the chat from when it could read it must not survive
- * either: the title, the messages, and the subject file are dropped, and
- * nothing is fetched for it.
- */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/features/layout/store', () => ({
   useLayoutStore: {
@@ -17,10 +8,6 @@ vi.mock('@/features/layout/store', () => ({
       setEnabledDataSources: vi.fn(),
     }),
   },
-}))
-vi.mock('@/adapters/api/deep-research-client', () => ({
-  getJobStatus: vi.fn(),
-  cancelJob: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('@/features/documents/discard-session-resources', () => ({
   discardSessionDocumentsResources: vi.fn(),
@@ -33,20 +20,24 @@ const client = vi.hoisted(() => ({
   updateTitle: vi.fn().mockResolvedValue(undefined),
   delete: vi.fn().mockResolvedValue(undefined),
   listMessages: vi.fn(),
+  listReadableMessages: vi.fn(async function (this: { listMessages: (id: string) => Promise<unknown[]> }, id: string): Promise<{ messages: unknown[]; withheldFrom?: string }> {
+    return { messages: await this.listMessages(id) }
+  }),
   createMessage: vi.fn().mockResolvedValue({}),
-  createMessages: vi.fn(),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: client }))
 
 import { useChatStore } from '../store'
+import { startSavingChats } from '../save-chats'
+import { resetUnsaved } from '../lib/unsaved-chats'
+import { forgetSideLoads } from './session-server-sync'
 import type { ChatMessage, Conversation } from '../types'
 import { chatMessagesKey, isAwaitingServerMessages } from './chat-storage'
 
 const STORE = 'chat-store'
 const flush = () => new Promise((resolve) => setTimeout(resolve, 20))
 
-/** The error the adapter throws for a 403 `RESOURCE_RIGHTS_LOST`; the store knows it by name. */
 const rightsLost = () => Object.assign(new Error('rights lost'), { name: 'ConversationRightsLostError' })
 
 const secret: ChatMessage = {
@@ -57,7 +48,6 @@ const secret: ChatMessage = {
   messageType: 'user',
 }
 
-/** A chat this browser read while the reader still could: title, messages and subject cached. */
 const cached: Conversation = {
   id: 's_secret',
   userId: 'u1',
@@ -90,14 +80,23 @@ const row = (id: string, overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 })
 
-/** What the server lists for a locked chat: no title, no tags, no subject, and the flag. */
 const lockedRow = (id: string) =>
   row(id, { title: null, tags: [], subjectResourceType: null, subjectResourceId: null, contentLocked: true })
 
 const conversation = (id: string): Conversation | undefined =>
   useChatStore.getState().conversations.find((candidate) => candidate.id === id)
 
+let stopSaving: () => void
 beforeEach(() => {
+  stopSaving = startSavingChats()
+})
+afterEach(() => {
+  stopSaving()
+  resetUnsaved()
+})
+
+beforeEach(() => {
+  forgetSideLoads()
   localStorage.clear()
   vi.clearAllMocks()
   useChatStore.setState({
@@ -126,22 +125,46 @@ describe('the list says a chat is locked', () => {
       subjectResourceId: null,
     })
     expect(JSON.stringify(conversation('s_secret'))).not.toContain('Müller')
-    // The others are as they were.
     expect(conversation('s_other')?.contentLocked).toBeUndefined()
     expect(conversation('s_other')?.messages).toHaveLength(1)
   })
 
-  it('fetches nothing for it, not even its messages', async () => {
+  it('asks only for what the reader may still read, and stays locked when the server refuses it all', async () => {
     client.list.mockResolvedValue([lockedRow('s_secret'), lockedRow('s_new')])
+    client.listMessages.mockRejectedValue(rightsLost())
     await useChatStore.getState().loadServerConversations()
     await flush()
 
     useChatStore.getState().selectConversation('s_new')
     await flush()
 
-    expect(client.listMessages).not.toHaveBeenCalled()
     expect(isAwaitingServerMessages('s_new')).toBe(false)
     expect(conversation('s_new')).toMatchObject({ contentLocked: true, title: '', messages: [] })
+    expect(conversation('s_new')?.withheldFrom).toBeUndefined()
+  })
+
+  it('shows a reader who joined later the part before the cut, and asks again on every reload of the list', async () => {
+    const question = (id: string) => ({ id, conversationId: 's_new', role: 'user', content: id, metadata: { messageType: 'user' }, createdAt: '2026-02-01T10:00:00Z' })
+    client.list.mockResolvedValue([lockedRow('s_new')])
+    client.listReadableMessages.mockResolvedValueOnce({ messages: [question('m1'), question('m2')], withheldFrom: 'q_3' })
+    await useChatStore.getState().loadServerConversations()
+    useChatStore.getState().selectConversation('s_new')
+    await flush()
+
+    expect(conversation('s_new')).toMatchObject({ contentLocked: true, withheldFrom: 'q_3' })
+    expect(conversation('s_new')?.messages).toHaveLength(2)
+
+    client.listReadableMessages.mockResolvedValueOnce({ messages: [question('m1')], withheldFrom: 'm2' })
+    await useChatStore.getState().loadServerConversations()
+    await flush()
+    expect(conversation('s_new')?.messages.map((message) => message.id)).toEqual(['m1'])
+    expect(conversation('s_new')?.withheldFrom).toBe('m2')
+
+    client.listReadableMessages.mockRejectedValueOnce(rightsLost())
+    await useChatStore.getState().loadServerConversations()
+    await flush()
+    expect(conversation('s_new')).toMatchObject({ contentLocked: true, messages: [] })
+    expect(conversation('s_new')?.withheldFrom).toBeUndefined()
   })
 
   it('follows the list for the chat that is OPEN, which is a separate object', async () => {

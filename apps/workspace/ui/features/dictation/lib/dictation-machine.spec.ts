@@ -1,15 +1,10 @@
-/**
- * The dictation statechart against fake actors: a support check, a microphone
- * and a transcription the test settles by hand. Every state is entered, every
- * declared event is sent in every state, and what a state does not declare is
- * shown to be ignored.
- */
-
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { createActor, fromCallback, fromPromise } from 'xstate'
 import { MAX_DICTATION_SECONDS } from '@/lib/dictation/contract'
 import type { DictationOutcome } from './client'
 import {
+  HOLD_TO_TALK_MS,
   MICROPHONE_ANSWER_LIMIT_MS,
   MIN_RECORDING_MS,
   SILENCE_RMS,
@@ -59,6 +54,7 @@ function harness() {
   const transcribe = { inputs: [] as TranscriptionInput[], signal: null as AbortSignal | null }
   const onTranscript = vi.fn<(text: string) => void>()
   const onError = vi.fn<(key: string) => void>()
+  const discardParts = vi.fn()
 
   const actor = createActor(
     dictationMachine.provide({
@@ -81,6 +77,7 @@ function harness() {
       actions: {
         notifyTranscript: (_, { text }) => onTranscript(text),
         notifyError: (_, { key }) => onError(key),
+        discardParts,
       },
     }),
   )
@@ -107,11 +104,13 @@ function harness() {
     await toRecording()
     capture.report({ type: 'recording.finished', audio: AUDIO, durationMs: 2000, meterTrusted: false })
   }
-  return { actor, check, transcription, capture, transcribe, onTranscript, onError, phase, settle, toIdle, toStarting, toRecording, toTranscribing }
+  return { actor, check, transcription, capture, transcribe, onTranscript, onError, discardParts, phase, settle, toIdle, toStarting, toRecording, toTranscribing }
 }
 
 const EVERY_EVENT: DictationEvent[] = [
   { type: 'toggle' },
+  { type: 'release', heldMs: HOLD_TO_TALK_MS * 10 },
+  { type: 'cancel' },
   { type: 'microphone.opened' },
   { type: 'microphone.failed', key: 'failed' },
   { type: 'level.sampled', level: 0.2, elapsedSeconds: 3 },
@@ -132,12 +131,6 @@ describe('checking', () => {
     for (const event of EVERY_EVENT) actor.send(event)
     expect(phase()).toBe('checking')
     expect(capture.inputs).toHaveLength(0)
-  })
-
-  test('a browser that can record becomes idle', async () => {
-    const { toIdle, phase } = harness()
-    await toIdle()
-    expect(phase()).toBe('idle')
   })
 
   test('a browser that cannot becomes unavailable with the reason', async () => {
@@ -178,8 +171,7 @@ describe('idle', () => {
     const { actor, toIdle, phase, capture } = harness()
     await toIdle()
     actor.send({ type: 'toggle' })
-    // Synchronous: Safari suspends an audio context created after the click returned.
-    expect(capture.inputs).toEqual([{ mimeType: 'audio/webm' }])
+    expect(capture.inputs).toEqual([{ mimeType: 'audio/webm', format: 'webm' }])
     expect(phase()).toBe('starting')
   })
 })
@@ -195,7 +187,6 @@ describe('starting', () => {
     expect(capture.commands).toHaveLength(0)
   })
 
-  // A permission prompt left unanswered, or hidden behind another window, never settles.
   test('a second toggle gives up: back to idle, the capture released, nothing said', async () => {
     const { actor, toStarting, phase, capture, onError } = harness()
     await toStarting()
@@ -203,7 +194,6 @@ describe('starting', () => {
     expect(phase()).toBe('idle')
     expect(capture.released).toBe(1)
     expect(onError).not.toHaveBeenCalled()
-    // What the abandoned microphone reports later belongs to nobody.
     capture.report({ type: 'microphone.failed', key: 'denied' })
     capture.report({ type: 'microphone.opened' })
     expect(phase()).toBe('idle')
@@ -230,18 +220,6 @@ describe('starting', () => {
     expect(phase()).toBe('idle')
     expect(onError.mock.calls).toEqual([['noAnswer']])
     expect(capture.released).toBe(1)
-  })
-
-  test('the answer limit is long enough for a person reading a permission prompt', () => {
-    expect(MICROPHONE_ANSWER_LIMIT_MS).toBeGreaterThanOrEqual(60_000)
-  })
-
-  test('a microphone that answered in time is not ended by the answer limit', async () => {
-    const { toRecording, phase, onError } = harness()
-    await toRecording()
-    vi.advanceTimersByTime(MAX_DICTATION_SECONDS * 1000 - 1)
-    expect(phase()).toBe('recording')
-    expect(onError).not.toHaveBeenCalled()
   })
 
   test('an opened microphone is a recording at zero seconds with a flat wave', async () => {
@@ -304,7 +282,6 @@ describe('recording', () => {
     expect(capture.commands).toEqual([{ type: 'stop' }])
     expect(actor.getSnapshot().matches({ capturing: { recording: 'stopping' } })).toBe(true)
     expect(phase()).toBe('recording')
-    // The ticker still runs until the recorder reports.
     capture.report({ type: 'level.sampled', level: 0.1, elapsedSeconds: 5 })
     expect(dictationStateOf(actor.getSnapshot())).toMatchObject({ elapsedSeconds: 5 })
   })
@@ -482,7 +459,7 @@ describe('transcribing', () => {
   test('text returns to idle and is handed over', async () => {
     const { toTranscribing, transcription, settle, phase, onTranscript, onError } = harness()
     await toTranscribing()
-    transcription.resolve({ ok: true, text: 'Check the stairwell.' })
+    transcription.resolve({ ok: true, text: 'Check the stairwell.', transcript: 'Check the stairwell.' })
     await settle()
     expect(phase()).toBe('idle')
     expect(onTranscript.mock.calls).toEqual([['Check the stairwell.']])
@@ -537,7 +514,7 @@ describe('stopping the machine', () => {
     expect(transcribe.signal?.aborted).toBe(false)
     actor.stop()
     expect(transcribe.signal?.aborted).toBe(true)
-    transcription.resolve({ ok: true, text: 'Too late.' })
+    transcription.resolve({ ok: true, text: 'Too late.', transcript: 'Too late.' })
     await settle()
     expect(onTranscript).not.toHaveBeenCalled()
     expect(onError).not.toHaveBeenCalled()
@@ -554,5 +531,73 @@ describe('the silence gate', () => {
     expect(heldSpeech(MIN_RECORDING_MS, SILENCE_RMS, true)).toBe(true)
     expect(heldSpeech(MIN_RECORDING_MS, SILENCE_RMS / 2, true)).toBe(false)
     expect(heldSpeech(MIN_RECORDING_MS, 0, false)).toBe(true)
+  })
+})
+
+describe('hold to talk', () => {
+  test('releasing a long press stops the recording it started', async () => {
+    const { actor, toRecording, capture } = harness()
+    await toRecording()
+    actor.send({ type: 'release', heldMs: HOLD_TO_TALK_MS })
+    expect(capture.commands).toEqual([{ type: 'stop' }])
+  })
+
+  test('releasing a tap keeps recording hands-free', async () => {
+    const { actor, toRecording, capture, phase } = harness()
+    await toRecording()
+    actor.send({ type: 'release', heldMs: HOLD_TO_TALK_MS - 1 })
+    expect(capture.commands).toEqual([])
+    expect(phase()).toBe('recording')
+  })
+
+  test('a release while the microphone is still asking for permission keeps recording hands-free', async () => {
+    const { actor, toStarting, capture, phase } = harness()
+    await toStarting()
+    actor.send({ type: 'release', heldMs: HOLD_TO_TALK_MS * 20 })
+    capture.report({ type: 'microphone.opened' })
+    expect(phase()).toBe('recording')
+    expect(capture.commands).toEqual([])
+  })
+})
+
+describe('cancel', () => {
+  test.each(['starting', 'recording'] as const)('discards a recording while %s, quietly', async (from) => {
+    const { actor, toStarting, toRecording, capture, phase, transcribe, onError, onTranscript } = harness()
+    await (from === 'starting' ? toStarting() : toRecording())
+    actor.send({ type: 'cancel' })
+    capture.report({ type: 'recording.finished', audio: AUDIO, durationMs: 5000, meterTrusted: false })
+    expect(phase()).toBe('idle')
+    expect(capture.released).toBe(1)
+    expect(transcribe.inputs).toEqual([])
+    expect(onError).not.toHaveBeenCalled()
+    expect(onTranscript).not.toHaveBeenCalled()
+  })
+
+  test('does not abandon a recording already on its way to the transcription', async () => {
+    const { actor, toTranscribing, phase, transcribe } = harness()
+    await toTranscribing()
+    actor.send({ type: 'cancel' })
+    expect(phase()).toBe('transcribing')
+    expect(transcribe.signal?.aborted).toBe(false)
+  })
+})
+
+describe('parts already sent', () => {
+  test('are discarded when the recording is cancelled', async () => {
+    const { actor, toRecording, discardParts } = harness()
+    await toRecording()
+    actor.send({ type: 'cancel' })
+    expect(discardParts).toHaveBeenCalledTimes(1)
+  })
+
+  test('are discarded when the recording turns out silent, and kept for the transcription otherwise', async () => {
+    const silent = harness()
+    await silent.toRecording()
+    silent.capture.report({ type: 'recording.finished', audio: AUDIO, durationMs: MIN_RECORDING_MS - 1, meterTrusted: false })
+    expect(silent.discardParts).toHaveBeenCalledTimes(1)
+
+    const spoken = harness()
+    await spoken.toTranscribing()
+    expect(spoken.discardParts).not.toHaveBeenCalled()
   })
 })

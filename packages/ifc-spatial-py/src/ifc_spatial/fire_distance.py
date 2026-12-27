@@ -1,5 +1,3 @@
-"""Distance to the site boundary, measured from the building's outline to the nearest point of the site."""
-
 from __future__ import annotations
 
 import math
@@ -7,6 +5,7 @@ from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
+import shapely
 
 from ifc_spatial.fire_constants import BOUNDARY_TERMS
 from ifc_spatial.fire_constants import NOT_OCCUPIED_TERMS
@@ -20,59 +19,10 @@ from .envelope import undecidable
 from .model import AIR_TYPES
 from .model import SpatialModel
 
-# ════════════════════════════════════════════════════════════════════════════
-# distance_to_site_boundary — the one that usually has to refuse
-# ════════════════════════════════════════════════════════════════════════════
+ARC_STEP = math.radians(1.0)
 
 
 def distance_to_site_boundary(model: SpatialModel, global_id: str | None = None) -> Answer[dict[str, Any]]:
-    """Horizontal distance from the building — or from one element — to the site boundary, in metres.
-
-    The geometric input to Brandübertragung auf Nachbargrundstücke, and the
-    operator in this module most likely to return nothing.
-
-    ## Why there is no bounding-box fallback, deliberately
-
-    Every ``IfcSite`` has a placement and most have a bounding box implied by
-    whatever geometry hangs beneath them. It would take four lines to take the
-    site's extent and report the distance from the building to its edge, and the
-    number would be **fiction**: the site's extent in an architectural export is
-    the extent of the *modelled* content — the terrain patch someone drew, or
-    the building itself — and it has no relationship to the Grundstücksgrenze in
-    the Katasterplan. A wrong Abstand zur Grundstücksgrenze is not a rounding
-    error; it is the input to whether a facade may have openings at all, and it
-    would arrive wearing a unit, a tolerance and ``provenance = computed`` like
-    every honest number in this library.
-
-    So: a boundary is measured only against a boundary that is actually in the
-    file, and otherwise the answer is ``undecidable`` with a remedy naming what
-    to export. **Measured on this repository's fixtures: none of the five
-    carries one.** All five have ``IfcSite.Representation = None`` and not one
-    ``IfcAnnotation`` between them. The sample house is even georeferenced
-    (``RefLatitude`` 51° 30′) and still has no boundary — georeferencing places
-    a model on the earth, it does not draw the plot.
-
-    ## What counts as a boundary when it is there
-
-    In order: a curve in the ``IfcSite``'s own representation (``FootPrint`` is
-    where exporters put it), then an ``IfcAnnotation`` whose name matches
-    :data:`BOUNDARY_TERMS`. Polylines and indexed poly-curves are read straight
-    off the entity and transformed by their placement, rather than through the
-    tessellator: a 2D ``FootPrint`` curve is not a body, and asking a solid
-    kernel for one produces nothing at all.
-
-    ## What is measured
-
-    The shortest **horizontal** distance from the subject's body to the boundary
-    polygon, over every vertex. With no ``global_id`` the subject is every
-    physical element in the model — spaces and openings are air and are skipped
-    — and the answer names the element that comes closest, because "das Gebäude
-    steht 3,00 m von der Grenze" is only usable if you can see which corner of
-    it that is.
-
-    No verdict: how close is permissible depends on the Bestimmung, the
-    Bebauungsplan and the neighbour's building, none of which is in this file.
-    """
     method = "distanceToSiteBoundary(model)" if global_id is None else f"distanceToSiteBoundary({global_id})"
     subject = None if global_id is None else op._require(model, global_id, method)
 
@@ -124,12 +74,13 @@ def distance_to_site_boundary(model: SpatialModel, global_id: str | None = None)
             ),
         )
 
+    outline = shapely.multilinestrings([shapely.linestrings(line) for line in boundary["lines"]])
     measured: list[dict[str, Any]] = []
     for element in subjects:
         geo = model.geometry(element.GlobalId)
         if geo is None:
             continue
-        distance, on_element, on_boundary = _distance_to_polygon(geo.verts[:, :2], boundary["points"])
+        distance, on_element, on_boundary = _nearest_points(geo.triangles, outline)
         measured.append(
             {
                 "globalId": element.GlobalId,
@@ -146,11 +97,8 @@ def distance_to_site_boundary(model: SpatialModel, global_id: str | None = None)
 
     measured.sort(key=lambda entry: (entry["distance"], entry["globalId"]))
     nearest = measured[0]
-    # `None`, not `False`, on an open polyline: an even-odd crossing test has to
-    # close the ring to run at all, and on three drawn sides of a parcel that
-    # closing line is a line nobody drew. Reporting `False` would be an answer
-    # about a shape this file does not contain.
-    outside = _outside_polygon(np.array(nearest["pointOnElement"]), boundary["points"]) if boundary["closed"] else None
+    body = model.geometry(nearest["globalId"]).triangles
+    outside = _reaches_outside(body, boundary["lines"]) if boundary["closed"] else None
 
     caveat = [
         "Waagrechter Abstand zwischen dem Bauteilkörper und dem Grenzlinienzug, in der Grundrissebene "
@@ -169,24 +117,13 @@ def distance_to_site_boundary(model: SpatialModel, global_id: str | None = None)
             "einen offenen Zug nicht bestimmt."
         )
     if outside:
-        caveat.append(
-            "Der nächstgelegene Punkt des Bauwerks liegt AUSSERHALB des Grenzlinienzugs. Das ist zuerst ein "
-            "Befund über den Export — Modell und Grenze stehen vermutlich auf verschiedenen Bezugspunkten — "
-            "und erst danach eine Aussage über das Bauwerk. Der gemeldete Abstand ist in diesem Fall der "
-            "Abstand nach außen."
-        )
-    # `elements` carries the ten nearest, never all of them, and the caveat has
-    # to say which of the two it is. On a model with 12 candidate elements the
-    # sentence „Die vollständige … Liste steht unter „elemente““ stood over a
-    # payload of 10: a truncation that reads as „das ist alles" is exactly what
-    # `Answer.caveat` means by "a caller that drops this is reporting a subset
-    # as a total".
+        caveat.append(_outside_caveat(nearest["distance"]))
     listed = measured[:10]
     if global_id is None:
         caveat.append(
             f"Geprüft wurden {len(measured)} Bauteile; genannt ist das nächstgelegene "
             f"(„{nearest['name'] or nearest['globalId']}“). Räume und Öffnungen sind ausgenommen, sie sind "
-            f"Luft. Unter „elemente“ stehen die {len(listed)} nächstgelegenen der {len(measured)} geprüften "
+            f"Luft. Unter „elements“ stehen die {len(listed)} nächstgelegenen der {len(measured)} geprüften "
             "Bauteile, nach Abstand sortiert"
             + (
                 "; das sind alle."
@@ -202,7 +139,7 @@ def distance_to_site_boundary(model: SpatialModel, global_id: str | None = None)
             "boundary": {
                 "via": boundary["via"],
                 "globalId": boundary["globalId"],
-                "points": len(boundary["points"]),
+                "points": sum(len(line) for line in boundary["lines"]),
                 "closed": boundary["closed"],
             },
             "outside": outside,
@@ -216,16 +153,30 @@ def distance_to_site_boundary(model: SpatialModel, global_id: str | None = None)
     )
 
 
+def _outside_caveat(distance: float) -> str:
+    if distance <= op.COORDINATE_TOLERANCE:
+        return (
+            "Der Grenzlinienzug schneidet das nächstgelegene Bauteil: ein Teil davon liegt AUSSERHALB, der Abstand "
+            "ist 0. Auch das ist zuerst ein Befund über den Export — Modell und Grenze können auf verschiedenen "
+            "Bezugspunkten stehen — und erst danach eine Aussage über das Bauwerk."
+        )
+    return (
+        "Der nächstgelegene Punkt des Bauwerks liegt AUSSERHALB des Grenzlinienzugs. Das ist zuerst ein "
+        "Befund über den Export — Modell und Grenze stehen vermutlich auf verschiedenen Bezugspunkten — "
+        "und erst danach eine Aussage über das Bauwerk. Der gemeldete Abstand ist in diesem Fall der "
+        "Abstand nach außen."
+    )
+
+
 def _site_boundary(model: SpatialModel) -> dict[str, Any] | None:
-    """The site boundary polygon in world XY, or ``None`` when the file has none."""
     for site in model.file.by_type("IfcSite"):
-        found = _curve_points(model, site)
+        found = _drawn_lines(model, site)
         if found is not None:
             return {
                 "globalId": site.GlobalId,
                 "via": f"IfcSite „{model.label(site) or site.GlobalId}“, Repräsentation „{found[1]}“",
-                "points": found[0],
-                "closed": _is_closed(found[0]),
+                "lines": found[0],
+                "closed": all(_is_closed(line) for line in found[0]),
             }
 
     try:
@@ -240,25 +191,18 @@ def _site_boundary(model: SpatialModel) -> dict[str, Any] | None:
         )
         if _matching_term(label, BOUNDARY_TERMS) is None:
             continue
-        found = _curve_points(model, annotation)
+        found = _drawn_lines(model, annotation)
         if found is not None:
             return {
                 "globalId": annotation.GlobalId,
                 "via": f"IfcAnnotation „{model.label(annotation) or annotation.GlobalId}“",
-                "points": found[0],
-                "closed": _is_closed(found[0]),
+                "lines": found[0],
+                "closed": all(_is_closed(line) for line in found[0]),
             }
     return None
 
 
-def _curve_points(model: SpatialModel, product: Any) -> tuple[np.ndarray, str] | None:
-    """World-coordinate XY points of the first usable curve on this product.
-
-    Read off the entity and transformed by its placement rather than shaped: a
-    ``FootPrint`` is a 2D curve, ``ifcopenshell.geom.create_shape`` builds solids
-    and surfaces, and asking it for a plot boundary returns nothing at all —
-    which would be indistinguishable from the file not having one.
-    """
+def _drawn_lines(model: SpatialModel, product: Any) -> tuple[list[np.ndarray], str] | None:
     import ifcopenshell.util.placement as placement_util
 
     representation = getattr(product, "Representation", None)
@@ -270,30 +214,77 @@ def _curve_points(model: SpatialModel, product: Any) -> tuple[np.ndarray, str] |
         matrix = np.eye(4)
 
     for shape in representation.Representations or []:
-        points = _points_of_items(shape.Items or [])
-        if len(points) < 2:
+        pieces = [np.array(piece, dtype=float) for piece in _pieces_of_items(shape.Items or []) if len(piece) >= 2]
+        if not pieces:
             continue
-        local = np.array(points, dtype=float)
-        world = (matrix[:3, :3] @ local.T).T + matrix[:3, 3]
-        return world[:, :2] * model.unit_scale, shape.RepresentationIdentifier or shape.RepresentationType or "?"
+        world = [((matrix[:3, :3] @ piece.T).T + matrix[:3, 3])[:, :2] * model.unit_scale for piece in pieces]
+        return _joined(world), shape.RepresentationIdentifier or shape.RepresentationType or "?"
     return None
 
 
-def _points_of_items(items: Sequence[Any]) -> list[tuple[float, float, float]]:
-    """Cartesian points out of the curve kinds an exporter actually writes."""
-    out: list[tuple[float, float, float]] = []
+def _pieces_of_items(items: Sequence[Any]) -> list[list[tuple[float, float, float]]]:
+    out: list[list[tuple[float, float, float]]] = []
     for item in items:
         if item.is_a("IfcPolyline"):
-            out.extend(_xyz(point) for point in item.Points)
+            out.append([_xyz(point) for point in item.Points])
         elif item.is_a("IfcIndexedPolyCurve"):
-            coordinates = getattr(item.Points, "CoordList", None) or []
-            out.extend(_xyz_tuple(entry) for entry in coordinates)
+            out.append(_indexed_line(item))
         elif item.is_a("IfcGeometricSet") or item.is_a("IfcGeometricCurveSet"):
-            out.extend(_points_of_items(item.Elements or []))
+            out.extend(_pieces_of_items(item.Elements or []))
         elif item.is_a("IfcCompositeCurve"):
             for segment in item.Segments or []:
-                out.extend(_points_of_items([segment.ParentCurve]))
+                out.extend(_pieces_of_items([segment.ParentCurve]))
     return out
+
+
+def _indexed_line(curve: Any) -> list[tuple[float, float, float]]:
+    points = [_xyz_tuple(entry) for entry in getattr(curve.Points, "CoordList", None) or []]
+    if not curve.Segments:
+        return points
+    line: list[tuple[float, float, float]] = []
+    for segment in curve.Segments:
+        corners = [points[index - 1] for index in segment.wrappedValue]
+        line.extend(_arc(*corners) if segment.is_a("IfcArcIndex") else corners)
+    return line
+
+
+def _arc(
+    start: tuple[float, float, float], middle: tuple[float, float, float], end: tuple[float, float, float]
+) -> list[tuple[float, float, float]]:
+    ax, ay = middle[0] - start[0], middle[1] - start[1]
+    bx, by = end[0] - start[0], end[1] - start[1]
+    turn = 2.0 * (ax * by - ay * bx)
+    if abs(turn) < 1e-12:
+        return [start, middle, end]
+    a_squared, b_squared = ax * ax + ay * ay, bx * bx + by * by
+    cx, cy = (by * a_squared - ay * b_squared) / turn, (ax * b_squared - bx * a_squared) / turn
+    first = math.atan2(-cy, -cx)
+    swept = (math.atan2(by - cy, bx - cx) - first) % math.tau
+    if turn < 0:
+        swept -= math.tau
+    radius = math.hypot(cx, cy)
+    steps = max(2, math.ceil(abs(swept) / ARC_STEP))
+    angles = [first + swept * step / steps for step in range(1, steps)]
+    centre = start[0] + cx, start[1] + cy
+    drawn = [(centre[0] + radius * math.cos(a), centre[1] + radius * math.sin(a), start[2]) for a in angles]
+    return [start, *drawn, end]
+
+
+def _joined(pieces: list[np.ndarray]) -> list[np.ndarray]:
+    """The pieces that continue each other as one line, whichever way each of them was drawn."""
+    lines: list[np.ndarray] = []
+    left = list(pieces)
+    while left:
+        line = left.pop(0)
+        while not _is_closed(line):
+            ways = ((index, way) for index, piece in enumerate(left) for way in (piece, piece[::-1]))
+            following = next(((i, way) for i, way in ways if not _is_closed(way) and _meet(line[-1], way[0])), None)
+            if following is None:
+                break
+            del left[following[0]]
+            line = np.vstack([line, following[1][1:]])
+        lines.append(line)
+    return lines
 
 
 def _xyz(point: Any) -> tuple[float, float, float]:
@@ -307,71 +298,29 @@ def _xyz_tuple(coordinates: Sequence[float]) -> tuple[float, float, float]:
     return values[0], values[1], values[2]
 
 
-def _is_closed(points: np.ndarray) -> bool:
-    return bool(len(points) >= 3 and float(np.linalg.norm(points[0] - points[-1])) < op.COORDINATE_TOLERANCE)
+def _meet(one: np.ndarray, other: np.ndarray) -> bool:
+    return float(np.linalg.norm(one - other)) < op.COORDINATE_TOLERANCE
 
 
-def _distance_to_polygon(vertices: np.ndarray, boundary: np.ndarray) -> tuple[float, np.ndarray, np.ndarray]:
-    """Shortest distance from a vertex cloud to a polyline, with both witnesses.
-
-    Both endpoints come back because a bare number is not checkable: a reviewer
-    with the two coordinates can put a dimension line on the plan and see
-    whether it lands where they expect.
-    """
-    best = math.inf
-    on_element = vertices[0]
-    on_boundary = boundary[0]
-    # Only the segments the file actually draws. An open polyline is NOT closed
-    # here, deliberately: a survey layer routinely carries three sides of a
-    # parcel, and the fourth side this code would invent lands wherever the
-    # first and last point happen to be. Measured on a three-sided fixture, that
-    # fabricated closing line came out **1.06 m** from a wall that is 7.70 m
-    # from the nearest drawn boundary — a plausible, precise, invented number,
-    # which is the same substitution this operator refuses to make from the
-    # site's bounding box. The caveat says a missing side makes the distance too
-    # large instead.
-    for start, end in zip(boundary[:-1], boundary[1:], strict=False):
-        edge = end - start
-        length_squared = float(edge @ edge)
-        if length_squared < 1e-18:
-            projected = np.repeat(start[None, :], len(vertices), axis=0)
-        else:
-            t = np.clip(((vertices - start) @ edge) / length_squared, 0.0, 1.0)
-            projected = start + t[:, None] * edge
-        distances = np.linalg.norm(vertices - projected, axis=1)
-        index = int(np.argmin(distances))
-        if float(distances[index]) < best:
-            best = float(distances[index])
-            on_element = vertices[index]
-            on_boundary = projected[index]
-    return best, on_element, on_boundary
+def _is_closed(line: np.ndarray) -> bool:
+    return len(line) >= 3 and _meet(line[0], line[-1])
 
 
-def _outside_polygon(point: np.ndarray, boundary: np.ndarray) -> bool:
-    """Even-odd ray crossing in plan. Meaningless on an open polyline, and the
-    caller says so in that case rather than suppressing the flag."""
-    inside = False
-    count = len(boundary)
-    for index in range(count):
-        x1, y1 = boundary[index]
-        x2, y2 = boundary[(index + 1) % count]
-        if (y1 > point[1]) != (y2 > point[1]):
-            crossing = x1 + (point[1] - y1) / (y2 - y1) * (x2 - x1)
-            if point[0] < crossing:
-                inside = not inside
-    return not inside
+def _nearest_points(triangles: np.ndarray, outline: Any) -> tuple[float, np.ndarray, np.ndarray]:
+    plan = shapely.polygons(triangles[:, :, :2])
+    distances = shapely.distance(plan, outline)
+    index = int(np.argmin(distances))
+    on_element, on_boundary = shapely.get_coordinates(shapely.shortest_line(plan[index], outline))
+    return float(distances[index]), on_element, on_boundary
 
 
-# ── shared helpers ──────────────────────────────────────────────────────────
+def _reaches_outside(triangles: np.ndarray, rings: Sequence[np.ndarray]) -> bool:
+    plot = shapely.union_all([shapely.make_valid(shapely.Polygon(ring)) for ring in rings])
+    edges = shapely.linestrings(triangles[:, [0, 1, 2, 0], :2])
+    return not bool(shapely.covers(shapely.buffer(plot, op.COORDINATE_TOLERANCE), edges).all())
 
 
 def _matching_term(name: str | None, terms: Sequence[str] = NOT_OCCUPIED_TERMS) -> str | None:
-    """The first term matching this name, normalised the way the lexicon is.
-
-    Reuses :func:`~ifc_spatial.briefing.normalise` so ``Dachgeschoß``,
-    ``Dachgeschoss`` and ``DACHGESCHOSS`` are one storey rather than three, and
-    so a name only mangled by an exporter's encoding does not change the answer.
-    """
     if not name:
         return None
     normalised = normalise(str(name))

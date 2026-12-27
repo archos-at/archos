@@ -1,18 +1,5 @@
 'use client'
 
-/**
- * Dev preview for Platform → Wartung: the orphaned-vector sweep and the
- * deep-research kill switch, both built on the shared `MaintenanceActionCard`.
- *
- * Renders the REAL cards the way the route does (PageHeader, then the two
- * cards), then each card seeded with a finished run so the counts and the
- * named failures can be reviewed without touching the shared vector store or
- * the job store, then the read-only support role. A module-scope fetch shim
- * (browser + dev only) answers both POSTs, so clicking through a confirm here
- * is safe. Pinned to German, the primary product language. Not linked from
- * anywhere and 404s outside development.
- */
-
 import type { JSX } from 'react'
 import { notFound } from 'next/navigation'
 import { PageHeader } from '@/components/ui/page-header'
@@ -28,13 +15,11 @@ import { platformCopy } from '@/i18n/namespaces/platform'
 import { PLATFORM_PERMISSIONS } from '@/lib/authz/permissions'
 
 const RESULT: ReconcileResult = {
-  collectionsScanned: 24,
-  orphansFound: 6,
-  orphansDeleted: 1148,
-  summariesForgotten: 3,
+  organizations: 24,
+  documents: 11480,
   failures: [
-    { collectionName: 'org-nordbau_proj-hafenspeicher', error: 'list returned 503' },
-    { collectionName: 'org-lindner_proj-schulcampus-ost', error: 'delete returned 500' },
+    { organizationId: 'org_01HNORDBAU', error: 'files: 503' },
+    { organizationId: 'org_01HLINDNER', error: 'files: 503' },
   ],
 }
 
@@ -102,7 +87,7 @@ function Preview(): JSX.Element {
 export default function PlatformMaintenanceDevPage(): JSX.Element {
   if (process.env.NODE_ENV !== 'development') notFound()
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Preview />
     </I18nProvider>
   )

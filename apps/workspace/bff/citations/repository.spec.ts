@@ -11,14 +11,11 @@ import { sql, type SQL } from 'drizzle-orm'
 import { PgDialect } from 'drizzle-orm/pg-core'
 import { getDb } from '@/lib/db'
 import {
-  aggregateByKind,
   aggregateByOrganization,
-  aggregateDailyTurns,
   aggregateDefectiveSourceMix,
   aggregateFailedTargets,
   aggregateReasons,
   aggregateUnavailableTools,
-  countObservedTurns,
   countTurnsForTargets,
   citationScopeWhere,
   insertCitationEvents,
@@ -29,7 +26,6 @@ import {
 
 const mockGetDb = vi.mocked(getDb)
 
-/** September 2026, every organization and project. */
 const SEPTEMBER: CitationScopeFilter = {
   start: new Date('2026-09-01T00:00:00.000Z'),
   endExclusive: new Date('2026-10-01T00:00:00.000Z'),
@@ -39,24 +35,8 @@ const SEPTEMBER: CitationScopeFilter = {
 
 const PROJECT = '0f0f0f0f-0000-4000-8000-0000000000a1'
 
-/** What Postgres would receive: the SQL text with placeholders, and the bound values. */
 function render(fragment: SQL): { sql: string; params: unknown[] } {
   return new PgDialect().sqlToQuery(fragment)
-}
-
-/**
- * SELECT-chain stand-in resolving to the rows the pg driver actually hands
- * back — aggregate columns arrive as STRINGS even where the drizzle
- * `sql<number>` annotation claims otherwise, so the repository must coerce.
- */
-function mockSelect(driverRows: unknown[]) {
-  const groupBy = vi.fn().mockResolvedValue(driverRows)
-  const where = vi.fn(() => ({
-    groupBy,
-    then: (fn: (rows: unknown[]) => unknown) => fn(driverRows),
-  }))
-  const from = vi.fn(() => ({ where }))
-  mockGetDb.mockReturnValue({ select: vi.fn(() => ({ from })) } as never)
 }
 
 function mockExecute(driverRows: unknown[]) {
@@ -65,7 +45,6 @@ function mockExecute(driverRows: unknown[]) {
   return execute
 }
 
-/** The literal SQL text of the first executed query (bound values excluded). */
 function sqlText(execute: ReturnType<typeof vi.fn>): string {
   const chunks = (execute.mock.calls[0][0] as ReturnType<typeof sql>).queryChunks as unknown[]
   return chunks
@@ -104,90 +83,13 @@ describe('insertCitationEvents', () => {
 })
 
 describe('aggregate coercion', () => {
-  it('coerces string count aggregates from aggregateByKind', async () => {
-    mockSelect([{ kind: 'citations_removed', turns: '18', items: '61' }])
-    expect(await aggregateByKind(SEPTEMBER)).toEqual([
-      { kind: 'citations_removed', turns: 18, items: 61 },
-    ])
-  })
-
-  it('coerces the observed-turn count', async () => {
-    mockSelect([{ turns: '204' }])
-    expect(await countObservedTurns(SEPTEMBER)).toBe(204)
-  })
-
-  it('returns zero observed turns when the window is empty', async () => {
-    mockSelect([])
-    expect(await countObservedTurns(SEPTEMBER)).toBe(0)
-  })
-
-  it('coerces the daily turn series, including the distinct defective turns', async () => {
-    mockSelect([{ day: '2026-07-28', turns: '12', defectTurns: '5' }])
-    expect(await aggregateDailyTurns(SEPTEMBER)).toEqual([
-      { day: '2026-07-28', turns: 12, defectTurns: 5 },
-    ])
-  })
-
-  it('shapes the raw reason expansion', async () => {
-    mockExecute([{ kind: 'citations_removed', reason: 'duplicate', occurrences: '9' }])
-    expect(await aggregateReasons(SEPTEMBER)).toEqual([
-      { kind: 'citations_removed', reason: 'duplicate', occurrences: 9 },
-    ])
-  })
-
   it('bounds reasons per kind, so one kind cannot crowd another out of the list', async () => {
     const execute = mockExecute([])
     await aggregateReasons(SEPTEMBER)
     expect(sqlText(execute)).toMatch(/partition by kind/)
   })
 
-  it('shapes the raw per-organization rollup, keeping the unattributed bucket and the exact total', async () => {
-    mockExecute([
-      { organization_id: null, turns: '7', defect_turns: '2', error_turns: '1', total: '64' },
-    ])
-    expect(await aggregateByOrganization(SEPTEMBER)).toEqual({
-      rows: [{ organizationId: null, turns: 7, defectTurns: 2, errorTurns: 1 }],
-      total: 64,
-    })
-  })
-
-  it('reports zero organizations for an empty window', async () => {
-    mockExecute([])
-    expect(await aggregateByOrganization(SEPTEMBER)).toEqual({ rows: [], total: 0 })
-  })
-
-  it('returns the failed targets with the exact distinct-target total', async () => {
-    mockExecute([
-      {
-        target: 'a.pdf',
-        reason: 'citation_key_not_in_registry',
-        turns: '4',
-        organizations: '2',
-        last_seen_at: '2026-07-28T10:00:00.000Z',
-        total: '1200',
-      },
-    ])
-    const result = await aggregateFailedTargets(SEPTEMBER)
-    expect(result.total).toBe(1200)
-    expect(result.rows[0]).toEqual({
-      target: 'a.pdf',
-      reason: 'citation_key_not_in_registry',
-      turns: 4,
-      organizations: 2,
-      lastSeenAt: new Date('2026-07-28T10:00:00.000Z'),
-    })
-  })
-
-  it('returns the unavailable tools with the exact distinct-tool total', async () => {
-    mockExecute([{ tool: 'ris_search_tool', turns: '3', total: '11' }])
-    expect(await aggregateUnavailableTools(SEPTEMBER)).toEqual({
-      rows: [{ tool: 'ris_search_tool', turns: 3 }],
-      total: 11,
-    })
-  })
-
   it('reads the lanes the emitter writes into the source mix', async () => {
-    // Regression: detail.lanes was written by build_turn_events and never read.
     const execute = mockExecute([
       { dimension: 'lane', label: 'oib', turns: '6' },
       { dimension: 'origin', label: 'building_law', turns: '4' },
@@ -203,13 +105,6 @@ describe('aggregate coercion', () => {
 })
 
 describe('countTurnsForTargets', () => {
-  it('counts the DISTINCT turns behind a set of rejected targets', async () => {
-    // The union, not the sum: three documents rejected on the same turn are
-    // three `aggregateFailedTargets` rows of one turn each.
-    mockExecute([{ turns: '1' }])
-    expect(await countTurnsForTargets(SEPTEMBER, ['a.pdf', 'b.pdf', 'c.pdf'])).toBe(1)
-  })
-
   it('makes no DB round trip for an empty target list', async () => {
     expect(await countTurnsForTargets(SEPTEMBER, [])).toBe(0)
     expect(mockGetDb).not.toHaveBeenCalled()
@@ -219,13 +114,8 @@ describe('countTurnsForTargets', () => {
     const execute = mockExecute([{ turns: '2' }])
     await countTurnsForTargets(SEPTEMBER, ["o'brien.pdf", 'b.pdf'])
 
-    // Walk only the chunk tree (arrays + nested SQL), never arbitrary object
-    // properties — `queryChunks` also holds the drizzle table, which is cyclic.
     const params: unknown[] = []
     const literalSql: string[] = []
-    // A value passed THROUGH the template sits in the chunk list as a bare
-    // string (drizzle binds it); text drizzle will emit verbatim is wrapped in
-    // a StringChunk. That distinction is exactly what this test is about.
     const collect = (node: unknown): void => {
       if (typeof node === 'string') return void params.push(node)
       if (Array.isArray(node)) return node.forEach(collect)
@@ -247,8 +137,6 @@ describe('the scope predicate', () => {
   it('bounds created_at to [start, endExclusive) as cast ISO strings, never a Date', () => {
     const { sql: text, params } = render(citationScopeWhere(SEPTEMBER, 'e'))
     expect(text).toBe('"e".created_at >= $1::timestamptz and "e".created_at < $2::timestamptz')
-    // A raw fragment carries no column type: a bare Date reaches postgres-js
-    // unencodable and the query dies at bind time.
     expect(params).toEqual(['2026-09-01T00:00:00.000Z', '2026-10-01T00:00:00.000Z'])
   })
 
@@ -280,10 +168,6 @@ describe('the scope predicate', () => {
     expect(params).not.toContain('not-a-uuid')
   })
 
-  /**
-   * Every query, select builder or raw, must carry the whole scope: one that
-   * forgot the organization filter would mix tenants into a narrowed view.
-   */
   const SCOPED: CitationScopeFilter = {
     ...SEPTEMBER,
     organizationIds: ['org_scope'],

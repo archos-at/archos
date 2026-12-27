@@ -1,28 +1,22 @@
 import 'server-only'
-/**
- * Piloti's writes through the MCP surface are proposals (ADR-0122, ADR-0105).
- *
- * When the in-product agent calls a WRITE operation of the catalog, nothing is
- * applied. `proposeOperation` files an `operation` proposal in the turn's
- * conversation, through the same service as every other kind (`createProposal`,
- * the one the internal proposals route calls), and a person accepts or dismisses
- * it on its card. Accepting runs the operation as the ACCEPTING person
- * (`lib/proposals/operation-applier.ts`), so the route's own authorization
- * decides, not the agent's.
- */
 
 import { ForbiddenError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
+import { FeatureDisabledError } from '@/lib/authz/feature-disabled-error'
+import { isFeatureEnabled } from '@/lib/authz/feature-flags'
+import type { ConversationDecision } from '@/lib/conversation-context/wire'
 import { withTenant } from '@/lib/db/tenant-context'
 import { createProposal } from '@/lib/proposals/service'
 import { MAX_OPERATION_SUMMARY_LENGTH, type OperationPayload } from '@/lib/proposals/types'
 import type { OperationInput } from './dispatch'
+import { withConversationOrigin } from './operation-origin'
 import type { AgentOperation } from './operation'
 import { proposalReachRefusal } from './conversation-audience'
+import { admitOwnShelfWrite } from './own-shelf-write'
 import { requireTargetsReadable, targetsOf, TooManyTargetsError } from './operation-targets'
+import { oneLine } from './print/cell'
 import { PRODUCT_NAME } from '@/lib/brand'
 
-/** Why a sensitive operation is never proposed, in words the model relays. */
 export function sensitiveProposalRefusal(op: Pick<AgentOperation, 'name'>): string {
   return (
     `${PRODUCT_NAME} cannot propose ${op.name}: it changes who may do what, touches the organization's secrets, ` +
@@ -30,15 +24,8 @@ export function sensitiveProposalRefusal(op: Pick<AgentOperation, 'name'>): stri
   )
 }
 
-/**
- * Most characters of a proposed call's input, as JSON. The card shows every
- * value in full before it can be accepted, so the input must be one a person
- * can read through; a longer one is refused before anything is filed, and the
- * model is told to split it or to leave the change to the person.
- */
 export const MAX_PROPOSED_INPUT_CHARS = 20_000
 
-/** Why an input is too long to propose, in words the model relays. */
 export function oversizedProposalRefusal(op: Pick<AgentOperation, 'name'>, length: number): string {
   return (
     `The input for ${op.name} is ${length} characters; a proposal the person reads in full on its card holds at most ` +
@@ -46,19 +33,11 @@ export function oversizedProposalRefusal(op: Pick<AgentOperation, 'name'>, lengt
   )
 }
 
-/** Longest value quoted from the input in the summary. */
 const VALUE_LENGTH = 60
-/** Most inputs named in the summary; the rest are counted, never dropped silently. */
 const MAX_FACTS = 4
 
-/** `text` cut to `max` characters, marked as cut. */
 export const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text)
 
-/**
- * One input as the summary names it. A scalar is quoted (clipped; the card shows
- * it in full); a list or an object is named with its size, so a nested value is
- * never left out of the line without a trace.
- */
 function factOf(key: string, value: unknown): string | null {
   if (value === undefined || value === null) return null
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
@@ -73,7 +52,6 @@ function factOf(key: string, value: unknown): string | null {
   return null
 }
 
-/** `key: value` for each entry of `record`, in order. */
 function factsOf(record: unknown): string[] {
   if (typeof record !== 'object' || record === null) return []
   if (Array.isArray(record)) return [factOf('body', record)].filter((fact): fact is string => fact !== null)
@@ -83,12 +61,6 @@ function factsOf(record: unknown): string[] {
   })
 }
 
-/**
- * A short English line for the person: the operation's own summary and its key
- * inputs, e.g. `Rename a document (name: Plan v2.pdf)`. Path parameters come
- * last because they are ids; the body's and the query's come first. Inputs past
- * the first few are counted (`+2 more`); the card lists every one in full.
- */
 export function summaryOfOperation(op: AgentOperation, input: OperationInput): string {
   const all = [...factsOf(input.body), ...factsOf(input.query), ...factsOf(input.params)]
   const facts = all.slice(0, MAX_FACTS)
@@ -97,50 +69,32 @@ export function summaryOfOperation(op: AgentOperation, input: OperationInput): s
   return clip(line, MAX_OPERATION_SUMMARY_LENGTH)
 }
 
-/**
- * File the proposal for `op` called with `input` by the agent acting for
- * `principal.session`'s person. Refused (422) when the operation only reads,
- * the input does not fit its schemas, or it is longer than a person can read
- * through on the card ({@link MAX_PROPOSED_INPUT_CHARS}). Refused (403) for an
- * operation with a `sensitivity`, before anything is filed. Refused (404) when
- * the call names a project, document, folder or conversation the person whose
- * turn it is may not read: otherwise a member's Piloti could put a change to a
- * project the member cannot see in front of an admin who can, and the admin's
- * click would apply it (a confused deputy). Refused (403) in a shared
- * conversation when it names a project outside the audience's reach
- * (`proposalReachRefusal`, ADR-0094): its card sits where every reader reads
- * it. A turn in no project files it on the
- * organization (0176). The same call repeated in the conversation, for the same
- * person, while the first proposal is still open files nothing and returns that
- * one. Runs in the person's tenant scope: the conversation, the open proposal
- * and the insert are tenant rows. Returns the proposal's id, which the card
- * carries, and the line the person will read.
- */
 export async function proposeOperation({
   principal,
   op,
   input,
+  summary: given,
 }: {
   principal: {
     session: AuthorizedSession
     conversationId?: string | null
     projectId?: string | null
-    /** The answer the turn is writing (`x-grid-answer-message-id`); stored as the proposal's origin message. */
     answerMessageId?: string | null
+    decision?: ConversationDecision | null
   }
   op: AgentOperation
   input: OperationInput
+  summary?: string
 }): Promise<{ proposalId: string; summary: string }> {
-  // A sensitive operation widens who may do what, touches the organization's
-  // secrets, or turns a control off. Accepting a proposal is one click on a card
-  // the agent worded, which is not the confirmation such a change needs, so
-  // Piloti files none (ADR-0122).
+  input = withConversationOrigin(op, input, principal.conversationId)
   if (op.sensitivity) throw new ForbiddenError(sensitiveProposalRefusal(op))
+  // Behind a feature the organization does not hold: refused as the route would refuse the call, before a
+  // proposal exists that could only fail when accepted.
+  if (op.feature && !isFeatureEnabled(principal.session, op.feature)) throw new FeatureDisabledError(op.feature)
   const stored: OperationPayload['input'] = {
     params: input.params,
     query: input.query,
     body: input.body,
-    // Kept, so accepting later still refuses to write over a version newer than the one the agent read.
     ...(input.ifMatch ? { ifMatch: input.ifMatch } : {}),
   }
   const length = JSON.stringify(stored).length
@@ -156,10 +110,11 @@ export async function proposeOperation({
     }
     throw error
   }
-  const summary = summaryOfOperation(op, input)
+  const summary = clip(oneLine(given ?? ''), MAX_OPERATION_SUMMARY_LENGTH) || summaryOfOperation(op, input)
   const payload: OperationPayload = { operation: op.name, input: stored, summary }
   const { session } = principal
   const row = await withTenant({ organizationId: session.organizationId, userId: session.userId }, async () => {
+    const ownShelfOf = await admitOwnShelfWrite(principal, op, input, targets)
     await requireTargetsReadable(session, targets)
     const outsideReach = await proposalReachRefusal(principal, targets)
     if (outsideReach) throw new ForbiddenError(outsideReach)
@@ -169,6 +124,7 @@ export async function proposeOperation({
       payload,
       conversationId: principal.conversationId ?? null,
       answerMessageId: principal.answerMessageId ?? null,
+      ...(ownShelfOf ? { ownShelfOf } : {}),
     })
   })
   return { proposalId: row.id, summary }

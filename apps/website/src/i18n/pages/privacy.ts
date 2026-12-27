@@ -1,35 +1,4 @@
-/**
- * Copy of the privacy policy, both locales. `{name}` is the brand name, filled by
- * `withName`. `{legalEntity}`, `{street}`, `{postalCode}`, `{city}` are filled from
- * identity, and `{email}` and `{dsb}` become links, all by the view. Text and labels only.
- *
- * The analytics rows describe exactly what `runtime/web-analytics.mjs` configures
- * (PostHog EU, cookieless until consent, `opt_in_capturing` on "Accept", replay
- * with every input and text masked, Do Not Track honoured) and what the PostHog
- * project is set to (read 2026-10-29: IP addresses discarded, replay kept 30
- * days and recorded only on its triggers, cookieless server hash mode to be
- * "stateful"). The storage keys are the ones posthog-js writes (README,
- * "Analytics"). Change them together.
- *
- * "(vormals Piloti)" / "(formerly Piloti)" is deliberate (owner decision D23):
- * the former name, once, for legal continuity. It is the one place it may stay.
- *
- * A row with `when: 'linkedin'` is shown only while a LinkedIn URL is set
- * (`src/lib/social.ts`).
- *
- * TODO(owner): three values could not be read from configuration and are worded
- * without a number until legal review fills them in:
- * 1. Server log retention ("Aufruf der Website"): deploy/ configures no access-log
- *    retention for the website; confirm what the hosting provider and the cluster
- *    keep, and for how long.
- * 2. Analytics retention ("Reichweitenmessung"): the PostHog plan's retention
- *    for events is not readable without billing access. The app's own notice
- *    says 12 months for its events; confirm and align both.
- * 3. Enquiries ("Kontakt- und Demoanfragen"): no deletion period is defined
- *    for the sales inbox.
- * Also for legal review: legitimate interest as the basis for the cookieless
- * counting before a choice.
- */
+// The analytics rows match the PostHog project as read 2026-10-29: IP addresses discarded, replay kept 30 days on triggers only.
 const de = {
   meta: {
     title: 'Datenschutz',
@@ -37,7 +6,7 @@ const de = {
   },
   hero: {
     title: 'Datenschutz.',
-    text: 'Wie wir personenbezogene Daten auf dieser Website und in {name} (vormals Piloti) verarbeiten. Stand: 30.10.2026.',
+    text: 'Wie wir personenbezogene Daten auf dieser Website und in {name} (vormals Piloti) verarbeiten. Stand: 24.12.2026.',
   },
   notice: '',
   responsible: {
@@ -58,7 +27,7 @@ const de = {
       {
         key: 'Reichweitenmessung ohne Cookies',
         value:
-          'Mit PostHog messen wir, wie die Website genutzt wird: aufgerufene Seiten, Verweildauer und Scrolltiefe, Klicks und ihre Position auf der Seite, abgeschickte Formulare und gestartete Videos, Ladezeiten und technische Fehler, die verweisende Seite und Kampagnenangaben in der Adresse, Gerätetyp und Browser. Was Sie in Formularfelder eingeben, erfassen wir nicht. Solange Sie nicht zugestimmt haben, geschieht das ohne Cookies und ohne Speicher in Ihrem Browser: Um Besuche zu zählen, bildet PostHog aus IP-Adresse, Browserangaben und einem täglich wechselnden Zufallswert eine Kennung. Die IP-Adresse selbst wird nicht gespeichert, und wir verknüpfen die Daten nicht mit Ihrer Person. Sendet Ihr Browser „Do Not Track“, messen wir nichts. Rechtsgrundlage: berechtigtes Interesse an einer verständlichen und gut funktionierenden Website, Art. 6 Abs. 1 lit. f DSGVO. Anbieter: PostHog, Inc., Speicherort: EU. Wir speichern die Daten nur so lange, wie wir sie für die Auswertung brauchen.',
+          'Mit PostHog messen wir, wie die Website genutzt wird: aufgerufene Seiten, Verweildauer und Scrolltiefe, Klicks und ihre Position auf der Seite, abgeschickte Formulare und gestartete Videos, Ladezeiten und technische Fehler, die verweisende Seite und Kampagnenangaben in der Adresse, Gerätetyp und Browser. Was Sie in Formularfelder eingeben, erfassen wir nicht; von einer Anfrage über ein Formular zählt die Website nur, welches Formular in welcher Sprache abgeschickt wurde und ob die Zustellung gelang, ohne Bezug zu Ihrer Person. Solange Sie nicht zugestimmt haben, geschieht das ohne Cookies und ohne Speicher in Ihrem Browser: Um Besuche zu zählen, bildet PostHog aus IP-Adresse, Browserangaben und einem täglich wechselnden Zufallswert eine Kennung. Die IP-Adresse selbst wird nicht gespeichert, und wir verknüpfen die Daten nicht mit Ihrer Person. Sendet Ihr Browser „Do Not Track“, messen wir nichts. Rechtsgrundlage: berechtigtes Interesse an einer verständlichen und gut funktionierenden Website, Art. 6 Abs. 1 lit. f DSGVO. Anbieter: PostHog, Inc., Speicherort: EU. Wir speichern die Daten nur so lange, wie wir sie für die Auswertung brauchen.',
       },
       {
         key: 'Mit Ihrer Zustimmung',
@@ -78,7 +47,7 @@ const de = {
       {
         key: 'Kontakt- und Demoanfragen',
         value:
-          'Die Formulare senden nichts an uns: Beim Absenden öffnet sich Ihr E-Mail-Programm mit einer vorbereiteten Nachricht, die Sie selbst abschicken. Was Sie uns so schreiben (Name, E-Mail-Adresse, Büro, Funktion, Bürogröße, Land, Nachricht), verwenden wir, um Ihre Anfrage zu beantworten. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (vorvertragliche Maßnahmen) bzw. lit. f. Kommt kein Vertrag zustande, löschen wir die Angaben, wenn die Anfrage erledigt ist und keine Aufbewahrungspflicht besteht.',
+          'Beim Absenden übermittelt die Website Ihre Angaben (Name, E-Mail-Adresse, Büro, Funktion, Bürogröße, Land, Nachricht) per E-Mail an uns und schickt Ihnen eine Bestätigung an die angegebene Adresse. Ist unser Kundenverwaltungssystem (CRM) angebunden, legen wir Ihre Anfrage zudem dort an. Kann die Website gerade nicht senden, öffnet sich stattdessen Ihr E-Mail-Programm mit einer vorbereiteten Nachricht, die Sie selbst abschicken. Wir verwenden Ihre Angaben, um Ihre Anfrage zu beantworten. Damit niemand die Formulare missbraucht, begrenzen wir anhand Ihrer IP-Adresse, wie oft gesendet werden kann; die IP-Adresse speichern wir dabei nicht dauerhaft. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO (vorvertragliche Maßnahmen) bzw. lit. f. Kommt kein Vertrag zustande, löschen wir die Angaben, wenn die Anfrage erledigt ist und keine Aufbewahrungspflicht besteht.',
       },
       {
         key: 'Newsletter',
@@ -107,6 +76,11 @@ const de = {
           'In der Anwendung selbst setzen wir PostHog anders ein als auf dieser Website. Was dort erfasst wird und wie Sie es abschalten, steht in den Datenschutzhinweisen in {name}.',
       },
       {
+        key: '{name} in Archicad',
+        value:
+          'Ist {name} in Archicad auf einem Rechner eingerichtet, meldet der Rechner {name}, wie die Verbindung läuft: Betriebssystem, die Versionen von Connector, Add-on und Archicad, die Sprache von Archicad, wie eine Installation ausging, ob Aufrufe gelangen und wie lange sie dauerten, und technische Fehler mit der Stelle im Programm, an der sie auftraten. Die Meldungen gehen nur an {name}, nie direkt an einen Dienstleister; {name} gibt sie an die Produktanalyse (PostHog, Speicherort EU) weiter, mit der Kennung des Büros und der Person, die den Rechner verbunden hat. Nie gemeldet werden Inhalte eines Modells, Namen und Texte aus einem Projekt, Projektnamen, Dateipfade, Fragen und Antworten. Die IT des Büros legt für jeden Rechner fest, was gemeldet wird: alles Genannte, nur Fehler samt Betriebssystem und Versionen, oder nichts (Einstellung „Telemetry“ der Rechnerrichtlinie mit den Werten „on“, „errors“ und „off“; ohne Einstellung gilt „on“). Kann die Palette in Archicad die Einstellung nicht lesen, etwa weil der Connector fehlt, meldet sie nur Fehler. Die Palette in Archicad wird nie aufgezeichnet; in einer Aufzeichnung der Anwendung im Browser erscheinen Modelländerungen und Bilder eines Geschosses als leere Flächen. Rechtsgrundlage: berechtigtes Interesse an einer verlässlichen Verbindung zu Archicad, Art. 6 Abs. 1 lit. f DSGVO. Ereignisse bleiben bis zu 12 Monate.',
+      },
+      {
         key: 'Projektdaten der Büros',
         value:
           'Pläne, Modelle, Unterlagen und Fragen an {name} verarbeiten wir im Auftrag des Büros nach Art. 28 DSGVO. Verantwortlich für diese Daten ist das Büro. Welche Unterauftragsverarbeiter wir dafür einsetzen, regelt der Auftragsverarbeitungsvertrag mit dem Büro. Wir trainieren keine KI-Modelle mit den Daten Ihres Büros.',
@@ -119,7 +93,7 @@ const de = {
       {
         key: 'Auftragsverarbeiter',
         value:
-          'Für Website, Anfragen und Konten setzen wir Dienstleister ein: Hosting-Anbieter, Anmeldedienst, Produktanalyse und E-Mail-Dienst. Alle sind vertraglich nach Art. 28 DSGVO gebunden.',
+          'Für Website, Anfragen und Konten setzen wir Dienstleister ein: Hosting-Anbieter, Anmeldedienst, Produktanalyse, E-Mail-Dienst und Kundenverwaltung (CRM). Alle sind vertraglich nach Art. 28 DSGVO gebunden.',
       },
       {
         key: 'Drittländer',
@@ -165,7 +139,7 @@ const en: typeof de = {
   },
   hero: {
     title: 'Privacy.',
-    text: 'How we process personal data on this website and in {name} (formerly Piloti). Last updated: 30 October 2026.',
+    text: 'How we process personal data on this website and in {name} (formerly Piloti). Last updated: 24 December 2026.',
   },
   notice: 'This translation is provided for convenience; the German version is legally binding.',
   responsible: {
@@ -186,7 +160,7 @@ const en: typeof de = {
       {
         key: 'Audience measurement without cookies',
         value:
-          'We use PostHog to measure how the website is used: pages viewed, time on page and scroll depth, clicks and where on the page they land, forms sent and videos started, loading times and technical errors, the referring page and campaign details in the address, device type and browser. We do not record what you type into form fields. As long as you have not consented, this happens without cookies and without storage in your browser: to count visits, PostHog derives an identifier from the IP address, browser details and a random value that changes every day. The IP address itself is not stored, and we do not link the data to you as a person. If your browser sends “Do Not Track”, we measure nothing. Legal basis: legitimate interest in a clear and well-functioning website, Art. 6(1)(f) GDPR. Provider: PostHog, Inc., storage location: EU. We keep the data only as long as we need it for the analysis.',
+          'We use PostHog to measure how the website is used: pages viewed, time on page and scroll depth, clicks and where on the page they land, forms sent and videos started, loading times and technical errors, the referring page and campaign details in the address, device type and browser. We do not record what you type into form fields; of an enquiry sent through a form, the website counts only which form was sent in which language and whether delivery succeeded, with no link to you. As long as you have not consented, this happens without cookies and without storage in your browser: to count visits, PostHog derives an identifier from the IP address, browser details and a random value that changes every day. The IP address itself is not stored, and we do not link the data to you as a person. If your browser sends “Do Not Track”, we measure nothing. Legal basis: legitimate interest in a clear and well-functioning website, Art. 6(1)(f) GDPR. Provider: PostHog, Inc., storage location: EU. We keep the data only as long as we need it for the analysis.',
       },
       {
         key: 'With your consent',
@@ -206,7 +180,7 @@ const en: typeof de = {
       {
         key: 'Contact and demo requests',
         value:
-          'The forms send nothing to us: sending opens your email program with a prepared message that you send yourself. We use what you write to us this way (name, email address, office, function, office size, country, message) to answer your enquiry. Legal basis: Art. 6(1)(b) GDPR (pre-contractual measures) or Art. 6(1)(f) GDPR. If no contract comes into being, we delete the details once the enquiry has been dealt with and no retention obligation applies.',
+          'When you send a form, the website passes your details (name, email address, office, function, office size, country, message) to us by email and sends you a confirmation at the address you give. Where our customer relationship management system (CRM) is connected, we also record your enquiry there. If the website cannot send at that moment, your email program opens instead with a prepared message that you send yourself. We use your details to answer your enquiry. To stop the forms being misused, we limit how often they can be sent, based on your IP address; we do not store the IP address permanently for this. Legal basis: Art. 6(1)(b) GDPR (pre-contractual measures) or Art. 6(1)(f) GDPR. If no contract comes into being, we delete the details once the enquiry has been dealt with and no retention obligation applies.',
       },
       {
         key: 'Newsletter',
@@ -235,6 +209,11 @@ const en: typeof de = {
           'Inside the application we use PostHog differently from this website. What is recorded there and how to switch it off is set out in the privacy notice in {name}.',
       },
       {
+        key: '{name} in Archicad',
+        value:
+          'Where {name} in Archicad is set up on a computer, the computer tells {name} how the connection runs: operating system, the versions of the connector, the add-on and Archicad, the language of Archicad, how an installation ended, whether calls succeeded and how long they took, and technical errors with the place in the program where they occurred. These reports go only to {name}, never directly to a service provider; {name} passes them on to product analytics (PostHog, storage location EU), with the identifier of the office and of the person who connected the computer. Never reported are the contents of a model, names and texts from a project, project names, file paths, questions and answers. The office’s IT decides for each computer what is reported: all of the above, only errors with the operating system and versions, or nothing (the setting “Telemetry” of the computer policy, with the values “on”, “errors” and “off”; without a setting, “on” applies). Where the palette in Archicad cannot read the setting, for example because the connector is missing, it reports only errors. The palette in Archicad is never recorded; in a recording of the application in the browser, model changes and pictures of a story appear as empty areas. Legal basis: legitimate interest in a reliable connection to Archicad, Art. 6(1)(f) GDPR. Events are kept up to 12 months.',
+      },
+      {
         key: 'Project data of the offices',
         value:
           'We process plans, models, documents and questions to {name} on behalf of the office under Art. 28 GDPR. The office is the controller for this data. Which sub-processors we use for this is set out in the data processing agreement with the office. We do not train AI models on your office’s data.',
@@ -247,7 +226,7 @@ const en: typeof de = {
       {
         key: 'Processors',
         value:
-          'For the website, enquiries and accounts we use service providers: a hosting provider, an authentication service, a product analytics service and an email service. All of them are bound by contract under Art. 28 GDPR.',
+          'For the website, enquiries and accounts we use service providers: a hosting provider, an authentication service, a product analytics service, an email service and a customer relationship management (CRM) service. All of them are bound by contract under Art. 28 GDPR.',
       },
       {
         key: 'Third countries',

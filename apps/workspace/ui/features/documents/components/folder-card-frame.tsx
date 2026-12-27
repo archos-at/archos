@@ -2,34 +2,47 @@
 
 import type { JSX, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
+import { rovingKey, useRovingItem } from '../hooks/use-roving-focus'
+import { opensInNewTabOnMiddleClick } from '../lib/explorer-link'
 
-/** The folder tile's glyph column: as tall as its two lines, so the glyph centres on them. */
 export const FOLDER_WELL = 'flex h-9 shrink-0 items-center'
 
-/** A folder tile's body: a white sheet with its edge and elevation 1, the documents' material (paper on a desk). */
 export const FOLDER_SHEET = 'rounded-surface bg-sheet shadow-sm'
 
-/** The tile's open button, or a plain box with the same layout while the name is being edited. */
 export function FolderCardFrame({
+  folderId,
+  name,
   editing,
   onOpen,
   openLabel,
+  title,
+  pressed,
   children,
 }: {
+  folderId: string
+  name?: string
   editing: boolean
   onOpen: () => void
   openLabel: string
+  title?: string
+  pressed?: boolean
   children: ReactNode
 }): JSX.Element {
+  const roving = useRovingItem(rovingKey('folder', folderId), name)
   if (editing) return <div className={cn(FOLDER_SHEET, 'flex h-full w-full flex-row items-center text-left')}>{children}</div>
   return (
-    <button data-attr="files-open"
-      type="button"
-      onClick={onOpen}
-      aria-label={openLabel}
-      className={cn(FOLDER_SHEET, 'flex h-full w-full flex-row items-center text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50')}
-    >
+    <div className={cn(FOLDER_SHEET, 'relative flex h-full w-full flex-row items-center text-left transition-colors duration-quick ease-out group-hover:bg-sheet-hover motion-reduce:transition-none')}>
       {children}
-    </button>
+      <button data-attr="files-open"
+        type="button"
+        {...roving}
+        onClick={onOpen}
+        onAuxClick={opensInNewTabOnMiddleClick({ folderId })}
+        aria-label={openLabel}
+        title={title}
+        aria-pressed={pressed}
+        className="absolute inset-0 rounded-surface focus-visible:ring-2 focus-visible:ring-ring/50"
+      />
+    </div>
   )
 }

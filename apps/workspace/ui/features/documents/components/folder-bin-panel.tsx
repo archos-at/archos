@@ -1,19 +1,8 @@
 'use client'
 
-/**
- * A project's Papierkorb (ADR-0088): the folders deleted in it and the
- * documents sent there on their own, who deleted each and when, when its purge
- * runs, and what the reader may do — restore (a folder with its access, its
- * subfolders and documents; a document to the folder it came from), and
- * „Endgültig löschen" for project admins.
- *
- * Only folders the reader may read are listed; the server filters, and checks
- * every action again.
- */
-
 import { fileExtensionLabel } from '../document-kind'
-import { useCallback, useState, type JSX } from 'react'
-import { AlertTriangle, Folder, MoreHorizontal, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useState, type JSX } from 'react'
+import { AlertTriangle, Folder, MoreHorizontal, NotebookText, RefreshCw, RotateCcw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   FolderBinRequestError,
@@ -25,50 +14,75 @@ import {
   type FolderBinListing,
 } from '@/adapters/api/folder-bin-client'
 import { ActionMenu } from '@/components/ui/action-menu'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Button } from '@/components/ui/button'
-import { ROW_HAIRLINE, ROW_REVEAL } from '@/components/ui/row-hairline'
+import { ROW_GLYPH_PRESS, ROW_HAIRLINE, ROW_REVEAL } from '@/components/ui/row-hairline'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Spinner } from '@/components/ui/spinner'
 import { Item, ItemActions, ItemContent, ItemDescription, ItemMedia, ItemTitle } from '@/components/ui/item'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { CLAUSE_JOIN, formatCalendarDate } from '@/lib/format'
-import { FOLDER_NAME_TAKEN_REASON } from '@/lib/projects/folder-bin-codes'
+import { CLAUSE_JOIN, formatDate } from '@/lib/format'
+import type { DocumentShelf } from '@/lib/documents/shelf'
+import { FOLDER_LIST_DELETED_REASON, FOLDER_NAME_TAKEN_REASON, RESTORE_FOLDER_FIRST_REASON } from '@/lib/projects/folder-bin-codes'
+import { binPathOf } from '@/lib/projects/folder-bin-wire'
+import { useBinEntryRuns } from '../hooks/use-bin-entry-runs'
+import { documentsRestored } from '../lib/restored-documents'
+import { FolderBinToolbar, binShelfCopyKey, restorableIds } from './folder-bin-toolbar'
 
 export interface FolderBinPanelProps {
-  projectId: string
-  /** The listing the page read on the server; the panel re-reads after every action. */
-  initial: FolderBinListing | null
+  shelf: DocumentShelf
 }
 
-export function FolderBinPanel({ projectId, initial }: FolderBinPanelProps): JSX.Element {
+export function FolderBinPanel({ shelf }: FolderBinPanelProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
-  const [listing, setListing] = useState<FolderBinListing | null>(initial)
-  const [loadFailed, setLoadFailed] = useState(initial === null)
+  const binPath = binPathOf(shelf)
+  const [listing, setListing] = useState<FolderBinListing | null>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [purging, setPurging] = useState<FolderBinEntry | null>(null)
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
 
-  const date = (iso: string): string => formatCalendarDate(iso, locale)
+  const date = (iso: string): string => formatDate(iso, locale)
 
   const [loadingMore, setLoadingMore] = useState(false)
 
   const reload = useCallback(async () => {
     try {
-      setListing(await listFolderBin(projectId))
+      setListing(await listFolderBin(binPath))
       setLoadFailed(false)
     } catch {
       setLoadFailed(true)
     }
-  }, [projectId])
+  }, [binPath])
+  useEffect(() => {
+    void reload()
+  }, [reload])
+  const runs = useBinEntryRuns(shelf, reload)
+  const pick = (folderId: string, on: boolean): void =>
+    setPicked((now) => {
+      const next = new Set(now)
+      if (on) next.add(folderId)
+      else next.delete(folderId)
+      return next
+    })
 
   const loadMore = async (): Promise<void> => {
     if (!listing?.nextCursor) return
     setLoadingMore(true)
     try {
-      const next = await listFolderBin(projectId, listing.nextCursor)
-      setListing({ ...next, entries: [...listing.entries, ...next.entries] })
+      const next = await listFolderBin(binPath, listing.nextCursor)
+      setListing((now) => {
+        if (!now) return next
+        const shown = new Set(now.entries.map((entry) => entry.folderId))
+        return {
+          ...now,
+          entries: [...now.entries, ...next.entries.filter((entry) => !shown.has(entry.folderId))],
+          nextCursor: next.nextCursor,
+        }
+      })
     } catch {
       toast.error(t('bin.loadError'))
     } finally {
@@ -76,28 +90,30 @@ export function FolderBinPanel({ projectId, initial }: FolderBinPanelProps): JSX
     }
   }
 
+  const whyNotRestored = (error: unknown, { name, document }: FolderBinEntry): string => {
+    const { reason = null, folderName = null } = error instanceof FolderBinRequestError ? error : {}
+    if (reason === FOLDER_NAME_TAKEN_REASON) return t('bin.restoreNameTaken', { name })
+    if (reason === 'folder-read-only') return t('bin.restoreReadOnly')
+    if (reason === RESTORE_FOLDER_FIRST_REASON) return t('bin.restoreFolderFirst', { name, folder: folderName ?? '' })
+    if (reason === FOLDER_LIST_DELETED_REASON) return t('bin.restoreListDeleted', { name, folder: folderName ?? '' })
+    return t(document ? 'bin.forDocument.restoreError' : 'bin.restoreError')
+  }
+
   const restore = async (entry: FolderBinEntry): Promise<void> => {
     setBusyId(entry.folderId)
     try {
-      // A document binned on its own goes back to its folder, not as a folder of its own.
       const restored = entry.document
         ? await restoreDocument(entry.document.id)
-        : await restoreFolder(projectId, entry.folderId)
+        : await restoreFolder(binPath, entry.folderId)
       toast.success(
         restored.restoredTo === 'root'
-          ? t('bin.restoredToRoot', { name: entry.name })
+          ? t(binShelfCopyKey(shelf, 'restoredToRoot'), { name: entry.name })
           : t('bin.restored', { name: entry.name })
       )
+      documentsRestored()
       await reload()
     } catch (error) {
-      const reason = error instanceof FolderBinRequestError ? error.reason : null
-      toast.error(
-        reason === FOLDER_NAME_TAKEN_REASON
-          ? t('bin.restoreNameTaken', { name: entry.name })
-          : reason === 'folder-read-only'
-            ? t('bin.restoreReadOnly')
-            : t('bin.restoreError')
-      )
+      toast.error(whyNotRestored(error, entry))
     } finally {
       setBusyId(null)
     }
@@ -107,20 +123,29 @@ export function FolderBinPanel({ projectId, initial }: FolderBinPanelProps): JSX
     if (!purging) return
     const entry = purging
     try {
-      await purgeFolderNow(projectId, entry.folderId)
+      await purgeFolderNow(binPath, entry.folderId)
       toast.success(t('bin.purged', { name: entry.name }))
       await reload()
     } catch (error) {
       const held = error instanceof FolderBinRequestError && error.reason === 'legal_hold'
-      toast.error(held ? t('bin.held') : t('bin.purgeError'))
+      const reason = held ? 'held' : 'purgeError'
+      toast.error(t(entry.document ? `bin.forDocument.${reason}` : `bin.${reason}`))
       throw error
     }
   }
 
 
+  if (!listing && !loadFailed) {
+    return (
+      <div className={BIN_FRAME} data-testid="folder-bin-loading">
+        <Spinner size="sm" className="self-center" />
+      </div>
+    )
+  }
+
   if (loadFailed || !listing) {
     return (
-      <div className={BIN_PAGE}>
+      <div className={BIN_FRAME}>
         <EmptyState
           variant="bare"
           icon={AlertTriangle}
@@ -138,25 +163,40 @@ export function FolderBinPanel({ projectId, initial }: FolderBinPanelProps): JSX
   }
 
   return (
-    <div className={BIN_PAGE} data-testid="folder-bin">
+    <div className={BIN_FRAME} data-testid="folder-bin">
+      {listing.entries.length > 0 && (
+        <FolderBinToolbar
+          listing={listing}
+          picked={new Set(restorableIds(listing.entries).filter((id) => picked.has(id)))}
+          onPick={(ids) => setPicked(new Set(ids))}
+          runs={runs}
+        />
+      )}
       {listing.entries.length === 0 ? (
         <EmptyState variant="bare" icon={Trash2} title={t('bin.empty')} description={t('bin.emptyHint')} />
       ) : (
-        // Rows on the page, no box, a hairline between two; they bleed by their inset so the glyphs stand on the edge.
-        // 880px of text at most: across the 1216px column the restore press stood a screen's width from the name.
         <ul className="-mx-4 flex max-w-[calc(880px+2rem)] flex-col">
           {listing.entries.map((entry) => {
             const meta = binMetaLine(entry, t, date)
             return (
-              // A row is a name and one meta line, 56px (paper on a desk: never three lines at desk width). The one
-              // visible action stands on the column's right edge, a raised press; on a phone it is a 44px glyph on the
-              // name's line.
-              <Item key={entry.folderId} as="li" className={`group/row items-center gap-3 rounded-surface py-2.5 hover:bg-desk [--row-end:16px] [--row-text:60px] ${ROW_HAIRLINE}`} /* the line from the name (16px inset, 32px column, 12px gap) */ data-testid={`bin-entry-${entry.folderId}`}>
+              <Item key={entry.folderId} as="li" className={`group/row items-center gap-3 rounded-surface py-2.5 hover:bg-hover [--row-end:16px] [--row-text:60px] ${ROW_HAIRLINE}`} /* the line from the name (16px inset, 32px column, 12px gap) */ data-testid={`bin-entry-${entry.folderId}`}>
                 {/* The list's 32px column: a document's format in words, as the file list writes it, a folder's glyph. */}
+                {entry.canRestore && (
+                  <Checkbox
+                    className="self-start mt-0.5"
+                    checked={picked.has(entry.folderId)}
+                    onCheckedChange={(on) => pick(entry.folderId, on === true)}
+                    aria-label={t('bin.selectEntry', { name: entry.name })}
+                    data-testid={`bin-select-${entry.folderId}`}
+                    data-attr="bin-entry-select"
+                  />
+                )}
                 <ItemMedia className="h-5 w-8 justify-start self-start" /* on the edge and on the name's line */>
-                  {entry.document ? (
+                  {entry.document?.isPage ? (
+                    <NotebookText className="text-muted-foreground size-4" aria-hidden data-testid={`bin-page-${entry.folderId}`} />
+                  ) : entry.document ? (
                     <span className="text-muted-foreground text-[11px] font-medium uppercase" aria-hidden>
-                      {fileExtensionLabel(entry.name) || '—'}
+                      {fileExtensionLabel(entry.document.name) || '—'}
                     </span>
                   ) : (
                     <Folder className="text-muted-foreground size-4" aria-hidden />
@@ -198,6 +238,7 @@ export function FolderBinPanel({ projectId, initial }: FolderBinPanelProps): JSX
                           className={`text-muted-foreground size-8 pointer-coarse:size-11 ${ROW_REVEAL}`}
                           aria-label={t('bin.purge')}
                           data-testid={`bin-actions-${entry.folderId}`}
+                          data-attr="bin-folder-menu"
                         >
                           <MoreHorizontal className="size-4" aria-hidden />
                         </Button>
@@ -210,6 +251,7 @@ export function FolderBinPanel({ projectId, initial }: FolderBinPanelProps): JSX
                           icon: Trash2,
                           variant: 'destructive',
                           testId: `bin-purge-${entry.folderId}`,
+                          attr: 'bin-folder-purge',
                           onSelect: () => setPurging(entry),
                         },
                       ]}
@@ -218,7 +260,7 @@ export function FolderBinPanel({ projectId, initial }: FolderBinPanelProps): JSX
                   {/* Where the press would be, the reason it is not, in one muted line: a hole in the press column was a question. */}
                   {!entry.canRestore && entry.restoreBlocked && (
                     <span className="text-muted-foreground text-meta max-sm:hidden whitespace-nowrap" data-testid={`bin-blocked-${entry.folderId}`}>
-                      {t(`bin.restoreBlocked.${entry.restoreBlocked}`)}
+                      {t(`bin.restoreBlockedShort.${entry.restoreBlocked}`)}
                     </span>
                   )}
                   {/* Every row offers the same action, so at rest it is a ghost glyph and the labelled press comes
@@ -228,11 +270,12 @@ export function FolderBinPanel({ projectId, initial }: FolderBinPanelProps): JSX
                     <Button
                       variant="secondary"
                       size="sm"
-                      className={RESTORE_PRESS}
+                      className={ROW_GLYPH_PRESS}
                       aria-label={t('bin.restore')}
                       disabled={busyId === entry.folderId}
                       onClick={() => void restore(entry)}
                       data-testid={`bin-restore-${entry.folderId}`}
+                      data-attr="bin-folder-restore"
                     >
                       <RotateCcw className="size-3.5" aria-hidden />
                       <span className="sr-only pointer-fine:group-hover/row:not-sr-only pointer-fine:group-focus-within/row:not-sr-only">{t('bin.restore')}</span>
@@ -254,7 +297,7 @@ export function FolderBinPanel({ projectId, initial }: FolderBinPanelProps): JSX
         open={purging !== null}
         onOpenChange={(open) => (open ? undefined : setPurging(null))}
         title={t('bin.purgeTitle', { name: purging?.name ?? '' })}
-        description={t('bin.purgeDescription', { documents: purging?.documents ?? 0 })}
+        description={purging ? purgeDescription(purging, shelf, t) : ''}
         confirmLabel={t('bin.purge')}
         cancelLabel={t('bin.cancel')}
         onConfirm={purge}
@@ -264,18 +307,22 @@ export function FolderBinPanel({ projectId, initial }: FolderBinPanelProps): JSX
   )
 }
 
-/**
- * A row's one meta line: what a folder holds (a document's format column already says what it is), who deleted it and
- * when, and when it goes or what is happening to it. Lower case after the first clause; the row capitalises its first
- * letter.
- */
+function purgeDescription(entry: FolderBinEntry, shelf: DocumentShelf, t: Translator): string {
+  if (!entry.document) return t(binShelfCopyKey(shelf, 'purgeDescription'), { documents: entry.documents })
+  const gone =
+    entry.subpages > 0
+      ? t('bin.forDocument.purgeWithSubpages', { count: entry.subpages })
+      : t('bin.forDocument.purgeDescription')
+  return shelf.kind === 'project' ? `${gone} ${t('bin.forDocument.purgeDerived')}` : gone
+}
+
 function binMetaLine(
   entry: FolderBinEntry,
   t: Translator,
   date: (iso: string) => string,
 ): { text: string; lead: string; fate: string; phone: string[][] } {
   const contents = entry.document
-    ? null
+    ? entry.subpages > 0 && t('bin.contentsSubpages', { count: entry.subpages })
     : [
         entry.documents > 0 && t('bin.contentsDocuments', { count: entry.documents }),
         entry.folders > 0 && t('bin.contentsFolders', { count: entry.folders }),
@@ -288,23 +335,12 @@ function binMetaLine(
   const fate =
     entry.status === 'purging' ? t('bin.purging') : entry.status === 'failed' ? t('bin.failed') : t('bin.purgeOn', { date: date(entry.purgeAfter) })
   const lead = [contents, deleted].filter(Boolean).join(CLAUSE_JOIN)
-  // A phone's two lines: what it holds (a document: when it was deleted), then what stays and by whom, or why it
-  // cannot come back.
   const blocked = !entry.canRestore && entry.restoreBlocked ? t(`bin.restoreBlockedShort.${entry.restoreBlocked}`) : null
   const phone = [
-    [contents ?? t('bin.deletedOn', { date: date(entry.deletedAt) })],
+    [contents || t('bin.deletedOn', { date: date(entry.deletedAt) })],
     [fate, blocked ?? entry.deletedBy.name].filter((clause): clause is string => Boolean(clause)),
   ]
   return { text: `${lead}${CLAUSE_JOIN}${fate}`, lead, fate, phone }
 }
 
-/**
- * The restore press: on a fine pointer a ghost glyph at rest (no fill, no edge, muted), the raised labelled press while
- * its row is hovered or holds focus; on a coarse pointer the 44px glyph with its edge, as there is no hover.
- */
-const RESTORE_PRESS =
-  'pointer-coarse:size-11 pointer-coarse:px-0 pointer-fine:w-8 pointer-fine:px-0 pointer-fine:text-muted-foreground pointer-fine:shadow-none pointer-fine:bg-transparent pointer-fine:group-hover/row:w-auto pointer-fine:group-hover/row:px-3.5 pointer-fine:group-hover/row:text-foreground pointer-fine:group-hover/row:bg-sheet pointer-fine:group-hover/row:shadow-press pointer-fine:group-focus-within/row:w-auto pointer-fine:group-focus-within/row:px-3.5 pointer-fine:group-focus-within/row:text-foreground pointer-fine:group-focus-within/row:bg-sheet pointer-fine:group-focus-within/row:shadow-press dark:pointer-fine:group-hover/row:bg-transparent dark:pointer-fine:group-focus-within/row:bg-transparent'
-
-
-/** The listing's container and edges (1280px, 32px; 16px on a phone), as every Dateien tab keeps them. */
-const BIN_PAGE = 'flex listing-container flex-col gap-6 px-4 pb-4 md:px-8' // starts under the tabs, as every tab
+const BIN_FRAME = 'flex flex-col gap-6'

@@ -1,38 +1,43 @@
-/**
- * Who may read and change a shelf — the ONE place the project's and the
- * Archiv's authorization are told apart (ADR-0078).
- *
- * Everything else about filing — folders, moving a document into one, uploading
- * into it — is the same on both shelves and takes a {@link DocumentShelf}; what
- * is not the same is the answer to "may this caller", and that is here:
- *
- *   - project: `project:view` reads; `project:documents:write` or `project:edit`
- *     changes (ADR-0038).
- *   - archiv: any member of the organization reads; `org:office_shelf:manage`
- *     (`canManageOfficeShelf`) changes. Reading is open because the Archiv is shared
- *     knowledge, so only mutations gate.
- *
- * Deliberately not a role-name check: both are permissions, so a custom role
- * holding them works and a role that merely shares a name does not.
- */
-
-import { ForbiddenError } from '@/lib/api/errors'
+import { ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { canManageOfficeShelf } from '@/lib/authz/organizations'
 import { requireProjectAccess } from '@/lib/authz/projects'
+import { requirePersonalShelfDoor } from './personal-shelf-door'
 import type { DocumentShelf } from './shelf'
 
 const PROJECT_WRITE_PERMISSIONS = ['project:documents:write', 'project:edit'] as const
 
-export async function requireShelfRead(session: AuthorizedSession, shelf: DocumentShelf): Promise<void> {
-  if (shelf.kind === 'office_shelf') return
-  await requireProjectAccess(session, shelf.projectId, 'project:view')
+function requireOwnShelf(session: AuthorizedSession, userId: string): void {
+  if (userId !== session.userId) throw new NotFoundError()
+  requirePersonalShelfDoor(session)
 }
 
-export async function requireShelfWrite(session: AuthorizedSession, shelf: DocumentShelf): Promise<void> {
-  if (shelf.kind === 'project') {
-    await requireProjectAccess(session, shelf.projectId, PROJECT_WRITE_PERMISSIONS)
-    return
+export async function requireShelfRead(session: AuthorizedSession, shelf: DocumentShelf): Promise<void> {
+  switch (shelf.kind) {
+    case 'office_shelf':
+      return
+    case 'project':
+      await requireProjectAccess(session, shelf.projectId, 'project:view')
+      return
+    case 'personal':
+      requireOwnShelf(session, shelf.userId)
   }
-  if (!canManageOfficeShelf(session)) throw new ForbiddenError()
+}
+
+export type ConcernsPagesOnly = () => Promise<boolean>
+
+const EVERYTHING: ConcernsPagesOnly = async () => false
+
+/** The office library is kept by who manages it, except its pages: a write that concerns nothing else is open to the whole office. */
+export async function requireShelfWrite(session: AuthorizedSession, shelf: DocumentShelf, concernsPagesOnly = EVERYTHING): Promise<void> {
+  switch (shelf.kind) {
+    case 'project':
+      await requireProjectAccess(session, shelf.projectId, PROJECT_WRITE_PERMISSIONS)
+      return
+    case 'office_shelf':
+      if (!canManageOfficeShelf(session) && !(await concernsPagesOnly())) throw new ForbiddenError()
+      return
+    case 'personal':
+      requireOwnShelf(session, shelf.userId)
+  }
 }

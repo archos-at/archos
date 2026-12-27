@@ -4,8 +4,7 @@
  * A chat's use of OTHER projects (ADR-0094, migration 0125) against a REAL
  * Postgres, through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/conversations/cross-project-use.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/conversations/cross-project-use.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  *
@@ -41,28 +40,21 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { FolderClearance } from '@/lib/authz/folder-access'
 
-vi.mock('server-only', () => ({}))
 
 const STAMP = Date.now()
 const ORG = `org_xp_${STAMP}`
 const OTHER_ORG = `${ORG}_other`
-/** Owner of every chat: opens both projects, on every restricted folder's list. */
 const OWNER = `user_xp_owner_${STAMP}`
-/** Opens the other project, on no folder's list. */
 const MEMBER = `user_xp_member_${STAMP}`
-/** Opens the other project and is on every restricted folder's list. */
 const CLEARED = `user_xp_cleared_${STAMP}`
-/** Opens only the chat's own project. */
 const OUTSIDER = `user_xp_outsider_${STAMP}`
 
 const holders = new Set([OWNER, CLEARED])
-/** Every restricted folder made here: its list in WorkOS holds OWNER and CLEARED as folder-reader. */
 const listed = new Set<string>()
 const clearanceFor = (userId: string): FolderClearance => ({
   levels: holders.has(userId) ? Object.fromEntries([...listed].map((folderId) => [folderId, 'read' as const])) : {},
   seesEverything: false,
 })
-/** Who may open the OTHER project: everyone named here (and nobody else). */
 const opensOther = new Set([OWNER, MEMBER, CLEARED])
 const ids = { own: '', other: '', closed: '' }
 
@@ -99,7 +91,7 @@ describe.skipIf(!url)('cross-project use against Postgres (migration 0125)', () 
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let withPlatformAccess: typeof import('@/lib/db/tenant-context').withPlatformAccess
-  let use: typeof import('./restricted-use')
+  let use: typeof import('./restricted-use') & typeof import('./audience-widening')
   let crossUse: typeof import('./cross-project-use')
   let repo: typeof import('./repository')
   let upsertGrant: typeof import('@/lib/sharing/repository').upsertGrant
@@ -139,19 +131,18 @@ describe.skipIf(!url)('cross-project use against Postgres (migration 0125)', () 
       { organizationId: ORG, resourceType: 'conversation', resourceId: conversationId, subjectUserId, role: 'collaborator', grantedBy: OWNER },
       executor
     )
-  /** The audience key of the conversation now: the reach a lookup would have computed. */
   const keyOf = async (conversationId: string) => {
     const { readConversationAudience } = await import('./restricted-use-repository')
-    return crossUse.audienceKey(await inOrg(ORG, () => readConversationAudience(db, ORG, conversationId)))
+    return (await inOrg(ORG, () => readConversationAudience(db, ORG, conversationId))).version
   }
   const admit = async (
     conversationId: string,
     folders: readonly string[] = [folderId],
     project = ids.other,
-    searchedFor?: string,
+    searchedFor?: number | null,
     answerMessageId?: string
   ) => {
-    const key = searchedFor ?? (await keyOf(conversationId))
+    const key = searchedFor !== undefined ? searchedFor : await keyOf(conversationId)
     return inOrg(ORG, () =>
       crossUse.recordCrossProjectHandOut(
         { organizationId: ORG, userId: OWNER, conversationId, answerMessageId },
@@ -174,7 +165,6 @@ describe.skipIf(!url)('cross-project use against Postgres (migration 0125)', () 
     )
     return Number(Array.from(rows)[0]?.n)
   }
-  /** A folder of `projectId` with its own access list (OWNER and CLEARED on it), as a folder closed to most of the office. */
   const restrictedFolder = async (projectId: string, name: string) => {
     const [row] = Array.from(
       await inOrg(ORG, () =>
@@ -187,7 +177,6 @@ describe.skipIf(!url)('cross-project use against Postgres (migration 0125)', () 
     listed.add(String(row.id))
     return String(row.id)
   }
-  /** A project that is closed now with a restricted folder (a closed project takes no new folder, so it closes last). */
   const closedProjectWithRestrictedFolder = async (name: string) => {
     const [project] = Array.from(
       await inOrg(ORG, () =>
@@ -220,12 +209,12 @@ describe.skipIf(!url)('cross-project use against Postgres (migration 0125)', () 
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
     db = (await import('@/lib/db')).getDb()
-    use = await import('./restricted-use')
+    use = { ...(await import('./restricted-use')), ...(await import('./audience-widening')) }
     crossUse = await import('./cross-project-use')
     repo = await import('./repository')
     upsertGrant = (await import('@/lib/sharing/repository')).upsertGrant
@@ -305,8 +294,6 @@ describe.skipIf(!url)('cross-project use against Postgres (migration 0125)', () 
     await admit(open, [], ids.other, undefined, openAnswer)
 
     expect(await marks(restrictedAnswer)).toBe(1)
-    // Another project's open content is not restricted use: the project record
-    // stays outside `conversation_restricted_use`.
     expect(await marks(openAnswer)).toBe(0)
   })
 
@@ -345,8 +332,6 @@ describe.skipIf(!url)('cross-project use against Postgres (migration 0125)', () 
     await setStatus(ids.other, 'closed')
     try {
       await admit(id, [folderId], ids.other)
-      // The project restricts nobody now; its restricted folder still does,
-      // and the agent's own evidence only knows this project's folders.
       expect(await inOrg(ORG, () => use.recordedSourceProjects(id, ORG))).toEqual([])
       expect(await inOrg(ORG, () => crossUse.drewOnOtherProjects(id, ORG))).toBe(true)
       expect(await reasonOf(inOrg(ORG, () => crossUse.requireMayRememberFrom(id, ORG)))).toBe('CROSS_PROJECT_MEMORY')

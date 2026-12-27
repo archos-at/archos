@@ -1,18 +1,10 @@
-/**
- * Whether a viewer action moves the asker's viewer (ADR-0144): held until the
- * answer is there, then one place moves when the person allows it and is not
- * typing; offered otherwise; and an undo says only what it did.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MAX_VIEWER_PASSAGE_CHARS } from '@/adapters/api/wire-v2'
 import * as analytics from '@/lib/analytics/posthog'
 import {
-  TYPING_WAIT_MS,
-  VIEWER_ACTIONS_AUTO_KEY,
   citationViewerAction,
   dropViewerActions,
   newViewerActions,
-  noteTypedAt,
   noteViewerLocation,
   noteViewerRoom,
   proposeViewerAction,
@@ -23,7 +15,6 @@ import {
   showViewerAction,
   undoViewerAction,
   useViewerActionStore,
-  viewerActionsAuto,
   viewerActionsOf,
   viewerClientTools,
   type ViewerActionCall,
@@ -53,7 +44,6 @@ const undo = vi.fn(() => true)
 const run = vi.fn(async (_call: ViewerActionCall) => outcome)
 let room = true
 
-/** One answer's actions, arriving while its turn runs, then released by its answer. */
 const answered = async (answerId: string, ...calls: ViewerActionCall[]) => {
   for (const proposed of calls) proposeViewerAction(answerId, proposed)
   await releaseViewerActions(answerId)
@@ -90,7 +80,6 @@ describe('nothing moves before the answer is there', () => {
     proposeViewerAction('answer-1', call('highlight_passage', 'va_2'))
 
     const pressed = showViewerAction('va_1')
-    // The press is in flight: the answer arriving now neither runs it twice nor moves another place.
     expect(entry('va_1')?.status).toBe('pending')
     await releaseViewerActions('answer-1')
     await pressed
@@ -206,31 +195,6 @@ describe('when it moves nothing', () => {
     expect(entry(`va_${name}`)).toMatchObject({ status: 'offered', reason: 'leaves' })
   })
 
-  it('waits while the person types, and offers the place when no pause comes', async () => {
-    vi.useFakeTimers()
-    const typing = setInterval(() => noteTypedAt(Date.now()), 200)
-    noteTypedAt(Date.now())
-
-    const released = answered('answer-1', call('open_document'))
-    await vi.advanceTimersByTimeAsync(TYPING_WAIT_MS + 500)
-    await released
-    clearInterval(typing)
-
-    expect(run).not.toHaveBeenCalled()
-    expect(entry('va_open_document')).toMatchObject({ status: 'offered', reason: 'typing' })
-  })
-
-  it('runs once the person paused', async () => {
-    vi.useFakeTimers()
-    noteTypedAt(Date.now())
-
-    const released = answered('answer-1', call('open_document'))
-    await vi.advanceTimersByTimeAsync(2000)
-    await released
-
-    expect(run).toHaveBeenCalledOnce()
-  })
-
   it('offers it when there is no room beside the chat', async () => {
     room = false
 
@@ -255,22 +219,6 @@ describe('what the page declares', () => {
   it('passes over an action this bundle does not know', () => {
     const sixth = { ...call('open_document'), tool_call_name: 'follow_cursor' } as unknown as ViewerActionCall
     expect(newViewerActions(undefined, [sixth, call('open_document')]).map((c) => c.tool_call_name)).toEqual(['open_document'])
-  })
-})
-
-describe('the person’s choice', () => {
-  it('is kept in this browser', () => {
-    setViewerActionsAuto(false)
-    expect(localStorage.getItem(VIEWER_ACTIONS_AUTO_KEY)).toBe('off')
-  })
-
-  it('starts off when the system asks for reduced motion', () => {
-    resetViewerActions()
-    localStorage.clear()
-    const matchMedia = vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList)
-
-    expect(viewerActionsAuto()).toBe(false)
-    matchMedia.mockRestore()
   })
 })
 
@@ -303,9 +251,11 @@ describe('the fold’s actions and a citation’s', () => {
 
   it('opens a citation at its box, else its words (as long as the wire allows), else its page', () => {
     const cited = { documentId: 'doc-1', documentName: 'Grundriss EG.pdf', page: 2 }
-    expect(citationViewerAction({ ...cited, box: [0.1, 0.2, 0.4, 0.5] })).toMatchObject({
+    const regions = [{ box: [0.1, 0.2, 0.4, 0.5] as [number, number, number, number] }, { box: [0.6, 0.6, 0.9, 0.8] as [number, number, number, number], label: 'B' }]
+    expect(citationViewerAction({ ...cited, regions })).toMatchObject({
       tool_call_name: 'highlight_region',
       args: { page: 2, region: [0.1, 0.2, expect.closeTo(0.3), expect.closeTo(0.3)] },
+      regions,
     })
     expect(citationViewerAction({ ...cited, passage: ' Fluchtweg ' })).toMatchObject({
       tool_call_name: 'highlight_passage',
@@ -313,5 +263,20 @@ describe('the fold’s actions and a citation’s', () => {
     })
     expect(citationViewerAction({ ...cited, passage: 'a'.repeat(1000) }).args.passage).toHaveLength(MAX_VIEWER_PASSAGE_CHARS)
     expect(citationViewerAction(cited).tool_call_name).toBe('open_document')
+  })
+
+  it('opens a cited text file at all its cited words and names no page, for a page of text means nothing to a reader', () => {
+    const cited = { documentId: 'doc-1', documentName: 'Protokoll.md', contentType: 'text/markdown', page: 2 }
+    const passage = `**Frist** ${'a'.repeat(MAX_VIEWER_PASSAGE_CHARS)}`
+    expect(citationViewerAction({ ...cited, passage, regions: [{ box: [0, 0, 1, 1] }] })).toMatchObject({
+      tool_call_name: 'highlight_passage',
+      args: { page: null, passage, region: null },
+    })
+    expect(citationViewerAction(cited)).toMatchObject({ tool_call_name: 'open_document', args: { page: null } })
+  })
+
+  it('does not send words without a page to a PDF', () => {
+    const cited = { documentId: 'doc-1', documentName: 'Plan.pdf', contentType: 'application/pdf', page: null }
+    expect(citationViewerAction({ ...cited, passage: 'Fluchtweg' }).tool_call_name).toBe('open_document')
   })
 })

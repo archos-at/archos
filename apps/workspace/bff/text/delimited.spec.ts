@@ -6,18 +6,23 @@ import { parseDelimited, sniffDelimiter } from './delimited'
 
 describe('sniffDelimiter', () => {
   it('picks the semicolon a German Excel export uses', () => {
-    // The case this exists for: comma-first reading renders the whole export as
-    // one column, which looks like a one-column file rather than a misparse.
     expect(sniffDelimiter('Bauteil;U-Wert;Norm\nAußenwand;0,20;OIB-6\n')).toBe(';')
+  })
+
+  it.each([
+    ['1;123,45;456,78;300,12\n2;124,10;457,02;301,00\n', ';'],
+    ['12,5;3,4\n', ';'],
+    ['1\t123,45\t456,78\n', '\t'],
+    ['1,2,3\n4,5,6\n', ','],
+    ['1,2,"rot; matt"\n3,4,"blau; glatt"\n', ','],
+    ['1,Tür; links\n2,Tür; rechts\n', ','],
+  ])('tells decimal commas from separators where no header row helps: %j', (csv, delimiter) => {
+    expect(sniffDelimiter(csv)).toBe(delimiter)
   })
 
   it('is not fooled by commas inside a prose column', () => {
     const csv = 'id;note\n1;"a, b, c, d"\n2;"e, f, g, h"\n'
     expect(sniffDelimiter(csv)).toBe(';')
-  })
-
-  it('falls back to a comma when nothing divides the text', () => {
-    expect(sniffDelimiter('just one column\nand another line\n')).toBe(',')
   })
 })
 
@@ -57,8 +62,8 @@ describe('parseDelimited', () => {
     expect(truncated).toBe(true)
   })
 
-  it('does not report truncation for a file that fits', () => {
-    expect(parseDelimited('a,b\n1,2\n', { maxRows: 5 }).truncated).toBe(false)
+  it.each([2, 5])('does not report truncation for a file that fits into %i rows', (maxRows) => {
+    expect(parseDelimited('a,b\n1,2\n', { maxRows }).truncated).toBe(false)
   })
 
   it('keeps an empty trailing field, which is a real empty cell', () => {

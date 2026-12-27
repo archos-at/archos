@@ -1,35 +1,14 @@
-/**
- * The Befundmatrix: one row per requirement the report read against the
- * project, over the prose and under the masthead.
- *
- * A planning office commissions a Prüfung, and the table every Gutachten
- * carries is this one: the requirement, the value, where it is written, and
- * whether it is met. The prose under it is the audit trail. The list is the
- * backend's (`message-findings.ts`); this renders it and nothing else.
- *
- * ON A PHONE the table is not a table. Four columns in a 320px column wrapped
- * "Fundstelle" to five lines and the status off to a sideways scroll, the two
- * cells a reader came for. Below 30rem of its OWN container (the answer column,
- * not the viewport) each row becomes a card: the requirement as the title, the
- * status right under it, then value and Fundstelle each under their column's
- * name. One DOM, two layouts: the same rows, the same click, the same tests.
- *
- * Colour never travels alone: every status carries its word, and the count
- * line above the table says the same in numbers. A row with a comment or a
- * reference opens on click; the `[N]` link jumps to the answer's own sources
- * row, the same anchor the prose markers use.
- */
-
 import { useState, type FC } from 'react'
 import { ChevronDown, CircleCheck, CircleHelp, CircleMinus, CircleX } from 'lucide-react'
 import { Chip } from '@/components/ui/chip'
 import { SectionLabel } from '@/components/ui/section-label'
-import { useCurrentProject } from '@/features/projects/lib/current-project'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { Finding, Findings, FindingStatus } from '@/lib/conversations/message-findings'
 import { findingCounts, hasFindingStatuses } from '@/lib/conversations/message-findings'
 import { cn } from '@/lib/utils'
+import { pageForReader } from '@/lib/documents/text-file-name'
+import { CitationMarkers } from './CitationMarker'
 
 const STATUS_ICON: Record<FindingStatus, typeof CircleCheck> = {
   met: CircleCheck,
@@ -53,11 +32,11 @@ const referenceText = (
   if (!reference) return undefined
   const parts = [reference.document]
   if (reference.section) parts.push(reference.section)
-  if (reference.page) parts.push(t('findings.page', { page: reference.page }))
+  const page = pageForReader(reference.document, reference.page)
+  if (page) parts.push(t('findings.page', { page }))
   return parts.join(' · ')
 }
 
-/** How a row stands against the previous report's row of the same requirement. */
 export type FindingChange = 'new' | 'changed' | 'same'
 
 export function changeOf(finding: Finding, previous: Findings | undefined): FindingChange {
@@ -69,7 +48,6 @@ export function changeOf(finding: Finding, previous: Findings | undefined): Find
     : 'same'
 }
 
-/** Requirements the previous report had and this one dropped. */
 export function droppedFrom(previous: Findings | undefined, current: Findings): string[] {
   if (!previous) return []
   const now = new Set(current.items.map((item) => item.requirement))
@@ -78,16 +56,9 @@ export function droppedFrom(previous: Findings | undefined, current: Findings): 
     .filter((requirement) => !now.has(requirement))
 }
 
-/**
- * The stacked form's classes. Every one is spelled out in full because Tailwind
- * finds a class by scanning the source for it: a prefix concatenated at runtime
- * would ship no CSS. The variant is a container query on the matrix's own width
- * (`@container/matrix`), so a half-width desktop pane stacks as a phone does.
- */
 const STACKED_CELL =
   '@max-[30rem]/matrix:flex @max-[30rem]/matrix:items-baseline @max-[30rem]/matrix:gap-3 @max-[30rem]/matrix:py-0 @max-[30rem]/matrix:pr-0 @max-[30rem]/matrix:before:w-[30%] @max-[30rem]/matrix:before:shrink-0 @max-[30rem]/matrix:before:text-xs @max-[30rem]/matrix:before:text-muted-foreground @max-[30rem]/matrix:before:content-[attr(data-label)]'
 
-const OPEN_STATUSES: ReadonlySet<FindingStatus> = new Set(['open', 'not_met'])
 
 const RequirementText: FC<{ finding: Finding; change: FindingChange }> = ({ finding, change }) => {
   const t = useTranslations(chatCopy)
@@ -106,28 +77,20 @@ const RequirementText: FC<{ finding: Finding; change: FindingChange }> = ({ find
 
 const FindingRow: FC<{
   finding: Finding
-  anchorPrefix?: string
   change: FindingChange
-  onCommission?: (finding: Finding) => Promise<boolean>
-}> = ({ finding, anchorPrefix, change, onCommission }) => {
+}> = ({ finding, change }) => {
   const t = useTranslations(chatCopy)
   const [open, setOpen] = useState(false)
   const Icon = finding.status ? STATUS_ICON[finding.status] : null
   const reference = referenceText(finding, t)
-  const [commissioned, setCommissioned] = useState(false)
   const expandable = Boolean(finding.comment)
-  const clearable =
-    Boolean(onCommission) &&
-    finding.status !== undefined &&
-    OPEN_STATUSES.has(finding.status) &&
-    !commissioned
   return (
     <>
       <tr
         className={cn(
           'border-border/60 border-t align-top',
           '@max-[30rem]/matrix:flex @max-[30rem]/matrix:flex-col @max-[30rem]/matrix:gap-1.5 @max-[30rem]/matrix:rounded-surface @max-[30rem]/matrix:border @max-[30rem]/matrix:p-3',
-          expandable && 'hover:bg-muted/40 cursor-pointer'
+          expandable && 'hover:bg-hover cursor-pointer'
         )}
         onClick={expandable ? () => setOpen((value) => !value) : undefined}
         data-testid="finding-row"
@@ -136,13 +99,10 @@ const FindingRow: FC<{
         <td className={cn('text-foreground py-2 pr-3 text-sm', '@max-[30rem]/matrix:p-0 @max-[30rem]/matrix:font-medium')}>
           <span className="flex items-start gap-1.5">
             {expandable ? (
-              // A real control: the row's own click is a pointer convenience, and
-              // a row nobody could reach with a keyboard or a screen reader hid
-              // the comment that says WHY a requirement is met or not.
               <button
                 type="button"
                 aria-expanded={open}
-                className="focus-visible:ring-ring/60 flex min-h-0 w-full items-start gap-1.5 rounded-control text-left focus-visible:outline-none focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:items-center"
+                className="focus-visible:ring-ring/60 flex min-h-0 w-full items-start gap-1.5 rounded-control text-left focus-visible:ring-2 pointer-coarse:min-h-11 pointer-coarse:items-center"
               >
                 <ChevronDown
                   className={cn(
@@ -170,18 +130,11 @@ const FindingRow: FC<{
         >
           <span className="min-w-0">
             {reference ?? '–'}
-            {anchorPrefix &&
-              finding.citations.map((number) => (
-                <a
-                  key={number}
-                  href={`#${anchorPrefix}${number}`}
-                  onClick={(event) => event.stopPropagation()}
-                  className="text-brand ml-1 inline-flex items-center justify-center underline decoration-dotted underline-offset-2 pointer-coarse:min-h-11 pointer-coarse:min-w-8"
-                  aria-label={t('answerSources.sourceNumber', { number })}
-                >
-                  [{number}]
-                </a>
-              ))}
+            {finding.citations.length > 0 && (
+              <span className="ml-1" onClick={(event) => event.stopPropagation()}>
+                <CitationMarkers numbers={finding.citations} />
+              </span>
+            )}
           </span>
         </td>
         <td className={cn('py-2 text-xs', '@max-[30rem]/matrix:order-1 @max-[30rem]/matrix:p-0')}>
@@ -195,24 +148,6 @@ const FindingRow: FC<{
             {finding.grounding !== 'sourced' && (
               <Chip size="sm" variant="outline">
                 {t(`findings.grounding.${finding.grounding}`)}
-              </Chip>
-            )}
-            {clearable && (
-              <button data-attr="finding-commission"
-                type="button"
-                data-testid="finding-commission"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  void onCommission?.(finding).then((ok) => setCommissioned(ok))
-                }}
-                className="rounded-control text-brand focus-visible:ring-ring/60 underline decoration-dotted underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 pointer-coarse:inline-flex pointer-coarse:min-h-11 pointer-coarse:items-center pointer-coarse:px-2"
-              >
-                {t('findings.clarify')}
-              </button>
-            )}
-            {commissioned && (
-              <Chip size="sm" variant="success" data-testid="finding-commissioned">
-                {t('findings.commissioned')}
               </Chip>
             )}
           </span>
@@ -231,20 +166,11 @@ const FindingRow: FC<{
 
 export const FindingsMatrix: FC<{
   findings: Findings
-  anchorPrefix?: string
-  /** The previous report's findings on the same subject, for the change marks. */
   previous?: Findings
-  /** Commission a run to clear an open finding; absent when the thread cannot. */
-  onCommission?: (finding: Finding) => Promise<boolean>
-}> = ({ findings, anchorPrefix, previous, onCommission }) => {
+}> = ({ findings, previous }) => {
   const t = useTranslations(chatCopy)
-  // A closed project commissions nothing (ADR-0090): the thread hides „Klären“, and this says why.
-  const closedProject = useCurrentProject()?.status === 'closed'
-  const openFindings = findings.items.some((finding) => finding.status !== undefined && OPEN_STATUSES.has(finding.status))
   const counts = findingCounts(findings)
   const dropped = droppedFrom(previous, findings)
-  // Befunde when the report judged, Ergebnisse when it only stated: the same
-  // table, the honest word for it, and no empty status column.
   const judged = hasFindingStatuses(findings)
   const label = judged ? t('findings.label') : t('findings.labelResults')
   const summary = (Object.keys(counts) as FindingStatus[])
@@ -279,19 +205,12 @@ export const FindingsMatrix: FC<{
               <FindingRow
                 key={`${index}-${finding.requirement}`}
                 finding={finding}
-                anchorPrefix={anchorPrefix}
                 change={changeOf(finding, previous)}
-                onCommission={onCommission}
               />
             ))}
           </tbody>
         </table>
       </div>
-      {closedProject && openFindings && (
-        <p className="text-muted-foreground text-xs" data-testid="findings-closed-project">
-          {t('findings.clarifyClosed')}
-        </p>
-      )}
       {dropped.length > 0 && (
         <p className="text-muted-foreground text-xs" data-testid="findings-dropped">
           {t('findings.change.dropped', { count: dropped.length })} {dropped.join(' · ')}

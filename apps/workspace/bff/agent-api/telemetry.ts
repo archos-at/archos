@@ -1,114 +1,96 @@
+import type { FileAllowance } from './run-files'
 import 'server-only'
-/**
- * What the agent door records about each call (ADR-0119, ADR-0089).
- *
- *  - PostHog, through the collector: `agent_operation_called` and
- *    `agent_operation_missing` (`docs/observability/posthog-events.md`), for
- *    product analytics: which operations agents use and which they miss.
- *  - Langfuse: one `agent-tool-call` trace per MCP tool call and per A2A
- *    method's call of an ask route (`lib/langfuse/tool-call-trace.ts`), the
- *    observability platform's view of the same call, beside the chat turns it
- *    belongs to.
- *
- * Properties are scalars the catalog and the route already know. No free text:
- * `agent_operation_missing` sends the description's length, never its words,
- * because an agent's report can quote a document or a name.
- */
 
 import { captureServer } from '@/lib/analytics/posthog-server'
-import { recordToolCallTrace } from '@/lib/langfuse/tool-call-trace'
+import { type DoorCallTrace, reasonOf, recordToolCallTrace } from '@/lib/langfuse/tool-call-trace'
+import { type CallDoor, callDoorOf, sessionSourceOf } from './call-origin'
+import { variantOfRoute } from './catalog/merged-routes'
 import type { Confirmation } from './confirmation'
+import type { OperationClass } from './operation-class'
 import type { CallDecision } from './policy'
 import type { AgentPrincipal } from './principal'
-
-export type McpMode = 'search' | 'tools'
-
-/**
- * Where a call came in: the office MCP server for an external agent or for
- * Piloti, the A2A door, or the platform door (`/api/platform/mcp`, ADR-0126).
- */
-export type CallDoor = 'mcp' | 'piloti' | 'a2a' | 'platform'
+import type { ProposalBudget } from './proposal-budget'
+import type { Why } from './refusal-reason'
 
 export interface McpCallContext {
   principal: AgentPrincipal
-  /** The MCP server's mode; null on the A2A door, which has none. */
-  mode: McpMode | null
-  /** Set by a door that is not the MCP server (`a2a`); otherwise read from the principal. */
   door?: CallDoor
-  /**
-   * Set on a 2026-07-28 request of an outside agent when a signing key exists:
-   * a destructive write is put to the person first (`confirmation.ts`). Absent,
-   * every call takes its path unchanged.
-   */
   confirmation?: Confirmation | null
-  /**
-   * `elicitation` on the round that runs a call the person confirmed in their
-   * own chat (bound to a signed `requestState`). `app`: an MCP Apps card's
-   * app-only tool, from a client that declared it renders MCP Apps, whose host
-   * keeps the tool from its model; still the host's word, not a proof.
-   * `app-unverified`: the same tool from a client that declared nothing (the
-   * 2025 era carries no capabilities), so the call may be its model's.
-   */
   decisionSource?: DecisionSource
-  /**
-   * Whether this caller's client renders MCP Apps (`mcp-apps.ts`): `declared`
-   * on a 2026-07-28 request whose capabilities name the UI extension with the
-   * MCP Apps mime type; `unknown` on a 2025-era request, which carries none;
-   * absent when the client declared it does not, or nothing is offered.
-   */
-  appHost?: 'declared' | 'unknown'
+  confirmedKey?: string
+  appHost?: 'declared' | 'undeclared' | 'unknown'
+  protocol?: McpProtocol
+  via?: CallVia
+  askPath?: AskPath
+  codeRun?: true
+  /** The caller puts a file answer on disk, so it is streamed rather than sent in the result, within what the run may still read. */
+  takesFiles?: FileAllowance
+  /** The one class of operation the tool or script this call came through may run. */
+  only?: OperationClass
+  answersRunsAsTasks?: boolean
+  proposals?: ProposalBudget
 }
 
-export type DecisionSource = 'elicitation' | 'app' | 'app-unverified'
+export interface McpProtocol {
+  era: 'modern' | 'legacy'
+  tasks: boolean
+  traceparent?: string
+}
 
-/**
- * What became of a call: run or proposed (`CallDecision`), refused, put to the
- * person to confirm (`confirm`), not confirmed by them (`declined`), or not
- * run because it needs the person's yes and this client cannot ask for it
- * (`person_required`, `confirmation.ts`). The last is not `refused`: nothing
- * the caller may not do was asked, and counting it there would hide how often
- * a client without form elicitation reaches for an operation it cannot run.
- */
+export type CallVia = 'tool' | 'tasks/get' | 'tasks/cancel' | 'tasks/update' | 'subscriptions/listen'
+
+export type AskPath = 'task' | 'progress' | 'wait'
+
+function protocolProperties(ctx: McpCallContext): Record<string, string | boolean | null> {
+  if (!ctx.protocol) return {}
+  return {
+    protocol_era: ctx.protocol.era,
+    client_tasks: ctx.protocol.tasks,
+    client_apps: ctx.appHost === 'declared',
+    via: ctx.via ?? 'tool',
+    trace_linked: ctx.protocol.traceparent !== undefined,
+    ...(ctx.askPath ? { ask_path: ctx.askPath } : {}),
+  }
+}
+
+export type DecisionSource = 'elicitation' | 'app' | 'app-unverified' | 'handed_over'
+
 export type RecordedDecision = CallDecision | 'refused' | 'confirm' | 'declined' | 'person_required'
-
-function doorOf({ principal, door }: McpCallContext): CallDoor {
-  if (door) return door
-  if (principal.door === 'platform') return 'platform'
-  return principal.actor === 'external_agent' ? 'mcp' : 'piloti'
-}
-
-/**
- * Who is behind a call, to keep automation out of usage numbers: `ui` when
- * the in-product agent works in a person's chat, `mcp` when an outside agent holds an OAuth
- * client's token, `script` when an outside agent's token names no client (a
- * bare token in a script).
- */
-export type SessionSource = 'ui' | 'mcp' | 'script'
-
-export function sessionSourceOf({ principal }: Pick<McpCallContext, 'principal'>): SessionSource {
-  if (principal.actor !== 'external_agent') return 'ui'
-  return principal.clientId ? 'mcp' : 'script'
-}
 
 export function recordOperationCalled(
   ctx: McpCallContext,
   call: {
-    /** A catalog name, or null for a name no operation has: that is the agent's own text. */
     operation: string | null
     domain: string | null
     decision: RecordedDecision
     status: number
     startedAt: number
+    trace?: DoorCallTrace
+    input?: Record<string, unknown>
+    output?: Record<string, unknown>
+    problemCode?: string
+    looks?: Readonly<Record<string, string | number>>
+    notShown?: string
+    /** Given when `operation` is a door name, which may also be the route of its default variant; `null` for none. */
+    variant?: string | null
+    why?: Why
   },
 ): void {
-  const { principal, mode } = ctx
+  const { principal } = ctx
   const endedAt = Date.now()
-  // Not awaited: a call never waits for, or fails because of, Langfuse.
+  const of = call.operation === null || call.variant !== undefined ? undefined : variantOfRoute(call.operation)
+  const operation = of?.operation ?? call.operation
+  const variant = of?.variant ?? call.variant ?? null
+  const why = call.status < 400 ? {} : (call.why ?? {})
   void recordToolCallTrace({
-    operation: call.operation,
+    operation,
+    variant,
+    ...(call.problemCode ? { problemCode: call.problemCode } : {}),
+    ...(call.looks ? { looks: call.looks } : {}),
+    ...(call.notShown ? { notShown: call.notShown } : {}),
+    ...why,
     domain: call.domain,
-    door: doorOf(ctx),
-    mode,
+    door: callDoorOf(ctx),
     decision: call.decision,
     ...(ctx.decisionSource ? { decisionSource: ctx.decisionSource } : {}),
     status: call.status,
@@ -118,28 +100,35 @@ export function recordOperationCalled(
     organizationId: principal.session.organizationId,
     userId: principal.session.userId,
     conversationId: principal.conversationId ?? null,
+    protocol: protocolProperties(ctx),
+    ...(ctx.protocol?.traceparent ? { traceparent: ctx.protocol.traceparent } : {}),
+    ...(call.trace ? { trace: call.trace } : {}),
+    ...(call.input ? { input: call.input } : {}),
+    ...(call.output ? { output: call.output } : {}),
   })
   captureServer({
     event: 'agent_operation_called',
     distinctId: principal.session.userId,
     organizationId: principal.session.organizationId,
     properties: {
-      operation: call.operation,
+      operation,
+      variant,
       domain: call.domain,
-      door: doorOf(ctx),
+      door: callDoorOf(ctx),
       session_source: sessionSourceOf(ctx),
-      mode,
       decision: call.decision,
       ...(ctx.decisionSource ? { decision_source: ctx.decisionSource } : {}),
       status: call.status,
+      ...(call.status < 400 ? {} : { reason: reasonOf({ ...call, ...why }), ...(why.fields?.length ? { fields: why.fields.join(',') } : {}) }),
       duration_ms: endedAt - call.startedAt,
       client_id: principal.clientId,
+      ...protocolProperties(ctx),
     },
   })
 }
 
 export function recordOperationMissing(ctx: McpCallContext, description: string, category: string): void {
-  const { principal, mode } = ctx
+  const { principal } = ctx
   captureServer({
     event: 'agent_operation_missing',
     distinctId: principal.session.userId,
@@ -147,9 +136,8 @@ export function recordOperationMissing(ctx: McpCallContext, description: string,
     properties: {
       description_length: description.length,
       category,
-      door: doorOf(ctx),
+      door: callDoorOf(ctx),
       session_source: sessionSourceOf(ctx),
-      mode,
       client_id: principal.clientId,
     },
   })

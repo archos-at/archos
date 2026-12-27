@@ -1,13 +1,8 @@
-// Derive the before/after rows the ProjectProfilePatchCard shows the user
-// STRICTLY from the patch operations that will actually be written plus the
-// current profile — never from a model-authored `preview`. A prompt-injected
-// research context could otherwise show a benign preview while the patch writes
-// a different fact, so what the user consents to must equal what gets applied.
-import { flattenIntakeQuestions } from './intake-conditions'
 import { projectIntakeDefinitionV1 } from './intake-definition'
-import { formatIntakeAnswer, humanizeProfileKey, labelForProfileKey } from './intake-vocabulary'
-import type { ProjectIntakeQuestion } from './intake-types'
+import { formatIntakeAnswer, humanizeProfileKey, labelForProfileKey, questionForProfileKey } from './intake-vocabulary'
+import type { ProjectIntakeDefinition } from './intake-types'
 import { formatBareValue } from './brief-view'
+import { decodePointerSegment } from './json-pointer'
 import { normalizeProfilePatchOperation } from './legacy-names'
 import type { ProjectPrimitiveValue, ProjectProfile, ProjectProfilePatchOperation } from './types'
 
@@ -19,20 +14,14 @@ export interface PatchPreviewRow {
 
 type PatchSection = 'facts' | 'assumptions' | 'goals' | 'unknowns'
 
-/**
- * Build the before/after rows for a proposed profile patch. When `profile` is
- * null (not yet loaded) the `before` column is left blank — the component hides
- * that column until the current profile is known — so the user is never shown a
- * "before" the code cannot vouch for.
- */
 export function buildPatchPreviewRows(
   patch: ProjectProfilePatchOperation[],
-  profile: ProjectProfile | null
+  profile: ProjectProfile | null,
+  definition: ProjectIntakeDefinition = projectIntakeDefinitionV1
 ): PatchPreviewRow[] {
   const rows: PatchPreviewRow[] = []
 
   for (const legacyOp of patch) {
-    // A card stored before the English names still names the old keys.
     const op = normalizeProfilePatchOperation(legacyOp)
     const target = extractTarget(op.path)
     if (!target) continue
@@ -52,16 +41,15 @@ export function buildPatchPreviewRows(
     const label =
       section === 'goals'
         ? humanizeProfileKey(key)
-        : labelForProfileKey(projectIntakeDefinitionV1, key)
-    const after = op.op === 'remove' ? '—' : formatAfter(key, op.value)
-    const before = formatBefore(profile, section, key)
+        : labelForProfileKey(definition, key)
+    const after = op.op === 'remove' ? '—' : formatAfter(definition, key, op.value)
+    const before = formatBefore(definition, profile, section, key)
     rows.push({ label, before, after })
   }
 
   return rows
 }
 
-/** `/facts/<key>`, `/facts/<key>/value`, `/assumptions/...`, `/goals/<key>`, `/unknowns/-`. */
 function extractTarget(
   path: string
 ):
@@ -78,33 +66,33 @@ function extractTarget(
 
   if (section === 'facts' || section === 'assumptions') {
     if (parts.length === 3 && parts[2] && parts[2] !== '-')
-      return { section, key: decodeSegment(parts[2]) }
+      return { section, key: decodePointerSegment(parts[2]) }
     if (parts.length === 4 && parts[3] === 'value' && parts[2] && parts[2] !== '-') {
-      return { section, key: decodeSegment(parts[2]) }
+      return { section, key: decodePointerSegment(parts[2]) }
     }
     return null
   }
 
   if (section === 'goals') {
     if (parts.length === 3 && parts[2] && parts[2] !== '-')
-      return { section, key: decodeSegment(parts[2]) }
+      return { section, key: decodePointerSegment(parts[2]) }
     return null
   }
 
   return null
 }
 
-/** Never hide what will be written: unwrap a shaped `{ value }` op, else JSON-stringify a foreign object. */
-function formatAfter(key: string, raw: unknown): string {
+function formatAfter(definition: ProjectIntakeDefinition, key: string, raw: unknown): string {
   let value: unknown = raw
   if (raw !== null && typeof raw === 'object' && !Array.isArray(raw)) {
     if ('value' in raw) value = (raw as Record<string, unknown>).value
     else return JSON.stringify(raw)
   }
-  return formatValue(key, value)
+  return formatValue(definition, key, value)
 }
 
 function formatBefore(
+  definition: ProjectIntakeDefinition,
   profile: ProjectProfile | null,
   section: Exclude<PatchSection, 'unknowns'>,
   key: string
@@ -115,23 +103,11 @@ function formatBefore(
   else if (section === 'assumptions') raw = profile.assumptions[key]?.value
   else raw = profile.goals[key]
   if (raw === undefined) return '—'
-  return formatValue(key, raw)
+  return formatValue(definition, key, raw)
 }
 
-/** Format a bare value using the intake question that writes this key, else the generic formatter. */
-function formatValue(key: string, value: unknown): string {
-  const question = questionForKey(key)
+function formatValue(definition: ProjectIntakeDefinition, key: string, value: unknown): string {
+  const question = questionForProfileKey(definition, key)
   if (question) return formatIntakeAnswer(question, value as ProjectPrimitiveValue | undefined)
   return formatBareValue(value as ProjectPrimitiveValue)
-}
-
-function questionForKey(key: string): ProjectIntakeQuestion | undefined {
-  return flattenIntakeQuestions(projectIntakeDefinitionV1).find((question) => {
-    const match = question.writesTo?.match(/^\/(?:facts|goals|assumptions)\/([^/]+)/)
-    return match?.[1] === key
-  })
-}
-
-function decodeSegment(segment: string): string {
-  return segment.replaceAll('~1', '/').replaceAll('~0', '~')
 }

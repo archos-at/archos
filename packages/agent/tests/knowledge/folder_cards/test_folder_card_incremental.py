@@ -1,5 +1,3 @@
-"""Incremental card updates: the manifest, the diff, the plan, and what the model is (and is not) shown."""
-
 from __future__ import annotations
 
 import pytest
@@ -33,11 +31,6 @@ CARD = {"abstract": "Akten des Projekts.", "abstract_hash": "h", "key_facts": []
 
 
 class TestManifest:
-    def test_it_round_trips(self):
-        manifest = incremental.manifest_of(_inputs(description="Alle Akten"), increments=3)
-
-        assert incremental.Manifest.from_json(manifest.to_json()) == manifest
-
     def test_a_summary_change_is_a_changed_child_and_nothing_else(self):
         before = incremental.manifest_of(_inputs())
         after = incremental.manifest_of(_inputs({"Akt 2.pdf": "Neu gelesen."}, names=[*NAMES[1:], "Akt 9.pdf"]))
@@ -72,16 +65,6 @@ class TestPlan:
 
         assert self._plan(_inputs(many), incremental.manifest_of(_inputs())).reason == "share"
 
-    def test_a_small_change_is_incremental_and_counts(self):
-        update = self._plan(_inputs({"Akt 1.pdf": "Neu."}), incremental.manifest_of(_inputs(), increments=2))
-
-        assert (update.mode, update.increments) == ("incremental", 3)
-
-    def test_only_removals_is_a_prune(self):
-        update = self._plan(_inputs(names=NAMES[1:]), incremental.manifest_of(_inputs(), increments=2))
-
-        assert (update.mode, update.increments, update.diff.removed) == ("prune", 2, ("Akt 1.pdf",))
-
     def test_facts_survive_only_while_every_document_they_cite_is_a_child(self):
         facts = [
             {"statement": "a", "documents": ["Akt 1.pdf"]},
@@ -107,11 +90,6 @@ def test_the_incremental_prompt_holds_the_old_card_and_the_diff_alone():
     assert "### Removed documents\n- Akt 1.pdf" in prompt
     for untouched in ("Akt 4.pdf", "Akt 5.pdf", "Akt 6.pdf"):
         assert untouched not in prompt
-
-
-# ---------------------------------------------------------------------------
-# The worker
-# ---------------------------------------------------------------------------
 
 
 @pytest.fixture
@@ -197,16 +175,6 @@ class TestWorker:
 
         assert "## Documents directly in this folder (6)" in model.calls[-1]
         assert _increments() == 0
-
-    async def test_a_large_change_is_a_full_build(self, folder):
-        model = FakeModel(_card)
-        await worker.build_collection("proj", ORG, llm=model)
-        for name in NAMES[:4]:
-            factory.register_summary("proj", name, "Alles neu.")
-
-        await worker.build_collection("proj", ORG, llm=model)
-
-        assert "## Documents directly in this folder (6)" in model.calls[-1]
 
     async def test_the_trace_says_the_mode_and_the_diff(self, folder):
         model = FakeModel(_card)

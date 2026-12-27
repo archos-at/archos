@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    An upload you are still working on is no longer closed early when the server's short-term memory is lost, for example on a restart.

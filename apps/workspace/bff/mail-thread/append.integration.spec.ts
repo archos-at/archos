@@ -4,8 +4,7 @@
  * The SQL that writes an E-Mail-Verlauf, against a REAL Postgres with migration
  * 0196, through the restricted runtime role (`scripts/rls-test-db.sh`):
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run src/lib/mail-thread/append.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/mail-thread/append.integration.spec.ts
  *
  * The unit specs stand the repository in; these prove its statements keep the
  * migration's rules rather than meet a refusal in production: one writer per
@@ -23,7 +22,6 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now().toString(36)
@@ -36,17 +34,24 @@ const token = (seed: string) =>
     .padEnd(12, 'q')
     .slice(-12)
 
+describe('the suite is not silently skipped in CI', () => {
+  it('has a database to run against', () => {
+    if (!process.env.RLS_SUITE_REQUIRED) return
+    expect(url, 'TEST_DATABASE_URL is unset while RLS_SUITE_REQUIRED is set').toBeTruthy()
+  })
+})
+
 describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let withPlatformAccess: typeof import('@/lib/db/tenant-context').withPlatformAccess
   let write: typeof import('./write-repository')
+  let rematch: typeof import('./rematch') & typeof import('./repository')
   let read: typeof import('./repository')
   let filing: typeof import('@/lib/inbound-mail/filing-repository')
   let reader: typeof import('@/lib/documents/document-reader')
   let projectId: string
   let addressId: string
-  /** A folder the reader in the origins case may not open (passed as hidden, as `getHiddenFolderIds` would). */
   let restrictedFolder: string
 
   const inTenant = <T>(run: () => Promise<T>): Promise<T> =>
@@ -57,25 +62,20 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
   const one = async <T>(statement: ReturnType<typeof sql>): Promise<T> =>
     (await rows<T>(statement))[0] as T
 
-  const stagingKey = (mailId: string, name: string) =>
-    `org/${ORG}/project/${projectId}/_inbound-mail/${mailId}/${name}`
-
-  /** A document of the project, screened (`completed` with no verdict), with one Fassung. */
   async function document(
     filename: string,
     folderId: string | null = null
   ): Promise<{ id: string; versionId: string }> {
     const { id } = await one<{ id: string }>(sql`
-      INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-      VALUES (${ORG}, ${USER}, ${filename}, ${`k/${STAMP}/${filename}`}, ${`coll_append_${STAMP}`}, 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
+      INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+      VALUES (${ORG}, ${USER}, ${filename}, gen_random_uuid(), ${`coll_append_${STAMP}`}, 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
       RETURNING id`)
     const version = await one<{ id: string }>(sql`
-      INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-      VALUES (${ORG}, ${id}::uuid, ${projectId}::uuid, 1, 'superseded', ${`k/${STAMP}/${filename}/v1`}, ${USER}, ${USER}, now()) RETURNING id`)
+      INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+      VALUES (${ORG}, ${id}::uuid, ${projectId}::uuid, 1, 'superseded', gen_random_uuid(), ${USER}, ${USER}, now()) RETURNING id`)
     return { id, versionId: version.id }
   }
 
-  /** A waiting mail with its text and one attachment, each claimed on a `file` decision of the person's. */
   async function heldMail(): Promise<{
     mailId: string
     textPart: string
@@ -85,11 +85,11 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
   }> {
     const mailId = crypto.randomUUID()
     await rows(sql`
-      INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, raw_size_bytes, staging_bucket,
-        raw_storage_key, read_storage_key, raw_scan_status, raw_scanned_at, sender_address, sender_name, subject, base_subject,
+      INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, raw_size_bytes,
+        raw_file_id, read_file_id, raw_scan_status, raw_scanned_at, sender_address, sender_name, subject, base_subject,
         sender_trust, sender_class, sender_reason, signer_domain, message_id, in_reply_to, participants, participant_domains, sent_at, expires_at)
-      VALUES (${mailId}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'waiting', ${mailId.replace(/-/g, '').padEnd(64, 'a')}, 2048, 'org-test-bucket',
-        ${stagingKey(mailId, 'raw.eml')}, ${stagingKey(mailId, 'read.json')}, 'clean', now(), 'p.weber@statik-weber.at', 'DI Petra Weber',
+      VALUES (${mailId}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'waiting', ${mailId.replace(/-/g, '').padEnd(64, 'a')}, 2048,
+        gen_random_uuid(), gen_random_uuid(), 'clean', now(), 'p.weber@statik-weber.at', 'DI Petra Weber',
         'Statik', 'statik', 'external_verified', 'external', 'dkim_pass', 'statik-weber.at', ${`<${mailId}@statik-weber.at>`}, '{"<first@example.test>"}',
         '[]'::jsonb, '{statik-weber.at}', now() - interval '1 hour', now() + interval '30 days')
       RETURNING id`)
@@ -97,8 +97,8 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
       INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, content_type, size_bytes, sha256, scan_status)
       VALUES (${ORG}, ${projectId}::uuid, ${mailId}::uuid, 0, 'message', 'text/plain', 12, ${'a'.repeat(64)}, 'not_applicable') RETURNING id`)
     const file = await one<{ id: string }>(sql`
-      INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, filename, content_type, size_bytes, sha256, storage_key, scan_status, scanned_at)
-      VALUES (${ORG}, ${projectId}::uuid, ${mailId}::uuid, 1, 'attachment', 'S-101_C.pdf', 'application/pdf', 100, ${'b'.repeat(64)}, ${stagingKey(mailId, '1')}, 'clean', now())
+      INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, filename, content_type, size_bytes, sha256, file_id, scan_status, scanned_at)
+      VALUES (${ORG}, ${projectId}::uuid, ${mailId}::uuid, 1, 'attachment', 'S-101_C.pdf', 'application/pdf', 100, ${'b'.repeat(64)}, gen_random_uuid(), 'clean', now())
       RETURNING id`)
     const textDecision = await one<{ id: string }>(sql`
       INSERT INTO inbound_mail_decisions (organization_id, project_id, mail_id, part_id, action, decided_by, folder_path, file_name, thread_action, message_text, document_type)
@@ -122,7 +122,6 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
   }
 
   type Commit = import('./write-repository').AppendCommit
-  /** A commit as `append.ts` builds it: a new thread, its first entry, what came with it. */
   function newThreadCommit(
     mail: Awaited<ReturnType<typeof heldMail>>,
     thread: { id: string; documentId: string; versionId: string },
@@ -132,6 +131,7 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
     const sentAt = new Date(Date.now() - 3_600_000)
     return {
       threadId: thread.id,
+      leaseHolder: null,
       newThread: {
         id: thread.id,
         organizationId: ORG,
@@ -142,6 +142,7 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
         createdBy: USER,
       },
       threadUpdate: {
+        baseSubject: 'statik',
         documentId: thread.documentId,
         entryCount: 1,
         renderedBytes: 420,
@@ -194,12 +195,13 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
     db = (await import('@/lib/db')).getDb()
     write = await import('./write-repository')
+    rematch = { ...(await import('./rematch')), ...(await import('./repository')) }
     read = await import('./repository')
     filing = await import('@/lib/inbound-mail/filing-repository')
     reader = await import('@/lib/documents/document-reader')
@@ -222,7 +224,6 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
   })
 
   afterAll(async () => {
-    // The project cascades to every row this spec wrote; the purge path is the platform's.
     await withPlatformAccess('test cleanup', () =>
       db.execute(sql`DELETE FROM projects WHERE organization_id = ${ORG}`)
     )
@@ -260,6 +261,50 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
         )
       )
       expect(won.filter(Boolean)).toHaveLength(1)
+    })
+  })
+
+  describe('committing under the lease', () => {
+    it('writes nothing once another writer holds the thread, and commits for the holder', async () => {
+      const mail = await heldMail()
+      const thread = await document('Leased.md')
+      const first = newThreadCommit(
+        mail,
+        { id: crypto.randomUUID(), documentId: thread.id, versionId: thread.versionId },
+        { documentId: null, versionId: null }
+      )
+      await rows(sql`INSERT INTO mail_threads (id, organization_id, project_id, document_id, base_subject, locale, created_by)
+                     VALUES (${first.threadId}::uuid, ${ORG}, ${projectId}::uuid, ${thread.id}::uuid, 'statik', 'de', ${USER})`)
+      const [mine, theirs] = [crypto.randomUUID(), crypto.randomUUID()]
+      const commit = { ...first, newThread: null, leaseHolder: mine }
+      await inTenant(() => write.acquireRenderLease(commit.threadId, theirs, new Date(Date.now() + 60_000)))
+
+      expect(await inTenant(() => write.commitAppend(commit))).toBe('lost')
+      expect(await rows(sql`SELECT id FROM mail_thread_entries WHERE id = ${commit.entry.id!}::uuid`)).toEqual([])
+      expect(
+        await one<{ state: string }>(sql`SELECT state FROM inbound_mail_parts WHERE id = ${mail.textPart}::uuid`)
+      ).toEqual({ state: 'filing' })
+
+      await inTenant(() => write.releaseRenderLease(commit.threadId, theirs))
+      await inTenant(() => write.acquireRenderLease(commit.threadId, mine, new Date(Date.now() + 60_000)))
+      expect(await inTenant(() => write.commitAppend(commit))).toBe('committed')
+    })
+
+    it('writes nothing when its text no longer waits on this filing (a lapsed claim)', async () => {
+      const mail = await heldMail()
+      const thread = await document('Lapsed.md')
+      const commit = newThreadCommit(
+        mail,
+        { id: crypto.randomUUID(), documentId: thread.id, versionId: thread.versionId },
+        { documentId: null, versionId: null }
+      )
+      await rows(
+        sql`UPDATE inbound_mail_parts SET state = 'waiting', decision_id = NULL, claim_expires_at = NULL, last_failure = 'unavailable' WHERE id = ${mail.textPart}::uuid`
+      )
+
+      expect(await inTenant(() => write.commitAppend(commit))).toBe('lost')
+      expect(await rows(sql`SELECT id FROM mail_threads WHERE id = ${commit.threadId}::uuid`)).toEqual([])
+      expect(await rows(sql`SELECT id FROM mail_thread_entries WHERE id = ${commit.entry.id!}::uuid`)).toEqual([])
     })
   })
 
@@ -323,7 +368,6 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
 
     it('files a text the agent placed: its suggestion goes with it (inbound_mail_parts_suggestion_with_bytes)', async () => {
       const mail = await heldMail()
-      // The suggest job's place for the text, as it stores it on a waiting message part.
       await rows(sql`
         UPDATE inbound_mail_parts SET suggestion = ${JSON.stringify({ folderId: null, folderPath: 'Korrespondenz', newFolder: true, documentType: null, reason: 'Korrespondenz' })}::jsonb
          WHERE id = ${mail.textPart}::uuid`)
@@ -399,7 +443,6 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
       expect(await inTenant(() => write.commitAppend(commit))).toBe('committed')
 
       expect(await inTenant(() => write.isOriginalFiledByAnother(projectId, original, crypto.randomUUID()))).toBe(true)
-      // A retry of the same mail's filing renders its section as before.
       expect(await inTenant(() => write.isOriginalFiledByAnother(projectId, original, mail.mailId))).toBe(false)
       expect(await inTenant(() => write.isOriginalFiledByAnother(projectId, `other-${original}`, crypto.randomUUID()))).toBe(false)
     })
@@ -452,10 +495,9 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
         { documentId: null, versionId: null }
       )
       await inTenant(() => write.commitAppend(commit))
-      const key = `org/${ORG}/project/${projectId}/_mail-originals/${commit.entry.id}.eml`
+      const originalFileId = crypto.randomUUID()
       const original = {
-        originalBucket: 'org-test-bucket',
-        originalStorageKey: key,
+        originalFileId,
         originalSha256: 'c'.repeat(64),
         originalBytes: 2048,
         originalScanStatus: 'clean' as const,
@@ -463,18 +505,18 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
       }
       await inTenant(() => write.recordEntryOriginal(commit.entry.id!, original))
       await inTenant(() =>
-        write.recordEntryOriginal(commit.entry.id!, { ...original, originalSha256: 'd'.repeat(64) })
+        write.recordEntryOriginal(commit.entry.id!, { ...original, originalFileId: crypto.randomUUID(), originalSha256: 'd'.repeat(64) })
       )
       await inTenant(() => write.forgetMovedRaw(mail.mailId))
       expect(await inTenant(() => write.findEntry(projectId, commit.entry.id!))).toMatchObject({
-        originalStorageKey: key,
+        originalFileId,
         originalSha256: 'c'.repeat(64),
       })
       expect(
         await one(
-          sql`SELECT raw_storage_key, original_move_pending_at FROM inbound_mails WHERE id = ${mail.mailId}::uuid`
+          sql`SELECT raw_file_id, original_move_pending_at FROM inbound_mails WHERE id = ${mail.mailId}::uuid`
         )
-      ).toEqual({ raw_storage_key: null, original_move_pending_at: null })
+      ).toEqual({ raw_file_id: null, original_move_pending_at: null })
     })
   })
 
@@ -519,6 +561,7 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
             participantDomains: ['statik-weber.at'],
           },
           firstVersionId: target.versionId,
+          unnamedPositions: [],
           movedAt,
         })
       )
@@ -550,6 +593,109 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
         sql`DELETE FROM mail_thread_entries WHERE id = ${commit.entry.id!}::uuid`
       ).catch((error: unknown) => error)
       expect(String((refused as { cause?: unknown }).cause)).toMatch(/permission denied/)
+    })
+  })
+
+  describe('a reply that waited before its first mail was filed', () => {
+    async function waitingReply(inReplyTo: string, textState: 'waiting' | 'dismissed' = 'waiting'): Promise<string> {
+      const mailId = crypto.randomUUID()
+      await rows(sql`
+        INSERT INTO inbound_mails (id, organization_id, project_id, address_id, status, delivery_key, raw_size_bytes,
+          raw_file_id, read_file_id, raw_scan_status, raw_scanned_at, sender_address, sender_name, subject, base_subject,
+          sender_trust, sender_class, sender_reason, signer_domain, message_id, in_reply_to, participants, participant_domains, sent_at, expires_at)
+        VALUES (${mailId}::uuid, ${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'waiting', ${mailId.replace(/-/g, '').padEnd(64, 'c')}, 2048,
+          gen_random_uuid(), gen_random_uuid(), 'clean', now(), 'huber@ma37.wien.gv.at', 'Mag. Huber',
+          'AW: Statik', 'statik', 'external_verified', 'external', 'dkim_pass', 'ma37.wien.gv.at', ${`<${mailId}@ma37.wien.gv.at>`},
+          ${`{"${inReplyTo}"}`}, '[]'::jsonb, '{ma37.wien.gv.at}', now(), now() + interval '30 days')`)
+      await rows(sql`
+        INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, content_type, size_bytes, sha256, scan_status)
+        VALUES (${ORG}, ${projectId}::uuid, ${mailId}::uuid, 0, 'message', 'text/plain', 12, ${'c'.repeat(64)}, 'not_applicable')`)
+      if (textState === 'dismissed') {
+        await rows(sql`UPDATE inbound_mail_parts SET state = 'dismissed', ended_at = now() WHERE mail_id = ${mailId}::uuid`)
+      }
+      return mailId
+    }
+    const matchOf = async (mailId: string) =>
+      (await one<{ thread_match: unknown }>(sql`SELECT thread_match FROM inbound_mails WHERE id = ${mailId}::uuid`)).thread_match
+
+    it('matches the Verlauf its first mail started, once that Verlauf is written, and no mail it does not cite', async () => {
+      const first = await heldMail()
+      const origin = `<${first.mailId}@statik-weber.at>`
+      const reply = await waitingReply(origin)
+      const unrelated = await waitingReply('<elsewhere@example.test>')
+      await rows(sql`UPDATE inbound_mails SET base_subject = 'anderes' WHERE id = ${unrelated}::uuid`)
+      expect(await matchOf(reply)).toEqual([])
+
+      const document_ = await document('Rematch.md')
+      const commit = newThreadCommit(
+        first,
+        { id: crypto.randomUUID(), documentId: document_.id, versionId: document_.versionId },
+        { documentId: null, versionId: null }
+      )
+      await inTenant(() => write.commitAppend(commit))
+      const thread = { id: commit.threadId, baseSubject: 'statik', threadIndexGuid: null }
+
+      expect((await inTenant(() => rematch.findWaitingMailsNearThread(projectId, thread))).map((mail) => mail.id)).toContain(reply)
+      await inTenant(() => rematch.rematchWaitingMails(projectId, thread))
+      expect(await matchOf(reply)).toEqual([{ threadId: commit.threadId, strength: 'reference', headers: ['in-reply-to'] }])
+      expect(await matchOf(unrelated)).toEqual([])
+    })
+
+    it('looks at a text that may still be restored, never at one already filed', async () => {
+      const first = await heldMail()
+      const origin = `<${first.mailId}@statik-weber.at>`
+      const dismissedText = await waitingReply(origin, 'dismissed')
+      const document_ = await document('Rematch scope.md')
+      const commit = newThreadCommit(
+        first,
+        { id: crypto.randomUUID(), documentId: document_.id, versionId: document_.versionId },
+        { documentId: null, versionId: null }
+      )
+      await inTenant(() => write.commitAppend(commit))
+      const found = (
+        await inTenant(() => rematch.findWaitingMailsNearThread(projectId, { id: commit.threadId, baseSubject: '', threadIndexGuid: null }))
+      ).map((mail) => mail.id)
+      expect(found).toContain(dismissedText)
+      expect(found).not.toContain(first.mailId)
+    })
+  })
+
+  describe('a detached section (migration 0251)', () => {
+    it('stops naming an attachment its new thread’s readers may not open, and never names it again', async () => {
+      const mail = await heldMail()
+      const source = await document('Named source.md', restrictedFolder)
+      const target = await document('Named target.md')
+      const attachmentDoc = await document('Honorar.pdf', restrictedFolder)
+      const commit = newThreadCommit(
+        mail,
+        { id: crypto.randomUUID(), documentId: source.id, versionId: source.versionId },
+        { documentId: attachmentDoc.id, versionId: attachmentDoc.versionId }
+      )
+      await inTenant(() => write.commitAppend(commit))
+      const toThreadId = crypto.randomUUID()
+      const section = sql`SELECT section_name, section_folder_path FROM mail_thread_entry_attachments WHERE entry_id = ${commit.entry.id!}::uuid`
+      expect(await one(section)).toEqual({ section_name: 'S-101_C.pdf', section_folder_path: null })
+
+      await inTenant(() =>
+        write.commitDetach({
+          entryId: commit.entry.id!,
+          fromThreadId: commit.threadId,
+          toThreadId,
+          newThread: { id: toThreadId, organizationId: ORG, projectId, documentId: target.id, baseSubject: 'statik', locale: 'de', createdBy: USER },
+          heading: commit.entry.heading,
+          fromThreadUpdate: { entryCount: 0, renderedBytes: 10, lastEntryAt: null },
+          toThreadUpdate: { documentId: target.id, entryCount: 1, renderedBytes: 420, lastEntryAt: new Date(), participantDomains: [] },
+          firstVersionId: target.versionId,
+          unnamedPositions: [1],
+          movedAt: new Date(),
+        })
+      )
+      expect(await one(section)).toEqual({ section_name: null, section_folder_path: null })
+
+      const renamed = await rows(
+        sql`UPDATE mail_thread_entry_attachments SET section_name = 'S-101_C.pdf' WHERE entry_id = ${commit.entry.id!}::uuid`
+      ).catch((error: unknown) => error)
+      expect(String((renamed as { cause?: unknown }).cause)).toMatch(/never rewritten/)
     })
   })
 
@@ -586,7 +732,7 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
           position: 1,
           disposition: 'filed',
           documentId: attachmentDoc.id,
-          document: { folderId: null },
+          document: { folderId: null, folderPath: '' },
         }),
       ])
 
@@ -603,6 +749,12 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
     it('files an attachment only on its own live claim, and a part waits again with its failure', async () => {
       const mail = await heldMail()
       const doc = await document('Claimed.pdf')
+      const claimOf = sql`SELECT claim_expires_at FROM inbound_mail_parts WHERE id = ${mail.filePart}::uuid`
+      const until = new Date(Date.now() + 10 * 60_000)
+      await inTenant(() => filing.renewClaims([mail.textDecision], until))
+      expect(new Date((await one<{ claim_expires_at: string }>(claimOf)).claim_expires_at).getTime()).toBeLessThan(until.getTime())
+      await inTenant(() => filing.renewClaims([mail.textDecision, mail.fileDecision], until))
+      expect(new Date((await one<{ claim_expires_at: string }>(claimOf)).claim_expires_at).getTime()).toBe(until.getTime())
       expect(
         await inTenant(() =>
           filing.renewClaim(mail.filePart, mail.textDecision, new Date(Date.now() + 60_000))
@@ -618,7 +770,6 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
           filing.markAttachmentFiled(mail.filePart, mail.textDecision, {
             documentId: doc.id,
             versionId: doc.versionId,
-            erasureDeferred: false,
           })
         )
       ).toBe(false)
@@ -627,20 +778,18 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
           filing.markAttachmentFiled(mail.filePart, mail.fileDecision, {
             documentId: doc.id,
             versionId: doc.versionId,
-            erasureDeferred: false,
           })
         )
       ).toBe(true)
-      expect(
-        await one(
-          sql`SELECT state, storage_key, filename, document_id FROM inbound_mail_parts WHERE id = ${mail.filePart}::uuid`
-        )
-      ).toEqual({
-        state: 'filed',
-        storage_key: null,
-        filename: null,
-        document_id: doc.id,
-      })
+      const filedPart = sql`SELECT state, file_id IS NOT NULL AS held, filename IS NOT NULL AS named, erasure_deferred_at IS NOT NULL AS owed, document_id FROM inbound_mail_parts WHERE id = ${mail.filePart}::uuid`
+      expect(await one(filedPart)).toEqual({ state: 'filed', held: true, named: true, owed: true, document_id: doc.id })
+      const [part] = await inTenant(() => filing.findFilingWork(projectId, [mail.mailId])).then((work) =>
+        work[0]!.parts.filter((row) => row.id === mail.filePart)
+      )
+      await inTenant(() => filing.forgetFiledBytes(mail.filePart, crypto.randomUUID()))
+      expect(await one(filedPart)).toMatchObject({ held: true, owed: true })
+      await inTenant(() => filing.forgetFiledBytes(mail.filePart, part!.fileId!))
+      expect(await one(filedPart)).toEqual({ state: 'filed', held: false, named: false, owed: false, document_id: doc.id })
       expect(
         await inTenant(() => filing.returnPartToWaiting(mail.textPart, mail.textDecision, 'quota'))
       ).toBe(true)
@@ -663,7 +812,6 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
         filing.markAttachmentFiled(mail.filePart, mail.fileDecision, {
           documentId: doc.id,
           versionId: doc.versionId,
-          erasureDeferred: false,
         })
       )
       const commit = newThreadCommit(
@@ -678,14 +826,14 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
       expect(await inTenant(() => filing.settleFiledMail(fresh!.mail, false))).toBe(true)
       expect(
         await one(
-          sql`SELECT status, sender_address, subject, raw_storage_key, read_storage_key FROM inbound_mails WHERE id = ${mail.mailId}::uuid`
+          sql`SELECT status, sender_address, subject, raw_file_id, read_file_id FROM inbound_mails WHERE id = ${mail.mailId}::uuid`
         )
       ).toEqual({
         status: 'settled',
         sender_address: null,
         subject: null,
-        raw_storage_key: null,
-        read_storage_key: null,
+        raw_file_id: null,
+        read_file_id: null,
       })
       expect(await inTenant(() => filing.projectIsHeld(projectId, ORG))).toBe(false)
     })
@@ -695,8 +843,8 @@ describe.skipIf(!url)('writing an E-Mail-Verlauf against Postgres', () => {
     it('answers each document’s newest version and when it was made, and nothing of a document held from them', async () => {
       const doc = await document('Versions.pdf')
       const second = await one<{ id: string }>(sql`
-        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-        VALUES (${ORG}, ${doc.id}::uuid, ${projectId}::uuid, 2, 'superseded', ${`k/${STAMP}/v2`}, ${USER}, ${USER}, now()) RETURNING id`)
+        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+        VALUES (${ORG}, ${doc.id}::uuid, ${projectId}::uuid, 2, 'superseded', gen_random_uuid(), ${USER}, ${USER}, now()) RETURNING id`)
       const held = await document('Held.pdf')
       await rows(
         sql`UPDATE documents SET status = 'quarantined', created_by = ${OTHER_USER} WHERE id = ${held.id}::uuid`

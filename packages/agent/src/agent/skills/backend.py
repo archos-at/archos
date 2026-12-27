@@ -1,35 +1,6 @@
-"""One run's resolved skills, served read-only as ``SKILL.md`` files (ADR-0135).
-
-Deep Agents' ``SkillsMiddleware`` reads skills through a backend: it lists the
-directories of each source, downloads every ``SKILL.md`` to build the catalog
-(name, description, path), and the model then opens the one it chooses with
-``read_file``. This backend is that filesystem for the skills a run resolved —
-platform files, the offers the office took up, and the office's own rows —
-none of which needs to exist on disk.
-
-Paths are relative to where the backend is mounted, which is always
-:data:`SKILLS_ROOT` behind a ``CompositeBackend`` (it strips the prefix):
-``/<source>/<name>/SKILL.md``. A source is a directory the middleware is told to
-read, so it is also the gate on who sees what: deep research mounts the
-``synthesis`` collection for its writer and ``oib``/``bim`` for its researchers,
-and the office's skills under :data:`OFFICE_SOURCE`.
-
-Two reads, two meanings. ``download_files`` is the middleware loading the
-catalog, and records nothing. ``read`` is the ``read_file`` tool handing a body
-to the model, and is the one place a skill becomes ACTIVATED (``on_read``): the
-"Skills used" disclosure reports what reached the model, not what was listed.
-The ``grid-cards`` preference rides only on that read, because a card shape is
-worth nothing until the skill is in play.
-
-Read-only by construction: every write verb refuses. There is nothing on disk
-behind it to change, but a refusal here means a write that reached this backend
-by a route nobody planned for still changes nothing.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Callable
-from collections.abc import Mapping
 from collections.abc import Sequence
 from difflib import get_close_matches
 from typing import Any
@@ -38,34 +9,40 @@ import yaml
 from deepagents.backends import StateBackend
 from deepagents.backends.protocol import DeleteResult
 from deepagents.backends.protocol import EditResult
+from deepagents.backends.protocol import FileInfo
 from deepagents.backends.protocol import FileUploadResponse
+from deepagents.backends.protocol import GlobResult
+from deepagents.backends.protocol import GrepResult
+from deepagents.backends.protocol import LsResult
 from deepagents.backends.protocol import ReadResult
 from deepagents.backends.protocol import WriteResult
+from deepagents.backends.utils import InvalidGlobPatternError
+from deepagents.backends.utils import _glob_search_files
 from deepagents.backends.utils import create_file_data
 from deepagents.backends.utils import slice_read_response
 
+from agent.common.estate_paths import AGENT_FILE_ROOTS
+
+from .files import SkillFilesUnavailable
+from .files import SkillFolders
+from .files import manifest
+from .legacy_names import skill_name_family
+from .legacy_paths import current_skill_path
+from .models import SKILL_MD
 from .models import Skill
+from .models import SkillFile
 
-#: Where every agent sees the skills: the ``CompositeBackend`` route.
-SKILLS_ROOT = "/skills/"
+SKILLS_ROOT = AGENT_FILE_ROOTS["skills"]
 
-#: The source of the skills the BFF serves for an organization.
-OFFICE_SOURCE = "office"
+RUN_SKILLS_ROOT = "/workspace/skills/"
 
 _READ_ONLY = "the skills mount is read-only"
 
-#: A miss lists every skill when the run offers at most this many, else the closest few.
 _LIST_ALL_UNDER = 12
 _CLOSEST = 3
 
 
 def skill_document(skill: Skill) -> str:
-    """The ``SKILL.md`` for ``skill``: YAML frontmatter, then the body.
-
-    Rendered from the validated model rather than copied from a file, because
-    most skills have no file: an office row is a database row. The frontmatter
-    is the Agent Skills spec's, ``allowed-tools`` spelled as the spec spells it.
-    """
     front: dict[str, Any] = {"name": skill.name, "description": skill.description}
     if skill.license:
         front["license"] = skill.license
@@ -79,78 +56,186 @@ def skill_document(skill: Skill) -> str:
     return f"---\n{head}---\n\n{skill.body.strip()}\n"
 
 
-def skill_path(source: str, name: str) -> str:
-    """The mount-relative path of a skill's ``SKILL.md``."""
-    return f"/{source}/{name}/SKILL.md"
+def skill_path(name: str, file: str = SKILL_MD) -> str:
+    return f"/{name}/{file}"
+
+
+def mounted_path(name: str, file: str = SKILL_MD) -> str:
+    return f"{SKILLS_ROOT.rstrip('/')}{skill_path(name, file)}"
+
+
+def _size(count: int) -> str:
+    return f"{count} bytes" if count < 1024 else f"{count / 1024:.1f} KB"
 
 
 class SkillsBackend(StateBackend):
-    """A read-only, in-memory filesystem of skills, one directory per source.
-
-    ``StateBackend`` supplies ``ls``, ``read``, ``grep``, ``glob`` and
-    ``download_files`` over a dict of files; this class hands it the dict
-    instead of a graph's ``files`` channel, so it needs no graph to run in.
-    """
-
     def __init__(
         self,
-        sources: Mapping[str, Sequence[Skill]],
+        skills: Sequence[Skill],
         *,
+        folders: SkillFolders | None = None,
         on_read: Callable[[Skill], None] | None = None,
         read_suffix: Callable[[Skill], str | None] | None = None,
     ) -> None:
         super().__init__()
-        self._skills = {skill_path(source, s.name): s for source, skills in sources.items() for s in skills}
-        self._files = {path: create_file_data(skill_document(s)) for path, s in self._skills.items()}
+        self._by_name = {s.name: s for s in skills}
+        documents = {name: skill_document(s) for name, s in self._by_name.items()}
+        self._documents = {skill_path(name): create_file_data(text) for name, text in documents.items()}
+        self._manifests: dict[str, dict[str, SkillFile]] = {
+            name: {entry.path: entry for entry in manifest(s, documents[name])} for name, s in self._by_name.items()
+        }
+        aliases = {alias: name for name in self._by_name for alias in skill_name_family(name)}
+        self._names = {**aliases, **{name: name for name in self._by_name}}
+        self._fetched: dict[str, Any] = {}
+        self._folders = folders or SkillFolders()
         self._on_read = on_read
         self._read_suffix = read_suffix
 
     def _read_files(self) -> dict[str, Any]:
-        return self._files
+        return {**self._documents, **self._fetched}
+
+    def _sizes(self) -> dict[str, int]:
+        return {
+            skill_path(name, entry.path): entry.size
+            for name, files in self._manifests.items()
+            for entry in files.values()
+        }
+
+    def _locate(self, file_path: str) -> tuple[Skill, str] | None:
+        for candidate in dict.fromkeys((file_path, current_skill_path(file_path))):
+            head, _, rest = candidate.lstrip("/").partition("/")
+            name = self._names.get(head)
+            if name is not None and rest:
+                return self._by_name[name], rest
+        return None
 
     def _miss(self, file_path: str) -> str:
-        """A prescriptive error for a path that is no skill: what exists, and what to call.
-
-        ``use_skill`` answered an unknown name with the names offered; a bare
-        "not found" would cost the model a round to rediscover them. With few
-        skills every path is listed, otherwise the closest by skill name.
-        """
         shown = f"{SKILLS_ROOT.rstrip('/')}{file_path}"
-        paths = sorted(self._skills)
-        if not paths:
+        names = sorted(self._by_name)
+        if not names:
             return f"{shown} does not exist: no skills are offered this turn. Continue without one."
-        if len(paths) > _LIST_ALL_UNDER:
-            asked = file_path.rstrip("/").removesuffix("/SKILL.md").rsplit("/", 1)[-1]
-            names = get_close_matches(asked, [self._skills[p].name for p in paths], n=_CLOSEST, cutoff=0.4)
-            close = [p for p in paths if self._skills[p].name in names]
-            if close:
-                paths, intro = close, "The closest skills"
-            else:
+        if len(names) > _LIST_ALL_UNDER:
+            asked = file_path.rstrip("/").removesuffix(f"/{SKILL_MD}").rsplit("/", 1)[-1]
+            close = get_close_matches(asked, names, n=_CLOSEST, cutoff=0.4)
+            if not close:
                 return (
                     f"{shown} does not exist, and no skill is named like it. Read a path exactly as the "
                     "Skills section lists it, or continue without a skill."
                 )
+            names, intro = sorted(close), "The closest skills"
         else:
             intro = "The skills offered this turn"
-        listed = ", ".join(f"{SKILLS_ROOT.rstrip('/')}{p}" for p in paths)
+        listed = ", ".join(mounted_path(name) for name in names)
         return (
             f"{shown} does not exist. {intro}: {listed}. "
             "Call read_file with one of these paths, or continue without one."
         )
 
+    def _miss_in(self, skill: Skill, rest: str) -> str:
+        held = ", ".join(sorted(self._manifests[skill.name]))
+        return f"{mounted_path(skill.name, rest)} does not exist. The skill {skill.name} holds: {held}."
+
     def read(self, file_path: str, offset: int = 0, limit: int = 2000) -> ReadResult:
-        skill = self._skills.get(file_path)
-        if skill is None:
-            result = super().read(file_path, offset=offset, limit=limit)
-            return ReadResult(error=self._miss(file_path)) if result.error else result
-        file_data = self._files[file_path]
-        suffix = self._read_suffix(skill) if self._read_suffix else None
-        if suffix:
-            file_data = create_file_data(f"{file_data['content']}\n{suffix}\n")
-        result = slice_read_response(file_data, offset, limit)
+        found = self._locate(file_path)
+        if found is None:
+            return ReadResult(error=self._miss(file_path))
+        skill, rest = found
+        if rest == SKILL_MD:
+            result = self._read_document(skill, offset, limit)
+        else:
+            result = self._read_file(skill, rest, offset, limit)
         if result.error is None and self._on_read is not None:
             self._on_read(skill)
         return result
+
+    def _full_document(self, skill: Skill) -> dict[str, Any]:
+        held = skill_path(skill.name)
+        if skill.body or held in self._fetched:
+            return self._fetched.get(held, self._documents[held])
+        file_data = create_file_data(self._folders.document(skill))
+        self._fetched[held] = file_data
+        return file_data
+
+    def _read_document(self, skill: Skill, offset: int, limit: int) -> ReadResult:
+        try:
+            file_data = self._full_document(skill)
+        except SkillFilesUnavailable as exc:
+            return ReadResult(error=f"{mounted_path(skill.name)} could not be read: {exc}. Continue without it.")
+        suffix = self._read_suffix(skill) if self._read_suffix else None
+        if suffix:
+            file_data = create_file_data(f"{file_data['content']}\n{suffix}\n")
+        return slice_read_response(file_data, offset, limit)
+
+    def _read_file(self, skill: Skill, rest: str, offset: int, limit: int) -> ReadResult:
+        entry = self._manifests[skill.name].get(rest)
+        if entry is None:
+            return ReadResult(error=self._miss_in(skill, rest))
+        if not entry.is_text:
+            notice = (
+                f"{mounted_path(skill.name, rest)} is a binary file ({_size(entry.size)}); use it in execute at "
+                f"{RUN_SKILLS_ROOT}{skill.name}/{rest}."
+            )
+            return ReadResult(file_data=create_file_data(notice))
+        try:
+            data = self._folders.file(skill, rest)
+        except SkillFilesUnavailable as exc:
+            return ReadResult(error=f"{mounted_path(skill.name, rest)} could not be read: {exc}. Continue without it.")
+        file_data = create_file_data(data.decode("utf-8", errors="replace"))
+        self._fetched[skill_path(skill.name, rest)] = file_data
+        return slice_read_response(file_data, offset, limit)
+
+    def ls(self, path: str) -> LsResult:
+        under = path if path.endswith("/") else path + "/"
+        head, _, _ = under.lstrip("/").partition("/")
+        if head and head not in self._names:
+            under = current_skill_path(under)
+            head, _, _ = under.lstrip("/").partition("/")
+        if head in self._names and self._names[head] != head:
+            under = "/" + self._names[head] + under[len(head) + 1 :]
+        files: list[FileInfo] = []
+        folders: set[str] = set()
+        for file_path, size in self._sizes().items():
+            if not file_path.startswith(under):
+                continue
+            relative = file_path[len(under) :]
+            if "/" in relative:
+                folders.add(under + relative.split("/", 1)[0] + "/")
+            else:
+                files.append(FileInfo(path=file_path, is_dir=False, size=size, modified_at=""))
+        files.extend(FileInfo(path=folder, is_dir=True, size=0, modified_at="") for folder in sorted(folders))
+        return LsResult(entries=sorted(files, key=lambda entry: entry.get("path", "")))
+
+    def glob(self, pattern: str, path: str | None = None) -> GlobResult:
+        sizes = self._sizes()
+        try:
+            found = _glob_search_files({p: create_file_data("") for p in sizes}, pattern, path)
+        except InvalidGlobPatternError as exc:
+            return GlobResult(error=str(exc))
+        if found == "No files found":
+            return GlobResult(matches=[])
+        return GlobResult(
+            matches=[
+                FileInfo(path=p, is_dir=False, size=sizes.get(p, 0), modified_at="") for p in sorted(found.split("\n"))
+            ]
+        )
+
+    def grep(
+        self, pattern: str, path: str | None = None, glob: str | None = None, *, max_count: int | None = None
+    ) -> GrepResult:
+        under = (path or "/").rstrip("/")
+        unread: list[str] = []
+        for name, skill in self._by_name.items():
+            document = skill_path(name)
+            if document != under and not document.startswith(under + "/"):
+                continue
+            try:
+                self._full_document(skill)
+            except SkillFilesUnavailable:
+                unread.append(name)
+        found = super().grep(pattern, path, glob, max_count=max_count)
+        if unread and not found.error and not found.matches:
+            return GrepResult(error=f"No match, but these skills could not be searched: {', '.join(sorted(unread))}.")
+        return found
 
     def write(self, file_path: str, content: str) -> WriteResult:  # noqa: ARG002 - the protocol's shape
         return WriteResult(error=f"Cannot write to {file_path}: {_READ_ONLY}.")

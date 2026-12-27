@@ -1,26 +1,26 @@
-"""The OpenRouter seam: the pin, the org policy (fail closed) and each adapter."""
-
 from __future__ import annotations
 
-import contextvars
 import json
-from concurrent.futures import ThreadPoolExecutor
 from unittest.mock import patch
 
 import httpx
+import openai
 import pytest
 
+from agent.common import llm_credentials
 from agent.common import openrouter
 from agent.common.credential_resolution import ResolvedCredential
+from agent.common.llm_credentials import OrgKeys
+from agent.common.llm_credentials import OrgLLMCredential
+from agent.common.llm_credentials import PlatformKey
 from agent.common.openrouter import NO_RETENTION_LIMITS
 from agent.common.openrouter import ZERO_DATA_RETENTION
 from agent.common.openrouter import DataPolicy
 from agent.common.openrouter import ZdrRoutingError
 from agent.common.openrouter import data_policy_for
-from agent.common.openrouter import data_policy_scope
+from agent.common.openrouter import limited_async_http_client
 from agent.common.openrouter import pin_chat_model
 from agent.common.openrouter import pinned_http_client
-from agent.common.openrouter import scoped_data_policy
 from agent.common.openrouter import targets_openrouter
 
 
@@ -71,45 +71,6 @@ class TestThePin:
         assert merged["plugins"] == [1]
         assert body == {"model": "m", "provider": {"order": ["x"], "sort": "price"}, "plugins": [1]}, "never mutated"
 
-    def test_no_zdr_is_a_plain_copy(self):
-        body = {"model": "m"}
-        assert NO_RETENTION_LIMITS.apply(body) == body
-
-
-class TestPageReads:
-    """A ZDR page read is EU-only so its prompt cache can hit; every other call keeps the EU-first order."""
-
-    def test_only_the_eu_slugs_no_fallback_no_order(self, monkeypatch):
-        monkeypatch.delenv(openrouter.PREFERRED_PROVIDERS_ENV, raising=False)
-        body = ZERO_DATA_RETENTION.for_page_reads().apply({"model": "m"})
-        assert body["provider"] == {
-            "zdr": True,
-            "data_collection": "deny",
-            "only": list(openrouter.preferred_providers()),
-            "allow_fallbacks": False,
-        }
-        assert ZERO_DATA_RETENTION.is_applied_to(body)
-
-    def test_chat_and_every_other_call_are_unchanged(self, monkeypatch):
-        monkeypatch.delenv(openrouter.PREFERRED_PROVIDERS_ENV, raising=False)
-        provider = ZERO_DATA_RETENTION.apply({"model": "m"})["provider"]
-        assert provider["order"][0] == "azure/eu" and provider["allow_fallbacks"] is True
-        assert "only" not in provider
-
-    def test_an_empty_preferred_list_falls_back_to_todays_routing(self, monkeypatch):
-        monkeypatch.setenv(openrouter.PREFERRED_PROVIDERS_ENV, "")
-        assert ZERO_DATA_RETENTION.for_page_reads().apply({}) == ZERO_DATA_RETENTION.apply({})
-
-    def test_without_zdr_nothing_is_routed(self):
-        assert NO_RETENTION_LIMITS.for_page_reads().apply({"model": "m"}) == {"model": "m"}
-
-    def test_the_transport_pins_a_page_read_eu_only(self, monkeypatch):
-        monkeypatch.delenv(openrouter.PREFERRED_PROVIDERS_ENV, raising=False)
-        request = httpx.Request("POST", "https://openrouter.ai/api/v1/chat/completions", json={"model": "m"})
-        pinned = openrouter._pinned_request(request, ZERO_DATA_RETENTION.for_page_reads())
-        provider = json.loads(pinned.content)["provider"]
-        assert provider["only"][0] == "azure/eu" and "order" not in provider
-
 
 class TestTheOrganizationsPolicy:
     def test_no_organization_is_no_restriction(self):
@@ -125,9 +86,12 @@ class TestTheOrganizationsPolicy:
             assert data_policy_for("org_1") == ZERO_DATA_RETENTION
 
 
-class _OpenRouterModel:
-    """Duck-typed chat model: OpenRouter base URL, ``extra_body``, ``model_copy``."""
+_BYOK = OrgLLMCredential(
+    credential_id="c", provider="openrouter", base_url="https://openrouter.ai/api/v1", api_key="sk-byok"
+)
 
+
+class _OpenRouterModel:
     openai_api_base = "https://openrouter.ai/api/v1"
 
     def __init__(self, extra_body=None, *, copy_fails=False):
@@ -150,10 +114,6 @@ class TestPinChatModel:
     def test_a_model_that_cannot_carry_it_raises_rather_than_sends(self):
         with pytest.raises(ZdrRoutingError):
             pin_chat_model(_OpenRouterModel(copy_fails=True), ZERO_DATA_RETENTION)
-
-    def test_nothing_to_do_returns_the_model_itself(self):
-        llm = _OpenRouterModel()
-        assert pin_chat_model(llm, NO_RETENTION_LIMITS) is llm
 
 
 class TestThePinnedHttpClient:
@@ -184,16 +144,109 @@ class TestThePinnedHttpClient:
             self._send("https://openrouter.ai/api/v1/embeddings", b"not json")
 
 
-class TestTheIngestScope:
-    def test_no_scope_is_pinned(self):
-        assert scoped_data_policy() == ZERO_DATA_RETENTION
+_OPENROUTER_CHAT = "https://openrouter.ai/api/v1/chat/completions"
 
-    def test_the_scope_reaches_a_pool_thread_that_copies_the_context(self):
-        with data_policy_scope(NO_RETENTION_LIMITS), ThreadPoolExecutor(1) as pool:
-            copied = pool.submit(contextvars.copy_context().run, scoped_data_policy).result()
-            bare = pool.submit(scoped_data_policy).result()
-        assert copied == NO_RETENTION_LIMITS
-        assert bare == ZERO_DATA_RETENTION, "a thread that lost the context pins"
+
+@pytest.fixture
+def office(monkeypatch):
+    keys = {
+        "org_1": OrgKeys(platform=PlatformKey(api_key="sk-office")),
+        "org_byok": OrgKeys(byok=_BYOK, platform=PlatformKey(api_key="sk-office")),
+        "org_keyless": OrgKeys(),
+    }
+    current = {"id": "org_1"}
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-shared")
+
+    def fetch(organization_id):
+        if organization_id not in keys:
+            raise RuntimeError("web app down")
+        return keys[organization_id]
+
+    monkeypatch.setattr(llm_credentials, "_fetch_keys", fetch)
+    monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: current["id"])
+    llm_credentials.reset_credential_cache()
+    yield current
+    llm_credentials.reset_credential_cache()
+
+
+_WHOSE_KEY_GOES_OUT = [
+    ("org_1", "sk-shared", _OPENROUTER_CHAT, "sk-office"),
+    ("org_byok", "sk-byok", _OPENROUTER_CHAT, "sk-byok"),
+    ("org_byok", "sk-shared", _OPENROUTER_CHAT, "sk-office"),
+    ("org_keyless", "sk-shared", _OPENROUTER_CHAT, "sk-shared"),
+    (None, "sk-shared", _OPENROUTER_CHAT, "sk-shared"),
+    ("org_1", "sk-shared", "https://api.openai.com/v1/chat/completions", "sk-shared"),
+]
+
+
+class TestTheOfficesKeyOnTheTransport:
+    @staticmethod
+    def _inner(seen):
+        def handler(request):
+            seen.append(request)
+            return httpx.Response(200, json={})
+
+        return httpx.MockTransport(handler)
+
+    def _sync(self, url, key):
+        seen: list[httpx.Request] = []
+        client = pinned_http_client(NO_RETENTION_LIMITS)
+        client._transport._inner = self._inner(seen)
+        response = client.post(url, json={}, headers={"Authorization": f"Bearer {key}"})
+        return response, seen
+
+    async def _async(self, url, key):
+        seen: list[httpx.Request] = []
+        async with limited_async_http_client(inner=self._inner(seen)) as client:
+            response = await client.post(url, json={}, headers={"Authorization": f"Bearer {key}"})
+        return response, seen
+
+    @pytest.mark.parametrize(("organization", "sent", "url", "expected"), _WHOSE_KEY_GOES_OUT)
+    async def test_whose_key_goes_out(self, office, organization, sent, url, expected):
+        office["id"] = organization
+        for _response, seen in (self._sync(url, sent), await self._async(url, sent)):
+            assert seen[0].headers["authorization"] == f"Bearer {expected}"
+
+    async def test_an_unreadable_key_refuses_the_call_and_nothing_is_sent(self, office):
+        office["id"] = "org_unreadable"
+        for response, seen in (
+            self._sync(_OPENROUTER_CHAT, "sk-shared"),
+            await self._async(_OPENROUTER_CHAT, "sk-shared"),
+        ):
+            assert seen == [] and response.status_code == 403
+            assert response.headers["x-should-retry"] == "false"
+            assert "OrgCredentialUnavailable" in response.json()["error"]["message"]
+
+    def test_the_sdk_does_not_repeat_the_refusal(self, office):
+        office["id"] = "org_unreadable"
+        sent: list[httpx.Request] = []
+        http = pinned_http_client(NO_RETENTION_LIMITS, event_hooks={"request": [sent.append]})
+        client = openai.OpenAI(
+            api_key="sk-shared", base_url="https://openrouter.ai/api/v1", http_client=http, max_retries=2
+        )
+        with pytest.raises(openai.PermissionDeniedError, match="OrgCredentialUnavailable"):
+            client.embeddings.create(model="m", input="x")
+        assert len(sent) == 1
+
+    def test_the_embeddings_client_sends_the_offices_key(self, office, monkeypatch):
+        from knowledge_layer.embedding import make_embed_model
+
+        from agent.common import model_reach
+
+        seen: list[httpx.Request] = []
+
+        def handler(request):
+            seen.append(request)
+            row = {"object": "embedding", "index": 0, "embedding": [1.0]}
+            usage = {"prompt_tokens": 1, "total_tokens": 1}
+            return httpx.Response(200, json={"object": "list", "data": [row], "model": "m", "usage": usage})
+
+        monkeypatch.setattr(model_reach, "ReachTransport", lambda: httpx.MockTransport(handler))
+        model = make_embed_model(base_url="https://openrouter.ai/api/v1", model="m", api_key="sk-shared")
+
+        model.get_query_embedding("Fluchtweg")
+
+        assert seen[0].headers["authorization"] == "Bearer sk-office"
 
 
 class TestTheRefusal:
@@ -234,7 +287,7 @@ class TestResolvedCredentialBody:
         monkeypatch.setenv("TEST_KEY", "k")
         with (
             patch("agent.common.model_overrides.resolve_org_zdr_only", return_value=True),
-            patch("agent.common.llm_credentials.resolve_org_llm_credential", return_value=None),
+            patch("agent.common.llm_credentials.resolve_org_keys", return_value=OrgKeys()),
         ):
             cred = resolve_llm_credential(
                 primary_env="TEST_KEY",

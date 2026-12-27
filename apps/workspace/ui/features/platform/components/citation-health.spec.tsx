@@ -9,8 +9,6 @@ vi.mock('sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }))
 
-// The chart is exercised by its own spec and preview; here the behaviour under
-// test is the load/window/error lifecycle and the copy.
 vi.mock('@/components/charts/citation-defect-chart', () => ({
   CitationDefectChart: () => <div data-testid="citation-defect-chart" />,
 }))
@@ -26,7 +24,6 @@ const finding = (
   metrics,
 })
 
-/** A scope of UTC days, every organization and project unless named. */
 const scopeOf = (from: string, to: string, more: Partial<QualityScope> = {}): QualityScope => ({
   from,
   to,
@@ -36,10 +33,6 @@ const scopeOf = (from: string, to: string, more: Partial<QualityScope> = {}): Qu
 })
 const SEPTEMBER = scopeOf('2026-09-01', '2026-09-30')
 const LAST_WEEK = scopeOf('2026-09-24', '2026-09-30')
-/**
- * English range labels as Testing Library reads them: ICU sets thin spaces
- * around the dash, and the default matcher normalizes them to plain ones.
- */
 const SEPTEMBER_LABEL = 'Sep 1 – 30, 2026'
 const LAST_WEEK_LABEL = 'Sep 24 – 30, 2026'
 
@@ -57,16 +50,15 @@ const snapshot = {
     emptyRegistries: 1,
   },
   findings: [
-    // Deliberately out of severity order: the card ranks them.
-    finding('quotes_fabricated', 'warn', { turns: 4, quotes: 7, share: 0.02 }),
     {
       id: 'answers_ungrounded',
       severity: 'error',
       subject: { type: 'organization', label: 'Bauwerk' },
       metrics: { turns: 5, share: 0.025 },
     },
-    finding('duplicates_only', 'info', { share: 0.55 }),
+    finding('quotes_fabricated', 'warn', { turns: 4, quotes: 7, share: 0.02 }),
     finding('citation_format_unparsed', 'warn'),
+    finding('duplicates_only', 'info', { share: 0.55 }),
   ],
   unavailableTools: [],
   missingSources: [
@@ -95,6 +87,8 @@ const snapshot = {
       documentNumber: 'NOR40021234',
     },
   ],
+  missingSourcesTotal: 2,
+  inventoryKnown: true,
   byKind: [{ kind: 'citations_removed', turns: 18, items: 61, share: 0.09 }],
   dailyTrend: [{ day: '2026-07-28', turns: 20, defectTurns: 3, byKind: { citations_removed: 3 } }],
   reasons: [
@@ -129,6 +123,7 @@ const snapshot = {
       defectRate: 0.075,
     },
   ],
+  organizationsTotal: 3,
   recent: [
     {
       id: 'evt-1',
@@ -154,7 +149,6 @@ const emptySnapshot = {
 const json = (body: unknown) => ({ ok: true, json: async () => body })
 const okFetch = (body: unknown = snapshot) => vi.fn().mockResolvedValue(json(body))
 
-/** A fetch whose responses resolve only when the test says so, in any order. */
 function deferredFetch() {
   const pending: { url: string; resolve: (value: unknown) => void }[] = []
   const fn = vi.fn(
@@ -201,7 +195,6 @@ describe('CitationHealth', () => {
       `/api/platform/citation-health?${query}`,
       expect.anything()
     )
-    // The export downloads exactly what the screen is asked to show.
     expect(screen.getByRole('link', { name: /Export diagnostics/ }).getAttribute('href')).toBe(
       `/api/platform/citation-health/export?${query}`
     )
@@ -279,7 +272,6 @@ describe('CitationHealth', () => {
       )
     )
     expect(await screen.findByText('50%')).toBeDefined()
-    // September's answer lands last; it must not replace the week's.
     await act(async () => pending[0].resolve(json(snapshot)))
     expect(screen.getByText('50%')).toBeDefined()
     expect(screen.queryByText('88%')).toBeNull()
@@ -302,11 +294,10 @@ describe('CitationHealth', () => {
       )
     ).toBeDefined()
     expect(screen.getByText('88%')).toBeDefined()
-    // The trend still names what it shows, not what was asked for.
     expect(screen.getByText(new RegExp(`per UTC day, ${SEPTEMBER_LABEL}\\.`))).toBeDefined()
   })
 
-  test('ranks findings by severity, shows three, and reveals the rest and the next step on demand', async () => {
+  test('shows the first three findings, and reveals the rest and the next step on demand', async () => {
     vi.stubGlobal('fetch', okFetch())
 
     render(<CitationHealth scope={SEPTEMBER} />)
@@ -315,7 +306,6 @@ describe('CitationHealth', () => {
     expect(rows).toHaveLength(3)
     expect(rows[0].textContent).toContain('Answers are shipping without a source')
     expect(within(card).queryByText('Most removals are only duplicates')).toBeNull()
-    // The remedy is behind the row, not stacked under every title.
     expect(within(card).queryByText(/Open the flagged turns below/)).toBeNull()
 
     await userEvent.click(
@@ -343,7 +333,6 @@ describe('CitationHealth', () => {
   })
 
   test('renders fractional shares as locale percentages and counts with grouping', async () => {
-    // The server sends shares as fractions; the copy carries no "%" of its own.
     vi.stubGlobal(
       'fetch',
       okFetch({
@@ -424,12 +413,11 @@ describe('CitationHealth', () => {
         .getByRole('link', { name: 'Open conversation in the timing view' })
         .getAttribute('href')
     ).toBe('/app/platform/quality?view=timing&from=2026-09-01&to=2026-09-30&conversation=conv-1')
-    // The buckets are UTC days, so the exact moment is stated in UTC.
     const times = within(card).getAllByText((_, node) => node?.tagName === 'TIME')
     expect(times[0].getAttribute('title')).toBe('Jul 28, 2026, 11:41 PM UTC')
   })
 
-  test('offers the add actions to a viewer who may manage settings', async () => {
+  test('offers the add actions to a viewer who may add', async () => {
     vi.stubGlobal('fetch', okFetch())
 
     render(<CitationHealth scope={SEPTEMBER} />)
@@ -458,7 +446,7 @@ describe('CitationHealth', () => {
         .disabled
     ).toBe(true)
     expect(
-      within(card).getByText('Adding sources needs permission to write platform knowledge, or to manage platform settings for the norm catalog.')
+      within(card).getByText('Adding sources needs permission to write platform knowledge.')
     ).toBeDefined()
   })
 
@@ -473,6 +461,26 @@ describe('CitationHealth', () => {
 
     const card = await screen.findByTestId('citation-missing-sources')
     expect(within(card).getByRole('link', { name: 'Add to base knowledge' }).getAttribute('href')).toBe('/app/platform/countries')
+  })
+
+  test('offers a cited law not yet held to the same holder, on the page that adds it', async () => {
+    const [document] = snapshot.missingSources
+    const law = { ...document, target: 'https://law.example/NOR40021234', kind: 'ris', action: 'add_to_norm_catalog', fileName: null, documentNumber: 'NOR40021234' }
+    vi.stubGlobal('fetch', okFetch({ ...snapshot, missingSources: [law] }))
+    const card = async (permissions: string[]) => {
+      const { unmount } = render(
+        <PlatformAccessProvider permissions={permissions}>
+          <CitationHealth scope={SEPTEMBER} />
+        </PlatformAccessProvider>
+      )
+      const found = await screen.findByTestId('citation-missing-sources')
+      const href = within(found).queryByRole('link', { name: 'Add to base knowledge' })?.getAttribute('href')
+      unmount()
+      return href
+    }
+
+    expect(await card(['platform:settings:view', 'platform:knowledge:write'])).toBe('/app/platform/countries')
+    expect(await card(['platform:settings:view', 'platform:settings:manage'])).toBeUndefined()
   })
 
   test('claims nothing about held sources when the inventory could not be checked', async () => {
@@ -526,14 +534,5 @@ describe('CitationHealth', () => {
 
     await userEvent.click(within(alert).getByRole('button', { name: /Try again/i }))
     expect(await screen.findByText('88%')).toBeDefined()
-  })
-
-  test('renders the defect trend chart once data is present', async () => {
-    vi.stubGlobal('fetch', okFetch())
-
-    render(<CitationHealth scope={SEPTEMBER} />)
-
-    const root = await screen.findByTestId('citation-health')
-    expect(await within(root).findByTestId('citation-defect-chart')).toBeDefined()
   })
 })

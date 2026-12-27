@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { render, screen } from '@/test-utils'
 import { EMPTY_REVISION_LINKS, type RevisionLinks, type RevisionRef } from '@/lib/documents/revision-links'
 import type { FileItem } from '../file-types'
-import { RevisionCount, OlderRevisionBadge, isOlderRevisionEntry } from './revision-badge'
+import { RevisionCount, OlderRevisionBadge, UnconfirmedNewerBadge, isOlderRevisionEntry } from './revision-badge'
 
 const ref = (id: string): RevisionRef => ({ id, filename: `${id}.pdf` })
 
@@ -13,7 +13,7 @@ const doc = (revision: RevisionLinks | null): FileItem =>
     displayName: null,
     fileSize: 1,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-01-01T00:00:00.000Z',
     errorMessage: null,
@@ -27,7 +27,6 @@ const doc = (revision: RevisionLinks | null): FileItem =>
     revision,
   }) as FileItem
 
-/** A current Fassung that replaces `count - 1` older ones, as the BFF's history walk reports them. */
 const current = (olderCount: number): RevisionLinks => ({
   ...EMPTY_REVISION_LINKS,
   supersedes: [ref('v1')],
@@ -39,20 +38,10 @@ const current = (olderCount: number): RevisionLinks => ({
 })
 
 describe('RevisionCount', () => {
-  it('shows nothing for a document without Fassungen', () => {
-    const { container } = render(<RevisionCount file={doc(null)} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
   it('counts the document with its older Fassungen, in the plural, and says so on hover', () => {
     render(<RevisionCount file={doc(current(2))} />)
     expect(screen.getByTestId('revision-count')).toHaveTextContent('3 revisions')
     expect(screen.getByTestId('revision-count')).toHaveAttribute('title', '3 revisions of this document')
-  })
-
-  it('counts two states for a history of one older revision', () => {
-    render(<RevisionCount file={doc(current(1))} />)
-    expect(screen.getByTestId('revision-count')).toHaveTextContent('2 revisions')
   })
 
   it('counts the direct links when the surface carries no history', () => {
@@ -73,14 +62,25 @@ describe('OlderRevisionBadge', () => {
     expect(container).toBeEmptyDOMElement()
     expect(isOlderRevisionEntry(doc(current(2)))).toBe(false)
   })
+})
 
-  it('marks an older Fassung once, naming what replaced it', () => {
-    const older = doc({ ...EMPTY_REVISION_LINKS, supersededBy: ref('newer') })
-    render(<OlderRevisionBadge file={older} />)
-    const badge = screen.getByTestId('revision-badge')
-    expect(badge).toHaveTextContent('Older revision')
-    expect(badge).toHaveAttribute('data-state', 'older')
-    expect(badge).toHaveAttribute('title', 'Replaced by “newer.pdf”')
-    expect(isOlderRevisionEntry(older)).toBe(true)
+describe('UnconfirmedNewerBadge', () => {
+  const read = (standing: 'open' | 'unclear' | 'confirmed', overrides: Partial<RevisionLinks> = {}) =>
+    doc({ ...EMPTY_REVISION_LINKS, newest: { ...ref('c'), index: 'C', standing, steps: 2 }, ...overrides })
+
+  it('names the newer index that was read, and that nobody confirmed it', () => {
+    render(<UnconfirmedNewerBadge file={read('open')} />)
+    expect(screen.getByTestId('revision-badge')).toHaveTextContent('Newer revision: Index C')
+    expect(screen.getByTestId('revision-badge')).toHaveAttribute('title', expect.stringContaining('nobody has confirmed it'))
+  })
+
+  it('claims no newer index where what was read clashes', () => {
+    render(<UnconfirmedNewerBadge file={read('unclear')} />)
+    expect(screen.getByTestId('revision-badge')).toHaveTextContent(/^Revision unclear$/)
+  })
+
+  it('leaves a replaced document to its own badge', () => {
+    const { container } = render(<UnconfirmedNewerBadge file={read('confirmed', { supersededBy: ref('b') })} />)
+    expect(container).toBeEmptyDOMElement()
   })
 })

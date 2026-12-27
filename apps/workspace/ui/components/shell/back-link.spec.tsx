@@ -1,6 +1,7 @@
-import { describe, expect, test, vi, beforeEach } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
+import { I18nProvider } from '@/i18n'
 import { BackLink } from './back-link'
 import { writeTrail, type ReturnTrail } from '@/lib/navigation/return-trail'
 
@@ -18,11 +19,6 @@ function renderBackLink() {
   return render(<BackLink fallbackHref="/app/projects" fallbackLabel="Back to projects" />)
 }
 
-/**
- * How many entries the tab's history holds. A test document has one, and the
- * control deliberately refuses to go "back" to nothing (a link opened in a new
- * tab copies the trail but not the history), so the normal case has to say so.
- */
 function setHistoryLength(length: number): void {
   Object.defineProperty(window.history, 'length', { configurable: true, get: () => length })
 }
@@ -47,9 +43,14 @@ describe('BackLink — where it points', () => {
     renderBackLink()
 
     const link = screen.getByTestId('back-link')
-    // The name comes from the destination's own nav entry (`nav.sections.files`).
-    await waitFor(() => expect(link).toHaveTextContent('Back to Files'))
+    await waitFor(() => expect(link).toHaveTextContent('Back to Documents'))
     expect(link).toHaveAttribute('href', '/app/projects/p1/files')
+  })
+
+  test('says the way back to a place in one plain German phrase', async () => {
+    writeTrail(visits('/app/profile', '/app/office-shelf'))
+    render(<I18nProvider initialLocale="de"><BackLink fallbackHref="/app" fallbackLabel="Zurück" /></I18nProvider>)
+    await waitFor(() => expect(screen.getByTestId('back-link').textContent).toBe('Zurück zu Ihrem Profil'))
   })
 
   test('names the PROJECT the reader came out of, when the project said its name', async () => {
@@ -60,7 +61,6 @@ describe('BackLink — where it points', () => {
     renderBackLink()
 
     const link = screen.getByTestId('back-link')
-    // Not "Back to Files": leaving that project is what the reader is undoing.
     await waitFor(() => expect(link).toHaveTextContent('Back to Stadthaus Wien'))
     expect(link).toHaveAttribute('href', '/app/projects/p1/files')
   })
@@ -86,11 +86,39 @@ describe('BackLink — where it points', () => {
 })
 
 describe('BackLink — how it navigates', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'navigation')
+  })
+
+  const tabWent = (...paths: string[]): void => {
+    const entries = paths.map((path) => ({ url: `${window.location.origin}${path}` }))
+    Object.defineProperty(window, 'navigation', {
+      configurable: true,
+      value: { entries: () => entries, currentEntry: { index: entries.length - 1 } },
+    })
+  }
+
+  test.each<[string, string[], number]>([
+    ['the page itself, whatever was open on it', ['/app/projects/p1/files?doc=d1', '/app/office-shelf'], 1],
+    ['a page outside the app, as after a sign-in elsewhere', ['/app/office-shelf'], 0],
+    ['another view of this page', ['/app/projects/p1/files', '/app/office-shelf', '/app/office-shelf?doc=d2'], 0],
+  ])('steps back only onto the page it names: behind it is %s', async (_, paths, steps) => {
+    tabWent(...paths)
+    writeTrail(visits('/app/projects/p1/files', '/app/office-shelf'))
+    const user = userEvent.setup()
+    renderBackLink()
+    await waitFor(() => expect(screen.getByTestId('back-link')).toHaveTextContent('Back to Documents'))
+
+    await user.click(screen.getByTestId('back-link'))
+    expect(back).toHaveBeenCalledTimes(steps)
+    expect(screen.getByTestId('back-link')).toHaveAttribute('href', '/app/projects/p1/files')
+  })
+
   test('goes back through history, so the page is restored as it was left', async () => {
     writeTrail(visits('/app/projects/p1/files', '/app/office-shelf'))
     const user = userEvent.setup()
     renderBackLink()
-    await waitFor(() => expect(screen.getByTestId('back-link')).toHaveTextContent('Back to Files'))
+    await waitFor(() => expect(screen.getByTestId('back-link')).toHaveTextContent('Back to Documents'))
 
     await user.click(screen.getByTestId('back-link'))
     expect(back).toHaveBeenCalledTimes(1)
@@ -100,7 +128,7 @@ describe('BackLink — how it navigates', () => {
     writeTrail(visits('/app/projects/p1/files', '/app/office-shelf'))
     const user = userEvent.setup()
     renderBackLink()
-    await waitFor(() => expect(screen.getByTestId('back-link')).toHaveTextContent('Back to Files'))
+    await waitFor(() => expect(screen.getByTestId('back-link')).toHaveTextContent('Back to Documents'))
 
     await user.keyboard('{Meta>}')
     await user.click(screen.getByTestId('back-link'))
@@ -109,8 +137,6 @@ describe('BackLink — how it navigates', () => {
   })
 
   test('does not walk a settings tab when the destination is the project', async () => {
-    // Older trails stacked every org tab. Back must leave the shell, not land
-    // on the previous submenu — so this click follows the href, not history.
     pathname = '/app/organization/models'
     writeTrail(visits('/app/projects/p1/chat', '/app/organization', '/app/organization/models'))
     const user = userEvent.setup()
@@ -123,13 +149,11 @@ describe('BackLink — how it navigates', () => {
   })
 
   test('does not call history.back when there is no history to go back to', async () => {
-    // A link opened in a new tab: the browser copies session storage, so the
-    // trail is there, but the history behind it is not.
     setHistoryLength(1)
     writeTrail(visits('/app/projects/p1/files', '/app/office-shelf'))
     const user = userEvent.setup()
     renderBackLink()
-    await waitFor(() => expect(screen.getByTestId('back-link')).toHaveTextContent('Back to Files'))
+    await waitFor(() => expect(screen.getByTestId('back-link')).toHaveTextContent('Back to Documents'))
 
     await user.click(screen.getByTestId('back-link'))
     expect(back).not.toHaveBeenCalled()

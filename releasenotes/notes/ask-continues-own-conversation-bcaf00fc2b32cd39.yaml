@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-08
+fixes:
+  - >
+    When another assistant asks {productName} a follow-up in a conversation it did not
+    start with a question, the refusal now says to start a new conversation
+    instead of only reporting it as not found.

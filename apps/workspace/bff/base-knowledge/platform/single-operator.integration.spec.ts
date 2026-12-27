@@ -4,8 +4,7 @@
  * One operator alone on dev (migration 0233, `./single-operator.ts`) against a
  * REAL Postgres, through the service the route and the door both call:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/platform/single-operator.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/platform/single-operator.integration.spec.ts
  *
  * Unset (prod, the default) the author of a request citing a page they pasted
  * is refused twice, as before: their own verdict (four eyes) and their approval
@@ -22,7 +21,6 @@ import type { UserSession } from '@/lib/auth/types'
 const fixed = vi.hoisted(() => ({ platformOrg: `org_platform_single_${Date.now().toString(36)}` }))
 const audit = vi.hoisted(() => ({ record: vi.fn(async (..._args: unknown[]) => undefined) }))
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
 vi.mock('@/lib/authz/platform', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/authz/platform')>()
@@ -71,7 +69,6 @@ describe.skipIf(!url)('one operator alone on a deployment that says so (migratio
   const owner = { userId: AUTHOR, email: `${AUTHOR}@example.com`, organizationId: fixed.platformOrg, permissions: PERMISSIONS } as unknown as UserSession
   const alone = { decision: 'approve' as const, role: 'domain_expert' as const, override: { reason: REASON } }
 
-  /** A submitted request whose one work cites a page the author pasted: the case that blocked dev. */
   async function pastedRequest(name: string): Promise<string> {
     const id = await store.insertChangeRequest({ title: name, countryId: 'AT', createdBy: AUTHOR })
     const capture = await onboarding.capturePlatformCitation(owner, id, {
@@ -108,7 +105,7 @@ describe.skipIf(!url)('one operator alone on a deployment that says so (migratio
     )
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     withPlatformAccess = (await import('@/lib/db/tenant-context')).withPlatformAccess
     db = (await import('@/lib/db')).getDb()
     service = await import('./service')
@@ -117,7 +114,9 @@ describe.skipIf(!url)('one operator alone on a deployment that says so (migratio
     wire = await import('./wire')
   })
 
-  beforeEach(() => audit.record.mockClear())
+  beforeEach(() => {
+    audit.record.mockClear()
+  })
   afterEach(() => vi.unstubAllEnvs())
 
   it('unset, refuses the author’s own verdict and their approval alone, as before (prod)', async () => {
@@ -168,7 +167,6 @@ describe.skipIf(!url)('one operator alone on a deployment that says so (migratio
     const id = await pastedRequest('alone')
     expect((await reviewOwn(id, true)).recorded).toBeGreaterThan(0)
     expect((await service.getPlatformChangeRequest(owner, id)).sourcesUnchecked).toBe(false)
-    // Approving alone stays explicit: the author's plain approve is refused, the override is not.
     await expect(service.decidePlatformChangeRequest(owner, id, { decision: 'approve', role: 'domain_expert' })).rejects.toThrow(/four eyes/)
     await expect(service.decidePlatformChangeRequest(owner, id, alone)).resolves.toEqual({
       status: 'approved',
@@ -186,5 +184,36 @@ describe.skipIf(!url)('one operator alone on a deployment that says so (migratio
     await service.publishPlatformChangeRequest(owner, id, { channel: 'preview' })
     await service.publishPlatformChangeRequest(owner, id, { channel: 'stable' })
     expect((await service.getPlatformChangeRequest(owner, id)).status).toBe('published')
+  })
+  it('publishes on the confirmation its person handed over, and still asks for the approval, the source check and the rollback', async () => {
+    vi.stubEnv('KNOWLEDGE_SINGLE_OPERATOR', 'true')
+    const { runAsActingSession } = await import('@/lib/agent-api/acting-session')
+    const { PersonDecisionRequiredError } = await import('@/lib/agent-api/person-decision')
+    const handedOver = <T>(run: () => Promise<T>) => runAsActingSession(owner as never, run, 'agent', { decisionSource: 'handed_over', clientId: 'client_a' })
+
+    const id = await pastedRequest('handed')
+    await expect(handedOver(() => reviewOwn(id, true))).rejects.toBeInstanceOf(PersonDecisionRequiredError)
+    await reviewOwn(id, true)
+    await expect(handedOver(() => service.decidePlatformChangeRequest(owner, id, alone))).rejects.toBeInstanceOf(PersonDecisionRequiredError)
+    await service.decidePlatformChangeRequest(owner, id, alone)
+
+    await handedOver(() => service.publishPlatformChangeRequest(owner, id, { channel: 'preview' }))
+    await handedOver(() => service.publishPlatformChangeRequest(owner, id, { channel: 'stable' }))
+    expect(audit.record).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        action: 'platform.knowledge.published',
+        actor: expect.objectContaining({ userId: AUTHOR }),
+        metadata: expect.objectContaining({ channel: 'stable', decisionSource: 'handed_over' }),
+      }),
+    )
+    await expect(handedOver(() => service.rollbackPlatformChangeRequest(owner, id, 'Wrong edition'))).rejects.toBeInstanceOf(PersonDecisionRequiredError)
+    await expect(
+      store.platformTransaction((tx) =>
+        tx.execute(sql`
+          INSERT INTO knowledge_release_moves (record_id, channel, action, from_revision_id, change_request_id, released_by, decision_source, reason)
+          SELECT record_id, channel, 'rollback', to_revision_id, change_request_id, released_by, 'handed_over', 'x'
+          FROM knowledge_release_moves WHERE change_request_id = ${id}::uuid AND channel = 'stable'`),
+      ),
+    ).rejects.toSatisfy((error: unknown) => /handed_over_publishes/.test(String((error as { cause?: unknown }).cause ?? error)))
   })
 })

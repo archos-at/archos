@@ -1,0 +1,12 @@
+---
+# area: bim
+# date: 2026-12-15
+features:
+  - >
+    A right-click on a building component opens what you can do with it: its properties,
+    asking about it, zooming to it, isolating or hiding it, and cutting the model at the height
+    you clicked.
+fixes:
+  - >
+    The 3D model no longer flickers when a panel opens or the window is resized, and parts that
+    used to appear only once you moved the model are now drawn as soon as they are ready.

@@ -1,0 +1,61 @@
+{
+ "name": "g04-wall-moved",
+ "source": "generator",
+ "labelled": "written",
+ "pages": 1,
+ "null": false,
+ "what": "The wall between Bad and Abstellraum moved 20 cm east (2 mm on the sheet)",
+ "changes": [
+  {
+   "id": "c1",
+   "page": 1,
+   "kind": "moved",
+   "guard": null,
+   "what": "Wand Bad/Abstellraum 20 cm nach Osten",
+   "before": [
+    0.32143,
+    0.52862,
+    0.00286,
+    0.10774
+   ],
+   "after": [
+    0.32619,
+    0.52862,
+    0.00286,
+    0.10774
+   ],
+   "title_block": false
+  }
+ ],
+ "marks": [
+  {
+   "id": "a1",
+   "page": 1,
+   "box": [
+    0.31743,
+    0.52462,
+    0.01086,
+    0.11574
+   ],
+   "text": "Bad 20 cm breiter: Wand verschieben",
+   "verdict": "done"
+  },
+  {
+   "id": "a2",
+   "page": 1,
+   "box": [
+    0.4214,
+    0.3805,
+    0.0405,
+    0.0303
+   ],
+   "text": "Küche: Möblierung fehlt",
+   "verdict": "not_done"
+  }
+ ],
+ "page_mm": [
+  420.0,
+  297.0
+ ],
+ "notes": []
+}

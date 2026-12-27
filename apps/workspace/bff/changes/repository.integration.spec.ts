@@ -4,8 +4,7 @@
  * The change record (migration 0142, ADR-0109) against a REAL Postgres
  * through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/changes/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/changes/repository.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  *   - a create, an update, a delete and a reply each record and read back
@@ -30,7 +29,6 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { NewAgentChange } from './repository'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
@@ -82,9 +80,9 @@ describe.skipIf(!url)('the change record against live Postgres', () => {
     return first(
       await inOrg(organizationId, () =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome)
-          values (${organizationId}, ${projectId}::uuid, 'project', ${filename}, ${`k/${STAMP}/${organizationId}/${filename}`},
+          values (${organizationId}, ${projectId}::uuid, 'project', ${filename}, gen_random_uuid(),
                   ${`proj_chg_${projectId}`}, ${USER}, 'completed', 'clean') returning id`)
       )
     )
@@ -121,7 +119,7 @@ describe.skipIf(!url)('the change record against live Postgres', () => {
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
@@ -217,7 +215,6 @@ describe.skipIf(!url)('the change record against live Postgres', () => {
     expect(claim.undoneAt).toBeInstanceOf(Date)
     expect(await inOrg(ORG, () => repo.claimUndo(ORG, row.id, USER))).toBeNull()
 
-    // A release naming another stamp clears nothing.
     await inOrg(ORG, () => repo.releaseUndo(ORG, { ...claim, undoneAt: new Date(claim.undoneAt!.getTime() - 1000) }))
     expect(await inOrg(ORG, () => repo.findAgentChange(ORG, row.id))).toMatchObject({ undoneBy: claim.undoneBy })
 
@@ -231,7 +228,6 @@ describe.skipIf(!url)('the change record against live Postgres', () => {
     expect(await inOrg(OTHER_ORG, () => repo.findAgentChange(OTHER_ORG, row.id))).toBeNull()
     expect(await inOrg(OTHER_ORG, () => repo.claimUndo(OTHER_ORG, row.id, USER))).toBeNull()
     expect(await inOrg(OTHER_ORG, () => repo.listTurnChangeRows(OTHER_ORG, ids.conversation, ANSWER))).toEqual([])
-    // Row-level security, not only the WHERE: the other tenant's scope sees no row at all.
     const seen = await inOrg(OTHER_ORG, () => db.execute(sql`select id from agent_changes where id = ${row.id}::uuid`))
     expect(Array.from(seen)).toHaveLength(0)
 
@@ -256,7 +252,6 @@ describe.skipIf(!url)('the change record against live Postgres', () => {
     await inOrg(ORG, () => db.execute(sql`delete from documents where id = ${doomed}::uuid`))
     expect(await inOrg(ORG, () => repo.findAgentChange(ORG, onDoomed.id))).toBeNull()
 
-    // No mark with MARK's id was ever stored: the record never needed one.
     const markless = await record()
     expect(await inOrg(ORG, () => repo.findAgentChange(ORG, markless.id))).not.toBeNull()
   })

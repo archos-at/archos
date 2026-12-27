@@ -1,58 +1,17 @@
-/**
- * Applying a file operation, on the server, as the deciding person.
- *
- * The port of `features/cards/lib/file-operations.ts`, which ran the same
- * four verbs from the browser against the Files pane's routes. Here each verb
- * calls the SERVICE behind that route, with the deciding person's session,
- * exactly as their own PATCH or POST would:
- *
- * | Verb | Service (route) |
- * |---|---|
- * | move | `moveDocumentToFolder` (`PATCH /api/documents/[id]/folder`) |
- * | rename | `renameDocument` (`PATCH /api/documents/[id]`) |
- * | create_folder | `createProjectFolder` (`POST /api/projects/[id]/folders`) |
- * | assign | `listAssignmentCandidates` + `addResourceAssignment` (`/api/assignments/document/[id]`) |
- *
- * Nothing here decides access: every check, audit event and feature gate is
- * the service's, so a person who could not do it by hand cannot do it by
- * accepting a proposal either.
- *
- * ## Names, not ids
- *
- * A proposal names documents by FILE NAME and folders by PATH, because the
- * agent's inventory has no ids. They are resolved here, with the deciding
- * person's own readers (`resolveProjectDocumentsByName`, the folder listings),
- * when the change is applied. A name that no longer resolves fails its item
- * visibly instead of acting on a stale id.
- *
- * ## Partial failure is reported, never rounded off
- *
- * Items run IN ORDER and each one's outcome is kept; a failure does not stop
- * the rest (the items of one proposal are independent: four files into one
- * folder). {@link applyFileOperations} never throws for an item.
- *
- * ## A move into a folder that does not exist yet
- *
- * A move whose payload names a `new_folder` creates that folder, with its
- * description, the first time an item finds its target missing, and files
- * into it: „create Bescheide and move these three into it" is ONE confirm.
- * The folder is made through the shelf's own folder-upload walk
- * (`ensureProjectFolderPaths`, `ensureArchivFolderPaths`), so a missing parent
- * is made too and every write check a person's folder upload passes is passed
- * here. A folder somebody made meanwhile is used as it is, its description
- * untouched. If it cannot be made, every item that needed it fails with that
- * reason. Results stay one per item.
- */
-
 import 'server-only'
 import { captureServer } from '@/lib/analytics/posthog-server'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { addResourceAssignment, listAssignmentCandidates } from '@/lib/assignments/service'
 import { ensureOfficeShelfFolderPaths, listOfficeShelfFolders, updateOfficeShelfFolder } from '@/lib/office-shelf/folder-service'
-import { resolveOfficeShelfDocumentsByName } from '@/lib/office-shelf/service'
+import { assertMoveKeepsOutOfStandards, resolveOfficeShelfDocumentsByName } from '@/lib/office-shelf/service'
 import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
 import { renameDocument } from '@/lib/documents/document-edits'
-import { resolveProjectDocumentsByName } from '@/lib/documents/document-listing'
+import { NameConflictError } from '@/lib/documents/name-conflict'
+import { nameConflictMessage } from '@/lib/documents/name-conflict-wire'
+import { documentNameMatchKey } from '@/lib/documents/name-match'
+import { resolveProjectDocumentsByName, type ListedDocument } from '@/lib/documents/document-listing'
+import { resolveShelfDocumentsById } from '@/lib/documents/resolve-by-id'
+import { OFFICE_SHELF, projectShelf, type DocumentShelf } from '@/lib/documents/shelf'
 import type { FolderRow } from '@/lib/documents/shelf-folders'
 import {
   createProjectFolder,
@@ -68,28 +27,20 @@ type Shelf = 'project' | 'office'
 
 export interface ExecutionContext {
   session: AuthorizedSession
-  /** The project; null for a Büroablage proposal, whose items are all `office` (0146). */
   projectId: string | null
-  /** The deciding person's request, for the services' audit trail. */
   request: Request
-  /** A shelf's folders, loaded at most once per apply: only the folder verbs need them. */
   folders: (shelf: Shelf) => Promise<FolderRow[]>
-  /** The move's target that does not exist yet, made once on first need; null when the payload names none. */
+  forgetFolders: (shelf: Shelf) => void
   createTarget: ((shelf: Shelf) => Promise<string>) | null
   newFolder: NewFolder | null
 }
 
 type Executor = (item: FileOperationItem, context: ExecutionContext) => Promise<void>
 
-/** How a name is compared: NFC, trimmed, case-folded (`documentNameLookupKey`, the server's own match). */
-const nameKey = (name: string): string => name.normalize('NFC').trim().toLowerCase()
-
-/** A folder path, keyed for comparison segment by segment. */
 const pathKey = folderPathKey
 
 const shelfOf = (item: FileOperationItem): Shelf => (item.source === 'office' ? 'office' : 'project')
 
-/** `null` for the shelf root (an empty path), the folder id, or a throw. */
 function folderIdForPath(folders: readonly FolderRow[], path: string | null | undefined): string | null {
   const wanted = pathKey(path ?? '')
   if (!wanted) return null
@@ -98,67 +49,81 @@ function folderIdForPath(folders: readonly FolderRow[], path: string | null | un
   return hit.id
 }
 
-/**
- * The document the item names, on its shelf, as the deciding person sees it.
- * The newest of several same-named rows wins, the rule the browser's index
- * applied (a same-named upload is a re-upload).
- */
-async function documentIdFor(item: FileOperationItem, { session, projectId }: ExecutionContext): Promise<string> {
-  const name = item.document ?? ''
-  const rows =
-    shelfOf(item) === 'office'
-      ? await resolveOfficeShelfDocumentsByName(session, [name])
-      : await resolveProjectDocumentsByName(session, requireProject(projectId), [name])
-  const wanted = nameKey(name)
-  const newest = rows
-    .filter((row) => nameKey(row.filename) === wanted)
-    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0]
-  if (!newest) throw new Error(`„${name}“ wurde nicht gefunden`)
-  return newest.id
+function shelfFor(shelf: Shelf, projectId: string | null): DocumentShelf {
+  return shelf === 'office' ? OFFICE_SHELF : projectShelf(requireProject(projectId))
 }
 
-/**
- * The documents `items` name, each resolved as {@link documentIdFor} resolves
- * it (the reader's own shelf, the newest of same-named rows), in item order
- * and once per name; or null when ANY of them does not resolve for this
- * reader. What a proposal no conversation made is read through: it tells a
- * reader nothing about a document they could not open themselves.
- */
+function resolveByName(session: AuthorizedSession, shelf: Shelf, projectId: string | null, names: readonly string[]): Promise<ListedDocument[]> {
+  return shelf === 'office'
+    ? resolveOfficeShelfDocumentsByName(session, names)
+    : resolveProjectDocumentsByName(session, requireProject(projectId), names)
+}
+
+type NameMatch = { kind: 'found'; id: string } | { kind: 'missing' } | { kind: 'ambiguous' }
+
+function onlyNamed(rows: readonly ListedDocument[], name: string): NameMatch {
+  const wanted = documentNameMatchKey(name)
+  const matches = [...new Set(rows.filter((row) => documentNameMatchKey(row.filename) === wanted).map((row) => row.id))]
+  if (matches.length === 0) return { kind: 'missing' }
+  return matches.length === 1 ? { kind: 'found', id: matches[0] } : { kind: 'ambiguous' }
+}
+
+async function documentIdFor(item: FileOperationItem, { session, projectId }: ExecutionContext): Promise<string> {
+  const name = item.document ?? ''
+  const shelf = shelfOf(item)
+  if (item.document_id) {
+    const [row] = await resolveShelfDocumentsById(session, shelfFor(shelf, projectId), [item.document_id])
+    if (!row) throw new Error(`„${name || item.document_id}“ wurde nicht gefunden`)
+    return row.id
+  }
+  const match = onlyNamed(await resolveByName(session, shelf, projectId, [name]), name)
+  if (match.kind === 'missing') throw new Error(`„${name}“ wurde nicht gefunden`)
+  if (match.kind === 'ambiguous') {
+    throw new Error(`„${name}“ liegt mehrmals in verschiedenen Ordnern; der Vorschlag sagt nicht, welches Dokument gemeint ist`)
+  }
+  return match.id
+}
+
+export interface ItemDocument {
+  id: string
+  name: string
+  folderId: string | null
+}
+
 export async function resolveItemDocuments(
   session: AuthorizedSession,
   projectId: string | null,
   items: readonly FileOperationItem[]
-): Promise<Array<{ id: string; name: string }> | null> {
-  const named = items.filter((item) => (item.document ?? '').trim().length > 0)
-  const byShelf = (shelf: Shelf) => [...new Set(named.filter((item) => shelfOf(item) === shelf).map((item) => item.document ?? ''))]
-  const [projekt, office] = [byShelf('project'), byShelf('office')]
-  if (projekt.length > 0 && !projectId) return null
-  const rows = [
-    ...(projekt.length > 0 && projectId ? await resolveProjectDocumentsByName(session, projectId, projekt) : []),
-    ...(office.length > 0 ? await resolveOfficeShelfDocumentsByName(session, office) : []),
-  ]
-  const newest = new Map<string, { id: string; createdAt: number }>()
-  for (const row of rows) {
-    const key = nameKey(row.filename)
-    const at = new Date(row.createdAt).getTime()
-    const held = newest.get(key)
-    if (!held || at > held.createdAt) newest.set(key, { id: row.id, createdAt: at })
+): Promise<ItemDocument[] | null> {
+  const named = items.filter((item) => item.document_id || (item.document ?? '').trim().length > 0)
+  if (!projectId && named.some((item) => shelfOf(item) === 'project')) return null
+  const resolved = new Map<string, ItemDocument>()
+  for (const shelf of ['project', 'office'] as const) {
+    const onShelf = named.filter((item) => shelfOf(item) === shelf)
+    if (onShelf.length === 0) continue
+    const ids = [...new Set(onShelf.flatMap((item) => item.document_id ?? []))]
+    const names = [...new Set(onShelf.filter((item) => !item.document_id).map((item) => item.document ?? ''))]
+    const [byId, byName] = await Promise.all([
+      ids.length > 0 ? resolveShelfDocumentsById(session, shelfFor(shelf, projectId), ids) : Promise.resolve([]),
+      names.length > 0 ? resolveByName(session, shelf, projectId, names) : Promise.resolve([]),
+    ])
+    const visible = new Map([...byId, ...byName].map((row) => [row.id, row.folderId ?? null]))
+    const found = (id: string, name: string) => resolved.set(id, { id, name, folderId: visible.get(id) ?? null })
+    for (const item of onShelf) {
+      const name = item.document ?? ''
+      if (item.document_id) {
+        if (!visible.has(item.document_id)) return null
+        found(item.document_id, name)
+        continue
+      }
+      const match = onlyNamed(byName, name)
+      if (match.kind === 'missing') return null
+      if (match.kind === 'found') found(match.id, name)
+    }
   }
-  const resolved: Array<{ id: string; name: string }> = []
-  for (const name of new Set(named.map((item) => item.document ?? ''))) {
-    const hit = newest.get(nameKey(name))
-    if (!hit) return null
-    resolved.push({ id: hit.id, name })
-  }
-  return resolved
+  return [...resolved.values()]
 }
 
-/**
- * The one project member `member` names, by name or email. The deciding
- * person is a candidate too: the candidate list leaves them out because the
- * picker offers „me“ apart, and a proposal to assign the person who accepts it
- * is still a proposal to assign them.
- */
 async function memberFor(item: FileOperationItem, documentId: string, { session }: ExecutionContext): Promise<string> {
   const candidates = await listAssignmentCandidates(session, 'document', documentId)
   const self = (await loadOrganizationDirectory(session.organizationId)).get(session.userId)
@@ -168,9 +133,6 @@ async function memberFor(item: FileOperationItem, documentId: string, { session 
     (person) =>
       (person.name ?? '').trim().toLowerCase() === wanted || (person.email ?? '').trim().toLowerCase() === wanted
   )
-  // Nobody, or two people with the same name: the proposal named a person this
-  // project cannot identify, and picking one would assign work to the wrong
-  // colleague. The item fails and says so.
   if (matches.length !== 1) {
     throw new Error(
       matches.length === 0
@@ -181,13 +143,11 @@ async function memberFor(item: FileOperationItem, documentId: string, { session 
   return matches[0].userId
 }
 
-/** The project of a project verb; a Büroablage proposal reaching one is a bug the CHECK should have stopped. */
 function requireProject(projectId: string | null): string {
   if (!projectId) throw new Error('Dieser Vorschlag gehört zu keinem Projekt')
   return projectId
 }
 
-/** The folder a move files into: an existing one, or the payload's new folder, made on first need. */
 async function targetFolderId(item: FileOperationItem, context: ExecutionContext): Promise<string | null> {
   const shelf = shelfOf(item)
   const rows = await context.folders(shelf)
@@ -200,11 +160,6 @@ async function targetFolderId(item: FileOperationItem, context: ExecutionContext
   }
 }
 
-/**
- * Make the new folder on `shelf` through the shelf's folder-upload walk, and
- * give it its description when this call made it. The id, or a throw with the
- * service's reason.
- */
 async function makeNewFolder(
   shelf: Shelf,
   folder: NewFolder,
@@ -227,8 +182,6 @@ async function makeNewFolder(
             { projectId: requireProject(projectId), folderId: id, description: folder.description },
             session
           )
-    // The folder exists and the files can go in; a description that did not
-    // stick is not a reason to fail the moves.
     if (!described.ok) console.warn('[proposals] the new folder kept no description:', described.error)
   }
   return id
@@ -237,8 +190,9 @@ async function makeNewFolder(
 const EXECUTORS: Record<FileOperationPayload['operation'], Executor> = {
   move: async (item, context) => {
     const [documentId, folderId] = await Promise.all([documentIdFor(item, context), targetFolderId(item, context)])
+    if (shelfOf(item) === 'office') await assertMoveKeepsOutOfStandards(context.session, documentId, folderId)
     const result = await moveDocumentToFolder({ documentId, folderId }, context.session)
-    if (!result.ok) throw new Error(result.error)
+    if (!result.ok) throw result.conflict ? new NameConflictError(result.conflict) : new Error(result.error)
   },
 
   rename: async (item, context) => {
@@ -253,13 +207,13 @@ const EXECUTORS: Record<FileOperationPayload['operation'], Executor> = {
       context.session
     )
     if (!outcome.ok) throw new Error(outcome.error)
+    context.forgetFolders('project')
   },
 
   assign: async (item, context) => {
     const documentId = await documentIdFor(item, context)
     const userId = await memberFor(item, documentId, context)
     await addResourceAssignment(context.session, 'document', documentId, userId, context.request)
-    // The route's own event (`task_assigned`, ADR-0100): the act, not the person.
     captureServer({
       event: 'task_assigned',
       distinctId: context.session.userId,
@@ -269,7 +223,6 @@ const EXECUTORS: Record<FileOperationPayload['operation'], Executor> = {
   },
 }
 
-/** What one item says it will do, for the outcome list. */
 export function operationLabel(operation: FileOperationPayload['operation'], item: FileOperationItem): string {
   if (operation === 'create_folder') {
     return item.parent_folder ? `${item.parent_folder}/${item.folder_name}` : (item.folder_name ?? '')
@@ -277,7 +230,6 @@ export function operationLabel(operation: FileOperationPayload['operation'], ite
   return item.document ?? ''
 }
 
-/** The fields each verb needs; a proposal missing one is refused when it is made, not when it is applied. */
 export const REQUIRED_FIELDS: Record<FileOperationPayload['operation'], ReadonlyArray<keyof FileOperationItem>> = {
   move: ['document'],
   rename: ['document', 'new_display_name'],
@@ -285,10 +237,6 @@ export const REQUIRED_FIELDS: Record<FileOperationPayload['operation'], Readonly
   assign: ['document', 'member'],
 }
 
-/**
- * Apply every item of one file operation, in order, and report each one.
- * Never throws for an item; an item's failure is its `reason`.
- */
 export async function applyFileOperations(
   payload: Pick<FileOperationPayload, 'operation' | 'operations' | 'new_folder'>,
   base: Pick<ExecutionContext, 'session' | 'projectId' | 'request'>
@@ -310,6 +258,9 @@ export async function applyFileOperations(
       }
       return pending
     },
+    forgetFolders: (shelf) => {
+      cache.delete(shelf)
+    },
     createTarget: newFolder
       ? (shelf) => {
           let pending = made.get(shelf)
@@ -329,7 +280,11 @@ export async function applyFileOperations(
       await execute(item, context)
       results.push({ label, ok: true })
     } catch (error) {
-      results.push({ label, ok: false, reason: error instanceof Error ? error.message : String(error) })
+      results.push(
+        error instanceof NameConflictError
+          ? { label, ok: false, reason: nameConflictMessage(error.conflict), conflict: error.conflict }
+          : { label, ok: false, reason: error instanceof Error ? error.message : String(error) }
+      )
     }
   }
   return results

@@ -23,22 +23,13 @@ import {
   assertFolderMoveKeepsIfcOpen,
   assertIfcMayBeFiledIn,
   assertRestrictionKeepsIfcOpen,
-  subtreeOf,
 } from './ifc-folder-guard'
 
-/**
- *   Modelle/              (open)
- *     Archiv/             (open)
- *   Verwaltung/           (its own list)
- *   Pläne/                (open)
- *   Freigaben/            (its own list, everyone reads)
- */
 const TREE: AccessFolder[] = [
   { id: 'modelle', parentId: null, accessMode: 'inherit', everyoneReads: false },
   { id: 'modelle-archiv', parentId: 'modelle', accessMode: 'inherit', everyoneReads: false },
   { id: 'verwaltung', parentId: null, accessMode: 'custom', everyoneReads: false },
   { id: 'plaene', parentId: null, accessMode: 'inherit', everyoneReads: false },
-  // A list that narrows only who writes: every member still reads, so it is no restriction here.
   { id: 'freigaben', parentId: null, accessMode: 'custom', everyoneReads: true },
 ]
 
@@ -76,7 +67,6 @@ describe('assertRestrictionKeepsIfcOpen', () => {
       message: expect.stringContaining('hold 2 IFC models'),
       details: { code: 'IFC_IN_RESTRICTED_FOLDER', models: 2 },
     })
-    // The folder and everything below it is what the restriction would cover.
     const [, , folderIds] = vi.mocked(countIfcDocumentsInFolders).mock.calls[0]
     expect([...folderIds].sort()).toEqual(['modelle', 'modelle-archiv'])
   })
@@ -124,12 +114,5 @@ describe('assertFolderMoveKeepsIfcOpen', () => {
     vi.mocked(projectHasCustomFolders).mockResolvedValue(false)
     await expect(assertFolderMoveKeepsIfcOpen('org-1', 'proj-1', 'modelle', 'plaene')).resolves.toBeUndefined()
     expect(listProjectFolderTree).not.toHaveBeenCalled()
-  })
-})
-
-describe('subtreeOf', () => {
-  it('is the folder and everything below it', () => {
-    expect(subtreeOf(TREE, 'modelle').sort()).toEqual(['modelle', 'modelle-archiv'])
-    expect(subtreeOf(TREE, 'plaene')).toEqual(['plaene'])
   })
 })

@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    An agent you connect to ARCHOS now handles projects in five tools instead
+    of thirty-seven: it finds, reads, changes and checks a project and runs its
+    intake, and each change is still one step you confirm on its own. The
+    tools it used before still work.

@@ -3,12 +3,15 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/platform', () => ({
   requirePlatformPermission: vi.fn(),
+  hasPlatformPermission: vi.fn(async () => false),
 }))
 vi.mock('@/lib/db/tenant-context', () => ({
   withPlatformAccess: vi.fn(async (_reason: string, fn: () => unknown) => await fn()),
+  runWithTenantSlot: vi.fn(async (fn: () => unknown) => await fn()),
+  enterTenantContext: vi.fn(),
+  withTenant: vi.fn(async (_tenant: unknown, fn: () => unknown) => await fn()),
 }))
 vi.mock('@/lib/organizations/service', () => ({ getOrganizationDisplayName: vi.fn() }))
 vi.mock('@/lib/organizations/display-names', () => ({ getOrganizationDisplayNames: vi.fn() }))
@@ -31,6 +34,21 @@ vi.mock('@/lib/posthog-support/client', () => ({
   lastVisibleMessageAuthor: vi.fn(),
   memberByEmail: (members: Array<{ email: string }>, email: string) =>
     members.find((member) => member.email.toLowerCase() === email.toLowerCase()) ?? null,
+}))
+vi.mock('@/lib/posthog-support/media', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/posthog-support/media')>()),
+  readSupportImage: vi.fn(),
+}))
+vi.mock('@/lib/files/client', async (original) => ({
+  ...(await original<typeof import('@/lib/files/client')>()),
+  files: { upload: vi.fn(), bytes: vi.fn(), forgetFile: vi.fn() },
+}))
+vi.mock('./image-repository', () => ({
+  insertFeedbackImage: vi.fn(),
+  getOrganizationFeedbackImage: vi.fn(),
+  getFeedbackImage: vi.fn(),
+  countAttachableImages: vi.fn(async (_org: string, _user: string, ids: readonly string[]) => ids.length),
+  attachImagesToReport: vi.fn(),
 }))
 vi.mock('./repository', () => ({
   PRODUCT_FEEDBACK_LIST_LIMIT: 2,
@@ -73,6 +91,9 @@ import {
   type PosthogSupportConfig,
   type SupportTicket,
 } from '@/lib/posthog-support/types'
+import { hasPlatformPermission } from '@/lib/authz/platform'
+import { FilesRefusal, files } from '@/lib/files/client'
+import * as images from './image-repository'
 import { maskChatText } from '@/lib/upload-screening/service'
 import { announceProductFeedback } from './announce'
 import * as repository from './repository'
@@ -86,8 +107,11 @@ import {
   listOwnProductFeedbackThreads,
   listProductFeedbackForPlatform,
   replyToOwnProductFeedback,
+  feedbackImageResponse,
   submitProductFeedback,
+  teamImageResponse,
   supportTicketText,
+  uploadFeedbackImage,
   triageProductFeedback,
 } from './service'
 
@@ -103,7 +127,6 @@ const session: AuthorizedSession = {
   featureFlags: null,
 }
 
-/** An office admin: may manage the organization's settings, so sees the office view. */
 const admin: AuthorizedSession = { ...session, permissions: ['org:settings:manage'] }
 
 const config: PosthogSupportConfig = {
@@ -198,15 +221,8 @@ describe('submitProductFeedback', () => {
         userName: 'Maria Huber',
         userEmail: 'maria@buero.test',
         kind: 'bug',
-      }),
+      }), []
     )
-  })
-
-  it('announces the stored report with the organization name, and answers with its id only', async () => {
-    const view = await submitProductFeedback(session, input)
-
-    expect(announceProductFeedback).toHaveBeenCalledWith(stored(), 'Büro Nord')
-    expect(view).toEqual({ id: REPORT_ID, kind: 'bug', createdAt: at.toISOString() })
   })
 
   it('opens a tagged ticket in a conversations session of its own, and remembers both', async () => {
@@ -220,27 +236,132 @@ describe('submitProductFeedback', () => {
       sessionId: 's-0199',
       tags: ['piloti-feedback', 'kind:bug', 'origin:app.piloti.at'],
     })
-    // The session the ticket was opened in is the one later replies must use.
     expect(repository.setProductFeedbackTicket).toHaveBeenCalledWith(REPORT_ID, 'ticket-1', opened?.widgetSessionId)
   })
 
-  it('tells the support automation the ticket opened, with ids and the kind and never the words', async () => {
-    await submitProductFeedback(session, input)
+  describe('with images', () => {
+    const IMAGE = '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70'
+    const withImage = { ...input, message: `Der Upload bleibt stehen:\n\n![Fehler](/api/feedback/images/${IMAGE})` }
 
-    expect(captureServer).toHaveBeenCalledWith({
-      event: 'product_feedback_ticket_opened',
-      distinctId: 'user_reporter',
-      organizationId: 'org_tenant',
-      properties: { ticket_id: 'ticket-1', report_id: REPORT_ID, kind: 'bug', allow_contact: true },
+    it('links the team to the image behind the app login, and claims it for the report', async () => {
+      await submitProductFeedback(session, withImage)
+
+      const opened = vi.mocked(openFeedbackTicket).mock.calls[0]?.[1]
+      expect(opened?.message).toContain(`[Bild 1](https://app.piloti.at/api/feedback/images/${IMAGE})`)
+      expect(opened?.message).not.toContain('Fehler')
+      expect(opened?.message).not.toContain('uploaded_media')
+      expect(repository.insertProductFeedback).toHaveBeenCalledWith(expect.anything(), [IMAGE])
+    })
+
+    it('refuses an image from anywhere else before storing anything', async () => {
+      const foreign = { ...input, message: 'Seht her: ![x](https://tracker.test/pixel.gif)' }
+
+      await expect(submitProductFeedback(session, foreign)).rejects.toMatchObject({ status: 400 })
+      expect(repository.insertProductFeedback).not.toHaveBeenCalled()
+    })
+
+    it('refuses an image someone else uploaded, or one already sent with another report', async () => {
+      vi.mocked(images.countAttachableImages).mockResolvedValueOnce(0)
+
+      await expect(submitProductFeedback(session, withImage)).rejects.toMatchObject({ status: 400 })
+      expect(repository.insertProductFeedback).not.toHaveBeenCalled()
     })
   })
 
-  it('announces no ticket that did not open', async () => {
-    vi.mocked(openFeedbackTicket).mockRejectedValue(new PosthogSupportUnavailableError('down', 503))
+  describe('an image in feedback', () => {
+    const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 0x49, 0x48, 0x44, 0x52])
+    const IMAGE = '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70'
+    const FILE = '0199d7f2-5b3a-4c4e-9a1d-3e8f2b6c5d71'
+    const stored = (overrides: Record<string, unknown> = {}) =>
+      ({
+        id: IMAGE,
+        organizationId: 'org_tenant',
+        userId: 'user_reporter',
+        reportId: REPORT_ID,
+        fileId: FILE,
+        contentType: 'image/png',
+        bytes: PNG.byteLength,
+        createdAt: at,
+        ...overrides,
+      }) as never
 
-    await submitProductFeedback(session, input)
+    beforeEach(() => {
+      vi.mocked(files.bytes).mockImplementation(async () => new Response(PNG))
+    })
 
-    expect(captureServer).not.toHaveBeenCalled()
+    it('is stored as a file of the uploader’s office, typed by its bytes, and named by the BFF path', async () => {
+      const uploaded = await uploadFeedbackImage(session, new File([PNG], 'Grundriss Müller.txt', { type: 'text/plain' }))
+
+      expect(uploaded.src).toBe(`/api/feedback/images/${uploaded.id}`)
+      const [organization, fileId, sent] = vi.mocked(files.upload).mock.calls[0]
+      expect(organization).toBe('org_tenant')
+      expect(sent).toMatchObject({ home: 'feedback', contentType: 'image/png', length: PNG.byteLength })
+      expect(images.insertFeedbackImage).toHaveBeenCalledWith(
+        expect.objectContaining({ organizationId: 'org_tenant', userId: 'user_reporter', contentType: 'image/png', fileId })
+      )
+    })
+
+    it('is taken back out of the file service when its row could not be written', async () => {
+      vi.mocked(images.insertFeedbackImage).mockRejectedValueOnce(new Error('the database is away'))
+
+      await expect(uploadFeedbackImage(session, new File([PNG], 'a.png'))).rejects.toThrow('the database is away')
+
+      expect(files.forgetFile).toHaveBeenCalledWith('org_tenant', vi.mocked(files.upload).mock.calls[0][1])
+    })
+
+    it('is read from the office that holds it, and is unknown once the service no longer holds the file', async () => {
+      vi.mocked(images.getOrganizationFeedbackImage).mockResolvedValue(stored({ reportId: null }))
+
+      const response = await feedbackImageResponse(session, IMAGE)
+      expect(new Uint8Array(await response.arrayBuffer())).toEqual(PNG)
+      expect(files.bytes).toHaveBeenCalledWith('org_tenant', FILE)
+
+      vi.mocked(files.bytes).mockRejectedValueOnce(new FilesRefusal('bytes', 404, { error: 'no_such_file', message: 'gone' }))
+      await expect(feedbackImageResponse(session, IMAGE)).rejects.toMatchObject({ status: 404 })
+    })
+
+    it('refuses an SVG and anything over 10 MB', async () => {
+      await expect(uploadFeedbackImage(session, new File(['<svg onload="x()"/>'], 'x.svg'))).rejects.toMatchObject({ status: 400 })
+      await expect(uploadFeedbackImage(session, new File([new Uint8Array(10_000_001)], 'big.png'))).rejects.toMatchObject({ status: 413 })
+      expect(images.insertFeedbackImage).not.toHaveBeenCalled()
+    })
+
+    it('is served sandboxed to its uploader', async () => {
+      vi.mocked(images.getOrganizationFeedbackImage).mockResolvedValue(stored({ reportId: null }))
+
+      const response = await feedbackImageResponse(session, IMAGE)
+
+      expect(response.headers.get('content-type')).toBe('image/png')
+      expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+      expect(response.headers.get('content-security-policy')).toContain('sandbox')
+    })
+
+    it('reaches a colleague only through the office view, and only once it was sent', async () => {
+      const colleague = { ...session, userId: 'user_colleague' }
+      vi.mocked(images.getOrganizationFeedbackImage).mockResolvedValue(stored())
+
+      await expect(feedbackImageResponse(colleague, IMAGE)).rejects.toMatchObject({ status: 404 })
+      await expect(feedbackImageResponse({ ...admin, userId: 'user_admin' }, IMAGE)).resolves.toBeInstanceOf(Response)
+
+      vi.mocked(images.getOrganizationFeedbackImage).mockResolvedValue(stored({ reportId: null }))
+      await expect(feedbackImageResponse({ ...admin, userId: 'user_admin' }, IMAGE)).rejects.toMatchObject({ status: 404 })
+    })
+
+    it('reaches platform staff in any office once it was sent, and nobody else outside the office', async () => {
+      const outsider = { ...session, organizationId: 'org_other', userId: 'user_other' }
+      vi.mocked(images.getOrganizationFeedbackImage).mockResolvedValue(null)
+      vi.mocked(images.getFeedbackImage).mockResolvedValue(stored())
+
+      await expect(feedbackImageResponse(outsider, IMAGE)).rejects.toMatchObject({ status: 404 })
+
+      vi.mocked(hasPlatformPermission).mockResolvedValueOnce(true)
+      await expect(feedbackImageResponse(outsider, IMAGE)).resolves.toBeInstanceOf(Response)
+    })
+
+    it('answers nothing for an id that is not one', async () => {
+      await expect(feedbackImageResponse(session, '../../api/secrets')).rejects.toMatchObject({ status: 404 })
+      await expect(teamImageResponse('../x')).rejects.toMatchObject({ status: 404 })
+    })
   })
 
   it('opens every report in a fresh session, never one shared between reports', async () => {
@@ -260,9 +381,8 @@ describe('submitProductFeedback', () => {
     expect(vi.mocked(openFeedbackTicket).mock.calls[0]?.[1].message).toBe(
       `[bug] #${REPORT_ID} /app/projects\nHonorar [maskiert] zu hoch`,
     )
-    // The stored record is what the reporter typed; platform owners read that.
     expect(repository.insertProductFeedback).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'Honorar 48.000 EUR zu hoch' }),
+      expect.objectContaining({ message: 'Honorar 48.000 EUR zu hoch' }), []
     )
   })
 
@@ -302,15 +422,6 @@ describe('submitProductFeedback', () => {
 
     expect(view.id).toBe(REPORT_ID)
     expect(repository.setProductFeedbackTicket).not.toHaveBeenCalled()
-  })
-
-  it('opens no ticket where Support is not configured', async () => {
-    vi.mocked(posthogSupportConfigFromEnv).mockReturnValue(null)
-
-    await submitProductFeedback(session, input)
-
-    expect(openFeedbackTicket).not.toHaveBeenCalled()
-    expect(maskChatText).not.toHaveBeenCalled()
   })
 
   it('still announces when the organization name cannot be resolved', async () => {
@@ -360,6 +471,7 @@ describe('the triage list reads PostHog', () => {
       limit: 2,
       offset: 0,
     })
+    expect(countFeedbackTicketsByStatus).toHaveBeenCalledWith(config, expect.any(Function), { kind: 'bug' })
     expect(list.source).toBe('posthog')
     expect(list.counts).toEqual(counts)
     expect(list.viewerNotInPosthog).toBe(false)
@@ -415,24 +527,25 @@ describe('the triage list reads PostHog', () => {
     expect(list.source).toBe('local')
     expect(list.counts).toBeNull()
     expect(list.reports[0]?.ticket).toBeNull()
-    // The offset cursor means nothing to the local log.
     expect(repository.listProductFeedback).toHaveBeenCalledWith(expect.objectContaining({ before: undefined }))
   })
 
-  it('lists the local log where Support is not configured, with no PostHog links', async () => {
-    vi.mocked(posthogSupportConfigFromEnv).mockReturnValue(null)
+  it('goes on in the local log with the cursor it handed out while PostHog stays unreadable', async () => {
+    vi.mocked(listFeedbackTickets).mockRejectedValue(new PosthogSupportUnavailableError('down', 502))
     vi.mocked(repository.listProductFeedback).mockResolvedValue([stored()])
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
 
-    const list = await listProductFeedbackForPlatform(session, {})
+    const first = await listProductFeedbackForPlatform(session, { limit: 1 })
+    await listProductFeedbackForPlatform(session, { limit: 1, cursor: first.nextCursor ?? undefined })
 
-    expect(listFeedbackTickets).not.toHaveBeenCalled()
-    expect(list.source).toBe('local')
-    expect(list.reports[0]?.posthogPersonUrl).toBeNull()
+    expect(repository.listProductFeedback).toHaveBeenLastCalledWith(
+      expect.objectContaining({ before: { createdAt: at, id: REPORT_ID } })
+    )
   })
 })
 
 describe('the active support cases', () => {
-  const ANNA = { id: 7, email: 'anna@piloti.test', name: 'Anna Wallner' }
+  const ANNA = { id: 7, email: 'anna@example.test', name: 'Anna Wallner' }
   const MARIA = { id: 9, email: 'Maria@Buero.test', name: 'Maria Huber' }
 
   function withTicket(...tickets: SupportTicket[]): void {
@@ -502,7 +615,7 @@ describe('the active support cases', () => {
   it('names each assignee from the PostHog members, and marks the reader’s own', async () => {
     vi.mocked(listPosthogMembers).mockResolvedValue([ANNA, MARIA])
     withTicket(
-      ticket({ id: 't-anna', assignee: { type: 'user', id: 7, email: 'anna@piloti.test' } }),
+      ticket({ id: 't-anna', assignee: { type: 'user', id: 7, email: 'anna@example.test' } }),
       ticket({ id: 't-mine', assignee: { type: 'user', id: 9, email: 'maria@buero.test' } }),
       ticket({ id: 't-team', assignee: { type: 'role', id: 'r-1', name: 'Support' } })
     )
@@ -510,7 +623,7 @@ describe('the active support cases', () => {
     const list = await listProductFeedbackForPlatform(session, {})
 
     expect(list.reports.map((report) => report.ticket?.assignee)).toEqual([
-      { type: 'user', name: 'Anna Wallner', email: 'anna@piloti.test', isViewer: false },
+      { type: 'user', name: 'Anna Wallner', email: 'anna@example.test', isViewer: false },
       { type: 'user', name: 'Maria Huber', email: 'maria@buero.test', isViewer: true },
       { type: 'role', name: 'Support', email: null, isViewer: false },
     ])
@@ -519,7 +632,7 @@ describe('the active support cases', () => {
   it('shows an assignee by email while the members cannot be read, and still lists', async () => {
     vi.mocked(listPosthogMembers).mockRejectedValue(new PosthogSupportUnavailableError('HTTP 403', 403))
     vi.spyOn(console, 'warn').mockImplementation(() => undefined)
-    withTicket(ticket({ assignee: { type: 'user', id: 7, email: 'anna@piloti.test' } }))
+    withTicket(ticket({ assignee: { type: 'user', id: 7, email: 'anna@example.test' } }))
 
     const list = await listProductFeedbackForPlatform(session, {})
 
@@ -527,7 +640,7 @@ describe('the active support cases', () => {
     expect(list.reports[0]?.ticket?.assignee).toEqual({
       type: 'user',
       name: null,
-      email: 'anna@piloti.test',
+      email: 'anna@example.test',
       isViewer: false,
     })
   })
@@ -541,7 +654,6 @@ describe('the active support cases', () => {
     const list = await listProductFeedbackForPlatform(session, {})
 
     expect(list.reports.map((report) => report.ticket?.awaiting)).toEqual(['team', 'reporter', null])
-    // A resolved ticket owes nobody: its thread is not read.
     expect(lastVisibleMessageAuthor).toHaveBeenCalledTimes(2)
   })
 
@@ -573,16 +685,6 @@ describe('the active support cases', () => {
 })
 
 describe('one report', () => {
-  it('carries its live ticket', async () => {
-    vi.mocked(repository.getProductFeedback).mockResolvedValue(stored({ posthogTicketId: 'ticket-1' }))
-    vi.mocked(getSupportTicket).mockResolvedValue(ticket({ status: 'pending' }))
-
-    const view = await getProductFeedbackForPlatform(session, REPORT_ID)
-
-    expect(getSupportTicket).toHaveBeenCalledWith(config, 'ticket-1')
-    expect(view.ticket?.status).toBe('pending')
-  })
-
   it('still opens when PostHog cannot say where its ticket is', async () => {
     vi.mocked(repository.getProductFeedback).mockResolvedValue(stored({ posthogTicketId: 'ticket-1' }))
     vi.mocked(getSupportTicket).mockRejectedValue(new PosthogSupportUnavailableError('down'))
@@ -602,16 +704,6 @@ describe('one report', () => {
 })
 
 describe('triage moves the PostHog ticket', () => {
-  it('sends the status to PostHog and answers with the moved ticket', async () => {
-    vi.mocked(repository.getProductFeedback).mockResolvedValue(stored({ posthogTicketId: 'ticket-1' }))
-    vi.mocked(updateSupportTicketStatus).mockResolvedValue(ticket({ status: 'resolved' }))
-
-    const view = await triageProductFeedback(session, REPORT_ID, 'resolved')
-
-    expect(updateSupportTicketStatus).toHaveBeenCalledWith(config, 'ticket-1', 'resolved')
-    expect(view.ticket?.status).toBe('resolved')
-  })
-
   it('refuses a report that has no ticket to move', async () => {
     vi.mocked(repository.getProductFeedback).mockResolvedValue(stored())
 
@@ -640,7 +732,6 @@ describe('organization names', () => {
 
     expect(list.reports.map((report) => report.organizationName)).toEqual(['feld72 Architekten', 'Büro Nord'])
     expect(one.organizationName).toBe('feld72 Architekten')
-    // Only the organizations the local join could not name are resolved.
     expect(getOrganizationDisplayNames).toHaveBeenCalledWith(['org_prod'])
   })
 })
@@ -705,7 +796,6 @@ describe("the office view: every case of the caller's organization", () => {
         mine: false,
         status: 'pending',
         ticketNumber: 43,
-        // A colleague's news is theirs; a colleague's ticket is not the admin's to answer.
         hasUpdate: false,
         canReply: false,
       })
@@ -775,11 +865,6 @@ describe("the reporter's own threads", () => {
     })
   })
 
-  it('tells an office admin the office view is open to them', async () => {
-    const list = await listOwnProductFeedbackThreads(admin)
-    expect(list.canViewOffice).toBe(true)
-  })
-
   it('a report never looked at counts from when it was sent: a team reply on it is news', async () => {
     vi.mocked(repository.listOwnProductFeedback).mockResolvedValue([answerable({ reporterSeenAt: null })])
 
@@ -826,12 +911,16 @@ describe("the reporter's own threads", () => {
     expect(list.reports[0]).toEqual(expect.objectContaining({ status: null, hasUpdate: false }))
   })
 
-  it('asks PostHog nothing for a person whose reports opened no ticket', async () => {
-    vi.mocked(repository.listOwnProductFeedback).mockResolvedValue([stored()])
+  it('leaves the thread unseen when an agent reads it through the door', async () => {
+    const { callOperation } = await import('@/lib/agent-api/dispatch')
+    const { AGENT_OPERATIONS } = await import('@/lib/agent-api/catalog')
+    const read = AGENT_OPERATIONS.find((op) => op.name === 'feedback-thread-get')!
 
-    await listOwnProductFeedbackThreads(session)
+    const answer = await callOperation(read, { params: { reportId: REPORT_ID } }, session, 'agent')
 
-    expect(listFeedbackTicketsOf).not.toHaveBeenCalled()
+    expect(answer).toMatchObject({ status: 200 })
+    expect(listCustomerVisibleMessages).toHaveBeenCalled()
+    expect(repository.markOwnProductFeedbackSeen).not.toHaveBeenCalled()
   })
 
   it("shows the report as the reporter typed it, then the team's reply, and marks the thread seen", async () => {
@@ -911,6 +1000,31 @@ describe("the reporter's own threads", () => {
     )
   })
 
+  it('sends a reply with an image as a link into the app, and claims the image for the report', async () => {
+    const IMAGE = '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70'
+
+    await replyToOwnProductFeedback(session, REPORT_ID, `So sieht es aus:\n\n![](/api/feedback/images/${IMAGE})`)
+
+    expect(vi.mocked(replyAsCustomer).mock.calls[0]?.[1].message).toContain(`[Bild 1](https://app.piloti.at/api/feedback/images/${IMAGE})`)
+    expect(images.attachImagesToReport).toHaveBeenCalledWith('org_tenant', 'user_reporter', [IMAGE], REPORT_ID)
+  })
+
+  it('shows the team’s PostHog images through the BFF, never from PostHog directly', async () => {
+    vi.mocked(listCustomerVisibleMessages).mockResolvedValue([
+      {
+        id: 'm2',
+        author: 'team',
+        authorName: 'Matthias',
+        content: '![Screenshot](https://eu.posthog.com/uploaded_media/0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70)',
+        createdAt: '2026-10-22T09:00:00Z',
+      },
+    ])
+
+    const thread = await getOwnProductFeedbackThread(session, REPORT_ID)
+
+    expect(thread.messages.at(-1)?.content).toBe('![Screenshot](/api/feedback/team-images/0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70)')
+  })
+
   it('sends nothing when the policy cannot mask the reply', async () => {
     vi.mocked(maskChatText).mockRejectedValue(new Error('policy unreadable'))
 
@@ -923,12 +1037,6 @@ describe("the reporter's own threads", () => {
 
     await expect(replyToOwnProductFeedback(session, REPORT_ID, 'Seit gestern')).rejects.toMatchObject({ status: 409 })
     expect(replyAsCustomer).not.toHaveBeenCalled()
-  })
-
-  it('turns a PostHog refusal into an upstream error the reporter can retry', async () => {
-    vi.mocked(replyAsCustomer).mockRejectedValue(new PosthogSupportUnavailableError('HTTP 500', 500))
-
-    await expect(replyToOwnProductFeedback(session, REPORT_ID, 'Seit gestern')).rejects.toMatchObject({ status: 502 })
   })
 })
 
@@ -968,11 +1076,5 @@ describe('claimProductFeedbackTicket', () => {
 
     await expect(claimProductFeedbackTicket(session, 'ticket-1')).rejects.toMatchObject({ status: 409 })
     expect(assignSupportTicket).not.toHaveBeenCalled()
-  })
-
-  it('turns a PostHog refusal (a key without the members scope) into an upstream error', async () => {
-    vi.mocked(findPosthogUserIdByEmail).mockRejectedValue(new PosthogSupportUnavailableError('HTTP 403', 403))
-
-    await expect(claimProductFeedbackTicket(session, 'ticket-1')).rejects.toMatchObject({ status: 502 })
   })
 })

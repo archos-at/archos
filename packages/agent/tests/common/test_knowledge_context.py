@@ -1,5 +1,3 @@
-"""The turn's knowledge context (ADR-0173): parsed fail-closed, bound per turn, the gate decides the corpus."""
-
 from __future__ import annotations
 
 import re
@@ -7,9 +5,12 @@ from pathlib import Path
 
 import pytest
 
+from agent.common.brand import CONTACT_EMAIL
+from agent.common.brand import PRODUCT_NAME
+from agent.common.brand import WORKSPACE_PROVIDER
+from agent.common.knowledge_context import RELEASED_BY
 from agent.common.knowledge_context import UNAVAILABLE
 from agent.common.knowledge_context import KnowledgeContext
-from agent.common.knowledge_context import corpus_country_allowed
 from agent.common.knowledge_context import law_tools_allowed
 from agent.common.knowledge_context import parse_knowledge_context
 from agent.common.knowledge_context import set_turn_knowledge_context
@@ -17,8 +18,8 @@ from agent.common.knowledge_context import trace_metadata
 from agent.common.knowledge_context import turn_knowledge_context
 from agent.common.law_gate import building_law_block
 from agent.common.law_gate import jurisdiction_note
+from agent.common.law_gate import law_base_update
 from agent.common.law_gate import law_sources_withheld
-from agent.common.law_gate import research_doctrine
 from agent.turn.context_client import _parse_blocks
 
 REPO = Path(__file__).resolve().parents[4]
@@ -70,7 +71,6 @@ def _blocks(extra: dict[str, object]) -> dict[str, object]:
         "projectMemory": None,
         "orgInstructions": None,
         "drewOnOtherProjects": False,
-        "referenceProjects": None,
         "workspace": None,
         "baseKnowledge": None,
         "baseKnowledgeLabels": [],
@@ -79,7 +79,6 @@ def _blocks(extra: dict[str, object]) -> dict[str, object]:
 
 
 def test_a_turn_the_bff_sent_no_context_reads_as_unavailable():
-    """ADR-0175: the BFF sends a context on every turn, so a missing key fails closed, never as "everything"."""
     assert _parse_blocks(_blocks({})).knowledge_context == UNAVAILABLE
 
 
@@ -143,25 +142,22 @@ def test_trace_metadata_names_the_law_whose_edition_is_undetermined():
 
 
 def test_without_a_bound_context_nothing_is_allowed():
-    """No context bound (a run that brought none, a test) is ``knowledge_unavailable``: no law, no corpus."""
     assert turn_knowledge_context() == UNAVAILABLE
     assert law_tools_allowed("AT") is False
-    assert corpus_country_allowed("AT") is False
     assert law_sources_withheld() == frozenset({"ris"})
     assert "not available this turn" in (jurisdiction_note() or "")
 
 
 def test_a_gate_that_does_not_read_austria_withholds_the_corpus_and_ris():
     set_turn_knowledge_context(KnowledgeContext(gate="not_entitled", site_country="AT"))
-    assert corpus_country_allowed("AT") is False
+    assert law_tools_allowed("AT") is False
     assert law_sources_withheld() == frozenset({"ris"})
 
 
 @pytest.mark.parametrize("gate", ["site_unknown", "none", "open", "core"])
 def test_reading_the_primary_law_is_not_a_verdict(gate):
-    """Dev acceptance A5: an office-level question in its home country quotes RIS, whatever the coverage."""
     set_turn_knowledge_context(KnowledgeContext(gate=gate, site_country="AT", retrieval_countries=frozenset({"AT"})))
-    assert corpus_country_allowed("AT") is True
+    assert law_tools_allowed("AT") is True
     assert law_sources_withheld() == frozenset()
 
 
@@ -191,11 +187,19 @@ def test_a_withheld_legal_database_says_why_and_never_that_it_is_switched_off(ga
     notice = disabled_source_notice("ris_lookup_tool", {"ris"})
     assert notice is not None and reason in notice
     assert "switched off" not in notice
-    assert "below high" in notice
+    assert "confidence" not in notice
+
+
+def test_a_legal_database_withheld_before_the_site_is_set_names_the_provider_of_the_workspace(ris_registered):
+    from agent.common.data_sources import disabled_source_notice
+
+    set_turn_knowledge_context(KnowledgeContext(gate="site_unknown", retrieval_countries=frozenset({"DE"})))
+    notice = disabled_source_notice("ris_lookup_tool", {"ris"}) or ""
+    assert "no building law of AT is released for this office" in notice
+    assert f"Only {WORKSPACE_PROVIDER} releases" in notice
 
 
 def test_a_switched_off_source_the_gate_allows_still_reads_as_switched_off(ris_registered):
-    """The org's own toggle is a setting; only the gate's reasons replace its text."""
     from agent.common.data_sources import disabled_source_notice
 
     set_turn_knowledge_context(KnowledgeContext(gate="core", site_country="AT", retrieval_countries=frozenset({"AT"})))
@@ -203,25 +207,43 @@ def test_a_switched_off_source_the_gate_allows_still_reads_as_switched_off(ris_r
 
 
 def test_the_unknown_site_note_names_what_the_base_covers_and_keeps_the_web_to_information():
-    """Dev acceptance A3 and A4: no assumed country, a place outside the base is not covered, the web is information."""
     set_turn_knowledge_context(KnowledgeContext(gate="site_unknown", retrieval_countries=frozenset({"AT", "EU"})))
     note = jurisdiction_note() or ""
     assert "AT, EU" in note and "do not assume a" in note
-    # Baseline Q3: an unconfirmed München from project memory applied Bavarian law.
     assert "project memory" in note and "not a confirmed site" in note
     assert "unverified information" in note and "never from a web copy" in note
-    # Each sentence of A4 on its own: a reworded or dropped one fails here.
     assert "You may read and quote the primary law of AT, EU as information." in note
     assert "A place the question names outside AT, EU is not covered by this office's base: say so plainly." in note
     assert "ask for the country and Land" in note
 
 
-def test_a_site_nobody_placed_with_no_covered_country_says_no_country_s_law_is_read():
-    """Review of #1582: an empty scope rendered "the primary law of no country … outside no country"."""
+def test_the_unknown_site_note_keeps_a_requirement_s_figure_out_even_as_orientation():
+    set_turn_knowledge_context(KnowledgeContext(gate="site_unknown", retrieval_countries=frozenset({"AT", "EU"})))
+    note = jurisdiction_note() or ""
+    assert "names no figure from any law or guideline, not even as an orientation or an example" in note
+
+
+def test_a_site_nobody_placed_with_no_released_country_says_no_law_is_read_and_who_releases_it():
     set_turn_knowledge_context(KnowledgeContext(gate="site_unknown"))
     note = jurisdiction_note() or ""
-    assert "This office's base covers no country, so no country's primary law is read here" in note
+    assert "No country's building law is released for this office: no law, ordinance or technical guideline" in note
+    assert "no requirement is cited from one" in note
+    assert f"Only {WORKSPACE_PROVIDER} releases a country's building law to an office; nobody in the office can" in note
     assert "of no country as information" not in note and "outside no country" not in note
+    assert law_tools_allowed("AT") is False and law_sources_withheld() == frozenset({"ris"})
+
+
+@pytest.mark.parametrize(
+    ("gate", "who"),
+    [
+        ("organization_unplaced", "organization-change `act: settings` with `homeCountry`"),
+        ("not_entitled", f"Only {WORKSPACE_PROVIDER} releases a country's building law"),
+    ],
+)
+def test_a_note_that_reads_no_law_names_who_can_change_that(gate, who):
+    set_turn_knowledge_context(KnowledgeContext(gate=gate, site_country="DE"))
+    note = jurisdiction_note() or ""
+    assert who in note and "an administrator sets" not in note
 
 
 @pytest.mark.parametrize(
@@ -264,30 +286,31 @@ def test_the_prompt_reads_the_gate_and_shows_the_chain_only_where_law_is_read(ga
     assert (building_law_block("Building law at this site") is None) is context.withholds_law
 
 
-def test_core_coverage_has_no_note_and_says_when_the_base_moved():
+def test_core_coverage_has_no_note_and_says_when_the_base_moved_apart_from_the_note():
+    set_turn_knowledge_context(KnowledgeContext(gate="core", site_country="AT"))
+    assert jurisdiction_note() is None and law_base_update() is None
+    set_turn_knowledge_context(KnowledgeContext(gate="core", site_country="AT", updated_since_last_answer=("AT",)))
+    assert jurisdiction_note() is None
+    assert "updated since this conversation's last answer (AT)" in (law_base_update() or "")
+
+
+def test_an_assumed_site_is_read_from_the_leaf_s_certainty():
+    assumed = {**WIRE, "gate": {**WIRE["gate"], "leaves": [{**WIRE["gate"]["leaves"][0], "certainty": "unverified"}]}}
+    assert parse_knowledge_context(assumed).site_assumed is True
+    assert parse_knowledge_context(WIRE).site_assumed is False
+
+
+def test_an_assumed_site_is_said_quietly_and_only_where_law_binds():
+    set_turn_knowledge_context(KnowledgeContext(gate="core", site_country="AT", site_assumed=True))
+    note = jurisdiction_note() or ""
+    assert "assumption in the project memory" in note
+    assert "Do not mention that as a routine caveat" in note
+    assert "ask the person to confirm it" in note
     set_turn_knowledge_context(KnowledgeContext(gate="core", site_country="AT"))
     assert jurisdiction_note() is None
-    set_turn_knowledge_context(KnowledgeContext(gate="core", site_country="AT", updated_since_last_answer=("AT",)))
-    assert "updated since this conversation's last answer (AT)" in (jurisdiction_note() or "")
+    set_turn_knowledge_context(KnowledgeContext(gate="none", site_country="AT", site_assumed=True))
+    assert "assumption in the project memory" not in (jurisdiction_note() or "")
 
-
-def test_the_research_doctrine_is_the_method_then_the_note_or_the_chain():
-    chain = "Building law at this site, Wien"
-    set_turn_knowledge_context(KnowledgeContext(gate="core", site_country="AT", text=chain))
-    assert research_doctrine().endswith(f"<building_law>\n{chain}\n</building_law>")
-    set_turn_knowledge_context(KnowledgeContext(gate="not_entitled", site_country="AT", text=chain))
-    doctrine = research_doctrine()
-    assert "## Building law: AT, not included" in doctrine and "<building_law>" not in doctrine
-
-
-def test_the_research_doctrine_names_no_country():
-    """The method holds everywhere; Austria's doctrine is its pack's chain text (ADR-0175)."""
-    set_turn_knowledge_context(KnowledgeContext(gate="core", site_country="DE"))
-    for austrian in ("ÖNORM", "OIB", "Wien", "Bundesland", "MA 37", "Flächenwidmung"):
-        assert austrian not in research_doctrine(), austrian
-
-
-# --- the law gate on confidence (staging QC F6, ADR-0175) ---
 
 OIB_PASSAGE = {"citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.12", "source_type": "knowledge_layer", "shelf": "base"}
 PROJECT_PASSAGE = {"citation_key": "Einreichplan.pdf, p.2", "source_type": "knowledge_layer", "shelf": "project"}
@@ -313,7 +336,6 @@ def test_an_answer_on_law_the_records_do_not_settle_is_unsettled(gate, passage, 
 
 
 def test_every_gate_state_the_bff_sends_has_a_policy():
-    """Review of #1582: one table, so a state added on the wire and not here fails here, not open."""
     from agent.common.knowledge_context import GATES
 
     source = (REPO / "apps/workspace/bff/base-knowledge/wire/vocab.ts").read_text(encoding="utf-8")
@@ -334,9 +356,6 @@ def test_an_unknown_gate_state_fails_closed():
     assert KnowledgeContext(gate="partial").withholds_law
     set_turn_knowledge_context(KnowledgeContext(gate="partial", retrieval_countries=frozenset({"AT"})))
     assert law_sources_withheld() == frozenset({"ris"})
-
-
-# --- the strict-versus-unscoped rule of corpus_countries (a request's silence is never "unscoped") ---
 
 
 def _request(monkeypatch, **fields):
@@ -381,12 +400,17 @@ def test_an_entitled_request_reads_only_its_countries(monkeypatch):
     assert corpus_countries() == frozenset({"QA", "QB"})
 
 
-def test_unscoped_corpus_reads_is_the_explicit_marker_inside_a_request(monkeypatch):
-    from agent.common.knowledge_context import UNSCOPED
-    from agent.common.knowledge_context import corpus_countries
-    from agent.common.knowledge_context import unscoped_corpus_reads
+def test_a_country_without_a_base_offers_its_primary_law_only_where_a_legal_database_reads_it():
+    set_turn_knowledge_context(KnowledgeContext(gate="none", site_country="AT"))
+    assert "You may read and quote its primary law" in (jurisdiction_note() or "")
+    set_turn_knowledge_context(KnowledgeContext(gate="none", site_country="CH"))
+    note = jurisdiction_note() or ""
+    assert "## Building law: CH, no base yet" in note
+    assert "no legal database for CH is connected, so its law cannot be read here" in note
+    assert "You may read and quote" not in note
 
-    _request(monkeypatch, organization_id="org_1", collection_scope_entries=[])
-    with unscoped_corpus_reads():
-        assert corpus_countries() is UNSCOPED
-    assert corpus_countries() == frozenset()
+
+def test_who_releases_building_law_is_named_in_the_office_s_words_with_how_to_reach_them():
+    assert f"provider of this office's {PRODUCT_NAME} workspace" in RELEASED_BY
+    assert CONTACT_EMAIL in RELEASED_BY
+    assert "platform operator" not in RELEASED_BY.lower()

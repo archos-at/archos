@@ -1,33 +1,22 @@
-"""``dxf_measure`` — a project's DXF drawing as a site the agent can ask about (ADR-0153).
-
-The PDF rendition (ADR-0152) lets the agent READ a DXF: its labels and the
-parcel list are text in the index. This tool lets it MEASURE one: parcel areas
-and shapes, the boundary shared with each neighbour, the buildings on a parcel
-and their distance to each boundary, what remains buildable after given
-setbacks and limits, the distance between two parcels or buildings, and, for any
-DXF, its labels and what its layers hold. The numbers come from the drawing's
-own geometry (``agent.drawings``), the same model the rendition draws, so the
-page a person sees and the figures the agent quotes cannot disagree.
-
-Served twice like ``ifc_measure``: as the agent's native tool, and on the MCP door
-as ``dxf-measure`` for other agents (``apps/workspace/bff/agent-api/backend-operations.ts``).
-"""
-
 from __future__ import annotations
 
 import logging
 from typing import Literal
 
 from pydantic import BaseModel
+from pydantic import ConfigDict
 from pydantic import Field
 
 from agent.common.action_outcome import ActionOutcome
-from agent.common.action_rows import ActionRow
+from agent.common.tool_facts import note_evidence
+from agent.common.tool_facts import note_plan
 from agent.common.turn_status import record_lane_hit
 from agent.drawings import site_ops
 from agent.drawings import site_reading
 from agent.drawings.site import Site
 from agent.drawings.site_ops import SiteAnswer
+from agent.drawings.site_plan import plan_of
+from agent.tools.measuring_rows import dxf_row
 from nat.plugin_api import Builder
 from nat.plugin_api import FunctionBaseConfig
 from nat.plugin_api import FunctionInfo
@@ -57,7 +46,7 @@ TOOL_DESCRIPTION = (
     "  'setbacks'  — for each building on the parcel, its shortest distance to each neighbour's boundary.\n"
     "  'buildable' — the parcel minus a band along each boundary: `setback_m` for every side, `setbacks` "
     "({neighbour parcel: metres}) per side; `coverage_limit` (0.4 or 40 for 40 %) and `density_limit` (a "
-    "floor-area ratio such as 1.2) as allowances. The values are the ones YOU pass, from the Bebauungsplan or the "
+    "floor-area ratio such as 1.2) as allowances. You pass these values, from the Bebauungsplan or the "
     "building code (look them up first); the drawing holds none.\n"
     "  'distance'  — the shortest distance between two things in `between`: parcel numbers or 'building N'.\n"
     "  'texts'     — labels containing `query`, with their layer, position and parcel.\n"
@@ -66,13 +55,13 @@ TOOL_DESCRIPTION = (
     "`document` is the file name as the inventory lists it; empty means the document open on the canvas or the "
     "conversation's subject. Name parcels as the drawing does ('123/4', '.57'). Every answer says how far it can be "
     "trusted: Grundsteuerkataster boundaries are graphic and not legally binding, so quote that caveat with the "
-    "number. 'Undecidable' is an answer about the file: report what is missing and the remedy. Never recompute, round "
-    "or convert a returned number."
+    "number. 'Undecidable' is an answer about the file: report what is missing and the remedy. Quote every "
+    "number as returned."
 )
 
 
 class DxfMeasureInput(BaseModel):
-    """What the model passes to ``dxf_measure``."""
+    model_config = ConfigDict(json_schema_extra={"description": "What the model passes to ``dxf_measure``."})
 
     operation: Operation = Field(description="What to measure; start with 'overview'.")
     document: str = Field(default="", description="The DXF's file name; empty for the open document or the subject.")
@@ -93,7 +82,6 @@ class DxfMeasureInput(BaseModel):
 
 
 def answer(site: Site, arguments: DxfMeasureInput) -> SiteAnswer:
-    """The operation over a loaded site. Pure, so the tests drive it without a store."""
     operation = arguments.operation
     if operation == "overview":
         return site_ops.overview(site)
@@ -124,23 +112,24 @@ def answer(site: Site, arguments: DxfMeasureInput) -> SiteAnswer:
 
 
 def _rendered(loaded: LoadedSite, result: SiteAnswer) -> str:
-    return f"File: {loaded.file_name}\n{result.text()}"
+    return note_evidence(f"File: {loaded.file_name}\n{result.text()}")
 
 
 async def run_dxf_measure(arguments: DxfMeasureInput) -> str:
-    """The tool body with its Herleitung row (ADR-0132): one row per call, settled on every path."""
     outcome = ActionOutcome()
-    row = ActionRow("model", query=f"dxf {arguments.operation} {arguments.parcel or arguments.query}".strip())
+    row = dxf_row(arguments.model_dump())
     try:
         loaded = await load_site(arguments.document, tuple(arguments.building_layers))
         if isinstance(loaded, str):
             outcome.failed = True
             outcome.settle(row)
             return loaded
+        outcome.placed = {"target": loaded.file_name}
         result = answer(loaded.site, arguments)
-        # The Herleitung hangs the file this call read on its round, the way a look or a model query is filed.
         record_lane_hit(loaded.file_name, detail=" · ".join(filter(None, (arguments.operation, arguments.parcel))))
         outcome.failed = not result.decidable
+        if result.decidable:
+            note_plan(plan_of(loaded.site, **arguments.model_dump()))
         outcome.settle(row)
         return _rendered(loaded, result)
     except BaseException:
@@ -148,14 +137,12 @@ async def run_dxf_measure(arguments: DxfMeasureInput) -> str:
         raise
 
 
-class DxfMeasureConfig(FunctionBaseConfig, name="dxf_measure"):
-    """Configuration for the ``dxf_measure`` tool. Nothing to set: the limits are the operations' own."""
+class DxfMeasureConfig(FunctionBaseConfig, name="dxf_measure"): ...
 
 
 @register_function(config_type=DxfMeasureConfig)
 async def dxf_measure(tool_config: DxfMeasureConfig, builder: Builder):
     async def _dxf_measure(arguments: DxfMeasureInput) -> str:
-        """Measure a DXF drawing of the project as a site."""
         return await run_dxf_measure(arguments)
 
     yield FunctionInfo.from_fn(_dxf_measure, input_schema=DxfMeasureInput, description=TOOL_DESCRIPTION)

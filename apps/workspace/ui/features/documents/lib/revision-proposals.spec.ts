@@ -1,10 +1,10 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { countNewRevisions, groupByFolder, groupRevisionProposals, masterTarget, soleProposal } from './revision-proposals'
 import type { RevisionTarget, PlannedFile } from './folder-upload-plan'
 
 const target = (id: string): RevisionTarget => ({ id, filename: `${id}.pdf`, name: `${id}.pdf`, label: '' })
 
-/** A planned file in `targetPath`, with a proposal, or without one when `proposal` is null. */
 function planned(
   name: string,
   targetPath: string,
@@ -21,6 +21,7 @@ function planned(
             candidates: [target('b')],
             of: target('b'),
             newer: proposal.newer ?? true,
+            higherIndex: true,
             unambiguous: proposal.unambiguous,
             chosen: proposal.chosen,
           },
@@ -96,7 +97,6 @@ describe('groupRevisionProposals', () => {
       planned('a.pdf', '', { unambiguous: true, chosen: true }),
       planned('b.pdf', '', { unambiguous: true, chosen: false }),
       planned('c.pdf', '', { unambiguous: true, chosen: true }),
-      // A ticked unclear file is not under the master box.
       planned('d.pdf', '', { unambiguous: false, chosen: true }),
     ]
 
@@ -121,26 +121,28 @@ describe('groupByFolder', () => {
       ['Schnitte', ['b.pdf']],
     ])
   })
-
-  it('has no runs for no proposals', () => {
-    expect(groupByFolder([])).toEqual([])
-  })
 })
 
 describe('countNewRevisions', () => {
-  const update = (): PlannedFile => ({ file: new File(['x'], 'EG.pdf'), originPath: 'EG.pdf', targetPath: '', action: 'update' })
+  const update = (choice: 'replace' | 'keep_both' | 'skip'): PlannedFile => ({
+    file: new File(['x'], 'EG.pdf'),
+    originPath: 'EG.pdf',
+    targetPath: '',
+    action: 'update',
+    conflict: { within: 'folder', choice, keepBothAs: 'EG 2.pdf' },
+  })
 
-  it('counts the same-name updates that are sent and the ticked offers, nothing else', () => {
+  it('counts the held names the reader replaces and the ticked offers, nothing else', () => {
     const files = [
-      update(),
+      update('replace'),
+      update('keep_both'),
+      update('skip'),
       planned('a.pdf', '', { unambiguous: true, chosen: true }),
       planned('b.pdf', '', { unambiguous: true, chosen: false }),
       planned('c.pdf', '', null),
     ]
 
-    expect(countNewRevisions(files, true)).toBe(2)
-    // Unticked updates are skipped, so they come in as nothing at all.
-    expect(countNewRevisions(files, false)).toBe(1)
+    expect(countNewRevisions(files)).toBe(2)
   })
 })
 

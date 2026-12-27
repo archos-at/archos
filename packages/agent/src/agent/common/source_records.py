@@ -1,41 +1,29 @@
-"""The small value records a citable passage carries beside its text (``GroundingHit``): where on the page it
-sits, and which Fassung it is. Split from ``grounding_block.py``, which re-exports both."""
-
 from __future__ import annotations
 
 import math
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from pydantic import BaseModel
 from pydantic import ConfigDict
+from pydantic import Field
+from pydantic import model_validator
+
+from agent.common.source_kinds import Shelf
+from agent.common.source_kinds import parse_shelf
+
+if TYPE_CHECKING:
+    from agent.common.version_ref import ServedVersion
 
 
 @dataclass(frozen=True)
 class SourceRegion:
-    """Where on a page a passage sits, as a box the viewer can draw (issue #433).
-
-    ``box`` is ``(x0, y0, x1, y1)`` normalised 0-1 over the page AS THE VIEWER
-    SHOWS IT: a whole rendered PDF page, or a whole uploaded image, top-left
-    origin. That is the frame the visual analysis read the picture in, so the
-    box needs no conversion, and it is why a region is only ever produced for
-    those two frames (``knowledge_layer.search.grounding_hits._hit_regions``). An embedded
-    raster's box is relative to the raster, whose placement on the page is not
-    stored, so it gets none rather than a box in the wrong place.
-
-    The box is the model's approximation of one depiction on the sheet (a
-    Grundriss, a Schnitt), not a measurement and not the single object a query
-    named. ``label`` is that depiction's title as read off the sheet, when it
-    had one.
-
-    A dataclass, not a model, because it rides on ``SourceEntry`` and
-    ``dataclasses.asdict`` is how the session registry is cached.
-    """
-
     box: tuple[float, float, float, float]
     label: str | None = None
 
     def to_wire(self) -> dict[str, object]:
-        """The citation wire's spelling: ``{"box": [...], "label": ...}``, label omitted when unknown."""
         payload: dict[str, object] = {"box": list(self.box)}
         if self.label:
             payload["label"] = self.label
@@ -43,7 +31,6 @@ class SourceRegion:
 
     @classmethod
     def from_cached(cls, value: object) -> SourceRegion | None:
-        """Rebuild one from its ``asdict`` form, or ``None`` for anything malformed."""
         if not isinstance(value, dict):
             return None
         box = value.get("box")
@@ -59,16 +46,52 @@ class SourceRegion:
         return cls(box=(x0, y0, x1, y1), label=label if isinstance(label, str) and label else None)
 
 
-class SourceRevision(BaseModel):
-    """Which Fassung a passage's text is, as its producer knows it.
-
-    For an office or project document, what its own name says (``revision_series``): ``Index C``,
-    ``2026-08-14``. For a consolidated law read at its source, the day that text is in force from.
-    """
-
+class InForceSaid(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    #: The index as it reads to a person (``C``, ``12``); None when only a day is known.
+    on: str
+    in_force: bool
+
+
+class SourceRevision(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
     index: str | None = None
-    #: ISO ``YYYY-MM-DD``; None when only an index is known.
     date: str | None = None
+    in_force_said: InForceSaid | None = Field(default=None, exclude_if=lambda said: said is None)
+
+
+INDEXED_CONTENT_HASH_FIELD = "content_hash"
+
+_CONTENT_HASH = re.compile(r"^sha256:[0-9a-f]{64}$")
+
+
+class SourceVersion(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    id: str | None = None
+    number: int | None = None
+    content_hash: str | None = None
+
+    @model_validator(mode="after")
+    def _names_a_version(self) -> SourceVersion:
+        if self.id is None and self.content_hash is None:
+            raise ValueError("a version is named by its id or its content hash")
+        if (self.id is None) != (self.number is None):
+            raise ValueError("a version's id and number come together")
+        return self
+
+    @classmethod
+    def indexed(cls, metadata: Mapping[str, object] | None, shelf: object) -> SourceVersion | None:
+        if parse_shelf(shelf) in (None, Shelf.BASE):
+            return None
+        content_hash = (metadata or {}).get(INDEXED_CONTENT_HASH_FIELD)
+        if not isinstance(content_hash, str) or not _CONTENT_HASH.match(content_hash):
+            return None
+        return cls(content_hash=content_hash)
+
+    @classmethod
+    def of(cls, served: ServedVersion | None) -> SourceVersion | None:
+        if served is None or served.version_id is None or served.number is None:
+            return None
+        return cls(id=served.version_id, number=served.number, content_hash=served.content_hash)

@@ -1,74 +1,19 @@
-/**
- * Shared read-through cache for BFF hot-path lookups.
- *
- * Call sites use `getCached(key, ttlMs, loader)` and never talk to the store
- * directly, so the backing store is swappable. The default store is an
- * in-process TTL map (correct for a single replica). When `REDIS_URL` is set,
- * a Redis-protocol store (Dragonfly) backs the cache instead, making entries
- * and invalidations consistent across replicas (ADR-0019).
- *
- * Values must be JSON-serializable — the shared backend round-trips through
- * JSON, and anything that only works with the in-process store would break the
- * moment a second replica appears.
- *
- * **`Set`, `Map` and `Date` are NOT JSON-serializable, and `getCached<T>` casts
- * rather than validates**, so caching one type-checks and then hands every cache
- * HIT a `{}` (or a string) wearing the declared type. Cache the array/plain
- * shape and rebuild the collection at the boundary — see `enabledSlugsForOrg`
- * (`@/lib/workos/feature-flags`), `loadOrganizationDirectory`
- * (`@/lib/sharing/directory`) and `fetchZdrEndpoints`
- * (`@/lib/model-config/openrouter`).
- */
-
 import { createRedisClient } from '@/lib/redis/connect.js'
 
 export interface CacheStore {
   get(key: string): Promise<string | null>
   set(key: string, value: string, ttlMs: number): Promise<void>
   delete(key: string): Promise<void>
-  /** Delete all keys starting with `prefix`. */
   deletePrefix(prefix: string): Promise<void>
-  /** Add `by` to an integer counter atomically and return its new value; its expiry is set only when it is created. */
   increment?(key: string, by: number, ttlMs: number): Promise<number>
+  setIfAbsent?(key: string, value: string, ttlMs: number): Promise<boolean>
+  swap?(key: string, held: string, next: string | null, ttlMs: number): Promise<boolean>
 }
 
-/**
- * What this tier actually did, since the process started.
- *
- * The caching audit's own words: every ranking in it "is structural", because
- * neither cache module counted anything (`latency-and-caching-audit-2026-09.md`
- * §4.4, option E7 — "every rule above arguing from theory"). A hit rate is the
- * one number that says whether a TTL is worth its staleness, and whether the
- * shared tier is reachable at all — a store that is down reads as 100 % miss
- * plus a rising `errors`, which is exactly the fail-open path below.
- *
- * Module-level mutable state, which the conventions reserve for registries with
- * a `reset_*` — `resetCacheCounters()` is that, and the specs use it. Counting
- * is deliberately unconditional and free (three integer increments); nothing
- * samples, so a reader never has to ask whether the number is scaled.
- */
-export interface CacheCounters {
-  /** A stored value was found and parsed. */
-  hits: number
-  /** No stored value (or the store failed), so the loader ran. */
-  misses: number
-  /** A store operation threw. Every one of these is a fail-open degradation. */
-  errors: number
-}
-
-const counters: CacheCounters = { hits: 0, misses: 0, errors: 0 }
-
-/** A snapshot of the counters. Copied, so a reader cannot mutate the tally. */
-export function readCacheCounters(): CacheCounters {
-  return { ...counters }
-}
-
-/** Zero the counters (tests, and a profiler run that wants a window). */
-export function resetCacheCounters(): void {
-  counters.hits = 0
-  counters.misses = 0
-  counters.errors = 0
-}
+const SWAP = `
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+if ARGV[3] then redis.call('SET', KEYS[1], ARGV[3], 'PX', ARGV[2]) else redis.call('DEL', KEYS[1]) end
+return 1`
 
 const MAX_LOCAL_ENTRIES = 5000
 
@@ -77,10 +22,10 @@ interface LocalEntry {
   expiresAt: number
 }
 
-class InProcessStore implements CacheStore {
+export class InProcessStore implements CacheStore {
   private entries = new Map<string, LocalEntry>()
 
-  async get(key: string): Promise<string | null> {
+  private live(key: string): string | null {
     const entry = this.entries.get(key)
     if (!entry) return null
     if (Date.now() >= entry.expiresAt) {
@@ -90,9 +35,12 @@ class InProcessStore implements CacheStore {
     return entry.value
   }
 
+  async get(key: string): Promise<string | null> {
+    return this.live(key)
+  }
+
   async set(key: string, value: string, ttlMs: number): Promise<void> {
     if (this.entries.size >= MAX_LOCAL_ENTRIES) {
-      // Drop the oldest insertions rather than growing without bound.
       const overflow = this.entries.size - MAX_LOCAL_ENTRIES + 1
       const keys = this.entries.keys()
       for (let i = 0; i < overflow; i++) {
@@ -114,6 +62,18 @@ class InProcessStore implements CacheStore {
     }
   }
 
+  async setIfAbsent(key: string, value: string, ttlMs: number): Promise<boolean> {
+    if (this.live(key) !== null) return false
+    await this.set(key, value, ttlMs)
+    return true
+  }
+
+  async swap(key: string, held: string, next: string | null, ttlMs: number): Promise<boolean> {
+    if (this.live(key) !== held) return false
+    await (next === null ? this.delete(key) : this.set(key, next, ttlMs))
+    return true
+  }
+
   async increment(key: string, by: number, ttlMs: number): Promise<number> {
     const held = this.entries.get(key)
     const live = held && Date.now() < held.expiresAt ? held : null
@@ -123,11 +83,6 @@ class InProcessStore implements CacheStore {
   }
 }
 
-/**
- * Redis-protocol store (Dragonfly). Wraps every operation in try/catch at the
- * call sites below, and additionally keeps timeouts tight here so a cache
- * outage degrades to loader calls instead of hanging requests.
- */
 export class RedisStore implements CacheStore {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private client: any
@@ -144,17 +99,24 @@ export class RedisStore implements CacheStore {
     await this.client.set(key, value, 'PX', Math.max(1, Math.round(ttlMs)))
   }
 
+  async setIfAbsent(key: string, value: string, ttlMs: number): Promise<boolean> {
+    return (await this.client.set(key, value, 'PX', Math.max(1, Math.round(ttlMs)), 'NX')) === 'OK'
+  }
+
+  async swap(key: string, held: string, next: string | null, ttlMs: number): Promise<boolean> {
+    const ttl = Math.max(1, Math.round(ttlMs))
+    return (await this.client.eval(SWAP, 1, key, held, ttl, ...(next === null ? [] : [next]))) === 1
+  }
+
   async delete(key: string): Promise<void> {
     await this.client.del(key)
   }
 
   async increment(key: string, by: number, ttlMs: number): Promise<number> {
-    // One transaction: the add, and an expiry set only on the key's first write (NX), so the window never slides.
     const ms = Math.max(1, Math.round(ttlMs))
     const results = await this.client.multi().incrby(key, by).pexpire(key, ms, 'NX').exec()
     const [[addError, total] = [], [expireError] = []] = results ?? []
     if (addError) throw addError
-    // A store that refuses PEXPIRE NX inside MULTI would leave the counter without an expiry, kept for good.
     if (expireError && (await this.client.pttl(key)) < 0) await this.client.pexpire(key, ms)
     return Number(total)
   }
@@ -183,28 +145,14 @@ const createDefaultStore = (): CacheStore => {
 
 let store: CacheStore = createDefaultStore()
 
-/** Swap the backing store (tests). */
 export function setCacheStore(next: CacheStore): void {
   store = next
 }
 
 export interface GetCachedOptions {
-  /**
-   * TTL applied when the loader returns `null`/`undefined` (negative caching).
-   * Defaults to `ttlMs`. Use a short value when a miss should be re-checked
-   * quickly (e.g. a user who just joined an org).
-   */
   negativeTtlMs?: number
 }
 
-/**
- * Read-through cache. Loader failures propagate to the caller; loader results
- * (including `null`) are cached for `ttlMs` (or `negativeTtlMs` for nullish
- * results).
- *
- * Store failures degrade to calling the loader directly — a cache outage must
- * never take a request down.
- */
 export async function getCached<T>(
   key: string,
   ttlMs: number,
@@ -213,126 +161,129 @@ export async function getCached<T>(
 ): Promise<T> {
   try {
     const hit = await store.get(key)
-    if (hit !== null) {
-      const parsed = JSON.parse(hit) as T
-      counters.hits += 1
-      return parsed
-    }
+    if (hit !== null) return JSON.parse(hit) as T
   } catch (error) {
-    // A malformed entry lands here too, and takes the same road as an outage:
-    // one warning, one loader call. Counted as an error AND a miss, because
-    // both are true and a hit rate that ignored it would read as healthy.
-    counters.errors += 1
-    counters.misses += 1
     console.warn(`[cache] read failed for ${key}:`, error)
     return loader()
   }
 
-  counters.misses += 1
   const value = await loader()
   const ttl = value === null || value === undefined ? (options?.negativeTtlMs ?? ttlMs) : ttlMs
   try {
     await store.set(key, JSON.stringify(value ?? null), ttl)
   } catch (error) {
-    counters.errors += 1
     console.warn(`[cache] write failed for ${key}:`, error)
   }
   return value
 }
 
-/**
- * Write a value directly, bypassing the read-through path.
- *
- * For the rare case where the caller has already computed the value and the
- * write is the point — e.g. a fixed-window counter incrementing itself
- * (`@/lib/sharing/rate-limit`). Prefer `getCached` for anything load-shaped.
- * Fails open: a store error is logged, never thrown.
- */
 export async function setCached<T>(key: string, value: T, ttlMs: number): Promise<void> {
   try {
     await store.set(key, JSON.stringify(value ?? null), ttlMs)
   } catch (error) {
-    counters.errors += 1
     console.warn(`[cache] direct write failed for ${key}:`, error)
   }
 }
 
-/**
- * A shared counter: add `by` atomically and return the new total, or `null` when the store cannot (an outage, a
- * store without counters). The window is fixed: the expiry is set when the counter is first written and never
- * moved, so name the window in the key (a calendar day) and give `ttlMs` a margin past it. Fails open: `null`.
- */
+export async function setCachedOrRefuse<T>(key: string, value: T, ttlMs: number): Promise<void> {
+  try {
+    await store.set(key, JSON.stringify(value ?? null), ttlMs)
+  } catch (error) {
+    throw new CacheUnavailableError(key, error)
+  }
+}
+
 export async function incrementCounter(key: string, by: number, ttlMs: number): Promise<number | null> {
   try {
     if (!store.increment) return null
     const total = await store.increment(key, by, ttlMs)
     return Number.isFinite(total) ? total : null
   } catch (error) {
-    counters.errors += 1
     console.warn(`[cache] counter increment failed for ${key}:`, error)
     return null
   }
 }
 
-/** Drop a single cache entry (write-invalidate call sites). */
 export async function invalidateCached(key: string): Promise<void> {
   try {
     await store.delete(key)
   } catch (error) {
-    counters.errors += 1
     console.warn(`[cache] invalidate failed for ${key}:`, error)
   }
 }
 
-/**
- * Drop every entry under a key prefix (e.g. all budget policies of an org).
- * Fails open like every cache call; the answer says whether the store confirmed it.
- */
 export async function invalidateCachedPrefix(prefix: string): Promise<boolean> {
   try {
     await store.deletePrefix(prefix)
     return true
   } catch (error) {
-    counters.errors += 1
     console.warn(`[cache] prefix invalidate failed for ${prefix}:`, error)
     return false
   }
 }
 
-/** The store could not be read, so a caller that must not guess (an idempotent replay) refuses instead of running. */
 export class CacheUnavailableError extends Error {
   constructor(key: string, cause: unknown) {
-    super(`the shared cache could not be read for ${key}`, { cause })
+    super(`the shared cache could not be reached for ${key}`, { cause })
     this.name = 'CacheUnavailableError'
   }
 }
 
-/**
- * Read-through like {@link getCached}, but it fails closed: a store that cannot
- * be read throws {@link CacheUnavailableError} before the loader runs, so a
- * write that must happen once is never run a second time on an outage. `keep`
- * says whether the loader's value is stored (a server error is not an answer to
- * repeat). A failed write after the loader ran is logged: the effect happened.
- */
+export async function claimOrRefuse(key: string, owner: string, ttlMs: number): Promise<boolean> {
+  try {
+    if (!store.setIfAbsent) throw new Error('the store cannot hold a claim')
+    return await store.setIfAbsent(key, owner, ttlMs)
+  } catch (error) {
+    const holder = await store.get(key).catch(() => null)
+    if (holder === null) throw new CacheUnavailableError(key, error)
+    return holder === owner
+  }
+}
+
+const SWAP_ATTEMPTS = 5
+
+/** The value held afterwards. `change` answers null to leave it as it is; a value another caller changed meanwhile is read again. */
+export async function changeCachedOrRefuse<T>(key: string, ttlMs: number, change: (held: T | null) => T | null): Promise<T | null> {
+  try {
+    if (!store.swap || !store.setIfAbsent) throw new Error('the store cannot change a value it holds')
+    for (let attempt = 1; attempt <= SWAP_ATTEMPTS; attempt += 1) {
+      const raw = await store.get(key)
+      const held = raw === null ? null : (JSON.parse(raw) as T)
+      const next = change(held)
+      if (next === null) return held
+      const value = JSON.stringify(next)
+      if (await (raw === null ? store.setIfAbsent(key, value, ttlMs) : store.swap(key, raw, value, ttlMs))) return next
+    }
+    throw new Error('the value kept changing')
+  } catch (error) {
+    throw new CacheUnavailableError(key, error)
+  }
+}
+
+export async function releaseClaim(key: string, owner: string): Promise<boolean> {
+  try {
+    if (!store.swap) throw new Error('the store cannot release a claim')
+    await store.swap(key, owner, null, 1)
+    return true
+  } catch (error) {
+    console.warn(`[cache] a claim was not released for ${key}:`, error)
+    return false
+  }
+}
+
 export async function getCachedOrRefuse<T>(key: string, ttlMs: number, loader: () => Promise<T>, keep: (value: T) => boolean = () => true): Promise<T> {
   let hit: string | null
   try {
     hit = await store.get(key)
   } catch (error) {
-    counters.errors += 1
     throw new CacheUnavailableError(key, error)
   }
-  if (hit !== null) {
-    counters.hits += 1
-    return JSON.parse(hit) as T
-  }
-  counters.misses += 1
+  if (hit !== null) return JSON.parse(hit) as T
   const value = await loader()
   if (!keep(value)) return value
   try {
     await store.set(key, JSON.stringify(value ?? null), ttlMs)
   } catch (error) {
-    counters.errors += 1
     console.warn(`[cache] write failed for ${key}:`, error)
   }
   return value

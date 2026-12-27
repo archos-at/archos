@@ -1,17 +1,10 @@
-// @disk-inputs: ui/adapters/**, ui/components/**, ui/features/**, ui/hooks/**
+// @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
 /**
  * @vitest-environment node
  */
-/**
- * The assignments' typed client (ADR-0055): the one place the browser writes
- * their paths and verbs. The Zuständige picker, a document's assignee strip
- * and the Anmerkung composer go through it, so a path or a verb the routes
- * change cannot be missed in one of three raw fetches.
- */
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { assignPerson, listAssignees, listAssignmentCandidates, releasePerson } from './client'
+import { nodesOf, parseSource, productionSources, sourcesNaming, ts } from '@/test-utils/source-ast'
 
 const ANNA = { userId: 'user_anna', name: 'Anna Berger', email: null, profilePictureUrl: null }
 
@@ -43,7 +36,6 @@ describe('the assignments client', () => {
     const { run, calls } = recorder({ candidates: [ANNA] })
 
     expect(await listAssignmentCandidates('document', 'doc_1', {}, run)).toEqual([ANNA])
-    // A mark's Zuständige must answer it: the picker asks who may write the document.
     expect(await listAssignmentCandidates('document', 'doc_1', { access: 'write' }, run)).toEqual([ANNA])
     expect(calls.map((call) => call.path)).toEqual([
       '/api/assignments/document/doc_1/candidates',
@@ -60,22 +52,25 @@ describe('the assignments client', () => {
   })
 })
 
-/** Every browser-side source file under these roots, specs left out. */
-function sources(root: string): string[] {
-  return readdirSync(root).flatMap((name) => {
-    const path = join(root, name)
-    if (statSync(path).isDirectory()) return sources(path)
-    return /\.(ts|tsx)$/.test(name) && !/\.spec\.tsx?$/.test(name) ? [path] : []
-  })
-}
+const UI_DIRS = ['ui/features/', 'ui/components/', 'ui/hooks/', 'ui/adapters/']
+const CLIENT = 'bff/assignments/client.ts'
+const ASSIGNMENTS_PATH = '/api/assignments'
+
+type TextNode = ts.StringLiteralLike | ts.TemplateHead | ts.TemplateMiddle | ts.TemplateTail
+
+const isTextNode = (node: ts.Node): node is TextNode =>
+  ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)
+
+const namesAssignmentsPath = (file: string) =>
+  nodesOf(parseSource(file), isTextNode).some((node) => node.text.includes(ASSIGNMENTS_PATH))
 
 describe('the browser reaches the assignments through their client only', () => {
-  it('names no /api/assignments path outside lib/assignments/client.ts', () => {
-    const src = process.cwd()
-    const offenders = ['ui/features', 'ui/components', 'ui/hooks', 'ui/adapters']
-      .flatMap((root) => sources(join(src, root)))
-      .filter((path) => readFileSync(path, 'utf8').includes('/api/assignments'))
-      .map((path) => path.slice(src.length + 1))
+  it('names no /api/assignments path outside the client', () => {
+    const inUi = (file: string) => UI_DIRS.some((dir) => file.startsWith(dir))
+    expect(productionSources().filter(inUi).length).toBeGreaterThan(0)
+    expect(namesAssignmentsPath(CLIENT)).toBe(true)
+
+    const offenders = sourcesNaming([ASSIGNMENTS_PATH]).filter(inUi).filter(namesAssignmentsPath)
     expect(offenders).toEqual([])
   })
 })

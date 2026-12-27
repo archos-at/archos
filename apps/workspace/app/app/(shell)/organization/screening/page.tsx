@@ -1,26 +1,17 @@
-/**
- * Organization → sensitive data. The lists every upload is screened against
- * before any model reads it (ADR-0086), and who sees content derived from a
- * deleted folder (ADR-0088).
- *
- * The chrome, the back link and the section nav live in the shared `layout.tsx`;
- * this page only names its section and renders it.
- *
- * Deliberately NOT gated, for the same reason as storage: the person whose file
- * was held back is usually not an admin, and this page is where they see which
- * list caught it. Editing needs `org:settings:manage`, the same permission
- * `PUT /api/organization/upload-screening` enforces; everyone else reads.
- */
-
 import type { JSX } from 'react'
-import { FolderX, ScanSearch } from 'lucide-react'
+import { FolderX, ScanSearch, ShieldAlert } from 'lucide-react'
 import { withPageSession } from '@/lib/auth/require-auth'
 import { hasPermission, ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PageHeader } from '@/components/ui/page-header'
 import { UploadScreeningCard } from '@/features/organization/components/upload-screening-card'
 import { DeletedFolderContentCard } from '@/features/organization/components/deleted-folder-content-card'
+import type { UploadScreeningState } from '@/adapters/api/upload-screening-client'
+import { SUGGESTED_SCREENING_POLICY } from '@/lib/upload-screening/policy'
+import { getUploadScreeningPolicy, hasSavedUploadScreeningPolicy } from '@/lib/upload-screening/service'
 import { getDeletedFolderContentPolicy } from '@/lib/organizations/deleted-folder-content'
+import { OfficeSwitchCard } from '@/features/organization/components/office-switch-card'
+import { confidentialReleaseForbidden } from '@/lib/organizations/confidential-release'
 import { getTranslations } from '@/i18n/server'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 
@@ -41,7 +32,10 @@ export default async function OrganizationScreeningPage(): Promise<JSX.Element> 
             <CardDescription>{t('screening.description')}</CardDescription>
           </CardHeader>
           <CardContent>
-            <UploadScreeningCard canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)} />
+            <UploadScreeningCard
+              canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)}
+              initial={await screeningOf(session.organizationId)}
+            />
           </CardContent>
         </Card>
 
@@ -60,7 +54,34 @@ export default async function OrganizationScreeningPage(): Promise<JSX.Element> 
             />
           </CardContent>
         </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <ShieldAlert className="size-4 text-muted-foreground" aria-hidden />
+              {t('confidentialRelease.title')}
+            </CardTitle>
+            <CardDescription>{t('confidentialRelease.description')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <OfficeSwitchCard
+              kind="confidentialRelease"
+              canEdit={hasPermission(session, ORG_PERMISSIONS.settingsManage)}
+              initial={await confidentialReleaseForbidden(session.organizationId)}
+            />
+          </CardContent>
+        </Card>
       </div>
     )
   })
+}
+
+async function screeningOf(organizationId: string): Promise<UploadScreeningState | undefined> {
+  try {
+    const [policy, saved] = await Promise.all([getUploadScreeningPolicy(organizationId), hasSavedUploadScreeningPolicy(organizationId)])
+    return { policy, suggested: !saved, suggestion: SUGGESTED_SCREENING_POLICY }
+  } catch (error) {
+    console.error('[upload-screening] the rules could not be read for the page:', error)
+    return undefined
+  }
 }

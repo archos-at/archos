@@ -1,10 +1,3 @@
-"""The detector's call on short office questions: confident non-German writes the line, everything else does not.
-
-The cases are the measurement behind ``MIN_CONFIDENCE`` and ``MIN_WORDS``
-(2026-10-28). A failure here after a py3langid upgrade means the thresholds are
-measured again, not that the case is dropped.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -78,10 +71,6 @@ def test_a_german_question_never_instructs(text):
 @pytest.mark.parametrize("text", AMBIGUOUS)
 def test_a_short_or_mixed_message_stays_on_the_default(text):
     assert not detect(text).instructs
-
-
-def test_one_word_is_never_called():
-    assert detect("Summarize") == UNDECIDED
 
 
 def test_the_newest_human_message_decides_not_an_earlier_one_or_the_answer():

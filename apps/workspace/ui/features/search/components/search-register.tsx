@@ -15,11 +15,14 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { LoadMore } from '@/components/ui/load-more'
+import { DesktopLayoutOnly, MobileLayoutOnly } from '@/components/ui/layout-only'
 import { useIsMobile } from '@/hooks/use-is-mobile'
+import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
 import { documentReadFamily } from '@/lib/documents/document-status'
-import type { DocumentHit } from '@/lib/search/search-wire'
+import { REGISTER_COLUMNS, type RegisterColumn } from '@/lib/search/saved-search-wire'
+import type { DocumentHit, SearchShelf } from '@/lib/search/search-wire'
 import { useSearchLabels } from '../hooks/use-search-labels'
 import { documentHitHref } from '../lib/search-hrefs'
 import { useSearchReturn } from '../hooks/use-search-return'
@@ -28,11 +31,9 @@ import {
   columnSortState,
   effectiveSort,
   FIXED_REGISTER_COLUMN,
-  REGISTER_COLUMNS,
   sortByColumn,
   toggleRegisterColumn,
   visibleRegisterColumns,
-  type RegisterColumn,
 } from '../lib/search-sort'
 import { compactFilters, type SearchUrlState } from '../lib/search-url'
 import { titleSpan } from '../lib/register-cells'
@@ -58,13 +59,13 @@ import {
   RegisterTitle,
   HitBadge,
   ShelfMark,
-  SupersededMark,
+  RevisionMark,
 } from './search-atoms'
 
-/** Columns whose values are figures: right-aligned, as a register reads them. */
 const NUMERIC: ReadonlySet<RegisterColumn> = new Set(['pages'])
 
-/** How each column sets its values, which is what its width is estimated from (`register-fit.ts`). */
+const SHELF_LABELS = { office_shelf: 'where.officeShelf', personal: 'where.personalShelf' } satisfies Record<Exclude<SearchShelf, 'project'>, string>
+
 const SETTING: Readonly<Record<RegisterColumn, Exclude<CellSetting, 'header'>>> = {
   planNumber: 'code',
   planIndex: 'code',
@@ -80,13 +81,12 @@ const SETTING: Readonly<Record<RegisterColumn, Exclude<CellSetting, 'header'>>> 
   status: 'text',
 }
 
-/** Room „Ersetzt“ takes beside a replaced Fassung's name. */
 const SUPERSEDED_REM = 5.5
+const NEWEST_REM = 13
 
-/**
- * What each column claims on this page: its header's width, and the width of
- * its longest value among the rows shown, by the same text each cell draws.
- */
+const revisionMarkRem = (hits: readonly DocumentHit[]): number =>
+  hits.some((hit) => hit.newest && !hit.superseded) ? NEWEST_REM : hits.some((hit) => hit.superseded) ? SUPERSEDED_REM : 0
+
 function useColumnFits(columns: readonly RegisterColumn[], hits: readonly DocumentHit[]): ColumnFit[] {
   const t = useTranslations(searchCopy)
   const labels = useSearchLabels()
@@ -107,7 +107,7 @@ function useColumnFits(columns: readonly RegisterColumn[], hits: readonly Docume
       case 'author':
         return hit.author ? withoutLegalForm(hit.author) : null
       case 'project':
-        return hit.shelf === 'office_shelf' ? t('where.officeShelf') : hit.projectName
+        return hit.shelf === 'project' ? hit.projectName : t(SHELF_LABELS[hit.shelf])
       case 'folder':
         return hit.folderName
       case 'uploaded':
@@ -118,14 +118,12 @@ function useColumnFits(columns: readonly RegisterColumn[], hits: readonly Docume
         return documentReadFamily(hit.status) === 'readable' ? null : labels.readState(documentReadFamily(hit.status))
     }
   }
-  // A name that runs on into empty cells after it (`titleSpan`) has their room
-  // too, so only the names kept to their own column say what it should be.
   const ownColumn = hits.filter((hit) => titleSpan(columns, hit) === 1)
   return columns.map((column) => {
     const min = headerRem(t(`register.columns.${column}`))
     if (column !== 'title') return { min, want: valuesRem(hits.map((hit) => text(column, hit)), SETTING[column]) }
     const want = valuesRem(ownColumn.map((hit) => text(column, hit)), SETTING[column])
-    return { min, want: want + (ownColumn.some((hit) => hit.superseded) ? SUPERSEDED_REM : 0), rest: true }
+    return { min, want: want + (revisionMarkRem(ownColumn)), rest: true }
   })
 }
 
@@ -134,20 +132,12 @@ export interface SearchRegisterProps {
   section: SectionView<DocumentHit> | undefined
   onStateChange: (next: SearchUrlState) => void
   onLoadMore: () => void
-  /** Leave out the Projekt column where the scope is one project. */
   hideProject?: boolean
-  /** The row the arrow keys are on (`document:id`). */
   activeKey: string | null
-  /** The table's id and each row's, which the search field's combobox names. */
   listId?: string
   optionId?: (hit: DocumentHit) => string
 }
 
-/**
- * Above the register, whether or not it has rows: „Nur aktuelle Fassung“, on
- * by default here (the Jour fixe reads the current plans), and the column
- * menu; on a phone, where there are no headers to click, the order too.
- */
 export function SearchRegisterBar({
   state,
   onStateChange,
@@ -158,7 +148,6 @@ export function SearchRegisterBar({
   hideProject?: boolean
 }): JSX.Element {
   const t = useTranslations(searchCopy)
-  const isMobile = useIsMobile()
   return (
     <RegisterBar
       start={
@@ -172,7 +161,9 @@ export function SearchRegisterBar({
       }
       end={
         <>
-          {isMobile ? <SortMenu state={state} onStateChange={onStateChange} hideProject={hideProject} /> : null}
+          <MobileLayoutOnly>
+            <SortMenu state={state} onStateChange={onStateChange} hideProject={hideProject} />
+          </MobileLayoutOnly>
           <ColumnMenu state={state} onStateChange={onStateChange} hideProject={hideProject} />
         </>
       }
@@ -180,23 +171,22 @@ export function SearchRegisterBar({
   )
 }
 
-/** Which columns show: a check per column, kept open while the reader picks several. */
 function ColumnMenu({ state, onStateChange, hideProject }: { state: SearchUrlState; onStateChange: (next: SearchUrlState) => void; hideProject: boolean }): JSX.Element {
   const t = useTranslations(searchCopy)
-  // On a phone there are no columns, only the fields of each entry: the button says so.
-  const isMobile = useIsMobile()
+  const menuTitle = useIsMobile() ? t('register.fieldsMenuTitle') : t('register.columnsMenuTitle')
   const visible = new Set(visibleRegisterColumns(state.columns))
   const offered = REGISTER_COLUMNS.filter((column) => !(hideProject && column === 'project'))
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" aria-label={isMobile ? t('register.fieldsMenuTitle') : t('register.columnsMenuTitle')} data-testid="search-register-columns">
+        <Button type="button" variant="ghost" size="sm" aria-label={menuTitle} data-testid="search-register-columns">
           <Columns3 aria-hidden />
-          {isMobile ? t('register.fieldsMenu') : t('register.columnsMenu')}
+          <MobileLayoutOnly as="span">{t('register.fieldsMenu')}</MobileLayoutOnly>
+          <DesktopLayoutOnly as="span">{t('register.columnsMenu')}</DesktopLayoutOnly>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel>{isMobile ? t('register.fieldsMenuTitle') : t('register.columnsMenuTitle')}</DropdownMenuLabel>
+        <DropdownMenuLabel>{menuTitle}</DropdownMenuLabel>
         {offered.map((column) => (
           <DropdownMenuCheckboxItem
             key={column}
@@ -222,7 +212,6 @@ function ColumnMenu({ state, onStateChange, hideProject }: { state: SearchUrlSta
   )
 }
 
-/** The order on a phone: the visible columns as choices; the active one again turns it round. */
 function SortMenu({ state, onStateChange, hideProject }: { state: SearchUrlState; onStateChange: (next: SearchUrlState) => void; hideProject: boolean }): JSX.Element {
   const t = useTranslations(searchCopy)
   const columns = visibleRegisterColumns(state.columns, { hideProject })
@@ -263,32 +252,27 @@ function SortMenu({ state, onStateChange, hideProject }: { state: SearchUrlState
   )
 }
 
-/**
- * The register, the Planliste: one row per document, the columns a Jour fixe
- * reads, each header a sort control. The page scrolls it, and its header row
- * stays put. On a phone it is a stack of entries, the number over the name.
- * It is a view of what Piloti read, not a list anyone maintains.
- */
 export function SearchRegister({ state, section, onStateChange, onLoadMore, hideProject = false, activeKey, listId, optionId }: SearchRegisterProps): JSX.Element {
   const t = useTranslations(searchCopy)
-  const isMobile = useIsMobile()
+  const marked = useIsMobileOnceKnown() !== null
   const columns = visibleRegisterColumns(state.columns, { hideProject })
   const menus = useHitMenus()
   const hits = section?.hits ?? []
   const fits = useColumnFits(columns, hits)
   return (
     <>
-      {isMobile ? (
-        <RegisterStack id={listId} label={t('register.caption')} testId="search-register">
+      <MobileLayoutOnly>
+        <RegisterStack id={marked ? listId : undefined} label={t('register.caption')} testId={marked ? 'search-register' : undefined}>
           {hits.map((hit) => (
-            <RegisterStackLine key={hit.id} hit={hit} columns={columns} active={activeKey === `document:${hit.id}`} id={optionId?.(hit)} />
+            <RegisterStackLine key={hit.id} hit={hit} columns={columns} active={activeKey === `document:${hit.id}`} id={optionId?.(hit)} marked={marked} />
           ))}
         </RegisterStack>
-      ) : (
+      </MobileLayoutOnly>
+      <DesktopLayoutOnly>
         <RegisterTable
-          id={listId}
+          id={marked ? listId : undefined}
           caption={t('register.caption')}
-          testId="search-register"
+          testId={marked ? 'search-register' : undefined}
           columns={fits}
           actionsRem={menus ? REGISTER_ACTIONS_WIDTH : 0}
           scrollLabel={t('register.scrollLabel')}
@@ -313,11 +297,11 @@ export function SearchRegister({ state, section, onStateChange, onLoadMore, hide
           </RegisterHead>
           <RegisterBody>
             {hits.map((hit) => (
-              <RegisterLine key={hit.id} hit={hit} columns={columns} active={activeKey === `document:${hit.id}`} id={optionId?.(hit)} />
+              <RegisterLine key={hit.id} hit={hit} columns={columns} active={activeKey === `document:${hit.id}`} id={optionId?.(hit)} marked={marked} />
             ))}
           </RegisterBody>
         </RegisterTable>
-      )}
+      </DesktopLayoutOnly>
       {section ? (
         <LoadMore
           hasMore={section.nextCursor !== null}
@@ -333,25 +317,20 @@ export function SearchRegister({ state, section, onStateChange, onLoadMore, hide
   )
 }
 
-/**
- * The read state, only where it is news: a document Piloti has read says
- * nothing, so the column (and a phone card's corner) shows the exceptions
- * alone, „Wird gelesen“, „Nicht lesbar“. „Ersetzt“ is not a read state: it
- * sits on the name's line in every view.
- */
 function useReadException(hit: DocumentHit): string | null {
   const labels = useSearchLabels()
   const family = documentReadFamily(hit.status)
   return family === 'readable' ? null : labels.readState(family)
 }
 
-function RegisterLine({ hit, columns, active, id }: { hit: DocumentHit; columns: readonly RegisterColumn[]; active: boolean; id?: string }): JSX.Element {
+type LineProps = { hit: DocumentHit; columns: readonly RegisterColumn[]; active: boolean; id?: string; marked: boolean }
+
+function RegisterLine({ hit, columns, active, id, marked }: LineProps): JSX.Element {
   const from = useSearchReturn()
   const t = useTranslations(searchCopy)
   const menus = useHitMenus()
   const labels = useSearchLabels()
   const exception = useReadException(hit)
-  // The name runs on into the empty cells after it, as a spreadsheet's text does.
   const span = titleSpan(columns, hit)
   const at = columns.indexOf('title')
   const shown = columns.filter((_, index) => index <= at || index >= at + span)
@@ -368,7 +347,7 @@ function RegisterLine({ hit, columns, active, id }: { hit: DocumentHit; columns:
       case 'title':
         return (
           <RegisterCell key={column} kind="strong" title={hit.title ?? hit.name} span={span}>
-            <RegisterTitle mark={hit.superseded ? <SupersededMark /> : null}>
+            <RegisterTitle mark={hit.superseded || hit.newest ? <RevisionMark hit={hit} /> : null}>
               <RegisterLink href={documentHitHref(hit, from)}>{hit.title ?? hit.name}</RegisterLink>
             </RegisterTitle>
           </RegisterCell>
@@ -378,13 +357,12 @@ function RegisterLine({ hit, columns, active, id }: { hit: DocumentHit; columns:
         return <RegisterCell key={column} title={type ?? undefined}>{type}</RegisterCell>
       }
       case 'author':
-        // „Atelier Lindner“, as the office says it; the tooltip keeps the legal form.
         return <RegisterCell key={column} title={hit.author ?? undefined}>{hit.author ? withoutLegalForm(hit.author) : null}</RegisterCell>
       case 'project':
         return (
           <RegisterCell key={column} kind="mark">
-            {hit.shelf === 'office_shelf' ? (
-              <ShelfMark shelf="office_shelf" label={t('where.officeShelf')} />
+            {hit.shelf !== 'project' ? (
+              <ShelfMark shelf={hit.shelf} label={t(SHELF_LABELS[hit.shelf])} />
             ) : hit.projectName ? (
               <ShelfMark shelf="project" label={hit.projectName} />
             ) : null}
@@ -405,7 +383,7 @@ function RegisterLine({ hit, columns, active, id }: { hit: DocumentHit; columns:
     }
   }
   return (
-    <RegisterRow active={active} id={id} testId={`search-register-row-${hit.id}`}>
+    <RegisterRow active={active} id={marked ? id : undefined} testId={marked ? `search-register-row-${hit.id}` : undefined}>
       {shown.map(cell)}
       {menus ? (
         <RegisterActionsCell>
@@ -416,8 +394,7 @@ function RegisterLine({ hit, columns, active, id }: { hit: DocumentHit; columns:
   )
 }
 
-/** On a phone: the number and Index over the name; the other chosen columns on one muted line. */
-function RegisterStackLine({ hit, columns, active, id }: { hit: DocumentHit; columns: readonly RegisterColumn[]; active: boolean; id?: string }): JSX.Element {
+function RegisterStackLine({ hit, columns, active, id, marked }: LineProps): JSX.Element {
   const from = useSearchReturn()
   const t = useTranslations(searchCopy)
   const labels = useSearchLabels()
@@ -449,22 +426,21 @@ function RegisterStackLine({ hit, columns, active, id }: { hit: DocumentHit; col
   }
   return (
     <RegisterStackRow
-      id={id}
+      id={marked ? id : undefined}
       href={documentHitHref(hit, from)}
       code={code || undefined}
       title={hit.title ?? hit.name}
       meta={columns.map(meta)}
       where={
-        // Its own line under the meta, never a part of it (`RegisterStackRow`).
-        !shown.has('project') ? undefined : hit.shelf === 'office_shelf' ? (
-          <ShelfMark shelf="office_shelf" label={t('where.officeShelf')} wrap />
+        !shown.has('project') ? undefined : hit.shelf !== 'project' ? (
+          <ShelfMark shelf={hit.shelf} label={t(SHELF_LABELS[hit.shelf])} wrap />
         ) : hit.projectName ? (
           <ShelfMark shelf="project" label={hit.projectName} wrap />
         ) : undefined
       }
-      aside={hit.superseded ? <SupersededMark /> : shown.has('status') && exception ? <HitBadge>{exception}</HitBadge> : undefined}
+      aside={hit.superseded || hit.newest ? <RevisionMark hit={hit} /> : shown.has('status') && exception ? <HitBadge>{exception}</HitBadge> : undefined}
       active={active}
-      testId={`search-register-row-${hit.id}`}
+      testId={marked ? `search-register-row-${hit.id}` : undefined}
       actions={menus ? <DocumentHitMenu hit={hit} /> : undefined}
     />
   )

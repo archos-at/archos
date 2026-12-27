@@ -1,3 +1,4 @@
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 /**
  * @vitest-environment node
  *
@@ -9,15 +10,15 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { EditionBindings } from './resolve'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/project-intake/setup-records', async () => ({
-  // The records an operator publishes for Austria, as `readSetupRecords` hands them over (the database read is its own spec).
   readSetupRecords: async () => (await import('@/lib/project-intake/at-setup.fixtures')).AT_SETUP_RECORDS,
 }))
-const { findProjectProfileInOrg, loadGraph, officeTimeZone, readOrganizationCountries } = vi.hoisted(() => ({
+const { findProjectProfileInOrg, loadGraph, loadEditionBindings, officeTimeZone, readOrganizationCountries } = vi.hoisted(() => ({
   findProjectProfileInOrg: vi.fn(),
   loadGraph: vi.fn(),
+  loadEditionBindings: vi.fn<(organizationId: string, countries: readonly string[]) => Promise<EditionBindings>>(async () => ({ editions: [], bindings: [], territoryNames: new Map() })),
   officeTimeZone: vi.fn(),
   readOrganizationCountries: vi.fn(),
 }))
@@ -26,19 +27,21 @@ vi.mock('@/lib/projects/repository', () => ({ findProjectProfileInOrg }))
 vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone }))
 vi.mock('@/lib/cache', () => ({ getCached: async (_key: string, _ttl: number, load: () => Promise<unknown>) => load() }))
 vi.mock('@/lib/db/tenant-context', () => ({ withPlatformAccess: async () => [] }))
-vi.mock('../chain/load', () => ({ loadGraph }))
+vi.mock('../chain/load', () => ({ loadGraph, loadEditionBindings }))
 vi.mock('../platform/entitlements', () => ({ readOrganizationCountries }))
 vi.mock('./turn-snapshot', () => ({ rememberTurnContext: vi.fn() }))
+vi.mock('./released-jurisdictions', () => ({ releasedJurisdictions: async () => [{ territoryId: 'AT', name: 'Österreich', aliases: [] }] }))
 
 import { proposedRecordSchema } from '../platform/wire'
 import { graphFromProposals } from '../chain/from-proposals'
-import { gateNamesLaw, MAX_PROJECT_LAW_USES, projectLawSchema } from '../wire/project-law'
+import { MAX_PROJECT_LAW_USES, projectLawSchema } from '../wire/project-law'
 import { lawOf, projectLawFor } from './project-law'
 import { knowledgeContextForTurn } from './service'
 import { AT_SETUP_RECORDS } from '@/lib/project-intake/at-setup.fixtures'
 import { knowledgeContextSchema } from './wire'
+import { contextUse } from './wire.fixtures'
+import { BINDING_HEADER } from '../chain/text'
 
-/** A synthetic scope shaped like a guideline for production buildings (ADR-0178); the real one is a record citing its clause. */
 const PRODUCTION_ONLY = {
   inputs: [{ key: 'uses', type: 'codes' }],
   output: { type: 'boolean' },
@@ -53,7 +56,6 @@ const placedWith = (uses: string[]) => ({
   profile: { facts: { country: { value: 'at' }, federal_state: { value: 'vienna' }, 'uses@bldg1': { value: uses } }, assumptions: {}, goals: {}, unknowns: [] },
 })
 
-/** Wien with its Bauordnung, OIB-RL 2 guiding there, and the HOAI connecting by the office's seat. */
 const graphAt = (coverageLevel: 'open' | 'core') => {
   const graph = graphFromProposals(
     [
@@ -76,26 +78,35 @@ const graphAt = (coverageLevel: 'open' | 'core') => {
       },
     ].map((record) => proposedRecordSchema.parse(record)),
   )
-  // Checked today: an uncurated edition nobody checked is stale and reads as information (E28).
   const editions = new Map(graph.editions)
   const bauordnung = editions.get('edition:bo-wien-2024')
   if (bauordnung) editions.set(bauordnung.id, { ...bauordnung, lastCheck: { checkedAt: new Date().toISOString(), result: 'current' } })
   return { ...graph, editions }
 }
 
-describe('projectLawFor', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    officeTimeZone.mockResolvedValue('Europe/Vienna')
-    readOrganizationCountries.mockResolvedValue({ homeCountry: 'AT', entitled: [{ countryId: 'AT', source: 'home', entitledAt: null }] })
-    findProjectProfileInOrg.mockResolvedValue({ profile: { facts: { country: { value: 'at' }, federal_state: { value: 'vienna' } }, assumptions: {}, goals: {}, unknowns: [] } })
-  })
+beforeEach(() => {
+  vi.clearAllMocks()
+  officeTimeZone.mockResolvedValue('Europe/Vienna')
+  readOrganizationCountries.mockResolvedValue({ homeCountry: 'AT', entitled: [{ countryId: 'AT', source: 'home', entitledAt: null }] })
+  findProjectProfileInOrg.mockResolvedValue({ profile: { facts: { country: { value: 'at' }, federal_state: { value: 'vienna' } }, assumptions: {}, goals: {}, unknowns: [] } })
+})
 
-  it('names in core coverage the law the turn reads, binding, with designation and edition', async () => {
+describe('projectLawFor', () => {
+  it('names in core coverage the law the turn reads, binding, with its title, designation and edition', async () => {
     loadGraph.mockResolvedValue({ graph: graphAt('core'), truncated: false })
     const law = await projectLawFor('org_at', 'project_wien')
     expect(law.gate).toBe('core')
-    expect(law.uses).toContainEqual({ workId: 'work:bo-wien', editionId: 'edition:bo-wien-2024', role: 'binding', qualifier: null, designation: 'BO für Wien', editionLabel: 'LGBl. 2024/1', applicability: null, sourceUrl: null })
+    expect(law.uses).toContainEqual({ workId: 'work:bo-wien', editionId: 'edition:bo-wien-2024', role: 'binding', qualifier: null, title: 'Bauordnung für Wien', designation: 'BO für Wien', editionLabel: 'LGBl. 2024/1', applicability: null, sourceUrl: null })
+  })
+
+  it('says the day the law is read on: the filing day it was filed, otherwise today', async () => {
+    loadGraph.mockResolvedValue({ graph: graphAt('core'), truncated: false })
+    const today = await projectLawFor('org_at', 'project_wien')
+    expect(today.referenceDate).toEqual({ date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/), basis: 'today' })
+    const placed = { country: { value: 'at' }, federal_state: { value: 'vienna' } }
+    findProjectProfileInOrg.mockResolvedValue({ profile: { facts: { ...placed, 'filed_on@p1': { value: '2024-11-14' } }, assumptions: {}, goals: {}, unknowns: [] } })
+    expect((await projectLawFor('org_at', 'project_wien')).referenceDate).toEqual({ date: '2024-11-14', basis: 'filed_on' })
+    expect(projectLawSchema.parse(today)).toEqual(today)
   })
 
   it('names binding law uncurated and guidance as information where nobody curated the records (open coverage), as the turn reads them', async () => {
@@ -105,8 +116,6 @@ describe('projectLawFor', () => {
     expect(law.gate).toBe('open')
     expect(law.uses.find((use) => use.workId === 'work:bo-wien')).toMatchObject({ role: 'binding', qualifier: 'uncurated' })
     expect(law.uses.find((use) => use.workId === 'work:oib-rl-2')).toMatchObject({ role: 'information', qualifier: null })
-    // The chain alone would have called the Bauordnung plainly binding and OIB-RL 2 guidance.
-    // The page and the turn: the same uses, in the same roles.
     expect(law.uses.map(({ workId, editionId, role, qualifier }) => ({ workId, editionId, role, qualifier }))).toEqual(
       turn.uses.map(({ workId, editionId, role, qualifier }) => ({ workId, editionId, role, qualifier })),
     )
@@ -121,9 +130,7 @@ describe('projectLawFor', () => {
       applicability: { verdict: 'applies', basis: ['uses'], open: [], provision: 'scope clause (synthetic)' },
       sourceUrl: 'https://www.oib.or.at/kernaufgaben/oib-richtlinien/',
     })
-    // The fact is named in the country's own terms, from its fact definitions.
     expect(hall.factLabels).toEqual({ uses: 'Nutzungen' })
-    // A project filed before its country's fact definitions resolves on that day; the labels are still read today.
     const filed = await knowledgeContextForTurn('org_at', 'project_halle')
     expect(lawOf({ ...filed, date: '2020-01-01' }, AT_SETUP_RECORDS).factLabels).toEqual({ uses: 'Nutzungen' })
     const turn = await knowledgeContextForTurn('org_at', 'project_halle')
@@ -143,7 +150,19 @@ describe('projectLawFor', () => {
     findProjectProfileInOrg.mockResolvedValue(placedWith([]))
     const turn = await knowledgeContextForTurn('org_at', 'project_offen')
     expect(turn.uses.find((use) => use.workId === 'work:oib-rl-2-1')?.applicability).toMatchObject({ verdict: 'check', open: ['uses'] })
-    expect(turn.text).toContain("applies only if the building's uses put it in scope, not yet known")
+    expect(turn.text).toContain("applies only if the building's uses put it in scope, which nobody has confirmed for the project yet")
+  })
+
+  it('keeps a guideline open while its deciding fact is only an estimate, whichever way the estimate points', async () => {
+    loadGraph.mockResolvedValue({ graph: graphAt('core'), truncated: false })
+    const placed = placedWith([]).profile
+    const { 'uses@bldg1': _uses, ...site } = placed.facts
+    for (const estimate of ['residential', 'production']) {
+      const guess = { value: [estimate], confidence: 'assumption', source: 'onboarding_default', updatedAt: '2026-11-10T00:00:00.000Z' }
+      findProjectProfileInOrg.mockResolvedValue({ profile: { ...placed, facts: site, assumptions: { 'uses@bldg1': guess } } })
+      const law = await projectLawFor('org_at', 'project_schaetzung')
+      expect(law.uses.find((use) => use.workId === 'work:oib-rl-2-1')?.applicability, estimate).toMatchObject({ verdict: 'check', open: ['uses'] })
+    }
   })
 
   it('names nothing where the office is not entitled to the site’s country, and reads no graph', async () => {
@@ -156,7 +175,6 @@ describe('projectLawFor', () => {
     readOrganizationCountries.mockRejectedValue(new Error('database gone'))
     const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     expect(await projectLawFor('org_at', 'project_wien')).toEqual({ gate: 'knowledge_unavailable', uses: [], factLabels: {} })
-    // A page polls: its failure has its own marker, never the turn alert's line (ADR-0173).
     const lines = logged.mock.calls.map(([line]) => String(line))
     expect(lines.some((line) => line.startsWith('[knowledge_context_page_read=false]'))).toBe(true)
     expect(lines.some((line) => line.includes('knowledge_context_available=false'))).toBe(false)
@@ -164,13 +182,6 @@ describe('projectLawFor', () => {
 })
 
 describe('the one payload a turn reads (ADR-0175)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    officeTimeZone.mockResolvedValue('Europe/Vienna')
-    readOrganizationCountries.mockResolvedValue({ homeCountry: 'AT', entitled: [{ countryId: 'AT', source: 'home', entitledAt: null }] })
-    findProjectProfileInOrg.mockResolvedValue({ profile: { facts: { country: { value: 'at' }, federal_state: { value: 'vienna' } }, assumptions: {}, goals: {}, unknowns: [] } })
-  })
-
   it('names each use and carries its work’s identifiers at its source, by scheme', async () => {
     loadGraph.mockResolvedValue({ graph: graphAt('core'), truncated: false })
     const context = await knowledgeContextForTurn('org_at', 'project_wien')
@@ -194,13 +205,12 @@ describe('the one payload a turn reads (ADR-0175)', () => {
   it('writes the chain text in the roles its uses carry: guidance where curated, information where nobody curated it', async () => {
     loadGraph.mockResolvedValue({ graph: graphAt('core'), truncated: false })
     const core = await knowledgeContextForTurn('org_at', 'project_wien')
-    expect(core.text).toContain('Binding here:')
+    expect(core.text).toContain(BINDING_HEADER)
     expect(core.text).toContain('BO für Wien „Bauordnung für Wien“, edition LGBl. 2024/1')
     expect(core.text).toContain('OIB-RL 2 „Brandschutz“, edition 2023: guidance only')
     loadGraph.mockResolvedValue({ graph: graphAt('open'), truncated: false })
     const open = await knowledgeContextForTurn('org_at', 'project_wien')
     expect(open.uses.find((use) => use.workId === 'work:oib-rl-2')?.role).toBe('information')
-    // The chain alone calls OIB-RL 2 guidance; the turn reads it as information, and so does its text.
     expect(open.text).not.toContain('guidance only')
     expect(open.text).toContain('2 other editions are not in force here and are information only.')
   })
@@ -215,22 +225,15 @@ describe('lawOf', () => {
   it.each(['organization_unplaced', 'site_unknown', 'not_entitled', 'knowledge_unavailable', 'none'] as const)(
     'names nothing where the gate is %s, whatever the context holds',
     (state) => {
-      const use = { workId: 'work:x', editionId: null, role: 'binding' as const, qualifier: null, via: 'territory' as const, date: '2026-11-10', freshness: 'current' as const, lastCheckedAt: null, connectsBy: ['site' as const], labels: [], corpusFiles: [], designation: null, editionLabel: null, sourceRefs: [], sourceUrl: null, route: null, roleSince: null, language: null, textStatus: null, applicability: null }
-      const context = { gate: { state, reason: null, leaves: [] }, packs: [], chains: {}, date: '2026-11-10', procedures: [], uses: [use], text: null, retrieval: { countries: [] } }
+      const context = { gate: { state, reason: null, leaves: [] }, packs: [], chains: {}, date: '2026-11-10', procedures: [], uses: [contextUse('X', 'one')], text: null, retrieval: { countries: [] } }
       expect(lawOf(context, AT_SETUP_RECORDS)).toEqual({ gate: state, uses: [], factLabels: {} })
     },
   )
 
   it('shows the first uses the page holds where a site has more, binding first, and the page still parses', () => {
-    const use = (index: number) => ({ workId: `work:std-${index}`, editionId: `edition:std-${index}`, role: 'binding' as const, qualifier: null, via: 'relation' as const, date: '2026-11-10', freshness: 'current' as const, lastCheckedAt: null, connectsBy: ['site' as const], labels: [], corpusFiles: [], designation: null, editionLabel: null, sourceRefs: [], sourceUrl: null, route: null, roleSince: null, language: null, textStatus: null, applicability: null })
-    const uses = Array.from({ length: MAX_PROJECT_LAW_USES + 5 }, (_, index) => use(index))
+    const uses = Array.from({ length: MAX_PROJECT_LAW_USES + 5 }, (_, index) => contextUse('X', 'one', { workId: `work:std-${index}` }))
     const context = { gate: { state: 'core' as const, reason: null, leaves: [] }, packs: [], chains: {}, date: '2026-11-10', procedures: [], uses, text: null, retrieval: { countries: [] } }
     const law = projectLawSchema.parse(lawOf(context, AT_SETUP_RECORDS))
     expect(law.uses.map((entry) => entry.workId)).toEqual(uses.slice(0, MAX_PROJECT_LAW_USES).map((entry) => entry.workId))
-  })
-
-  it('lets every coverage level but none name law', () => {
-    expect(gateNamesLaw('open')).toBe(true)
-    expect(gateNamesLaw('none')).toBe(false)
   })
 })

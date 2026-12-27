@@ -1,73 +1,80 @@
-/** Navigation shell: sidebar, org header, and the user menu. */
 export const nav = {
+  offline: 'No connection. What you have open stays. New pages load only once it is back.',
+  serverUnreachable: 'Our server is not answering right now. New pages load by themselves once it answers again.',
   projectNavigation: 'Project navigation',
   projectSections: 'Project sections',
-  /** The project's last chats under „Chat“ in the rail, and the way to all of them. */
+  railMode: 'Personal or project',
+  railModePersonal: 'Personal',
+  railModeProject: 'Project',
+  personalNavigation: 'Personal navigation',
+  newChat: 'New chat',
+  personalShelf: 'My files',
   recentChats: 'Recent chats',
+  chatActions: 'Actions for “{title}”',
+  chatRename: 'Rename',
+  chatDelete: 'Delete',
+  chatRenameInput: 'New name of the chat',
   allChats: 'All chats',
-  // A temporary chat in the rail's list: the glyph, said in words to a screen reader and a pointer.
   temporaryChat: '(temporary chat)',
+  sharedChat: '(shared)',
+  chatWorking: '(working)',
+  chatWaiting: '(waiting for your answer)',
+  chatAnswered: '(answer ready)',
+  chatFailed: '(answer failed)',
+  chatState: {
+    working: 'Writing',
+    waiting: 'Waiting for your answer',
+    answered: 'New answer',
+    failed: 'Answer failed',
+  },
+  chatLast: 'Last active {when}',
+  chatsWaiting: '{count, plural, one {# chat is waiting for you} other {# chats are waiting for you}}',
   temporaryChatTitle: '{title} (temporary chat: nothing from it is kept)',
   allProjects: '{productName} — all projects',
   collapseSidebar: 'Collapse sidebar',
+  pinSidebar: 'Keep the sidebar open',
   expandSidebar: 'Expand sidebar',
-  /**
-   * The rail's outer edge, which is a resize handle and a tab stop — hence a
-   * name of its own rather than the collapse control's: what it does is set the
-   * width, and folding the rail is the far end of that same move.
-   */
   resizeSidebar: 'Resize sidebar',
-  /** The panel docked beside the page (the inbox): its width by arrow keys or by dragging. */
-  resizeDock: 'Resize the panel beside the page',
-  /** Tooltip on that edge, in each of the two states it can be in. */
   resizeSidebarHint: 'Drag to resize, click to collapse',
   expandSidebarHint: 'Drag or click to expand the sidebar',
   openNavigation: 'Open navigation',
   sections: {
     chat: 'Chat',
-    files: 'Files',
+    files: 'Documents',
+    'open-points': 'Open points',
     knowledge: 'Knowledge',
     research: 'Research',
-    /** Automation — Tasks and Skills as tabs inside one section. */
+    model: 'Model',
     automation: 'Automation',
-    /** Similar closed projects, read for this one (ADR-0094). */
     referenzen: 'Similar projects',
     skills: 'Skills',
     jobs: 'Jobs',
-    /** The tab that leads: work delegated to Piloti, one card per task (ADR-0051). */
     tasks: 'Tasks',
-    officeShelf: 'Office filing',
+    officeShelf: 'Office library',
+    baseKnowledge: 'Standards & guidelines',
     search: 'Search',
-    settings: 'Overview',
-    // The intake wizard, labelled "Setup" in the product (⌘K palette only).
-    intake: 'Setup',
-    // Piloti reads the project's documents; the person reviews (ADR-0111).
+    connectors: 'My connectors',
+    settings: 'Project settings',
+    intake: 'Project brief',
     setup: 'Setup',
   },
   sectionGroups: {
-    // Everything done inside one project; the rail shows it without a heading.
     work: 'This project',
     org: 'Organization',
   },
   sectionSubtitles: {
     automation:
-      'What {productName} did while you were away, what it will do next, and the skills it does it with.',
+      '{productName} works on demand or on a schedule. Every run is a chat.',
     knowledge: 'What the knowledge base currently contains.',
     settings: 'Where this project stands, and how it is set up.',
-    intake: 'Guided briefing for this project.',
-    setup: 'Project, filing, reading, questions, profile: {productName} reads, you check and confirm.',
+    intake:
+      'About 2 minutes. {productName} uses this brief to work on your building and to show which OIB guidelines apply.',
+    setup: 'File your documents, {productName} reads them, you ask. Check the project details whenever you like.',
   },
-  /**
-   * The back control on pages outside the project shell (`BackLink`): `{label}`
-   * is the name of the location the reader actually came from, resolved from the
-   * tab's return trail.
-   */
-  /** A page inside a section (Files › Project mail): its title, under the crumb „Project › Files“. */
   subpages: {
     'files/all': {
-      title: 'Files',
-      /** The tab: true at every depth of the tree, where „Alle Dateien“ over a subfolder was not. */
-      tab: 'Folders',
+      title: 'Documents',
+      tab: 'Files',
     },
     'files/mail': {
       title: 'Project mail',
@@ -75,66 +82,52 @@ export const nav = {
     'files/bin': {
       title: 'Bin',
     },
-    'files/open-points': {
-      title: 'Open points',
+    'files/decisions': {
+      title: 'Decisions',
     },
   },
-  filesPlaces: 'File places',
+  filesPlaces: 'Document places',
+  projectTeam: 'Project team',
   backTo: 'Back to {label}',
-  /**
-   * Names for return destinations that have no nav entry of their own to borrow
-   * a label from. Sections that DO (chat, files, …) are named by
-   * `nav.sections.*`, so the back control and the rail can never disagree.
-   */
   returnTargets: {
-    project: 'the project',
-    members: 'the project team',
-    model: 'the model',
-    organization: 'the organization',
-    platform: 'the platform',
-    profile: 'your profile',
+    project: 'Back to the project',
+    members: 'Back to the project team',
+    model: 'Back to the model',
+    organization: 'Back to the organization',
+    platform: 'Back to the platform',
+    profile: 'Back to your profile',
+    connectors: 'Back to your connectors',
+    help: 'Back to help',
   },
-  /**
-   * Browser-tab title fragments. `{label}` is the localized section name; the
-   * project name is user data and is never translated.
-   */
   tabTitle: {
-    intake: 'Setup',
+    intake: 'Project brief',
     setup: 'Setup',
     researchProgress: '{percent}% · {label} — {productName}',
     researchActive: '⏳ {label} — {productName}',
   },
   projectSwitcher: {
     select: 'Select project',
-    switchCurrent: 'Switch project (current: {name})',
+    switchCurrent: 'Switch project, current {name}',
     switchHeading: 'Switch project',
-    projectSettings: 'Settings for {name}',
+    projectSettings: 'Project settings of {name}',
+    projectSettingsTitle: 'Project settings',
     projects: 'Projects',
     allProjects: 'All projects',
-    viewAllProjects: 'View all projects',
+    overview: 'Overview',
     newProject: 'New project',
+    showAll: 'Show all projects',
   },
-  /** The phone's bottom tab bar (`components/shell/phone-tab-bar.tsx`). */
-  /** The muted count on Files in the rail and the tab bar: mail waiting in the E-Mail-Eingang. */
   inboundMailWaiting: '{count, plural, one {# mail waiting to be filed} other {# mails waiting to be filed}}',
-  tabBar: {
-    label: 'Main navigation',
-    /** Opens the sheet with the destinations the bar does not carry. */
-    more: 'More',
-    /** The sheet behind "More" (`components/shell/phone-more-sheet.tsx`). */
-    moreSheet: {
-      title: 'More',
-      description: 'More areas and your account.',
-      close: 'Close',
-      project: 'Project',
-      account: 'Account',
-    },
+  phoneMenu: {
+    open: 'Open menu',
+    title: 'Menu',
+    news: 'News in the menu',
+    place: '{place}, open menu',
+    levels: '{place}, show the folders above',
   },
   search: {
-    /** The touch door into the command palette, in both headers. */
-    open: 'Search and jump',
+    open: 'Search',
   },
-  /** The project switcher as a bottom sheet on a phone. */
   projectSheet: {
     description: 'The projects you opened last come first, then every running project.',
     close: 'Close',
@@ -159,7 +152,9 @@ export const nav = {
     switchingOrganization: 'Switching…',
     switchOrganizationFailed: 'Could not switch. Please try again.',
     settings: 'Settings',
+    help: 'Help',
     whatsNew: "What's new",
+    whatsNewUnseen: 'New',
     productTour: 'Product tour',
   },
 }

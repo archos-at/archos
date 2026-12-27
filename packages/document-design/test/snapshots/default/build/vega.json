@@ -1,0 +1,82 @@
+{
+  "background": "#ffffff",
+  "font": "\"General Sans\", \"Arial\", sans-serif",
+  "padding": 8,
+  "view": {
+    "stroke": null
+  },
+  "mark": {
+    "color": "#0f0e0d"
+  },
+  "bar": {
+    "color": "#0f0e0d",
+    "cornerRadius": 0
+  },
+  "line": {
+    "color": "#0f0e0d",
+    "strokeWidth": 1.5
+  },
+  "point": {
+    "color": "#0f0e0d",
+    "filled": true,
+    "size": 30
+  },
+  "range": {
+    "category": [
+      "#0f0e0d",
+      "#5e5b57",
+      "#8a8784"
+    ],
+    "ordinal": [
+      "#0f0e0d",
+      "#5e5b57",
+      "#8a8784"
+    ],
+    "ramp": [
+      "#f2f1f0",
+      "#0f0e0d"
+    ]
+  },
+  "axis": {
+    "labelColor": "#5e5b57",
+    "labelFont": "\"General Sans\", \"Arial\", sans-serif",
+    "labelFontSize": 11,
+    "titleColor": "#5e5b57",
+    "titleFont": "\"General Sans\", \"Arial\", sans-serif",
+    "titleFontSize": 11,
+    "titleFontWeight": 400,
+    "domainColor": "#8a8784",
+    "tickColor": "#8a8784",
+    "gridColor": "#e7e5e3"
+  },
+  "axisX": {
+    "grid": false
+  },
+  "axisY": {
+    "domain": false,
+    "ticks": false,
+    "labelPadding": 6
+  },
+  "legend": {
+    "labelColor": "#5e5b57",
+    "labelFont": "\"General Sans\", \"Arial\", sans-serif",
+    "labelFontSize": 11,
+    "titleColor": "#5e5b57",
+    "titleFont": "\"General Sans\", \"Arial\", sans-serif",
+    "orient": "bottom",
+    "symbolType": "square"
+  },
+  "title": {
+    "color": "#0f0e0d",
+    "font": "\"General Sans\", \"Arial\", sans-serif",
+    "fontSize": 17,
+    "fontWeight": 500,
+    "anchor": "start",
+    "offset": 12
+  },
+  "text": {
+    "color": "#2e2c29",
+    "font": "\"General Sans\", \"Arial\", sans-serif",
+    "fontSize": 13
+  }
+}

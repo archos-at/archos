@@ -1,0 +1,21 @@
+---
+# area: answers
+# date: 2026-12-11
+fixes:
+  - >
+    The preview of a source no longer runs past the top of the window: it opens
+    on the side with room and scrolls inside when it is long.
+  - >
+    The „Herleitung“ names what was read off a drawing in words, such as
+    „Raumstempel · S. 1“, instead of internal names such as „rooms · p.1“.
+  - >
+    A source that is a reading of a drawing says „Abgelesen, nicht gemessen“
+    and what was read, instead of a number such as „0,80 (dimension, high)“
+    and an English „Summary:“ line.
+  - >
+    The preview of a source names „Projektwissen“ once, and on a phone or
+    tablet offers „An dieser Stelle öffnen“ as the same link as at the desk,
+    with a page picture that uses the sheet's width.
+  - >
+    An answer that counts symbols on a plan no longer shows an empty
+    „Angesehen“ card: the places it counted are ringed on the plan.

@@ -5,8 +5,7 @@
  * them now (`memory-evidence.ts`), against a REAL Postgres through the
  * restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/projects/memory-evidence.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/projects/memory-evidence.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  * a decision drafted while its files were open keeps citing one only while
@@ -22,8 +21,6 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-// No embedder: the token channel ranks, which is all the decisions read here needs.
 vi.mock('@/lib/knowledge/embeddings', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/knowledge/embeddings')>()),
   embedNote: async () => null,
@@ -60,14 +57,12 @@ describe.skipIf(!url)('memory evidence names against live Postgres', () => {
   const inserted = (statement: ReturnType<typeof sql>) => inOrg(() => db.execute<{ id: string }>(statement))
   const idOf = (rows: Iterable<{ id: unknown }>) => String(Array.from(rows)[0]?.id)
 
-  let keys = 0
   async function document(filename: string, extra: { status?: string; outcome?: string; createdBy?: string } = {}): Promise<string> {
-    keys += 1
     return idOf(
       await inserted(sql`
-        insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+        insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                status, screening_outcome)
-        values (${ORG}, ${projectId}::uuid, 'project', ${filename}, ${`k/${STAMP}/${keys}`}, ${collection},
+        values (${ORG}, ${projectId}::uuid, 'project', ${filename}, gen_random_uuid(), ${collection},
                 ${extra.createdBy ?? USER}, ${extra.status ?? 'completed'}, ${extra.outcome ?? 'clean'}) returning id`)
     )
   }
@@ -91,7 +86,7 @@ describe.skipIf(!url)('memory evidence names against live Postgres', () => {
     inOrg(() => decisions.searchProjectDecisions(ORG, [{ projectId, readableFolderIds }], 'Fluchttreppe Stahl'))
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
@@ -105,7 +100,6 @@ describe.skipIf(!url)('memory evidence names against live Postgres', () => {
         values (${ORG}, 'Evidenz', ${USER}, ${collection}) returning id`)
     )
 
-    // Every cited file was open when the closing extraction read it.
     await document('Baubeschreibung.pdf')
     const moved = await document('Honorare.pdf')
     await document('Gesperrt.pdf', { status: 'quarantined', outcome: 'quarantined', createdBy: UPLOADER })
@@ -116,8 +110,6 @@ describe.skipIf(!url)('memory evidence names against live Postgres', () => {
       values ('project', ${projectId}::uuid, ${ORG}, 'decision', ${DECISION}, 'distillation', 'source_grounded',
               ${JSON.stringify(CITED.map((fileName) => ({ fileName, page: '1' })))}::jsonb)`)
 
-    // Since then: one moved into a folder with its own list (placement has not moved its chunks),
-    // one put in the Papierkorb, one archived.
     restricted = idOf(
       await inserted(sql`
         insert into project_folders (organization_id, project_id, name, path, access_mode, access_changed_by, access_changed_at)

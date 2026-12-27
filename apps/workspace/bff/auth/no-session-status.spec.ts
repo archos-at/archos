@@ -14,7 +14,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const withAuth = vi.hoisted(() => vi.fn())
 vi.mock('@workos-inc/authkit-nextjs', () => ({
@@ -24,7 +23,7 @@ vi.mock('@workos-inc/authkit-nextjs', () => ({
 vi.mock('@/lib/authz/project-membership', () => ({ lookupSubjectMembership: vi.fn(async () => null) }))
 
 import { apiRoute } from '@/lib/api/handler'
-import { GET as jobsProxyGet } from '@/app/api/jobs/async/[...path]/route'
+import { GET as backendProxyGet } from '@/app/api/v1/[...path]/route'
 
 const route = apiRoute(async () => ({ ok: true }), { authz: { sessionOnly: true, why: 'spec' } })
 const request = () => new Request('https://grid.example/api/spec')
@@ -38,8 +37,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks()
-  if (originalRequireAuth === undefined) delete process.env.REQUIRE_AUTH
-  else process.env.REQUIRE_AUTH = originalRequireAuth
+  if (originalRequireAuth === undefined) vi.stubEnv('REQUIRE_AUTH', undefined)
+  else vi.stubEnv('REQUIRE_AUTH', originalRequireAuth)
 })
 
 describe('a route behind apiRoute', () => {
@@ -66,14 +65,14 @@ describe('a route behind apiRoute', () => {
   })
 })
 
-describe('the jobs proxy', () => {
+describe('the backend proxy', () => {
   it('answers a request with no session 403 FORBIDDEN, as before', async () => {
-    process.env.REQUIRE_AUTH = 'true'
+    vi.stubEnv('REQUIRE_AUTH', 'true')
     withAuth.mockResolvedValue({ user: null, accessToken: null })
     const fetchSpy = vi.spyOn(globalThis, 'fetch')
 
-    const res = await jobsProxyGet(new Request('https://grid.example/api/jobs/async/job/job-1'), {
-      params: Promise.resolve({ path: ['job', 'job-1'] }),
+    const res = await backendProxyGet(new Request('https://grid.example/api/v1/data_sources'), {
+      params: Promise.resolve({ path: ['data_sources'] }),
     })
 
     expect(res.status).toBe(403)

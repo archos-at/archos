@@ -1,0 +1,20 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    A photo taken with the phone turned now stands upright: in the preview, on its page, and when ARCHOS looks at it.
+    Until now it lay on its side.
+  - >
+    A photo with large pale areas in a PDF is now drawn. Some of them were left out, and the page showed a white gap.
+  - >
+    A passage from a long section of a report or a law now names the page its text begins on, not the one after it.
+    Text that stands on the same page as the table of contents is found too.
+  - >
+    In a workbook, the page a source names is now the sheet that opens: one page per sheet, the visible ones first.
+  - >
+    Times in a workbook read as „08:30“ and durations as „36:00“. Until now the search kept them as a date in 1899 or a
+    fraction of a day.
+  - >
+    A list saved as CSV on Windows with Excel is read as a table again, and a Word or Excel file from a mail or a
+    download whose type was not named is read instead of refused.

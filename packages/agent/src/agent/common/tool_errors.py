@@ -1,43 +1,37 @@
-"""How a failed tool call is written for the model that has to fix it.
-
-A tool failure reaches the model as the text of a ``ToolMessage``, so that text
-is the whole of what the turn can act on — and what anything reading tool
-results is handed. Two properties matter. It names each problem in one clause,
-because an argument the model cannot see it got wrong is one it retries
-unchanged. And it carries no URL: pydantic appends
-``https://errors.pydantic.dev/...`` to every error it renders, and a URL in a
-tool result used to register as a web source, so the Herleitung showed a source
-card for a host nobody had searched.
-"""
-
 from __future__ import annotations
+
+import re
 
 from pydantic import ValidationError
 
-#: The host pydantic links to from every rendered error.
+from agent.common.log_redaction import scrub_presigned_urls
+
 _PYDANTIC_DOCS_HOST = "errors.pydantic.dev"
 
-#: Longest rejected value echoed back; past it the value is the model's own
-#: argument to look up, not something worth spending the message on.
 _MAX_INPUT_CHARS = 60
 
+_MAX_DETAIL_CHARS = 400
 
-#: Said after a tool's own failure (staging QC, run 1 F2: „Das Projektprofil konnte technisch nicht abgerufen
-#: werden" in an answer). The error text is for deciding the next call, never for the reader.
+_SECRET_RE = re.compile(r"(?i)\bbearer\s+[A-Za-z0-9._~+/-]+=*|\bsk-[A-Za-z0-9_-]{16,}")
+
+SECRET_REDACTED = "<secret-redacted>"
+
+
 FAILURE_IS_NOT_A_FACT = (
-    "This is the tool failing, not a fact about the work: never repeat this text, a tool name or the failure "
-    "in the answer. Say in plain words what could not be checked, and keep confidence below high."
+    "The tool failed, which says nothing about the work. If you were looking something up, you may get it another "
+    "way. If you were changing something, it may have happened all the same: read the current state, and do not do "
+    "it again by another route. Never repeat this text, a tool name, an id or an address to the person; tell them "
+    "in plain words what could not be done or checked."
 )
 
 
-def render_tool_error(exc: Exception) -> str:
-    """The text a failed tool call returns: the problems, then what to do about them.
+class ReportedFailure(Exception):
+    pass
 
-    Annotated ``Exception`` rather than ``BaseException`` on purpose:
-    ``ToolNode`` reads this annotation to decide which exceptions it may hand
-    the handler (``langgraph.prebuilt.tool_node._infer_handled_types``) and
-    raises on a type that is not an ``Exception`` subclass.
-    """
+
+def render_tool_error(exc: Exception) -> str:
+    if isinstance(exc, ReportedFailure):
+        return str(exc)
     validation = _validation_error(exc)
     if validation is None:
         return f"Error: {render_error_detail(exc)}. {FAILURE_IS_NOT_A_FACT}"
@@ -49,33 +43,23 @@ def render_tool_error(exc: Exception) -> str:
 
 
 def render_error_detail(exc: BaseException) -> str:
-    """The problems alone, for a caller whose own sentence already frames them.
-
-    One clause per rejected field for a validation failure, the exception's own
-    message otherwise. Never a traceback and never a documentation link.
-    """
     validation = _validation_error(exc)
     if validation is None:
-        return f"{type(exc).__name__}: {_without_pydantic_links(str(exc))}"
+        message = _shown_message(str(exc))
+        return f"{type(exc).__name__}: {message}" if message else type(exc).__name__
     return "; ".join(_clauses(validation)) or "the arguments did not match the tool's schema"
 
 
-def is_argument_rejection(exc: BaseException) -> bool:
-    """True when the tool never ran because the model's arguments failed its schema.
+def _shown_message(text: str) -> str:
+    shown = _SECRET_RE.sub(SECRET_REDACTED, scrub_presigned_urls(_without_pydantic_links(text)))
+    return shown if len(shown) <= _MAX_DETAIL_CHARS else f"{shown[:_MAX_DETAIL_CHARS].rstrip()} …"
 
-    ``render_tool_error`` hands that back to the model, which fixes the call:
-    a recovered model mistake, not a failure of the tool.
-    """
+
+def is_argument_rejection(exc: BaseException) -> bool:
     return _validation_error(exc) is not None
 
 
 def _validation_error(exc: BaseException) -> ValidationError | None:
-    """The validation failure this exception is about, unwrapped.
-
-    ``ToolNode`` wraps the ``ValidationError`` raised by argument validation in
-    a ``ToolInvocationError`` that restates it, so the wrapper is asked for the
-    original before its own message is used.
-    """
     if isinstance(exc, ValidationError):
         return exc
     source = getattr(exc, "source", None)
@@ -83,11 +67,6 @@ def _validation_error(exc: BaseException) -> ValidationError | None:
 
 
 def _clauses(exc: ValidationError) -> list[str]:
-    """One ``<field>: <problem>`` per rejected entry, with the value when it is short.
-
-    An entry with no location (a union tag that matches nothing) is about the
-    call and not about a field, so it states the problem alone.
-    """
     clauses: list[str] = []
     for error in exc.errors():
         location = ".".join(str(part) for part in error.get("loc", ()))
@@ -97,7 +76,6 @@ def _clauses(exc: ValidationError) -> list[str]:
 
 
 def _got(value: object) -> str:
-    """The rejected value in parentheses, or nothing when it is not a short scalar."""
     if value is None or not isinstance(value, (str, int, float, bool)):
         return ""
     shown = repr(value)
@@ -105,6 +83,5 @@ def _got(value: object) -> str:
 
 
 def _without_pydantic_links(text: str) -> str:
-    """The message with every line that points at pydantic's error index dropped."""
     kept = [line for line in text.splitlines() if _PYDANTIC_DOCS_HOST not in line]
     return " ".join(line.strip() for line in kept if line.strip())

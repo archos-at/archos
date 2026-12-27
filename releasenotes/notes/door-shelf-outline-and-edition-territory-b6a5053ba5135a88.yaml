@@ -1,0 +1,7 @@
+---
+# area: agents
+# date: 2026-12-20
+fixes:
+  - >
+    Connected agents now see that listing or uploading documents needs a shelf, and that an edition lookup needs the
+    legislating territory, so these requests no longer fail on a first, refused call.

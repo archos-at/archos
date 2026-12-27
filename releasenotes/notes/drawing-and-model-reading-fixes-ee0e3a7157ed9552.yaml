@@ -1,0 +1,19 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    Searching the office's skills and the context files for a word now finds it,
+    also in a skill {productName} has not opened yet.
+  - >
+    A building model asked for by name is found among all of a project's models.
+    One that is still being read, or could not be read, is said to be so, and two
+    files of one name are no longer picked between without asking.
+  - >
+    On plans: the sheet overview gives each region its own scale, a distance read
+    from a printed dimension is no longer called a clearance, a second opening
+    with the same tag is reported in a revision comparison, and a parcel number
+    that exists twice asks which cadastral community is meant.
+  - >
+    Counting symbols on large plans checks a bounded number of places against the
+    legend and says how many it did not check.

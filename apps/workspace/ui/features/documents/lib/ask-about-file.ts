@@ -1,46 +1,47 @@
-/**
- * From a file into the project chat. The file comes with you as a peek.
- * The user types the question; retrieval is told the filename separately.
- */
-
 import { useChatStore } from '@/features/chat/store'
+import type { ComposerSubject } from '@/features/chat/composer-types'
 import type { DraftMention } from '@/lib/mentions/mention-text'
-import { documentDisplayName } from '@/lib/documents/display-name'
+import { documentTitle } from '@/lib/documents/display-name'
 import type { FileItem } from '../components/project-file-workspace'
-import { documentAskQuestion, documentQuestionHref } from './document-question'
-import { useFilePreviewStore } from '../stores/file-preview-store'
+import { documentQuestionHref, type DocumentShelfPlace } from './document-question'
+import { useFilePreviewStore, type FilePreviewContext } from '../stores/file-preview-store'
 
-export { documentAskQuestion }
-
-export function askAboutFile(options: {
-  projectId: string
+export type AskAboutFileOptions = DocumentShelfPlace & {
   file: FileItem
   ask?: string
   mentions?: DraftMention[]
   navigate: (href: string) => void
-}): void {
-  const name = documentDisplayName(options.file)
+}
+
+function peekContextOf(place: DocumentShelfPlace): FilePreviewContext {
+  if (place.projectId !== null) return { projectId: place.projectId, scope: 'files' }
+  return place.shelf === 'personal'
+    ? { projectId: undefined, projectName: undefined, scope: 'personal', shelf: null }
+    : { projectId: undefined, projectName: undefined, scope: 'officeShelf', shelf: 'office_shelf' }
+}
+
+export function askAboutFile(options: AskAboutFileOptions): void {
+  const place: DocumentShelfPlace =
+    options.projectId !== null ? { projectId: options.projectId } : { projectId: null, shelf: options.shelf }
+  const name = documentTitle(options.file)
   const ask = options.ask?.trim() ?? ''
   const preview = useFilePreviewStore.getState()
   if (preview.file?.id === options.file.id) {
     preview.peek()
   } else {
-    preview.open(options.file, 'peek', { projectId: options.projectId, scope: 'files' })
+    preview.open(options.file, 'peek', peekContextOf(place))
   }
-  // The mode above is the DESTINATION's, and the destination does not exist
-  // yet — this call is followed by a `navigate`. Until the chat is on screen
-  // the pane holds what it was showing; see `handoff` in the store.
   preview.beginHandoff()
 
-  const subject = {
-    resourceType: 'document' as const,
+  const subject: ComposerSubject = {
+    resourceType: 'document',
     resourceId: options.file.id,
     title: name,
     filename: options.file.filename,
-    shelf: 'project' as const,
+    shelf: place.projectId !== null ? 'project' : place.shelf,
   }
   const href = documentQuestionHref(
-    options.projectId,
+    place,
     options.file.id,
     ask ? { ask, filename: options.file.filename } : { filename: options.file.filename },
   )
@@ -54,7 +55,5 @@ export function askAboutFile(options: {
     chat.startNewSessionDraft()
   }
   chat.setComposerPrefill(ask, options.mentions, subject)
-  // Always land on `?new=1&doc=&file=` so a remount can restore the bar
-  // and peek even if the store draft is cleared on the way.
   options.navigate(href)
 }

@@ -1,4 +1,4 @@
-# Labelled exchanges for `task be:eval:memory-shelves` (scripts/memory_shelves_eval).
+# Labelled exchanges for `task be:eval:memory-shelves` (evals/memory_shelves).
 #
 # One case is one finished exchange in a project conversation of an Austrian
 # architecture office. The eval asks the two memory writers (the reflection

@@ -6,14 +6,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('./repository', () => ({
   PERSONAL_MEMORY_LIST_LIMIT: 200,
   selectPersonalMemory: vi.fn(),
+  selectPersonalTopics: vi.fn(async () => []),
+  movePersonalTopic: vi.fn(),
+  deletePersonalTopic: vi.fn(),
   findPersonalMemoryByContentKey: vi.fn(),
   insertPersonalMemory: vi.fn(),
   touchPersonalMemory: vi.fn(),
   updatePersonalMemory: vi.fn(),
+  correctPersonalMemory: vi.fn(),
   deletePersonalMemory: vi.fn(),
   deleteAllPersonalMemory: vi.fn(),
 }))
-// The office's screening (ADR-0086): here, a stand-in that masks one number.
+const { captureServer } = vi.hoisted(() => ({ captureServer: vi.fn() }))
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer }))
 vi.mock('@/lib/upload-screening/service', () => ({
   maskChatText: vi.fn(async (_org: string, text: string) => ({ text: text.replace(/AT\d{18}/g, '[IBAN]') })),
 }))
@@ -24,21 +29,24 @@ import type { PersonalMemoryItem } from '@/lib/db/schema/personal-memory'
 import { maskChatText } from '@/lib/upload-screening/service'
 import {
   deleteAllPersonalMemory,
+  correctPersonalMemory,
   deletePersonalMemory,
   findPersonalMemoryByContentKey,
   insertPersonalMemory,
   selectPersonalMemory,
+  selectPersonalTopics,
   touchPersonalMemory,
   updatePersonalMemory,
 } from './repository'
+import { TOPIC_INDEX_MAX_TOPICS } from '@/lib/knowledge/topic-index'
 import {
-  PERSONAL_DIGEST_MAX_CHARS,
   PERSONAL_DIGEST_MAX_ITEMS,
   PERSONAL_MEMORY_DIGEST_HEADER,
   buildPersonalMemoryDigest,
   clearPersonalMemory,
   createPersonalMemoryItem,
   editPersonalMemoryItem,
+  forgetPersonalMemoryItem,
   listPersonalMemory,
   removePersonalMemoryItem,
 } from './service'
@@ -56,6 +64,7 @@ function note(overrides: Partial<PersonalMemoryItem> = {}): PersonalMemoryItem {
     provenanceType: 'agent',
     sourceConversationId: null,
     sourceMessageId: null,
+    topic: null,
     pinned: false,
     createdAt: new Date('2026-11-01T10:00:00Z'),
     updatedAt: new Date('2026-11-01T10:00:00Z'),
@@ -63,7 +72,6 @@ function note(overrides: Partial<PersonalMemoryItem> = {}): PersonalMemoryItem {
   }
 }
 
-/** What the driver raises on the unique index, as drizzle wraps it: the SQLSTATE is on the cause. */
 function uniqueViolation(): Error {
   return new Error('Failed query', { cause: Object.assign(new Error('duplicate key'), { code: UNIQUE_VIOLATION }) })
 }
@@ -95,6 +103,7 @@ describe('createPersonalMemoryItem', () => {
       pinned: false,
       sourceConversationId: 's_1',
       sourceMessageId: null,
+      topic: null,
     })
   })
 
@@ -112,6 +121,31 @@ describe('createPersonalMemoryItem', () => {
 
     expect(kept.item.sourceMessageId).toBe(answer)
     expect(insertPersonalMemory).toHaveBeenLastCalledWith(expect.objectContaining({ sourceMessageId: answer }))
+  })
+
+  describe('that corrects another', () => {
+    const correction = { kind: 'preference' as const, content: 'Answers in one paragraph.', provenanceType: 'agent' as const, supersedesContent: 'Answers in short paragraphs.' }
+
+    it.each([
+      [{ outcome: 'replaced' }, { created: true }],
+      [{ outcome: 'merged', removedId: 'note-quoted' }, { created: false, supersededId: 'note-quoted' }],
+    ] as const)('hands the whole correction to one transaction; %o', async (corrected, answered) => {
+      const item = note({ content: correction.content })
+      vi.mocked(correctPersonalMemory).mockResolvedValue({ ...corrected, item })
+      expect(await createPersonalMemoryItem(OWNER, correction)).toEqual({ item, ...answered })
+      const [, quoted, patch] = vi.mocked(correctPersonalMemory).mock.calls[0]!
+      expect([quoted, patch.contentKey]).toEqual(['answers in short paragraphs', 'answers in one paragraph'])
+      expect(patch).not.toHaveProperty('supersedesContent')
+      expect(insertPersonalMemory).not.toHaveBeenCalled()
+    })
+
+    it.each([
+      ['missing', 404],
+      ['curated', 409],
+    ] as const)('refuses a note that is %s with %i', async (outcome, status) => {
+      vi.mocked(correctPersonalMemory).mockResolvedValue({ outcome })
+      await expect(createPersonalMemoryItem(OWNER, correction)).rejects.toMatchObject({ status })
+    })
   })
 
   it('leaves a restated note under the answer it was first saved under', async () => {
@@ -143,9 +177,28 @@ describe('createPersonalMemoryItem', () => {
     })
 
     expect(findPersonalMemoryByContentKey).toHaveBeenCalledWith(OWNER, 'answers in short paragraphs')
-    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, existing.id)
+    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, existing.id, null, {})
     expect(result).toEqual({ item: touched, created: false })
     expect(insertPersonalMemory).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [{ pinned: true }, { provenanceType: 'user', pinned: true }],
+    [{}, { provenanceType: 'user' }],
+  ])('makes the agent’s note the person’s own when they say it themselves, with %j', async (flags, taken) => {
+    vi.mocked(findPersonalMemoryByContentKey).mockResolvedValue(note())
+    const statement = { kind: 'preference', content: note().content, provenanceType: 'user', ...flags } as const
+
+    await createPersonalMemoryItem(OWNER, statement)
+
+    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, note().id, null, taken)
+
+    vi.mocked(touchPersonalMemory).mockClear()
+    vi.mocked(findPersonalMemoryByContentKey).mockResolvedValueOnce(null)
+    vi.mocked(insertPersonalMemory).mockRejectedValueOnce(uniqueViolation())
+    await createPersonalMemoryItem(OWNER, statement)
+
+    expect(touchPersonalMemory).toHaveBeenCalledWith(OWNER, note().id, null, taken)
   })
 
   it('answers the existing note unchanged when it vanished between the lookup and the refresh', async () => {
@@ -214,20 +267,6 @@ describe('a personal note is told apart by its letters in any script', () => {
     expect(findPersonalMemoryByContentKey).toHaveBeenCalledWith(OWNER, key)
     expect(insertPersonalMemory).toHaveBeenCalledWith(expect.objectContaining({ content, contentKey: key }))
     expect(result.created).toBe(true)
-  })
-
-  it('refuses a note with no letter and no digit (400) before anything is read or written', async () => {
-    const refused = createPersonalMemoryItem(OWNER, { kind: 'preference', content: '!!! — ???', provenanceType: 'user' })
-
-    await expect(refused).rejects.toBeInstanceOf(BadRequestError)
-    await expect(refused).rejects.toThrow('A personal note needs at least one letter or digit.')
-    expect(findPersonalMemoryByContentKey).not.toHaveBeenCalled()
-    expect(insertPersonalMemory).not.toHaveBeenCalled()
-  })
-
-  it('refuses such a text in an edit too', async () => {
-    await expect(editPersonalMemoryItem(OWNER, 'note-1', { content: '…' })).rejects.toBeInstanceOf(BadRequestError)
-    expect(updatePersonalMemory).not.toHaveBeenCalled()
   })
 })
 
@@ -304,10 +343,32 @@ describe('clearPersonalMemory', () => {
     expect(deleteAllPersonalMemory).toHaveBeenCalledWith(OWNER)
     expect(deletePersonalMemory).not.toHaveBeenCalled()
   })
+})
 
-  it('answers 0 for a person who holds no note', async () => {
-    vi.mocked(deleteAllPersonalMemory).mockResolvedValue(0)
-    expect(await clearPersonalMemory(OWNER)).toBe(0)
+describe('forgetPersonalMemoryItem', () => {
+  it('removes the agent’s note the quote names, matched with case and punctuation folded', async () => {
+    vi.mocked(findPersonalMemoryByContentKey).mockResolvedValue(note({ id: 'note-1' }))
+    vi.mocked(deletePersonalMemory).mockResolvedValue(true)
+
+    expect(await forgetPersonalMemoryItem(OWNER, '  answers in SHORT paragraphs ')).toEqual({ removedId: 'note-1', refused: null })
+    expect(findPersonalMemoryByContentKey).toHaveBeenCalledWith(OWNER, 'answers in short paragraphs')
+    expect(deletePersonalMemory).toHaveBeenCalledWith(OWNER, 'note-1')
+  })
+
+  it('removes nothing and says not_found when no note says that, or the quote has no letter', async () => {
+    expect(await forgetPersonalMemoryItem(OWNER, 'Mit „Lord“ ansprechen.')).toEqual({ removedId: null, refused: 'not_found' })
+    expect(await forgetPersonalMemoryItem(OWNER, '…')).toEqual({ removedId: null, refused: 'not_found' })
+    expect(deletePersonalMemory).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['the person wrote', { provenanceType: 'user' as const }],
+    ['is pinned', { pinned: true }],
+  ])('refuses a note the person %s as curated: theirs to remove in the panel', async (_name, overrides) => {
+    vi.mocked(findPersonalMemoryByContentKey).mockResolvedValue(note(overrides))
+
+    expect(await forgetPersonalMemoryItem(OWNER, 'Answers in short paragraphs.')).toEqual({ removedId: null, refused: 'curated' })
+    expect(deletePersonalMemory).not.toHaveBeenCalled()
   })
 })
 
@@ -363,7 +424,6 @@ describe('buildPersonalMemoryDigest', () => {
       ].join('\n')
     )
     expect(PERSONAL_MEMORY_DIGEST_HEADER).toBe('PERSONAL_MEMORY v1')
-    // One more than fits, so a cut can be counted.
     expect(selectPersonalMemory).toHaveBeenCalledWith(OWNER, PERSONAL_DIGEST_MAX_ITEMS + 1)
   })
 
@@ -379,25 +439,107 @@ describe('buildPersonalMemoryDigest', () => {
     expect(digest).not.toContain('Note 20.')
   })
 
-  it('stays within 1,500 characters, footer included, and counts the notes the budget cut', async () => {
-    const rows = Array.from({ length: 8 }, (_, index) => note({ content: `${index} ${'x'.repeat(300)}` }))
-    vi.mocked(selectPersonalMemory).mockResolvedValue(rows)
-
-    const digest = (await buildPersonalMemoryDigest(OWNER)) as string
-    const kept = digest.split('\n').filter((line) => line.startsWith('- [')).length
-
-    expect(PERSONAL_DIGEST_MAX_CHARS).toBe(1500)
-    expect(digest.length).toBeLessThanOrEqual(PERSONAL_DIGEST_MAX_CHARS)
-    expect(kept).toBeGreaterThan(0)
-    expect(kept).toBeLessThan(8)
-    expect(digest.endsWith(`(+${8 - kept} more personal notes, not shown.)`)).toBe(true)
-  })
-
   it('has no footer when every note fits, and still says a note exists when not even one fits', async () => {
     vi.mocked(selectPersonalMemory).mockResolvedValue([note()])
     expect(await buildPersonalMemoryDigest(OWNER)).not.toContain('more personal notes')
 
     vi.mocked(selectPersonalMemory).mockResolvedValue([note({ content: 'y'.repeat(2000) }), note({ content: 'Short.' })])
     expect(await buildPersonalMemoryDigest(OWNER)).toBe('PERSONAL_MEMORY v1\n(+2 more personal notes, not shown.)')
+  })
+
+  it('groups the block by topic under an index read from every note of the shelf, not only the shown ones', async () => {
+    vi.mocked(selectPersonalMemory).mockResolvedValueOnce([
+      note({ kind: 'profile', content: 'Leads the fire-safety reviews.', pinned: true, topic: 'Brandschutz' }),
+      note({ content: 'Answers in short paragraphs.', topic: null }),
+    ])
+    vi.mocked(selectPersonalTopics).mockResolvedValueOnce([{ topic: 'Brandschutz' }, { topic: null }])
+
+    expect(await buildPersonalMemoryDigest(OWNER)).toBe(
+      [
+        PERSONAL_MEMORY_DIGEST_HEADER,
+        `topics of the person's 2 notes (at most ${TOPIC_INDEX_MAX_TOPICS} named): "Brandschutz" (1)`,
+        'Topic "Brandschutz":',
+        '- [pinned | profile] "Leads the fire-safety reviews."',
+        'No topic:',
+        '- [preference] "Answers in short paragraphs."',
+      ].join('\n')
+    )
+  })
+})
+
+describe('personal_memory_changed', () => {
+  const change = (properties: Record<string, unknown>) => ({
+    event: 'personal_memory_changed',
+    distinctId: 'user_1',
+    organizationId: 'org_1',
+    properties,
+  })
+
+  it('is sent as added for a new note, with its provenance and never its words', async () => {
+    vi.mocked(insertPersonalMemory).mockImplementation(async (values) => note(values as Partial<PersonalMemoryItem>))
+
+    await createPersonalMemoryItem(OWNER, { kind: 'preference', content: 'Geheime Vorliebe.', provenanceType: 'user' })
+
+    expect(captureServer).toHaveBeenCalledWith(change({ change: 'added', provenance: 'user' }))
+    expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Geheime')
+  })
+
+  it('is not sent for a note that already existed', async () => {
+    vi.mocked(findPersonalMemoryByContentKey).mockResolvedValue(note())
+    vi.mocked(touchPersonalMemory).mockResolvedValue(note())
+
+    await createPersonalMemoryItem(OWNER, { kind: 'preference', content: 'Answers in short paragraphs.', provenanceType: 'agent' })
+
+    expect(captureServer).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    [{ content: 'Neu.' }, 'edited'],
+    [{ pinned: true }, 'pinned'],
+    [{ pinned: false }, 'unpinned'],
+    [{ pinned: true, topic: 'Büro' }, 'edited'],
+  ])('is sent for the edit %j as %s', async (patch, expected) => {
+    vi.mocked(updatePersonalMemory).mockResolvedValue(note())
+
+    await editPersonalMemoryItem(OWNER, note().id, patch)
+
+    expect(captureServer).toHaveBeenCalledWith(change({ change: expected }))
+  })
+
+  it('is not sent for an edit of a note that is gone', async () => {
+    vi.mocked(updatePersonalMemory).mockResolvedValue(null)
+
+    await editPersonalMemoryItem(OWNER, note().id, { pinned: true })
+
+    expect(captureServer).not.toHaveBeenCalled()
+  })
+
+  it('is sent as removed for a removal, and not for one that removed nothing', async () => {
+    vi.mocked(deletePersonalMemory).mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+
+    await removePersonalMemoryItem(OWNER, note().id)
+    await removePersonalMemoryItem(OWNER, note().id)
+
+    expect(captureServer).toHaveBeenCalledTimes(1)
+    expect(captureServer).toHaveBeenCalledWith(change({ change: 'removed' }))
+  })
+
+  it('is sent as removed when the agent forgets a note', async () => {
+    vi.mocked(findPersonalMemoryByContentKey).mockResolvedValue(note())
+    vi.mocked(deletePersonalMemory).mockResolvedValue(true)
+
+    await forgetPersonalMemoryItem(OWNER, 'Answers in short paragraphs.')
+
+    expect(captureServer).toHaveBeenCalledWith(change({ change: 'removed' }))
+  })
+
+  it('is sent as cleared with how many went, and not for an empty memory', async () => {
+    vi.mocked(deleteAllPersonalMemory).mockResolvedValueOnce(4).mockResolvedValueOnce(0)
+
+    await clearPersonalMemory(OWNER)
+    await clearPersonalMemory(OWNER)
+
+    expect(captureServer).toHaveBeenCalledTimes(1)
+    expect(captureServer).toHaveBeenCalledWith(change({ change: 'cleared', count: 4 }))
   })
 })

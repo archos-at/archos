@@ -1,0 +1,8 @@
+---
+# area: collaboration
+# date: 2026-12-23
+features:
+  - >
+    Name a colleague on a page with "@", and they find it in their inbox as
+    soon as the page becomes the current version. The entry quotes the line and
+    opens the page there; people who may not open the page are not told.

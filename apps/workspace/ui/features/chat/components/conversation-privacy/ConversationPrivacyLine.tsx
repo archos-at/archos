@@ -1,21 +1,5 @@
 'use client'
 
-/**
- * Who reads this chat and what is kept from it, said under the composer where
- * the next message is written (ADR-0180: pilot offices held back because
- * nothing on screen said either).
- *
- * Two statements, each shown only while it is true and known:
- *
- * - **Temporary.** The conversation's `temporary`, as the store holds the
- *   server row's value. Shown to everyone in the thread, not only the owner
- *   who switched it.
- * - **Private.** The server's own answer about the thread, read where the chat
- *   already reads it (`useThreadSharing`, published by the shared-thread seam):
- *   `private` is "no grant and no blanket rule". `unknown` shows nothing, and
- *   so does an office without sharing, where the seam never asks.
- */
-
 import type { JSX } from 'react'
 import { Lock, MessageCircleDashed } from 'lucide-react'
 import { FactLine } from '@/components/ui/fact-line'
@@ -27,38 +11,61 @@ import { useThreadSharing } from '@/shared/collaboration/thread-sharing'
 import { useTemporarySwitch } from '../../lib/temporary-conversation'
 import type { TemporarySwitchView } from '../../lib/temporary-switch-machine'
 
-/** The temporary line: what holds, what is being switched, or nothing. */
 export type TemporaryStatement = TemporarySwitchView['statement']
 
 export interface ConversationPrivacyLineViewProps {
-  /** What the server holds, or that a switch to it is on its way (`temporary-switch-machine.ts`). */
   temporary: boolean | TemporaryStatement
-  /** Only the reader can open the conversation, and they can share it. */
   privateToReader: boolean
+  reserved?: boolean
   className?: string
 }
 
-/** The statements alone, for the chat and for the preview. Nothing when neither holds. */
+const STATEMENTS = ['temporary', 'turningOn', 'turningOff'] as const
+
+const LAYER = 'col-start-1 row-start-1 transition-opacity duration-quick ease-out motion-reduce:transition-none'
+
 export function ConversationPrivacyLineView({
   temporary,
   privateToReader,
+  reserved = false,
   className,
 }: ConversationPrivacyLineViewProps): JSX.Element | null {
   const t = useTranslations(chatCopy)
   const statement = temporary === true ? 'temporary' : temporary || null
-  if (!statement && !privateToReader) return null
+  if (!statement && !privateToReader && !reserved) return null
+  const sentence = (of: (typeof STATEMENTS)[number]): string =>
+    t(of === 'temporary' ? 'temporary.statement' : `temporary.${of}`)
+  const shown = reserved ? STATEMENTS : statement ? [statement] : []
   return (
-    <div className={cn(THREAD_GUTTER, className)} data-testid="conversation-privacy-line">
-      <div className={cn(THREAD_COLUMN_INNER, 'flex flex-wrap justify-center gap-x-4 gap-y-1 pt-2')}>
-        {statement && (
-          <FactLine icon={MessageCircleDashed} tone="default" role="status" testId="conversation-temporary-line">
-            {t(statement === 'temporary' ? 'temporary.statement' : `temporary.${statement}`)}
-          </FactLine>
-        )}
+    <div
+      className={cn(THREAD_GUTTER, !statement && !reserved && 'sm:hidden', className)}
+      data-testid="conversation-privacy-line"
+    >
+      <div className={cn(THREAD_COLUMN_INNER, 'grid justify-items-center pt-2')}>
+        {shown.map((of) => (
+          <div key={of} aria-hidden="true" className={cn(LAYER, of === statement ? 'opacity-100' : 'opacity-0')}>
+            <FactLine
+              icon={MessageCircleDashed}
+              tone="default"
+              testId={of === statement ? 'conversation-temporary-line' : undefined}
+            >
+              {sentence(of)}
+            </FactLine>
+          </div>
+        ))}
+        <p role="status" className="sr-only">
+          {statement ? sentence(statement) : ''}
+        </p>
         {privateToReader && (
-          <FactLine icon={Lock} testId="conversation-private-line">
-            {t('privacy.onlyYou')}
-          </FactLine>
+          <div
+            className={cn(LAYER, 'sm:hidden', statement ? 'opacity-0' : 'opacity-100')}
+            aria-hidden={statement ? true : undefined}
+            data-slot="phone-only"
+          >
+            <FactLine icon={Lock} testId="conversation-private-line">
+              {t('privacy.onlyYou')}
+            </FactLine>
+          </div>
         )}
       </div>
     </div>
@@ -67,23 +74,26 @@ export function ConversationPrivacyLineView({
 
 export interface ConversationPrivacyLineProps {
   conversationId: string | null | undefined
-  /** Sharing is on for this office and this reader; without it nobody can be let in, and the seam is not asked. */
   canCollaborate: boolean
+  statesTemporary?: boolean
   className?: string
 }
 
 export function ConversationPrivacyLine({
   conversationId,
   canCollaborate,
+  statesTemporary = true,
   className,
 }: ConversationPrivacyLineProps): JSX.Element | null {
-  const temporary = useTemporarySwitch(conversationId).statement
+  const statement = useTemporarySwitch(conversationId).statement
+  const temporary = statesTemporary ? statement : null
   const sharing = useThreadSharing(canCollaborate ? conversationId : null)
   return (
     <ConversationPrivacyLineView
       temporary={temporary}
+      reserved
       privateToReader={sharing === 'private'}
-      className={className}
+      className={cn(statesTemporary && !temporary && 'max-md:hidden', className)}
     />
   )
 }

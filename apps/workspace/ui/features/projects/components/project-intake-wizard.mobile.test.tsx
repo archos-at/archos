@@ -1,7 +1,3 @@
-/**
- * The wizard on a phone: the module list is one bar that opens a sheet, instead
- * of a strip of nine tiles above the first question.
- */
 import { render, screen, waitFor, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -30,15 +26,13 @@ describe('ProjectIntakeWizard on a phone', () => {
     render(<ProjectIntakeWizard projectId="p1" projectName="Test" />)
 
     const picker = await screen.findByTestId('intake-module-picker')
-    expect(picker).toHaveTextContent(`Modul ${stages[0].id}`)
+    expect(picker).toHaveTextContent(`Module ${stages[0].id}`)
     expect(picker).toHaveTextContent(`1/${stages.length}`)
-    // Finger-sized, and hidden once the rail has the room (`lg`).
     expect(picker).toHaveClass('min-h-11', 'lg:hidden')
 
     await user.click(picker)
     const sheet = await screen.findByRole('dialog')
     const rows = within(sheet).getAllByRole('button', { name: /./ })
-    // Every module is a row of the sheet (the close control is the extra one).
     expect(within(sheet).getAllByRole('listitem')).toHaveLength(stages.length)
     expect(rows.length).toBeGreaterThanOrEqual(stages.length)
   })
@@ -52,15 +46,7 @@ describe('ProjectIntakeWizard on a phone', () => {
     await user.click(within(sheet).getByRole('button', { name: new RegExp(`^3\\s*${stages[2].title}`) }))
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
-    expect(screen.getByTestId('intake-module-picker')).toHaveTextContent(`Modul ${stages[2].id}`)
+    expect(screen.getByTestId('intake-module-picker')).toHaveTextContent(`Module ${stages[2].id}`)
     expect(screen.getByTestId('intake-module-picker')).toHaveTextContent(`3/${stages.length}`)
-  })
-
-  it('keeps the step counter in the bar and out of the footer on a phone', async () => {
-    render(<ProjectIntakeWizard projectId="p1" projectName="Test" />)
-    await screen.findByTestId('intake-module-picker')
-
-    const counter = screen.getByText(`Step 1 of ${stages.length}`)
-    expect(counter).toHaveClass('hidden', 'sm:inline')
   })
 })

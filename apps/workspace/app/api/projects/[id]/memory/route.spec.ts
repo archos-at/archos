@@ -1,10 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * A memory item leaves the server without its embedding. The vector is ~6 KB
- * per item: one project's list was 3.5 MB over MCP, and a write echoed it back.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeMemoryItem } from '@/test-utils/db-fixtures'
 
@@ -17,10 +13,24 @@ vi.mock('@/lib/auth/require-auth', () => ({
   }),
 }))
 
-const service = vi.hoisted(() => ({ getProjectMemoryPage: vi.fn(), addProjectMemoryItem: vi.fn() }))
+const service = vi.hoisted(() => ({
+  getProjectMemoryShelf: vi.fn(async () => ({
+    items: [] as unknown[],
+    nextCursor: null as string | null,
+    topics: [] as { name: string; count: number }[],
+  })),
+  addProjectMemoryItem: vi.fn(),
+}))
 vi.mock('@/lib/projects/service', () => service)
 const access = vi.hoisted(() => ({ canWriteProjectMemory: vi.fn() }))
 vi.mock('@/lib/projects/settings-access', () => access)
+const acting = vi.hoisted(() => ({ agent: false }))
+vi.mock('@/lib/agent-api/acting-session', () => ({ actingReaderIsAgent: () => acting.agent }))
+const agentMemory = vi.hoisted(() => ({ addAgentProjectMemoryItem: vi.fn() }))
+vi.mock('@/lib/projects/agent-memory', async (original) => ({
+  ...(await original<typeof import('@/lib/projects/agent-memory')>()),
+  ...agentMemory,
+}))
 
 import { GET, POST } from './route'
 
@@ -37,10 +47,10 @@ describe('project memory routes', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     access.canWriteProjectMemory.mockResolvedValue(false)
+    service.getProjectMemoryShelf.mockResolvedValue({ items: [embedded()], nextCursor: null, topics: [] })
   })
 
   it('says with the list whether the caller may edit and remove the notes', async () => {
-    service.getProjectMemoryPage.mockResolvedValue({ items: [embedded()], nextCursor: null })
     const address = 'https://grid.example/api/projects/proj-1/memory?conversationId=s_1&limit=200'
 
     expect((await (await GET(new Request(address), ctx)).json()).canWrite).toBe(false)
@@ -48,15 +58,28 @@ describe('project memory routes', () => {
     expect((await (await GET(new Request(address), ctx)).json()).canWrite).toBe(true)
 
     expect(access.canWriteProjectMemory).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user_1' }), 'proj-1')
-    expect(service.getProjectMemoryPage).toHaveBeenCalledWith(
+    expect(service.getProjectMemoryShelf).toHaveBeenCalledWith(
       expect.anything(),
       'proj-1',
       expect.objectContaining({ sourceConversationId: 's_1', page: { limit: 200, offset: 0 } })
     )
   })
 
+  it('answers the page and the topics from one shelf read, so both count the same notes', async () => {
+    service.getProjectMemoryShelf.mockResolvedValue({
+      items: [embedded()],
+      nextCursor: null,
+      topics: [{ name: 'Brandschutz', count: 1 }],
+    })
+
+    const body = await (await GET(new Request('https://grid.example/api/projects/proj-1/memory'), ctx)).json()
+
+    expect(service.getProjectMemoryShelf).toHaveBeenCalledTimes(1)
+    expect(body.topics).toEqual([{ name: 'Brandschutz', count: 1 }])
+    expect(body.items).toHaveLength(1)
+  })
+
   it('lists items without embedding fields', async () => {
-    service.getProjectMemoryPage.mockResolvedValue({ items: [embedded()], nextCursor: null })
     const res = await GET(new Request('https://grid.example/api/projects/proj-1/memory'), ctx)
     const text = await res.text()
     const body = JSON.parse(text)
@@ -82,5 +105,59 @@ describe('project memory routes', () => {
     const body = await res.json()
     expect(body.item).not.toHaveProperty('embedding')
     expect(body.item.id).toBe('item-1')
+  })
+})
+
+describe('the agent’s write to project memory', () => {
+  const write = (body: unknown) =>
+    POST(
+      new Request('https://grid.example/api/projects/proj-1/memory', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+      ctx
+    )
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    acting.agent = true
+    agentMemory.addAgentProjectMemoryItem.mockResolvedValue({ item: embedded(), supersededId: 'item-old', created: true })
+  })
+
+  it('takes the agent’s fields and answers which note it retired and whether it created one', async () => {
+    const body = {
+      kind: 'derived_fact',
+      content: 'The roof load is 2 kN/m2.',
+      supersedesContent: 'The roof load is 1 kN/m2.',
+      provenanceType: 'distillation',
+      salience: 0.7,
+    }
+
+    const res = await write(body)
+
+    expect(res.status).toBe(201)
+    expect(await res.json()).toMatchObject({ item: { id: 'item-1' }, supersededId: 'item-old', created: true })
+    expect(agentMemory.addAgentProjectMemoryItem).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user_1' }),
+      'proj-1',
+      expect.objectContaining(body)
+    )
+    expect(service.addProjectMemoryItem).not.toHaveBeenCalled()
+  })
+
+  it('refuses a field it does not know, so no conversation or owner comes from the body', async () => {
+    expect((await write({ kind: 'decision', content: 'x', sourceConversationId: 's_other' })).status).toBe(400)
+    expect(agentMemory.addAgentProjectMemoryItem).not.toHaveBeenCalled()
+  })
+
+  it('ignores the agent’s fields from a person: their note is theirs, with no supersede or restriction', async () => {
+    acting.agent = false
+    service.addProjectMemoryItem.mockResolvedValue(embedded())
+
+    await write({ kind: 'decision', content: 'x', supersedesContent: 'y', restrictedCollections: ['p_c_r0123456789ab'] })
+
+    expect(service.addProjectMemoryItem).toHaveBeenCalledWith(expect.anything(), 'proj-1', { kind: 'decision', content: 'x' })
+    expect(agentMemory.addAgentProjectMemoryItem).not.toHaveBeenCalled()
   })
 })

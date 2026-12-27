@@ -1,11 +1,14 @@
+// @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./repository', () => ({
+  markUploadBatchActive: vi.fn(),
   addUploadBatchExclusions: vi.fn().mockResolvedValue(true),
   countBatchDocumentsByStatus: vi.fn(),
   findUploadBatch: vi.fn(),
+  listOwnOpenBatches: vi.fn(),
   insertUploadBatch: vi.fn().mockResolvedValue(undefined),
+  listFirstBatchFiles: vi.fn().mockResolvedValue([]),
   listBatchDocuments: vi.fn(),
   listProjectUploadBatchPage: vi.fn(),
   sealUploadBatch: vi.fn(),
@@ -17,13 +20,11 @@ vi.mock('@/lib/documents/reconcile-status', () => ({
 }))
 vi.mock('@/lib/documents/repository', () => ({ findFolderPathsInProject: vi.fn().mockResolvedValue(new Map()) }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
-// The loaders are stubbed; the rule is the real one, so each spec decides with the rule it ships with.
 vi.mock('@/lib/authz/folder-access', async () => ({
   ...(await import('@/lib/authz/folder-access-rule')),
   loadCustomFolderTree: vi.fn(),
   clearanceOf: vi.fn(),
 }))
-// The reader's hold (ADR-0086): a member, who sees screened files and their own held ones.
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({
   shelfReaderFor: vi.fn(async () => ({ kind: 'member', userId: 'user-1' })),
 }))
@@ -42,19 +43,23 @@ import { findFolderPathsInProject } from '@/lib/documents/repository'
 import { encodeDocumentListCursor } from '@/lib/documents/list-cursor'
 import { makeDocument, makeProject } from '@/test-utils/db-fixtures'
 import {
+  markUploadBatchActive,
   addUploadBatchExclusions,
   countBatchDocumentsByStatus,
   findUploadBatch,
   insertUploadBatch,
   listBatchDocuments,
+  listFirstBatchFiles,
   listProjectUploadBatchPage,
   sealUploadBatch,
+  listOwnOpenBatches,
 } from './repository'
 import {
   acceptedUploadBatchId,
   findJobUploadBatch,
   sealJobUploadBatch,
   getUploadSummary,
+  listArrivingUploads,
   listProjectUploadHistory,
   openUploadBatch,
   readUploadBatchId,
@@ -91,6 +96,7 @@ const batch = (overrides: Partial<UploadBatch> = {}): UploadBatch => ({
   sealedAt: null,
   completedAt: null,
   createdAt: new Date('2026-10-01T10:00:00Z'),
+  lastActivityAt: null,
   ...DEFAULT_UPLOAD_BATCH_EFFECTS,
   ...overrides,
 })
@@ -108,9 +114,7 @@ const ownList = (id: string, everyoneReads: boolean, extra: Partial<AccessFolder
   everyoneReads,
   ...extra,
 })
-/** The folders whose list holds the Geschäftsführung, as WorkOS would report their folder roles (ADR-0097). */
 const gfFolders = new Set<string>()
-/** A folder only the Geschäftsführung may open: hidden from the member who reads these specs. */
 const gfOnly = (id: string, extra: Partial<AccessFolder> = {}): AccessFolder => {
   gfFolders.add(id)
   return ownList(id, false, extra)
@@ -118,7 +122,6 @@ const gfOnly = (id: string, extra: Partial<AccessFolder> = {}): AccessFolder => 
 const binned = (folder: AccessFolder): AccessFolder => ({ ...folder, deleted: true })
 const asMember = () => vi.mocked(clearanceOf).mockResolvedValue({ levels: {}, seesEverything: false })
 const asAdmin = () => vi.mocked(clearanceOf).mockResolvedValue({ levels: {}, seesEverything: true })
-/** Someone on every Geschäftsführung list, with folder-editor on each. */
 const asGf = () =>
   vi.mocked(clearanceOf).mockImplementation(async () => ({
     levels: Object.fromEntries([...gfFolders].map((id) => [id, 'write' as const])),
@@ -132,6 +135,25 @@ beforeEach(() => {
   vi.mocked(loadCustomFolderTree).mockResolvedValue(null)
   asMember()
   vi.mocked(loadOrganizationDirectory).mockResolvedValue(new Map())
+})
+
+describe('listArrivingUploads', () => {
+  const status = (value: string, count: number) => ({ batchId: BATCH_ID, status: value, count }) as never
+
+  it('says how far each of the person’s own unfinished uploads is', async () => {
+    vi.mocked(listOwnOpenBatches).mockResolvedValue([batch({ expectedCount: 46, unchangedCount: 0, sealedAt: new Date() })])
+    vi.mocked(countBatchDocumentsByStatus).mockResolvedValue([status('completed', 31), status('processing', 13), status('failed', 2)])
+    const { arriving } = await listArrivingUploads(session)
+    expect(listOwnOpenBatches).toHaveBeenCalledWith('org-1', 'uploader', expect.any(Date), expect.any(Number))
+    expect(arriving).toMatchObject([{ id: BATCH_ID, sending: false, expected: 46, read: 31, failed: 2, held: 0 }])
+    expect(countBatchDocumentsByStatus).toHaveBeenCalledWith('org-1', [BATCH_ID], expect.objectContaining({ reader: { kind: 'member', userId: 'uploader' } }))
+  })
+
+  it('leaves out an upload into a project the person can no longer open', async () => {
+    vi.mocked(listOwnOpenBatches).mockResolvedValue([batch()])
+    vi.mocked(requireProjectAccess).mockRejectedValueOnce(new NotFoundError())
+    expect(await listArrivingUploads(session)).toEqual({ arriving: [] })
+  })
 })
 
 describe('openUploadBatch', () => {
@@ -161,8 +183,6 @@ describe('openUploadBatch', () => {
     )
   })
 
-  // Only a server-side caller filing on a person's decision opens a quiet
-  // batch; the body a browser or an agent sends has no field for it.
   it('takes no effects from the route body', () => {
     const body = { id: BATCH_ID, scope: 'project', projectId: '6f1c2d3e-4a5b-4c6d-8e7f-9a0b1c2d3e4f', expectedCount: 1 }
     expect(openUploadBatchSchema.safeParse(body).success).toBe(true)
@@ -170,7 +190,7 @@ describe('openUploadBatch', () => {
     expect(openUploadBatchSchema.safeParse({ ...body, revisionNotice: 'marks_only' }).success).toBe(false)
   })
 
-  it("refuses a Büroablage batch to someone who does not curate it, as if it didn't exist", async () => {
+  it("refuses a Bürobibliothek batch to someone who does not curate it, as if it didn't exist", async () => {
     await expect(
       openUploadBatch(session, { id: BATCH_ID, scope: 'office_shelf', projectId: null, conversationId: null, expectedCount: 1, excluded: [] })
     ).rejects.toBeInstanceOf(NotFoundError)
@@ -183,6 +203,11 @@ describe('acceptedUploadBatchId', () => {
 
   it("accepts the uploader's own open batch for this shelf", async () => {
     expect(await acceptedUploadBatchId(session, BATCH_ID, project)).toBe(BATCH_ID)
+  })
+
+  it('keeps the batch from counting as abandoned with every file sent to it, whatever becomes of the file', async () => {
+    await acceptedUploadBatchId(session, BATCH_ID, project)
+    expect(markUploadBatchActive).toHaveBeenCalledWith(batch().organizationId, BATCH_ID, expect.any(Date))
   })
 
   it.each([
@@ -280,7 +305,8 @@ describe('getUploadSummary', () => {
         filename: 'Lohn.pdf',
         status: 'quarantined' as const,
         screeningOutcome: 'quarantined',
-        errorMessage: 'quarantined:{"reasons":[{"kind":"term","term":"Lohnzettel","count":1}],"checked":"full"}',
+        errorMessage: 'held by the content check',
+        quarantine: { reasons: [{ kind: 'term', term: 'Lohnzettel', count: 1 }], checked: 'full' },
       }),
       makeDocument({ id: 'c', filename: 'Scan.pdf', status: 'pending' as const }),
       makeDocument({ id: 'd', filename: 'Kaputt.pdf', status: 'failed' as const, errorMessage: 'pdf_pages_unreadable: 3 of 3 pages' }),
@@ -301,14 +327,10 @@ describe('getUploadSummary', () => {
       ['Kaputt.pdf', 'failed'],
     ])
     expect(summary.documents[0]).toMatchObject({ folderPath: 'Einreichung/Pläne', summary: 'Grundriss EG', tags: ['Plan'], screening: 'clean' })
-    // The quarantine is reasons, not an error string.
     expect(summary.documents[1]).toMatchObject({ errorMessage: null, quarantine: { reasons: [{ term: 'Lohnzettel' }] } })
     expect(summary.documents[3]?.errorMessage).toContain('pdf_pages_unreadable')
   })
 
-  // The column holds seven values since 0135, so "a status nobody declared"
-  // can no longer reach this summary; both in-flight values count as being
-  // read, as the folder brief counts them, and `stored` never does.
   it('counts a row being read as being read, as the folder brief does, never as stored', async () => {
     vi.mocked(findUploadBatch).mockResolvedValue(batch({ sealedAt: new Date() }))
     vi.mocked(listBatchDocuments).mockResolvedValue([
@@ -337,7 +359,6 @@ describe('getUploadSummary', () => {
     const summary = await getUploadSummary(session, BATCH_ID)
 
     expect(summary.documents.map((d) => d.filename)).toEqual(['EG.pdf'])
-    // The batch's own counts may be of files in that folder too, so they go with it.
     expect(summary).toMatchObject({ expectedCount: 1, unchangedCount: 0, failedCount: 0, excluded: [] })
   })
 
@@ -360,12 +381,10 @@ describe('getUploadSummary', () => {
     const filed = (id: string, folderId: string | null) =>
       makeDocument({ id, filename: `${id}.pdf`, folderId, createdAt: new Date('2026-10-01T10:00:05Z') })
     vi.mocked(listBatchDocuments).mockResolvedValue([
-      // Older than the batch: this upload put new bytes on it (ADR-0054).
       makeDocument({ id: 'old', filename: 'Lageplan.pdf', createdAt: new Date('2026-09-01T08:00:00Z') }),
       filed('new', 'f-plain'),
       filed('secret', 'f-own-list'),
       filed('below', 'f-below-own-list'),
-      // Every member reads it, only the Projektleitung changes it: still a folder with its own list.
       filed('statik', 'f-write-limited'),
     ])
     asGf()
@@ -396,7 +415,6 @@ describe('getUploadSummary', () => {
 
     const summary = await getUploadSummary(session, BATCH_ID)
 
-    // The binned file is left out, as the file list leaves it out, and hides nothing the uploader may not see.
     expect(summary.documents.map((d) => d.filename)).toEqual(['EG.pdf'])
     expect(summary).toMatchObject({ expectedCount: 3, unchangedCount: 1, excluded: [{ term: 'Rechnung', count: 2 }] })
   })
@@ -456,8 +474,6 @@ describe('listProjectUploadHistory', () => {
       ],
       nextCursor: null,
     })
-    // The repository counts only what the reader may see: 12 of BATCH_ID's 14
-    // and all 12 of OTHER's went where the reader cannot look.
     vi.mocked(countBatchDocumentsByStatus).mockResolvedValue([{ batchId: BATCH_ID, status: 'completed' as const, count: 2 }])
 
     const { uploads: entries } = await listProjectUploadHistory(session, 'proj-1')
@@ -476,9 +492,7 @@ describe('listProjectUploadHistory', () => {
     vi.mocked(loadCustomFolderTree).mockResolvedValue([gfOnly('f-hidden')])
     vi.mocked(listProjectUploadBatchPage).mockResolvedValue({
       batches: [
-        // A re-sync of 'Honorare': three new files, five the server answered „unchanged" for.
         batch({ expectedCount: 8, unchangedCount: 5, excluded: [] }),
-        // Everything that landed is hidden, and one transfer failed.
         batch({ id: FAILED, expectedCount: 4, unchangedCount: 0, failedCount: 1, excluded: [] }),
       ],
       nextCursor: null,
@@ -503,7 +517,6 @@ describe('listProjectUploadHistory', () => {
       uploads: [entry],
     } = await listProjectUploadHistory(session, 'proj-1')
 
-    // The unchanged, failed and screened-out files carry no folder: any of them may be in 'f-hidden'.
     expect(entry).toMatchObject({ expectedCount: 3, unchangedCount: 0, failedCount: 0, excludedCount: 0 })
     expect(entry?.counts).toMatchObject({ ready: 2, quarantined: 1 })
   })
@@ -532,7 +545,6 @@ describe('listProjectUploadHistory', () => {
       batches: [batch({ expectedCount: 9, unchangedCount: 3, failedCount: 1 })],
       nextCursor: null,
     })
-    // Four landed in f-open; the two in the bin are not tallied, as the listing leaves them out.
     vi.mocked(countBatchDocumentsByStatus).mockResolvedValue([{ batchId: BATCH_ID, status: 'completed' as const, count: 4 }])
 
     const {
@@ -573,7 +585,6 @@ describe('listProjectUploadHistory', () => {
       ],
       nextCursor: null,
     })
-    // The purge erased the folder's documents before it marked the folder.
     vi.mocked(countBatchDocumentsByStatus).mockResolvedValue([{ batchId: BATCH_ID, status: 'completed' as const, count: 4 }])
 
     const { uploads: entries } = await listProjectUploadHistory(session, 'proj-1')
@@ -584,10 +595,6 @@ describe('listProjectUploadHistory', () => {
   })
 
   it('withholds an upload into a closed folder that is still empty, its first file in flight or failed', async () => {
-    // The batch is opened with its announced total before any file is sent,
-    // and a document row is written only when a file lands: until then the
-    // closed folder holds nothing. Listing the upload now and dropping it once
-    // the file lands would tell the reader who filed how much there, and when.
     vi.mocked(loadCustomFolderTree).mockResolvedValue([inherit('f-open'), gfOnly('f-lohn')])
     vi.mocked(listProjectUploadBatchPage).mockResolvedValue({
       batches: [batch({ expectedCount: 12, unchangedCount: 0, failedCount: 1, excluded: [] })],
@@ -610,11 +617,54 @@ describe('listProjectUploadHistory', () => {
 
     const page = await listProjectUploadHistory(session, 'proj-1', { cursor })
 
-    expect(listProjectUploadBatchPage).toHaveBeenCalledWith('org-1', 'proj-1', { cursor })
+    expect(listProjectUploadBatchPage).toHaveBeenCalledWith('org-1', 'proj-1', { cursor, since: null })
     expect(page.uploads).toHaveLength(1)
     expect(page.nextCursor).toBe(
       encodeDocumentListCursor({ createdAt: '2026-09-30T08:00:00.000001', id: BATCH_ID })
     )
+  })
+
+  it('names the files of each upload with their folder, and how many more there are', async () => {
+    const OTHER = '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f'
+    vi.mocked(loadCustomFolderTree).mockResolvedValue([inherit('f-open'), gfOnly('f-hidden')])
+    vi.mocked(listProjectUploadBatchPage).mockResolvedValue({ batches: [batch(), batch({ id: OTHER })], nextCursor: null })
+    vi.mocked(countBatchDocumentsByStatus).mockResolvedValue([
+      { batchId: BATCH_ID, status: 'completed' as const, count: 5 },
+      { batchId: OTHER, status: 'completed' as const, count: 1 },
+    ])
+    vi.mocked(listFirstBatchFiles).mockResolvedValueOnce([
+      { batchId: BATCH_ID, id: 'd1', name: 'Grundriss EG.pdf', folderId: 'f-open' },
+      { batchId: BATCH_ID, id: 'd2', name: 'Schnitt.pdf', folderId: null },
+      { batchId: OTHER, id: 'd3', name: 'Lageplan.pdf', folderId: null },
+    ])
+    vi.mocked(findFolderPathsInProject).mockResolvedValueOnce(new Map([['f-open', 'Einreichung/Pläne']]))
+
+    const { uploads } = await listProjectUploadHistory(session, 'proj-1')
+
+    expect(uploads.map(({ files, moreFiles }) => ({ files, moreFiles }))).toEqual([
+      {
+        files: [
+          { id: 'd1', name: 'Grundriss EG.pdf', folder: 'Einreichung/Pläne', href: '/app/projects/proj-1/files?doc=d1' },
+          { id: 'd2', name: 'Schnitt.pdf', folder: null, href: '/app/projects/proj-1/files?doc=d2' },
+        ],
+        moreFiles: 3,
+      },
+      { files: [{ id: 'd3', name: 'Lageplan.pdf', folder: null, href: '/app/projects/proj-1/files?doc=d3' }], moreFiles: 0 },
+    ])
+    expect(listFirstBatchFiles).toHaveBeenLastCalledWith('org-1', [BATCH_ID, OTHER], {
+      hiddenFolderIds: ['f-hidden'],
+      reader: { kind: 'member', userId: 'user-1' },
+      perBatch: 20,
+    })
+  })
+
+  it('reads the uploads since a day of the office and answers the day', async () => {
+    vi.mocked(listProjectUploadBatchPage).mockResolvedValue({ batches: [], nextCursor: null })
+    expect(await listProjectUploadHistory(session, 'proj-1', { since: { day: '2026-10-01', timeZone: 'Europe/Vienna' } })).toEqual({ uploads: [], nextCursor: null, since: '2026-10-01' })
+    expect(listProjectUploadBatchPage).toHaveBeenLastCalledWith('org-1', 'proj-1', {
+      cursor: undefined,
+      since: { day: '2026-10-01', timeZone: 'Europe/Vienna' },
+    })
   })
 
   it('says the history is complete on its last page', async () => {

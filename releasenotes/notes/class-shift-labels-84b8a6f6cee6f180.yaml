@@ -1,0 +1,8 @@
+---
+# area: projects
+# date: 2026-12-14
+fixes:
+  - >
+    When an extension raises the Gebäudeklasse, the class card in a project's
+    setup names the limits crossed in your language, no longer with German
+    labels in the English app, and keeps each "before → after" pair on one line.

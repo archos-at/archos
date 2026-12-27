@@ -8,8 +8,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const requireProjectAccess = vi.fn()
 vi.mock('@/lib/authz/projects', () => ({
   requireProjectAccess: (...args: unknown[]) => requireProjectAccess(...args),
@@ -95,7 +93,6 @@ const period = (overrides: Record<string, unknown>) => ({
 
 const access = (closed: boolean) => ({ role: 'project-editor', closed, readsBecauseClosed: false })
 
-/** A project where the reader may do everything a closed or active project lets them. */
 function allow(closed: boolean) {
   requireProjectAccess.mockImplementation(async (_s, _p, permission, options?: { evenWhenClosed?: boolean }) => {
     const asked = Array.isArray(permission) ? permission : [permission]
@@ -139,7 +136,6 @@ describe('the project record', () => {
       startedOn: '2023-03',
       endedOn: '2025-11',
     })
-    // No e-mail anywhere in what the reader gets.
     expect(JSON.stringify(view)).not.toContain('a@b.at')
   })
 
@@ -168,7 +164,6 @@ describe('the project record', () => {
     allow(false)
     repo.findProjectPeriod.mockResolvedValue(period({ startedOn: null }))
     expect(await getProjectRecord(session, 'p1')).toMatchObject({ startedOn: '2023-05', startedOnIsDefault: true })
-    // A finished project brought into Piloti later: created long after it ended.
     repo.findProjectPeriod.mockResolvedValue(period({ startedOn: null, status: 'closed', endedOn: '2021-06-01' }))
     expect(await getProjectRecord(session, 'p1')).toMatchObject({ startedOn: null, startedOnIsDefault: false, endedOn: '2021-06' })
   })
@@ -329,11 +324,6 @@ describe('projectPersonSchema', () => {
   it('refuses a period that runs backwards, and a day-precise date', () => {
     expect(projectPersonSchema.safeParse(base).success).toBe(false)
     expect(projectPersonSchema.safeParse({ ...base, startedOn: '2023-03-15', endedOn: null }).success).toBe(false)
-  })
-
-  it('takes nothing beyond the fields it names: no e-mail, no phone', () => {
-    expect(projectPersonSchema.safeParse({ ...base, endedOn: null, email: 'm@h.at' }).success).toBe(false)
-    expect(projectPersonSchema.safeParse({ ...base, endedOn: null, phone: '+43 1' }).success).toBe(false)
   })
 
   it('stores an empty Funktion or Firma as nothing', () => {

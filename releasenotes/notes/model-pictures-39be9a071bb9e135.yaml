@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2026-12-23
+improvements:
+  - >
+    A building model in your files now shows a picture of the building itself, drawn like a white
+    architectural model, instead of the same sketch for every model. Models you already have get
+    theirs a moment after you first see them in the list of files.

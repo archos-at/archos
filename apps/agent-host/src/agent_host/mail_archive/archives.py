@@ -1,30 +1,3 @@
-"""Open archives, kept for the next slice.
-
-Opening an archive reads its header and B-tree roots, and a slice of the BFF's
-import asks for a page of messages and then each of their attachments: a dozen
-requests against the same archive within seconds. Each would otherwise reopen
-it and refill the block cache. So an archive stays open between requests,
-for a few minutes after its last use, and at most :data:`MAX_OPEN` idle ones
-per process.
-
-An open archive is found again by the OBJECT its URL names (origin and path,
-:func:`object_of`), never by a name the caller states beside the URL. A
-presigned URL is the capability: whoever holds one for an object may read it,
-and holding one means the store honours it. So a URL that finds an open archive
-is first proven with a one-byte read of the object (``RangeFile.prove``): a
-URL with a missing, wrong or expired signature is refused (502) before any
-cached block is served, and the open archive keeps the URL it had.
-Keyed on a caller-stated name, a request carrying another tenant's name and a
-URL for any object of its own (with the same size) was handed the other
-tenant's open archive, whose blocks are cached. A replica that never saw the archive
-simply opens it; nothing depends on landing on the same one.
-
-An archive in use is never closed under its reader: :func:`use_archive` holds a
-count, eviction passes over a held archive, and the last holder closes one that
-was evicted meanwhile. Idle archives are closed by a janitor thread, so a
-replica that stops being asked does not keep their block caches (64 MiB each).
-"""
-
 from __future__ import annotations
 
 import threading
@@ -33,48 +6,33 @@ from collections import OrderedDict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
-from urllib.parse import urlsplit
-
-import httpx
 
 from .reader import Archive
 from .reader import open_archive
+from .remote_file import ArchiveParts
 from .remote_file import RangeFile
 
 MAX_OPEN = 2
 IDLE_SECONDS = 300
 JANITOR_SECONDS = 60
 
-#: In-network object store requests: no proxy, generous read time for a cold block.
-_CLIENT = httpx.Client(timeout=httpx.Timeout(60.0, connect=10.0), trust_env=False)
-
 
 @dataclass
 class _Open:
     archive: Archive
     file: RangeFile
-    size: int
     used_at: float
     holders: int = 0
-    #: Dropped from the cache while held; the last holder closes it.
-    evicted: bool = False
 
 
-_open: OrderedDict[str, _Open] = OrderedDict()
+_open: OrderedDict[ArchiveParts, _Open] = OrderedDict()
 _lock = threading.Lock()
 _janitor: threading.Thread | None = None
 
 
-def object_of(url: str) -> str:
-    """The object a presigned URL names: its origin, case-folded as hosts are, and path, never the query."""
-    parts = urlsplit(url)
-    return f"{parts.scheme.lower()}://{parts.netloc.lower()}{parts.path}"
-
-
 @contextmanager
-def use_archive(url: str, size: int) -> Iterator[Archive]:
-    """The archive ``url`` names, read through it, held open for the block."""
-    entry = _acquire(object_of(url), url, size)
+def use_archive(parts: ArchiveParts) -> Iterator[Archive]:
+    entry = _acquire(parts)
     try:
         with entry.archive.lock:
             entry.file.clear_error()
@@ -84,7 +42,6 @@ def use_archive(url: str, size: int) -> Iterator[Archive]:
 
 
 def reset_open_archives() -> None:
-    """Close every open archive. For tests, and for nothing else."""
     with _lock:
         entries = list(_open.values())
         _open.clear()
@@ -92,76 +49,44 @@ def reset_open_archives() -> None:
         entry.archive.close()
 
 
-def _acquire(key: str, url: str, size: int) -> _Open:
-    cached = _hold_cached(key, size)
+def _acquire(parts: ArchiveParts) -> _Open:
+    cached = _hold_cached(parts)
     if cached is not None:
-        return _proven(cached, url)
-    remote = RangeFile(url, size, _CLIENT)
-    opened = _Open(archive=open_archive(remote), file=remote, size=size, used_at=time.monotonic(), holders=1)
+        return cached
+    remote = RangeFile(parts)
+    opened = _Open(archive=open_archive(remote), file=remote, used_at=time.monotonic(), holders=1)
     with _lock:
-        raced = _open.get(key)
-        if raced is not None and raced.size == size:
-            # Another request opened it meanwhile; keep theirs, drop ours.
+        raced = _open.get(parts)
+        if raced is not None:
             raced.holders += 1
-            dropped, entry = opened, raced
         else:
-            dropped, entry = None, opened
-            _open[key] = opened
+            _open[parts] = opened
         closable = _evict_over_capacity()
-        if raced is not None and raced.size != size:
-            _retire(raced, closable)
     _ensure_janitor()
-    if dropped is not None:
-        dropped.archive.close()
+    if raced is not None:
+        opened.archive.close()
     for stale in closable:
         stale.archive.close()
-    return entry
+    return raced or opened
 
 
-def _retire(stale: _Open, closable: list[_Open]) -> None:
-    """The key now names a different object: mark the old one evicted, and close it now if nobody holds it."""
-    stale.evicted = True
-    if not stale.holders:
-        closable.append(stale)
-
-
-def _hold_cached(key: str, size: int) -> _Open | None:
-    """The open archive for ``key``, held so it outlives the proof; ``None`` on a miss."""
+def _hold_cached(parts: ArchiveParts) -> _Open | None:
     with _lock:
-        entry = _open.get(key)
-        if entry is None or entry.size != size:
+        entry = _open.get(parts)
+        if entry is None:
             return None
         entry.holders += 1
-        _open.move_to_end(key)
+        _open.move_to_end(parts)
         return entry
-
-
-def _proven(entry: _Open, url: str) -> _Open:
-    """``entry``, read through ``url`` from now on, once the store has honoured ``url``.
-
-    Outside ``_lock``: the proof is a request. A URL the store refuses raises
-    :class:`RemoteFileError` and leaves the entry as it was for its other holders.
-    """
-    try:
-        entry.file.prove(url)
-    except BaseException:
-        _release(entry)
-        raise
-    entry.file.renew(url)
-    return entry
 
 
 def _release(entry: _Open) -> None:
     with _lock:
         entry.holders -= 1
         entry.used_at = time.monotonic()
-        close = entry.evicted and entry.holders == 0
-    if close:
-        entry.archive.close()
 
 
 def _evict_over_capacity() -> list[_Open]:
-    """Drop the least recently used idle archives past :data:`MAX_OPEN`; those safe to close now. Holds ``_lock``."""
     closable: list[_Open] = []
     for key in list(_open):
         if len(_open) <= MAX_OPEN:

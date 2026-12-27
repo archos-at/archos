@@ -4,8 +4,7 @@
  * Proposed changes (migrations 0140, 0143) against a REAL Postgres through the
  * restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/proposals/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/proposals/repository.integration.spec.ts
  *
  * What it proves, each a claim about SQL a mocked handle cannot disagree with:
  *   - a proposal is born `proposed`, undecided, with no results and no claim;
@@ -23,9 +22,9 @@
  *     returns the first, unchanged, while another card, another answer or
  *     another organization is its own; a card index needs its answer and is
  *     never negative; the two newer kinds are stored, an unknown one is not;
- *   - a Büroablage proposal (0146) has no project and moves only Büroablage
+ *   - a Bürobibliothek proposal (0146) has no project and moves only Bürobibliothek
  *     documents; its organization lists it on its shelf, another organization
- *     sees none of it, and Piloti's withdrawal deletes an open one and never a
+ *     sees none of it, and the agent's withdrawal deletes an open one and never a
  *     decided one;
  *   - an organization-scoped proposal (0176) has no project, is an `operation`
  *     and nothing else, and is listed on its own shelf; one open operation
@@ -36,10 +35,10 @@
  */
 
 import { sql } from 'drizzle-orm'
+import { proposalCursorOf } from './types'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { FileOperationPayload } from './types'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
@@ -107,11 +106,10 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
     )
   const propose = async (extra: Partial<import('./repository').NewProposedChange> = {}) => (await insert(extra)).row
 
-  /** The service's stale line: a claim older than five minutes no longer counts. */
   const stale = () => new Date(Date.now() - 5 * 60 * 1000)
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
@@ -205,7 +203,6 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
     })
     expect(settled?.decidedAt).toBeInstanceOf(Date)
 
-    // Decided: nothing moves it again.
     expect(await inOrg(ORG, () => repo.claimProposedChange(ORG, row.id, USER, stale()))).toBeNull()
     expect(await inOrg(ORG, () => repo.dismissProposedChange(ORG, row.id, USER, stale()))).toBeNull()
     expect(
@@ -217,7 +214,6 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
     const row = await propose()
     const old = await inOrg(ORG, () => repo.claimProposedChange(ORG, row.id, OTHER_USER, stale()))
     expect(old).not.toBeNull()
-    // Everything claimed before "now + 1s" counts as stale for this caller.
     const fresh = await inOrg(ORG, () => repo.claimProposedChange(ORG, row.id, USER, new Date(Date.now() + 1000)))
     expect(fresh).toMatchObject({ applyingBy: USER })
 
@@ -246,18 +242,15 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
     expect(await inOrg(OTHER_ORG, () => repo.findProposedChange(OTHER_ORG, row.id))).toBeNull()
     expect(await inOrg(OTHER_ORG, () => repo.claimProposedChange(OTHER_ORG, row.id, USER, stale()))).toBeNull()
     expect(await inOrg(OTHER_ORG, () => repo.dismissProposedChange(OTHER_ORG, row.id, USER, stale()))).toBeNull()
-    // Row-level security, not only the WHERE: the other tenant's scope sees no row at all.
     const seen = await inOrg(OTHER_ORG, () => db.execute(sql`select id from proposed_changes where id = ${row.id}::uuid`))
     expect(Array.from(seen)).toHaveLength(0)
 
-    // Another tenant's row naming this project, or this conversation, is refused.
     await expect(
       propose({ organizationId: OTHER_ORG, projectId: ids.project, originConversationId: null })
     ).rejects.toThrow()
     await expect(
       propose({ organizationId: OTHER_ORG, projectId: ids.otherProject, originConversationId: ids.conversation })
     ).rejects.toThrow()
-    // Its own project and conversation are fine.
     const own = await propose({
       organizationId: OTHER_ORG,
       projectId: ids.otherProject,
@@ -340,7 +333,7 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
     })
   })
 
-  describe('the Büroablage (0146)', () => {
+  describe('the Bürobibliothek (0146)', () => {
     const OFFICE_SHELF_MOVE: FileOperationPayload = {
       operation: 'move',
       operations: [{ document: 'ÖNORM B 1800.pdf', source: 'office', target_folder: 'Normen', reason: 'Eine Norm.' }],
@@ -362,26 +355,46 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
         })
       )
 
-    it('stores a move of Büroablage documents without a project, and lists it on its shelf only', async () => {
+    it('stores a move of Bürobibliothek documents without a project, and lists it on its shelf only', async () => {
       const { row } = await shelved(ORG)
       expect(row).toMatchObject({ projectId: null, scope: 'office_shelf', originTraceId: 'abcdef0123456789abcdef0123456789' })
-      const officeShelf = await repo.listShelfProposals(ORG, { scope: 'office_shelf' }, { statuses: ['proposed'], limit: 50 })
+      const officeShelf = await repo.listShelfProposals(ORG, [{ scope: 'office_shelf' }], { statuses: ['proposed'], limit: 50 })
       expect(officeShelf.map((entry) => entry.id)).toContain(row.id)
       const project = await repo.listShelfProposals(
         ORG,
-        { scope: 'project', projectId: ids.project },
+        [{ scope: 'project', projectId: ids.project }],
         { statuses: ['proposed'], limit: 50 }
       )
       expect(project.map((entry) => entry.id)).not.toContain(row.id)
+      const both = await repo.listShelfProposals(
+        ORG,
+        [{ scope: 'project', projectId: ids.project }, { scope: 'office_shelf' }],
+        { statuses: ['proposed'], limit: 50 }
+      )
+      expect(new Set(both.map((entry) => entry.id))).toEqual(new Set([...officeShelf, ...project].map((entry) => entry.id)))
+      expect(await repo.listShelfProposals(ORG, [], { statuses: ['proposed'], limit: 50 })).toEqual([])
     })
 
-    it('refuses a Büroablage proposal that would reach into a project', async () => {
+    it('refuses a Bürobibliothek proposal that would reach into a project', async () => {
       await expect(
         shelved(ORG, { operation: 'move', operations: [{ document: 'a.pdf', source: 'project', target_folder: 'X' }] })
       ).rejects.toThrow()
       await expect(
         shelved(ORG, { operation: 'create_folder', operations: [{ folder_name: 'X' }] })
       ).rejects.toThrow()
+    })
+
+    it('pages on from a proposal that was withdrawn since the last page', async () => {
+      const move = (document: string): FileOperationPayload => ({ operation: 'move', operations: [{ document, source: 'office', target_folder: 'Normen' }], basis: 'name' })
+      const pair = [(await shelved(ORG, move('erstes.pdf'))).row.id, (await shelved(ORG, move('zweites.pdf'))).row.id]
+      const open = { statuses: ['proposed' as const], limit: 50 }
+      const listed = await repo.listShelfProposals(ORG, [{ scope: 'office_shelf' }], open)
+      const [first, second] = listed.filter((entry) => pair.includes(entry.id))
+      expect(await repo.deleteUndecidedProposedChange(ORG, first.id, stale())).toBe(true)
+
+      const next = await repo.listShelfProposals(ORG, [{ scope: 'office_shelf' }], { ...open, after: proposalCursorOf(first) })
+
+      expect(next.map((entry) => entry.id)).toContain(second.id)
     })
 
     it('shows another organization none of it', async () => {
@@ -391,7 +404,7 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
         db.execute<{ id: string }>(sql`select id from proposed_changes where id = ${row.id}::uuid`)
       )
       expect(Array.from(seen)).toHaveLength(0)
-      const theirs = await repo.listShelfProposals(OTHER_ORG, { scope: 'office_shelf' }, { statuses: ['proposed'], limit: 50 })
+      const theirs = await repo.listShelfProposals(OTHER_ORG, [{ scope: 'office_shelf' }], { statuses: ['proposed'], limit: 50 })
       expect(theirs.map((entry) => entry.id)).not.toContain(row.id)
     })
 
@@ -434,9 +447,9 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
     it('stores an operation with no project, lists it on its own shelf, and shows another organization none of it', async () => {
       const { row } = await operationProposal(call({ body: { content: 'Wir bauen in Holz.' } }))
       expect(row).toMatchObject({ projectId: null, scope: 'organization', kind: 'operation' })
-      const shelf = await repo.listShelfProposals(ORG, { scope: 'organization' }, { statuses: ['proposed'], limit: 50 })
+      const shelf = await repo.listShelfProposals(ORG, [{ scope: 'organization' }], { statuses: ['proposed'], limit: 50 })
       expect(shelf.map((entry) => entry.id)).toContain(row.id)
-      const office = await repo.listShelfProposals(ORG, { scope: 'office_shelf' }, { statuses: ['proposed'], limit: 50 })
+      const office = await repo.listShelfProposals(ORG, [{ scope: 'office_shelf' }], { statuses: ['proposed'], limit: 50 })
       expect(office.map((entry) => entry.id)).not.toContain(row.id)
       expect(await repo.findProposedChange(OTHER_ORG, row.id)).toBeNull()
     })
@@ -455,7 +468,6 @@ describe.skipIf(!url)('proposed changes against live Postgres', () => {
     it('returns the open proposal for the same call, however the input is spelled', async () => {
       const first = await operationProposal(call({ params: { id: 'a' }, body: { name: 'Pläne', note: 'x' } }))
       expect(first.created).toBe(true)
-      // The same call with its keys in another order: jsonb has one spelling per value.
       const again = await operationProposal(call({ body: { note: 'x', name: 'Pläne' }, params: { id: 'a' } }))
       expect(again).toMatchObject({ created: false, row: { id: first.row.id } })
       expect(await inOrg(ORG, () => repo.findOpenOperationProposal(ORG, ids.conversation, USER, call({

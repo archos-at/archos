@@ -2,11 +2,10 @@
 #
 # WHAT THIS SET IS FOR
 # --------------------
-# The agentic-loop work (docs/roadmap/architect-workspace-voice-and-agentic-loop.md,
-# "Second landing") changed how a turn spends its retrieval: a locator instead of
+# The agentic-loop work changed how a turn spends its retrieval: a locator instead of
 # a second search, a checkpoint the model cannot skip, and a first round capped at
 # two searches. Every one of those is a claim about behaviour, and a claim about
-# behaviour that nobody measured is a preference. `scripts/loop_eval.py` runs this
+# behaviour that nobody measured is a preference. `evals/answer_loop/loop_eval.py` runs this
 # set against a reachable backend before and after and prints the deltas.
 #
 # It is NOT a correctness benchmark. The retrieval golden set
@@ -38,7 +37,7 @@
 #           never one somebody remembered. There is no committed RIS fixture in
 #           this repo yet, so every one of them is `null` today and
 #           `paragraph_match` falls back to the §§ the turn itself retrieved
-#           (scripts/loop_eval.py). Filling one in is what turns that column
+#           (evals/answer_loop/loop_eval.py). Filling one in is what turns that column
 #           from "did the answer cite something it read" into "did the answer
 #           cite the right §".
 # `kind`    The answer envelope's `kind` the turn should reach: `ruling` only where
@@ -46,7 +45,7 @@
 #           is prose, `direct` where nothing is retrieved at all.
 #
 # `suite`   `core` puts the question in the answer suite's default set
-#           (`scripts/turn_census/suite.py`, `task be:eval:answer-suite`), which
+#           (`evals/turn_census/suite.py`, `task be:eval:answer-suite`), which
 #           runs through `nat run` without a backend. Keep the core set small and
 #           spread over the answer shapes: every run of it costs model calls.
 # `expect`  Optional, read only by the answer suite, checked against the answer

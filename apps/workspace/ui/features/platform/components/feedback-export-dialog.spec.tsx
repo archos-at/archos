@@ -25,7 +25,6 @@ const options = (total: number, overCap = false) => ({
   withExpectedAnswer: 0,
 })
 
-/** Answers each options request by its query string; `total` per request, in order. */
 const stubCounts = (...totals: { total: number; overCap?: boolean; delay?: number }[]) => {
   let call = 0
   vi.stubGlobal(
@@ -53,18 +52,6 @@ const open = async (query: FeedbackQuery = QUERY) => {
 }
 
 afterEach(() => vi.unstubAllGlobals())
-
-describe('feedbackExportHref', () => {
-  it('is the export route with the page’s query string and the format', () => {
-    expect(feedbackExportHref(QUERY, 'xlsx')).toBe(
-      '/api/platform/answer-feedback/export?from=2026-09-01&to=2026-09-30&org=org_a&project=p1' +
-        '&verdict=down&reason=inaccurate&reason=wrong_source&has_comment=1&format=xlsx'
-    )
-    expect(feedbackExportHref(QUERY, 'csv', true)).toBe(
-      '/api/platform/answer-feedback/export?from=2026-09-01&to=2026-09-30&org=org_a&project=p1&format=csv'
-    )
-  })
-})
 
 describe('FeedbackExportDialog', () => {
   it('says what the file holds in the page’s own words', async () => {
@@ -122,7 +109,6 @@ describe('FeedbackExportDialog', () => {
   })
 
   it('keeps the newest count when an older answer arrives late', async () => {
-    // The first request (filters on) answers after the second (filters off).
     stubCounts({ total: 12, delay: 600 }, { total: 900 })
     const user = await open()
     await waitFor(() => expect(optionUrls()).toHaveLength(1))
@@ -131,20 +117,6 @@ describe('FeedbackExportDialog', () => {
     await waitFor(() => expect(screen.getByTestId('feedback-export-count')).toHaveTextContent('900 ratings'))
     await new Promise((resolve) => setTimeout(resolve, 700))
     expect(screen.getByTestId('feedback-export-count')).toHaveTextContent('900 ratings')
-  })
-
-  it('switches the link to CSV', async () => {
-    stubCounts({ total: 3 })
-    const user = await open()
-    await user.click(screen.getByRole('radio', { name: 'CSV' }))
-    expect(screen.getByTestId('feedback-export-download')).toHaveAttribute('href', feedbackExportHref(QUERY, 'csv'))
-  })
-
-  it('offers no "without filters" choice when there are none to drop', async () => {
-    stubCounts({ total: 3 })
-    await open(ALL_VOTES)
-    expect(screen.queryByRole('checkbox', { name: /All ratings in the date range/ })).not.toBeInTheDocument()
-    expect(within(screen.getByTestId('feedback-export-summary')).getByText('none')).toBeInTheDocument()
   })
 
   it('still offers the download when the count is unavailable', async () => {

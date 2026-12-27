@@ -1,17 +1,34 @@
-/** Office filing (Büroablage): the org-wide, top-level, cross-project document store (ADR-0024). */
 export const officeShelf = {
-  title: 'Office filing',
+  title: 'Office library',
   subtitle: 'Shared documents available to every project in your organization',
   backToApp: 'Back to projects',
   backToProject: 'Back to project',
   backToNamedProject: 'Back to {name}',
   toast: {
-    // Fired the instant async ingestion finishes and the document becomes
-    // citable across every project in the organization.
-    ingestionComplete: '“{name}” is now in Office filing — citable',
+    ingestionComplete: '“{name}” is now in Office library — citable',
+  },
+  places: {
+    normsToConfirm: '{count, plural, one {# standard waits to be confirmed} other {# standards wait to be confirmed}}',
+    label: 'Office library places',
+    files: 'Files',
+    norms: 'Standards & guidelines',
   },
   workspace: {
-    dropToUpload: 'Drop files to add them to Office filing',
+    dropToUpload: 'Drop files to add them to Office library',
+  },
+  folderNorms: {
+    foundOne: '1 file here is a standard.',
+    foundMany: '{count} files here are standards.',
+    explanation: 'Under Standards & guidelines they get their edition, status and notices of new editions. The folder stays.',
+    record: 'Move to Standards & guidelines',
+    recording: 'Moving …',
+    keep: 'Keep in folder',
+    keeping: 'Saving …',
+    recorded: '{count} moved to Standards & guidelines. They wait there under “To confirm”.',
+    recordedMore: '{count} moved to Standards & guidelines, {remaining} more still wait here.',
+    recordFailed: '{count} could not be moved and stay in the folder.',
+    kept: 'They stay in the folder as ordinary files. {productName} will not ask about them again.',
+    failed: 'That did not work. Please try again.',
   },
   actions: {
     label: 'File actions for “{name}”',
@@ -25,8 +42,6 @@ export const officeShelf = {
     reingestConfirmDescription:
       '{productName} reads the file again from scratch, for example to pick up the pictures in Word and PowerPoint files. Until it is done, {productName} keeps answering from what it read before.',
     reingestConfirmAction: 'Read again',
-    // Stop a read that has not finished: the bytes stay, nothing was indexed,
-    // and a re-ingest reads them again. Neutral, never a destructive red.
     cancel: 'Stop reading',
     cancelling: 'Stopping…',
     cancelled: 'Reading “{name}” stopped',
@@ -39,6 +54,8 @@ export const officeShelf = {
     open: 'Open',
     ask: 'Ask about this',
     select: 'Select',
+    copyLink: 'Copy link',
+    openNewTab: 'Open in new tab',
     copyOriginPath: 'Copy origin path',
     moved: '“{name}” moved to {folder}',
     moveError: 'The document could not be moved. Please try again.',
@@ -63,16 +80,18 @@ export const officeShelf = {
       empty: 'Please enter a name.',
       tooLong: 'That name is too long.',
       invalidCharacters: 'A name cannot contain slashes or line breaks.',
+      nameTaken: 'A document in this folder is already called “{name}”. Choose another name.',
     },
   },
   delete: {
-    action: 'Delete from Office filing',
+    action: 'Delete from Office library',
     title: 'Delete “{name}”?',
-    confirm: 'This removes the document for the whole organization. This cannot be undone.',
+    confirm:
+      'The document goes to the Office library’s bin, for the whole organization. It can be restored from there until it is deleted for good.',
     confirmAction: 'Delete',
     cancel: 'Cancel',
     deleting: 'Deleting…',
-    success: '“{name}” was removed from Office filing',
+    success: '“{name}” was removed from Office library',
     error: 'The document could not be deleted',
     legalHold: 'The document is under a legal hold and cannot be deleted',
   },

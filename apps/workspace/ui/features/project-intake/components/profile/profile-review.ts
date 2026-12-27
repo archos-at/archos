@@ -1,98 +1,83 @@
-/**
- * What step 5 shows of the review, worked out from the view alone. Pure.
- *
- * The findings table shows a handful of rows up front (the values that decide
- * the Gebäudeklasse first) and folds the rest by topic. A contested value is
- * not a row: its contradiction is decided in the Rückfragen.
- */
+import type { Locale, Translator } from '@/i18n'
+import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
+import { baseKeyOf, displayValue, questionForKey } from '../../lib/display'
+import type { DerivationReview, IntakeDecision, Suggestion, SuggestionGroup } from '@/lib/project-intake/types'
 
-import type { DerivationReview, IntakeDecision, IntakeView, Suggestion, SuggestionGroup } from '@/lib/project-intake/types'
-
-/** How many rows the table shows before „Alle … ansehen". */
 export const TOP_FINDINGS = 5
 
-/** Every value the table can show: suggested or confirmed, never contested. */
-export function findings(groups: readonly SuggestionGroup[]): Suggestion[] {
-  return groups.flatMap((group) => group.items).filter((item) => item.state !== 'contested')
+const NONE: ReadonlySet<string> = new Set()
+
+/** `marked` names the contradictions that stay in the list as a mark on their row. */
+export function findings(groups: readonly SuggestionGroup[], marked = NONE): Suggestion[] {
+  return groups.flatMap((group) => group.items).filter((item) => item.state !== 'contested' || marked.has(item.key))
 }
 
-/** The keys the Gebäudeklasse was computed from, for every Bauwerk. */
 function classInputKeys(derivations: readonly DerivationReview[]): Set<string> {
   return new Set(derivations.flatMap((derivation) => derivation.inputs.map((input) => input.key)))
 }
 
-/**
- * How much a row matters, lower first: a suggestion that decides the class, a
- * value the class was computed from, a value read from a document, the rest.
- */
 function rank(item: Suggestion, inputs: Set<string>): number {
-  if (item.decisive && item.state === 'suggested') return 0
+  if (item.state === 'contested' || (item.decisive && item.state === 'suggested')) return 0
   if (inputs.has(item.key)) return 1
   if (item.evidence.some((entry) => entry.kind === 'document')) return 2
   return 3
 }
 
-/** The rows shown up front: the most decisive few, in the wizard's order within a rank. */
 export function topFindings(
   groups: readonly SuggestionGroup[],
   derivations: readonly DerivationReview[],
-  limit: number = TOP_FINDINGS
+  limit: number = TOP_FINDINGS,
+  marked = NONE
 ): Suggestion[] {
   const inputs = classInputKeys(derivations)
-  return findings(groups)
+  return findings(groups, marked)
     .map((item, index) => ({ item, index, rank: rank(item, inputs) }))
     .sort((a, b) => a.rank - b.rank || a.index - b.index)
     .slice(0, limit)
     .map(({ item }) => item)
 }
 
-/** The other rows, by the wizard's modules; a module left empty is left out. */
-export function restByTopic(groups: readonly SuggestionGroup[], shown: readonly Suggestion[]): SuggestionGroup[] {
+export function restByTopic(groups: readonly SuggestionGroup[], shown: readonly Suggestion[], marked = NONE): SuggestionGroup[] {
   const apart = new Set(shown.map((item) => item.key))
   return groups
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => item.state !== 'contested' && !apart.has(item.key)),
+      items: group.items.filter((item) => (item.state !== 'contested' || marked.has(item.key)) && !apart.has(item.key)),
     }))
     .filter((group) => group.items.length > 0)
 }
 
-/**
- * What „Alles übernehmen und abschließen“ takes: every open value the table
- * shows and every open Gebäudeklasse. Each is the same `confirm` a person
- * sends for one value, recorded with them and its evidence.
- */
-export function finishDecisions(view: Pick<IntakeView, 'groups' | 'derivations'>): IntakeDecision[] {
+export function finishDecisions(view: {
+  groups: readonly SuggestionGroup[]
+  derivations: readonly DerivationReview[]
+}): IntakeDecision[] {
   const classes = view.derivations.flatMap(({ suggestion }): IntakeDecision[] =>
     suggestion?.state === 'suggested' ? [{ key: suggestion.key, action: 'confirm' }] : []
   )
   return [...takeAllDecisions(view.groups), ...classes]
 }
 
-/** Every open suggestion the table shows, taken in one call. */
 export function takeAllDecisions(groups: readonly SuggestionGroup[]): IntakeDecision[] {
   return findings(groups)
     .filter((item) => item.state === 'suggested')
     .map((item): IntakeDecision => ({ key: item.key, action: 'confirm' }))
 }
 
-/** „Anzahl Nutzungseinheiten (Wohnungen + Betriebseinheiten, Zielzustand)" → „Anzahl Nutzungseinheiten". */
+export function wasEntered(item: Pick<Suggestion, 'evidence'>): boolean {
+  return item.evidence.length > 0 && item.evidence.every((entry) => entry.kind === 'person')
+}
+
 export function shortLabel(label: string): string {
   const short = label.replace(/\s*\([^()]*\)\s*$/u, '').trim()
   return short.length > 0 ? short : label
 }
 
-/** „E-02 Schnitt A-A.pdf" → „E-02 Schnitt A-A": the table names a document, not a file type. */
 export function documentName(fileName: string): string {
   const trimmed = fileName.trim()
   const dot = trimmed.lastIndexOf('.')
   return dot > 0 && trimmed.length - dot <= 5 ? trimmed.slice(0, dot) : trimmed
 }
 
-/**
- * The derivation the class card opens on: the first Bauwerk with a class to
- * take, else the first with a class or a Hochhaus, else the first.
- */
 export function leadDerivation(derivations: readonly DerivationReview[]): DerivationReview | null {
   return (
     derivations.find((derivation) => derivation.suggestion?.state === 'suggested') ??
@@ -102,7 +87,6 @@ export function leadDerivation(derivations: readonly DerivationReview[]): Deriva
   )
 }
 
-/** The inputs the one-line reason names, in the order a reader weighs them. */
 export const REASON_INPUTS = [
   'escape_level_m',
   'storeys_above_ground',
@@ -112,7 +96,6 @@ export const REASON_INPUTS = [
 ] as const
 export type ReasonInput = (typeof REASON_INPUTS)[number]
 
-/** Each input's words under `intakeProfileStep.class.reason`, by its base key. */
 export const REASON_INPUT_IDS = {
   escape_level_m: 'escapeLevel',
   storeys_above_ground: 'storeysAboveGround',
@@ -121,7 +104,41 @@ export const REASON_INPUT_IDS = {
   gfa_above_ground: 'grossFloorArea',
 } as const satisfies Record<ReasonInput, string>
 
-/** Up to three inputs of a derivation for its one-line reason, each with its base key. */
+export const CLASS_INPUT_IDS: Record<string, string> = {
+  building_type: 'buildingType',
+  building_position: 'buildingPosition',
+  access_three_sides: 'accessThreeSides',
+  storeys_above_ground: 'storeysAboveGround',
+  escape_level_m: 'escapeLevel',
+  gfa_above_ground: 'grossFloorArea',
+  use_units: 'units',
+  units_over_400: 'unitOver400',
+  uses: 'uses',
+}
+
+export function yesNo(value: ProjectPrimitiveValue): boolean | null {
+  if (typeof value === 'boolean') return value
+  if (value === 'yes') return true
+  if (value === 'no') return false
+  return null
+}
+
+export function classInputValue(t: Translator, locale: Locale, key: string, value: ProjectPrimitiveValue): string {
+  const id = CLASS_INPUT_IDS[baseKeyOf(key)]
+  const question = questionForKey(key, locale)
+  if (!id || !question) return displayValue(key, value, locale)
+  const token = (raw: string): string => t(`class.value.${id}.${raw}`)
+  const answer = question.type === 'boolean' ? yesNo(value) : null
+  if (answer !== null) return t(answer ? 'class.value.yes' : 'class.value.no')
+  if (Array.isArray(value) && value.length > 0 && question.options) return value.map((item) => token(String(item))).join(', ')
+  if (typeof value === 'string' && question.options) return token(value)
+  if (typeof value === 'number') {
+    const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(value)
+    return question.unit ? `${number} ${question.unit}` : number
+  }
+  return displayValue(key, value, locale)
+}
+
 export function reasonInputs(
   derivation: DerivationReview,
   limit = 3
@@ -131,11 +148,4 @@ export function reasonInputs(
     const input = byBase.get(base)
     return input ? [{ base, key: input.key, value: input.value }] : []
   }).slice(0, limit)
-}
-
-/** The values a person has confirmed: what the rule set is computed from. The class counts once per Bauwerk. */
-export function confirmedCount(view: Pick<IntakeView, 'groups' | 'derivations'>): number {
-  const values = view.groups.flatMap((group) => group.items).filter((item) => item.state === 'confirmed').length
-  const classes = view.derivations.filter((derivation) => derivation.suggestion?.state === 'confirmed').length
-  return values + classes
 }

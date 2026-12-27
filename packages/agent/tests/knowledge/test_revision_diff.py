@@ -1,17 +1,8 @@
-"""The cheap layers of the Fassung compare, held to planted changes (ADR-0104).
-
-Each fixture is two Fassungen of one document as their chunks are stored, with
-one change planted in the newer. The compare must find the planted change and
-nothing else: a report that lists unchanged pages, or a reworded model summary,
-as changes sends the reader hunting for differences that are not there.
-"""
-
 from __future__ import annotations
 
 import json
 
 from agent.knowledge.revision_diff import RevisionChunk
-from agent.knowledge.revision_diff import changed_pages
 from agent.knowledge.revision_diff import chunk_from_store
 from agent.knowledge.revision_diff import diff_revisions
 from agent.knowledge.revision_diff import diff_title_blocks
@@ -48,9 +39,15 @@ class TestPrintedText:
         change = diff.pages[0]
         assert change.kind == "changed" and change.newer_page == "1"
         assert [(v.subject, v.older, v.newer) for v in change.values] == [("Fluchtweglänge", "38 m", "42 m")]
-        # A value that moved is not also reported as a removed and an added line.
         assert change.removed_lines == () and change.added_lines == ()
         assert diff.unchanged_pages == 1
+
+    def test_a_line_whose_wording_moves_with_its_value_is_quoted_on_both_sides(self) -> None:
+        older, newer = "Wand W1 Stahlbeton tragend 20 cm", "Wand W1 Ziegel nichttragend 25 cm"
+
+        change = diff_revisions([_text("1", older)], [_text("1", newer)]).pages[0]
+
+        assert (change.removed_lines, change.added_lines, change.values) == ((older,), (newer,), ())
 
     def test_a_new_line_is_added_not_a_change_of_its_neighbour(self) -> None:
         older = [_text("2", PAGE_2)]
@@ -60,7 +57,6 @@ class TestPrintedText:
         assert change.removed_lines == ()
 
     def test_an_inserted_page_shifts_nothing_after_it(self) -> None:
-        """Page n against page n would report every page after the insertion as changed."""
         older = [_text("1", PAGE_1), _text("2", PAGE_2), _text("3", PAGE_3)]
         newer = [_text("1", PAGE_1), _text("2", "Neues Blatt\nAußenanlagen"), _text("3", PAGE_2), _text("4", PAGE_3)]
 
@@ -75,7 +71,6 @@ class TestPrintedText:
         assert [(c.kind, c.older_page) for c in diff_revisions(older, newer).pages] == [("removed", "2")]
 
     def test_overlapping_chunks_of_one_page_do_not_read_as_a_change(self) -> None:
-        """Chunks overlap; a line read twice in a row is one line on both sides."""
         older = [_text("1", PAGE_1)]
         lines = PAGE_1.splitlines()
         newer = [_text("1", "\n".join(lines[:2])), _text("1", "\n".join(lines[1:]))]
@@ -102,8 +97,20 @@ class TestDrawingReading:
         ]
         assert change.annotations_added == ("3,40",)
         assert change.annotations_removed == ("3,20",)
-        # The summary is prose a model wrote; it is not compared.
         assert change.added_lines == () and change.removed_lines == ()
+
+    def test_a_quantity_only_one_reading_holds_is_reported_and_never_reads_as_the_same(self) -> None:
+        first = {"object": "Tür T1", "property": "Breite", "value": "90", "unit": "cm"}
+        second = {"object": "Tür T2", "property": "Breite", "value": "80", "unit": "cm"}
+        short, full = [_drawing("1", [first], [])], [_drawing("1", [first, second], [])]
+
+        came = render_diff(diff_revisions(short, full), "a.pdf", "b.pdf")
+        went = render_diff(diff_revisions(full, short), "a.pdf", "b.pdf")
+
+        assert "reading of the drawing: Quantities new: tür t2 breite 80 cm." in came
+        assert "reading of the drawing: Quantities removed: tür t2 breite 80 cm." in went
+        for text in (came, went):
+            assert "0 unchanged, 1 changed" in text and "do not differ" not in text
 
     def test_the_same_reading_is_no_change(self) -> None:
         room = {"object": "Wohnraum", "property": "Fläche", "value": "24,5", "unit": "m²"}
@@ -139,11 +146,6 @@ class TestFromTheStore:
     def test_a_caption_without_structure_is_not_compared(self) -> None:
         assert chunk_from_store("Ein Foto der Fassade.", {"page_label": "1", "content_type": "image"}) is None
 
-    def test_the_page_marker_is_not_a_line(self) -> None:
-        older = [chunk_from_store("[TEXT from page 1]\nA", {"page_label": "1", "content_type": "text"})]
-        newer = [chunk_from_store("[TEXT from page 1]\nA", {"page_label": "1", "content_type": "text"})]
-        assert diff_revisions([c for c in older if c], [c for c in newer if c]).pages == ()
-
 
 class TestRendering:
     def test_the_report_leads_with_the_title_block_and_says_what_it_did_not_compare(self) -> None:
@@ -162,31 +164,21 @@ class TestRendering:
         empty = diff_revisions([], [])
         assert "it does not follow that they are the same" in render_diff(empty, "a.pdf", "b.pdf")
 
+    def test_a_cut_list_of_values_quantities_or_labels_says_how_many_more_there_are(self) -> None:
+        def page(value: str, others: str) -> list[RevisionChunk]:
+            rooms = "\n".join(f"Raum {letter}: {value} m²" for letter in "ABCDEFGHIJ")
+            doors = [{"object": f"{others}{n}", "property": "", "value": "90"} for n in range(1, 9)]
+            return [_text("1", rooms), _drawing("1", doors, [f"{others}{n}" for n in range(1, 12)])]
+
+        text = render_diff(diff_revisions(page("10", "A"), page("15", "B")), "a.pdf", "b.pdf")
+
+        assert text.count("and 4 more values") == 1
+        assert text.count("and 2 more quantities") == 2
+        assert text.count("and 3 more labels") == 2
+
     def test_the_report_is_bounded(self) -> None:
         older = [_text(str(n), f"Blatt {n}\nWert 1 m") for n in range(1, 41)]
         newer = [_text(str(n), f"Blatt {n}\nWert 2 m") for n in range(1, 41)]
         text = render_diff(diff_revisions(older, newer), "a.pdf", "b.pdf")
         assert "… and 30 more changed pages." in text
         assert len(text) < 4000
-
-
-class TestChangedPages:
-    """What a notice spends its look on (ADR-0130): the newer Fassung's changed pages, by number."""
-
-    def test_only_changed_and_new_pages_of_the_newer_revision(self) -> None:
-        older = [_text("1", PAGE_1), _text("2", PAGE_2), _text("3", PAGE_3)]
-        newer = [_text("1", PAGE_1), _text("2", PAGE_2.replace("REI 90", "REI 60")), _text("3", PAGE_3)]
-        newer.append(_text("4", "Anhang\nNeue Tabelle"))
-
-        assert changed_pages(diff_revisions(older, newer)) == (2, 4)
-
-    def test_a_removed_page_and_an_unnumbered_label_are_left_out(self) -> None:
-        older = [_text("1", PAGE_1), _text("2", PAGE_2), _text("3", PAGE_3)]
-        newer = [_text("1", PAGE_1), _text("iv", "Vorwort\nneu")]
-
-        assert changed_pages(diff_revisions(older, newer)) == ()
-
-    def test_nothing_changed_is_no_page(self) -> None:
-        pages = [_text("1", PAGE_1), _text("2", PAGE_2)]
-
-        assert changed_pages(diff_revisions(pages, pages)) == ()

@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-25
+fixes:
+  - >
+    Comparing two versions of a plan, checking its markups again and checking a site photo now use your office's own
+    AI key when it has one. Until now these three always ran on ours.

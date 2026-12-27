@@ -1,32 +1,31 @@
-/**
- * A folder's full path, for a flat list of destinations.
- *
- * The submenu is deliberately flat rather than a nested cascade: picking a
- * destination is one decision, and making the reader walk the tree to reach a
- * folder they can already name turns it into several. `Brandschutz / Fluchtwege`
- * says where it is without asking them to travel there.
- */
-
 export interface PathFolder {
   id: string
   name: string
   parentId: string | null
 }
 
-export function folderPathLabel(folder: PathFolder, byId: Map<string, PathFolder>): string {
+function folderPathParts(folder: PathFolder, byId: Map<string, PathFolder>): string[] {
   const parts = [folder.name]
   let parentId = folder.parentId
-  // Bounded by the map size: a cycle cannot outlast the folders that exist.
   for (let hops = 0; parentId && hops < byId.size; hops += 1) {
     const parent = byId.get(parentId)
     if (!parent) break
     parts.unshift(parent.name)
     parentId = parent.parentId
   }
-  return parts.join(' / ')
+  return parts
 }
 
-/** A folder a document can be moved into, with the full path it is listed by. */
+export function folderPathLabel(folder: PathFolder, byId: Map<string, PathFolder>): string {
+  return folderPathParts(folder, byId).join(' / ')
+}
+
+export function documentPathIn(folders: readonly PathFolder[], folderId: string | null | undefined, name: string): string {
+  const byId = new Map(folders.map((folder) => [folder.id, folder]))
+  const folder = folderId ? byId.get(folderId) : undefined
+  return folder ? [...folderPathParts(folder, byId), name].join('/') : name
+}
+
 export interface FolderDestination {
   folder: PathFolder
   label: string
@@ -36,5 +35,5 @@ export function sortedFolderDestinations(folders: readonly PathFolder[]): Folder
   const byId = new Map(folders.map((folder) => [folder.id, folder]))
   return folders
     .map((folder) => ({ folder, label: folderPathLabel(folder, byId) }))
-    .sort((a, b) => a.label.localeCompare(b.label))
+    .sort((a, b) => a.label.localeCompare(b.label, undefined, { numeric: true, sensitivity: 'base' }))
 }

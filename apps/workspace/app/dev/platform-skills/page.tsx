@@ -3,21 +3,6 @@
 import type { JSX } from 'react'
 import type { SkillCategoryListItem } from '@/adapters/api/skills-client'
 
-/**
- * Dev preview for Platform → Skills: the catalogue Piloti writes for every
- * organization. Renders the REAL `PlatformSkillCatalog` with a fetch shim
- * serving `/api/platform/skills`, so every row state is reviewable without a
- * backend: two published OFFERS (on every org's Skills tab, each deciding) and
- * a draft (invisible until the switch is flipped).
- *
- * There used to be a third state, a published STANDARD row running for the
- * whole fleet on nobody's tab. Migration 0088 retired the tier.
- *
- * The shim is installed at MODULE scope, not in an effect: a child's effect
- * fires first and would race a parent's fetch patch.
- * Not linked from anywhere and 404s outside development (see ../layout.tsx).
- */
-
 import { PageHeader } from '@/components/ui/page-header'
 import { I18nProvider, useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
@@ -42,7 +27,8 @@ const SKILLS = [
     body: 'Act as a fire-safety reviewer.\n\n1. Identify every fire-safety relevant building part.\n2. Verify each against OIB-Richtlinie 2.\n3. List deviations with the exact clause number.',
     metadata: { 'grid-agents': 'deep_researcher' },
     published: true,
-    delivery: 'offer' as const,
+    delivery: 'offer' as 'offer' | 'always',
+    fileCount: 4,
     categoryId: 'cat-oib',
     createdAt: '2026-08-01T09:00:00Z',
     updatedAt: '2026-08-10T09:00:00Z',
@@ -55,7 +41,8 @@ const SKILLS = [
     body: 'When you state that something is required, permitted or forbidden, name the OIB-Richtlinie and the exact clause number it comes from.',
     metadata: {},
     published: true,
-    delivery: 'offer' as const,
+    delivery: 'always' as 'offer' | 'always',
+    fileCount: 1,
     categoryId: null,
     createdAt: '2026-08-12T09:00:00Z',
     updatedAt: '2026-08-12T09:00:00Z',
@@ -67,7 +54,8 @@ const SKILLS = [
     body: 'Compare the project’s energy certificate against OIB-Richtlinie 6 and list every value that misses its limit.',
     metadata: {},
     published: false,
-    delivery: 'offer' as const,
+    delivery: 'offer' as 'offer' | 'always',
+    fileCount: 2,
     categoryId: 'cat-oib',
     createdAt: '2026-08-11T09:00:00Z',
     updatedAt: '2026-08-11T09:00:00Z',
@@ -78,15 +66,8 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   const w = window as unknown as { __platformSkillsShim?: boolean }
   if (!w.__platformSkillsShim) {
     w.__platformSkillsShim = true
-    // Mutable working copy: the category manager's create/rename/remove runs
-    // against this, so the preview shows the interaction rather than an error.
-    // Annotated rather than inferred from the seed: the shim CREATES
-    // categories too, and a created one has no slug (only the seeded
-    // platform ones do). Inference from `CATEGORIES` alone narrows `slug`
-    // to `string` and rejects the very rows this shim exists to make.
     const categories: SkillCategoryListItem[] = [...CATEGORIES]
 
-    /** The JSON body the BFF clients send — unparseable means no fields. */
     const parseJsonBody = (body: BodyInit | null | undefined): { name?: unknown } => {
       if (typeof body !== 'string') return {}
       try {
@@ -141,9 +122,6 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       if (url === '/api/platform/skill-categories') {
         return Response.json({ categories: CATEGORIES })
       }
-      // The publish switch and the delete action. Unanswered, both roll back
-      // against the real backend and the preview shows an error toast instead
-      // of the control working.
       if (url.startsWith('/api/platform/skills/')) {
         return Response.json({ skill: SKILLS[0] })
       }
@@ -167,7 +145,7 @@ function Preview(): JSX.Element {
 
 export default function PlatformSkillsDevPage(): JSX.Element {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <Preview />
     </I18nProvider>
   )

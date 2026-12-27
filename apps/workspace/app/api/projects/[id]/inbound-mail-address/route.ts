@@ -1,23 +1,11 @@
-/**
- * A project's mail address (ADR-0138).
- *
- * GET    — read it. Whoever reviews the project's E-Mail-Eingang
- *          (`project:documents:write`) may; a read never mints an address, it
- *          answers `none` until a manager created one.
- * POST   — give the project its address (`project:manage`). Idempotent.
- * DELETE — switch it off (`project:manage`): mail to it bounces from now on,
- *          and every follow on the project ends.
- *
- * With the office's `inbound-mail` entitlement off, every method is a 404.
- * Thin handlers; the logic is `@/lib/inbound-mail/address-service`.
- */
-
-import { apiRoute } from '@/lib/api/handler'
+import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import {
   createInboundMailAddress,
   deleteInboundMailAddress,
   getInboundMailAddress,
+  setInboundMailForwardedFrom,
 } from '@/lib/inbound-mail/address-service'
+import { inboundMailForwardedFromBodySchema } from '@/lib/inbound-mail/forwarding-addresses'
 
 type Params = { id: string }
 
@@ -32,3 +20,9 @@ export const POST = apiRoute<Params>(async ({ session, params }) => createInboun
 export const DELETE = apiRoute<Params>(async ({ session, params }) => deleteInboundMailAddress(session, params.id), {
   authz: { enforcedBy: 'deleteInboundMailAddress -> requireAddressManager (inbound-mail entitlement; project:manage)' },
 })
+
+export const PATCH = apiRoute<Params>(
+  async ({ session, params, request }) =>
+    setInboundMailForwardedFrom(session, params.id, await parseJsonBody(request, inboundMailForwardedFromBodySchema)),
+  { authz: { enforcedBy: 'setInboundMailForwardedFrom -> requireAddressManager (inbound-mail entitlement; project:manage)' } },
+)

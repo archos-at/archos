@@ -1,152 +1,113 @@
-// @disk-inputs: ui/components/shell/*.tsx, ui/components/shell/*.ts, ui/components/ui/sidebar.tsx, ui/features/layout/components/ChatConnectionLine.tsx, ui/features/layout/components/ChatToolbar.tsx
-/**
- * The app rail's material (docs/design/design-language.md, „The app rail“): the
- * rail is the desk beside the page (Paper on a desk). Two things on it are
- * white: the project selector, a press, and where the reader is, a sheet. Every
- * other fill is one step down the ladder from the plane it lies on.
- *
- * Two versions failed before this one. Until 2026-11-06 hairlines cut the rail
- * into four bands and a green „Verbunden“ dot said all day that nothing was
- * wrong. The version after it banned every edge and shadow, so the current
- * section was a pale patch at 1.08:1, the labels were muted at weight 440, and
- * the project selector was a 24px tile of initials beside a name wrapped on two
- * lines: nothing on the band read as a control or as a place.
- *
- * Read from disk rather than rendered, because the defect is a class a person
- * adds without noticing what it does to the whole: one `border-t` to „tidy“ a
- * group, one more white box. Each exception names its function.
- */
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+// @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
+import { createElement, forwardRef, type AnchorHTMLAttributes, type ReactNode, type ComponentProps } from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { render } from '@/test-utils'
+import { productionSources } from '@/test-utils/source-ast'
+import { AppSidebar } from './app-sidebar'
+import { ProjectSectionFrame } from './project-section-frame'
+import { RailChatsSource, type RailChats } from './rail-chats'
+import { phoneBackTarget } from './phone-back'
+import { useShellOverlays } from './shell-overlays'
+import { PhoneProjectProvider } from './phone-floating-bar'
 
-const ROOT = join(__dirname, '..', '..', '..')
+const shell = vi.hoisted(() => ({ pathname: '/app/projects/p1/chat', phone: false }))
 
-/** The rail, its phone shapes and the shell chrome beside them. */
-const RAIL_FILES = [
-  'ui/components/shell/app-sidebar.tsx',
-  'ui/components/shell/sidebar-brand.tsx',
-  'ui/components/shell/project-switcher.tsx',
-  'ui/components/shell/phone-project-list.tsx',
-  'ui/components/shell/phone-more-sheet.tsx',
-  'ui/components/shell/sidebar-user-menu.tsx',
-  'ui/components/shell/connection-band.tsx',
-  'ui/components/shell/connection-presence-indicator.tsx',
-  'ui/components/shell/phone-tab-bar.tsx',
-  'ui/components/shell/org-header.tsx',
-  'ui/components/shell/shell-count.ts',
-  'ui/components/ui/sidebar.tsx',
-] as const
+vi.mock('next/navigation', () => ({
+  usePathname: () => shell.pathname,
+  useRouter: () => ({ back: vi.fn(), push: vi.fn(), replace: vi.fn() }),
+}))
 
-/** Rules that carry a function, by file, each with its reason. */
-const RULES_ALLOWED: Record<string, { pattern: RegExp; reason: string }[]> = {
-  // Paper bar on paper page above a project: the rule is the only edge between the scrolling
-  // page and the fixed bar. Inside a project the bar is the desk and draws none.
-  'ui/components/shell/phone-tab-bar.tsx': [{ pattern: /'border-border bg-background border-t'/, reason: 'paper on paper' }],
+vi.mock('next/link', () => ({
+  default: forwardRef<HTMLAnchorElement, { href: string; children: ReactNode } & AnchorHTMLAttributes<HTMLAnchorElement>>(
+    function MockLink({ href, children, ...rest }, ref) {
+      return createElement('a', { ref, href, ...rest }, children)
+    }
+  ),
+}))
+
+
+vi.mock('./connection-band', () => ({
+  ConnectionBand: ({ appearance = 'band' }: { appearance?: string }) =>
+    createElement('div', { 'data-testid': 'connection-band', 'data-appearance': appearance }),
+}))
+vi.mock('./sidebar-user-menu', () => ({ SidebarUserMenu: () => createElement('div') }))
+vi.mock('@/components/brand/logo', () => ({ Logo: () => createElement('div') }))
+vi.mock('@/adapters/auth/use-auth', () => ({ useAuth: () => ({ user: null, signOut: vi.fn() }) }))
+vi.mock('@/hooks/use-is-mobile', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/hooks/use-is-mobile')>()),
+  useIsMobile: () => shell.phone,
+}))
+
+const PROJECT = { id: 'p1', name: 'Project One' }
+const PROJECTS = [PROJECT, { id: 'p2', name: 'Project Two' }]
+const BASE_PROPS = { projectId: 'p1', projects: PROJECTS, authRequired: false, canAccessInbox: true }
+
+function renderRail(props: Partial<typeof BASE_PROPS> = {}, chats: RailChats | null = null) {
+  return render(
+    createElement(RailChatsSource, { value: chats }, createElement(AppSidebar, { ...BASE_PROPS, ...props }))
+  )
 }
 
-/**
- * The white things, by file: each is `bg-sheet` with the one shadow its shape takes (Paper on a
- * desk, principle 4). The project selector in the rail is the kit's `variant="secondary"` and
- * writes no fill of its own.
- */
-const WHITE_ALLOWED: Record<string, { fill: RegExp; what: string }[]> = {
-  'ui/components/shell/app-sidebar.tsx': [{ fill: /bg-sheet absolute inset-0 rounded-control shadow-xs/, what: 'the current section: a sheet with the thumb’s shadow' }],
-  'ui/components/shell/phone-tab-bar.tsx': [{ fill: /in-data-\[scope=project\]:bg-sheet in-data-\[scope=project\]:shadow-xs/, what: 'the current tab: the same sheet' }],
-  'ui/components/shell/phone-more-sheet.tsx': [{ fill: /bg-sheet shadow-press/, what: 'the phone’s project selector, the first row of „Mehr“: a press' }],
-  // The primitive's own active fill, which the rail's row turns off in favour of the gliding sheet.
-  'ui/components/ui/sidebar.tsx': [{ fill: /data-\[active=true\]:bg-sheet/, what: 'the primitive’s active row' }],
-}
+const classesOf = (el: Element): string[] => [...el.classList]
 
-function withoutComments(text: string): string {
-  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '').replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, '')
-}
+beforeEach(() => {
+  shell.pathname = '/app/projects/p1/chat'
+  shell.phone = false
+})
 
-function source(file: string): string {
-  let text = withoutComments(readFileSync(join(ROOT, file), 'utf8'))
-  for (const { pattern } of RULES_ALLOWED[file] ?? []) text = text.replace(pattern, '')
-  return text
-}
+afterEach(() => {
+  window.localStorage.clear()
+  useShellOverlays.setState({ menuOpen: false })
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
 
 describe('the app rail’s material', () => {
-  it('draws no rule between its parts, under its header or along its edge, in either theme', () => {
-    const offenders = RAIL_FILES.filter((file) => /(?<![\w-:])(dark:)?border-[tbrl](?![\w-])|\bdivide-[xy]\b|<Separator\b|bg-border [^'"]*\bw-px\b/.test(source(file)))
-    expect(offenders).toEqual([])
+  it('the section frame names the project in its crumb on a desktop and in its title on an unknown page', () => {
+    const desktop = render(createElement(ProjectSectionFrame, { projectId: 'p1', projectName: 'Project One', pathname: '/app/projects/p1/settings/x'  } as ComponentProps<typeof ProjectSectionFrame>, createElement('div')))
+    const crumb = desktop.container.querySelector('span[title="Project One"]') as HTMLElement
+    expect(classesOf(crumb)).toContain('truncate')
+    expect(crumb.textContent).toBe('Project One')
+    expect(desktop.container.querySelector('.max-md\\:hidden')).not.toBeNull()
+    expect(desktop.container.querySelector('[data-project-selector]')).toBeNull()
+    expect(desktop.container.querySelectorAll('[data-testid="shell-search"]')).toHaveLength(0)
+    desktop.unmount()
+
+    const unknown = render(createElement(ProjectSectionFrame, { projectId: 'p1', projectName: 'Project One', pathname: '/app/projects/p1/unknown'  } as ComponentProps<typeof ProjectSectionFrame>, createElement('div')))
+    expect(unknown.container.querySelector('h1, h2')?.textContent).toContain('Project One')
+    unknown.unmount()
+
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false, onchange: null }))
+    const phone = render(createElement(ProjectSectionFrame, { projectId: 'p1', projectName: 'Project One', pathname: '/app/projects/p1/settings/x'  } as ComponentProps<typeof ProjectSectionFrame>, createElement('div')))
+    expect(phone.container.querySelector('span[title="Project One"]')).toBeNull()
+    expect(phone.container.querySelector('[data-testid="page-header-back"]')).toBeNull()
+    expect(phone.container.querySelector('h1')?.closest('header')?.className).toContain('max-md:sr-only')
+    expect(phone.container.querySelector('[data-project-selector]')).toBeNull()
+    phone.unmount()
   })
 
-  it('keeps white for two things: the project selector (a press) and where the reader is (a sheet)', () => {
-    const offenders = RAIL_FILES.filter((file) => {
-      let text = source(file)
-      for (const { fill } of WHITE_ALLOWED[file] ?? []) {
-        if (!fill.test(text)) return true
-        text = text.replace(fill, '')
-      }
-      return /\bbg-(sheet|card|white|popover)\b|\bshadow-(xs|sm|md|lg|raised|press)\b/.test(text)
-    })
-    expect(offenders).toEqual([])
-  })
+  it('on a phone, floats the menu over every page and names the page and its project once: in the bar, or the chat’s own header (the owner, 2026-11-26)', () => {
+    shell.phone = true
+    shell.pathname = '/app/projects/p1/files'
+    const { container } = render(createElement(PhoneProjectProvider, { value: 'Project One' }, createElement(AppSidebar, BASE_PROPS)))
+    const bar = container.querySelector('[data-slot="phone-floating-bar"]') as HTMLElement
+    expect(bar.querySelector('[data-testid="phone-menu-button"]')).not.toBeNull()
+    expect(bar.querySelector('[data-testid="phone-place"]')).toHaveTextContent('DocumentsProject One')
+    expect(bar.querySelectorAll('[data-testid="shell-search"]')).toHaveLength(1)
+    expect(bar.querySelector('[data-testid="phone-back"]')).toBeNull()
 
-  it('names the plane of every fill: the desk, the picked grey or the pressed grey, never „the grey“ or a step of one', () => {
-    const offenders = RAIL_FILES.filter((file) =>
-      /\bbg-(muted|accent|secondary|surface-sunken|on-sunken|mark-on-sunken)\b|\bbg-[a-z-]+\/\d+|\btext-(foreground|sidebar-foreground|muted-foreground)\/\d+/.test(source(file))
-    )
-    expect(offenders).toEqual([])
-  })
+    shell.pathname = '/app/projects/p1/setup'
+    const bare = renderRail().container.querySelectorAll('[data-slot="phone-floating-bar"]')
+    expect(bare[bare.length - 1]!.querySelector('[data-testid="phone-back"]')).toHaveAttribute('href', '/app/projects/p1/settings')
 
-  it('sets the project selector as one press with the name on one line', () => {
-    const rail = source('ui/components/shell/project-switcher.tsx')
-    const phone = source('ui/components/shell/phone-more-sheet.tsx')
-    // The kit's press, not a hand-rolled box, and the name through the atom that cuts a middle.
-    expect(rail).toMatch(/<Button[\s\S]*?variant="secondary"[\s\S]*?data-project-selector=""/)
-    expect(rail).toMatch(/<MiddleTruncate text=\{name\}/)
-    expect(phone).toMatch(/data-project-selector=""[\s\S]*?<MiddleTruncate text=\{projectName\}[^>]*text-section/)
-    for (const text of [rail, phone]) expect(text).not.toMatch(/line-clamp|whitespace-normal|text-pretty/)
-    // Initials stand in the icon rail's tile and nowhere else: not beside a name.
-    const withInitials = RAIL_FILES.filter((file) => /projectInitials|ProjectMark/.test(source(file)))
-    expect(withInitials).toEqual(['ui/components/shell/project-switcher.tsx'])
-  })
+    expect(phoneBackTarget('/app/projects/p1/files/all', 'p1')).toBeNull()
 
-  it('on a phone, names the project in „Mehr“ and nowhere above a page: no band, no crumb, no line over the chat', () => {
-    const band = source('ui/components/shell/app-sidebar.tsx')
-    const frame = source('ui/components/shell/project-section-frame.tsx')
-    const chatLine = withoutComments(readFileSync(join(ROOT, 'ui/features/layout/components/ChatConnectionLine.tsx'), 'utf8'))
-    const chat = withoutComments(readFileSync(join(ROOT, 'ui/features/layout/components/ChatToolbar.tsx'), 'utf8'))
-    // The shell's top, the chat's toolbar and its line never read a project's name, and open no project list.
-    for (const text of [band, chat, chatLine]) {
-      expect(text).not.toMatch(/\bprojectName\b|\bactiveProject\b|project\.name|projects\.find|ProjectCrumb|ProjectPill|PhoneProjectList|data-project-selector|projectSwitcher\.switch/)
-    }
-    // The page's header shows the project only in Dateien's crumb, and that crumb is the desk's alone.
-    // Once as the crumb's text and once as its title: cut on a deep path, the whole name stays in reach.
-    expect(frame.match(/\{projectName\}/g)).toHaveLength(2)
-    expect(frame).toMatch(/<span className="[^"]*\btruncate\b[^"]*" title=\{projectName\}>\{projectName\}<\/span>/)
-    // At desk width only, but for a phone's way inside a folder (`place.phoneTrail`), which names no project.
-    expect(frame).toMatch(/crumbClassName=\{phone \? 'text-\[13px\] leading-5' : 'max-md:hidden'\}/)
-    expect(frame).not.toMatch(/ProjectCrumb|MiddleTruncate|PhoneProjectList|data-project-selector/)
-    // The title's line holds what a phone's top holds: one way back, and the app's search (not beside a page's own).
-    // Inside a folder of Alle Dateien the way back is the folder's way up; elsewhere the page's link.
-    expect(frame).toMatch(/titleStart=\{\s*place \? \([\s\S]*?\) : back && \(\s*<Link/)
-    expect(frame.match(/<ShellSearchButton\b/g)).toHaveLength(1)
-    expect(frame).toMatch(/\{!ownSearch && <ShellSearchButton className="-mr-2\.5 md:hidden" \/>\}/)
-    // The shell draws a line of its own only where the page has no header (a bare flow): a way back and the search.
-    expect(band).toMatch(/\{!pageHasHeader && \(\s*<div data-slot="phone-bare-line"/)
-    expect(band.match(/<ShellSearchButton\b/g)).toHaveLength(1)
-    expect(band).not.toMatch(/min-h-14/)
-    // Dateien has no second way back: its places are tabs, and an opened mail hands the header its own.
-    expect(source('ui/components/shell/phone-tabs.ts')).not.toMatch(/\/files\/`\)\) return/)
-    // The list has one door on a phone, and the atom that drew the name at the top is gone.
-    const doors = RAIL_FILES.filter((file) => /<PhoneProjectList\b/.test(source(file)))
-    expect(doors).toEqual(['ui/components/shell/phone-more-sheet.tsx'])
-    expect(existsSync(join(ROOT, 'ui/components/shell/project-crumb.tsx'))).toBe(false)
-  })
+    shell.pathname = '/app/projects/p1/chat'
+    const chats = renderRail().container.querySelectorAll('[data-slot="phone-floating-bar"]')
+    const chat = chats[chats.length - 1]!
+    expect(chat.querySelector('[data-testid="phone-place"]')).toBeNull()
+    expect(chat.querySelector('[data-testid="phone-new-chat"]')).toHaveAttribute('href', '/app/projects/p1/chat?new=1')
 
-  it('sets a row in ink at 500 and where the reader is at 600, never muted at 440', () => {
-    const rail = source('ui/components/shell/app-sidebar.tsx')
-    expect(rail).toMatch(/'text-foreground h-9 [^']*text-sm font-medium/)
-    expect(rail).toMatch(/font-semibold data-\[active=true\]:font-semibold/)
-  })
-
-  it('sets its labels at 12px or larger: no 10.5px or 11px fine print', () => {
-    const offenders = RAIL_FILES.filter((file) => /\btext-\[(10|10\.5|11|11\.5)px\]/.test(source(file)))
-    expect(offenders).toEqual([])
+    expect(productionSources().some((path) => /^ui\/components\/shell\/(phone-tab-bar|phone-more-sheet|phone-project-list|project-crumb)\./.test(path))).toBe(false)
   })
 })

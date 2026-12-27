@@ -1,9 +1,3 @@
-/**
- * A scroller a keyboard can reach, but only when there is something to scroll.
- *
- * A mouse or a finger scrolls a wide table sideways without focus; a keyboard
- * cannot, so the columns past the edge were out of its reach.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
 
@@ -43,27 +37,18 @@ describe('HorizontalScroll', () => {
   })
 })
 
-describe('HorizontalScroll, with an edge cue', () => {
-  it('draws a chevron only at the edge that hides content', () => {
+describe('HorizontalScroll, scrolled away from its start', () => {
+  it('fades the start edge by a width its content can set to nothing, for a column pinned there', () => {
     layout(900, 300)
-    const { container } = render(
-      <HorizontalScroll aria-label="Reiter, seitlich scrollbar" cue>
-        <div />
+    vi.spyOn(HTMLElement.prototype, 'scrollLeft', 'get').mockReturnValue(120)
+    render(
+      <HorizontalScroll aria-label="Tabelle, seitlich scrollbar">
+        <table />
       </HorizontalScroll>
     )
-    // At rest the strip is at its start: more lies to the right, nothing to the left.
-    expect(container.querySelectorAll('svg.lucide-chevron-right')).toHaveLength(1)
-    expect(container.querySelectorAll('svg.lucide-chevron-left')).toHaveLength(0)
-  })
-
-  it('draws none when everything fits', () => {
-    layout(300, 300)
-    const { container } = render(
-      <HorizontalScroll aria-label="Reiter, seitlich scrollbar" cue>
-        <div />
-      </HorizontalScroll>
-    )
-    expect(container.querySelector('svg')).toBeNull()
+    const region = screen.getByRole('region', { name: 'Tabelle, seitlich scrollbar' })
+    expect(region).toHaveAttribute('data-overflow-start')
+    expect(region.style.maskImage).toContain('var(--scroll-fade-start, 28px)')
   })
 })
 
@@ -91,7 +76,6 @@ describe('HorizontalScroll, when its content is replaced', () => {
     )
     expect(screen.queryByRole('region')).toBeNull()
 
-    // The drawing lands in the skeleton's place and is wider than the column.
     rerender(
       <HorizontalScroll aria-label="Diagramm, seitlich scrollbar">
         <svg data-testid="drawing" />
@@ -99,8 +83,6 @@ describe('HorizontalScroll, when its content is replaced', () => {
     )
     layout(900, 300)
     const drawing = screen.getByTestId('drawing')
-    // Whatever is observed must still contain the new child, or no resize of
-    // it is ever reported.
     expect(
       observed.some(
         (target) =>

@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-10-08
 security:
   - >
     Piloti no longer revises a file in a folder with restricted access as an

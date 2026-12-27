@@ -1,23 +1,37 @@
-/**
- * File an unfiled working-directory draft into the project — from the browser,
- * as the signed-in user.
- */
-
 import 'server-only'
 import { createHash } from 'node:crypto'
 import { BadRequestError, ConflictError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireResourceAccess } from '@/lib/sharing/access'
 import { fileAgentDocumentDraft } from '@/lib/documents/agent-document'
-import { documentDisplayName } from '@/lib/documents/display-name'
-import type { DocumentVersionState } from '@/lib/documents/lifecycle-types'
-import { findDocumentAuthoredByRef, listProjectDocuments, DOCUMENT_LIST_LIMIT } from '@/lib/documents/repository'
+import { documentDisplayName, validateDocumentName } from '@/lib/documents/display-name'
+import { listProjectDocuments, DOCUMENT_LIST_LIMIT } from '@/lib/documents/repository'
+import { agentDestination } from '@/lib/documents/agent-folder'
 import { SCREENED_ONLY } from '@/lib/documents/document-reader'
 import type { DocumentListRow } from '@/lib/documents/repository'
-import { findOpenVersion } from '@/lib/documents/version-repository'
 import { findConversationInOrg } from './repository'
-import { readConversationDraft } from './draft-preview'
+import { listDraftPathsInBackend } from './draft-backend'
+import { readConversationDraft, readDraftFacts, type ConversationDraftPreview, type DraftFiling } from './draft-preview'
+import { draftFileName, draftFileType, filedExtension, type DraftFileType } from './draft-media'
+import { fileAgentFileDraft } from '@/lib/documents/agent-file'
+import { REFUSED_AGENT_FILE_TYPES } from '@/lib/documents/agent-file-types'
+import { findProjectFolder, findRootProjectFolderByName } from '@/lib/projects/folder-service'
+import { GENERATED_DOCUMENT_FOLDER_NAME } from '@/lib/documents/generated-folder'
+import { documentNameMatchKey } from '@/lib/documents/name-match'
+import { fileDraftToPersonalShelf, personalFolderName } from './personal-draft-filing'
+import { filingReleaseOf } from './confidential-release'
+import type { FiledAgentDocumentDraft } from '@/lib/documents/agent-document'
 import type { Locale } from '@/i18n/config'
+import {
+  fileAsRevision,
+  legacyFiling,
+  readDraftWork,
+  recordFiling,
+  refile,
+  unchangedFiling,
+  type RefiledDraft,
+  type RefilingContext,
+} from './draft-refiling'
 
 export const MAX_FILING_REF_CHARS = 200
 export const MAX_FILING_TITLE_CHARS = 200
@@ -40,23 +54,25 @@ function filingHash(conversationId: string, path: string): string {
   return createHash('sha256').update(`${conversationId}\0${path}`).digest('hex').slice(0, 8)
 }
 
-export function filingReference(conversationId: string, path: string): string {
-  const normalized = normalizeDraftPath(path)
-  const raw = `${conversationId}-${filingSlug(normalized)}`
-  if (raw.length <= MAX_FILING_REF_CHARS) return raw
-  // PAIRED CHANGE: the agent tier mints the same reference
-  // (`packages/agent/src/agent/tools/documents/register.py::filing_reference`), which
-  // truncates the same way, over the same normalized path, with the same hash
-  // suffix. Change this truncation or the hash and change that side in the same
-  // commit: long keys would otherwise diverge and a browser filing would land
-  // beside the agent's document as a duplicate.
-  const suffix = `-${filingHash(conversationId, normalized)}`
-  return `${raw.slice(0, MAX_FILING_REF_CHARS - suffix.length)}${suffix}`
+function fileNameReference(conversationId: string, path: string): string {
+  return `${conversationId}-${filingSlug(path)}`
 }
 
-function sameTitle(a: string, b: string): boolean {
-  const key = (value: string): string => value.normalize('NFC').trim().toLowerCase()
-  return key(a) === key(b)
+export function filingReference(conversationId: string, path: string): string {
+  const normalized = normalizeDraftPath(path)
+  const suffix = `-${filingHash(conversationId, normalized)}`
+  return `${fileNameReference(conversationId, normalized).slice(0, MAX_FILING_REF_CHARS - suffix.length)}${suffix}`
+}
+
+async function filingByFileNameAlone(context: RefilingContext): Promise<DraftFiling | null> {
+  const { conversationId, path } = context
+  const ref = fileNameReference(conversationId, path)
+  const filed = await legacyFiling(context, ref)
+  if (!filed) return null
+  const namesakes = (await listDraftPathsInBackend(conversationId)).filter(
+    (other) => fileNameReference(conversationId, normalizeDraftPath(other)) === ref,
+  )
+  return namesakes.length > 1 ? null : filed
 }
 
 function fallbackTitle(path: string): string {
@@ -64,30 +80,48 @@ function fallbackTitle(path: string): string {
   return name.trim() || 'Entwurf'
 }
 
-/**
- * The same-name veto's scan: every project document whose SHOWN name already
- * equals the draft's title — the thing a reader would confuse.
- *
- * Paginated, page by page: the repository bounds every listing
- * (`DOCUMENT_LIST_LIMIT`), so a single page misses the veto past 500 rows and
- * files the duplicate this exists to stop. Stops at the first short page; a
- * concurrent create landing mid-scan is found by the next filing, not this one.
- */
+// eslint-disable-next-line no-control-regex -- control characters are what the name loses
+const UNSAFE_NAME_CHARACTERS = /[\u0000-\u001f\u007f]/g
+
+export function filingName(input: string, extension: string): string {
+  const cleaned = input.replace(UNSAFE_NAME_CHARACTERS, '').replace(/[/\\]+/g, '-').replace(/\s+/g, ' ').trim()
+  const suffix = `.${extension}`
+  const stem = (cleaned.toLowerCase().endsWith(suffix) ? cleaned.slice(0, -suffix.length) : cleaned)
+    .replace(/^[.\s]+/, '')
+    .trim()
+  const validated = validateDocumentName(stem === '' ? '' : `${stem}${suffix}`)
+  if (!validated.ok) throw new BadRequestError('The file name is not usable', { reason: 'invalid-name', name: validated.reason })
+  return validated.value
+}
+
+type Destination = { kind: 'default' } | { kind: 'chosen'; folderId: string | null }
+
+async function destinationFolderId(
+  projectId: string,
+  organizationId: string,
+  destination: Destination,
+): Promise<string | null | undefined> {
+  if (destination.kind === 'chosen') return destination.folderId
+  return (await findRootProjectFolderByName(projectId, GENERATED_DOCUMENT_FOLDER_NAME, organizationId))?.id
+}
+
 async function findSameTitleDocument(
   projectId: string,
   organizationId: string,
   title: string,
+  destination: Destination,
 ): Promise<DocumentListRow | null> {
+  const folderId = await destinationFolderId(projectId, organizationId, destination)
+  if (folderId === undefined) return null
+  const key = documentNameMatchKey(title)
   let offset = 0
   for (;;) {
-    // What the model already knows of: a held file's name is not the agent's
-    // to collide with or learn of (ADR-0086).
     const rows = await listProjectDocuments(projectId, organizationId, {
       limit: DOCUMENT_LIST_LIMIT,
       offset,
       reader: SCREENED_ONLY,
     })
-    const clash = rows.find((row) => sameTitle(documentDisplayName(row), title))
+    const clash = rows.find((row) => (row.folderId ?? null) === folderId && documentNameMatchKey(documentDisplayName(row)) === key)
     if (clash) return clash
     if (rows.length < DOCUMENT_LIST_LIMIT) return null
     offset += rows.length
@@ -97,16 +131,134 @@ async function findSameTitleDocument(
 export interface FileConversationDraftInput {
   path: string
   title?: string
+  name?: string
+  folderId?: string | null
+  folder?: string
   force?: boolean
-  /** The language of a refusal (a thread that drew on a restricted folder, ADR-0087). */
+  as?: 'own' | 'revision'
+  overChanges?: boolean
+  overNewer?: 'warn' | 'accept'
+  changeNote?: string
+  release?: boolean
   locale?: Locale
+  actingHuman?: false
 }
 
-export interface FiledConversationDraft {
-  documentId: string
-  versionId: string
-  state: DocumentVersionState
-  alreadyFiled: boolean
+export type DraftFilingOutcome = 'filed' | RefiledDraft['outcome']
+
+export type FiledConversationDraft = Omit<RefiledDraft, 'outcome'> & { outcome: DraftFilingOutcome }
+
+async function folderNameOf(projectId: string, organizationId: string, folderId: string | null): Promise<string | null> {
+  if (folderId === null) return null
+  return (await findProjectFolder(projectId, folderId, organizationId))?.name ?? null
+}
+
+function refuseUnfileable(type: DraftFileType): void {
+  if (type.filing !== 'refused') return
+  throw new UnprocessableError(
+    REFUSED_AGENT_FILE_TYPES[type.contentType] ??
+      'Only Word, Excel, PowerPoint, PDF, SVG, PNG and Markdown drafts can be filed into the project.',
+    { reason: 'not-fileable', format: type.format, extension: type.extension },
+  )
+}
+
+interface FilingTarget extends RefilingContext {
+  ref: string
+  title: string
+  name?: string
+  folderId?: string | null
+}
+
+async function fileDraftContent(target: FilingTarget): Promise<FiledAgentDocumentDraft> {
+  const common = {
+    op: 'file' as const,
+    session: target.session,
+    projectId: target.projectId,
+    ref: target.ref,
+    title: target.title,
+    folderId: target.folderId,
+    request: target.request,
+    actingHuman: target.actingHuman,
+    originConversationId: target.conversationId,
+    locale: target.locale,
+    release: target.release,
+  }
+  const work = await readDraftWork(target.session, target.conversationId, target.path, target.type)
+  if (work.kind === 'file') {
+    return fileAgentFileDraft({
+      ...common,
+      filename: target.name ?? draftFileName(target.path),
+      contentType: work.file.contentType,
+      bytes: work.file.bytes,
+    })
+  }
+  return fileAgentDocumentDraft({ ...common, content: work.content })
+}
+
+async function destinationOf(
+  context: RefilingContext,
+  input: FileConversationDraftInput,
+): Promise<string | null | undefined> {
+  if (input.folderId !== undefined) {
+    if (input.folder !== undefined) {
+      throw new BadRequestError('Give either folderId or folder, not both', { reason: 'two-folders' })
+    }
+    return input.folderId
+  }
+  return agentDestination(context.session, context.projectId, {
+    folder: input.folder,
+    sourceDocumentId: context.facts.derivedFrom?.documentId,
+  })
+}
+
+async function fileNew(
+  context: RefilingContext,
+  input: FileConversationDraftInput,
+  ref: string,
+): Promise<FiledConversationDraft> {
+  const { session, projectId, path, type, facts } = context
+  const title =
+    input.name === undefined ? (input.title ?? '').trim() || fallbackTitle(path) : filingName(input.name, filedExtension(type))
+  if (title.length > MAX_FILING_TITLE_CHARS) throw new BadRequestError('Title is too long')
+  const folderId = await destinationOf(context, input)
+  const destination: Destination = folderId === undefined ? { kind: 'default' } : { kind: 'chosen', folderId }
+
+  if (!input.force) {
+    const clash = await findSameTitleDocument(projectId, session.organizationId, title, destination)
+    if (clash) {
+      throw new ConflictError('A document with this title is already in the folder it would be filed into', {
+        reason: 'same-name',
+        documentId: clash.id,
+        displayName: documentDisplayName(clash),
+      })
+    }
+  }
+
+  const filed = await fileDraftContent({
+    ...context,
+    ref,
+    title,
+    name: input.name === undefined ? undefined : title,
+    folderId,
+  })
+  await recordFiling(context, filed.documentId, filed.version)
+  return {
+    documentId: filed.documentId,
+    versionId: filed.version.id,
+    state: filed.version.state,
+    alreadyFiled: filed.alreadyFiled,
+    folderId: filed.folderId,
+    folderName: await folderNameOf(projectId, session.organizationId, filed.folderId),
+    outcome: filed.alreadyFiled ? 'unchanged' : 'filed',
+    versionNumber: filed.version.versionNumber ?? null,
+    draftVersion: facts.version,
+    revisionOf: null,
+  }
+}
+
+function ownReference(ref: string, filedDocumentId: string): string {
+  const suffix = `-${createHash('sha256').update(filedDocumentId).digest('hex').slice(0, 8)}`
+  return `${ref.slice(0, MAX_FILING_REF_CHARS - suffix.length)}${suffix}`
 }
 
 export async function fileConversationDraft(
@@ -119,70 +271,89 @@ export async function fileConversationDraft(
 
   const conversation = await findConversationInOrg(conversationId, session.organizationId)
   if (!conversation) throw new NotFoundError()
-  if (!conversation.projectId) {
-    throw new UnprocessableError('This conversation has no project to file into')
-  }
-  const projectId = conversation.projectId
-
-  // Normalized ONCE, reused for the read, the title fallback and the
-  // reference: the raw card path carries fringe (a leading `/`, whitespace)
-  // that must reach none of the three. A ref minted from the raw path misses
-  // the agent's row, and a title fallen back from it misses the veto below —
-  // both as a duplicate document.
   const path = normalizeDraftPath(input.path)
-  const draft = await readConversationDraft(session, conversationId, path)
+  const type = draftFileType(path)
+  refuseUnfileable(type)
 
-  const title = (input.title ?? '').trim() || fallbackTitle(path)
-  if (title.length > MAX_FILING_TITLE_CHARS) {
-    throw new BadRequestError('Title is too long')
-  }
+  const facts = await readDraftFacts(session, conversationId, path)
   const ref = filingReference(conversationId, path)
-
-  const refHit = await findDocumentAuthoredByRef(ref, session.organizationId, projectId, 'agent_document')
-  if (refHit) {
-    const open = await findOpenVersion(refHit.id, session.organizationId)
-    if (open && (open.state === 'draft' || open.state === 'changes_requested')) {
-      return { documentId: refHit.id, versionId: open.id, state: open.state, alreadyFiled: true }
-    }
-    throw new ConflictError('This draft has already been filed and is no longer a draft', {
-      reason: 'already-submitted',
-    })
-  }
-
-  if (!input.force) {
-    // The reference above already returned, so any match here is an unrelated
-    // document, never this draft's own row — filing never versions onto one.
-    const clash = await findSameTitleDocument(projectId, session.organizationId, title)
-    if (clash) {
-      throw new ConflictError('A document with this title is already in the project', {
-        reason: 'same-name',
-        documentId: clash.id,
-        displayName: documentDisplayName(clash),
+  const release = filingReleaseOf(session, input.release === true, request)
+  if (!conversation.projectId) {
+    if (input.actingHuman === false) {
+      throw new UnprocessableError('This conversation has no project, so a draft cannot be filed into project files', {
+        reason: 'no-project',
       })
     }
+    return fileDraftToPersonalShelf(
+      { session, conversationId, path, type, facts, request, locale: input.locale, release },
+      input,
+      ref,
+      filingName,
+    )
+  }
+  const projectId = conversation.projectId
+  const context: RefilingContext = {
+    session,
+    conversationId,
+    projectId,
+    path,
+    type,
+    facts,
+    request,
+    locale: input.locale,
+    release,
+    actingHuman: input.actingHuman,
   }
 
-  // No serialized admission here, deliberately (deferred): concurrent presses
-  // for the SAME reference converge through the ref probe above — the second
-  // gets `alreadyFiled`, never a second document — so the only race left is
-  // two different references filing one title in the same instant. Closing
-  // that needs a lock or a partial unique index on the shown name, a bigger
-  // change than this veto; filing is a low-contention human gesture, so the
-  // scan above is the decided scope.
-  const filed = await fileAgentDocumentDraft({
-    session,
-    projectId,
-    ref,
-    title,
-    content: draft.content,
-    request,
-    originConversationId: conversationId,
-    locale: input.locale,
-  })
-  return {
-    documentId: filed.documentId,
-    versionId: filed.version.id,
-    state: filed.version.state,
-    alreadyFiled: filed.alreadyFiled,
+  const nameOf = (folderId: string | null) => folderNameOf(projectId, session.organizationId, folderId)
+  if (input.as === 'revision') return fileAsRevision(context, input, nameOf)
+  const filed = facts.filing ?? (await legacyFiling(context, ref)) ?? (await filingByFileNameAlone(context))
+  if (filed && input.as !== 'own') {
+    const refiled = await refile(context, filed, input, nameOf)
+    if (refiled) return refiled
+    return fileNew(context, input, ownReference(ref, filed.documentId))
   }
+  return fileNew(context, input, filed ? ownReference(ref, filed.documentId) : ref)
+}
+
+export type StandingFiling = Omit<FiledConversationDraft, 'draftVersion'> & { draftVersion?: number }
+
+export type DraftWithFiling = Omit<ConversationDraftPreview, 'filing'> & { filing: StandingFiling | null }
+
+async function standingFiling(
+  session: AuthorizedSession,
+  conversationId: string,
+  path: string,
+  recorded: DraftFiling | null,
+): Promise<StandingFiling | null> {
+  const conversation = await findConversationInOrg(conversationId, session.organizationId)
+  if (!conversation) throw new NotFoundError()
+  const { projectId } = conversation
+  const filed =
+    recorded ??
+    (projectId
+      ? await legacyFiling(
+          { session, conversationId, projectId, type: draftFileType(path) },
+          filingReference(conversationId, path),
+        )
+      : null)
+  if (!filed) return null
+  const nameOf = (folderId: string | null) =>
+    projectId ? folderNameOf(projectId, session.organizationId, folderId) : personalFolderName(session, folderId)
+  try {
+    const { draftVersion, ...place } = await unchangedFiling(session, filed, filed.filedAtVersion, nameOf)
+    return draftVersion > 0 ? { ...place, draftVersion } : place
+  } catch (error) {
+    if (error instanceof NotFoundError) return null
+    throw error
+  }
+}
+
+export async function readDraftWithFiling(
+  session: AuthorizedSession,
+  conversationId: string,
+  path: string,
+): Promise<DraftWithFiling> {
+  const draft = await readConversationDraft(session, conversationId, path)
+  return { ...draft, filing: await standingFiling(session, conversationId, normalizeDraftPath(path), draft.filing) }
 }

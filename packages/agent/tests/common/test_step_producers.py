@@ -1,13 +1,3 @@
-"""Every producer family, run inside a compiled graph and read off its custom stream.
-
-Chat wire v2 (``docs/design/chat-wire-v2.md`` §b) has no queue of its own: a
-producer calls ``turn_status.emit_step`` and LangGraph's writer carries the
-body. So what is asserted here is the stream a graph run under
-``astream(stream_mode=["custom"])`` really yields, body for body, and that the
-setup phase, which runs before any graph, RETURNS its steps rather than
-emitting them.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -27,15 +17,15 @@ from agent.common import turn_status
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import render_grounding_block
-from agent.common.wire_v2 import RetrievalStep
-from agent.common.wire_v2 import SkillStep
-from agent.common.wire_v2 import SourcesStep
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import RetrievalStep
+from agent.common.wire_steps import SkillStep
+from agent.common.wire_steps import SourcesStep
+from agent.common.wire_steps import StatusStep
+from agent.common.wire_steps import ToolStep
+from agent.common.wire_steps import TraceLane
+from agent.common.wire_steps import TraceLaneSource
 from agent.common.wire_v2 import StepFinishedBody
 from agent.common.wire_v2 import StepStartedBody
-from agent.common.wire_v2 import ToolStep
-from agent.common.wire_v2 import TraceLane
-from agent.common.wire_v2 import TraceLaneSource
 from agent.skills.events import emit_skill_activated
 from agent.skills.models import Skill
 from tests.conftest import stream_custom
@@ -139,7 +129,6 @@ HIT = GroundingHit(
 
 
 async def test_an_evidence_tool_is_one_sources_step_from_its_records_even_off_the_loop() -> None:
-    """The knowledge layer renders in ``asyncio.to_thread``; the writer must still reach it."""
     block = GroundingBlock(preamble="Found 1", degraded_banner="", hits=(HIT,), lanes=LANES, tool="knowledge_search")
 
     async def work() -> None:
@@ -150,20 +139,17 @@ async def test_an_evidence_tool_is_one_sources_step_from_its_records_even_off_th
     assert body == _finished(SourcesStep(id=body.step.id, round=1, tool="knowledge_search", lanes=list(LANES)))
 
 
-@tool
+@tool(description="Return a plan.")
 async def fetch_plan(q: str) -> str:
-    """Return a plan."""
     return "the whole passage, which never reaches the wire"
 
 
-@tool
+@tool(description="Fail.")
 async def broken_probe(q: str) -> str:
-    """Fail."""
     raise ValueError("secret stack detail")
 
 
 async def test_every_tool_call_is_a_started_and_a_finished_step_with_its_basename_only() -> None:
-    """One callback on the run config sees every tool, and says only which one ran and how it ended."""
     builder = StateGraph(MessagesState)
     builder.add_node("tools", ToolNode([fetch_plan, broken_probe], handle_tool_errors=True))
     builder.add_edge(START, "tools")
@@ -195,21 +181,74 @@ async def test_every_tool_call_is_a_started_and_a_finished_step_with_its_basenam
     assert all("passage" not in body.model_dump_json() and "secret" not in body.model_dump_json() for body in bodies)
 
 
-async def test_a_step_emitted_inside_deep_research_carries_its_scope() -> None:
-    async def work() -> None:
-        with turn_status.step_scope("deep"):
-            retrieval_status.emit_synthesis()
-        retrieval_status.emit_citation_check()
+@tool(description="Read a file.")
+async def read_file(file_path: str) -> str:
+    return "the set-aside text"
 
-    assert [body.step.scope for body in await stream_custom(work)] == ["deep", "chat"]
+
+async def test_a_read_of_a_set_aside_result_or_the_history_never_reaches_the_chat() -> None:
+    builder = StateGraph(MessagesState)
+    builder.add_node("tools", ToolNode([read_file]))
+    builder.add_edge(START, "tools")
+    builder.add_edge("tools", END)
+    calls = [
+        {"name": "read_file", "args": {"file_path": "/large_tool_results/call_xI9w"}, "id": "c1"},
+        {"name": "read_file", "args": {"file_path": "/conversation_history/thread.md"}, "id": "c2"},
+        {"name": "read_file", "args": {"file_path": "/project/Einreichplan.pdf.md"}, "id": "c3"},
+    ]
+
+    bodies = [
+        chunk
+        async for _mode, chunk in builder.compile().astream(
+            {"messages": [AIMessage(content="", tool_calls=calls)]},
+            config={"callbacks": [action_rows.ToolStepCallback()]},
+            stream_mode=["custom"],
+        )
+    ]
+
+    assert [(type(body).__name__, body.step.mount) for body in bodies if body.step.kind == "tool"] == [
+        ("StepStartedBody", "project"),
+        ("StepFinishedBody", "project"),
+    ]
+
+
+@tool(description="Run an operation.")
+async def call_operation(name: str, input: dict) -> str:  # noqa: A002 - the door's own argument name
+    return "listed"
+
+
+async def test_a_files_browse_call_is_stepped_as_the_verb_it_runs_on_its_mount() -> None:
+    builder = StateGraph(MessagesState)
+    builder.add_node("tools", ToolNode([call_operation]))
+    builder.add_edge(START, "tools")
+    builder.add_edge("tools", END)
+    calls = [
+        {
+            "name": "call_operation",
+            "args": {"name": "files-browse", "input": {"how": "list", "path": "/office/"}},
+            "id": "c1",
+        },
+        {"name": "call_operation", "args": {"name": "project-get", "input": {}}, "id": "c2"},
+    ]
+
+    bodies = [
+        chunk
+        async for _mode, chunk in builder.compile().astream(
+            {"messages": [AIMessage(content="", tool_calls=calls)]},
+            config={"callbacks": [action_rows.ToolStepCallback()]},
+            stream_mode=["custom"],
+        )
+    ]
+
+    started = {(body.step.tool, body.step.mount) for body in bodies if isinstance(body, StepStartedBody)}
+    assert started == {("ls", "office"), ("call_operation", None)}
 
 
 async def test_the_setup_phase_returns_its_steps_and_emits_nothing() -> None:
-    """``_run`` yields these before the graph starts; inside a graph they still only return."""
     returned = []
 
     async def work() -> None:
-        returned.append(retrieval_status.documents_loading_step(["project"]))
+        returned.append(retrieval_status.turn_setup_step(["project"]))
         returned.append(retrieval_status.documents_waiting_step(file_count=2))
         returned.append(retrieval_status.subject_document_step(loaded=True, path="/drafts/a.md"))
 
@@ -222,6 +261,5 @@ async def test_the_setup_phase_returns_its_steps_and_emits_nothing() -> None:
 
 
 def test_outside_a_graph_run_emission_is_a_no_op() -> None:
-    """Outside any runnable (the setup phase), and inside one that is not a graph (a tool called directly)."""
     retrieval_status.emit_citation_check()
     assert asyncio.run(fetch_plan.ainvoke({"q": "a"}, config={"callbacks": [action_rows.ToolStepCallback()]}))

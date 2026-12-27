@@ -1,9 +1,3 @@
-"""Range operators in the filter grammar, and the tenancy boundary a ranged read keeps.
-
-No server needed: the filters are compiled and inspected, and ``reads.fetch_from`` runs against a
-stand-in store that applies the scope condition the way Qdrant does.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -12,12 +6,10 @@ import pytest
 from knowledge_layer.vector_store import reading_as as vector_store_reading_as
 from knowledge_layer.vector_store import reads
 from knowledge_layer.vector_store import schema
-from knowledge_layer.vector_store import scope as scope_module
 from knowledge_layer.vector_store import scope_filter
 from knowledge_layer.vector_store import translate
 from qdrant_client import models
 
-# The structural reads carry the office they read as (``reading_office.office_read``).
 pytestmark = pytest.mark.usefixtures("reads_as_an_office")
 
 
@@ -47,25 +39,12 @@ class TestRangeOperators:
         assert [condition.range for condition in _conditions(flt)] == [models.Range(gte=4), models.Range(lte=6)]
 
     def test_a_range_on_a_keyword_field_raises(self):
-        with pytest.raises(ValueError, match="needs an integer or datetime field"):
+        with pytest.raises(ValueError, match="needs an integer field"):
             translate({"file_name": {"$gte": "a"}})
-
-    def test_a_range_on_a_boolean_field_raises(self):
-        with pytest.raises(ValueError, match="needs an integer or datetime field"):
-            translate({"superseded": {"$lt": 1}})
 
     def test_a_range_needs_a_number(self):
         with pytest.raises(ValueError, match="needs a number"):
             translate({"reading_order": {"$gte": "vier"}})
-
-    def test_a_datetime_field_compiles_to_a_datetime_range(self, monkeypatch):
-        monkeypatch.setattr(schema, "DATETIME_FIELDS", ("indexed_on",))
-        monkeypatch.setattr(scope_module, "DATETIME_FIELDS", ("indexed_on",))
-        monkeypatch.setattr(scope_module, "INDEXED_FIELDS", scope_module.INDEXED_FIELDS | {"indexed_on"})
-
-        (condition,) = _conditions(translate({"indexed_on": {"$gte": "2026-01-01T00:00:00Z"}}))
-
-        assert condition.range == models.DatetimeRange(gte="2026-01-01T00:00:00Z")
 
     def test_two_operators_in_one_condition_stay_refused(self):
         with pytest.raises(ValueError, match="Unsupported metadata filter condition"):
@@ -84,7 +63,7 @@ class TestTenancy:
     def test_a_range_cannot_stand_in_for_the_scope(self):
         with pytest.raises(ValueError, match="at least one non-empty scope"):
             scope_filter([], {"reading_order": {"$gte": 0}})
-        with pytest.raises(ValueError, match="needs an integer or datetime field"):
+        with pytest.raises(ValueError, match="needs an integer field"):
             translate({"scope": {"$gte": 0}})
 
 
@@ -95,8 +74,6 @@ class _Record:
 
 
 class _Store:
-    """Stands in for the Qdrant store: ``scroll`` applies the scope and the one bound ``fetch_from`` adds."""
-
     def __init__(self, records: list[_Record]):
         self.records = records
         self.calls: list[tuple[str, Any]] = []
@@ -137,7 +114,6 @@ def _payload(chunk_id: str, page: int, ordinal: int | None, text: str = "t") -> 
 
 
 def _at(page: int, ordinal: int, chunk_id: str) -> tuple:
-    """The ``document_position`` of a numbered chunk with no section structure."""
     return (page, 0, 0, 0, 0, ordinal, chunk_id)
 
 
@@ -160,7 +136,6 @@ def test_fetch_from_continues_after_the_start_in_document_order(monkeypatch):
 
 
 def test_fetch_from_reads_only_the_scope_it_is_asked_for(monkeypatch):
-    """The start position narrows within a scope; it cannot reach the same file name in another one."""
     records = [
         _Record("proj_a", _payload("mine", 4, 0, "mine")),
         _Record("proj_b", _payload("theirs", 4, 1, "theirs")),
@@ -178,24 +153,26 @@ def _place(payload: dict[str, Any], **structure: int) -> dict[str, Any]:
     return {**payload, **structure}
 
 
-def test_fetch_from_compares_the_key_it_sorts_by_so_a_table_part_out_of_ordinal_order_is_kept(monkeypatch):
-    """Page 5 sorts [text 4, text 5, table part 3]: a cursor after text 4 must still reach table part 3."""
+def test_two_tables_of_one_page_are_read_one_after_the_other_where_they_stand(monkeypatch):
     records = [
-        _Record("proj_a", _payload("t4", 5, 4)),
-        _Record("proj_a", _payload("t5", 5, 5)),
-        _Record("proj_a", _place(_payload("table", 5, 3), table_part=2)),
+        _Record("proj_a", _payload("clause", 5, 3)),
+        _Record("proj_a", _place(_payload("first-1", 5, 4), table_part=1)),
+        _Record("proj_a", _place(_payload("first-2", 5, 5), table_part=2)),
+        _Record("proj_a", _payload("next clause", 5, 6)),
+        _Record("proj_a", _place(_payload("second-1", 5, 7), table_part=1)),
+        _Record("proj_a", _place(_payload("second-2", 5, 8), table_part=2)),
     ]
     monkeypatch.setattr(reads, "get_store", lambda: _Store(records))
-    ordered = reads.in_document_order([reads._hit(record) for record in records])
-    assert [hit.chunk_id for hit in ordered] == ["t4", "t5", "table"]
+    ordered = reads.in_document_order([reads._hit(record) for record in reversed(records)])
+    names = ["clause", "first-1", "first-2", "next clause", "second-1", "second-2"]
+    assert [hit.chunk_id for hit in ordered] == names
 
-    hits = reads.fetch_from("proj_a", None, reads._document_key(ordered[0]), 10)
+    hits = reads.fetch_from("proj_a", None, reads._document_key(ordered[2]), 10)
 
-    assert [hit.chunk_id for hit in hits] == ["t5", "table"]
+    assert [hit.chunk_id for hit in hits] == names[3:]
 
 
 def test_fetch_from_does_not_end_a_read_at_an_unnumbered_chunk_of_an_earlier_section(monkeypatch):
-    """Unnumbered (section 1), numbered 7 (section 2), unnumbered (section 3): a cut after the first loses neither."""
     records = [
         _Record("proj_a", _place(_payload("u1", 5, None), section_order=1)),
         _Record("proj_a", _place(_payload("n7", 5, 7), section_order=2)),

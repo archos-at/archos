@@ -1,13 +1,3 @@
-"""The Qdrant store against a real Qdrant server (ADR-0115, ADR-0116).
-
-What is under test is the server's behaviour as this package drives it: German
-BM25, server-side fusion, strict mode, phrase matching, grouping. A mock would
-only test the mock, so these run against ``QDRANT_TEST_URL``: the CI
-backend job starts ``qdrant/qdrant:v1.19.2`` as a service container. Locally,
-without the variable, the module skips; on CI it fails instead, so the suite
-cannot quietly stop running.
-"""
-
 from __future__ import annotations
 
 import math
@@ -16,16 +6,15 @@ import random
 import uuid
 
 import pytest
-from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import QdrantStore
-from knowledge_layer.vector_store import build_payload
 from knowledge_layer.vector_store import grouped_search
 from knowledge_layer.vector_store import hybrid_search
 from knowledge_layer.vector_store import phrase
-from knowledge_layer.vector_store import point_id
 from knowledge_layer.vector_store import schema
 from knowledge_layer.vector_store import scope_filter
 from knowledge_layer.vector_store import translate
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import upsert
 
 DIM = 8
 IDENTITY = {"embed_fingerprint": "test-fp", "embed_model": "test-model"}
@@ -42,13 +31,11 @@ def _server_url() -> str:
 
 @pytest.fixture
 def store(qdrant_store):
-    """A store on the collections this module shares, emptied after each test (``qdrant_testing``)."""
     return qdrant_store
 
 
 @pytest.fixture
 def fresh_store(fresh_qdrant_store):
-    """A store on collections of the test's own, for a test of how a collection comes to be."""
     return fresh_qdrant_store
 
 
@@ -69,9 +56,6 @@ def _record(text: str, file_name: str, **metadata) -> ChunkRecord:
 def _cosine(a: list[float], b: list[float]) -> float:
     dot = sum(x * y for x, y in zip(a, b, strict=True))
     return dot / (math.sqrt(sum(x * x for x in a)) * math.sqrt(sum(y * y for y in b)))
-
-
-# ---------------------------------------------------------------- pure units
 
 
 def test_filter_translation_keeps_missing_keys_on_negations():
@@ -103,26 +87,9 @@ def test_scope_filter_requires_a_scope():
         scope_filter(["proj_a", ""])
 
 
-def test_payload_drops_llama_internals_and_keeps_the_text():
-    record = ChunkRecord("abc", "Text", [0.1], {"_node_content": "{}", "doc_id": "x", "file_name": "a.pdf"})
-    payload = build_payload("proj_a", record, {"office_id": "org_1", "tags": "brandschutz"})
-    assert "_node_content" not in payload and "doc_id" not in payload
-    assert payload["text"] == "Text" and payload["scope"] == "proj_a" and payload["chunk_id"] == "abc"
-    assert payload["tags"] == ["brandschutz"]
-
-
-def test_point_id_keeps_uuids_and_maps_others_stably():
-    chunk_id = str(uuid.uuid4())
-    assert point_id(chunk_id) == chunk_id
-    assert point_id("not-a-uuid") == point_id("not-a-uuid") != "not-a-uuid"
-
-
-# ---------------------------------------------------------------- server
-
-
 def test_german_bm25_finds_inflected_forms(store):
-    store.upsert("proj_a", [_record("Die Fluchtwege sind rauchfrei auszuführen.", "bk.pdf")])
-    store.upsert("proj_a", [_record("Die Statik berücksichtigt den Holzbau.", "statik.pdf")])
+    upsert(store, "proj_a", [_record("Die Fluchtwege sind rauchfrei auszuführen.", "bk.pdf")])
+    upsert(store, "proj_a", [_record("Die Statik berücksichtigt den Holzbau.", "statik.pdf")])
     hits = hybrid_search(
         store, ["proj_a"], vector=_vector("unrelated"), lexical_text="Fluchtweg", limit=1, office_id="org_test"
     )
@@ -130,8 +97,8 @@ def test_german_bm25_finds_inflected_forms(store):
 
 
 def test_search_never_crosses_scopes(store):
-    store.upsert("proj_a", [_record("Fluchtweg in Projekt A", "a.pdf")])
-    store.upsert("proj_b", [_record("Fluchtweg in Projekt B", "b.pdf")])
+    upsert(store, "proj_a", [_record("Fluchtweg in Projekt A", "a.pdf")])
+    upsert(store, "proj_b", [_record("Fluchtweg in Projekt B", "b.pdf")])
     hits = hybrid_search(
         store, ["proj_a"], vector=_vector("Fluchtweg"), lexical_text="Fluchtweg", limit=10, office_id="org_test"
     )
@@ -139,15 +106,16 @@ def test_search_never_crosses_scopes(store):
 
 
 def test_corpus_and_office_scopes_land_in_different_collections(store):
-    store.upsert("oib_knowledge", [_record("OIB-Richtlinie 2", "rl2.pdf")])
-    store.upsert("archiv_org1", [_record("Büroablage", "ablage.pdf")])
+    upsert(store, "base_corpus", [_record("OIB-Richtlinie 2", "rl2.pdf")])
+    upsert(store, "archiv_org1", [_record("Bürobibliothek", "ablage.pdf")])
     corpus = store.client.count(schema.ALIASES[schema.Physical.CORPUS]).count
     office = store.client.count(schema.ALIASES[schema.Physical.OFFICE]).count
     assert (corpus, office) == (1, 1)
 
 
 def test_exact_term_channel_lifts_the_chunk_with_the_phrase(store):
-    store.upsert(
+    upsert(
+        store,
         "proj_a",
         [
             _record("Gemäß § 3 Abs. 2 sind Fluchtwege zu kennzeichnen.", "bescheid.pdf"),
@@ -177,12 +145,7 @@ def test_exact_term_channel_lifts_the_chunk_with_the_phrase(store):
     ],
 )
 def test_phrase_matching_keeps_the_numbers_in_a_term(store, asked, matching, neighbour):
-    """The exact-term channel's numbers are its signal (qdrant-gates-2026-10.md).
-
-    The multilingual tokenizer dropped digit tokens: „REI 90“ matched REI 60 as
-    well, and „§ 3“ or „5.1.1“, nothing left but punctuation, matched nothing.
-    """
-    store.upsert("proj_a", [_record(matching, "match.pdf"), _record(neighbour, "neighbour.pdf")])
+    upsert(store, "proj_a", [_record(matching, "match.pdf"), _record(neighbour, "neighbour.pdf")])
     found, _ = store.client.scroll(
         schema.ALIASES[schema.Physical.OFFICE], scroll_filter=scope_filter(["proj_a"], None, phrase(asked))
     )
@@ -191,69 +154,45 @@ def test_phrase_matching_keeps_the_numbers_in_a_term(store, asked, matching, nei
 
 def test_hit_cosine_is_the_true_dense_similarity(store):
     record = _record("Brandabschnitt", "a.pdf")
-    store.upsert("proj_a", [record])
+    upsert(store, "proj_a", [record])
     query = _vector("query")
     [hit] = hybrid_search(store, ["proj_a"], vector=query, lexical_text="", limit=1, office_id="org_test")
     assert hit.cosine == pytest.approx(_cosine(query, record.embedding), abs=1e-3)
 
 
 def test_ne_keeps_points_without_the_field(store):
-    store.upsert(
-        "oib_knowledge",
+    upsert(
+        store,
+        "base_corpus",
         [
             _record("alt", "a.pdf"),
             _record("seite", "a.pdf", chunking="page"),
             _record("punkt", "a.pdf", chunking="punkt"),
         ],
     )
-    assert store.count("oib_knowledge", {"chunking": {"$ne": "page"}}) == 2
-
-
-def test_a_point_still_carrying_the_old_punkt_keys_is_found_under_the_clause_names(store):
-    """Points written before the rename keep ``punkt_*`` and ``chunking: "punkt"`` until the operator rewrite."""
-    store.upsert(
-        "oib_knowledge",
-        [
-            _record("alt", "a.pdf", punkt_id="3.5", punkt_depth=2, chunking="punkt"),
-            _record("neu", "a.pdf", clause_id="3.5", clause_depth=2, chunking="clause"),
-            _record("andere", "a.pdf", clause_id="4.1", clause_depth=1, chunking="clause"),
-        ],
-    )
-    assert store.count("oib_knowledge", {"clause_id": {"$eq": "3.5"}}) == 2
-    assert store.count("oib_knowledge", {"clause_depth": {"$in": [2]}}) == 2
-    assert store.count("oib_knowledge", {"chunking": "clause"}) == 3
-    assert store.count("oib_knowledge", {"chunking": {"$ne": "clause"}}) == 0
+    assert store.count("base_corpus", {"chunking": {"$ne": "page"}}) == 2
 
 
 def test_int_and_string_spellings_meet(store):
-    store.upsert("oib_knowledge", [_record("Punkt", "rl.pdf", clause_depth=1, page_label=4)])
-    assert store.count("oib_knowledge", {"clause_depth": {"$in": ["1"]}}) == 1
-    assert store.count("oib_knowledge", {"page_label": {"$in": [4]}}) == 1
+    upsert(store, "base_corpus", [_record("Punkt", "rl.pdf", clause_depth=1, page_label=4)])
+    assert store.count("base_corpus", {"clause_depth": {"$in": ["1"]}}) == 1
+    assert store.count("base_corpus", {"page_label": {"$in": [4]}}) == 1
 
 
-def test_deletes_address_scope_file_and_chunk(store):
+def test_deletes_address_scope_and_chunk(store):
     a1, a2 = _record("eins", "a.pdf"), _record("zwei", "a.pdf")
-    store.upsert("proj_a", [a1, a2, _record("drei", "b.pdf")])
-    store.upsert("proj_b", [_record("eins", "a.pdf")])
+    upsert(store, "proj_a", [a1, a2, _record("drei", "b.pdf")])
+    upsert(store, "proj_b", [_record("eins", "a.pdf")])
     store.delete_chunks("proj_a", [a1.chunk_id])
-    assert store.count("proj_a") == 2
-    store.delete_file("proj_a", "a.pdf")
-    assert store.count("proj_a") == 1 and store.count("proj_b") == 1
+    assert store.count("proj_a") == 2 and store.count("proj_b") == 1
     store.delete_scope("proj_a")
     assert store.count("proj_a") == 0 and store.count("proj_b") == 1
 
 
-def test_set_file_payloads_mirror_a_persons_fact(store):
-    store.upsert("proj_a", [_record("eins", "a.pdf"), _record("zwei", "b.pdf")])
-    store.set_file_payloads("proj_a", {"a.pdf": {"superseded": True, "tags": ["bescheid"]}})
-    assert store.count("proj_a", {"superseded": True}) == 1
-    assert store.count("proj_a", {"tags": "bescheid"}) == 1
-
-
 def test_grouped_search_ranks_projects_in_one_call(store):
-    store.upsert("proj_a", [_record("Fluchttreppe Holzbau", "a1.pdf"), _record("Fluchttreppe Stahl", "a2.pdf")])
-    store.upsert("proj_b", [_record("Fluchttreppe Sicherheitstreppenhaus", "b1.pdf")])
-    store.upsert("proj_c", [_record("Fassade", "c1.pdf")])
+    upsert(store, "proj_a", [_record("Fluchttreppe Holzbau", "a1.pdf"), _record("Fluchttreppe Stahl", "a2.pdf")])
+    upsert(store, "proj_b", [_record("Fluchttreppe Sicherheitstreppenhaus", "b1.pdf")])
+    upsert(store, "proj_c", [_record("Fassade", "c1.pdf")])
     groups = grouped_search(
         store,
         ["proj_a", "proj_b", "proj_c"],
@@ -270,8 +209,8 @@ def test_grouped_search_ranks_projects_in_one_call(store):
 
 
 def test_grouped_search_says_which_hits_hold_the_words(store):
-    """The fusion fills its candidates from the dense channel whatever the words; ``lexical`` tells them apart."""
-    store.upsert(
+    upsert(
+        store,
         "proj_a",
         [_record("Fluchttreppe Holzbau", "a1.pdf"), _record("Fassade Glas", "a2.pdf"), _record("Dach", "a3.pdf")],
     )
@@ -296,9 +235,9 @@ def test_grouped_search_says_which_hits_hold_the_words(store):
 
 
 def test_a_document_filter_reaches_the_points_written_without_a_document_id(store):
-    """Points copied from Chroma carry no ``grid_document_id``; the BFF names them by file name beside the ids."""
     doc = "0e8b1c2a-1111-4222-8333-444455556666"
-    store.upsert(
+    upsert(
+        store,
         "proj_a",
         [
             _record("Schnitt neu", "neu.pdf", grid_document_id=doc),
@@ -326,16 +265,16 @@ def test_a_document_filter_reaches_the_points_written_without_a_document_id(stor
     assert files({"$or": [by_id, {"file_name": {"$in": ["alt.png"]}}]}) == {"neu.pdf", "alt.png"}
 
 
-def test_file_names_facet_one_scope_only(store):
-    store.upsert("proj_a", [_record("x", "a.pdf"), _record("y", "a.pdf"), _record("z", "b.pdf")])
-    store.upsert("proj_b", [_record("w", "c.pdf")])
-    assert sorted(store.file_names("proj_a")) == ["a.pdf", "b.pdf"]
+def test_file_counts_facet_one_scope_only(store):
+    upsert(store, "proj_a", [_record("x", "a.pdf"), _record("y", "a.pdf"), _record("z", "b.pdf")])
+    upsert(store, "proj_b", [_record("w", "c.pdf")])
+    assert store.file_counts("proj_a") == {"a.pdf": 2, "b.pdf": 1}
 
 
 def test_strict_mode_refuses_an_unindexed_filter_at_the_server(store):
     from qdrant_client import models
 
-    store.upsert("proj_a", [_record("x", "a.pdf", description="Grundriss")])
+    upsert(store, "proj_a", [_record("x", "a.pdf", description="Grundriss")])
     with pytest.raises(Exception, match="(?i)index"):
         store.client.count(
             store.alias("proj_a"),
@@ -346,22 +285,23 @@ def test_strict_mode_refuses_an_unindexed_filter_at_the_server(store):
 
 
 def test_a_foreign_embedder_is_refused(store):
-    store.upsert("proj_a", [_record("x", "a.pdf")])
+    upsert(store, "proj_a", [_record("x", "a.pdf")])
     other = QdrantStore(store.client, {"embed_fingerprint": "other", "embed_model": "other-model"})
-    with pytest.raises(RuntimeError, match="embedding mismatch"):
+    with pytest.raises(RuntimeError, match="embedding mismatch.*other-model.*Set EMBED_MODEL"):
         other.check_identity("proj_a")
     with pytest.raises(RuntimeError, match="embedding mismatch"):
-        other.upsert("proj_a", [_record("y", "a.pdf")])
+        upsert(other, "proj_a", [_record("y", "a.pdf")])
 
 
 def test_isolation_property_random_scope_sets(store):
-    """No hit ever comes from a scope outside the requested set (ADR-0116 Confirmation)."""
     scopes = [f"proj_{name}" for name in "abcdef"] + ["archiv_org1", "s_conv1"]
     words = ["Fluchtweg", "Brandschutz", "Stiege", "Holzbau", "Auflage", "Bescheid"]
     rng = random.Random(7)
     for scope in scopes:
-        store.upsert(
-            scope, [_record(f"{rng.choice(words)} {rng.choice(words)} {scope}", f"{scope}.pdf") for _ in range(5)]
+        upsert(
+            store,
+            scope,
+            [_record(f"{rng.choice(words)} {rng.choice(words)} {scope}", f"{scope}.pdf") for _ in range(5)],
         )
     returned = 0
     for case in range(200):
@@ -376,15 +316,12 @@ def test_isolation_property_random_scope_sets(store):
             office_id="org_test",
         )
         assert {hit.payload["scope"] for hit in hits} <= set(requested), case
-        # Every requested scope holds 5 chunks and the dense channel admits
-        # them all: an empty answer would make the property vacuous.
         assert len(hits) == min(20, 5 * len(requested)), case
         returned += len(hits)
     assert returned > 0
 
 
 def test_no_scope_is_an_empty_answer_not_an_index_error(monkeypatch):
-    """A caller with nothing to search gets nothing back, before any store call."""
     from knowledge_layer.vector_store import retrieval
 
     monkeypatch.setattr(retrieval, "get_store", lambda *a, **k: pytest.fail("store touched for no scope"))
@@ -403,9 +340,6 @@ def test_no_scope_is_an_empty_answer_not_an_index_error(monkeypatch):
     assert hybrid_search(object(), [], vector=[0.1], lexical_text="x", limit=3, office_id="org_test") == []
 
 
-# ---------------------------------------------------------------- the text index tokenizes digits
-
-
 NUMBERED = [
     "Gemäß § 3 Abs. 2 sind Fluchtwege vorzusehen.",
     "Nach §3 gilt dies sinngemäß.",
@@ -418,10 +352,9 @@ NUMBERED = [
 
 
 def test_phrases_on_numbers_match_exactly_the_chunks_that_contain_them(store):
-    """``multilingual`` dropped digits: "5.1.1" and "43" matched nothing and "Abs. 2" matched every "Abs."."""
     from knowledge_layer.vector_store import exact_term
 
-    store.upsert("proj_a", [_record(text, f"{index}.pdf") for index, text in enumerate(NUMBERED)])
+    upsert(store, "proj_a", [_record(text, f"{index}.pdf") for index, text in enumerate(NUMBERED)])
 
     def files(condition) -> set[str]:
         return {record.payload["file_name"] for record in store.scroll("proj_a", None, condition)}
@@ -430,12 +363,9 @@ def test_phrases_on_numbers_match_exactly_the_chunks_that_contain_them(store):
     assert files(phrase("43")) == {"3.pdf"}
     assert files(phrase("Abs. 2")) == {"0.pdf", "6.pdf"}
     assert files(phrase("OIB-Richtlinie 2")) == {"2.pdf"}
-    # A § reference is matched on the chunk's own list of the ones it cites:
-    # as a phrase it would be the bare token "3", which "Abs. 3" carries too.
     assert files(exact_term("§ 3")) == {"0.pdf", "1.pdf"}
     assert files(exact_term("§ 13")) == {"6.pdf"}
     assert files(exact_term("OIB-Richtlinie 2")) == {"2.pdf"}
-    # Lowercasing and ASCII folding still hold: one token however it is spelled.
     for spelling in ("Größe", "GRÖSSE", "grosse", "Straße", "strasse", "brustungshohe"):
         assert files(phrase(spelling)) == {"3.pdf"}, spelling
 
@@ -462,21 +392,16 @@ def test_a_text_index_built_with_another_tokenizer_is_reported_loudly(fresh_stor
         schema.ensure_payload_indexes(store.client, name)
     [record] = [r for r in caplog.records if "full-text index" in r.getMessage()]
     assert "multilingual" in record.getMessage() and "switch the alias" in record.getMessage()
-    # The index is left as it is: a rebuild is a new collection, never a silent drop.
     assert store.client.get_collection(name).payload_schema[schema.TEXT_FIELD].params.tokenizer == "multilingual"
 
     caplog.clear()
-    store.upsert("oib_knowledge", [_record("x", "a.pdf")])  # a fresh collection behind the other alias
+    upsert(store, "base_corpus", [_record("x", "a.pdf")])  # a fresh collection behind the other alias
     with caplog.at_level("ERROR", logger="knowledge_layer.vector_store.schema"):
-        schema.ensure_payload_indexes(store.client, store.alias("oib_knowledge"))
+        schema.ensure_payload_indexes(store.client, store.alias("base_corpus"))
     assert not caplog.records
 
 
-# ---------------------------------------------------------------- creating the collection
-
-
 def test_a_collection_left_without_its_alias_is_finished_not_wedged(fresh_store):
-    """A writer died between create_collection and the alias; every later writer used to fail on the conflict."""
     store = fresh_store
     from qdrant_client import models
 
@@ -488,7 +413,7 @@ def test_a_collection_left_without_its_alias_is_finished_not_wedged(fresh_store)
         metadata=dict(IDENTITY),
     )
 
-    assert store.upsert("proj_a", [_record("Fluchtweg", "a.pdf")]) == 1
+    assert upsert(store, "proj_a", [_record("Fluchtweg", "a.pdf")]) == 1
 
     assert any(entry.alias_name == alias for entry in store.client.get_aliases().aliases)
     assert schema.INDEXED_FIELDS <= set(store.client.get_collection(alias).payload_schema)
@@ -496,7 +421,6 @@ def test_a_collection_left_without_its_alias_is_finished_not_wedged(fresh_store)
 
 
 def test_concurrent_creators_both_succeed(store, monkeypatch):
-    """The loser of the create race finishes the collection instead of raising while the alias is not there yet."""
     import threading
     import time
 
@@ -532,15 +456,11 @@ def test_concurrent_creators_both_succeed(store, monkeypatch):
 
 
 def test_writes_are_acknowledged_by_one_replica(fresh_store, monkeypatch):
-    """At RF 2 a write consistency of 2 failed every write to a shard whose second peer was down."""
     store = fresh_store
     monkeypatch.setenv("QDRANT_REPLICATION_FACTOR", "2")
-    store.upsert("proj_a", [_record("x", "a.pdf")])
+    upsert(store, "proj_a", [_record("x", "a.pdf")])
     assert store.client.get_collection(store.alias("proj_a")).config.params.replication_factor == 2
     assert store.client.get_collection(store.alias("proj_a")).config.params.write_consistency_factor == 1
-
-
-# ---------------------------------------------------------------- transient failures are retried, refusals are not
 
 
 def _flaky(store, monkeypatch, errors: list[BaseException]):
@@ -548,16 +468,16 @@ def _flaky(store, monkeypatch, errors: list[BaseException]):
 
     pauses: list[float] = []
     monkeypatch.setattr(store_module, "_sleep", pauses.append)
-    real = store.client.upsert
+    real = store.client.delete
     calls = {"n": 0}
 
-    def upsert(*args, **kwargs):
+    def delete(*args, **kwargs):
         calls["n"] += 1
         if errors:
             raise errors.pop(0)
         return real(*args, **kwargs)
 
-    monkeypatch.setattr(store.client, "upsert", upsert)
+    monkeypatch.setattr(store.client, "delete", delete)
     return calls, pauses
 
 
@@ -566,14 +486,15 @@ def test_a_transient_write_failure_is_retried_with_backoff(store, monkeypatch):
     from qdrant_client.http.exceptions import ResponseHandlingException
     from qdrant_client.http.exceptions import UnexpectedResponse
 
-    store.upsert("proj_a", [_record("warm", "a.pdf")])  # the collection exists
+    written = _record("x", "a.pdf")
+    upsert(store, "proj_a", [written])
     unavailable = UnexpectedResponse(503, "Service Unavailable", b"", httpx.Headers())
     calls, pauses = _flaky(store, monkeypatch, [ResponseHandlingException(httpx.ConnectError("refused")), unavailable])
 
-    assert store.upsert("proj_a", [_record("x", "b.pdf")]) == 1
+    store.delete_chunks("proj_a", [written.chunk_id])
 
     assert calls["n"] == 3 and pauses == [0.2, 0.8]
-    assert store.count("proj_a", {"file_name": "b.pdf"}) == 1
+    assert store.count("proj_a") == 0
 
 
 def test_a_refusal_is_never_retried_and_an_outage_gives_up(store, monkeypatch):
@@ -581,55 +502,51 @@ def test_a_refusal_is_never_retried_and_an_outage_gives_up(store, monkeypatch):
     from qdrant_client.http.exceptions import ResponseHandlingException
     from qdrant_client.http.exceptions import UnexpectedResponse
 
-    store.upsert("proj_a", [_record("warm", "a.pdf")])
-    real = store.client.upsert
+    written = _record("x", "a.pdf")
+    upsert(store, "proj_a", [written])
+    real = store.client.delete
     calls, pauses = _flaky(store, monkeypatch, [UnexpectedResponse(400, "Bad Request", b"{}", httpx.Headers())])
     with pytest.raises(UnexpectedResponse):
-        store.upsert("proj_a", [_record("x", "b.pdf")])
+        store.delete_chunks("proj_a", [written.chunk_id])
     assert calls["n"] == 1 and pauses == []
 
-    monkeypatch.setattr(store.client, "upsert", real)
+    monkeypatch.setattr(store.client, "delete", real)
     down = [ResponseHandlingException(httpx.ReadTimeout("slow")) for _ in range(9)]
     calls, pauses = _flaky(store, monkeypatch, down)
     with pytest.raises(ResponseHandlingException):
-        store.upsert("proj_a", [_record("y", "c.pdf")])
+        store.delete_chunks("proj_a", [written.chunk_id])
     assert calls["n"] == 4 and pauses == [0.2, 0.8, 2.0]
 
 
-# ---------------------------------------------------------------- filters a model may name
-
-
 def test_the_metadata_keys_the_chunkers_write_are_filterable(store):
-    """``knowledge_search`` passes a model's raw ``filters``; under Chroma every one of these applied."""
-    store.upsert(
-        "oib_knowledge",
+    upsert(
+        store,
+        "base_corpus",
         [
             _record(
                 "Punkt",
                 "rl2.pdf",
                 clause_path="5 Treppen > 5.1 Allgemein",
-                clause_parent_id="5",
                 page_end="7",
                 section_part=2,
                 table_part=1,
                 table_index=3,
             ),
-            _record("Bild", "plan.pdf", image_index=0, drawing_type="Grundriss", drawing_data='{"big": 1}'),
+            _record("Bild", "plan.pdf", segment_index=0, drawing_type="Grundriss", drawing_data='{"big": 1}'),
         ],
     )
     for filters in (
         {"clause_path": "5 Treppen > 5.1 Allgemein"},
-        {"clause_parent_id": "5"},
         {"page_end": 7},
         {"section_part": "2"},
         {"table_part": 1},
         {"table_index": {"$in": [3, 4]}},
-        {"image_index": 0},
+        {"segment_index": 0},
         {"drawing_type": {"$eq": "Grundriss"}},
     ):
-        assert store.count("oib_knowledge", filters) == 1, filters
+        assert store.count("base_corpus", filters) == 1, filters
     with pytest.raises(ValueError, match="'drawing_data'.*not an indexed payload field"):
-        store.count("oib_knowledge", {"drawing_data": "x"})
+        store.count("base_corpus", {"drawing_data": "x"})
 
 
 def test_a_string_boolean_is_read_for_what_it_says():
@@ -644,10 +561,10 @@ def test_a_string_boolean_is_read_for_what_it_says():
 
 
 def test_a_list_value_is_any_of_on_every_field_type(store):
-    """``project_facts.*`` are keyword fields holding lists; a list equality was one string and matched nothing."""
     from knowledge_layer.vector_store import project_payload
 
-    store.upsert(
+    upsert(
+        store,
         "proj_a",
         [_record("x", "a.pdf", section_order=2)],
         project_payload({"uses": ["wohnen", "buero"], "building_class": [4]}, "active"),

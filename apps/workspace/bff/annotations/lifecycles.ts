@@ -1,35 +1,24 @@
-/**
- * The legal moves of a mark and of a wake on one (ADR-0179), beside the
- * vocabulary they are made of (`./types`). No `server-only`: the browser may
- * read them as it reads the tuples.
- */
 import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 import type { AgentWakeStatus, AnnotationStatus } from './types'
 
-/**
- * A mark's lifecycle (ADR-0179). A person's mark is born `open`; the agent's is a
- * proposal until a person takes it over (`accept`) or discards it. Reopening a
- * closed mark is the only way back. What each move stamps (who accepted, who
- * closed) is `transition` in `./service`.
- */
-export const ANNOTATION_LIFECYCLE = defineLifecycle<AnnotationStatus, 'accept' | 'dismiss' | 'resolve' | 'reopen'>({
+export const ANNOTATION_LIFECYCLE = defineLifecycle<
+  AnnotationStatus,
+  'accept' | 'dismiss' | 'resolve' | 'reopen' | 'setAside' | 'undoSetAside'
+>({
   id: 'annotation',
   initial: 'proposed',
   bornAs: ['open'],
   states: {
-    proposed: { on: { accept: 'open', dismiss: 'dismissed' } },
-    open: { on: { resolve: 'resolved' } },
+    proposed: { on: { accept: 'open', dismiss: 'dismissed', setAside: 'dismissed' } },
+    open: { on: { resolve: 'resolved', dismiss: 'dismissed', setAside: 'dismissed' } },
     resolved: { on: { reopen: 'open' } },
-    dismissed: { on: { reopen: 'open' } },
+    dismissed: { on: { reopen: 'open', undoSetAside: 'proposed' } },
   },
 })
 
-/**
- * A wake's lifecycle (ADR-0179). The job settles a queued wake: it started a
- * turn, or it did not and says why. A turn's end is also accepted from
- * `queued`, because a turn that errors at once can report before the job has
- * marked the wake started. Every end is final: the first final word stands.
- */
+/** Only a finding is set aside, with its reason (set-aside.ts); a PATCH dismisses only a proposal, a BCF file also an open mark that is no finding. */
+export const dismissesByUpdate = (from: AnnotationStatus, byFile = false): boolean => from === 'proposed' || (byFile && from === 'open')
+
 export const AGENT_WAKE_LIFECYCLE = defineLifecycle<
   AgentWakeStatus,
   'start' | 'answer' | 'stop' | 'suppress' | 'refuse' | 'fail'

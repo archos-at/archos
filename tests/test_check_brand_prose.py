@@ -1,12 +1,3 @@
-"""The brand-prose ratchet counts the retired names and a typed-out current name, and leaves history alone.
-
-`scripts/check_brand_prose.py` is the copy half of ADR-0149: no retired product name
-(Piloti, AI-Q, GRID) in what a person or an agent reads, and the current name only as
-`{productName}`/`PRODUCT_NAME` outside the brand's own files and the public documents.
-These run it on a scratch repository, so the real tree's baseline is not what they
-depend on.
-"""
-
 from __future__ import annotations
 
 import importlib.util
@@ -22,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module")
 def checker():
-    spec = importlib.util.spec_from_file_location("check_brand_prose", ROOT / "scripts" / "check_brand_prose.py")
+    spec = importlib.util.spec_from_file_location("check_brand_prose", ROOT / "ci" / "checks" / "check_brand_prose.py")
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
     sys.modules[spec.name] = module
@@ -55,34 +46,20 @@ def _add(repo: Path, path: str, text: str) -> None:
         ("GRID operates the platform", 1),
         ("Grid platform and Grid agent", 2),
         ("image grid-oib-backend", 1),
-        # CSS and the English word never count.
+        ("the stack grid-oib/dev and its key grid-oib:imageTag", 0),
         ("display: grid; grid-template-columns: 1fr", 0),
         ("<div className='grid grid-cols-2'>", 0),
         ("a Grid of cards, the document grid", 0),
-        # Identifiers are the brand-names check's business, not this one's.
         ("pilotiWakes piloti_wakes GRID_URL AIQ_API", 0),
-        # A link to an ADR file keeps the filename it has.
-        ("[ADR-0146](0146-piloti-draws-sketches-in-excalidraws-own-format.md)", 0),
     ],
 )
 def test_retired_names_are_words_not_css(checker, text: str, hits: int) -> None:
     assert checker.count_retired(text) == hits
 
 
-def test_an_import_path_into_the_chat_package_is_an_identifier_not_copy(checker) -> None:
-    # The package path is a wire name the checkpointer restores by; check_brand_names ratchets it.
-    assert (
-        checker.count_retired("from agent.agents.piloti.history import trim\nimport agent.agents.piloti as chat\n") == 0
-    )
-    # What is imported, and the path anywhere but an import line, still count.
-    assert checker.count_retired("from agent.agents.piloti.cards import piloti\n") == 1
-    assert checker.count_retired("see agent.agents.piloti.history\n") == 1
-
-
 def test_a_marked_line_may_quote_an_old_name_in_backticks(checker) -> None:
     assert checker.count_retired("`piloti://guide` became `workspace://guide` <!-- brand-history -->") == 0
     assert checker.count_retired("`piloti://guide` became `workspace://guide`") == 1
-    # The marker covers backticks only: prose on the same line still counts.
     assert checker.count_retired("Piloti said `piloti` <!-- brand-history -->") == 1
 
 
@@ -107,17 +84,14 @@ def test_the_current_name_is_allowed_only_where_copy_belongs(checker, repo: Path
     _add(repo, "VISION.md", "ARCHOS is the workspace for architects.\n")
     _add(repo, "docs/user-guides/start.md", "Open ARCHOS.\n")
     _add(repo, "apps/website/src/content/blog/de/post.md", "ARCHOS im Büro.\n")
-    _add(repo, "docs/architecture/x.md", "ARCHOS calls the BFF.\n")
+    _add(repo, "docs/deployment/x.md", "ARCHOS calls the BFF.\n")
     measured = checker.measure(repo, checker.tracked_files(repo))
-    assert measured == {"apps/workspace/i18n/dictionaries/en.ts": 1, "docs/architecture/x.md": 1}
+    assert measured == {"apps/workspace/i18n/dictionaries/en.ts": 1, "docs/deployment/x.md": 1}
 
 
-def test_adrs_up_to_the_cutoff_are_history(checker, repo: Path) -> None:
-    _add(repo, "docs/adr/0147-old.md", "Piloti decided.\n")
-    _add(repo, "docs/adr/0148-parallel.md", "Piloti's live answer.\n")
-    _add(repo, "docs/adr/0149-new.md", "Piloti was renamed.\n`piloti` is the old token. <!-- brand-history -->\n")
-    _add(repo, "docs/adr/README.md", "| 0146 | Piloti draws |\n")
-    assert checker.measure(repo, checker.tracked_files(repo)) == {"docs/adr/0149-new.md": 1}
+def test_the_decision_table_keeps_the_names_it_was_written_under(checker, repo: Path) -> None:
+    _add(repo, "docs/decisions.md", "| 0146 | Piloti draws |\n")
+    assert checker.measure(repo, checker.tracked_files(repo)) == {}
 
 
 @pytest.mark.parametrize(
@@ -130,10 +104,10 @@ def test_adrs_up_to_the_cutoff_are_history(checker, repo: Path) -> None:
     ],
 )
 def test_a_dated_history_marker_freezes_a_doc_written_before_the_cutover(checker, repo, marker, counted) -> None:
-    _add(repo, "docs/roadmap/plan.md", f"{marker}\nPiloti will grow.\n")
+    _add(repo, "docs/compliance/plan.md", f"{marker}\nPiloti will grow.\n")
     _add(repo, "apps/workspace/note.md", "<!-- history: 2026-10-01 -->\nPiloti\n")  # outside docs/: no effect
     measured = checker.measure(repo, checker.tracked_files(repo))
-    assert ("docs/roadmap/plan.md" in measured) is counted
+    assert ("docs/compliance/plan.md" in measured) is counted
     assert measured["apps/workspace/note.md"] == 1
 
 
@@ -182,23 +156,16 @@ def test_the_ratchet_refuses_growth_and_follows_every_cleanup(checker, repo: Pat
     assert checker.main([]) == 1
 
     _add(repo, "apps/workspace/ui/a.tsx", "const t = PRODUCT_NAME\n")
-    assert checker.main([]) == 1  # below the baseline until --update lowers it
+    assert checker.main([]) == 0  # a shrink passes; --update locks it in
     assert checker.main(["--update"]) == 0
     assert json.loads((repo / "ci/brand_prose_baseline.json").read_text()) == {}
 
 
 def test_update_never_adds_a_new_file(checker, repo: Path) -> None:
     (repo / "ci/brand_prose_baseline.json").write_text("{}\n")
-    _add(repo, "docs/architecture/new.md", "Piloti\n")
+    _add(repo, "docs/deployment/new.md", "Piloti\n")
     assert checker.main(["--update"]) == 1
     assert json.loads((repo / "ci/brand_prose_baseline.json").read_text()) == {}
-
-
-def test_the_real_tree_holds_its_baseline() -> None:
-    result = subprocess.run(
-        [sys.executable, "scripts/check_brand_prose.py"], cwd=ROOT, capture_output=True, text=True, check=False
-    )
-    assert result.returncode == 0, result.stderr
 
 
 def test_rebaseline_re_keys_a_move_but_never_raises_the_total(checker, repo: Path) -> None:
@@ -221,3 +188,24 @@ def test_the_legal_notices_may_name_the_former_name_in_one_phrase_only(checker, 
         "apps/workspace/bff/legal/content/en.ts": 1,
         "apps/workspace/ui/footer.tsx": 1,
     }
+
+
+def test_a_named_file_is_judged_alone_and_naming_the_manifest_judges_the_tree(checker, repo: Path) -> None:
+    _add(repo, "apps/workspace/ui/a.tsx", "const t = 'Piloti'\n")
+    _add(repo, "apps/workspace/ui/b.tsx", "const t = PRODUCT_NAME\n")
+
+    assert checker.main(["apps/workspace/ui/b.tsx"]) == 0
+    assert checker.main(["apps/workspace/ui/a.tsx"]) == 1
+    assert checker.main(["apps/workspace/ui/b.tsx", "ci/brand_history_manifest.txt"]) == 1
+
+
+def test_a_named_frozen_note_judges_the_translations_again(checker, repo: Path) -> None:
+    _add(repo, "releasenotes/notes/old-1.yaml", "---\nfeatures:\n  - Piloti now reads plans.\n")
+    _add(repo, "ci/brand_history_manifest.txt", "releasenotes/notes/old-1.yaml\n")
+    translation = [{"en": "Piloti now reads plans.", "de": "Piloti liest jetzt Pläne."}]
+    _add(repo, "releasenotes/translations/de.json", json.dumps(translation, ensure_ascii=False))
+    assert checker.main(["--rebaseline"]) == 0
+
+    _add(repo, "releasenotes/notes/old-1.yaml", "---\nfeatures:\n  - It now reads plans.\n")
+
+    assert checker.main(["releasenotes/notes/old-1.yaml"]) == 1

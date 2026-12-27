@@ -1,28 +1,23 @@
 'use client'
 
-/**
- * One country's knowledge (Platform → Länder → a country), the only place it is
- * kept. Its sections follow the work: overview with the one next step, works
- * and editions with their texts, sources, rules, review, quality. The open
- * section is in the address (`?section=`), so a link lands on it; a change
- * request opens over the page (`?request=`).
- */
-
 import type { JSX } from 'react'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { Globe2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageHeader } from '@/components/ui/page-header'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { SectionCard } from '@/features/platform/components/section-card'
 import { useLocale, useTranslations } from '@/i18n'
 import { platformCopy } from '@/i18n/namespaces/platform'
+import { lawMapCopy } from '@/i18n/namespaces/law-map'
 import type { ChangeRequestSummary, PlatformKnowledgeOverview } from '@/lib/base-knowledge/platform/wire'
 import type { TextPlacementList } from '@/lib/base-knowledge/platform/text-wire'
 import type { SourceStatusView } from '@/lib/base-knowledge/platform/source-service'
-import { countryName } from '../change-request-format'
-import { ChangeRequestDialog } from './change-request-dialog'
+import { countryName } from '@/lib/format'
+import { lawMapHref } from '../law-map/request-link'
 import { StageBadge } from './country-atoms'
 import { COUNTRY_SECTIONS, countryNextStep, countryStage, isCountrySection, type CountrySection } from './country-state'
 import { OverviewSection, QualitySection, ReviewSection, RulesSection, SourcesSection, WorksSection } from './country-sections'
@@ -30,16 +25,18 @@ import { usePlatformJson } from './use-platform-json'
 
 const BASE = '/api/platform/knowledge'
 
-/** The open section and request, kept in the address without a navigation. */
-function useAddressState(): [CountrySection, (section: CountrySection) => void, string | null, (id: string | null) => void] {
+function useAddressState(countryId: string): [CountrySection, (section: CountrySection) => void, (id: string) => void] {
+  const router = useRouter()
   const [section, setSection] = useState<CountrySection>('overview')
-  const [request, setRequest] = useState<string | null>(null)
+  const open = useCallback((id: string) => router.push(lawMapHref(countryId, id)), [router, countryId])
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
     const named = params.get('section')
     if (isCountrySection(named)) setSection(named)
-    setRequest(params.get('request'))
-  }, [])
+    const request = params.get('request')
+    // The map reads the request's own country and says so when the link names none.
+    if (request !== null) router.replace(lawMapHref(countryId, request))
+  }, [router, countryId])
   const write = useCallback((key: string, value: string | null) => {
     const url = new URL(window.location.href)
     if (value) url.searchParams.set(key, value)
@@ -47,14 +44,14 @@ function useAddressState(): [CountrySection, (section: CountrySection) => void, 
     window.history.replaceState(null, '', url)
   }, [])
   const go = useCallback((next: CountrySection) => (setSection(next), write('section', next)), [write])
-  const open = useCallback((id: string | null) => (setRequest(id), write('request', id)), [write])
-  return [section, go, request, open]
+  return [section, go, open]
 }
 
 export function CountryPage({ countryId }: { countryId: string }): JSX.Element {
   const t = useTranslations(platformCopy)
+  const tMap = useTranslations(lawMapCopy)
   const { locale } = useLocale()
-  const [section, go, request, open] = useAddressState()
+  const [section, go, open] = useAddressState(countryId)
   const overview = usePlatformJson<PlatformKnowledgeOverview>(BASE)
   const requests = usePlatformJson<{ changeRequests: ChangeRequestSummary[] }>(`${BASE}/change-requests?countryId=${countryId}&limit=200`)
   const texts = usePlatformJson<TextPlacementList>(`${BASE}/texts?countryId=${countryId}`)
@@ -76,10 +73,17 @@ export function CountryPage({ countryId }: { countryId: string }): JSX.Element {
   if (overview.load.state === 'error' && overview.load.status === 403) {
     return <EmptyState icon={Globe2} title={t('countryKnowledge.disabledTitle')} description={t('countryKnowledge.disabledBody')} />
   }
+  const mapLink = (
+    <Button asChild variant="secondary" size="sm">
+      <Link href={lawMapHref(countryId)} data-testid="open-law-map">
+        {tMap('open')}
+      </Link>
+    </Button>
+  )
   if (overview.load.state !== 'ready') {
     return (
       <div className="flex flex-col gap-6">
-        <PageHeader crumb={crumb} title={name} />
+        <PageHeader crumb={crumb} title={name} action={mapLink} />
         <SectionCard loading={overview.load.state === 'loading'} error={overview.load.state === 'error'} onRetry={overview.reload} />
       </div>
     )
@@ -92,6 +96,7 @@ export function CountryPage({ countryId }: { countryId: string }): JSX.Element {
     openRequests: 0,
     entitledOffices: 0,
     overdueEditions: 0,
+    lastGoldenRun: null,
   }
   const step = countryNextStep(coverage, value.queue)
   const drafts = requests.load.state === 'ready' ? requests.load.value.changeRequests.filter((one) => one.status === 'draft') : []
@@ -102,7 +107,17 @@ export function CountryPage({ countryId }: { countryId: string }): JSX.Element {
 
   return (
     <div className="flex flex-col gap-6" data-testid="country-page">
-      <PageHeader crumb={crumb} title={name} subtitle={t('countryPages.page.subtitle')} action={<StageBadge stage={countryStage(coverage, value.queue)} />} />
+      <PageHeader
+        crumb={crumb}
+        title={name}
+        subtitle={t('countryPages.page.subtitle')}
+        action={
+          <span className="flex items-center gap-2">
+            <StageBadge stage={countryStage(coverage, value.queue)} />
+            {mapLink}
+          </span>
+        }
+      />
       <Tabs value={section} onValueChange={(next) => (isCountrySection(next) ? go(next) : null)} className="gap-6">
         <TabsList className="w-full overflow-x-auto sm:w-fit" aria-label={t('countryPages.page.sectionsLabel')}>
           {COUNTRY_SECTIONS.map((key) => (
@@ -122,7 +137,7 @@ export function CountryPage({ countryId }: { countryId: string }): JSX.Element {
             onRetry={texts.reload}
             onOpen={open}
             onAdded={reloadAll}
-            onReview={(id) => (go('review'), open(id))}
+            onReview={open}
           />
         </TabsContent>
         <TabsContent value="sources">
@@ -135,10 +150,9 @@ export function CountryPage({ countryId }: { countryId: string }): JSX.Element {
           <ReviewSection requests={requests.load} onRetry={requests.reload} onOpen={open} />
         </TabsContent>
         <TabsContent value="quality">
-          <QualitySection />
+          <QualitySection coverage={coverage} />
         </TabsContent>
       </Tabs>
-      <ChangeRequestDialog id={request} onClose={() => open(null)} onChanged={reloadAll} />
     </div>
   )
 }

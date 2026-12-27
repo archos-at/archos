@@ -1,0 +1,190 @@
+{
+  "project": 269895,
+  "read_back": "2026-12-01",
+  "test_account_filters": [
+    {
+      "key": "id",
+      "type": "cohort",
+      "value": 235095,
+      "operator": "not_in"
+    },
+    {
+      "key": "organization_id",
+      "type": "event",
+      "value": [
+        "org_01KWEZPQ1B54E0KN9K838PCS89",
+        "org_01M34HRAZTEQPTD33H6WM3KY5K",
+        "org_01KYVEVMY9X582SSN872SBTR03",
+        "org_01M3P5VW8791FSCFCBMW9HMC9V",
+        "org_01M2TTD7J0N620NQ545ZDKSNGR"
+      ],
+      "operator": "is_not"
+    },
+    {
+      "key": "$host",
+      "type": "event",
+      "value": [
+        "app.dev.piloti.at",
+        "dev.piloti.at",
+        "dev.archos.tech",
+        "app.dev.archos.tech",
+        "localhost",
+        "localhost:3000"
+      ],
+      "operator": "is_not"
+    },
+    {
+      "key": "app_host",
+      "type": "event",
+      "value": [
+        "app.dev.piloti.at",
+        "app.dev.archos.tech"
+      ],
+      "operator": "is_not"
+    }
+  ],
+  "path_cleaning_filters": [
+    {
+      "alias": "<id>",
+      "order": 0,
+      "regex": "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
+    },
+    {
+      "alias": "<org>",
+      "order": 1,
+      "regex": "org_[0-9A-Z]{26}"
+    }
+  ],
+  "cookieless_server_hash_mode": 2,
+  "marketing_analytics_config": {
+    "conversion_goals": [
+      {
+        "conversion_goal_id": "website-demo-form",
+        "conversion_goal_name": "Demo angefragt",
+        "kind": "EventsNode",
+        "name": "form_submitted",
+        "event": "form_submitted",
+        "math": "dau",
+        "properties": [
+          {
+            "key": "form",
+            "type": "event",
+            "operator": "exact",
+            "value": "demo"
+          }
+        ],
+        "schema_map": {
+          "utm_campaign_name": "utm_campaign",
+          "utm_source_name": "utm_source"
+        }
+      },
+      {
+        "conversion_goal_id": "website-contact-form",
+        "conversion_goal_name": "Kontakt aufgenommen",
+        "kind": "EventsNode",
+        "name": "form_submitted",
+        "event": "form_submitted",
+        "math": "dau",
+        "properties": [
+          {
+            "key": "form",
+            "type": "event",
+            "operator": "exact",
+            "value": "contact"
+          }
+        ],
+        "schema_map": {
+          "utm_campaign_name": "utm_campaign",
+          "utm_source_name": "utm_source"
+        }
+      },
+      {
+        "conversion_goal_id": "website-sign-in",
+        "conversion_goal_name": "Zur Anmeldung",
+        "kind": "EventsNode",
+        "name": "$autocapture",
+        "event": "$autocapture",
+        "math": "dau",
+        "properties": [
+          {
+            "key": "$host",
+            "type": "event",
+            "operator": "exact",
+            "value": [
+              "archos.tech",
+              "www.archos.tech"
+            ]
+          },
+          {
+            "key": "href",
+            "type": "element",
+            "operator": "exact",
+            "value": [
+              "/sign-in"
+            ]
+          }
+        ],
+        "schema_map": {
+          "utm_campaign_name": "utm_campaign",
+          "utm_source_name": "utm_source"
+        }
+      }
+    ],
+    "attribution_window_days": 90,
+    "attribution_mode": "last_touch",
+    "filter_test_accounts": true
+  },
+  "session_recording_trigger_groups": {
+    "version": 2,
+    "groups": [
+      {
+        "id": "something-went-wrong",
+        "name": "Something went wrong (both stacks)",
+        "conditions": {
+          "events": [
+            {
+              "name": "$exception"
+            },
+            {
+              "name": "$rageclick"
+            },
+            {
+              "name": "$dead_click"
+            },
+            {
+              "name": "answer_feedback_submitted"
+            },
+            {
+              "name": "product_feedback_submitted"
+            },
+            {
+              "name": "answer_retry_thorough"
+            }
+          ],
+          "matchType": "any"
+        },
+        "sampleRate": 1
+      },
+      {
+        "id": "production-baseline",
+        "name": "Every production session",
+        "conditions": {
+          "urls": [
+            {
+              "url": "^https://app\\.archos\\.tech(/|$)",
+              "matching": "regex"
+            }
+          ],
+          "matchType": "any"
+        },
+        "sampleRate": 1,
+        "minDurationMs": 10000
+      }
+    ]
+  },
+  "session_recording_minimum_duration_milliseconds": 2000,
+  "session_recording_masking_config": {
+    "maskAllInputs": true,
+    "maskTextSelector": "*"
+  }
+}

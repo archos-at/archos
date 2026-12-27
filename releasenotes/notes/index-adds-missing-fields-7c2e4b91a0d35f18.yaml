@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-16
+fixes:
+  - >
+    Project documents you upload or read again are taken in again. Since the
+    last update every one stopped with "refused", so search, facts and
+    findings did not see it.

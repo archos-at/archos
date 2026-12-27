@@ -1,5 +1,5 @@
 -- =============================================================================
--- Piloti - Database Initialization (idempotent — safe to re-run)
+-- Database Initialization (idempotent — safe to re-run)
 -- =============================================================================
 --
 -- Run by the backend init container on every pod start. All statements are
@@ -15,7 +15,8 @@
 --   - job_access    — agent-host-owned job ownership/access control metadata
 --   - job_events    — SSE streaming events and job event persistence
 --   - document_metadata — Per-document metadata: summary, tags, doc_class,
---                     display_title (collection + filename keyed; was `summaries`)
+--                     display_title (keyed by collection + documents.id, the base corpus
+--                     by collection + filename)
 --
 -- Tables in checkpoints:
 --   - checkpoints           — LangGraph conversation checkpoints
@@ -61,6 +62,20 @@ END
 $$;
 
 SELECT 'CREATE DATABASE langfuse OWNER langfuse_app' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'langfuse')\gexec
+
+-- The file service (apps/files) owns a database of its own as a role of its
+-- own: its migrations need DDL, and that credential has no business reaching
+-- `app`. Kubernetes: the `files` managed role and Database in
+-- deploy/pulumi/src/data/postgres.ts.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'files') THEN
+    CREATE ROLE files LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD 'files_dev';  -- pragma: allowlist secret (compose dev default)
+  END IF;
+END
+$$;
+
+SELECT 'CREATE DATABASE files OWNER files' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'files')\gexec
 
 -- =============================================================================
 -- Row-level-security roles (ADR-0041)
@@ -166,19 +181,24 @@ CREATE INDEX IF NOT EXISTS idx_job_events_job_id ON job_events(job_id);
 CREATE INDEX IF NOT EXISTS idx_job_events_job_id_id ON job_events(job_id, id);
 
 -- Per-document metadata table (summary + tags + doc_class + display_title).
--- Formerly named `summaries`; existing deployments are renamed in place at
--- runtime by DocumentMetadataStore (ALTER TABLE ... RENAME), preserving rows.
--- Only the summary column is created here; the optional columns are added by the
--- store's in-place migration on first access (always exercised on a live DB).
+-- Only the summary and identity columns are created here; the optional columns are
+-- added by the store's in-place migration on first access (always exercised on a live DB).
+-- A user document's row is keyed by documents.id; the file name keys only a row
+-- without one (the base corpus, and rows the re-key backfill has not reached).
 CREATE TABLE IF NOT EXISTS document_metadata (
     collection VARCHAR(256) NOT NULL,
     filename VARCHAR(512) NOT NULL,
+    document_id TEXT,
+    superseded_by_id TEXT,
     summary TEXT NOT NULL,
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
-    PRIMARY KEY (collection, filename)
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
 CREATE INDEX IF NOT EXISTS idx_document_metadata_collection ON document_metadata(collection);
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_document_metadata_document_id
+    ON document_metadata (collection, document_id) WHERE document_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uniq_document_metadata_unkeyed_filename
+    ON document_metadata (collection, filename) WHERE document_id IS NULL;
 
 -- =============================================================================
 -- Create LangGraph checkpoint tables in checkpoints database

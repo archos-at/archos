@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-15
+fixes:
+  - |
+    Opening Eigenschaften from the selected component's pill now moves the keyboard into the panel, so Esc closes it straight away.
+    Before, the focus fell to the page and Esc did nothing until the model was clicked again.

@@ -1,21 +1,6 @@
 import 'server-only'
-/**
- * SQL of „Verlauf folgen“ (ADR-0137, DECISION D31): a person's follow of one
- * E-Mail-Verlauf, started, renewed and ended, and the one transaction in which
- * the follow job turns a reply's text into the follower's decision. No
- * authorization here: `./follows.ts` and `lib/inbound-mail/follow-job.ts`
- * decide who may, and row-level security is the backstop.
- *
- * The rules the rows keep are the migration's (0196): one running follow per
- * person and thread (`uniq_mail_thread_follows_active`), at most 180 days from
- * its start, an end always with its reason and, for a person's reason, the
- * right person; a follow decision is the follower's own (the composite key to
- * `mail_thread_follows`) and appends text only. Every write here is a
- * compare-and-set on `ended_at IS NULL`, so two hands ending one follow end it
- * once, and the second learns it.
- */
 
-import { and, count, eq, gt, isNull, sql } from 'drizzle-orm'
+import { and, count, eq, gt, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documents } from '@/lib/db/schema/documents'
 import { inboundMailDecisions, inboundMailParts, inboundMails, type InboundMailDecisionRow, type NewInboundMailDecisionRow } from '@/lib/db/schema/inbound-mail'
@@ -23,15 +8,10 @@ import { mailThreadFollows, mailThreads, type MailThreadFollowRow, type NewMailT
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import type { DocumentReader } from '@/lib/documents/document-reader'
 import { documentVisibleTo } from '@/lib/documents/visibility'
-import {
-  MAIL_THREAD_FOLLOW_MAX_DAYS,
-  MAIL_THREAD_FOLLOW_PROJECT_DAILY_CAP,
-  type MailThreadFollowEndReason,
-} from './mail-thread-vocabulary'
+import { MAIL_THREAD_FOLLOW_PROJECT_DAILY_CAP, type MailThreadFollowEndReason } from './mail-thread-vocabulary'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
-/** The follow a person runs on a thread, run out or not; null when none is running. */
 export async function findRunningFollow(threadId: string, userId: string): Promise<MailThreadFollowRow | null> {
   const [row] = await getDb()
     .select()
@@ -47,35 +27,16 @@ export async function findRunningFollow(threadId: string, userId: string): Promi
   return row ?? null
 }
 
-/** One follow by id in the project, whatever its state. */
-export async function findFollow(projectId: string, followId: string): Promise<MailThreadFollowRow | null> {
-  const [row] = await getDb()
-    .select()
-    .from(mailThreadFollows)
-    .where(and(eq(mailThreadFollows.projectId, projectId), eq(mailThreadFollows.id, followId)))
-    .limit(1)
-  return row ?? null
-}
-
-/**
- * Start a follow. Null when the person already runs one on the thread (the
- * partial unique index answered first): the caller renews that one instead.
- */
 export async function startFollow(row: NewMailThreadFollowRow): Promise<MailThreadFollowRow | null> {
   const [inserted] = await getDb().insert(mailThreadFollows).values(row).onConflictDoNothing().returning()
   return inserted ?? null
 }
 
-/**
- * Renew a running follow to `until`, never past 180 days from its start (the
- * migration's window; after that the person follows again, which is a new
- * decision). The day-55 notice is owed again. Null when it ended meanwhile.
- */
 export async function renewFollow(followId: string, until: Date, now: Date): Promise<MailThreadFollowRow | null> {
   const [renewed] = await getDb()
     .update(mailThreadFollows)
     .set({
-      expiresAt: sql`LEAST(${until.toISOString()}::timestamptz, ${mailThreadFollows.createdAt} + make_interval(days => ${MAIL_THREAD_FOLLOW_MAX_DAYS}))`,
+      expiresAt: sql`GREATEST(${until.toISOString()}::timestamptz, ${mailThreadFollows.expiresAt})`,
       renewedAt: now,
       expiringNotifiedAt: null,
     })
@@ -84,13 +45,26 @@ export async function renewFollow(followId: string, until: Date, now: Date): Pro
   return renewed ?? null
 }
 
-/** How a follow ends: the reason, and the person who ended it (null when the system noticed). */
+export async function extendRunningFollows(threadId: string, until: Date, now: Date): Promise<MailThreadFollowRow[]> {
+  return getDb()
+    .update(mailThreadFollows)
+    .set({ expiresAt: until, expiringNotifiedAt: null })
+    .where(
+      and(
+        eq(mailThreadFollows.threadId, threadId),
+        isNull(mailThreadFollows.endedAt),
+        gt(mailThreadFollows.expiresAt, now),
+        lt(mailThreadFollows.expiresAt, until),
+      ),
+    )
+    .returning()
+}
+
 export interface FollowEnd {
   reason: MailThreadFollowEndReason
   endedBy: string | null
 }
 
-/** End a running follow. Null when it had ended already: ending twice changes nothing. */
 export async function endFollow(followId: string, end: FollowEnd, now: Date = new Date()): Promise<MailThreadFollowRow | null> {
   const [ended] = await getDb()
     .update(mailThreadFollows)
@@ -100,12 +74,6 @@ export async function endFollow(followId: string, end: FollowEnd, now: Date = ne
   return ended ?? null
 }
 
-/**
- * Where a thread's document stands for a reader: `live` (there, active, not in
- * a binned folder), `gone` (deleted, archived, or in the bin: the follows of
- * the thread end, D31), or `unseen` (there, but held from this reader by its
- * screening, which may still pass).
- */
 export type ThreadDocumentState = 'live' | 'gone' | 'unseen'
 
 export async function findThreadDocumentState(
@@ -130,55 +98,34 @@ export async function findThreadDocumentState(
   return document.lifecycle === 'active' && document.folderBinnedAt === null ? 'live' : 'gone'
 }
 
-/** What the follow job asks the transaction to write: the follower's decision about a reply's text. */
 export interface FollowDecisionInput {
   follow: { id: string; userId: string; threadId: string }
   mail: { id: string; organizationId: string; projectId: string; receivedAt: Date }
   partId: string
-  /** The decision row, less what the transaction fixes (who, how, which follow). */
   decision: Pick<NewInboundMailDecisionRow, 'id' | 'messageText' | 'documentType'>
+  attachments?: readonly FollowAttachmentDecision[]
   claimExpiresAt: Date
   now: Date
 }
 
-/**
- * What the transaction did. Anything but `written` leaves the mail exactly as
- * it was: it waits for a person.
- */
+export type FollowAttachmentDecision = Pick<
+  NewInboundMailDecisionRow,
+  'id' | 'partId' | 'folderId' | 'folderPath' | 'fileName' | 'targetDocumentId' | 'documentType'
+>
+
 export type FollowDecisionWrite =
-  | { kind: 'written'; decision: InboundMailDecisionRow }
-  /** The follow ended, ran out, or is younger than the mail (D31 condition 1). */
+  | { kind: 'written'; decision: InboundMailDecisionRow; attachments: InboundMailDecisionRow[] }
   | { kind: 'follow_not_running' }
-  /** The follow made its `daily_cap` appends in the last day (condition 8). */
   | { kind: 'follow_cap' }
-  /** The project's follows made {@link MAIL_THREAD_FOLLOW_PROJECT_DAILY_CAP} appends in the last day (condition 8). */
   | { kind: 'project_cap' }
-  /** The mail is no longer waiting, or its text is no longer: a person decided first. */
   | { kind: 'not_waiting' }
 
-/** Thrown inside the transaction to roll it back with an answer. */
 class FollowDecisionRefused extends Error {
   constructor(readonly outcome: Exclude<FollowDecisionWrite, { kind: 'written' }>) {
     super(outcome.kind)
   }
 }
 
-/**
- * The follower's decision about a reply's text, all or nothing (D31, DECISION
- * §6 "Follow" step 3):
- *
- * 1. Lock the follow and require it running, made before the mail arrived.
- * 2. Lock the mail and require it waiting.
- * 3. Under the project's lock, count the appends of the last day: the
- *    follow's own against its `daily_cap`, the project's against
- *    {@link MAIL_THREAD_FOLLOW_PROJECT_DAILY_CAP}. Two follow jobs of one
- *    project count one after the other, so neither cap is passed by a race.
- * 4. Insert the decision (`via = 'follow'`, as the follower, `append` to the
- *    follow's thread) and claim the text part `waiting → filing` with it.
- *
- * The database refuses the rest: a decision by anyone but the follower, on
- * another thread, or one that acknowledges or releases anything.
- */
 export async function writeFollowDecision(input: FollowDecisionInput): Promise<FollowDecisionWrite> {
   const { follow, mail, now } = input
   const since = new Date(now.getTime() - DAY_MS)
@@ -214,7 +161,13 @@ export async function writeFollowDecision(input: FollowDecisionInput): Promise<F
       const [own] = await tx
         .select({ appended: count() })
         .from(inboundMailDecisions)
-        .where(and(eq(inboundMailDecisions.followId, follow.id), gt(inboundMailDecisions.decidedAt, since)))
+        .where(
+          and(
+            eq(inboundMailDecisions.followId, follow.id),
+            isNotNull(inboundMailDecisions.threadAction),
+            gt(inboundMailDecisions.decidedAt, since),
+          ),
+        )
       if (Number(own?.appended ?? 0) >= running.dailyCap) throw new FollowDecisionRefused({ kind: 'follow_cap' })
       const [project] = await tx
         .select({ appended: count() })
@@ -223,6 +176,7 @@ export async function writeFollowDecision(input: FollowDecisionInput): Promise<F
           and(
             eq(inboundMailDecisions.projectId, mail.projectId),
             eq(inboundMailDecisions.via, 'follow'),
+            isNotNull(inboundMailDecisions.threadAction),
             gt(inboundMailDecisions.decidedAt, since),
           ),
         )
@@ -266,8 +220,46 @@ export async function writeFollowDecision(input: FollowDecisionInput): Promise<F
         )
         .returning({ id: inboundMailParts.id })
       if (claimed.length !== 1) throw new FollowDecisionRefused({ kind: 'not_waiting' })
+
+      const planned = input.attachments ?? []
+      const waiting = planned.length === 0 ? [] : await tx
+        .select({ id: inboundMailParts.id })
+        .from(inboundMailParts)
+        .where(
+          and(
+            eq(inboundMailParts.mailId, mail.id),
+            eq(inboundMailParts.kind, 'attachment'),
+            eq(inboundMailParts.state, 'waiting'),
+            inArray(inboundMailParts.id, planned.map((attachment) => attachment.partId)),
+          ),
+        )
+        .for('update')
+      const stillWaiting = new Set(waiting.map((part) => part.id))
+      const attachments: InboundMailDecisionRow[] = []
+      for (const attachment of planned.filter((candidate) => stillWaiting.has(candidate.partId))) {
+        const [filed] = await tx
+          .insert(inboundMailDecisions)
+          .values({
+            ...attachment,
+            organizationId: mail.organizationId,
+            projectId: mail.projectId,
+            mailId: mail.id,
+            action: 'file',
+            decidedBy: follow.userId,
+            via: 'follow',
+            followId: follow.id,
+            decidedAt: now,
+          })
+          .returning()
+        if (!filed) throw new Error(`the follow decision about attachment ${attachment.partId} was not written`)
+        await tx
+          .update(inboundMailParts)
+          .set({ state: 'filing', decisionId: filed.id, claimExpiresAt: input.claimExpiresAt, lastFailure: null, updatedAt: now })
+          .where(and(eq(inboundMailParts.id, attachment.partId), eq(inboundMailParts.state, 'waiting')))
+        attachments.push(filed)
+      }
       await tx.update(inboundMails).set({ updatedAt: now }).where(eq(inboundMails.id, mail.id))
-      return { kind: 'written' as const, decision }
+      return { kind: 'written' as const, decision, attachments }
     })
   } catch (error) {
     if (error instanceof FollowDecisionRefused) return error.outcome

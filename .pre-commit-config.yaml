@@ -3,324 +3,277 @@ repos:
     rev: v0.17.0
     hooks:
       - id: ruff-check
+        priority: 0
         args: [ --fix ]
       - id: ruff-format
+        priority: 1
 
   - repo: https://github.com/astral-sh/uv-pre-commit
     rev: 0.6.2
     hooks:
       - id: uv-lock
+        priority: 2
 
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.6.0
     hooks:
       - id: check-merge-conflict
+        priority: 20
       - id: check-added-large-files
+        priority: 20
         args: [--maxkb=1024]
+        exclude: ^apps/workspace/config/knowledge-releases/[a-z]{2}-\d+\.json\.gz$
+      - id: check-added-large-files
+        priority: 20
+        name: check for added large files (carried knowledge releases, 2 MiB)
+        args: [--maxkb=2048]
+        files: ^apps/workspace/config/knowledge-releases/[a-z]{2}-\d+\.json\.gz$
       - id: check-yaml
+        priority: 20
       - id: end-of-file-fixer
+        priority: 3
+        exclude: (^|/)document-design/default/fonts/|^apps/workspace/shared/typefaces/
       - id: trailing-whitespace
-        # The forward fixtures are what mail programs write, trailing spaces included.
-        exclude: ^apps/workspace/bff/inbound-mail/__fixtures__/forwards/
+        priority: 4
+        exclude: ^apps/workspace/bff/inbound-mail/__fixtures__/forwards/|(^|/)document-design/default/fonts/|^apps/workspace/shared/typefaces/
 
   - repo: local
     hooks:
-      - id: sync-platform-skills
-        name: platform-skills.ts is generated from the builtin SKILL.md files
-        # This file has broken the build from behind THREE times, and the shape
-        # of the failure is the same every time: a stale generated module
-        # type-checks perfectly, so nothing local objects and only CI knows.
-        # `--check` runs the generator and diffs, which is the one thing that
-        # can see it.
-        #
-        # Scoped to the two inputs rather than run always: the generator stamps
-        # a timestamp into its output, so running it on every commit would make
-        # the file dirty on every commit.
-        entry: node apps/workspace/scripts/sync-platform-skills.mjs --check
+      - id: country-tokens
+        priority: 10
+        name: the skill validator's country tokens are generated from ci/country_tokens.json
+        entry: node apps/workspace/scripts/generate-country-tokens.mjs
         language: system
         pass_filenames: false
-        files: ^(packages/agent/src/agent/skills/builtin/.*/SKILL\.md|apps/workspace/bff/skills/platform-skills\.ts|apps/workspace/scripts/sync-platform-skills\.mjs)$
+        files: ^(ci/country_tokens\.json|apps/workspace/scripts/generate-country-tokens\.mjs|apps/workspace/bff/skills/country-tokens\.generated\.ts)$
 
       - id: card-schemas
+        priority: 10
         name: the card schemas are generated from the card models (cards/models.py and its card modules)
-        # Two generated, committed artifacts in one pipeline: the Pydantic
-        # models render to contracts/cards/schemas.json, which renders to the Zod
-        # module the frontend validates with. Neither had a guard, and the
-        # failure mode is the one platform-skills.ts already demonstrated three
-        # times — a stale generated module type-checks perfectly, so nothing
-        # local objects and only CI (or a user) finds out.
-        #
-        # Running the generators IS the check: pre-commit fails the commit if
-        # they modify anything. Neither stamps a timestamp, so a clean tree
-        # stays clean (verified).
-        #
-        # The venv python explicitly, not a bare `python`: `task lint:repo`
-        # invokes `.venv/bin/pre-commit` WITHOUT activating the venv, so a
-        # bare interpreter here resolves to the system one and cannot import
-        # langchain_core.
-        # On Windows this path is .venv/Scripts/python.exe.
-        #
-        # The Zod stage needs `json-schema-to-zod` from apps/workspace/node_modules,
-        # which CI's repo-lint job does not install — it failed every run until
-        # this guard existed. It is skipped where the modules are absent and
-        # covered instead by `task workspace:cards:check`, which the frontend CI job
-        # runs after `task workspace:install`.
         entry: >-
-          bash -c 'PYTHONPATH=packages/agent/src .venv/bin/python scripts/generate_card_schema.py
+          bash scripts/checkout.sh run bash -c 'python scripts/generate/card_schema.py
           && if [ -d apps/workspace/node_modules ];
           then node apps/workspace/scripts/generate-card-schemas.mjs;
           else echo "skipping the Zod stage, apps/workspace/node_modules is absent
           (task workspace:cards:check covers it)"; fi'
         language: system
         pass_filenames: false
-        files: ^(packages/agent/src/agent/cards/(models|card_model|proposal_cards|schematic_cards|calculation_card|formula_card|workspace_cards|file_operation_card|canvas_activity_card|look_card|revision_compare_card|ifc_cards|surface_card)\.py|contracts/cards/schemas\.json|scripts/generate_card_schema\.py|apps/workspace/scripts/generate-card-schemas\.mjs|apps/workspace/shared/cards/generated\.ts)$
+        files: ^(packages/agent/src/agent/cards/(models|card_model|proposal_cards|schematic_cards|calculation_card|formula_card|workspace_cards|file_operation_card|canvas_activity_card|look_card|revision_compare_card|ifc_cards|surface_card)\.py|contracts/cards/schemas\.json|scripts/generate/card_schema\.py|apps/workspace/scripts/generate-card-schemas\.mjs|apps/workspace/shared/cards/generated\.ts)$
 
       - id: wire-schemas
+        priority: 10
         name: the chat wire v2 schemas are generated from common/wire_v2.py
-        # The same two-stage pipeline as card-schemas above, for the chat wire
-        # (docs/design/chat-wire-v2.md), with the same reasons for the venv
-        # python and for skipping the Zod stage where node_modules is absent
-        # (scripts/generate-wire-schemas.spec.mjs covers it in the UI suite).
         entry: >-
-          bash -c 'PYTHONPATH=packages/agent/src .venv/bin/python scripts/generate_wire_schema.py
+          bash scripts/checkout.sh run bash -c 'python scripts/generate/wire_schema.py
           && if [ -d apps/workspace/node_modules ];
           then node apps/workspace/scripts/generate-wire-schemas.mjs;
           else echo "skipping the Zod stage, apps/workspace/node_modules is absent"; fi'
         language: system
         pass_filenames: false
-        files: ^(packages/agent/src/agent/common/wire_v2\.py|contracts/wire/v2\.schema\.json|scripts/generate_wire_schema\.py|apps/workspace/scripts/generate-(wire|card)-schemas\.mjs|apps/workspace/ui/adapters/api/wire-v2\.generated\.ts)$
+        files: ^(packages/agent/src/agent/common/(wire_(v2|v2_schema|model|steps|action|interaction|confidence)|focus_(element|passage|region)|reply_in_thread|source_kinds|brand|answer_read_in|asked_on_computer|beside_document)\.py|contracts/wire/v2\.schema\.json|scripts/generate/wire_schema\.py|apps/workspace/scripts/generate-(wire|card)-schemas\.mjs|apps/workspace/ui/adapters/api/wire-v2\.generated\.ts)$
 
       - id: vocabularies
+        priority: 10
         name: the UI's shared vocabularies are generated from their Python sources
-        # One stage: each tuple in apps/workspace/shared/vocabularies.generated.ts
-        # is rendered straight from a Python source (scripts/generate_vocabularies.py).
-        # Running the generator is the check; a changed file fails the commit.
-        entry: bash -c 'PYTHONPATH=packages/agent/src .venv/bin/python scripts/generate_vocabularies.py'
+        entry: bash scripts/checkout.sh run python scripts/generate/vocabularies.py
         language: system
         pass_filenames: false
-        files: ^(packages/agent/src/agent/cards/workspace_cards\.py|packages/agent/src/agent/common/source_kinds\.py|packages/public-sources/src/(access|engines)/[^/]+\.py|scripts/generate_vocabularies\.py|apps/workspace/shared/vocabularies\.generated\.ts)$
+        files: ^(packages/agent/src/agent/cards/workspace_cards\.py|packages/agent/src/agent/common/source_kinds\.py|packages/agent/src/agent/knowledge/(doc_class_vocabulary|document_classification)\.py|packages/agent/src/agent/skills/legacy_(brand_)?names\.py|packages/agent/src/agent/observability/(score_definition|posthog_client|[a-z_]+_scores)\.py|packages/public-sources/src/public_sources/(access|engines)/[^/]+\.py|scripts/generate/vocabularies\.py|apps/workspace/shared/vocabularies\.generated\.ts|apps/workspace/bff/skills/legacy-brand-names\.generated\.ts)$
+
+      - id: agent-host-contract
+        priority: 10
+        name: the agent host limits the BFF relies on are generated from their Python sources
+        entry: bash scripts/checkout.sh run python scripts/generate/agent_host_contract.py
+        language: system
+        pass_filenames: false
+        files: ^(apps/agent-host/src/agent_host/(chat_turn|turn_record)\.py|packages/agent/src/agent/tools/workspace/client\.py|scripts/generate/agent_host_contract\.py|apps/workspace/bff/agent-host-contract\.generated\.ts)$
+
+      - id: files-contract
+        priority: 10
+        name: the agent's models and the web app's schemas of the file service are generated from its contract
+        entry: bash scripts/checkout.sh run python scripts/generate/files_contract.py
+        language: system
+        pass_filenames: false
+        files: ^(apps/files/openapi\.json|pyproject\.toml|scripts/generate/files_contract\.py|packages/agent/src/agent/common/files_contract\.py|apps/files/clients/(package\.json|bun\.lock|openapi-ts\.config\.ts)|apps/workspace/bff/files-contract/.*)$
+
+      - id: coverage-lines
+        priority: 10
+        name: the website's country lines are generated from the coverage the country packs state
+        entry: bash scripts/checkout.sh run python scripts/generate/coverage_copy.py
+        language: system
+        pass_filenames: false
+        files: ^(configs/knowledge-packs/|apps/website/src/i18n/pages/coverage\.generated\.ts$|ci/checks/check_coverage_copy\.py$|scripts/generate/coverage_copy\.py$)
+
+      - id: tool-declarations
+        priority: 10
+        name: the tool declaration index and the UI's step kinds are generated from each tool's declaration
+        entry: bash scripts/checkout.sh run python scripts/generate/tool_declarations.py
+        language: system
+        require_serial: true
+        files: ^((packages/[^/]+|apps/agent-host)/(src/.+\.py|pyproject\.toml)|scripts/generate/tool_declarations\.py|ci/(loaded_agent|python_imports)\.py|ci/checks/(declaration_inputs|repo_files)\.py|packages/agent/src/agent/common/tool_declarations\.json|apps/workspace/shared/agent-tools\.generated\.ts)$
+
+      - id: provider-limits
+        priority: 10
+        name: the provider limits the stack states are generated from the Python modules that read them
+        entry: bash scripts/checkout.sh run python scripts/generate/provider_limits.py
+        language: system
+        pass_filenames: false
+        files: ^(packages/agent/src/agent/common/provider_limiter\.py|scripts/generate/provider_limits\.py|deploy/pulumi/src/config/provider-limits\.generated\.ts)$
 
       - id: data-flow-register
+        priority: 15
         name: every outbound flow has a row in the data-flow register, and the pages generated from it are current
-        # configs/subprocessors/*.yaml is the one list of where data leaves the
-        # cluster (docs/compliance/data-flow-register.md). The check fails a host,
-        # key, base URL, Hog file or PostHog destination no row names; the
-        # generator rewrites the legal page's tables and the DPA annex, and a
-        # changed file fails the commit. The files are every tree the scan reads.
-        entry: bash -c '.venv/bin/python scripts/check_data_flow_register.py && .venv/bin/python scripts/generate_subprocessor_pages.py'
+        entry: bash scripts/checkout.sh run bash -c 'python ci/checks/check_data_flow_register.py "$@" && python scripts/generate/subprocessor_pages.py' --
+        require_serial: true
         language: system
-        pass_filenames: false
-        files: ^(pyproject\.toml$|apps/|packages/|deploy/|configs/|docs/deployment/environment-variables\.md$|docs/compliance/dpa-subprocessor-annex\.md$|scripts/(check_data_flow_register|generate_subprocessor_pages)\.py$)
-
-      - id: agent-docs
-        name: every AGENTS.md is reachable by the agents that need it
-        # Claude Code reads CLAUDE.md, never AGENTS.md, and bridges them with an
-        # `@AGENTS.md` import. The root bridge here was the ten bytes
-        # "AGENTS.md\n" — no `@`, so it was prose, and the root guide loaded in
-        # exactly zero sessions while /context still showed a memory file.
-        # A missing guide has no symptom, so it needs a gate, not a gotcha.
-        entry: python3 scripts/check_agent_docs.py
-        language: system
-        pass_filenames: false
-        # It also resolves every tracked Markdown file's relative links against
-        # git, so it runs on any .md change.
-        files: \.md$|^scripts/check_agent_docs\.py$
-
-      - id: adr-check
-        name: the ADR directory and its index tell the same story
-        # Four numbers used twice, two statuses that disagreed with the index,
-        # and one record indexed nowhere — none of which has a symptom until
-        # somebody acts on a decision that was superseded a month ago.
-        entry: python3 scripts/check_adrs.py
-        language: system
-        pass_filenames: false
-        files: ^docs/adr/.*\.md$|^scripts/check_adrs\.py$
+        files: ^(pyproject\.toml$|apps/|packages/|deploy/|configs/|docs/compliance/dpa-subprocessor-annex\.md$|ci/checks/(check_data_flow_register|declared_dependencies)\.py$|ci/checks/repo_files\.py$|scripts/generate/subprocessor_pages\.py$)
 
       - id: hidden-unicode
+        priority: 20
         name: no invisible or bidi-control characters in committed text
-        # A zero-width space or a bidi override renders as nothing, so a grep
-        # or a lookup misses it with no error. The house spelling is the escape.
-        entry: python3 scripts/check_hidden_unicode.py
+        entry: bash scripts/checkout.sh run python ci/checks/check_hidden_unicode.py
         language: system
         types: [text]
 
-      - id: doc-paths
-        name: the concept index points at files that exist
-        # docs/architecture/where-is-what.md is only worth reading while its
-        # paths resolve, and they sit in code spans, so markdown-link-check
-        # never looks at them. A rename turns a row into the grep the index
-        # exists to remove, with nothing local objecting.
-        entry: python3 scripts/check_doc_paths.py
+      - id: patched-dependencies
+        priority: 20
+        name: every patch in patchedDependencies is keyed to the version bun.lock installs
+        entry: bash scripts/checkout.sh run python ci/checks/check_patched_dependencies.py
         language: system
         pass_filenames: false
-        files: ^docs/architecture/where-is-what\.md$|^scripts/check_doc_paths\.py$
+        files: (^|/)(package\.json|bun\.lock)$|^ci/checks/check_patched_dependencies\.py$
+
+      - id: docs
+        priority: 20
+        name: docs hold only what the code cannot say, and every link, path, task and decision they name exists
+        entry: bash scripts/checkout.sh run python ci/checks/check_docs.py
+        language: system
+        pass_filenames: false
+        always_run: true
 
       - id: english-names
+        priority: 20
         name: no Python file gains a German identifier
-        # CI's Backend core shard ran this and nothing local did, so a German
-        # test name (richtlinie, bescheids) reached CI twice on one branch. It
-        # reads `git ls-files`, which includes staged files, so it sees a new
-        # file at commit time. About five seconds, only when Python changed.
-        entry: .venv/bin/python -m pytest -q -p no:cacheprovider tests/test_english_names.py
+        entry: bash scripts/checkout.sh run python ci/checks/check_english_names.py
         language: system
-        pass_filenames: false
+        require_serial: true
         files: \.py$|^ci/(german_stems|english_names_baseline_py)\.json$
 
       - id: import-contracts
+        priority: 20
         name: the Python packages keep their seams (import-linter)
-        # The contracts in pyproject.toml's [tool.importlinter]; `task be:lint`
-        # runs them too. About a second, only when Python or the contracts change.
-        entry: .venv/bin/lint-imports --no-cache
+        entry: bash scripts/checkout.sh run lint-imports --no-cache
         language: system
         pass_filenames: false
         files: ^(packages/agent/src/agent|apps/agent-host/src|packages/knowledge-layer/src)/.*\.py$|^pyproject\.toml$
 
       - id: file-size
+        priority: 20
         name: no source file passes 600 lines, no Python function 60, and no giant grows
-        # Files of 3,000 to 7,000 lines and a 962-line function each got there
-        # one reasonable hunk at a time, and review passed every hunk. A ratchet
-        # on ci/size_baseline.json is the layer that holds while people are
-        # tired, so a split stays split. The venv python, not python3: its
-        # `ast` must parse the 3.14 syntax the tree is written in, and a system
-        # interpreter that cannot would read a file as "no functions".
-        entry: .venv/bin/python scripts/check_file_size.py
+        entry: bash scripts/checkout.sh run python ci/checks/check_file_size.py
         language: system
-        pass_filenames: false
-        # Always, not on matching files: a commit that only deletes a baselined
-        # file passes no filename, and its stale entry would fail the next
-        # person's commit instead. The check takes about three seconds.
-        always_run: true
+        require_serial: true
+        files: \.(py|tsx?|jsx?|mjs|cjs)$|^ci/size_baseline\.json$|^ci/checks/(check_file_size|ratchet)\.py$|^ci/checks/repo_files\.py$
+
+      - id: spec-source-reads
+        priority: 20
+        name: no spec reads source text, outside the AST guards in ci/ast_guard_specs.txt
+        entry: bash scripts/checkout.sh run python ci/checks/check_spec_source_reads.py
+        language: system
+        require_serial: true
+        files: \.(tsx?|jsx?|mjs|cjs)$|^ci/ast_guard_specs\.txt$|^ci/checks/check_spec_source_reads\.py$|^ci/checks/repo_files\.py$
+
+      - id: spec-env-writes
+        priority: 20
+        name: no spec writes process.env, which leaks into later spec files; vi.stubEnv does
+        entry: bash scripts/checkout.sh run python ci/checks/check_spec_env_writes.py
+        language: system
+        require_serial: true
+        files: \.(tsx?|jsx?|mjs|cjs)$|^ci/checks/check_spec_(env_writes|source_reads)\.py$|^ci/checks/repo_files\.py$
+
+      - id: comments
+        priority: 20
+        name: no source or config file gains a comment line past its baseline (three are free)
+        entry: bash scripts/checkout.sh run python ci/checks/check_comments.py
+        language: system
+        types_or: [python, ts, tsx, javascript, jsx, yaml, toml]
 
       - id: nesting
+        priority: 20
         name: no Python source function gains a third level of nesting
-        # code-conventions.md sets two levels as the floor and named Ruff's
-        # PLR1702 as the check, but pyproject.toml ignores it and Ruff 0.17 keeps
-        # it in preview, so nothing ran it and 300 files drifted past it. A
-        # ratchet on ci/nesting_baseline.json holds the rest at two levels. The
-        # venv python, so the script finds the venv's pinned Ruff beside it.
-        # Always, for the reason file-size gives. About two seconds.
-        entry: .venv/bin/python scripts/check_nesting.py
+        entry: bash scripts/checkout.sh run python ci/checks/check_nesting.py
         language: system
         pass_filenames: false
-        always_run: true
+        files: ^(packages/[^/]+/src|apps/agent-host/src)/.*\.py$|^ci/nesting_baseline\.json$|^ci/checks/(check_nesting|ratchet)\.py$
 
       - id: brand-names
+        priority: 20
         name: no new product name in a code or infrastructure name
-        # The product has had four names, and each rename was a code change
-        # across thousands of lines. The name belongs in copy, read
-        # from one place; a ratchet on ci/brand_names_baseline.json keeps every
-        # new identifier, file, route and variable neutral. Always, for the
-        # reason file-size gives. About five seconds.
-        entry: .venv/bin/python scripts/check_brand_names.py
+        entry: bash scripts/checkout.sh run python ci/checks/check_brand_names.py
         language: system
-        pass_filenames: false
-        always_run: true
+        require_serial: true
 
       - id: brand-prose
+        priority: 20
         name: no retired product name in text, and the current one only as copy
-        # The other half of brand-names (ADR-0149): a retired name as a word in
-        # copy, prompts and docs, and the current name typed out where it should
-        # be {productName} or PRODUCT_NAME. History is left alone. A ratchet on
-        # ci/brand_prose_baseline.json. Always, for the reason file-size gives.
-        # About five seconds.
-        entry: .venv/bin/python scripts/check_brand_prose.py
+        entry: bash scripts/checkout.sh run python ci/checks/check_brand_prose.py
         language: system
-        pass_filenames: false
-        always_run: true
+        require_serial: true
 
       - id: country-in-code
+        priority: 20
         name: no new country-specific name, host or literal in source code or a prompt
-        # A country is records, never code (ADR-0162, ADR-0168, ADR-0169,
-        # ADR-0173, ADR-0174). Austria came first and was written as code: the
-        # OIB in module and route names, RIS as a package and a model tool, the
-        # Länder as literals. A ratchet on ci/country_in_code_baseline.json
-        # over the tokens in ci/country_tokens.json, in source code and in the
-        # prompts the model reads, keeps a second copy from
-        # arriving while the first is burned down
-        # (docs/architecture/country-extensibility.md). Always, for the reason
-        # file-size gives; the venv python, for the reason file-size gives.
-        # About four seconds.
-        entry: .venv/bin/python scripts/check_country_in_code.py
+        entry: bash scripts/checkout.sh run python ci/checks/check_country_in_code.py
         language: system
-        pass_filenames: false
-        always_run: true
+        require_serial: true
+        files: ^(apps|packages)/.*\.(py|tsx?|jsx?|mjs|cjs|j2|md)$|^ci/country_(in_code_baseline|tokens)\.json$|^ci/checks/(check_country_in_code|ratchet)\.py$|^ci/checks/repo_files\.py$
 
       - id: coverage-copy
+        priority: 20
         name: the website claims a country's law only as far as its pack's coverage goes
-        # ADR-0173: the building-law page's country lines are generated from the
-        # coverage the country packs state; its other copy names no other country.
-        entry: .venv/bin/python scripts/check_coverage_copy.py
+        entry: bash scripts/checkout.sh run python ci/checks/check_coverage_copy.py
         language: system
         pass_filenames: false
-        files: ^(configs/knowledge-packs/|apps/website/src/i18n/pages/(building-law|coverage\.generated)\.ts$|scripts/check_coverage_copy\.py$)
+        files: ^(configs/knowledge-packs/|apps/website/src/i18n/pages/(building-law|coverage\.generated)\.ts$|ci/checks/check_coverage_copy\.py$)
 
       - id: package-surfaces
+        priority: 20
         name: code outside a package imports its surface, not its submodules
-        # Laying knowledge_layer out by job rewrote nearly a thousand imports and
-        # dotted patch strings, most of them in tests, because they named the
-        # submodule rather than the package. A ratchet on
-        # ci/package_surface_baseline.json: what still names a submodule from
-        # outside may only shrink. Always, for the reason file-size gives. The
-        # venv python, for the reason file-size gives. About two seconds.
-        entry: .venv/bin/python scripts/check_package_surfaces.py
+        entry: bash scripts/checkout.sh run python ci/checks/check_package_surfaces.py
         language: system
-        pass_filenames: false
-        always_run: true
+        require_serial: true
+        files: \.py$
 
-      - id: env-docs
-        name: the queue workers' environment variables have a row in the env reference
-        # AGENTS.md asks for a row per variable; nothing else checks it, and an
-        # operator tuning a worker otherwise finds the knob only in its source.
-        # Scoped to the queue-worker files (SCOPE in the script).
-        entry: python3 scripts/check_env_docs.py
+      - id: legacy-expiry
+        priority: 20
+        name: a legacy name past its release is deleted
+        entry: bash scripts/checkout.sh run python ci/checks/check_legacy_expiry.py
         language: system
-        pass_filenames: false
-        files: ^docs/deployment/environment-variables\.md$|^scripts/check_env_docs\.py$|^apps/agent-host/src/agent_host/jobs/.*\.py$|^packages/agent/src/agent/knowledge/ingest_.*\.py$|^apps/workspace/(workers|purger|scheduler)/.*\.js$|^apps/workspace/bff/(jobs-queue|mail-import)/.*\.ts$
+        require_serial: true
 
       - id: validate-skills
+        priority: 20
         name: skill bundles are well-formed
-        # The script existed and nothing ran it — not pre-commit, not the
-        # Taskfile, not CI. A validator nobody invokes is a validator that is
-        # not ratcheting.
-        entry: .venv/bin/python scripts/validate_skills.py
+        entry: bash scripts/checkout.sh run python ci/checks/validate_skills.py
         language: system
         pass_filenames: false
-        files: ^skills/.*$|^scripts/validate_skills\.py$
+        files: ^skills/.*$|^ci/checks/validate_skills\.py$
 
       - id: release-notes
+        priority: 20
         name: release notes keep to the house rules
-        # The rules (two sentences an entry, no template text, no code words)
-        # were checked only by CI's Repo checks, so a note over the limit was
-        # found after the push, twice on one branch. The house lint needs no
-        # reno; `task release:lint` still runs reno's own scan in CI.
-        entry: .venv/bin/python scripts/release_notes.py lint
+        entry: bash scripts/checkout.sh run python scripts/release_notes/cli.py lint
         language: system
         pass_filenames: false
         files: ^releasenotes/.*\.yaml$|^scripts/release_notes.*\.py$
-
-      - id: merge-release-notes
-        name: a merge commit writes no release note
-        # reno cannot read a merge commit that adds or edits a note, and no
-        # later commit clears it: the fix is a force-push or a new PR. That
-        # happened on #926, #1305 and #1342 with the gotchas row already
-        # written. Does nothing outside a merge.
-        entry: .venv/bin/python scripts/check_merge_release_notes.py
-        language: system
-        pass_filenames: false
-        always_run: true
 
   - repo: https://github.com/tcort/markdown-link-check
     rev: v3.11.2
     hooks:
       - id: markdown-link-check
+        priority: 20
         args: ["-q", "--config", "ci/markdown-link-check-config.json"]
-        # The vendored SkillCheck rulebook is excluded because it is vendored
-        # VERBATIM (see packages/agent/src/agent/skills/review/README.md): its relative
-        # links resolve upstream, where the whole `references/` directory
-        # exists, and we deliberately took only the one file. Rewriting its
-        # links to make a link checker happy would break the byte-for-byte
-        # guarantee that keeps its MIT licence and attribution intact.
-        exclude: ^packages/agent/src/agent/skills/review/skill-check/SKILL\.md$
+        exclude: ^apps/agent-host/src/agent_host/routes/prompts/skill-check\.md$
 
 default_language_version:
   python: python3

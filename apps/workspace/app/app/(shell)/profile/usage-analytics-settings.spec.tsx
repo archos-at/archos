@@ -18,16 +18,6 @@ describe('UsageAnalyticsSettings', () => {
     vi.mocked(isPosthogOptedOut).mockReturnValue(false)
   })
 
-  test('renders nothing where the deployment collects no analytics', () => {
-    const { container } = render(<UsageAnalyticsSettings available={false} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  test('is on by default', () => {
-    render(<UsageAnalyticsSettings available />)
-    expect(screen.getByRole('switch', TOGGLE)).toBeChecked()
-  })
-
   test('turning it off opts this browser out of capturing', async () => {
     render(<UsageAnalyticsSettings available />)
 

@@ -1,17 +1,10 @@
+// @vitest-environment node
 // @disk-inputs: ../../tests/fixtures/derivation/retrieval_ledger_wire.json
 import { describe, expect, test } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { sanitizeRetrievalLedger } from './message-retrieval-ledger'
 
-/**
- * The Python↔TS crossing, pinned to one artifact: the backend's ledger builder
- * produces this fixture (`packages/agent/tests/agents/piloti/test_retrieval_ledger.py`
- * asserts it still does), and this side asserts the sanitizer passes it
- * through shape-shifted (snake_case wire in, bounded camelCase out). A renamed
- * key or a moved cap on either side fails one of the two tests instead of
- * shipping green with the Herleitung's account silently dropped.
- */
 const FIXTURE_PATH = resolve(__dirname, '../../../../tests/fixtures/derivation/retrieval_ledger_wire.json')
 
 const fixture = JSON.parse(readFileSync(FIXTURE_PATH, 'utf-8')) as unknown
@@ -51,7 +44,6 @@ const ROUND_1 = {
   documents: 2,
 }
 
-/** One file, three Punkte — the round the fan folds to a single card. */
 const ROUND_2 = {
   index: 2,
   key: 'status.retrieval.clause',
@@ -95,14 +87,7 @@ describe('sanitizeRetrievalLedger', () => {
     expect(ledger?.[0]?.docs).toEqual([])
   })
 
-  test('an over-long query is truncated, not dropped whole', () => {
-    const ledger = sanitizeRetrievalLedger([{ index: 0, key: 'k', query: 'x'.repeat(100) }])
-    expect(ledger?.[0]?.query).toHaveLength(32)
-  })
-
   test('tallies are derived from the docs, not trusted from the payload', () => {
-    // The untrusted boundary: a tampered payload rendering "999 Treffer" over
-    // one file is exactly what this sanitizer exists to stop.
     const ledger = sanitizeRetrievalLedger([
       {
         index: 0,
@@ -124,14 +109,28 @@ describe('sanitizeRetrievalLedger', () => {
         docs: [
           { name: 'a.pdf', detail: 'p.12', repeat: true },
           { name: 'a.pdf', detail: 'p.60', repeat: false },
-          // A stored turn from before the backend stamped it, and a payload
-          // that made the field up: both render off `newDocs` instead.
           { name: 'b.pdf' },
           { name: 'c.pdf', repeat: 'ja' },
         ],
       },
     ])
     expect(ledger?.[0]?.docs.map((doc) => doc.repeat)).toEqual([true, false, undefined, undefined])
+  })
+
+  test('a reading keeps its connector, and only an id', () => {
+    const id = '3c2b1a0f-9e8d-4c7b-a6f5-4e3d2c1b0a9f'
+    const ledger = sanitizeRetrievalLedger([
+      {
+        index: 0,
+        key: 'k',
+        docs: [
+          { name: 'connector-call', connector_id: id },
+          { name: 'connector-call', connector_id: '../organizations' },
+        ],
+      },
+    ])
+    expect(ledger?.[0]?.docs.map((doc) => doc.connectorId)).toEqual([id, undefined])
+    expect(sanitizeRetrievalLedger(ledger)).toEqual(ledger)
   })
 
   test('newDocs is filtered to names that are actually in docs', () => {

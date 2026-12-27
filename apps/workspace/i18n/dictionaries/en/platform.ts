@@ -1,19 +1,13 @@
-/** The platform owner's cross-organization dashboard (ADR-0016). */
 export const platform = {
   title: 'Platform',
   subtitle: 'Cross-organization overview for the platform owner.',
   loading: 'Loading platform…',
   loadError: 'Could not load the platform overview.',
-  // Generic empty state for `SectionCard`, whose `emptyTitle` prop is optional.
-  // Every caller happens to pass one today, which is why the fallback pointing
-  // at a key that did not exist went unnoticed.
   empty: {
     title: 'Nothing here yet',
   },
   loadErrorHint: 'Something went wrong while fetching the data. Please try again.',
   refreshing: 'Updating…',
-  // Shared by every number field on the platform forms (price list, allowance,
-  // storage quota), which all read input through `lib/text/parse-decimal`.
   numberField: {
     notANumber: 'Enter a number, such as 2.5.',
     ambiguous: 'Unclear whether that is a decimal or a thousands separator. Write the number without one, such as 100000.',
@@ -23,12 +17,6 @@ export const platform = {
   countryKnowledge: {
     disabledTitle: 'No access to platform knowledge',
     disabledBody: 'Countries, their records and the review queue are shown to members of the platform organization who may read platform knowledge.',
-    countriesTitle: 'Countries',
-    countriesDescription: 'What offices in each country read from the platform: released records, open change requests, entitled offices, and editions overdue for a check.',
-    noneReleased: 'nothing released yet',
-    queueTitle: 'Waiting for your review',
-    queueDescription: 'Platform knowledge changes only through a change request. Open one to check its entries against their sources.',
-    queueEmpty: 'Nothing waiting for review',
     approval: {
       single: 'Approved without a second review',
     },
@@ -39,18 +27,14 @@ export const platform = {
       void: 'No second review owed',
     },
     secondReviewDueIn: 'Second review due as: {roles}',
+    noDueRole: 'The second review is due as {roles}; you hold none of these roles, so another person gives it.',
     roles: {
       domain_expert: 'domain expert',
       counsel: 'counsel',
       privacy_reviewer: 'privacy reviewer',
     },
-    secondReviewNext: {
-      due: 'Approved without a second review. Check each entry against its source, then confirm or dispute the approval.',
-      disputed: 'The second review disputed the approval. The request is not published further: reject it, which also withdraws its preview, or roll it back if it is already published.',
-    },
     aloneReason: 'Why can nobody else approve it?',
     aloneReasonHint: 'At least 20 characters. The reason is kept on the request and in the audit trail.',
-    open: 'Review',
     close: 'Close',
     columns: {
       country: 'Country',
@@ -60,21 +44,6 @@ export const platform = {
       overdue: 'Check overdue',
       request: 'Change request',
       records: 'Entries',
-    },
-    types: {
-      territory: 'territories',
-      authority: 'authorities',
-      work: 'works',
-      edition: 'editions',
-      manifestation: 'texts',
-    },
-    recordTypes: {
-      ruleset: 'Rule',
-      territory: 'Territory',
-      authority: 'Authority',
-      work: 'Law, standard or directive',
-      edition: 'Edition',
-      manifestation: 'Text',
     },
     kinds: {
       technical_standard: 'Technical standard',
@@ -88,6 +57,11 @@ export const platform = {
       district: 'District',
       municipality: 'Municipality',
       city_district: 'City district',
+      ordinance: 'Ordinance',
+      administrative_regulation: 'Administrative regulation',
+      directive: 'Directive',
+      intergovernmental_agreement: 'Intergovernmental agreement',
+      model_code: 'Model code',
     },
     functions: {
       building_permit: 'Building permits',
@@ -99,32 +73,6 @@ export const platform = {
       public_restricted: 'Public, with conditions',
       licensed: 'Licensed',
     },
-    fields: {
-      name: 'Name',
-      title: 'Title',
-      kind: 'Kind',
-      identifiers: 'Designation',
-      label: 'Edition',
-      issuer: 'Issued by',
-      competenceTerritoryIds: 'Decides for',
-      seatTerritoryId: 'Seat',
-      functionCodes: 'Responsible for',
-      territoryIds: 'Applies in',
-      addressees: 'Addressed to',
-      parents: 'Lies in',
-      issuedOn: 'Issued on',
-      inForceFrom: 'In force from',
-      inForceTo: 'No longer in force from',
-      validFrom: 'Valid from',
-      validTo: 'No longer valid from',
-      workId: 'Edition of',
-      editionId: 'Text of edition',
-      form: 'Form',
-      language: 'Language',
-      licenceClass: 'Licence',
-      corpusFile: 'File',
-      aliases: 'Other codes',
-    },
     status: {
       draft: 'Draft',
       submitted: 'Waiting for review',
@@ -133,28 +81,6 @@ export const platform = {
       published: 'Published',
       rolled_back: 'Rolled back',
     },
-    rail: {
-      label: 'Steps of a change request',
-      progress: 'Step {current} of {total}',
-      check: 'Check entries',
-      approve: 'Approve',
-      preview: 'Check preview',
-      stable: 'Publish',
-    },
-    next: {
-      check: 'Check each entry against its source, and mark it correct or not correct.',
-      wrong: 'Some entries are not correct. Reject the request, so the proposer can correct them in a new one.',
-      approve: 'Every entry is checked. Approve the request; it then goes to the preview.',
-      preview: 'Approved. Publish it to the preview first: offices do not see it yet.',
-      stable: 'In the preview. Once it looks right, publish it: from then on, every office entitled to this country reads it.',
-      published: 'Published. Offices entitled to this country read it. If something is wrong, roll it back.',
-      draft: 'Still a draft: entries can be added. It appears here for review once it is submitted.',
-      rejected: 'Rejected. Nothing reached offices.',
-      rolled_back: 'Rolled back. Offices read the state from before this request.',
-    },
-    progressLabel: 'Entries checked',
-    progress: '{checked} of {total} entries checked',
-    wrongCount: 'not correct: {count}',
     why: {
       own: 'You wrote in this request, so another person approves it.',
       ownUnchecked:
@@ -162,19 +88,13 @@ export const platform = {
       open: 'Entries still to check: {count}',
       alone: 'You wrote in this request: a second person approves it, or you approve it alone with a reason.',
       wrong: 'Entries not correct: {count}. A request with a wrong entry cannot be approved.',
+      otherRole: 'Approval still missing as: {roles}. You do not hold this role, so another person approves it.',
+      inRole: 'Approval still missing as: {roles}. You approve as: {role}.',
     },
-    acceptAll: 'All correct',
-    acceptChecked: 'Checked against the source, all correct',
-    pastedHint: 'This page was pasted, or fetched through a source nobody else has reviewed. Open the source and compare: “correct” here also says the text matches the source.',
-    unfetchedTextHint:
-      'This text was uploaded, or fetched through a source nobody else has reviewed. Open it and compare it with the publisher’s: “correct” here also says it is that text.',
-    operatorSupplied: 'pasted, not fetched',
+    warnings: {
+      country_states_no_coverage: 'The country states no coverage: a site in it stays at gate none, without binding editions, unless a region on its chain states one.',
+    },
     unreviewedSource: 'fetched through an unreviewed source',
-    draftsTitle: 'In progress',
-    draftsDescription: 'Drafts that still take records and texts. Open one to attach the text of an edition.',
-    draftsLoadError: 'The drafts could not be loaded',
-    draftsMore: 'Show more drafts',
-    draftsLoadingMore: 'Loading more drafts …',
     text: {
       label: 'Text',
       uploaded: 'uploaded',
@@ -193,15 +113,8 @@ export const platform = {
       fetch: 'Fetch',
       attached: '{name} attached',
     },
-    checkAgainst: 'Check against',
-    noSource: 'No source given. Ask the proposer for one before you mark anything correct.',
-    unchecked: 'not checked',
-    verdicts: {
-      accepted: 'Correct',
-      edited: 'Edited',
-      rejected: 'Not correct',
-    },
     failed: 'That did not work: {reason}',
+    noAnswer: 'No answer from the server. Check the state of the request before you try again.',
     cancel: 'Cancel',
     rollbackReason: 'Rolled back in the platform view',
     steps: {
@@ -216,6 +129,7 @@ export const platform = {
     },
     done: {
       approve: 'Approved.',
+      awaiting: 'Your approval is recorded. Still missing as: {roles}.',
       reject: 'Rejected.',
       preview: 'Published to the preview.',
       stable: 'Published. Entitled offices read it now.',
@@ -336,6 +250,7 @@ export const platform = {
       work: 'Work',
       newWork: 'A new work',
       pickWork: 'Pick a work',
+      worksError: 'The works of this country could not be loaded.',
       workTitle: 'Title of the work',
       designation: 'Designation (optional)',
       kind: 'What it is',
@@ -371,6 +286,7 @@ export const platform = {
     works: {
       addTitle: 'Add a document',
       addDescription: 'A document becomes the text of an edition, inside a change request that a reviewer approves. Drafts already open are listed here.',
+      readOnly: 'You can view this country’s works, but you do not have permission to add documents.',
       attach: 'Attach a text',
       title: 'Works and editions with a text',
       description: 'Each edition with the text offices read, or the request it is still in.',
@@ -419,9 +335,14 @@ export const platform = {
     },
     quality: {
       title: 'Quality',
-      description: 'Test questions with their expected answer, run on every release.',
+      description: 'Test questions with their expected answer, and how the answers did in the last run.',
       emptyTitle: 'No test questions yet',
       none: 'This country has no test questions and no run yet. Once test questions exist as records, their last result shows here.',
+      questions: '{count, plural, one {# test question} other {# test questions}} published.',
+      noRun: 'No run yet.',
+      finished: 'Last run on {date}: {passed} of {cases} passed.',
+      running: 'Run of {date}: {settled} of {cases} answered so far, {passed} of them passed.',
+      inPreview: 'It asked the questions of a change request in preview.',
     },
   },
   orgUsage: {
@@ -461,19 +382,22 @@ export const platform = {
     saveError: 'Could not save the organization allowance.',
     unitChanged: 'The organization changed its budget unit. Close and reopen this allowance before saving.',
     saved: 'Organization allowance saved.',
+    ingestTitle: 'Reading documents in',
+    ingestUsedMonth: 'Read in this month',
+    ingestLabel: 'Ingest allowance per month ({unit})',
+    ingestDefaultBadge: 'Default',
+    ingestExplicitBadge: 'Custom',
+    ingestDefaultPlaceholder: 'Default: {amount}',
+    ingestDefaultUnlimited: 'Default: unlimited',
+    ingestHint: 'Reading uploaded documents in is paid from this allowance, not from the limits above. Leave blank for the default; 0 stops reading new documents in. Set for this budget unit only.',
+    ingestUseDefault: 'Use default',
+    ingestInvalid: 'Enter a number of 0 or more, or leave blank for the default.',
+    ingestSaveError: 'Could not save the ingest allowance.',
+    ingestSaveErrorAfterLimits: 'The limits were saved, but the ingest allowance could not be saved.',
   },
-  /**
-   * Platform → base knowledge, rebuilt on the shared admin primitives
-   * (SectionCard + DataToolbar + Table + Sheet + Pagination). Only the copy the
-   * new shape introduced lives here; the wording that survived the rebuild —
-   * upload, sync, delete, doc-class, rename — stays in `platform.knowledge`, so
-   * a single sentence is never worded two ways.
-   */
   knowledgeAdmin: {
-    // Upload is an action now, not a permanently open dropzone.
     addDocuments: 'Add documents',
     hideUpload: 'Hide upload',
-    // Corpus summary strip.
     summaryDocuments: 'Documents',
     summaryDocumentsHint: '{count} of them binding OIB foundations',
     summaryIndexed: 'Indexed',
@@ -484,7 +408,6 @@ export const platform = {
     summaryIssues: 'Issues',
     summaryIssuesHint: 'Need a re-index or removal',
     summaryIssuesNone: 'Nothing to do',
-    // Toolbar.
     searchLabel: 'Filter documents',
     searchClear: 'Clear filter',
     typeFilterLabel: 'Document type',
@@ -495,7 +418,6 @@ export const platform = {
     moreActions: 'More actions',
     reingestIssues: 'Re-index issues',
     readOnly: 'Read-only. Only platform admins can add, change or remove base documents.',
-    // Table.
     colDocument: 'Document',
     colType: 'Document type',
     colState: 'Status',
@@ -515,7 +437,6 @@ export const platform = {
     range: '{from}–{to} of {total}',
     previous: 'Previous',
     next: 'Next',
-    // Selection / bulk actions.
     selectedCount: '{count} selected',
     clearSelection: 'Clear',
     bulkReclassify: 'Change document type',
@@ -529,6 +450,8 @@ export const platform = {
       'Re-indexing {count, plural, one {# document} other {# documents}}. The status updates as each one finishes.',
     bulkReingestNothing: 'None of the selected documents are in the corpus any more',
     bulkReingestFailed: 'Re-indexing could not be started',
+    reingestSlow: 'Re-indexing is taking longer. This list no longer updates on its own.',
+    reingestCheckAgain: 'Keep checking',
     reingestConfirmTitle: 'Re-index {count, plural, one {# document} other {# documents}}?',
     reingestConfirmDescription:
       'Their sections are rebuilt from scratch, even if the file has not changed. Until a document is done, answers cannot use it.',
@@ -550,7 +473,6 @@ export const platform = {
     bulkDeleteDone: '{count, plural, one {# document} other {# documents}} removed',
     bulkDeleteFailed:
       '{count, plural, one {# document could} other {# documents could}} not be removed',
-    // Detail sheet.
     detailClose: 'Close',
     detailChunks: 'Indexed sections',
     detailSize: 'Size',
@@ -558,7 +480,6 @@ export const platform = {
     detailDisplayTitle: 'Display name',
     detailSummary: 'Summary',
     detailFacts: 'Details',
-    // Empty state.
     emptyTitle: 'No base documents yet',
     emptyDescription:
       'Add a PDF, or a ZIP holding many at once — every project grounds its answers on this corpus.',
@@ -636,10 +557,6 @@ export const platform = {
       cancel: 'Cancel',
       delete: 'Delete',
     },
-    /**
-     * Step 1 of the authoring flow. The rank decides everything downstream, so
-     * it is asked first — in plain language, not in enum labels.
-     */
     kinds: {
       legend: 'What kind of source is this?',
       hint: 'The kind decides what the catalog needs from you and where the agent files the entry.',
@@ -705,7 +622,7 @@ export const platform = {
       topicsPlaceholder: 'Fire safety, escape routes',
       aliases: 'Aliases',
       aliasesHint: 'Comma-separated — alternative names the entry is also recognized under',
-      aliasesPlaceholder: 'OIB 2, Richtlinie 2',
+      aliasesPlaceholder: 'OIB 2, OIB-RL 2',
       documentNumber: 'Document number (Dokumentnummer)',
       documentNumberHint:
         'The RIS identifier of exactly this version, e.g. NOR40251234. Normally filled in by the RIS search.',
@@ -784,63 +701,52 @@ export const platform = {
     noMatches: 'No organization matches this search.',
     noMatchesHint: 'Try a different name, or clear the search to see every organization.',
     emptyHint: 'Organizations appear here as soon as the first one is created.',
-    // The directory reads one page from WorkOS. Saying so beats a bare "100+".
-    // Said once, on the tile; the search repeats it only when it explains a miss.
     cappedTile: 'Only the first {count} loaded, more exist',
     cappedNoMatchHint:
       'Only the first {count} organizations are loaded, so it may be among the rest. Try a different name.',
     refreshError: 'Could not refresh the overview. The figures shown may be out of date.',
   },
-  // The maintenance surface (the orphaned-vector sweep). Its own namespace, so
-  // the explainer, the confirm and the last-run summary can be read — and
-  // translated — as one continuous voice.
   vectorMaintenance: {
-    title: 'Vector maintenance',
+    title: 'Search index maintenance',
     description:
-      'Reconcile the shared vector store against the document catalog, and delete indexed chunks whose document no longer exists.',
-    // The operator who needs this page is, by definition, confused about why
-    // retrieval disagrees with the catalog — so the answer lives here.
+      'Declare every document to the file service again from the document catalog, so what is searchable agrees with what the catalog says.',
     howTitle: 'What reconciling does',
     howBody:
-      'Deleting a document is two steps: drop its indexed chunks from the vector store, then drop its row from the catalog. When the first step is skipped or fails, the row disappears but the chunks stay behind — invisible everywhere in the app, yet still eligible to be retrieved and cited. Reconciling walks every collection, compares it against the catalog, and deletes the chunks no document owns any more. It then forgets the opposite leftover: an entry in the assistant’s document inventory whose file has no chunks left, so the assistant stops listing a file it cannot read.',
+      'The catalog decides where a document is filed, what it is called and whether it may be found: a document in the bin, an archived one or a licensed text on hold is kept but not searchable. Every such change is told to the file service when it happens. When that call fails, the catalog is right and the search index is behind. Reconciling walks every organization and declares each of its documents again as the catalog has it. The file service moves, hides or shows what differs and leaves the rest alone.',
     whenTitle: 'When you need it',
     whenBody:
-      'Run it when an answer cites a document nobody can find, when a deleted file keeps reappearing as a source, or after a bulk delete that reported errors. Repeating it is harmless: on a healthy store it finds nothing and deletes nothing.',
+      'It runs on a schedule. Run it by hand when a search still finds a document that was deleted, archived or moved behind a restricted folder, or misses one that was restored. Repeating it is harmless: a document declared as it already is changes nothing and is not read again.',
     scopeTitle: 'What it never touches',
     scopeBody:
-      'Any file with a catalog row counts as live — including one still indexing, or one whose indexing failed — and is left alone. Collections with no rows at all, such as the separately managed OIB base corpus, are skipped entirely.',
-    run: 'Reconcile orphaned vectors',
+      'It deletes nothing and reads no file again. The catalog rows stay as they are; only the file service is brought in line with them.',
+    run: 'Reconcile the search index',
     running: 'Reconciling…',
-    confirmTitle: 'Reconcile orphaned vectors?',
+    confirmTitle: 'Reconcile the search index?',
     confirmDescription:
-      'Every collection on the platform is scanned, and every chunk without an owning document is deleted from the shared vector store.',
+      'Every document of every organization is declared to the file service again, as the catalog has it.',
     confirmWarning:
-      'This runs across all organizations at once and cannot be undone. An orphaned chunk’s document row is already gone, so re-uploading restores nothing.',
+      'This runs across all organizations at once. It deletes nothing, and a document that already agrees is left alone.',
     confirmCta: 'Run reconcile',
     cancel: 'Cancel',
     lastRunTitle: 'Last run',
     lastRunHint: 'Not recorded. Shows the run you start here until you leave the page.',
-    neverRunTitle: 'No sweep run yet',
-    neverRunBody: 'Start a reconcile to see how many collections were scanned and exactly what was removed.',
+    neverRunTitle: 'No run yet',
+    neverRunBody: 'Start a reconcile to see how many organizations and documents were declared.',
     colMeasure: 'Measure',
     colCount: 'Count',
-    measureCollections: 'Collections scanned',
-    measureCollectionsHint: 'Collections holding at least one catalogued document.',
-    measureFound: 'Orphans found',
-    measureFoundHint: 'Indexed files with no owning document row.',
-    measureDeleted: 'Chunks removed',
-    measureDeletedHint: 'Chunks the vector store confirmed it deleted.',
-    measureSummaries: 'Inventory entries forgotten',
-    measureSummariesHint: 'Files the assistant still listed although nothing of them was left to read.',
-    outcomeRemoved: 'Removed {chunks} orphaned chunk(s) across {collections} collection(s).',
-    outcomeClean: 'Nothing to clean up — every indexed chunk still has its document.',
-    failuresTitle: '{count} collection(s) could not be reconciled',
-    failuresHint: 'The sweep continued past these. They stay unreconciled until a later run succeeds.',
-    colCollection: 'Collection',
+    measureOrganizations: 'Organizations',
+    measureOrganizationsHint: 'Organizations that keep at least one document.',
+    measureDocuments: 'Documents declared',
+    measureDocumentsHint: 'Documents the file service took as the catalog has them.',
+    outcomeDeclared: 'Declared {documents} document(s) across {organizations} organization(s).',
+    outcomeNone: 'Nothing to declare — no organization keeps a document.',
+    failuresTitle: '{count} organization(s) could not be reconciled',
+    failuresHint: 'The run continued past these. They stay as they were until a later run succeeds.',
+    colOrganization: 'Organization',
     colError: 'Reason',
     failed: 'Reconcile failed',
     failedHint:
-      'The page got no answer, so it cannot tell what happened. The sweep may still have run on the server. Running it again is harmless: it only removes what is still orphaned.',
+      'The page got no answer, so it cannot tell what happened. The run may still have run on the server. Running it again is harmless.',
     readOnly: 'Only platform admins can run this.',
   },
   runKillSwitch: {
@@ -849,7 +755,7 @@ export const platform = {
       'Stop every deep research that is queued or running, in every organization, and close each run as interrupted.',
     whatTitle: 'What it does',
     whatBody:
-      'Every queued or running job in the job store is marked interrupted. Queued jobs are dropped before a worker takes them; running workers see the status and stop. Each run then closes as interrupted, so its block stops reading „läuft“ and the person who asked for it gets an inbox notice.',
+      'Every queued or running job in the job store is marked interrupted. Queued jobs are dropped before a worker takes them; running workers see the status and stop. Each run then closes as interrupted, so its block stops reading “running” and the person who asked for it gets an inbox notice.',
     whenTitle: 'When you need it',
     whenBody:
       'When workers are stuck, burning tokens in a loop, or holding every admission slot so nothing new can start. The ghost reaper already clears runs that stopped reporting; this is for the ones that are still reporting and must stop anyway.',
@@ -891,11 +797,9 @@ export const platform = {
       'The page got no confirmation, so it cannot tell how far the kill got. Workers may still be running. Check the backend and press again; a second press only stops what is still live.',
     readOnly: 'Only platform admins can run this.',
   },
-  /** Platform → Skills: the catalogue curated for every organization. */
   skills: {
     new: 'New curated skill',
     draft: 'Draft',
-    edit: 'Edit',
     delete: 'Delete',
     deleted: '“{name}” deleted.',
     deleteTitle: 'Delete this curated skill?',
@@ -904,14 +808,11 @@ export const platform = {
     deleteConfirm: 'Delete skill',
     cancel: 'Cancel',
     publishLabel: 'Published',
-    publishHint:
-      'On: the skill is live and appears on every organization’s Skills tab, where each one decides whether to switch it on. Off: it is a draft nobody outside this dashboard can see, and organizations that had switched it on stop running it.',
     catalogTitle: 'Catalogue',
     catalogCount: '{total} skills · {published} published',
     published: '“{name}” is now offered to every organization.',
     deleteError: 'Could not delete the curated skill.',
     readOnly: 'You can view the catalogue, but you do not have permission to change it.',
-    editAria: 'Edit “{name}”',
     deleteAria: 'Delete “{name}”',
     publishConfirmTitle: 'Offer this skill to every organization?',
     publishConfirmDescription:
@@ -919,19 +820,97 @@ export const platform = {
     publishConfirm: 'Publish',
     publishAria: 'Publish the curated skill “{name}” to every organization',
     createTitle: 'New curated skill',
-    editTitle: 'Edit curated skill',
-    createSubtitle:
-      'A skill in the agentskills.io format, offered to every organization on the platform.',
-    editSubtitle:
-      'An edit reaches every organization that switched this skill on, immediately.',
-    createSuccess: 'Curated skill created.',
-    updateSuccess: 'Curated skill saved.',
     saveError: 'The curated skill could not be saved.',
     loadError: 'The curated catalogue could not be loaded.',
     empty: {
       title: 'Nothing curated yet',
       description:
         'A curated skill is written once and offered to every organization on the platform. Improvements you make reach everyone who switched it on.',
+    },
+    openAria: 'Open “{name}”',
+    fileCount: '{count, plural, one {# file} other {# files}}',
+    importZip: 'Import zip',
+    imported: '“{name}” imported as a draft.',
+    importReplaced: '“{name}” replaced from the zip.',
+    importInvalid: 'The zip is not a valid skill folder.',
+    importError: 'The zip could not be imported.',
+    importReplaceTitle: 'A skill of this name already exists',
+    importReplaceDescription:
+      'The zip holds a skill whose name is already in the catalogue. Replace that skill’s files with the zip? It stays published or draft and keeps its delivery.',
+    importReplaceConfirm: 'Replace its files',
+    create: {
+      description: 'A draft with a starter SKILL.md. You write the rest on its page; nobody outside this console sees it until you publish it.',
+      name: 'Name',
+      nameHint: 'Lowercase letters and digits, joined by single hyphens. It is also the folder name.',
+      descriptionLabel: 'Description',
+      descriptionHint: 'When the agent should reach for this skill. It decides whether the skill is ever picked.',
+      submit: 'Create draft',
+    },
+    page: {
+      loadingTitle: 'Skill',
+      loadError: 'The skill could not be loaded.',
+      notFound: 'This skill does not exist (any more).',
+      readOnly: 'You can read this skill, but you do not have permission to change it.',
+      save: 'Save',
+      saved: 'Skill saved.',
+      unsaved: 'Unsaved changes',
+      importZip: 'Import zip',
+      exportZip: 'Export zip',
+      exportHint: 'Downloads the saved version of the folder.',
+      zipUnreadable: 'The zip cannot be read.',
+      zipStaged: '{count, plural, one {Loaded # file} other {Loaded # files}} from the zip. Save to replace this skill.',
+      zipOverUnsavedTitle: 'Replace your unsaved changes?',
+      zipOverUnsavedDescription: 'The zip replaces every file in the editor, including the changes you have not saved.',
+      zipOverUnsavedConfirm: 'Load the zip',
+      deliveryLabel: 'Delivery',
+      deliveryOffer: 'Offer',
+      deliveryAlways: 'Always',
+      deliveryOfferHint: 'Offered to every office; each one decides whether to switch it on.',
+      deliveryAlwaysHint: 'Reaches every agent of every office at once, and no office can switch it off.',
+      alwaysConfirmTitle: 'Deliver this skill to every office?',
+      alwaysConfirmDescription:
+        '“{name}” then reaches every agent of every office as soon as it is published, and no office can switch it off.',
+      alwaysConfirm: 'Always deliver',
+      categoryLabel: 'Category',
+      noCategory: 'No category',
+      categoriesError: 'The categories could not be loaded.',
+      metaError: 'The setting could not be saved.',
+      staleTitle: 'Someone else saved this skill',
+      staleDescription:
+        'It changed since you opened it, so your save was not applied. Reload to see their version; your unsaved changes here are lost.',
+      reload: 'Reload',
+      invalid: 'Not saved: {count, plural, one {# problem} other {# problems}} in the folder, shown next to the files.',
+      files: 'Files',
+      addFile: 'Add file',
+      addFileIn: 'Add a file to {folder}',
+      collapse: 'Collapse {folder}',
+      expand: 'Expand {folder}',
+      fileActions: 'Actions for {path}',
+      fileHasProblems: 'This file has problems',
+      rename: 'Rename',
+      deleteFile: 'Delete file',
+      deleteFileTitle: 'Delete {path}?',
+      deleteFileDescription: 'The file leaves the skill when you save.',
+      addTitle: 'Add a file',
+      renameTitle: 'Rename the file',
+      addConfirm: 'Add',
+      renameConfirm: 'Rename',
+      pathLabel: 'Path',
+      pathHint: 'SKILL.md, LICENSE and NOTICE sit at the top; everything else goes under scripts/, references/ or assets/. Link every reference from SKILL.md.',
+      pathErrors: {
+        empty: 'Give the file a path.',
+        absolute: 'A path is relative to the skill folder: drop the leading /.',
+        dots: 'A path has no empty, . or .. segment.',
+        backslash: 'Use forward slashes.',
+        taken: 'A file with this path is already in the skill.',
+      },
+      uploadLabel: 'Upload (optional)',
+      uploadHint: 'Without an upload the file starts empty.',
+      editorLabel: 'Contents of {path}',
+      binaryTitle: 'Binary file',
+      binarySize: '{size}',
+      binaryReplace: 'Replace',
+      binaryDownload: 'Download',
     },
   },
   qualityWorkspace: {
@@ -970,7 +949,6 @@ export const platform = {
       timing: 'The execution timeline of each turn: which step took how long and where it failed.',
     },
   },
-  /** Platform → Agents: connect your own assistant to the console and to the cluster's MCP servers. */
   agents: {
     urlLabel: 'MCP server address',
     urlCode: 'MCP URL',
@@ -1002,7 +980,7 @@ export const platform = {
       stays: {
         title: 'What stays the same',
         permissions: 'Your role decides: with Platform Support your agent only reads.',
-        confirm: 'A change that reaches every organization is one the client asks you to confirm first, each time.',
+        confirm: 'A change that reaches every organization is one {productName} asks you to confirm first, each time, unless you handed it over below. Your client may still ask.',
         organization: 'Access is switched on for the platform organization only and works for no office organization.',
       },
     },
@@ -1016,6 +994,41 @@ export const platform = {
       notDeployedTitle: 'Not rolled out in this environment',
       notDeployedBody:
         'The gateway does not run here (mcpGatewayEnabled is off). Until it is switched on, these servers are reached by port-forward only.',
+    },
+    handover: {
+      title: 'Hand over confirmations',
+      description:
+        'Normally {productName} asks you before every change that reaches all offices. What you switch on here, your own agent may do without asking. It holds only for agents connected with your account, and the audit log records each change as handed over.',
+      loadError: 'The handovers could not be loaded.',
+      saveError: 'Saving could not be confirmed. The switches show what applies now.',
+      readOnly: 'Only platform owners can hand confirmations over.',
+      asks: '{productName} asks you every time.',
+      since: 'Handed over since {date}',
+      given: 'Handed over. {productName} no longer asks for this. Your agent’s own app may still ask.',
+      taken: 'Taken back. {productName} asks you again.',
+      confirmTitle: 'Hand this confirmation over?',
+      confirmCta: 'Hand over',
+      acts: {
+        fleet_settings: {
+          title: 'Set models, reasoning effort and retrieval',
+          hint: 'Applies to all offices at once and can be set back at any time. Prices are not included.',
+          confirm:
+            'Your agent can then change default models, reasoning effort and retrieval settings for all offices without {productName} asking you first. Its own app may still ask. You can take this back at any time.',
+        },
+        knowledge_publish: {
+          title: 'Publish approved base knowledge',
+          hint: 'Only change requests a person approved, first to preview, then to all offices.',
+          confirm:
+            'Your agent can then publish approved change requests to all offices without {productName} asking you first. Its own app may still ask. Approving stays with you. You can take this back at any time.',
+        },
+      },
+      always: {
+        title: 'What {productName} always asks you',
+        approve: 'Checking sources and approving base knowledge: a person must have seen what counts as law.',
+        undo: 'Deleting, rolling back and anything that cannot be undone',
+        reach: 'Prices, skills, source keys and which office gets which country',
+        handover: 'These handovers themselves: they change only here, never through an agent.',
+      },
     },
     runbook: 'Setup and checks',
     runbookHint: 'For operations: WorkOS settings, stack keys and the checks after the first deploy.',
@@ -1240,7 +1253,7 @@ export const platform = {
     skills: {
       title: 'Skills',
       subtitle:
-        'Skills {productName} writes once and offers to every organization. Each one decides whether to switch a skill on; drafts stay invisible. Anything that should apply to every answer belongs in the platform prompt.',
+        'Skills {productName} writes once. Each organization switches an offer on for itself; every office\'s agent reads an "Always" skill when it needs it. Drafts stay invisible. Anything that should apply to every answer belongs in the platform prompt.',
     },
     models: {
       title: 'Models',
@@ -1292,7 +1305,6 @@ export const platform = {
       subtitle: 'Connect your own AI assistant to the operator console and to the MCP servers in the cluster.',
     },
   },
-  /** Platform → lessons: the failure-learning register (bandage-framed). */
   lessons: {
     description:
       'Distilled automatically from down-voted answers: each report is anonymized, matched against the register, and — when it generalizes and passes the audit — activated as a process caution the assistant reads on every turn.',
@@ -1354,7 +1366,6 @@ export const platform = {
       root_cause_updated: 'Root-cause status changed',
     },
   },
-  /** Platform → cards: the agent's presentation vocabulary, rendered. */
   cards: {
     title: 'Card catalog',
     description:
@@ -1372,7 +1383,6 @@ export const platform = {
     emptyTitle: 'No card types',
     emptyDescription: 'This deployment’s catalog is empty. If a card is missing, request it.',
   },
-  /** Platform → models: the fleet-wide default model per agent group. */
   models: {
     title: 'Agent areas',
     readOnly: 'You can view these defaults, but you do not have permission to change them.',
@@ -1388,7 +1398,6 @@ export const platform = {
     effortInheritWith: 'Workflow: {level}',
     description:
       'The model each part of the agent runs on. Changing one here moves every organization that has not chosen its own model for that part — on their next message, with no deployment.',
-    // Per-group state.
     pinnedBadge: 'Platform default',
     yamlBadge: 'Workflow config',
     unknownFallback: 'Workflow config',
@@ -1401,14 +1410,12 @@ export const platform = {
     zdrListUnavailable:
       'The zero-data-retention list could not be loaded, so no model can be checked. Nothing is offered or saved until it is back.',
     noZdrResults: 'No model with a zero-data-retention endpoint matches.',
-    // Thinking level per group — the second lever on the same row.
     effortPinnedBadge: 'Platform level',
     effortInherit: 'Workflow config',
+    effortPerJob: 'Set per job in the workflow config',
     effortClear: 'Thinking level back to the workflow configuration',
     effortSelectLabel: 'Thinking level for {group}',
     effortSaveError: 'The thinking levels could not be saved.',
-    // The levels themselves (OpenRouter vocabulary). The hint names the cost,
-    // not just the name — reasoning tokens are invisible until the bill arrives.
     levels: {
       none: {
         label: 'Off',
@@ -1423,11 +1430,9 @@ export const platform = {
         hint: 'Maximum thinking. Multiplies cost and runtime across hundreds of agent steps.',
       },
     },
-    // Picker.
     searchPlaceholder: 'Search models…',
     contextWindow: 'Context',
     noResults: 'No suitable model found.',
-    // Save.
     unsavedChanges: 'Unsaved changes.',
     note: 'Note',
     notePlaceholder: 'Why this change? (optional)',
@@ -1442,12 +1447,10 @@ export const platform = {
       'Every organization that has not picked its own model for these parts of the agent switches over on its next message. Organizations with their own choice are unaffected. Changed thinking levels apply to EVERY organization — higher levels multiply hidden reasoning tokens and runtime.',
     confirmSave: 'Change defaults',
   },
-  /** Platform → retrieval: the fleet-wide retrieval depths (chunks/results per search). */
   retrieval: {
     title: 'Retrieval depths',
     description:
       'How many chunks and results the individual searches fetch and merge. Changing one here applies to every organization — on its next request, with no deployment.',
-    // Per-setting state.
     pinnedBadge: 'Adjusted',
     defaultBadge: 'Default',
     defaultHint: 'Default: {value}',
@@ -1462,7 +1465,6 @@ export const platform = {
     emptyDescription: 'The server reports no adjustable values. Check that the backend serves the catalog.',
     reset: 'Back to default',
     updatedBy: 'by {email}',
-    // Save.
     unsavedChanges: 'Unsaved changes.',
     note: 'Note',
     notePlaceholder: 'Why this change? (optional)',
@@ -1481,7 +1483,6 @@ export const platform = {
   stats: {
     organizations: 'Organizations',
     projects: 'Projects',
-    // Cost is what OpenRouter charges, in USD, as charged — never converted.
     costToday: 'Cost today',
     costMonth: 'Cost this month',
     revenueMonth: 'Revenue this month',
@@ -1503,7 +1504,6 @@ export const platform = {
     colCreated: 'Created',
     platformBadge: 'Platform',
     ownKeyBadge: 'Own key',
-    // Narrow directory: revenue rides under the month's cost.
     revenueShort: 'Revenue {amount}',
     ownKeyHint: '{amount} this month ran on the organization’s own key. That is its bill, not ours, and not in the cost columns.',
     empty: 'No organizations yet.',
@@ -1584,11 +1584,9 @@ export const platform = {
     deleteFailed: 'Could not remove {name}',
     loadError: 'The knowledge base could not be loaded.',
     retry: 'Try again',
-    // Drag-and-drop upload zone.
     dropTitle: 'Drop PDFs or ZIPs here',
     dropHint: 'or click to choose files. A ZIP may hold many PDFs at once.',
     dropActive: 'Release to upload',
-    // Background-processing banner + ZIP member summary.
     processing: 'Processing — this can take a minute…',
     processingHint: 'You can keep working; new documents appear below as they finish. It is safe to wait.',
     indexingProgress: 'Indexing {done} of {total} document(s)…',
@@ -1600,12 +1598,10 @@ export const platform = {
     uploadPending: '{name} received — indexing in the background',
     zipQueued: 'ZIP received: {accepted} PDF(s) queued, {rejected} skipped',
     zipRejectedTitle: 'Skipped from the ZIP',
-    // Grouped sections.
     bindingTitle: 'Binding OIB foundations',
     bindingHint: 'The official OIB directives and related base laws — the authoritative building law {productName} must follow.',
     otherTitle: 'Further base documents',
     otherHint: 'Other norms, laws and supporting documents in the base corpus.',
-    // Dokumentart classifier.
     docClassLabel: 'Document type',
     docClassSuggestion: 'Read from the text: {label}',
     docClassSuggestionAccept: 'Accept',
@@ -1613,19 +1609,15 @@ export const platform = {
     docClassFilterAll: 'All document types',
     docClassUpdated: 'Document type of {name} set to “{label}”',
     docClassUpdateFailed: 'Could not change the document type of {name}',
-    // Display title (rename).
     displayTitleFor: 'Display name for {name}',
     displayTitlePlaceholder: 'Display name (leave empty to reset)',
     displayTitleSave: 'Save name',
     displayTitleCancel: 'Cancel rename',
     displayTitleUpdated: 'Renamed {name}',
     displayTitleUpdateFailed: 'Could not rename {name}',
-    // Row actions.
     viewPdf: 'View PDF',
     noMatch: 'No documents match your filter.',
     clearFilters: 'Clear filters',
-    // Document types. The German dictionary mirrors the backend's
-    // DOCUMENT_CLASS_LABELS (`lib/knowledge/doc-class.ts`).
     docClasses: {
       oib_guideline: 'OIB directive',
       oib_guide: 'OIB guideline',
@@ -1687,10 +1679,6 @@ export const platform = {
     copyFailed: 'Could not copy to the clipboard',
     titleWithheld: 'Title withheld: restricted folder',
   },
-  /**
-   * Citation health (citation_events ledger): how often citation verification
-   * had to intervene on a research turn, and why.
-   */
   citations: {
     title: 'Citation health',
     description:
@@ -1761,7 +1749,7 @@ export const platform = {
         meaning:
           '{sources} distinct source(s) were cited across {turns} turn(s) and none of them is in the base corpus or the norm catalog. The most-cited is {subject}.',
         action:
-          'Work the “Sources to add” list below. {automatic} of them are RIS pointers that only need their legal rank confirmed; the rest are documents whose PDF you have to supply.',
+          'Work the “Sources to add” list below. {automatic} of them are cited from RIS, the rest are documents by name. Each is added to its country and checked by a reviewer.',
       },
       sources_unretrievable: {
         title: 'Sources the platform HAS are not reaching answers',
@@ -1783,7 +1771,6 @@ export const platform = {
       },
     },
     export: 'Export diagnostics',
-    /** The scope a view is read in, after its date range: "Sep 1 – 30, 2026 · 2 organizations". */
     scopeLabel: {
       organizations: '{count, plural, one {# organization} other {# organizations}}',
       projects: '{count, plural, one {# project} other {# projects}}',
@@ -1822,8 +1809,8 @@ export const platform = {
       'Sources that answers keep citing but verification could not confirm, checked against what the platform holds. Most-cited first.',
     missingCited: '{turns} turn(s) · {organizations} org(s)',
     missingCaveat:
-      'Each button opens the manager that owns the add flow and copies the identifier to your clipboard. A PDF has to come from you, and a norm-catalog entry needs its legal rank and Bundesland confirmed before {productName} may quote it as binding.',
-    missingReadOnly: 'Adding sources needs permission to write platform knowledge, or to manage platform settings for the norm catalog.',
+      'Each button opens the countries and copies the identifier to your clipboard. Add the source there as a document of its country; a reviewer checks it before {productName} may quote it.',
+    missingReadOnly: 'Adding sources needs permission to write platform knowledge.',
     shownOfTotal: 'Showing {shown} of {total}.',
     missingInventoryUnknown:
       'The platform inventory could not be checked, so it is unknown whether these sources are already held. Adding is hidden until the check works again.',
@@ -1845,7 +1832,7 @@ export const platform = {
     },
     missingActions: {
       upload_to_base_knowledge: 'Add to base knowledge',
-      add_to_norm_catalog: 'Add to norm catalog',
+      add_to_norm_catalog: 'Add to base knowledge',
       investigate_retrieval: 'Check indexing',
       none: 'Outside the corpus',
       inventory_unknown: 'Inventory not available',
@@ -1908,7 +1895,6 @@ export const platform = {
       deep: 'Deep research',
     },
   },
-  /** Storage: every tenant's consumption and the quota that bounds it. */
   storage: {
     title: 'Usage by organization',
     description:
@@ -1923,7 +1909,6 @@ export const platform = {
     columnQuota: 'Quota',
     unlimited: 'Unlimited',
     inherited: 'Platform default',
-    /** `count` picks the noun, `formatted` is the same number grouped for the locale. */
     rowDocuments: '{count, plural, one {{formatted} document} other {{formatted} documents}}',
     rowOver: 'Quota reached, uploads refused',
     rowNear: 'Almost full',
@@ -1941,9 +1926,7 @@ export const platform = {
     empty: 'No organization has stored anything yet.',
     hint: 'Leave the quota empty to remove the limit. A quota below current usage is refused, since it would leave the organization no way to fix it.',
     columnUploadLimit: 'Max. file size',
-    /** An organization without its own upload limit; `size` is the deployment default. */
     uploadLimitDefault: 'Default ({size})',
-    /** Narrow layout, under the usage figure. */
     uploadLimitShort: 'max. {size} per file',
     quotaFor: 'Quota for {org}, in GB',
     uploadLimitFor: 'Max. file size for {org}, in MB',

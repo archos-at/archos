@@ -1,29 +1,20 @@
-"""How the Erfassungs-Agent reads: ``read_document`` page by page, and every search hit logged.
-
-The read log holds exactly what the model was shown, so the quote check in
-``record_values`` cannot pass on text no tool returned.
-"""
-
 from __future__ import annotations
 
 from types import SimpleNamespace
 
 import pytest
+from agent_testing.passages import grounding_capture  # noqa: F401
 from knowledge_layer_testing.vector_store import reads_as_an_office  # noqa: F401 - a read names its office
 from langchain_core.messages import ToolMessage
 
 from agent.agents.intake import reading
 from agent.agents.intake.reading import IntakeToolMiddleware
 from agent.agents.intake.reading import make_read_document_tool
-from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
-from agent.common.grounding_block import begin_grounding_capture
-from agent.common.grounding_block import end_grounding_capture
-from agent.common.grounding_block import render_grounding_block
 from agent.common.source_kinds import Shelf
+from agent.common.tool_facts import note_citations
 from agent.knowledge.schema import AvailableDocument
 
-# Every read of a project scope names the office it reads as (``vector_store.reading_office``, ADR-0163).
 pytestmark = pytest.mark.usefixtures("reads_as_an_office")
 
 
@@ -49,13 +40,31 @@ class TestReadDocument:
 
     async def test_it_is_bounded_and_says_where_to_go_on(self, project, read_log, monkeypatch):
         pages = [(str(n), f"Seite {n}: " + "Text " * 700) for n in range(1, 8)]
-        monkeypatch.setattr(reading, "fetch_document_pages", lambda collection, name: pages)
+        monkeypatch.setattr(reading, "fetch_document_pages", lambda collection, name, document_id=None: pages)
 
         text = await _read(file_name="Baubeschreibung.pdf")
 
         assert len(text) < reading.MAX_READ_CHARS + 1500
         assert "Not shown:" in text and "pages=[" in text
         assert read_log.contains("Baubeschreibung.pdf", "Seite 7:") is False, "an unshown page is not logged"
+
+    async def test_a_page_cut_for_room_is_offered_again_and_shown_whole_alone(self, project, read_log, monkeypatch):
+        pages = [("1", "a" * 9000), ("2", "b" * 4900 + "Ende"), ("3", "c" * 100)]
+        monkeypatch.setattr(reading, "fetch_document_pages", lambda collection, name, document_id=None: pages)
+
+        text = await _read(file_name="Baubeschreibung.pdf")
+        assert "page 2 was cut" in text and "cannot be shown" not in text
+        assert "pages=[2, 3]" in text
+
+        assert "bEnde" in await _read(file_name="Baubeschreibung.pdf", pages=[2, 3])
+
+    async def test_a_page_longer_than_a_read_is_found_by_search_not_read_again(self, project, read_log, monkeypatch):
+        pages = [("1", "a" * (reading.MAX_READ_CHARS + 1)), ("2", "b" * 100)]
+        monkeypatch.setattr(reading, "fetch_document_pages", lambda collection, name, document_id=None: pages)
+
+        text = await _read(file_name="Baubeschreibung.pdf")
+        assert "cannot be shown by read_document" in text and "knowledge_search" in text
+        assert "pages=[2]" in text
 
     async def test_an_unknown_name_is_refused_with_the_close_names(self, project, read_log):
         text = await _read(file_name="Baubeschreibng.pdf")
@@ -78,7 +87,7 @@ class TestReadDocument:
         assert "Ältere Fassung" in text and "Baubeschreibung_v2.pdf" in text
 
     async def test_a_failing_store_is_text_not_an_exception(self, project, read_log, monkeypatch):
-        def broken(collection, name):
+        def broken(collection, name, document_id=None):
             raise RuntimeError("vector store down")
 
         monkeypatch.setattr(reading, "fetch_document_pages", broken)
@@ -91,7 +100,7 @@ class TestOnlyTheProjectShelves:
         from agent.knowledge.scoping import ScopedCollection
 
         scope = [
-            ScopedCollection("oib_knowledge", Shelf.BASE),
+            ScopedCollection("base_corpus", Shelf.BASE),
             ScopedCollection("proj_1", Shelf.PROJECT),
             ScopedCollection("archiv_1", Shelf.OFFICE_SHELF),
             ScopedCollection("legacy", None),
@@ -128,46 +137,37 @@ def _hit(file_name: str, page: int, body: str, shelf: Shelf | None = Shelf.PROJE
     )
 
 
-def _search_result(tool: str, *hits: GroundingHit) -> str:
-    block = GroundingBlock(preamble=f"Found {len(hits)} results", degraded_banner="", hits=hits, lanes=(), tool=tool)
-    return render_grounding_block(block)
+def _found(tool: str, *hits: GroundingHit) -> ToolMessage:
+    note_citations(hits)
+    return ToolMessage(content="x", tool_call_id=f"call-{tool}", name=tool)
 
 
 def _request(name: str) -> SimpleNamespace:
     return SimpleNamespace(tool_call={"name": name, "id": f"call-{name}", "args": {}})
 
 
+@pytest.mark.usefixtures("grounding_capture")
 class TestTheSharedToolsAreLogged:
-    @pytest.mark.parametrize("captured", [True, False], ids=["records", "text-parsed"])
-    async def test_a_search_hit_is_logged_but_does_not_count_as_read(self, read_log, captured):
-        """From the records the knowledge layer filed (a live run), or from the text when none were."""
-        token = begin_grounding_capture() if captured else None
+    async def test_a_search_hit_is_logged_but_does_not_count_as_read(self, read_log):
         middleware = IntakeToolMiddleware(max_steps=5, finish_tool="finish_intake")
-        content = _search_result("knowledge_search", _hit("Einreichplan.pdf", 1, "Bundesland: Wien"))
 
         async def handler(request):
-            return ToolMessage(content=content, tool_call_id="call-knowledge_search", name="knowledge_search")
+            return _found("knowledge_search", _hit("Einreichplan.pdf", 1, "Bundesland: Wien"))
 
-        try:
-            result = await middleware.awrap_tool_call(_request("knowledge_search"), handler)
-        finally:
-            if token is not None:
-                end_grounding_capture(token)
+        await middleware.awrap_tool_call(_request("knowledge_search"), handler)
 
         assert read_log.contains("Einreichplan.pdf", "bundesland: wien") == 1
         assert read_log.documents_read == []
-        assert "## Trace-Lanes" not in result.content, "the fan-out JSON is not the model's to re-read"
 
     async def test_a_passage_opened_counts_as_read_unless_it_is_the_corpus(self, read_log):
-        content = _search_result(
-            "read_passage",
-            _hit("Einreichplan.pdf", 2, "Fluchtniveau 6,80 m"),
-            _hit("OIB-RL 2.pdf", 4, "Gebäudeklasse 3", shelf=Shelf.BASE),
-        )
         middleware = IntakeToolMiddleware(max_steps=5, finish_tool="finish_intake")
 
         async def handler(request):
-            return ToolMessage(content=content, tool_call_id="call-read_passage", name="read_passage")
+            return _found(
+                "read_passage",
+                _hit("Einreichplan.pdf", 2, "Fluchtniveau 6,80 m"),
+                _hit("OIB-RL 2.pdf", 4, "Gebäudeklasse 3", shelf=Shelf.BASE),
+            )
 
         await middleware.awrap_tool_call(_request("read_passage"), handler)
         assert read_log.documents_read == ["Einreichplan.pdf"]
@@ -197,11 +197,23 @@ class TestTheBudget:
 
         result = await middleware.awrap_tool_call(_request("list_files"), handler)
         assert result.status == "error" and "list_files failed" in result.content
+        assert "RuntimeError: boom" in result.content, "the model sees why the call failed"
+
+    async def test_a_result_carries_the_clock_when_the_run_has_a_time_budget(self, read_log):
+        middleware = IntakeToolMiddleware(max_steps=5, finish_tool="finish_intake", max_seconds=1200)
+
+        async def handler(request):
+            return ToolMessage(content="ok", tool_call_id=request.tool_call["id"], name=request.tool_call["name"])
+
+        result = await middleware.awrap_tool_call(_request("list_files"), handler)
+        finished = await middleware.awrap_tool_call(_request("finish_intake"), handler)
+
+        assert result.content.startswith("ok\n\n[intake clock: ")
+        assert "s of 1200 s elapsed, 1 of 5 tool calls used]" in result.content
+        assert finished.content == "ok"
 
 
 class TestReadsThePagesFromTheVectorStore:
-    """``fetch_document_pages`` against a real Qdrant: the pages in order, an absent file as None."""
-
     def test_a_document_reads_page_by_page_in_order(self, qdrant_store):  # noqa: ARG002
         from knowledge_layer_testing import vector_store as qt
 

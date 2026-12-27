@@ -1,46 +1,23 @@
 'use client'
 
-/**
- * Creating a project: a name, an address, a line about it, and whether it is
- * running or already over. Nothing about how it is set up.
- *
- * Every project lands on its setup (ADR-0111): the documents, the questions
- * they leave open, the profile to confirm. Answering the questions without any
- * documents is how a project is filled in by hand, so the dialog no longer asks
- * „Piloti richtet ein" or „Selbst ausfüllen" (pilot onboardings, 2026-10: a
- * choice the person could not judge yet, and the wrong one led to a different
- * tool). The address seeds the profile, „Worum geht es?" tells the reading what
- * the project is, and a project folder dropped on the dialog names the project
- * and is filed once it exists.
- *
- * Laid out as the approved mockup (2026-10): name, address, the state as a
- * segmented control, a zone for the project folder (dropped anywhere on the
- * dialog, or chosen), and „Worum geht es?" folded behind a line.
- *
- * A closed project is how an office brings a past project in as a reference
- * (ADR-0098): it is created closed, with the facts a close would have asked
- * for (how it ended, Beginn, Abschluss), rather than created running and then
- * walked through the three-step close dialog. Those facts reuse the close
- * dialog's rules and wording: the outcome is chosen, never preselected, and the
- * Abschluss is bounded by `closingBounds`.
- */
-
 import type { JSX } from 'react'
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '@tanstack/react-form'
 import { FolderUp, Plus, X } from 'lucide-react'
 import { z } from 'zod'
+import { Arrival } from '@/components/motion/height-arrival'
 import { useAppForm } from '@/components/form'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible'
 import { DialogFooter } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
-import { MonthInput } from '@/components/ui/month-input'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Field, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { AddressField, type AddressFieldProps, type AddressValue } from './address-field'
-import { EMPTY_SITE_PLACE, SitePlaceFields, type SitePlace } from './site-place-fields'
+import { OutcomeField, PeriodFields, startedOnOf, type AbschlussProblem } from './closed-project-fields'
+import { SegmentedChoice } from './segmented-choice'
+import { EMPTY_SITE_PLACE, SitePlaceFields, sitePlaceOf } from './site-place-fields'
 import { toFormData, type CreateProjectState } from './create-project-form-data'
+import { AGENT_SETUP } from '@/lib/projects/create-project-schema'
 import { createProject } from '@/app/app/(shell)/projects/actions'
 import {
   FileDropOverlay,
@@ -52,46 +29,37 @@ import {
   handOverDroppedFiles,
   newProjectDropKey,
 } from '@/features/documents/lib/dropped-file-handover'
-import { useLocale, useTranslations } from '@/i18n'
+import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { projectsCopy } from '@/i18n/namespaces/projects'
 import { capturePosthog } from '@/lib/analytics/posthog'
+import type { SiteCandidate } from '@/lib/site-resolution/wire'
+import { createSiteResolutionClient } from '@/lib/site-resolution/client'
 import { MAX_INTAKE_DESCRIPTION_LENGTH } from '@/lib/project-intake/types'
-import { currentMonth, isMonth, type Month } from '@/lib/projects/month'
+import { currentMonth } from '@/lib/projects/month'
 import {
-  closingBounds,
   closingProblem,
   defaultClosing,
   type ProjectOutcome,
 } from '@/lib/projects/project-status'
 import { isRedirectSignal } from '@/lib/utils/redirect-signal'
 
-type AbschlussProblem = ReturnType<typeof closingProblem>
-
 export interface CreateProjectFormProps {
-  /** Leaves without creating anything; the dialog closes itself. */
   onCancel?: () => void
-  /** The address lookups; the real ones unless the `/dev` preview brings fixtures. */
-  addressClients?: Pick<AddressFieldProps, 'client' | 'sameAddressClient'>
-  /** What the fields start with; the `/dev` preview shows the dialog filled in. */
-  initial?: { name?: string; address?: string; description?: string }
+  addressClients?: Pick<AddressFieldProps, 'client' | 'sameAddressClient' | 'siteClient'>
+  initial?: { name?: string; address?: string; description?: string; country?: string | null }
 }
 
-/** What the server action may name as the reason a closed project was refused. */
 const SERVER_REASONS: Readonly<Record<string, Exclude<AbschlussProblem, null>>> = {
   'abschluss-in-future': 'future',
   'abschluss-before-beginn': 'beforeStart',
 }
 
-const startedOnOf = (value: string): Month | null => (isMonth(value) ? value : null)
-
-/** What was dropped on the dialog: the folder's name, and how many files wait for the project. */
 interface DroppedFolder {
   name: string | null
   count: number
 }
 
-/** The name a dropped folder (or a lone ZIP) gives a project: its top folder, else the archive's name. */
 export function folderNameOf(files: readonly File[]): string | null {
   const pathOf = (file: File): string => file.webkitRelativePath ?? ''
   const nested = files.find((file) => pathOf(file).includes('/'))
@@ -113,39 +81,29 @@ export function CreateProjectForm({
   const [serverAbschluss, setServerAbschluss] = useState<AbschlussProblem>(null)
   const [dropped, setDropped] = useState<DroppedFolder | null>(null)
   const [describing, setDescribing] = useState(Boolean(initial?.description))
-  // The key this dialog holds a drop under, and the one the created project's
-  // setup page is sent to take it by: no other project can.
   const [dropKey] = useState(newProjectDropKey)
-  // Whether files wait under it; a ref, because the form's submit handler is
-  // made once and would read the first render's state.
+  const [siteClient] = useState(() => addressClients?.siteClient ?? createSiteResolutionClient())
   const holding = useRef(false)
-  // A drop is held for the setup page only while the dialog may still create the
-  // project; closing it any other way discards the files.
   const created = useRef(false)
-  // Focusing the name opens the soft keyboard the moment the dialog appears, on
-  // top of the fields and the action. Only a fine pointer is taken to be at a
-  // keyboard already (and to drag folders); where the media query cannot be
-  // asked (an old engine, a test renderer) the desktop behaviour stays.
   const [finePointer] = useState(() =>
     typeof window === 'undefined' || typeof window.matchMedia !== 'function'
       ? true
       : window.matchMedia('(pointer: fine)').matches
   )
 
-  // On the name field, not the form: a form-level validator re-runs when the
-  // Stand changes, and the blur of choosing a card would flag an untouched,
-  // empty name as an error. The submit button stays disabled until it is set.
   const nameSchema = z
     .string()
     .trim()
     .min(1, t('form.nameRequired'))
     .max(255, t('form.nameTooLong'))
 
+  const initialSite = initial?.country ? sitePlaceOf({ country: initial.country, state: null }) : EMPTY_SITE_PLACE
+
   const form = useAppForm({
     defaultValues: {
       name: initial?.name ?? '',
-      address: { text: initial?.address ?? '', place: null } as AddressValue,
-      site: EMPTY_SITE_PLACE as SitePlace,
+      address: { text: initial?.address ?? '', place: null, site: null } as AddressValue,
+      site: initialSite,
       description: initial?.description ?? '',
       state: 'active' as CreateProjectState,
       outcome: '' as ProjectOutcome | '',
@@ -158,26 +116,19 @@ export function CreateProjectForm({
       created.current = true
       let result: Awaited<ReturnType<typeof createProject>>
       try {
-        result = await createProject({}, toFormData(value, holding.current ? dropKey : null, 'piloti'))
+        result = await createProject({}, toFormData(value, holding.current ? dropKey : null, AGENT_SETUP))
       } catch (error) {
-        // A created project answers with `redirect()`: Next has navigated to
-        // it already and rejects the call with the redirect. That rejection is
-        // the success, so it is recorded here and not rethrown; the held drop
-        // goes on to the setup page the redirect named.
         if (isRedirectSignal(error)) {
-          capturePosthog('project_created', { state: value.state, setup: 'piloti' })
+          capturePosthog('project_created', { state: value.state, setup: AGENT_SETUP })
           return
         }
-        // Thrown for real (the network, the action itself): nothing was
-        // created, so a held drop is let go of when the dialog closes, as for
-        // any dialog that created nothing, and the person may try again.
         created.current = false
         console.error('[CreateProjectForm] create threw:', error)
         setServerError(t('form.createError'))
         return
       }
       if (!result?.error) {
-        capturePosthog('project_created', { state: value.state, setup: 'piloti' })
+        capturePosthog('project_created', { state: value.state, setup: AGENT_SETUP })
         return
       }
       created.current = false
@@ -187,8 +138,6 @@ export function CreateProjectForm({
         return
       }
       console.error('[CreateProjectForm] create failed:', result.error)
-      // The server action can surface vendor/database exception text. Never
-      // show that to an architect: log it, show a calm message.
       setServerError(t('form.createError'))
     },
   })
@@ -199,7 +148,16 @@ export function CreateProjectForm({
     },
     [dropKey]
   )
-  /** Let go of a held drop, and of the note that names it. */
+  /** What a picked address filled into the country and state goes with it; the person's own choice stays. */
+  function followAddress(previous: SiteCandidate | null | undefined, next: SiteCandidate | null | undefined): void {
+    if (next) return form.setFieldValue('site', sitePlaceOf(next))
+    if (!previous) return
+    const filled = sitePlaceOf(previous)
+    const current = form.getFieldValue('site')
+    if (current.country === filled.country && current.federalState === filled.federalState) {
+      form.setFieldValue('site', initialSite)
+    }
+  }
   function forgetDrop(): void {
     discardDroppedFiles(dropKey)
     holding.current = false
@@ -214,9 +172,6 @@ export function CreateProjectForm({
   const nameValid = values.name.trim().length > 0 && values.name.trim().length <= 255
   const ready = nameValid && (!closed || (values.outcome !== '' && abschlussError === null))
 
-  // A project folder dropped on the dialog names the project (when it has no
-  // name yet) and waits, with its files, for the project to exist. Dropping it
-  // is asking for Piloti to read it.
   const takeDrop = (files: File[]): void => {
     if (files.length === 0) return
     const folder = folderNameOf(files)
@@ -232,6 +187,7 @@ export function CreateProjectForm({
     onDrop: takeDrop,
     disabled: isSubmitting,
     acceptZip: true,
+    projectFolder: true,
   })
   useWindowDragGuard()
 
@@ -269,9 +225,14 @@ export function CreateProjectForm({
           {(address) => (
             <AddressField
               value={address.state.value}
-              onChange={address.handleChange}
+              onChange={(next) => {
+                const previous = form.getFieldValue('address').site
+                address.handleChange(next)
+                followAddress(previous, next.site)
+              }}
               disabled={isSubmitting}
               {...addressClients}
+              siteClient={siteClient}
             />
           )}
         </form.Field>
@@ -292,7 +253,7 @@ export function CreateProjectForm({
             {(field) => (
               <Field>
                 <FieldLabel id="create-project-state-label">{t('form.state.label')}</FieldLabel>
-                <Segmented
+                <SegmentedChoice
                   value={field.state.value}
                   onChange={(next) => field.handleChange(next === 'closed' ? 'closed' : 'active')}
                   labelledBy="create-project-state-label"
@@ -381,8 +342,6 @@ export function CreateProjectForm({
                   placeholder={t('form.description.placeholder')}
                   maxLength={MAX_INTAKE_DESCRIPTION_LENGTH}
                   rows={3}
-                  // Opened by the line, the field takes the cursor; filled in
-                  // from the start, nothing jumps to it.
                   autoFocus={!initial?.description}
                   disabled={isSubmitting}
                 />
@@ -391,16 +350,18 @@ export function CreateProjectForm({
           </CollapsibleContent>
         </Collapsible>
 
-        {serverError && (
-          <Alert variant="destructive">
-            <AlertDescription>{serverError}</AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {serverError && (
+            <Alert variant="destructive">
+              <AlertDescription>{serverError}</AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
 
-        {/* On a phone `DialogContent` pins the footer to the bottom edge while
-            the fields scroll. Cancel and the action share one row (the action
-            takes the width) so the bar costs one button's height. */}
-        <DialogFooter className="mt-2 gap-2.5 max-sm:flex-row max-sm:items-center max-sm:[&>:last-child]:flex-1">
+        {/* The footer stays at the window's bottom edge while the fields scroll, so what a closed
+            project adds never pushes the action out of sight; on a phone `DialogContent` pins it.
+            There Cancel and the action share one row (the action takes the width). */}
+        <DialogFooter pinned className="mt-2 gap-2.5 max-sm:flex-row max-sm:items-center max-sm:[&>:last-child]:flex-1">
           {onCancel && (
             <Button
               type="button"
@@ -423,56 +384,6 @@ export function CreateProjectForm({
   )
 }
 
-/** Two or three choices side by side, one always set: the state, the outcome. */
-function Segmented({
-  value,
-  onChange,
-  options,
-  labelledBy,
-  disabled,
-  required,
-}: {
-  value: string
-  onChange: (value: string) => void
-  options: ReadonlyArray<{ value: string; label: string }>
-  labelledBy: string
-  disabled: boolean
-  required?: boolean
-}): JSX.Element {
-  return (
-    <ToggleGroup
-      type="single"
-      segmented
-      variant="outline"
-      value={value}
-      // A pressed segment pressed again would clear the group; it stays set.
-      onValueChange={(next: string) => {
-        if (next) onChange(next)
-      }}
-      aria-labelledby={labelledBy}
-      aria-required={required}
-      disabled={disabled}
-      className="bg-muted gap-0.5 border-transparent p-[3px] shadow-none"
-    >
-      {options.map((option) => (
-        <ToggleGroupItem
-          key={option.value}
-          value={option.value}
-          className="h-[34px] border-0 px-4 shadow-none data-[state=off]:font-normal data-[state=on]:shadow-none"
-        >
-          {option.label}
-        </ToggleGroupItem>
-      ))}
-    </ToggleGroup>
-  )
-}
-
-/**
- * Where the project folder goes: dragged onto the dialog (anywhere on it, the
- * zone only says so) or chosen. Under a finger there is no folder picker
- * (iOS opens the plain file sheet for `webkitdirectory`), so it offers files.
- * Once something is held the zone names it, and dropping more adds to it.
- */
 function FolderZone({
   dropped,
   finePointer,
@@ -531,7 +442,6 @@ function FolderZone({
             type="file"
             multiple
             className="hidden"
-            // Both spellings, as strings: React forwards them only that way.
             {...(finePointer
               ? ({ webkitdirectory: '', directory: '' } as Record<string, string>)
               : {})}
@@ -543,7 +453,7 @@ function FolderZone({
           />
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => input.current?.click()}
             disabled={disabled}
@@ -553,114 +463,6 @@ function FolderZone({
           </Button>
         </>
       )}
-    </div>
-  )
-}
-
-function OutcomeField({
-  value,
-  onChange,
-  disabled,
-}: {
-  value: ProjectOutcome | ''
-  onChange: (value: ProjectOutcome) => void
-  disabled: boolean
-}): JSX.Element {
-  const t = useTranslations(projectsCopy)
-  return (
-    <Field>
-      <FieldLabel id="create-project-outcome-label">
-        {t('lifecycle.closeDialog.outcome.label')}
-      </FieldLabel>
-      {/* Chosen, never preselected: a default would nudge the record. */}
-      <Segmented
-        value={value}
-        onChange={(next) => onChange(next === 'cancelled' ? 'cancelled' : 'completed')}
-        labelledBy="create-project-outcome-label"
-        required
-        disabled={disabled}
-        options={[
-          { value: 'completed', label: t('lifecycle.outcome.completed') },
-          { value: 'cancelled', label: t('lifecycle.outcome.cancelled') },
-        ]}
-      />
-      {value !== '' && (
-        <FieldDescription>{t(`lifecycle.closeDialog.outcome.${value}Hint`)}</FieldDescription>
-      )}
-    </Field>
-  )
-}
-
-interface PeriodFieldsProps {
-  startedOn: string
-  endedOn: string
-  thisMonth: Month
-  problem: AbschlussProblem
-  disabled: boolean
-  onStartedOn: (value: string) => void
-  onEndedOn: (value: string) => void
-}
-
-/** Beginn (optional) and Abschluss (required), one under the other: two month pickers do not fit the dialog's width side by side. */
-function PeriodFields({
-  startedOn,
-  endedOn,
-  thisMonth,
-  problem,
-  disabled,
-  onStartedOn,
-  onEndedOn,
-}: PeriodFieldsProps): JSX.Element {
-  const t = useTranslations(projectsCopy)
-  const { locale } = useLocale()
-  const bounds = closingBounds(startedOnOf(startedOn), thisMonth)
-  const placeholder = { month: t('projectRecord.month'), year: t('projectRecord.year') }
-  const problemCopy =
-    problem === 'beforeStart'
-      ? t('form.closed.endedOnBeforeStart')
-      : problem
-        ? t(`lifecycle.closeDialog.endedOn.${problem}`)
-        : null
-
-  return (
-    <div className="grid grid-cols-1 gap-[18px]">
-      <Field>
-        <FieldLabel htmlFor="create-project-started-on">
-          {t('form.closed.startedOn')}
-          <span className="text-muted-foreground font-normal">({t('form.closed.optional')})</span>
-        </FieldLabel>
-        <MonthInput
-          id="create-project-started-on"
-          value={startedOn}
-          onChange={onStartedOn}
-          locale={locale}
-          monthLabel={`${t('form.closed.startedOn')}, ${t('projectRecord.month')}`}
-          yearLabel={`${t('form.closed.startedOn')}, ${t('projectRecord.year')}`}
-          placeholder={placeholder}
-          clearLabel={t('form.closed.clearStartedOn')}
-          toYear={Number(thisMonth.slice(0, 4))}
-          disabled={disabled}
-        />
-      </Field>
-      <Field>
-        <FieldLabel htmlFor="create-project-ended-on">
-          {t('lifecycle.closeDialog.endedOn.label')}
-        </FieldLabel>
-        <MonthInput
-          id="create-project-ended-on"
-          value={endedOn}
-          onChange={onEndedOn}
-          locale={locale}
-          monthLabel={`${t('lifecycle.closeDialog.endedOn.label')}, ${t('projectRecord.month')}`}
-          yearLabel={`${t('lifecycle.closeDialog.endedOn.label')}, ${t('projectRecord.year')}`}
-          placeholder={placeholder}
-          fromYear={bounds.min ? Number(bounds.min.slice(0, 4)) : undefined}
-          toYear={Number(bounds.max.slice(0, 4))}
-          invalid={problem !== null}
-          disabled={disabled}
-        />
-        {problemCopy && <FieldError id="create-project-ended-on-error">{problemCopy}</FieldError>}
-      </Field>
     </div>
   )
 }

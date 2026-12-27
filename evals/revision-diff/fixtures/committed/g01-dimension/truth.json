@@ -1,0 +1,61 @@
+{
+ "name": "g01-dimension",
+ "source": "generator",
+ "labelled": "written",
+ "pages": 1,
+ "null": false,
+ "what": "A dimension of the bottom chain changed, 4,06 to 4,31",
+ "changes": [
+  {
+   "id": "c1",
+   "page": 1,
+   "kind": "value_changed",
+   "guard": "dimension",
+   "what": "Maß 4,06 → 4,31",
+   "before": [
+    0.26895,
+    0.6918,
+    0.01107,
+    0.00706
+   ],
+   "after": [
+    0.26895,
+    0.6918,
+    0.01014,
+    0.00706
+   ],
+   "title_block": false
+  }
+ ],
+ "marks": [
+  {
+   "id": "a1",
+   "page": 1,
+   "box": [
+    0.26495,
+    0.6878,
+    0.01907,
+    0.01506
+   ],
+   "text": "Maß Bad bis Abstellraum auf 4,31 korrigieren",
+   "verdict": "done"
+  },
+  {
+   "id": "a2",
+   "page": 1,
+   "box": [
+    0.5214,
+    0.3805,
+    0.0476,
+    0.0303
+   ],
+   "text": "Schlafen: Fenster vergrößern?",
+   "verdict": "not_done"
+  }
+ ],
+ "page_mm": [
+  420.0,
+  297.0
+ ],
+ "notes": []
+}

@@ -1,91 +1,158 @@
-/**
- * The documents a search finds, in one statement with their authorization
- * (ADR-0136): `documents` under the reach's predicate, the search projection
- * (`document_search_facets`) for what each document is, the project and the
- * folder for where it lives. The page, the total and every facet count use the
- * same WHERE, so a count never includes a document the page would not show.
- *
- * The predicate is the listing's (`listingWhere`) widened from one shelf to the
- * reach: the shelf, the lifecycle, the hidden folders, `documentVisibleTo`.
- */
-
 import { OFFICE_TIME_ZONE } from '@/lib/format'
 import 'server-only'
 import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
+import { outsideTheBin } from '@/lib/documents/shelf'
 import { getDb } from '@/lib/db'
 import { executeRows } from '@/lib/db/execute-rows'
 import { documentSearchFacets, type SearchFacetChange } from '@/lib/db/schema/document-search'
 import { documents } from '@/lib/db/schema/documents'
+import { pages } from '@/lib/db/schema/pages'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { projects } from '@/lib/db/schema/projects'
 import { withTenant } from '@/lib/db/tenant-context'
 import { squashDrawingNumber } from '@/lib/documents/findings'
-import { nameContains, readFamilyWhere } from '@/lib/documents/repository'
+import { nameContains, nameWordsOf, readFamilyWhere } from '@/lib/documents/repository'
 import { documentVisibleTo } from '@/lib/documents/visibility'
 import { likeContains } from '@/lib/text/like-pattern'
+import { lowerLikeJs } from '@/lib/text/sql-case'
 import { factToken } from './facets'
-import { reachReader, type SearchReach } from './reach'
+import { isNameStopWord, nameKey, namePatternLike } from './query-syntax'
+import { reachHiddenFolderIds, reachReader, type SearchReach } from './reach'
 import type { DocumentFilters, SearchSort } from './search-wire'
 
 const f = documentSearchFacets
 
-/** The generated full-text column, which the drizzle table does not declare (it is never written). */
 const SEARCH_VECTOR = sql.raw('"document_search_facets"."search_vector"')
 
-/** A reference filter written as a payload token: `norm:önorm b 1600`. */
 const TOKEN = /^(norm|law|plan|document):.+$/
 
-/** What a `citedBy` or `citing` filter resolved to, read for the reader beforehand (`./document-search.ts`). */
 export interface ReferenceTargets {
-  /** Squashed plan numbers and document types the documents must carry. */
   planKeys: readonly string[]
   documentTypes: readonly string[]
 }
 
-/** The text part of a search, as the WHERE and the ranking read it. */
 export interface TextMatch {
   text: string
-  /** {@link contentKey} of the content search's documents, best first. */
   contentKeys: readonly string[]
-  /**
-   * The same documents' ids, aligned with `contentKeys`. A hit joins by its id
-   * when it carries one (its key is then `''`), else by its key (its id `''`),
-   * and a key joins only a document a person uploaded, as `joinHitsToFiles`
-   * does: a machine-written row can share a name, and a row is never handed
-   * another document's passage.
-   */
   contentIds?: readonly string[]
+  query?: string
+  nameTerms?: readonly string[]
+  phrases?: readonly string[]
+  patterns?: readonly string[]
+  similarIds?: readonly string[]
+  similarKeys?: readonly string[]
+}
+
+export interface LeaveOut {
+  words: readonly string[]
+  fileTypes: readonly string[]
 }
 
 export interface DocumentQuery {
   filters: DocumentFilters
   text: TextMatch | null
+  leaveOut?: LeaveOut
+  supersededOnly?: boolean
   citedBy: ReferenceTargets | null
   citing: ReferenceTargets | null
 }
 
-/**
- * The separator of a content key. Not NUL: Postgres text cannot hold it, so a
- * NUL-joined key fails as a parameter (`invalid byte sequence for encoding
- * "UTF8": 0x00`) and `chr(0)` is refused outright. U+001F (unit separator) is
- * valid text and appears in neither a collection name nor a file name.
- */
 const CONTENT_KEY_SEPARATOR = '\u001f'
 
-/** How a content search hit names its document: its collection and file name, joined. */
 export function contentKey(collectionName: string, filename: string): string {
   return `${collectionName}${CONTENT_KEY_SEPARATOR}${filename}`
 }
 
 const contentKeyOf = sql`(${documents.collectionName} || chr(31) || ${documents.filename})`
 
-/** The reach as a predicate over `documents`: the shelves, the hidden folders, the hold. */
+function nameSharedInCollection(): SQL {
+  return sql`EXISTS (
+    SELECT 1 FROM documents AS twin
+    WHERE twin.organization_id = ${documents.organizationId}
+      AND twin.collection_name = ${documents.collectionName}
+      AND twin.filename = ${documents.filename}
+      AND twin.authored_by = 'user'
+      AND twin.id <> ${documents.id}
+  )`
+}
+
+function keysMatch(keys: readonly string[]): SQL | undefined {
+  const wanted = keys.filter((key) => key !== '')
+  if (wanted.length === 0) return undefined
+  return sql`(${documents.authoredBy} = 'user' AND ${contentKeyOf} = ANY(${pgTextArray(wanted)}) AND NOT ${nameSharedInCollection()})`
+}
+
+function contentKeyMatch(text: TextMatch): SQL | undefined {
+  return keysMatch(text.contentKeys)
+}
+
+const NAME_HAYSTACK = nameWordsOf(sql`${documents.filename} || ' ' || coalesce(${documents.displayName}, '')`)
+
+const nameHolds = (term: string): SQL => sql`strpos(${NAME_HAYSTACK}, ${nameKey(term)}) > 0`
+
+function nameTermsOf(text: TextMatch): string[] {
+  const terms = text.nameTerms ?? text.text.split(/\s+/).filter((word) => word !== '' && !isNameStopWord(word))
+  return terms.filter((term) => nameKey(term) !== '')
+}
+
+export function nameMatchesAll(text: TextMatch): SQL {
+  const terms = nameTermsOf(text)
+  const patterns = text.patterns ?? []
+  if (terms.length === 0 && patterns.length === 0) return nameContains(text.text) ?? sql`false`
+  return and(...terms.map(nameHolds), ...patterns.map((pattern) => sql`${NAME_HAYSTACK} LIKE ${namePatternLike(pattern)}`)) as SQL
+}
+
+const wordQuery = (word: string): SQL =>
+  sql`(plainto_tsquery('german', ${word}) || plainto_tsquery('german', fold_german(${word})))`
+
+const phraseQuery = (phrase: string): SQL =>
+  sql`(phraseto_tsquery('german', ${phrase}) || phraseto_tsquery('german', fold_german(${phrase})))`
+
+function requiredWhere(text: TextMatch): SQL[] {
+  const contentIds = contentIdsOf(text)
+  const inContent = or(
+    contentKeyMatch(text),
+    contentIds.length > 0 ? sql`${documents.id}::text = ANY(${pgTextArray(contentIds)})` : undefined
+  )
+  return [
+    ...(text.phrases ?? []).map(
+      (phrase) => or(nameHolds(phrase), sql`coalesce(${SEARCH_VECTOR} @@ ${phraseQuery(phrase)}, false)`, inContent) as SQL
+    ),
+    ...(text.patterns ?? []).map((pattern) => sql`${NAME_HAYSTACK} LIKE ${namePatternLike(pattern)}`),
+  ]
+}
+
+function leaveOutWhere(leaveOut: LeaveOut | undefined): SQL[] {
+  if (!leaveOut) return []
+  return [
+    ...leaveOut.words.map((word) => sql`NOT (${nameHolds(word)} OR coalesce(${SEARCH_VECTOR} @@ ${wordQuery(word)}, false))`),
+    ...leaveOut.fileTypes.map((type) => sql`lower(${documents.filename}) NOT LIKE ${`%.${type}`}`),
+  ]
+}
+
+function planNumberMatch(text: TextMatch): SQL | undefined {
+  const squashed = squashDrawingNumber(text.text)
+  return squashed.length >= 2 ? sql`${f.planNumberKey} LIKE ${`${squashed.replace(/[\\%_]/g, '\\$&')}%`}` : undefined
+}
+
+export function similarOnly(text: TextMatch): SQL {
+  const ids = (text.similarIds ?? []).filter((id) => id !== '')
+  const similar = or(
+    ids.length > 0 ? sql`${documents.id}::text = ANY(${pgTextArray(ids)})` : undefined,
+    keysMatch(text.similarKeys ?? [])
+  )
+  if (!similar) return sql`false`
+  return sql`(${similar} AND NOT ${nameMatchesAll(text)} AND NOT coalesce(${SEARCH_VECTOR} @@ ${tsQuery(text.query ?? text.text)}, false) AND NOT coalesce(${planNumberMatch(text) ?? sql`false`}, false))`
+}
+
 export function reachWhere(reach: SearchReach, includeArchived: boolean): SQL | undefined {
   const projectIds = reach.projects.map((reached) => reached.project.id)
-  const hidden = reach.projects.flatMap((reached) => reached.hiddenFolderIds)
+  const hidden = reachHiddenFolderIds(reach)
   const shelves = or(
     projectIds.length > 0 ? and(eq(documents.scope, 'project'), inArray(documents.projectId, projectIds)) : undefined,
-    reach.officeShelf ? eq(documents.scope, 'office_shelf') : undefined
+    reach.officeShelf ? and(eq(documents.scope, 'office_shelf'), outsideTheBin()) : undefined,
+    reach.personal ? and(eq(documents.scope, 'personal'), eq(documents.ownerUserId, reach.personal.userId), outsideTheBin()) : undefined
   )
   return and(
     eq(documents.organizationId, reach.organizationId),
@@ -102,21 +169,20 @@ const between = (column: SQL | typeof f.planDate, range: { from?: string; to?: s
   ...(range?.to ? [sql`${column} <= ${range.to}`] : []),
 ]
 
-/** One `cites` entry: a token exactly, or any reference whose key or label carries the words. */
 function citesWhere(entry: string): SQL {
   const lowered = entry.normalize('NFC').toLowerCase().trim()
   if (TOKEN.test(lowered)) return sql`${f.referenceTokens} @> ARRAY[${lowered}]::text[]`
   const squashed = squashDrawingNumber(lowered)
   return or(
     sql`EXISTS (SELECT 1 FROM unnest(${f.referenceTokens}) AS token WHERE regexp_replace(token, '[\\s\\-_]+', '', 'g') LIKE ${likeContains(squashed)})`,
-    sql`EXISTS (SELECT 1 FROM jsonb_each_text(${f.referenceLabels}) AS label WHERE lower(label.value) LIKE ${likeContains(lowered)})`
+    sql`EXISTS (SELECT 1 FROM jsonb_each_text(${f.referenceLabels}) AS label WHERE ${lowerLikeJs(sql`label.value`)} LIKE ${likeContains(lowered)})`
   ) as SQL
 }
 
 function partyWhere(party: NonNullable<DocumentFilters['parties']>[number]): SQL {
   if (!party.name) return sql`${f.partyRoles} @> ARRAY[${party.role}]::text[]`
   return sql`EXISTS (SELECT 1 FROM jsonb_array_elements(${f.parties}) AS party
-    WHERE lower(party->>'name') LIKE ${likeContains(party.name.toLowerCase())}
+    WHERE ${lowerLikeJs(sql`(party->>'name')`)} LIKE ${likeContains(party.name.toLowerCase())}
     ${party.role ? sql`AND party->>'role' = ${party.role}` : sql``})`
 }
 
@@ -136,7 +202,6 @@ function targetsWhere(targets: ReferenceTargets): SQL {
   ) ?? sql`false`
 }
 
-/** What the filters ask of the reading and the row. Within a list any of; across fields all of. */
 export function filtersWhere(filters: DocumentFilters, timeZone: string = OFFICE_TIME_ZONE): SQL[] {
   const where: SQL[] = []
   const anyOf = (parts: SQL[]): void => {
@@ -151,10 +216,10 @@ export function filtersWhere(filters: DocumentFilters, timeZone: string = OFFICE
   if (filters.currentOnly) where.push(sql`coalesce(${f.superseded}, false) = false`)
   for (const party of filters.parties ?? []) where.push(partyWhere(party))
   if (filters.place) {
-    where.push(sql`lower(concat_ws(' ', ${f.address}, ${f.municipality}, ${f.federalState})) LIKE ${likeContains(filters.place.toLowerCase())}`)
+    where.push(sql`${lowerLikeJs(sql`concat_ws(' ', ${f.address}, ${f.municipality}, ${f.federalState})`)} LIKE ${likeContains(filters.place.toLowerCase())}`)
   }
   if (filters.municipalities?.length) {
-    where.push(inArray(sql`lower(${f.municipality})`, filters.municipalities.map((name) => name.toLowerCase())))
+    where.push(inArray(lowerLikeJs(f.municipality), filters.municipalities.map((name) => name.toLowerCase())))
   }
   if (filters.projectIds?.length) where.push(inArray(documents.projectId, filters.projectIds))
   for (const fact of filters.facts ?? []) where.push(factWhere(fact))
@@ -166,7 +231,6 @@ export function filtersWhere(filters: DocumentFilters, timeZone: string = OFFICE
   const family = readFamilyWhere(filters.states)
   if (family) where.push(family)
   if (filters.incompleteRead) where.push(sql`${f.pagesNotRead} > 0`)
-  // Array operators, not an index: under RLS no index serves them (0185's header), and these run over the reach's rows.
   if (filters.factsChanged) where.push(sql`cardinality(${f.changedFactKeys}) > 0`)
   if (filters.changedFacts?.length) where.push(sql`${f.changedFactKeys} && ${pgTextArray(filters.changedFacts)}`)
   anyOf((filters.fileTypes ?? []).map((extension) => sql`lower(${documents.filename}) LIKE ${`%.${extension}`}`))
@@ -175,35 +239,30 @@ export function filtersWhere(filters: DocumentFilters, timeZone: string = OFFICE
   return where
 }
 
-/**
- * The words as a query over `search_vector`, in both spellings the vector holds
- * (migration 0188): as typed, and folded by `fold_german`, so
- * „Flaechenwidmung“ and „Flächenwidmung“ find the same documents.
- */
 const tsQuery = (text: string): SQL =>
   sql`(websearch_to_tsquery('german', ${text}) || websearch_to_tsquery('german', fold_german(${text})))`
 
-/** The text predicate: the name, what the document is (the reading), or its content. */
 function textWhere(text: TextMatch): SQL {
-  const squashed = squashDrawingNumber(text.text)
-  return or(
-    nameContains(text.text),
-    sql`${SEARCH_VECTOR} @@ ${tsQuery(text.text)}`,
-    squashed.length >= 2 ? sql`${f.planNumberKey} LIKE ${`${squashed.replace(/[\\%_]/g, '\\$&')}%`}` : undefined,
-    text.contentKeys.length > 0
-      ? sql`(${documents.authoredBy} = 'user' AND ${contentKeyOf} = ANY(${pgTextArray(text.contentKeys)}))`
-      : undefined,
-    contentIdsOf(text).length > 0 ? sql`${documents.id}::text = ANY(${pgTextArray(contentIdsOf(text))})` : undefined
+  return and(
+    or(
+      nameMatchesAll(text),
+      sql`${SEARCH_VECTOR} @@ ${tsQuery(text.query ?? text.text)}`,
+      planNumberMatch(text),
+      contentKeyMatch(text),
+      contentIdsOf(text).length > 0 ? sql`${documents.id}::text = ANY(${pgTextArray(contentIdsOf(text))})` : undefined
+    ),
+    ...requiredWhere(text)
   ) as SQL
 }
 
-/** The whole WHERE of a document search. */
 export function documentSearchWhere(reach: SearchReach, query: DocumentQuery): SQL | undefined {
   return and(
     reachWhere(reach, query.filters.includeArchived === true),
     ne(documents.scope, 'session'),
     ...filtersWhere(query.filters, reach.timeZone),
     query.text ? textWhere(query.text) : undefined,
+    ...leaveOutWhere(query.leaveOut),
+    query.supersededOnly ? eq(f.superseded, true) : undefined,
     query.citedBy ? targetsWhere(query.citedBy) : undefined,
     query.citing ? sql`EXISTS (SELECT 1 FROM unnest(${f.referenceTokens}) AS token WHERE
       (token LIKE 'plan:%' AND regexp_replace(substr(token, 6), '[\\s\\-_]+', '', 'g') = ANY(${pgTextArray(query.citing.planKeys)}))
@@ -211,35 +270,27 @@ export function documentSearchWhere(reach: SearchReach, query: DocumentQuery): S
   )
 }
 
-function pgTextArray(values: readonly string[]): SQL {
+export function pgTextArray(values: readonly string[]): SQL {
   return values.length === 0 ? sql`ARRAY[]::text[]` : sql`ARRAY[${sql.join(values.map((value) => sql`${value}`), sql`, `)}]::text[]`
 }
 
-/** The ids a content search named, without the blanks of hits that carried none. */
 function contentIdsOf(text: TextMatch): string[] {
   return (text.contentIds ?? []).filter((id) => id !== '')
 }
 
-/**
- * Where the content search placed a row (1 is its best), null when it did not:
- * by the hit's document id when it named one, else by collection and file name.
- * It orders before {@link relevance}: a weight inside one sum let a name match
- * (0.3) outrank the content search's best hit (1/6), so a file merely named
- * like the words came before the one whose passage answers them.
- */
 function contentPosition(text: TextMatch): SQL<number | null> {
   return sql<number | null>`coalesce(
     array_position(${pgTextArray(text.contentIds ?? [])}, ${documents.id}::text),
-    CASE WHEN ${documents.authoredBy} = 'user' THEN array_position(${pgTextArray(text.contentKeys)}, ${contentKeyOf}) END
+    CASE WHEN ${contentKeyMatch(text) ?? sql`false`} THEN array_position(${pgTextArray(text.contentKeys)}, ${contentKeyOf}) END
   )`
 }
 
-/** The relevance of a row the content search did not rank, or among equals: the reading, then the name. */
 function relevance(text: TextMatch): SQL<number> {
-  return sql<number>`(
-    coalesce(ts_rank(${SEARCH_VECTOR}, ${tsQuery(text.text)}), 0)
-    + CASE WHEN ${nameContains(text.text) ?? sql`false`} THEN 0.3 ELSE 0 END
-  )`
+  return sql<number>`coalesce(ts_rank(${SEARCH_VECTOR}, ${tsQuery(text.query ?? text.text)}), 0)`
+}
+
+function tierOf(text: TextMatch): SQL<number> {
+  return sql<number>`CASE WHEN ${nameMatchesAll(text)} THEN 0 WHEN ${similarOnly(text)} THEN 2 ELSE 1 END`
 }
 
 const SORT_COLUMNS: Record<Exclude<SearchSort, 'relevance'>, SQL> = {
@@ -261,15 +312,17 @@ const SORT_COLUMNS: Record<Exclude<SearchSort, 'relevance'>, SQL> = {
   ))`,
 }
 
-function orderOf(sort: SearchSort, dir: 'asc' | 'desc', text: TextMatch | null): SQL[] {
+export const outsideProject = (column: SQL | AnyPgColumn, projectId: string): SQL => sql`(${column} IS DISTINCT FROM ${projectId}::uuid) ASC`
+
+function orderOf(sort: SearchSort, dir: 'asc' | 'desc', text: TextMatch | null, nearProjectId?: string): SQL[] {
   if (sort === 'relevance' && text) {
-    return [sql`${contentPosition(text)} ASC NULLS LAST`, desc(relevance(text)), desc(documents.createdAt), asc(documents.id)]
+    const near = nearProjectId ? [outsideProject(documents.projectId, nearProjectId)] : []
+    return [sql`${tierOf(text)} ASC`, ...near, sql`${contentPosition(text)} ASC NULLS LAST`, desc(relevance(text)), desc(documents.createdAt), asc(documents.id)]
   }
   const column = SORT_COLUMNS[sort === 'relevance' ? 'added' : sort]
   return [dir === 'asc' ? sql`${column} ASC NULLS LAST` : sql`${column} DESC NULLS LAST`, asc(documents.id)]
 }
 
-/** One row of a document result, as the service turns it into a hit. */
 export interface DocumentSearchRow {
   id: string
   filename: string
@@ -279,14 +332,12 @@ export interface DocumentSearchRow {
   projectName: string | null
   folderId: string | null
   folderName: string | null
-  /** `project_folders.path`, the stored path from the shelf root; '' at the root. */
   folderPath: string
   collectionName: string
   status: string
   contentType: string | null
   createdAt: Date
   createdBy: string
-  /** Whose hand wrote it: a content hit joined by name may only become a person's own upload. */
   authoredBy: string
   documentType: string | null
   title: string | null
@@ -300,21 +351,22 @@ export interface DocumentSearchRow {
   superseded: boolean
   changedFacts: SearchFacetChange[]
   municipality: string | null
-  /** The Verfasser: the first party the reading names as architect, else as author. */
   author: string | null
   matchedName: boolean
   matchedReading: boolean
+  matchedContentKey: boolean
+  similarOnly: boolean
+  pageIcon: string | null
 }
 
-/** One page of the documents a search finds, and how many there are. */
 export async function searchDocumentPage(
   reach: SearchReach,
   query: DocumentQuery,
-  page: { sort: SearchSort; dir: 'asc' | 'desc'; limit: number; offset: number }
-): Promise<{ rows: DocumentSearchRow[]; total: number }> {
+  page: { sort: SearchSort; dir: 'asc' | 'desc'; limit: number; offset: number; nearProjectId?: string }
+): Promise<{ rows: DocumentSearchRow[]; total: number; similar: number }> {
   const where = documentSearchWhere(reach, query)
   const text = query.text
-  const [rows, [{ total }]] = await withTenant({ organizationId: reach.organizationId }, () =>
+  const [rows, [{ total, similar }]] = await withTenant({ organizationId: reach.organizationId }, () =>
     Promise.all([
       getDb()
         .select({
@@ -326,7 +378,6 @@ export async function searchDocumentPage(
         projectName: projects.name,
         folderId: documents.folderId,
         folderName: projectFolders.name,
-        // The path is stored and rewritten with every rename and move (`documents/shelf-folders.ts`), so the page reads it off the join it already has.
         folderPath: sql<string>`coalesce(${projectFolders.path}, '')`,
         collectionName: documents.collectionName,
         status: documents.status,
@@ -350,19 +401,26 @@ export async function searchDocumentPage(
           (SELECT party->>'name' FROM jsonb_array_elements(${f.parties}) AS party WHERE party->>'role' = 'architect' LIMIT 1),
           (SELECT party->>'name' FROM jsonb_array_elements(${f.parties}) AS party WHERE party->>'role' = 'author' LIMIT 1)
         )`,
-        matchedName: text ? sql<boolean>`coalesce(${nameContains(text.text) ?? sql`false`}, false)` : sql<boolean>`false`,
-        matchedReading: text ? sql<boolean>`coalesce(${SEARCH_VECTOR} @@ ${tsQuery(text.text)}, false)` : sql<boolean>`false`,
+        matchedName: text ? sql<boolean>`coalesce(${nameMatchesAll(text)}, false)` : sql<boolean>`false`,
+        matchedReading: text ? sql<boolean>`coalesce(${SEARCH_VECTOR} @@ ${tsQuery(text.query ?? text.text)}, false)` : sql<boolean>`false`,
+        matchedContentKey: sql<boolean>`coalesce(${(text && contentKeyMatch(text)) ?? sql`false`}, false)`,
+        similarOnly: text ? sql<boolean>`coalesce(${similarOnly(text)}, false)` : sql<boolean>`false`,
+        pageIcon: pages.icon,
       })
         .from(documents)
+        .leftJoin(pages, and(eq(pages.documentId, documents.id), eq(pages.organizationId, documents.organizationId)))
         .leftJoin(f, eq(f.documentId, documents.id))
         .leftJoin(projects, eq(projects.id, documents.projectId))
         .leftJoin(projectFolders, eq(projectFolders.id, documents.folderId))
         .where(where)
-        .orderBy(...orderOf(page.sort, page.dir, text))
+        .orderBy(...orderOf(page.sort, page.dir, text, page.nearProjectId))
         .limit(page.limit)
         .offset(page.offset),
       getDb()
-        .select({ total: sql<number>`count(*)` })
+        .select({
+          total: sql<number>`count(*)`,
+          similar: text ? sql<number>`count(*) FILTER (WHERE ${similarOnly(text)})` : sql<number>`0`,
+        })
         .from(documents)
         .leftJoin(f, eq(f.documentId, documents.id))
         .leftJoin(projects, eq(projects.id, documents.projectId))
@@ -381,15 +439,16 @@ export async function searchDocumentPage(
       changedFacts: Array.isArray(row.changedFacts) ? row.changedFacts : [],
       matchedName: Boolean(row.matchedName),
       matchedReading: Boolean(row.matchedReading),
+      matchedContentKey: Boolean(row.matchedContentKey),
+      similarOnly: Boolean(row.similarOnly),
     })) as DocumentSearchRow[],
     total: Number(total),
+    similar: Number(similar ?? 0),
   }
 }
 
-/** Most values one facet answers. */
 export const FACET_VALUES_MAX = 30
 
-/** The value expression of each facet, and whether it needs a lateral unnest of a list column. */
 const FACET_VALUE: Record<string, SQL> = {
   documentType: sql`${f.documentType}`,
   tag: sql`unnest(${f.tags})`,
@@ -399,19 +458,11 @@ const FACET_VALUE: Record<string, SQL> = {
   cites: sql`unnest(${f.referenceTokens})`,
   status: sql`lower(${documents.status})`,
   uploader: sql`${documents.createdBy}`,
-  // A match test, then the last dot's part: the same value as `substring(... from '\.([A-Za-z0-9]{1,8})$')`,
-  // whose capture group sends Postgres down its slow regex path (measured: 120 ms against 45 ms over
-  // 60,000 names), and this facet runs over every matched row (`search-latency.integration.spec.ts`).
   fileType: sql`CASE WHEN ${documents.filename} ~ '\\.[A-Za-z0-9]{1,8}$' THEN lower(split_part(${documents.filename}, '.', -1)) END`,
   changedFact: sql`unnest(${f.changedFactKeys})`,
 }
 export type FacetKey = keyof typeof FACET_VALUE
 
-/**
- * The same values read off the matched set of {@link facetCountsOnce}: its
- * columns, not the tables'. Keyed like {@link FACET_VALUE}, so a facet has one
- * meaning on both paths.
- */
 const FACET_ON_MATCHED: Record<FacetKey, SQL> = {
   documentType: sql.raw('matched.document_type'),
   tag: sql.raw('unnest(matched.tags)'),
@@ -427,17 +478,6 @@ const FACET_ON_MATCHED: Record<FacetKey, SQL> = {
 
 type FacetRows = Record<string, Array<{ value: string; count: number }>>
 
-/**
- * Per facet, the values the matched documents hold and how many hold each,
- * most first, at most {@link FACET_VALUES_MAX}.
- *
- * Two plans, by what the WHERE costs. Without text each facet is its own
- * statement, run side by side (measured 132/151 ms p50/p95 for all eight over
- * 18,000 matched documents). With text the predicate (the name, the German
- * vector, the content ids) would be evaluated eight times, so the matched set
- * is read once into a materialized CTE and every facet counts over it (231 ms
- * p95 the first way; `search-latency.integration.spec.ts`).
- */
 export async function documentFacetCounts(
   reach: SearchReach,
   query: DocumentQuery,
@@ -446,7 +486,6 @@ export async function documentFacetCounts(
   return query.text ? facetCountsOnce(reach, query, keys) : facetCountsSideBySide(reach, query, keys)
 }
 
-/** Exported for the spec that holds both plans to one answer. */
 export async function facetCountsSideBySide(reach: SearchReach, query: DocumentQuery, keys: readonly FacetKey[]): Promise<FacetRows> {
   const where = documentSearchWhere(reach, query)
   const results = await withTenant({ organizationId: reach.organizationId }, () =>
@@ -472,7 +511,6 @@ export async function facetCountsSideBySide(reach: SearchReach, query: DocumentQ
   return Object.fromEntries(results)
 }
 
-/** Exported for the spec that holds both plans to one answer. */
 export async function facetCountsOnce(reach: SearchReach, query: DocumentQuery, keys: readonly FacetKey[]): Promise<FacetRows> {
   if (keys.length === 0) return {}
   const where = documentSearchWhere(reach, query)
@@ -507,24 +545,33 @@ export async function facetCountsOnce(reach: SearchReach, query: DocumentQuery, 
   return out
 }
 
-/**
- * How many documents in reach Piloti has not read yet: no projection row, so
- * no facet counts them and no reading filter can find them. Over the reach,
- * not the filters: a reading filter admits none of them by construction, so
- * counting them under it would always say 0.
- */
-export async function countUnreadDocuments(reach: SearchReach, includeArchived: boolean): Promise<number> {
+export async function countDocumentsWithoutDetails(reach: SearchReach, includeArchived: boolean): Promise<number> {
   const [row] = await withTenant({ organizationId: reach.organizationId }, () =>
     getDb()
-      .select({ unread: sql<number>`count(*)` })
+      .select({ missing: sql<number>`count(*)` })
       .from(documents)
       .leftJoin(f, eq(f.documentId, documents.id))
       .where(and(reachWhere(reach, includeArchived), ne(documents.scope, 'session'), isNull(f.documentId)))
   )
-  return Number(row?.unread ?? 0)
+  return Number(row?.missing ?? 0)
 }
 
-/** What one document in reach says it is and points at, for a `citedBy` or `citing` filter; null when out of reach. */
+export function supersededOnly(query: DocumentQuery): DocumentQuery {
+  return { ...query, filters: { ...query.filters, currentOnly: undefined }, supersededOnly: true }
+}
+
+export async function findsSupersededDocument(reach: SearchReach, query: DocumentQuery): Promise<boolean> {
+  const rows = await withTenant({ organizationId: reach.organizationId }, () =>
+    getDb()
+      .select({ id: documents.id })
+      .from(documents)
+      .leftJoin(f, eq(f.documentId, documents.id))
+      .where(documentSearchWhere(reach, supersededOnly(query)))
+      .limit(1)
+  )
+  return rows.length > 0
+}
+
 export async function readReferenceSubject(
   reach: SearchReach,
   documentId: string
@@ -541,24 +588,16 @@ export async function readReferenceSubject(
   return { planNumberKey: row.planNumberKey, documentType: row.documentType, referenceTokens: row.referenceTokens ?? [] }
 }
 
-/** One document a query's filters admit, as the content search's pre-filter names it. */
 export interface CandidateDocument {
   id: string
-  /** Its file name when a person uploaded it: what a passage written before `grid_document_id` names it by; null otherwise. */
   filename: string | null
 }
 
-/**
- * The documents a query's filters admit, without its text, at most `max` (the
- * content search's pre-filter: ADR-0136 item 5). A list one longer than `max`
- * means "too many to name", and the caller narrows by payload instead.
- */
 export async function listCandidateDocuments(reach: SearchReach, query: DocumentQuery, max: number): Promise<CandidateDocument[]> {
   const rows = await withTenant({ organizationId: reach.organizationId }, () =>
     getDb()
       .select({
         id: documents.id,
-        // Only a person's upload is indexed, and a hit joins by name only to one (`joinHitsToFiles`).
         filename: sql<string | null>`CASE WHEN ${documents.authoredBy} = 'user' THEN ${documents.filename} END`,
       })
       .from(documents)

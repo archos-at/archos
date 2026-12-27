@@ -1,59 +1,44 @@
-/**
- * The review as `GET /api/projects/[id]/intake` answers it (ADR-0111): the
- * intake row, the profile as it stands and the needs computed from it, turned
- * into an `IntakeView`. Pure; the service loads, this shapes.
- *
- * Every fact and suggestion under a key one of the wizard's questions writes
- * is shown in that question's module, with where it was found and what else
- * was found for it. A value with alternatives is a contradiction, listed again
- * on top. The questions are the decisive needs nothing has filled (a
- * `suggested` or `confirmed` need is not a question). The class of each
- * building is shown once, in `derivations`, with the inputs it read and the
- * ones it lacks, never again in the modules; a contested class is still listed
- * among the contradictions.
- */
-
+import { questionsOfStage } from '@/lib/project-profile/intake-conditions'
 import type { ProjectIntakeDefinition, ProjectIntakeQuestion, ProjectIntakeStage } from '@/lib/project-profile/intake-types'
 import { formatIntakeAnswer, labelForProfileKey } from '@/lib/project-profile/intake-vocabulary'
+import { truncateGraphemes } from '@/lib/text/graphemes'
 import type { ProjectAssumption, ProjectFact, ProjectProfile } from '@/lib/project-profile/types'
 import type { ProjectIntakeRow } from '@/lib/db/schema/project-intakes'
 import { gateNamesLaw, type ProjectLaw } from '@/lib/base-knowledge/wire/project-law'
 import type { StoredRuleset } from '@/lib/base-knowledge/rulesets/select'
-import { deriveAll, withoutDerivedClasses } from './derivation-view'
+import { contradictingAlternatives } from './same-statement'
+import { buildingsOf } from './buildings'
+import { deriveAll, profileAsTheLawShows } from './derivation-view'
 import { locationRegisterFor } from './location-register'
+import { proposedBuildingsView } from './proposals'
 import { BUILDING_CLASS_RULE, setupUnpublished } from './setup-scope'
 import { profileKeyParts } from './profile-edits'
+import { procedureDateKey, procedureDateOf, type ProcedureDateKey } from '@/lib/project-profile/intake-stages/project-basis'
 import {
+  MAX_DISPLAY_LENGTH,
   MAX_INTAKE_NEEDS,
   type DerivationReview,
   type IntakeCounts,
+  type IntakeStart,
   type IntakeView,
   type Need,
+  type ProcedureDateView,
+  type ProcedureView,
   type ReadingProgress,
   type Suggestion,
   type SuggestionGroup,
   type SuggestionState,
 } from './types'
 
-/** Where a base key is asked: its module, and the question (none for a derived key). */
 interface KeyHome {
   stage: ProjectIntakeStage
   question: ProjectIntakeQuestion | null
 }
 
-function stageQuestions(stage: ProjectIntakeStage): ProjectIntakeQuestion[] {
-  return [
-    ...stage.questions,
-    ...(stage.zoneCommon ?? []),
-    ...Object.values(stage.zoneDefinitions ?? {}).flatMap((zone) => zone.questions),
-  ]
-}
-
-/** Base key → its module and question, from the definition: the profile keys questions write, and the derived ones. */
 export function keyHomes(definition: ProjectIntakeDefinition): Map<string, KeyHome> {
   const homes = new Map<string, KeyHome>()
   for (const stage of definition.stages) {
-    for (const question of stageQuestions(stage)) {
+    for (const question of questionsOfStage(stage)) {
       const written = /^\/facts\/([^/]+)/.exec(question.writesTo ?? '')?.[1]
       if (written && !homes.has(written)) homes.set(written, { stage, question })
       if (question.derives === BUILDING_CLASS_RULE && !homes.has(question.derives)) {
@@ -67,11 +52,25 @@ export function keyHomes(definition: ProjectIntakeDefinition): Map<string, KeyHo
 function displayOf(home: KeyHome, value: ProjectFact['value']): string {
   const { question } = home
   if (question?.derives === BUILDING_CLASS_RULE) return `GK ${String(value)}`
-  return question ? formatIntakeAnswer(question, value) : String(value)
+  return truncateGraphemes(question ? formatIntakeAnswer(question, value) : String(value), MAX_DISPLAY_LENGTH, '…')
 }
 
-function stateOf(entry: ProjectFact | ProjectAssumption, confirmed: boolean): SuggestionState {
-  if (entry.alternatives && entry.alternatives.length > 0) return 'contested'
+/** Who looks at the view, and the names of the office for whoever else confirmed a value. */
+export interface IntakeReader {
+  userId: string
+  names: ReadonlyMap<string, { name: string }>
+}
+
+const NOBODY: IntakeReader = { userId: '', names: new Map() }
+
+function confirmedBy(entry: ProjectFact | ProjectAssumption, reader: IntakeReader): Suggestion['confirmedBy'] {
+  const person = entry.evidence?.find((evidence) => evidence.kind === 'person')
+  if (person?.kind !== 'person') return undefined
+  return { you: person.userId === reader.userId, name: reader.names.get(person.userId)?.name.slice(0, 200) || null }
+}
+
+function stateOf(contradicted: boolean, confirmed: boolean): SuggestionState {
+  if (contradicted) return 'contested'
   return confirmed ? 'confirmed' : 'suggested'
 }
 
@@ -81,9 +80,11 @@ function suggestionOf(
   confirmed: boolean,
   home: KeyHome,
   definition: ProjectIntakeDefinition,
-  decisive: ReadonlySet<string>
+  decisive: ReadonlySet<string>,
+  reader: IntakeReader
 ): Suggestion {
   const { baseKey, buildingId } = profileKeyParts(key)
+  const alternatives = contradictingAlternatives(key, entry)
   const label = home.question?.derives ? home.question.label : labelForProfileKey(definition, key)
   return {
     key,
@@ -92,25 +93,26 @@ function suggestionOf(
     label,
     value: entry.value,
     display: displayOf(home, entry.value),
-    state: stateOf(entry, confirmed),
+    state: stateOf(alternatives.length > 0, confirmed),
     evidence: entry.evidence ?? [],
-    alternatives: entry.alternatives ?? [],
+    alternatives,
     decisive: decisive.has(key),
+    ...(confirmed ? { confirmedBy: confirmedBy(entry, reader) } : {}),
   }
 }
 
-/** Every value on the profile under a key the definition knows, with the module it belongs to, facts first. */
 function profileItems(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
-  needs: readonly Need[]
+  needs: readonly Need[],
+  reader: IntakeReader = NOBODY
 ): Array<{ stage: string; item: Suggestion }> {
   const homes = keyHomes(definition)
   const decisive = new Set(needs.filter((need) => need.decisive).map((need) => need.key))
   const items: Array<{ stage: string; item: Suggestion }> = []
   const add = (key: string, entry: ProjectFact | ProjectAssumption, confirmed: boolean) => {
     const home = homes.get(profileKeyParts(key).baseKey)
-    if (home) items.push({ stage: home.stage.id, item: suggestionOf(key, entry, confirmed, home, definition, decisive) })
+    if (home) items.push({ stage: home.stage.id, item: suggestionOf(key, entry, confirmed, home, definition, decisive, reader) })
   }
   for (const [key, fact] of Object.entries(profile.facts)) add(key, fact, true)
   for (const [key, assumption] of Object.entries(profile.assumptions)) {
@@ -119,17 +121,16 @@ function profileItems(
   return items
 }
 
-/** The derived class: shown and decided in `derivations`, so not again in its module. */
 const isDerivedClass = (item: Suggestion) => item.baseKey === BUILDING_CLASS_RULE
 
-/** Every value on the profile under a key the definition knows, grouped by module in the wizard's order; the derived class is not among them. */
 export function suggestionGroups(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
-  needs: readonly Need[]
+  needs: readonly Need[],
+  reader?: IntakeReader
 ): SuggestionGroup[] {
   const byStage = new Map<string, Suggestion[]>()
-  for (const { stage, item } of profileItems(profile, definition, needs)) {
+  for (const { stage, item } of profileItems(profile, definition, needs, reader)) {
     if (isDerivedClass(item)) continue
     byStage.set(stage, [...(byStage.get(stage) ?? []), item])
   }
@@ -138,7 +139,6 @@ export function suggestionGroups(
     .map((stage) => ({ stage: stage.id, title: stage.title, items: byStage.get(stage.id) ?? [] }))
 }
 
-/** Each building's derivation, with the suggestion of its class: the row the review confirms it through. */
 function derivationReviews(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
@@ -157,7 +157,6 @@ function derivationReviews(
   }))
 }
 
-/** The values with a different value found beside them, in the modules' order, the derived class included. */
 function contestedItems(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
@@ -170,7 +169,6 @@ function contestedItems(
     .map(({ item }) => item)
 }
 
-/** What a reading leaves to review, counted as the row stores it at the end of a reading. */
 export function intakeCounts(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition,
@@ -190,33 +188,49 @@ export interface IntakeViewInput {
   profile: ProjectProfile
   definition: ProjectIntakeDefinition
   needs: readonly Need[]
-  /** The released setup records the review reads its classification and location register from (`readSetupRecords`). */
   records: readonly StoredRuleset[]
   unreadDocuments: number
+  filedUnread?: number
   canDecide: boolean
   canComplete: boolean
-  /** Step 3: the readable documents and the unread ones among them, for the live „x von y". Absent: none. */
+  start?: IntakeStart
   readingDocuments?: { readable: readonly ReadingDocument[]; unread: readonly ReadingDocument[] }
-  /**
-   * Step 5: the law at the project's site from the records (`projectLawFor`).
-   * Absent: the card is left out. Where its gate names no law, no class is
-   * derived or shown either (ADR-0169's amendment).
-   */
   applicableLaw?: ProjectLaw
+  reader?: IntakeReader
 }
 
 const iso = (value: Date | string | null | undefined): string | null =>
   value ? new Date(value).toISOString() : null
 
-/** The review. */
+function procedureDateView(profile: ProjectProfile, base: ProcedureDateKey): ProcedureDateView {
+  const key = procedureDateKey(base)
+  const shown = (value: unknown): string | null => (typeof value === 'string' ? value.slice(0, 20) : null)
+  const fact = profile.facts[key]
+  if (fact) return { key, value: shown(fact.value), state: 'confirmed' }
+  if (profile.unknowns.includes(key)) return { key, value: null, state: 'unknown' }
+  const assumption = profile.assumptions[key]
+  if (assumption) return { key, value: shown(assumption.value), state: 'suggested' }
+  return { key, value: null, state: 'open' }
+}
+
+export function procedureView(profile: ProjectProfile): ProcedureView {
+  return {
+    filedOn: procedureDateView(profile, 'filed_on'),
+    decidedOn: procedureDateView(profile, 'decided_on'),
+    worksStartedOn: procedureDateView(profile, 'works_started_on'),
+  }
+}
+
 export function buildIntakeView(input: IntakeViewInput): IntakeView {
   const { row, definition, needs } = input
   const lawWithheld = input.applicableLaw ? !gateNamesLaw(input.applicableLaw.gate) : false
-  const profile = lawWithheld ? withoutDerivedClasses(input.profile, definition) : input.profile
-  const groups = suggestionGroups(profile, definition, needs)
+  const profile = profileAsTheLawShows(input.profile, definition, input.applicableLaw?.gate ?? null)
+  const groups = suggestionGroups(profile, definition, needs, input.reader)
   const contradictions = contestedItems(profile, definition, needs)
   const questions = needs.filter((need) => need.decisive && need.state === 'open').slice(0, MAX_INTAKE_NEEDS)
-  const openQuestions = needs.filter((need) => !need.decisive && need.state === 'open').slice(0, MAX_INTAKE_NEEDS)
+  const openQuestions = needs
+    .filter((need) => !need.decisive && need.state === 'open' && procedureDateOf(need.key) === null)
+    .slice(0, MAX_INTAKE_NEEDS)
   const counts = intakeCounts(profile, definition, needs, row.documentsRead.length)
   return {
     projectId: row.projectId,
@@ -225,7 +239,7 @@ export function buildIntakeView(input: IntakeViewInput): IntakeView {
     description: row.description ?? null,
     location: row.location ?? null,
     closing: row.closing ?? null,
-    counts: { ...counts, unreadDocuments: input.unreadDocuments },
+    counts: { ...counts, unreadDocuments: input.unreadDocuments, filedUnread: input.filedUnread ?? 0 },
     readingStartedAt: iso(row.startedAt),
     readingFinishedAt: iso(row.finishedAt),
     summary: row.summary ?? null,
@@ -234,34 +248,25 @@ export function buildIntakeView(input: IntakeViewInput): IntakeView {
     openQuestions,
     groups,
     derivations: derivationReviews(profile, definition, needs, lawWithheld, input.records),
+    buildings: buildingsOf(profile, definition).map(({ id, name }) => ({ id, name: name.slice(0, 200) })),
+    proposedBuildings: proposedBuildingsView(row.proposedBuildings),
     canDecide: input.canDecide,
     canComplete: input.canComplete,
-    // Step 5, Steckbrief: the law at the site, from the platform's records.
     ...(input.applicableLaw ? { applicableLaw: input.applicableLaw } : {}),
-    // Step 4, Rückfragen: what the location decides, and the documents for it.
+    procedure: procedureView(input.profile),
     locationRegister: locationRegisterFor({ profile, location: row.location ?? null, mode: row.mode, needs, records: input.records }),
     setupPublished: !setupUnpublished(profile, input.records),
+    ...(row.setupStep ? { setupStep: row.setupStep } : {}),
+    ...(input.start ? { start: input.start } : {}),
     readingProgress: readingProgressOf(input),
   }
 }
 
-// ---------------------------------------------------------------------------
-// Step 3, Erfassung (`reading`): the reading's live milestones
-// ---------------------------------------------------------------------------
-
-/** A readable document, as far as the reading's progress needs one. */
 export interface ReadingDocument {
   documentId: string
   fileName: string
 }
 
-/**
- * How far the current or last reading got through what it had before it.
- * Opened: the readable documents whose name the run reported opening (the
- * finish merges by name too, `mergeDocumentsRead`). Before it: the documents
- * no finished reading has read, and the ones it opened (a reading may open a
- * document read before, and then it counts on both sides). Pure.
- */
 export function readingDocumentProgress(
   readingFiles: readonly string[],
   readable: readonly ReadingDocument[],
@@ -280,7 +285,6 @@ export function readingDocumentProgress(
 
 type SiteSource = NonNullable<ReadingProgress['site']['source']>
 
-/** Where a Bundesland came from: an address register in the cell, the address search at creation, a document, or a person. */
 function siteSource(entry: ProjectFact | ProjectAssumption, confirmed: boolean, row: ProjectIntakeRow): SiteSource {
   const kinds = new Set((entry.evidence ?? []).map((evidence) => evidence.kind))
   if (kinds.has('register')) return 'register'
@@ -290,18 +294,11 @@ function siteSource(entry: ProjectFact | ProjectAssumption, confirmed: boolean, 
   return 'person'
 }
 
-/** The Gemeinde an address register confirmed (ADR-0172), or null: a `municipality` fact from anywhere else is not read here. */
 function registerMunicipality(profile: ProjectProfile): string | null {
   const fact = profile.facts.municipality
   return fact?.evidence?.some((evidence) => evidence.kind === 'register') ? String(fact.value) : null
 }
 
-/**
- * „Standort ermittelt": the Bundesland as a person reads it, the Gemeinde the
- * address search named, and the address, from the profile first (what a
- * reading found or a person said) and the intake's geocoder result second.
- * Pure.
- */
 export function readingSite(
   row: ProjectIntakeRow,
   profile: ProjectProfile,
@@ -325,7 +322,6 @@ export function readingSite(
   }
 }
 
-/** Step 3's block of the view. */
 function readingProgressOf(input: IntakeViewInput): ReadingProgress {
   const documents = input.readingDocuments ?? { readable: [], unread: [] }
   return {

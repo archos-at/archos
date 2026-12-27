@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  *
- * The `bff-jobs` slice bundle builds, and PLAIN NODE loads it (ADR-0079,
+ * The `bff-jobs` slice bundle builds, and PLAIN NODE loads it (ADR-0150,
  * amendment 1). Each assertion is a failure the bundle met on its way here:
  * `server-only` throwing on import, `next/server` without its file name, the
  * AuthKit build importing `next/cache` the same way, a CommonJS package's
@@ -12,11 +12,10 @@
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
+import { DockerfileParser } from 'dockerfile-ast'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 const UI_ROOT = path.resolve(import.meta.dirname, '..')
-// Inside the UI's node_modules, so the bundle's package imports resolve as they
-// do from `dist-jobs/` in the image.
 const CACHE = path.join(UI_ROOT, 'node_modules', '.cache')
 
 /** Imports the bundle and every package it imports only on demand, in Node. */
@@ -60,25 +59,31 @@ describe('the bff-jobs slice bundle', () => {
     })
     expect(probe.status, probe.stderr).toBe(0)
     const result = JSON.parse(probe.stdout.trim().split('\n').at(-1))
-    expect(result.exports).toEqual(expect.arrayContaining(['initSliceHost', 'startJobWorker', 'shutdownSliceHost']))
-    // The packages a handler imports only when it runs (an IFC parser, the
-    // citation formats) are not exercised by loading the bundle; import them too.
+    expect(result.exports).toEqual(expect.arrayContaining(['initSliceHost', 'startJobWorker', 'shutdownSliceHost', 'rederiveBuildingClasses']))
     expect(result.lazy.length).toBeGreaterThan(0)
     expect(result.failed).toEqual([])
   }, 120_000)
 
   it('is compiled for production', () => {
     const source = readFileSync(file, 'utf8')
-    // The production build of `react/jsx-dev-runtime` exports no `jsxDEV`.
     expect(source).not.toContain('react/jsx-dev-runtime')
-    // Node's ESM loader needs the file name of a `next/*` entry.
     expect(source.match(/from "next\/[a-z-]+"/g) ?? []).toEqual([])
   })
 
   it('is built into the image and copied to where the runner imports it from', () => {
-    const dockerfile = readFileSync(path.join(UI_ROOT, 'deploy', 'Dockerfile'), 'utf8')
+    const instructions = DockerfileParser.parse(
+      readFileSync(path.join(UI_ROOT, 'deploy', 'Dockerfile'), 'utf8')
+    ).getInstructions()
+    const runs = instructions.filter((i) => i.getKeyword() === 'RUN').map((i) => i.getArgumentsContent())
+    const copies = instructions
+      .filter((i) => i.getKeyword() === 'COPY')
+      .map((i) => ({
+        flags: i.getFlags().map((flag) => flag.getName()),
+        from: i.getFlags().find((flag) => flag.getName() === 'from')?.getValue(),
+        paths: i.getArguments().map((a) => a.getValue()),
+      }))
 
-    expect(dockerfile).toMatch(/^RUN bun scripts\/build-jobs-bundle\.ts$/m)
-    expect(dockerfile).toMatch(/^COPY --from=builder \S+ \/app\/dist-jobs \.\/dist-jobs$/m)
+    expect(runs).toContain('bun scripts/build-jobs-bundle.ts')
+    expect(copies).toContainEqual({ flags: ['link', 'from', 'chown'], from: 'builder', paths: ['/app/dist-jobs', './dist-jobs'] })
   })
 })

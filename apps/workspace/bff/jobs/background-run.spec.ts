@@ -10,7 +10,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 const { knowledgeContextForTurn, submitJob, isTemporaryConversation } = vi.hoisted(() => ({
   knowledgeContextForTurn: vi.fn(),
   isTemporaryConversation: vi.fn(async () => false),
@@ -59,7 +58,7 @@ const submit = (conversationId: string | null = null) =>
     ownerEmail: null,
     prompt: 'Welche Brandschutzanforderungen gelten?',
     skills: [],
-    output: 'deep-research',
+    output: 'chat',
     conversationId,
     dataSources: null,
     priority: 'bulk',

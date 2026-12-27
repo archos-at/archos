@@ -1,20 +1,3 @@
-"""The stage channel, from the agent tier's sink call to the socket (chat wire v2).
-
-`agent` owns the graph and never learns what a WebSocket is; `agent_host` owns
-the socket and publishes an implementation of
-``agent.stages.delivery.StageFrameSink`` to it at start-up. Nothing else
-connects the two halves, so nothing else can say whether they are connected:
-the runner tests stub the sink. This file is where the real sink meets the real
-registry and the turn's own sequencer.
-
-What is pinned is the crossing itself (a stage value handed to the published
-sink arrives on the socket as a ``stage`` event on the turn's own ``seq``, after
-its terminal) and the property the design calls non-negotiable at this
-boundary: a send that cannot happen is reported, never raised.
-
-See docs/architecture/post-answer-stages.md §2.7, §4, §7.1.
-"""
-
 from __future__ import annotations
 
 from agent.common.wire_v2 import WIRE_EVENT
@@ -23,10 +6,10 @@ from agent.common.wire_v2 import RunStartedBody
 from agent.common.wire_v2 import StageValue
 from agent.common.wire_v2 import TurnResult
 from agent.stages import delivery
-from agent_host import chat_socket
-from agent_host.chat_socket import ChatRegistry
-from agent_host.chat_socket import RunningTurn
-from agent_host.chat_socket import TurnWire
+from agent_host import chat_turn
+from agent_host.chat_registry import ChatRegistry
+from agent_host.chat_turn import RunningTurn
+from agent_host.chat_wire import TurnWire
 
 CONVERSATION_ID = "conv-stage-sink"
 TURN_ID = "msg_1755600000000_3"
@@ -36,8 +19,6 @@ READY = StageValue(
 
 
 class _Socket:
-    """Records the JSON frames the client would have received; each must parse as a v2 event."""
-
     def __init__(self, *, raise_on_send: bool = False) -> None:
         self.sent: list[dict] = []
         self.raise_on_send = raise_on_send
@@ -50,11 +31,10 @@ class _Socket:
 
 
 async def _answered_turn(monkeypatch, socket: _Socket | None) -> ChatRegistry:
-    """A turn that already ended (RUN_STARTED, RUN_FINISHED) on a registry private to one test."""
-    monkeypatch.setattr(chat_socket, "_persist_in_background", lambda *args: None)
+    monkeypatch.setattr(chat_turn, "_persist_once_out", lambda *args: None)
     registry = ChatRegistry()
     if socket is not None:
-        registry.set_socket(CONVERSATION_ID, socket)
+        registry.set_socket(CONVERSATION_ID, socket, subject=None)
     turn = RunningTurn(wire=TurnWire(CONVERSATION_ID, TURN_ID, registry.publish), asker_subject=None)
     registry.start_turn(turn)
     await turn.wire.send(RunStartedBody(message_id=turn.message_id))
@@ -64,11 +44,6 @@ async def _answered_turn(monkeypatch, socket: _Socket | None) -> ChatRegistry:
 
 
 class TestTheStageReachesTheSocket:
-    async def test_the_published_sink_is_the_one_the_agent_tier_calls(self) -> None:
-        import agent_host.plugin  # noqa: F401 — registers the sink at import
-
-        assert delivery.get_stage_frame_sink() is chat_socket.send_stage
-
     async def test_a_ready_stage_arrives_on_the_turn_s_seq_after_its_terminal(self, monkeypatch) -> None:
         socket = _Socket()
         registry = await _answered_turn(monkeypatch, socket)
@@ -99,8 +74,8 @@ class TestTheSinkCannotDamageAnything:
         assert await registry.send_stage(CONVERSATION_ID, TURN_ID, READY) is False
 
     async def test_a_socket_that_raises_on_write_is_reported_not_raised(self, monkeypatch) -> None:
-        registry = await _answered_turn(monkeypatch, _Socket())
-        registry.set_socket(CONVERSATION_ID, _Socket(raise_on_send=True))
+        registry = await _answered_turn(monkeypatch, socket=None)
+        registry.set_socket(CONVERSATION_ID, _Socket(raise_on_send=True), subject=None)
 
         assert await registry.send_stage(CONVERSATION_ID, TURN_ID, READY) is False
 

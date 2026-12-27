@@ -1,22 +1,12 @@
-"""Message utilities for extracting content from conversation history."""
-
 from __future__ import annotations
 
-import logging
+from collections.abc import Sequence
 
 from langchain_core.messages import BaseMessage
 from langchain_core.messages import HumanMessage
 
-logger = logging.getLogger(__name__)
-
 
 def content_to_text(content: object) -> str:
-    """Normalize LLM message content to plain text.
-
-    Chat models may return ``content`` as a string or as a list of content
-    blocks (e.g. ``[{"type": "text", "text": "..."}]``); the parsing helpers
-    below all expect a string.
-    """
     if isinstance(content, str):
         return content
     if isinstance(content, list):
@@ -33,15 +23,6 @@ def content_to_text(content: object) -> str:
 
 
 def response_text(response: object) -> str:
-    """The text a model call answered with, whatever shape the provider returned it in.
-
-    A message's ``content`` is a string on some providers and a list of blocks
-    on others (the Responses API, Anthropic): ``[{"type": "reasoning", ...},
-    {"type": "text", "text": "..."}]``. ``BaseMessage.text`` is LangChain's own
-    answer to that: the text blocks joined, everything else skipped. Calling
-    ``.strip()`` on the list crashed card generation (#653); ``str()`` on it
-    fed Python repr to a JSON parser, a judge and an embedding.
-    """
     if isinstance(response, BaseMessage):
         return response.text
     if isinstance(response, dict):
@@ -49,26 +30,25 @@ def response_text(response: object) -> str:
     return content_to_text(getattr(response, "content", response))
 
 
-def get_latest_user_query(messages: list[BaseMessage]) -> str:
-    """Return the most recent user-authored message content.
+STEER_KEY = "steer"
 
-    Iterates through messages in reverse order to find the latest
-    HumanMessage, which represents the user's most recent query.
 
-    Args:
-        messages: List of conversation messages.
+def is_steer(message: object) -> bool:
+    kwargs = getattr(message, "additional_kwargs", None)
+    return isinstance(kwargs, dict) and STEER_KEY in kwargs
 
-    Returns:
-        The content of the latest user message, or empty string if none found.
-    """
-    for message in reversed(messages):
-        if isinstance(message, HumanMessage):
-            return content_to_text(message.content)
 
-    if messages:
-        last_message = messages[-1]
-        if hasattr(last_message, "content"):
-            return content_to_text(last_message.content)
+def is_question(message: object) -> bool:
+    return isinstance(message, HumanMessage) and not is_steer(message)
 
-    logger.warning("No user message found in conversation history, returning empty string")
-    return ""
+
+def turn_question_index(messages: Sequence[object]) -> int | None:
+    for index in range(len(messages) - 1, -1, -1):
+        if is_question(messages[index]):
+            return index
+    return None
+
+
+def turn_question(messages: Sequence[object]) -> HumanMessage | None:
+    index = turn_question_index(messages)
+    return messages[index] if index is not None else None  # type: ignore[return-value]

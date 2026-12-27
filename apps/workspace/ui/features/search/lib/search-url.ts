@@ -1,47 +1,34 @@
-/**
- * A search as the URL carries it, and the question it asks (`SearchBody`).
- *
- * The URL is the state: a search typed at 08:55 is a link a colleague can open,
- * Back walks the filters the reader set, and a reload asks the same question.
- * The organism never keeps a filter in React state that is not in the URL.
- *
- * Every parameter is read defensively: a link edited by hand, or written by an
- * older build, drops what it cannot name rather than sending a body the route's
- * schema refuses. The vocabulary is the contract's (`lib/search/search-wire.ts`).
- */
-
+import { ANNOTATION_KINDS, ANNOTATION_STATUSES } from '@/lib/annotations/types'
 import { DOSSIER_DOCUMENT_TYPES, DOSSIER_FACT_KEYS, DOSSIER_PARTY_ROLES, type DossierFactKey } from '@/lib/documents/dossier'
 import { ALLOWED_TAGS } from '@/lib/documents/tag-vocabulary'
+import { REGISTER_COLUMNS, SEARCH_VIEWS, type RegisterColumn, type SavedSearchDisplay, type SearchView } from '@/lib/search/saved-search-wire'
 import {
   SEARCH_KINDS,
   SEARCH_READ_STATES,
   SEARCH_SORTS,
+  narrowsAnnotations,
+  type AnnotationFilters,
   type DocumentFilters,
   type FactFilter,
   type SearchBody,
   type SearchKind,
   type SearchSort,
 } from '@/lib/search/search-wire'
-import { effectiveSort, normalizeRegisterColumns, REGISTER_COLUMNS, type RegisterColumn } from './search-sort'
-
-/** The two ways a result is read: what matched and where (list), or one row per document (register, the Planliste). */
-export const SEARCH_VIEWS = ['list', 'register'] as const
-export type SearchView = (typeof SEARCH_VIEWS)[number]
+import { effectiveSort, normalizeRegisterColumns } from './search-sort'
+import { isUuid } from '@/lib/ids'
 
 export type SortDirection = 'asc' | 'desc'
 
-/** Everything a search surface holds, all of it in the URL. */
 export interface SearchUrlState {
   text: string
   view: SearchView
-  /** The kinds the reader narrowed to; null is every kind. */
   kinds: SearchKind[] | null
   sort: SearchSort | null
   dir: SortDirection | null
   filters: DocumentFilters
-  /** On the office-wide page: one project the reader narrowed to (the project facet). */
+  annotationFilters?: AnnotationFilters
   projectId: string | null
-  /** The register's columns the reader chose, in the register's order; null is the default set. */
+  nearProjectId?: string | null
   columns: RegisterColumn[] | null
 }
 
@@ -51,15 +38,11 @@ export const EMPTY_SEARCH_STATE: SearchUrlState = {
   kinds: null,
   sort: null,
   dir: null,
-  filters: {},
+  filters: { currentOnly: true },
   projectId: null,
   columns: null,
 }
 
-/**
- * The URL's names. Short, because a search is a link people paste; distinct
- * from the Dateien's own (`folder`, `doc`), which the scoped surfaces keep.
- */
 export const SEARCH_PARAMS = {
   text: 'q',
   view: 'view',
@@ -76,8 +59,16 @@ export const SEARCH_PARAMS = {
   current: 'current',
   party: 'party',
   place: 'place',
+  municipality: 'municipality',
+  inProject: 'inProject',
   fact: 'fact',
   cites: 'cites',
+  citedBy: 'citedBy',
+  citing: 'citing',
+  documentFrom: 'docFrom',
+  documentTo: 'docTo',
+  photographedFrom: 'photoFrom',
+  photographedTo: 'photoTo',
   uploadedFrom: 'upFrom',
   uploadedTo: 'upTo',
   uploader: 'uploader',
@@ -89,13 +80,17 @@ export const SEARCH_PARAMS = {
   pagesMin: 'pagesMin',
   pagesMax: 'pagesMax',
   archived: 'archived',
+  annotationStatus: 'markStatus',
+  annotationKind: 'markKind',
+  annotationAssigned: 'markAssigned',
+  annotationCreated: 'markCreated',
   project: 'project',
+  nearProject: 'near',
   columns: 'cols',
 } as const
 
 const ALL_SEARCH_PARAM_NAMES: readonly string[] = Object.values(SEARCH_PARAMS)
 
-/** The facts whose value is a number, so the filter offers a range. The rest are matched by value. */
 export const NUMERIC_FACT_KEYS: ReadonlySet<DossierFactKey> = new Set<DossierFactKey>([
   'storeys_above_ground',
   'storeys_below_ground',
@@ -113,7 +108,6 @@ export const NUMERIC_FACT_KEYS: ReadonlySet<DossierFactKey> = new Set<DossierFac
 ])
 
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const EXTENSION = /^[a-z0-9]{1,8}$/
 const SHORT_TEXT_MAX = 120
 
@@ -138,6 +132,10 @@ function list<T extends string>(params: URLSearchParams, name: string, accept: (
   return values.length > 0 ? values : undefined
 }
 
+function uuid(value: string | null): string | undefined {
+  return value !== null && isUuid(value) ? value : undefined
+}
+
 function day(value: string | null): string | undefined {
   return value !== null && ISO_DAY.test(value) ? value : undefined
 }
@@ -158,7 +156,6 @@ function finite(value: string): number | undefined {
   return Number.isFinite(number) ? number : undefined
 }
 
-/** `key=value` (equals) or `key:min..max` (a range, either end open). */
 export function parseFactParam(value: string): FactFilter | null {
   const equals = /^([a-z_]+)=(.+)$/.exec(value)
   if (equals) {
@@ -182,7 +179,6 @@ export function writeFactParam(fact: FactFilter): string {
 
 type PartyFilter = NonNullable<DocumentFilters['parties']>[number]
 
-/** `role:name`, either side empty: `architect:`, `:Huber`, `authority:MA 37`. */
 export function parsePartyParam(value: string): PartyFilter | null {
   const colon = value.indexOf(':')
   const rolePart = colon === -1 ? value : value.slice(0, colon)
@@ -197,18 +193,16 @@ export function writePartyParam(party: PartyFilter): string {
   return `${party.role ?? ''}:${party.name ?? ''}`
 }
 
-/** Drop the empty fields, so two filter sets that ask the same are equal and a body carries no `[]`. */
-export function compactFilters(filters: DocumentFilters): DocumentFilters {
+export function compactFilters<T extends DocumentFilters | AnnotationFilters>(filters: T): T {
   const out: Record<string, unknown> = {}
   for (const [key, value] of Object.entries(filters)) {
     if (value === undefined || value === false || value === '') continue
     if (Array.isArray(value) && value.length === 0) continue
     out[key] = value
   }
-  return out as DocumentFilters
+  return out as T
 }
 
-/** The search the URL names. */
 export function parseSearchParams(params: URLSearchParams): SearchUrlState {
   const P = SEARCH_PARAMS
   const text = (params.get(P.text) ?? '').slice(0, 500)
@@ -217,20 +211,19 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
   const sort = oneOf(SEARCH_SORTS, params.get(P.sort))
   const dir = oneOf(['asc', 'desc'] as const, params.get(P.dir))
   const project = params.get(P.project)
+  const near = params.get(P.nearProject)
   const pagesMin = count(params.get(P.pagesMin))
   const pagesMax = count(params.get(P.pagesMax))
   const current = params.get(P.current)
 
-  const filters = compactFilters({
+  const filters = compactFilters<DocumentFilters>({
     documentTypes: list(params, P.documentType, (value) => oneOf(DOSSIER_DOCUMENT_TYPES, value), 24),
     tags: list(params, P.tag, (value) => (ALLOWED_TAGS.has(value) ? value : null), 20),
     planNumber: shortText(params.get(P.planNumber)),
     planIndex: list(params, P.planIndex, (value) => shortText(value) ?? null, 20),
     planDate: range(day(params.get(P.planFrom)), day(params.get(P.planTo))),
     scale: list(params, P.scale, (value) => shortText(value) ?? null, 20),
-    // The register shows the current Fassung unless the link says otherwise
-    // (`current=0`); the list shows every Fassung unless it says `current=1`.
-    currentOnly: (view === 'register' ? current !== '0' : current === '1') ? true : undefined,
+    currentOnly: current !== '0' ? true : undefined,
     parties: (() => {
       const parties = params.getAll(P.party).flatMap((value) => {
         const party = parsePartyParam(value)
@@ -239,6 +232,8 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
       return parties.length > 0 ? parties.slice(0, 8) : undefined
     })(),
     place: shortText(params.get(P.place)),
+    municipalities: list(params, P.municipality, (value) => shortText(value) ?? null, 20),
+    projectIds: list(params, P.inProject, (value) => uuid(value) ?? null, 50),
     facts: (() => {
       const facts = params.getAll(P.fact).flatMap((value) => {
         const fact = parseFactParam(value)
@@ -247,6 +242,10 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
       return facts.length > 0 ? facts.slice(0, 8) : undefined
     })(),
     cites: list(params, P.cites, (value) => shortText(value) ?? null, 8),
+    citedBy: uuid(params.get(P.citedBy)),
+    citing: uuid(params.get(P.citing)),
+    documentDate: range(day(params.get(P.documentFrom)), day(params.get(P.documentTo))),
+    photographed: range(day(params.get(P.photographedFrom)), day(params.get(P.photographedTo))),
     uploaded: range(day(params.get(P.uploadedFrom)), day(params.get(P.uploadedTo))),
     uploadedBy: list(params, P.uploader, (value) => (value !== '' && value.length <= 100 ? value : null), 20),
     states: list(params, P.state, (value) => oneOf(SEARCH_READ_STATES, value), SEARCH_READ_STATES.length),
@@ -260,6 +259,12 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
         : undefined,
     includeArchived: params.get(P.archived) === '1' ? true : undefined,
   })
+  const annotationFilters = compactFilters<AnnotationFilters>({
+    statuses: list(params, P.annotationStatus, (value) => oneOf(ANNOTATION_STATUSES, value), ANNOTATION_STATUSES.length),
+    kinds: list(params, P.annotationKind, (value) => oneOf(ANNOTATION_KINDS, value), ANNOTATION_KINDS.length),
+    assignedToMe: params.get(P.annotationAssigned) === '1',
+    createdByMe: params.get(P.annotationCreated) === '1',
+  })
 
   return {
     text,
@@ -268,12 +273,13 @@ export function parseSearchParams(params: URLSearchParams): SearchUrlState {
     sort,
     dir,
     filters,
-    projectId: project !== null && UUID.test(project) ? project : null,
+    ...(narrowsAnnotations(annotationFilters) ? { annotationFilters } : {}),
+    projectId: uuid(project) ?? null,
+    ...(uuid(near) ? { nearProjectId: uuid(near) } : {}),
     columns: parseColumnsParam(params.get(P.columns)),
   }
 }
 
-/** `cols=planNumber,title,folder`: the columns named, in the register's order; anything unknown is dropped. */
 export function parseColumnsParam(value: string | null): RegisterColumn[] | null {
   if (value === null) return null
   const named = value.split(',').flatMap((entry) => {
@@ -283,26 +289,10 @@ export function parseColumnsParam(value: string | null): RegisterColumn[] | null
   return named.length > 0 ? normalizeRegisterColumns(named) : null
 }
 
-/** Each view's own default for „Nur aktuelle Fassung“: the register reads the current plans, the list everything. */
-export function currentOnlyDefault(view: SearchView): boolean {
-  return view === 'register'
+export function withOlderRevisions(state: SearchUrlState, shown: boolean): SearchUrlState {
+  return { ...state, filters: compactFilters({ ...state.filters, currentOnly: !shown }) }
 }
 
-/**
- * The search in another view. „Nur aktuelle Fassung“ follows the new view's
- * default while the reader left it at the old one's; a choice they made stays.
- */
-export function withView(state: SearchUrlState, view: SearchView): SearchUrlState {
-  if (view === state.view) return state
-  const current = Boolean(state.filters.currentOnly)
-  const currentOnly = current === currentOnlyDefault(state.view) ? currentOnlyDefault(view) : current
-  return { ...state, view, filters: compactFilters({ ...state.filters, currentOnly: currentOnly || undefined }) }
-}
-
-/**
- * The URL for `state`, on top of `base`: every search parameter of `base` is
- * replaced, every other one (`folder`, `mode`) is kept.
- */
 export function writeSearchParams(state: SearchUrlState, base: URLSearchParams = new URLSearchParams()): URLSearchParams {
   const P = SEARCH_PARAMS
   const params = new URLSearchParams(base.toString())
@@ -314,6 +304,7 @@ export function writeSearchParams(state: SearchUrlState, base: URLSearchParams =
     for (const value of values ?? []) params.append(name, value)
   }
   const f = state.filters
+  const a = state.annotationFilters
 
   set(P.text, state.text.trim() === '' ? undefined : state.text)
   if (state.view !== 'list') set(P.view, state.view)
@@ -321,6 +312,7 @@ export function writeSearchParams(state: SearchUrlState, base: URLSearchParams =
   set(P.sort, state.sort)
   set(P.dir, state.dir)
   set(P.project, state.projectId)
+  set(P.nearProject, state.nearProjectId)
   add(P.documentType, f.documentTypes)
   add(P.tag, f.tags)
   set(P.planNumber, f.planNumber)
@@ -328,13 +320,19 @@ export function writeSearchParams(state: SearchUrlState, base: URLSearchParams =
   set(P.planFrom, f.planDate?.from)
   set(P.planTo, f.planDate?.to)
   add(P.scale, f.scale)
-  if (state.view === 'register') {
-    if (!f.currentOnly) set(P.current, 0)
-  } else if (f.currentOnly) set(P.current, 1)
+  if (!f.currentOnly) set(P.current, 0)
   add(P.party, f.parties?.map(writePartyParam))
   set(P.place, f.place)
+  add(P.municipality, f.municipalities)
+  add(P.inProject, f.projectIds)
   add(P.fact, f.facts?.map(writeFactParam))
   add(P.cites, f.cites)
+  set(P.citedBy, f.citedBy)
+  set(P.citing, f.citing)
+  set(P.documentFrom, f.documentDate?.from)
+  set(P.documentTo, f.documentDate?.to)
+  set(P.photographedFrom, f.photographed?.from)
+  set(P.photographedTo, f.photographed?.to)
   set(P.uploadedFrom, f.uploaded?.from)
   set(P.uploadedTo, f.uploaded?.to)
   add(P.uploader, f.uploadedBy)
@@ -346,17 +344,15 @@ export function writeSearchParams(state: SearchUrlState, base: URLSearchParams =
   set(P.pagesMin, f.pages?.min)
   set(P.pagesMax, f.pages?.max)
   if (f.includeArchived) set(P.archived, 1)
+  add(P.annotationStatus, a?.statuses)
+  add(P.annotationKind, a?.kinds)
+  if (a?.assignedToMe) set(P.annotationAssigned, 1)
+  if (a?.createdByMe) set(P.annotationCreated, 1)
   const columns = normalizeRegisterColumns(state.columns)
   if (columns) set(P.columns, columns.join(','))
   return params
 }
 
-/** Whether `params` carries any search parameter at all (the scoped surfaces open in search mode on one). */
-export function hasSearchParams(params: URLSearchParams): boolean {
-  return ALL_SEARCH_PARAM_NAMES.some((name) => params.has(name))
-}
-
-/** `params` without the search's own parameters: what leaving search mode keeps. */
 export function withoutSearchParams(params: URLSearchParams): URLSearchParams {
   const kept = new URLSearchParams(params.toString())
   for (const name of ALL_SEARCH_PARAM_NAMES) kept.delete(name)
@@ -366,25 +362,33 @@ export function withoutSearchParams(params: URLSearchParams): URLSearchParams {
 export interface SearchBodyOptions {
   limit?: number
   cursor?: string
-  /** Ask one kind (a section's next page). */
   kinds?: SearchKind[]
   facets?: boolean
 }
 
-/** The question `state` asks of `POST /api/search`. */
+export function preferredProject(state: SearchUrlState): string | null {
+  return effectiveSort(state).sort === 'relevance' && state.projectId === null ? (state.nearProjectId ?? null) : null
+}
+
+export function shownAnnotationFilters(state: SearchUrlState): AnnotationFilters {
+  return state.view === 'list' ? compactFilters(state.annotationFilters ?? {}) : {}
+}
+
 export function toSearchBody(state: SearchUrlState, options: SearchBodyOptions = {}): SearchBody {
   const text = state.text.trim()
   const filters = compactFilters(state.filters)
+  const annotationFilters = shownAnnotationFilters(state)
   const kinds = options.kinds ?? (state.view === 'register' ? ['document' as const] : state.kinds ?? undefined)
-  // Relevance is an order of text matches; without text the route would refuse
-  // it. The register without a column chosen reads by Plannummer.
   const order = state.view === 'register' ? effectiveSort(state) : null
   const sort = order && order.sort !== 'relevance' ? order.sort : state.sort === 'relevance' && text === '' ? null : state.sort
   const dir = order && order.sort !== 'relevance' ? order.dir : state.dir
+  const near = preferredProject(state)
   return {
     ...(text !== '' ? { text } : {}),
+    ...(near ? { nearProjectId: near } : {}),
     ...(kinds ? { kinds } : {}),
     ...(Object.keys(filters).length > 0 ? { filters } : {}),
+    ...(narrowsAnnotations(annotationFilters) ? { annotationFilters } : {}),
     ...(sort ? { sort } : {}),
     ...(sort && dir ? { dir } : {}),
     ...(options.limit !== undefined ? { limit: options.limit } : {}),
@@ -393,44 +397,42 @@ export function toSearchBody(state: SearchUrlState, options: SearchBodyOptions =
   }
 }
 
-/** A saved question, back as a search to show (the inverse of {@link toSearchBody}). */
-export function fromSearchBody(body: SearchBody, projectId: string | null = null): SearchUrlState {
-  // Only the register asks for documents alone with a column order; a list of
-  // documents alone is a list narrowed to one kind.
+export function savedDisplay(state: SearchUrlState): SavedSearchDisplay {
+  const columns = state.view === 'register' ? normalizeRegisterColumns(state.columns) : null
+  return { view: state.view, ...(columns ? { columns } : {}) }
+}
+
+export function fromSearchBody(body: SearchBody, projectId: string | null = null, display?: SavedSearchDisplay): SearchUrlState {
   const documentsOnly = body.kinds?.length === 1 && body.kinds[0] === 'document'
-  const registerOrder = body.sort !== undefined && body.sort !== 'relevance'
+  const register = display ? display.view === 'register' : documentsOnly && body.sort !== undefined && body.sort !== 'relevance'
   return {
     text: body.text ?? '',
-    view: documentsOnly && registerOrder ? 'register' : 'list',
-    kinds: documentsOnly && registerOrder ? null : body.kinds ?? null,
+    view: register ? 'register' : 'list',
+    kinds: register ? null : body.kinds ?? null,
     sort: body.sort ?? null,
     dir: body.dir ?? null,
     filters: compactFilters(body.filters ?? {}),
+    ...(narrowsAnnotations(body.annotationFilters) ? { annotationFilters: body.annotationFilters } : {}),
     projectId,
-    columns: null,
+    ...(body.nearProjectId ? { nearProjectId: body.nearProjectId } : {}),
+    columns: normalizeRegisterColumns(display?.columns ?? null),
   }
 }
 
-/**
- * How many filters are set, for the phone's „Filter (3)“. A list counts once
- * per value. The Planliste's „Nur aktuelle Fassung“ is its own switch above
- * the table, with no chip, so it is not counted there either: „Filter (2)“
- * stood over a single chip.
- */
+export function severalKinds(state: SearchUrlState): SearchKind[] | null {
+  return state.view === 'list' && state.kinds !== null && state.kinds.length > 1 ? state.kinds : null
+}
+
 export function activeFilterCount(state: SearchUrlState): number {
-  let total = state.projectId ? 1 : 0
-  for (const [key, value] of Object.entries(compactFilters(state.filters))) {
-    if (key === 'currentOnly' && state.view === 'register') continue
+  const olderShown = !state.filters.currentOnly && state.view === 'list'
+  let total = Number(state.projectId !== null) + Number(olderShown) + Number(severalKinds(state) !== null)
+  for (const [key, value] of Object.entries({ ...compactFilters(state.filters), ...shownAnnotationFilters(state) })) {
+    if (key === 'currentOnly') continue
     total += Array.isArray(value) ? value.length : 1
   }
   return total
 }
 
-/**
- * The filters answered from what Piloti read (`document_search_facets`), not
- * from the filing: on a shelf still being read they can miss a document that
- * matches. Name, folder, upload, status and file type are the filing's.
- */
 const READ_FILTER_FIELDS: ReadonlyArray<keyof DocumentFilters> = [
   'documentTypes',
   'tags',
@@ -438,7 +440,6 @@ const READ_FILTER_FIELDS: ReadonlyArray<keyof DocumentFilters> = [
   'planIndex',
   'planDate',
   'scale',
-  'currentOnly',
   'parties',
   'place',
   'municipalities',
@@ -449,13 +450,11 @@ const READ_FILTER_FIELDS: ReadonlyArray<keyof DocumentFilters> = [
   'documentDate',
 ]
 
-/** Whether the search narrows by something read from the documents, which a shelf still being read may not know yet. */
 export function filtersByReading(state: SearchUrlState): boolean {
   const f = compactFilters(state.filters)
   return READ_FILTER_FIELDS.some((field) => f[field] !== undefined)
 }
 
-/** The same question asked of the whole office: the office-wide page, every project. */
 export function officeSearchHref(state: SearchUrlState): string {
   const query = writeSearchParams({ ...state, projectId: null }).toString()
   return query ? `/app/search?${query}` : '/app/search'

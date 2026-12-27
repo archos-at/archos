@@ -1,0 +1,6 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    The Grundriss of an IFC model stamps each room with its name and net floor area, as a drawn plan does.
+    The area is the one the file publishes, the same as in the Raumbuch.

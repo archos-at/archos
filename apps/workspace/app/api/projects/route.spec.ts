@@ -1,11 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * `GET /api/projects` answers one lean row per project unless `view=full` is
- * asked for: the profile of ten projects was ~46 KB, and every client reads
- * only id and name.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { makeProject } from '@/test-utils/db-fixtures'
 
@@ -71,7 +66,17 @@ describe('GET /api/projects', () => {
     expect(rows[0]).toHaveProperty('profilePromptView')
   })
 
-  it('refuses an unknown view', async () => {
-    expect((await get('?view=everything')).status).toBe(400)
+  it('names the nearest projects when no name contains the text, and says they are no matches', async () => {
+    const found = await (await get('?nameContains=Kelermangasse')).json()
+    expect(found.result).toEqual([])
+    expect(found.note).toBe('No project name contains "Kelermangasse". These names are similar, not matches.')
+    expect(found.similar.map((row: { name: string }) => row.name)).toEqual(['Wohnhaus Kellermanngasse'])
+    expect(found.similar[0]).not.toHaveProperty('profile')
+  })
+
+  it('compares only names of the projects the person may open', async () => {
+    service.listProjects.mockResolvedValue([makeProject({ id: 'p2', name: 'Bürohaus Nord' })])
+    expect(await (await get('?nameContains=Kelermangasse')).json()).toEqual([])
+    expect(service.listProjects).toHaveBeenCalledWith(expect.objectContaining({ userId: 'user_1', organizationId: 'org_1' }))
   })
 })

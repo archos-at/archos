@@ -1,0 +1,4 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - Begehen in 3D lets you walk through the building at eye height. Click a floor to stand there, drag to look around and walk with W A S D; Esc takes you back.

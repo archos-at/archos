@@ -1,23 +1,14 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
-import { narrowsAnnotations, narrowsDocuments, setAsideKinds, suggestBodySchema } from './search-wire'
-
-describe('suggestBodySchema', () => {
-  it('needs a fact key to complete a fact, and checks the filters it passes on in full', () => {
-    expect(suggestBodySchema.safeParse({ dimension: 'party', prefix: 'Atel' }).success).toBe(true)
-    expect(suggestBodySchema.safeParse({ dimension: 'fact', prefix: 'GK' }).success).toBe(false)
-    expect(suggestBodySchema.safeParse({ dimension: 'fact', factKey: 'building_class' }).success).toBe(true)
-    expect(suggestBodySchema.safeParse({ dimension: 'cites', filters: { documentTypes: ['submission_drawing'] } }).success).toBe(true)
-    expect(suggestBodySchema.safeParse({ dimension: 'cites', filters: { documentTypes: ['no_such_type'] } }).success).toBe(false)
-    expect(suggestBodySchema.safeParse({ dimension: 'uploader' }).success).toBe(false)
-  })
-})
+import { narrowsAnnotations, narrowsDocuments, setAsideKinds } from './search-wire'
 
 describe('narrowsDocuments', () => {
   it('counts what a document is, and neither the projects (they cut every kind) nor the archive (it only widens)', () => {
     expect(narrowsDocuments(undefined)).toBe(false)
     expect(narrowsDocuments({ projectIds: ['p'], includeArchived: true, currentOnly: false, tags: [], pages: {} })).toBe(false)
     expect(narrowsDocuments({ planNumber: 'EP-0' })).toBe(true)
-    expect(narrowsDocuments({ currentOnly: true })).toBe(true)
+    expect(narrowsDocuments({ currentOnly: true })).toBe(false)
+    expect(setAsideKinds({ text: 'EP-03', filters: { currentOnly: true } })).toEqual({})
     expect(narrowsDocuments({ pages: { min: 2 } })).toBe(true)
     expect(narrowsDocuments({ citing: '22222222-2222-4222-8222-222222222222' })).toBe(true)
   })
@@ -35,6 +26,7 @@ describe('narrowsAnnotations', () => {
 describe('setAsideKinds', () => {
   it('names the kinds asked for that a document filter cannot narrow; annotations narrow through their document', () => {
     expect(setAsideKinds({ text: 'Fluchtweg', filters: { documentTypes: ['submission_drawing'] } })).toEqual({
+      decision: 'document_filters',
       folder: 'document_filters',
       project: 'document_filters',
       conversation: 'document_filters',

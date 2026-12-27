@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    An agent you connect to ARCHOS now finds every action it may take when you
+    ask in your own words, German or English: "Plan", "Planstand",
+    "Bauordnung", "Raumbuch" or "Fläche messen" lead it to the right step.

@@ -1,29 +1,26 @@
-/**
- * Where the E-Mail-Eingang lives: the list with its filter, one mail, and
- * Dateien. The URL carries the open mail and the filter, so a link to a mail
- * opens it and Back closes it (DECISION §9, D23).
- *
- * Pure.
- */
-
 import type { InboundMailListStatus, InboundMailOutcome } from '@/lib/inbound-mail/inbound-mail-wire'
 
-/** The id of the list's „Bereit“ heading: the Postfach's „E-Mails warten“ row lands on it. */
 export const INBOUND_MAIL_READY_ANCHOR = 'ready'
 
+export const INBOUND_MAIL_QUERY_PARAM = 'q'
+
+export interface InboundMailListFilter {
+  status: InboundMailListStatus
+  outcome: InboundMailOutcome | null
+  query?: string
+}
+
 export interface InboundMailPaths {
-  /** The list, with its filter. */
-  list: (filter: { status: InboundMailListStatus; outcome: InboundMailOutcome | null }) => string
-  /** One mail, keeping the filter. */
-  mail: (mailId: string, filter: { status: InboundMailListStatus; outcome: InboundMailOutcome | null }) => string
-  /** Dateien. */
+  list: (filter: InboundMailListFilter) => string
+  mail: (mailId: string, filter: InboundMailListFilter) => string
   files: string
 }
 
-function filterQuery({ status, outcome }: { status: InboundMailListStatus; outcome: InboundMailOutcome | null }): string {
+function filterQuery({ status, outcome, query = '' }: InboundMailListFilter): string {
   const params = new URLSearchParams()
   if (status !== 'waiting') params.set('status', status)
   if (status === 'handled' && outcome) params.set('outcome', outcome)
+  if (query.trim() !== '') params.set(INBOUND_MAIL_QUERY_PARAM, query)
   const text = params.toString()
   return text ? `?${text}` : ''
 }
@@ -37,7 +34,6 @@ export function inboundMailPaths(projectId: string): InboundMailPaths {
   }
 }
 
-/** The waiting list at its „Bereit“ section: the Postfach row's way to one-press filing. */
 export function inboundMailReadyPath(projectId: string): string {
   return `${inboundMailPaths(projectId).list({ status: 'waiting', outcome: null })}#${INBOUND_MAIL_READY_ANCHOR}`
 }

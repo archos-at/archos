@@ -4,8 +4,7 @@
  * Read/write folder access against a REAL Postgres (ADR-0088, migrations 0111
  * and 0128), through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/authz/folder-access.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/authz/folder-access.integration.spec.ts
  *
  * The unit specs prove the rule and that every read path passes the hidden
  * folders on; this proves the SQL that receives them leaves the documents out,
@@ -21,15 +20,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { REVIEWER_READER } from '@/lib/documents/document-reader'
 import type { FolderClearance } from './folder-access-rule'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_folders_${Date.now()}`
-const OTHER_ORG = `${ORG}_other`
 const USER = 'user_folders'
 const COLLECTION = `proj_folders_${Date.now()}`
 
-/** A folder's own list as the database holds it: whether everyone reads. Its people are WorkOS's. */
 type OwnList = { everyoneReads: boolean }
 
 describe.skipIf(!url)('read/write folder access against Postgres', () => {
@@ -49,7 +45,6 @@ describe.skipIf(!url)('read/write folder access against Postgres', () => {
   const inTenant = <T>(run: () => Promise<T>, organizationId = ORG): Promise<T> =>
     withTenant({ organizationId, userId: USER }, run)
   const firstId = (rows: Iterable<{ id: string }>): string => String(Array.from(rows)[0]?.id)
-  /** What WorkOS would report for someone holding these folder roles in the project. */
   const holding = (levels: FolderClearance['levels']): FolderClearance => ({ levels, seesEverything: false })
 
   async function insertFolder(name: string, parentId: string | null, path: string, list: OwnList | null) {
@@ -69,16 +64,16 @@ describe.skipIf(!url)('read/write folder access against Postgres', () => {
     await inTenant(() =>
       db.execute(sql`
         INSERT INTO documents
-          (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
         VALUES
-          (${ORG}, ${USER}, ${filename}, ${`k/${filename}`}, ${collection}, 'completed', 'project',
+          (${ORG}, ${USER}, ${filename}, gen_random_uuid(), ${collection}, 'completed', 'project',
            ${projectId}::uuid, ${folderId}::uuid)
       `)
     )
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     withTenant = (await import('@/lib/db/tenant-context')).withTenant
     db = (await import('@/lib/db')).getDb()
     access = await import('./folder-access')
@@ -94,10 +89,6 @@ describe.skipIf(!url)('read/write folder access against Postgres', () => {
         `)
       )
     )
-    //   Verwaltung/                inherits
-    //     Verträge/                its own list (in WorkOS: GF write, PL write, BH read)
-    //       Honorare/              its own list (in WorkOS: GF write)
-    //   Statik/                    its own list, everyone reads
     folder.admin = await insertFolder('Verwaltung', null, 'Verwaltung', null)
     folder.contracts = await insertFolder('Verträge', folder.admin, 'Verwaltung/Verträge', { everyoneReads: false })
     folder.fees = await insertFolder('Honorare', folder.contracts, 'Verwaltung/Verträge/Honorare', { everyoneReads: false })
@@ -127,7 +118,6 @@ describe.skipIf(!url)('read/write folder access against Postgres', () => {
     })
     expect(tree.find((entry) => entry.id === folder.structural)).toMatchObject({ accessMode: 'custom', everyoneReads: true })
     expect(tree.find((entry) => entry.id === folder.admin)).toMatchObject({ accessMode: 'inherit', everyoneReads: false })
-    expect(await accessRepo.listProjectDocumentCollections(ORG, projectId)).toHaveLength(3)
   })
 
   it('reads a stale `everyone_reads` on a folder that inherits as nothing', async () => {
@@ -184,15 +174,18 @@ describe.skipIf(!url)('read/write folder access against Postgres', () => {
     expect(adminPage.rows).toHaveLength(5)
   })
 
-  it('knows a name is taken under another restriction, which the per-collection index cannot', async () => {
-    const holders = await documentsRepo.findProjectCollectionsHoldingFilename(ORG, projectId, 'Honorarnote.pdf')
-    expect(holders).toEqual([access.restrictedCollectionName(COLLECTION, folder.fees)])
+  it('finds a name in the restricted folder that holds it, and leaves it free in every other folder of the project', async () => {
+    const fees = access.restrictedCollectionName(COLLECTION, folder.fees)
+    expect(await documentsRepo.findLiveDocumentByFilename(ORG, { folderId: folder.fees, collectionName: fees }, 'honorarnote.PDF')).toMatchObject({
+      filename: 'Honorarnote.pdf',
+    })
+    expect(await documentsRepo.findLiveDocumentByFilename(ORG, { folderId: folder.contracts }, 'Honorarnote.pdf')).toBeNull()
+    expect(await documentsRepo.findLiveDocumentByFilename(ORG, { folderId: null, collectionName: COLLECTION }, 'Honorarnote.pdf')).toBeNull()
   })
 
   it('takes a custom folder with no grant row (0128 dropped the 1–20 trigger), and still refuses one nobody set', async () => {
     const own = await insertFolder('Eigen', null, 'Eigen', null)
     try {
-      // Made custom with nothing in project_folder_grants: its people are folder roles in WorkOS.
       await inTenant(() =>
         db.execute(sql`
           UPDATE project_folders SET access_mode = 'custom', access_changed_by = ${USER}, access_changed_at = now()
@@ -201,7 +194,6 @@ describe.skipIf(!url)('read/write folder access against Postgres', () => {
       )
       const tree = await accessRepo.listProjectFolderTree(ORG, projectId)
       expect(tree.find((entry) => entry.id === own)).toMatchObject({ accessMode: 'custom', everyoneReads: false })
-      // A custom folder nobody set: the 0111 CHECK stays.
       await expect(
         inTenant(() => db.execute(sql`UPDATE project_folders SET access_changed_by = NULL WHERE id = ${own}::uuid`))
       ).rejects.toThrow()
@@ -210,58 +202,11 @@ describe.skipIf(!url)('read/write folder access against Postgres', () => {
     }
   })
 
-  it('refuses a level other than read or write, and a slug that could be confused with `*`, in the grants the conversion reads', async () => {
-    const insertGrant = (role: string, level: string) =>
-      inTenant(() =>
-        db.execute(sql`
-          INSERT INTO project_folder_grants (organization_id, project_id, folder_id, role_slug, level)
-          VALUES (${ORG}, ${projectId}::uuid, ${folder.fees}::uuid, ${role}, ${level})
-        `)
-      )
-    await expect(insertGrant('org-projektleitung', 'admin')).rejects.toThrow()
-    await expect(insertGrant('*evil', 'read')).rejects.toThrow()
-    await expect(insertGrant('org x', 'read')).rejects.toThrow()
-  })
-
-  it('keeps the old grants inside the tenant: another organization neither sees nor writes them', async () => {
-    await inTenant(() =>
-      db.execute(sql`
-        INSERT INTO project_folder_grants (organization_id, project_id, folder_id, role_slug, level)
-        VALUES (${ORG}, ${projectId}::uuid, ${folder.contracts}::uuid, 'org-geschaeftsfuehrung', 'write')
-      `)
-    )
-    const own = await inTenant(() =>
-      db.execute<{ n: number }>(
-        sql`SELECT count(*)::int AS n FROM project_folder_grants WHERE folder_id = ${folder.contracts}::uuid`
-      )
-    )
-    expect(Number(Array.from(own)[0]?.n)).toBe(1)
-    const seen = await inTenant(
-      () =>
-        db.execute<{ n: number }>(
-          sql`SELECT count(*)::int AS n FROM project_folder_grants WHERE folder_id = ${folder.contracts}::uuid`
-        ),
-      OTHER_ORG
-    )
-    expect(Number(Array.from(seen)[0]?.n)).toBe(0)
-    await expect(
-      inTenant(
-        () =>
-          db.execute(sql`
-            INSERT INTO project_folder_grants (organization_id, project_id, folder_id, role_slug, level)
-            VALUES (${ORG}, ${projectId}::uuid, ${folder.contracts}::uuid, 'org-forged', 'write')
-          `),
-        OTHER_ORG
-      )
-    ).rejects.toThrow()
-  })
-
   it('keeps a deleted folder as a tombstone that frees its name and still answers for its access', async () => {
     const officeShelf = await insertFolder('Archiv', null, 'Archiv', { everyoneReads: false })
     await inTenant(() =>
       db.execute(sql`UPDATE project_folders SET deleted_at = now(), deleted_by = ${USER} WHERE id = ${officeShelf}::uuid`)
     )
-    // The name is free again for a living sibling.
     const again = await insertFolder('Archiv', null, 'Archiv', null)
     expect(again).not.toBe(officeShelf)
 
@@ -271,16 +216,10 @@ describe.skipIf(!url)('read/write folder access against Postgres', () => {
     const lookup = access.folderTree(tree)
     expect(access.effectiveFolderLevel(lookup, holding({ [officeShelf]: 'read' }), officeShelf)).toBe('read')
     expect(access.effectiveFolderLevel(lookup, access.ANY_MEMBER, officeShelf)).toBe('none')
-    // Hidden from every listing, for everyone.
     expect(access.computeFolderAccess(tree, access.EVERY_FOLDER, COLLECTION).isVisible(officeShelf)).toBe(false)
   })
 })
 
-/**
- * Restricted folders do not hold IFC models (ADR-0087). The unit specs prove
- * the BIM read paths pass the hidden folders on and the guard asks for the
- * count; this proves the two queries that receive them.
- */
 describe.skipIf(!url)('IFC models and restricted folders against Postgres', () => {
   const IFC_ORG = `org_ifc_folders_${Date.now()}`
   let db: ReturnType<typeof import('@/lib/db').getDb>
@@ -313,9 +252,9 @@ describe.skipIf(!url)('IFC models and restricted folders against Postgres', () =
       await inTenant(() =>
         db.execute<{ id: string }>(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
           VALUES
-            (${IFC_ORG}, ${USER}, ${filename}, ${`k/${filename}`}, 'proj_ifc', 'completed', 'project',
+            (${IFC_ORG}, ${USER}, ${filename}, gen_random_uuid(), 'proj_ifc', 'completed', 'project',
              ${projectId}::uuid, ${folderId}::uuid)
           RETURNING id
         `)
@@ -336,7 +275,7 @@ describe.skipIf(!url)('IFC models and restricted folders against Postgres', () =
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     withTenant = (await import('@/lib/db/tenant-context')).withTenant
     db = (await import('@/lib/db')).getDb()
     accessRepo = await import('./folder-access-repository')

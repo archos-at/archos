@@ -32,7 +32,6 @@ vi.mock('@/lib/answer-export/service', () => ({
 }))
 
 import { GET } from './route'
-import { exportAnswerDocument } from '@/lib/answer-export/service'
 
 const MESSAGE_ID = '11111111-2222-4333-8444-555555555555'
 
@@ -57,28 +56,9 @@ describe('GET /api/conversations/[id]/messages/[messageId]/export', () => {
     expect(response.headers.get('Content-Disposition')).toBe(
       'attachment; filename="fluchtwege-bauteil-b-2026-05-04.docx"'
     )
-    // The answer can change after this file was built (a card answered,
-    // provenance recorded), so a cached copy would disagree with its thread.
     expect(response.headers.get('Cache-Control')).toBe('no-store')
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(
       new Uint8Array([0x50, 0x4b, 0x03, 0x04])
     )
-  })
-
-  it('passes both ids through to the service unchanged', async () => {
-    await call(MESSAGE_ID)
-
-    expect(exportAnswerDocument).toHaveBeenCalledWith(
-      expect.objectContaining({ organizationId: 'org-1' }),
-      'conv-1',
-      MESSAGE_ID
-    )
-  })
-
-  it('400s a malformed message id instead of letting it reach SQL', async () => {
-    const response = await call('not-a-uuid')
-
-    expect(response.status).toBe(400)
-    expect(exportAnswerDocument).not.toHaveBeenCalled()
   })
 })

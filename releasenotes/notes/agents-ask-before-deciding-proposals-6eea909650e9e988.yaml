@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-16
+fixes:
+  - >
+    An agent connected to {productName} can no longer accept or dismiss a
+    proposal on its own. Its client now has to ask you first; a client that
+    cannot ask is told that you decide it in {productName} yourself, and
+    nothing changes.

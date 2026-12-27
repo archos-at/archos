@@ -2,45 +2,33 @@
  * @vitest-environment node
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import {
-  buildCollectionScopeFromRequest,
-  resolveActiveProjectId,
-} from '@/lib/retrieval-scope/collection-scope-request'
+import { buildCollectionScopeFromRequest } from '@/lib/retrieval-scope/collection-scope-request'
 import type { AuthorizedSession } from '@/lib/auth/types'
 
-// The office's corpus countries are read on every request (ADR-0175); this office is entitled to Austria.
 vi.mock('@/lib/base-knowledge/context/corpus-countries', () => ({ corpusCountriesFor: vi.fn(async () => ['AT']) }))
 vi.mock('@/lib/db', () => ({
   getDb: vi.fn(),
+}))
+
+vi.mock('@/lib/conversations/repository', () => ({
+  findConversationTenancy: vi.fn(async () => null),
+  personalConversationHidden: vi.fn(async () => false),
 }))
 
 vi.mock('@/lib/authz/projects', () => ({
   requireProjectAccess: vi.fn(),
 }))
 
-// Partial mock, not a replacement. This used to hand-reimplement
-// `computeCollectionScope` — including its own copy of the `s_` prefix rule —
-// which made it a fourth copy of the rule that has since been centralised as
-// `sessionCollectionName`, and left the module's other exports undefined the
-// moment one was added. Spying the real implementations keeps the call
-// assertions while making the double impossible to drift from the module.
 vi.mock('@/lib/retrieval-scope/collection-scope', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/retrieval-scope/collection-scope')>()
   return {
     ...actual,
-    // NOTE: this fake omits the org-wide Archiv collection that the real
-    // `computeCollectionScope` injects, so the expectations below describe a
-    // scope narrower than production's. Left as-is deliberately — widening it
-    // rewrites what six tests assert, which is its own change — but it means
-    // these cases do not cover Archiv injection. `collection-scope.spec.ts`
-    // does.
     computeCollectionScope: vi.fn((_session, ctx) => {
-      const scope: string[] = ['oib_knowledge']
+      const scope: string[] = ['base_corpus']
       if (ctx.projectId) scope.push(`proj_${ctx.projectId}`)
       if (ctx.conversationId) scope.push(actual.sessionCollectionName(ctx.conversationId))
       return scope
     }),
-    buildCollectionScopeHeader: vi.fn(actual.buildCollectionScopeHeader),
   }
 })
 
@@ -74,63 +62,42 @@ function mockDbSelect(rows: Array<{ prefs: Record<string, unknown> }>) {
   }
 }
 
-describe('resolveActiveProjectId', () => {
-  it('returns explicit projectId when provided', async () => {
-    const result = await resolveActiveProjectId(baseSession, 'explicit')
-    expect(result).toBe('explicit')
-    expect(mockGetDb).not.toHaveBeenCalled()
-  })
-
-  it('returns active_project_id from user_preferences', async () => {
-    mockGetDb.mockReturnValue(mockDbSelect([{ prefs: { active_project_id: 'pref_1' } }]) as never)
-    const result = await resolveActiveProjectId(baseSession)
-    expect(result).toBe('pref_1')
-  })
-
-  it('returns undefined when no preference exists', async () => {
-    mockGetDb.mockReturnValue(mockDbSelect([]) as never)
-    const result = await resolveActiveProjectId(baseSession)
-    expect(result).toBeUndefined()
-  })
-})
-
 describe('buildCollectionScopeFromRequest', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockGetDb.mockReturnValue(mockDbSelect([]) as never)
   })
 
   it('builds base-only scope for anonymous mode', async () => {
-    process.env.REQUIRE_AUTH = 'false'
+    vi.stubEnv('REQUIRE_AUTH', 'false')
     const { scope } = await buildCollectionScopeFromRequest(null, {})
-    expect(scope).toEqual(['oib_knowledge'])
+    expect(scope).toEqual(['base_corpus'])
     expect(mockRequireProjectAccess).not.toHaveBeenCalled()
-    delete process.env.REQUIRE_AUTH
+    vi.stubEnv('REQUIRE_AUTH', undefined)
   })
 
   it('authorizes project and includes proj_ corpus', async () => {
-    process.env.REQUIRE_AUTH = 'true'
+    vi.stubEnv('REQUIRE_AUTH', 'true')
     mockRequireProjectAccess.mockResolvedValue({ role: 'project-viewer', closed: false, readsBecauseClosed: false })
     const { scope } = await buildCollectionScopeFromRequest(baseSession, {
       projectId: 'proj_1',
       conversationId: 'conv_1',
     })
-    expect(scope).toEqual(['oib_knowledge', 'proj_proj_1', 's_conv_1'])
-    // The collection scope is what a chat request retrieves against, so reaching
-    // it requires `project:chat`, not `project:view` — a reader gets the
-    // project's documents through the documents API, not the agent.
+    expect(scope).toEqual(['base_corpus', 'proj_proj_1', 's_conv_1'])
     expect(mockRequireProjectAccess).toHaveBeenCalledWith(baseSession, 'proj_1', [
       'project:chat',
       'project:edit',
     ])
-    delete process.env.REQUIRE_AUTH
+    vi.stubEnv('REQUIRE_AUTH', undefined)
   })
 
-  it('reads active project from preferences when no explicit id', async () => {
-    process.env.REQUIRE_AUTH = 'true'
+  it('reads no project when the request names none, whatever the stored preferences say', async () => {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
     mockGetDb.mockReturnValue(mockDbSelect([{ prefs: { active_project_id: 'pref_1' } }]) as never)
-    mockRequireProjectAccess.mockResolvedValue({ role: 'project-viewer', closed: false, readsBecauseClosed: false })
-    const { scope } = await buildCollectionScopeFromRequest(baseSession, {})
-    expect(scope).toEqual(['oib_knowledge', 'proj_pref_1'])
-    delete process.env.REQUIRE_AUTH
+    const { scope, projectId } = await buildCollectionScopeFromRequest(baseSession, {})
+    expect(scope).toEqual(['base_corpus'])
+    expect(projectId).toBeUndefined()
+    expect(mockRequireProjectAccess).not.toHaveBeenCalled()
+    vi.stubEnv('REQUIRE_AUTH', undefined)
   })
 })

@@ -1,5 +1,6 @@
 ---
 # area: bim
+# date: 2026-11-11
 fixes:
   - >
     The U-value and sound insulation checks no longer treat a wall or slab

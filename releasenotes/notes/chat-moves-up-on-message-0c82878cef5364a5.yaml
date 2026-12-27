@@ -1,0 +1,7 @@
+---
+# area: general
+# date: 2026-12-15
+fixes:
+  - >
+    The chat history lists the chat you last wrote in at the top again, and it
+    stays there after the page reloads.

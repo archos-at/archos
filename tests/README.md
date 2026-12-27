@@ -1,0 +1,22 @@
+# The backend suite: `tests/`
+
+Repo-level tests: guards, CI, deploy and cross-service contract fixtures. The agent's own
+suite lives in `packages/agent/tests`, mirroring `packages/agent/src/agent`. `task be:test`
+runs both (and `evals/`); `task be:test:ci` adds CI's 65% coverage floor on
+`packages/agent/src/agent`. One area: `.venv/bin/pytest packages/agent/tests/cards`.
+
+## How the suite is set up
+
+| Thing | How it works here |
+|---|---|
+| Which code is tested | This checkout's: `pyproject.toml` puts the `src` of every workspace package ahead of the venv's editable installs, and the root `conftest.py` refuses a venv built in another checkout |
+| Async tests | `asyncio_mode = "auto"`, so no `@pytest.mark.asyncio`; the loop is session-scoped |
+| Imports | `--import-mode=importlib` with `.`, `packages/agent/src` and the test-support packages on pytest's `pythonpath`, so `from tests.provider_doubles import ...` resolves the same under `pytest`, `python -m pytest` and an IDE runner |
+| Helpers another test file needs | In the suite's `<distribution>_testing` package (`agent_testing` in `packages/agent/tests/testing/`, `knowledge_layer_testing`), imported by that name; a conftest only registers its fixtures. A dotted path through a suite directory breaks on a directory move (ADR-0145); `tests/test_test_imports.py` fails it. A module at the top of `tests/` and `tests.fixtures` stay importable as they are |
+| Shared doubles | `tests/provider_doubles.py` holds the provider-contract double and the agent runtime's client shape. Extend it rather than re-mocking a provider per file |
+| `tests/conftest.py` | Every test under `tests/` loads it, so it imports only what every test needs; a fixture imports a heavy package in its body. `tests/test_import_weight.py` fails a conftest that loads LangChain, the agent runtime, Qdrant or a whole package |
+| Fixtures on disk | `tests/fixtures/<area>/`, real captured payloads rather than hand-written approximations |
+| Tenancy | This suite does not exercise row-level security; `task db:test:rls` does |
+
+Assert an LLM call's contract (tools bound, prompt block present, bounds respected), not its
+prose: a wording test fails the day the model rewords.

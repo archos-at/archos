@@ -2,13 +2,6 @@
  * @vitest-environment node
  */
 
-/**
- * A formula card exported: its inputs as the source gives them, without the
- * field's own UI state. An input's `step` is the arrow-key increment, and must
- * not be printed as „Aus Schritt 0,5", the label a calculation operand's step
- * REFERENCE carries; that one stays.
- */
-
 import { describe, expect, it } from 'vitest'
 import { answerExportCopy } from '@/i18n/namespaces/answer-export'
 import { cardBlocks } from './cards'
@@ -35,7 +28,7 @@ const text = (blocks: DocBlock[]): string =>
     .join('\n')
 
 describe('exporting a formula card', () => {
-  it('prints the inputs and their sources, never the arrow-key step', () => {
+  it('prints the inputs and their sources, the cited limit, never the arrow-key step or a retired case', () => {
     const exported = text(
       cardBlocks(
         {
@@ -43,9 +36,13 @@ describe('exporting a formula card', () => {
           title: 'Stiege Haus A',
           formula: {
             name: 'stair_step_rule',
-            stair_type: 'main',
             riser: { value: 17, step: 0.5, source: 'Einreichplan, Schnitt A-A' },
             going: { value: 29, step: 0.5 },
+            riser_limit: {
+              at_most: 18,
+              reference: { document: 'OIB-Richtlinie 4', section: 'Tabelle 3', edition: 'Ausgabe Mai 2023', excerpt: 'höchstens 18 cm' },
+            },
+            stair_type: 'main',
           },
         },
         t
@@ -55,6 +52,9 @@ describe('exporting a formula card', () => {
     expect(exported).toContain('17')
     expect(exported).not.toContain('Aus Schritt')
     expect(exported).not.toContain('0,5')
+    expect(exported).toContain('Zulässige Stufenhöhe (cm)')
+    expect(exported).toContain('OIB-Richtlinie 4')
+    expect(exported).not.toContain('main')
   })
 
   it('still prints a calculation operand’s step reference', () => {

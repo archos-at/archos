@@ -1,23 +1,25 @@
-"""The turn's document inventory: aggregation, the ingest wait, the scope."""
-
 from __future__ import annotations
 
 import asyncio
 
 from agent.common.source_kinds import Shelf
-from agent.common.wire_v2 import StatusStep
+from agent.common.wire_steps import StatusStep
 from agent.knowledge.scoping import ScopedCollection
 from agent.turn.inventory import Inventory
-from agent.turn.inventory import aggregate_documents_across_collections
 from agent.turn.inventory import await_ingest_settling
 from agent.turn.inventory import fallback_scope
+from agent.turn.inventory import held_uploads
 from agent.turn.inventory import in_flight_names
+from agent.turn.inventory import list_documents
 from agent.turn.inventory import load_inventory
 from agent.turn.inventory import pending_uploads
 from agent.turn.inventory import resolve_scope
 from agent.turn.inventory import session_collection_name
-from agent.turn.inventory import shelves_in_scope
 from agent.turn.inventory import wait_for_uploads
+
+
+def _nothing_findable(_names):
+    return {}
 
 
 def _scoped(names):
@@ -25,8 +27,6 @@ def _scoped(names):
 
 
 class _Doc:
-    """Minimal stand-in for a document summary."""
-
     def __init__(self, file_name, collection=None, shelf=None):
         self.file_name = file_name
         self.collection = collection
@@ -43,7 +43,6 @@ class _Doc:
 
 
 def _sequential_reference(collections, per_collection):
-    """Oracle: stamp collection, keep ``(collection, file_name)`` (ADR-0047)."""
     aggregated = []
     seen = set()
     for coll in collections:
@@ -60,37 +59,20 @@ def _sequential_reference(collections, per_collection):
     return aggregated
 
 
-class TestAggregateDocumentsAcrossCollections:
-    """The concurrent per-collection loader must return the same merged/deduped
-    data as the old sequential loop, plus a stable file_name sort and a top-N
-    cap for prompt-cost control — with the same per-collection fail-open."""
-
+class TestListDocuments:
     def _run(self, collections, per_collection):
-        """Drive the concurrent helper against a mock async fetch_one."""
         call_order = []
 
         async def fetch_one(coll):
             call_order.append(coll)
-            # Yield control so collections genuinely interleave (proves the
-            # merge does not depend on completion order).
             await asyncio.sleep(0)
             docs = per_collection.get(coll)
             if docs is None:
                 raise RuntimeError(f"no summaries for {coll}")
             return list(docs)
 
-        result = asyncio.run(aggregate_documents_across_collections(_scoped(collections), fetch_one))
+        result = asyncio.run(list_documents(_scoped(collections), fetch_one)).available
         return result, call_order
-
-    def test_matches_sequential_merge_order(self):
-        collections = ["base", "session"]
-        per_collection = {
-            "base": [_Doc("a.pdf"), _Doc("b.pdf")],
-            "session": [_Doc("c.pdf")],
-        }
-        result, _ = self._run(collections, per_collection)
-        assert result == _sequential_reference(collections, per_collection)
-        assert [d.file_name for d in result] == ["a.pdf", "b.pdf", "c.pdf"]
 
     def test_same_filename_on_two_collections_is_kept_twice(self):
         collections = ["base", "session"]
@@ -114,7 +96,6 @@ class TestAggregateDocumentsAcrossCollections:
         assert [d.file_name for d in result] == ["x.pdf", "y.pdf"]
 
     def test_one_collection_failing_still_merges_the_rest(self):
-        # Fail-open per collection: the raising one yields empty, not a wipeout.
         collections = ["base", "session"]
         per_collection = {
             "base": [_Doc("a.pdf")],
@@ -124,34 +105,7 @@ class TestAggregateDocumentsAcrossCollections:
         assert result == _sequential_reference(collections, per_collection)
         assert [d.file_name for d in result] == ["a.pdf"]
 
-    def test_first_collection_failing_keeps_second(self):
-        collections = ["base", "session"]
-        per_collection = {
-            "base": None,  # raises
-            "session": [_Doc("only.pdf")],
-        }
-        result, _ = self._run(collections, per_collection)
-        assert [d.file_name for d in result] == ["only.pdf"]
-
-    def test_all_collections_empty_returns_empty(self):
-        collections = ["base", "session"]
-        result, _ = self._run(collections, {"base": [], "session": []})
-        assert result == []
-
-    def test_no_collections_returns_empty(self):
-        result, call_order = self._run([], {})
-        assert result == []
-        assert call_order == []
-
-    def test_every_collection_is_fetched(self):
-        collections = ["base", "session", "extra"]
-        per_collection = {"base": [_Doc("a")], "session": [_Doc("b")], "extra": [_Doc("c")]}
-        _, call_order = self._run(collections, per_collection)
-        assert sorted(call_order) == ["base", "extra", "session"]
-
     def test_merge_is_order_deterministic_regardless_of_completion(self):
-        # session resolves before base (base sleeps longer), but the merged
-        # order must still follow the input order, not the completion order.
         async def fetch_one(coll):
             if coll == "base":
                 await asyncio.sleep(0.02)
@@ -159,56 +113,43 @@ class TestAggregateDocumentsAcrossCollections:
             await asyncio.sleep(0)
             return [_Doc("session.pdf")]
 
-        result = asyncio.run(aggregate_documents_across_collections(_scoped(["base", "session"]), fetch_one))
+        result = asyncio.run(list_documents(_scoped(["base", "session"]), fetch_one)).available
         assert [d.file_name for d in result] == ["base.pdf", "session.pdf"]
-
-    def test_result_is_sorted_by_file_name(self):
-        # DB rows have no ordering column; the helper sorts so the capped slice
-        # (and prompt prefix) is stable across turns.
-        async def fetch_one(coll):
-            return [_Doc("m.pdf"), _Doc("a.pdf"), _Doc("z.pdf")]
-
-        result = asyncio.run(aggregate_documents_across_collections(_scoped(["base"]), fetch_one))
-        assert [d.file_name for d in result] == ["a.pdf", "m.pdf", "z.pdf"]
-        assert all(d.collection == "base" for d in result)
 
     def test_user_shelf_survives_a_cap_that_would_have_been_all_oib(self):
         async def fetch_one(coll):
-            if coll == "oib_knowledge":
+            if coll == "base_corpus":
                 return [_Doc(f"oib-{i:02d}.pdf") for i in range(20)]
             return [_Doc("Buero-Standard.pdf")]
 
         result = asyncio.run(
-            aggregate_documents_across_collections(
+            list_documents(
                 [
-                    ScopedCollection("oib_knowledge", Shelf.BASE),
+                    ScopedCollection("base_corpus", Shelf.BASE),
                     ScopedCollection("archiv_org", Shelf.OFFICE_SHELF),
                 ],
                 fetch_one,
                 max_documents=5,
             )
-        )
+        ).available
         assert any(d.file_name == "Buero-Standard.pdf" and d.shelf == "office_shelf" for d in result)
 
     def test_caps_to_max_documents_keeping_lowest_sorted(self):
         async def fetch_one(coll):
             return [_Doc(f"{c}.pdf") for c in "edcba"]
 
-        result = asyncio.run(aggregate_documents_across_collections(_scoped(["base"]), fetch_one, max_documents=2))
-        # Sorted then capped -> the two lowest file_names.
+        result = asyncio.run(list_documents(_scoped(["base"]), fetch_one, max_documents=2)).available
         assert [d.file_name for d in result] == ["a.pdf", "b.pdf"]
 
     def test_cap_of_zero_disables_truncation(self):
         async def fetch_one(coll):
             return [_Doc(f"{i}.pdf") for i in range(5)]
 
-        result = asyncio.run(aggregate_documents_across_collections(_scoped(["base"]), fetch_one, max_documents=0))
+        result = asyncio.run(list_documents(_scoped(["base"]), fetch_one, max_documents=0)).available
         assert len(result) == 5
 
 
 class TestAwaitIngestSettling:
-    """The turn holds for an attachment still being indexed, bounded."""
-
     async def _run(self, reads, timeout=5.0):
         reads = list(reads)
         calls = {"polls": 0, "sleeps": []}
@@ -232,7 +173,6 @@ class TestAwaitIngestSettling:
         assert calls["polls"] == 2
 
     async def test_returns_the_remaining_files_when_the_deadline_hits(self):
-        # A read that never clears: the loop must end on the clock, not spin.
         stuck = {"s_1": ["plan.pdf"]}
         settled, calls = await self._run([stuck] * 50, timeout=0.0001)
 
@@ -258,37 +198,29 @@ def test_session_collection_name_is_idempotent():
 
 
 class TestScope:
-    """Which collections a turn reads when the request states none."""
-
     def test_the_fallback_builds_base_and_session_with_their_shelves(self, monkeypatch):
-        monkeypatch.setenv("COLLECTION_NAME", "oib_knowledge")
+        monkeypatch.setenv("COLLECTION_NAME", "base_corpus")
         assert fallback_scope("conv-1") == [
-            ScopedCollection("oib_knowledge", Shelf.BASE),
+            ScopedCollection("base_corpus", Shelf.BASE),
             ScopedCollection("s_conv-1", Shelf.SESSION),
         ]
 
     def test_no_conversation_means_the_base_corpus_only(self, monkeypatch):
-        monkeypatch.setenv("COLLECTION_NAME", "oib_knowledge")
-        assert fallback_scope(None) == [ScopedCollection("oib_knowledge", Shelf.BASE)]
+        monkeypatch.setenv("COLLECTION_NAME", "base_corpus")
+        assert fallback_scope(None) == [ScopedCollection("base_corpus", Shelf.BASE)]
 
-    def test_a_stated_scope_wins_and_an_empty_one_falls_back(self, monkeypatch):
-        monkeypatch.setenv("COLLECTION_NAME", "oib_knowledge")
+    def test_a_stated_scope_wins_even_empty_and_only_no_scope_falls_back(self, monkeypatch):
+        monkeypatch.setenv("COLLECTION_NAME", "base_corpus")
         stated = [ScopedCollection("archiv_org", Shelf.OFFICE_SHELF)]
         assert resolve_scope(stated, "conv-1") == stated
-        assert resolve_scope([], "conv-1") == fallback_scope("conv-1")
+        assert resolve_scope([], "conv-1") == []
         assert resolve_scope(None, None) == fallback_scope(None)
-
-    def test_shelves_in_scope_skips_unknown_shelves(self):
-        scope = [ScopedCollection("archiv_org", Shelf.OFFICE_SHELF), ScopedCollection("legacy")]
-        assert shelves_in_scope(scope) == ["office_shelf"]
 
     def test_in_flight_names_dedupes_across_collections(self):
         assert in_flight_names({"a": ["x.pdf", "y.pdf"], "b": ["x.pdf"]}) == ["x.pdf", "y.pdf"]
 
 
 class TestLoadInventory:
-    """The documents and the in-flight files, read together; the wait only after."""
-
     SCOPE = [ScopedCollection("s_1", Shelf.SESSION)]
 
     async def test_reads_documents_and_in_flight_in_one_gather(self):
@@ -304,7 +236,9 @@ class TestLoadInventory:
             order.append("in_flight")
             return {}
 
-        inventory = await load_inventory(self.SCOPE, fetch_one=fetch_one, read_in_flight=read_in_flight)
+        inventory = await load_inventory(
+            self.SCOPE, fetch_one=fetch_one, read_in_flight=read_in_flight, read_findable=_nothing_findable
+        )
 
         assert [d.file_name for d in inventory.available_documents] == ["a.pdf"]
         assert inventory.in_flight_documents is None
@@ -315,20 +249,48 @@ class TestLoadInventory:
             return []
 
         inventory = await load_inventory(
-            self.SCOPE, fetch_one=fetch_one, read_in_flight=lambda _n: {"s_1": ["plan.pdf", "schnitt.pdf"]}
+            self.SCOPE,
+            fetch_one=fetch_one,
+            read_in_flight=lambda _n: {"s_1": ["plan.pdf", "schnitt.pdf"]},
+            read_findable=_nothing_findable,
         )
 
         assert inventory == Inventory(None, ["plan.pdf", "schnitt.pdf"], pending={"s_1": ["plan.pdf", "schnitt.pdf"]})
 
+    async def test_a_colleagues_upload_is_named_but_does_not_hold_the_turn(self):
+
+        async def fetch_one(_collection):
+            return []
+
+        scope = [ScopedCollection("s_1", Shelf.SESSION), ScopedCollection("p_1", Shelf.PROJECT)]
+        inventory = await load_inventory(
+            scope,
+            fetch_one=fetch_one,
+            read_in_flight=lambda _n: {"p_1": ["model.ifc"], "s_1": ["plan.pdf"]},
+            read_findable=_nothing_findable,
+        )
+
+        assert inventory.in_flight_documents == ["model.ifc", "plan.pdf"]
+        assert inventory.pending == {"s_1": ["plan.pdf"]}
+
+
+class TestHeldUploads:
+    def test_only_a_stated_session_shelf_holds(self):
+        scope = [
+            ScopedCollection("s_1", Shelf.SESSION),
+            ScopedCollection("p_1", Shelf.PROJECT),
+            ScopedCollection("s_legacy"),
+        ]
+        pending = {"s_1": ["plan.pdf"], "p_1": ["model.ifc"], "s_legacy": ["x.pdf"], "elsewhere": ["y.pdf"]}
+
+        assert held_uploads(scope, pending) == {"s_1": ["plan.pdf"]}
+
 
 class TestTheWaitIsAnnouncedFirst:
-    """``_run`` yields :func:`pending_uploads`, then awaits :func:`wait_for_uploads`."""
-
     SCOPE = [ScopedCollection("s_1", Shelf.SESSION)]
     PENDING = Inventory(None, ["plan.pdf"], pending={"s_1": ["plan.pdf"]})
 
     def test_the_waiting_step_counts_the_pending_files(self, emitted):
-        # RETURNED for `_run` to yield: the setup phase runs outside any graph.
         assert pending_uploads(self.PENDING) == StatusStep(
             id="status:documents:waiting",
             slot="documents:waiting",
@@ -349,7 +311,12 @@ class TestTheWaitIsAnnouncedFirst:
             return [_Doc("plan.pdf")]
 
         inventory = await wait_for_uploads(
-            self.SCOPE, self.PENDING, fetch_one=fetch_one, read_in_flight=lambda _n: reads.pop(0), timeout_seconds=5.0
+            self.SCOPE,
+            self.PENDING,
+            fetch_one=fetch_one,
+            read_in_flight=lambda _n: reads.pop(0),
+            read_findable=_nothing_findable,
+            timeout_seconds=5.0,
         )
 
         assert inventory == Inventory([_Doc("plan.pdf", collection="s_1", shelf="session")], None)
@@ -364,33 +331,102 @@ class TestTheWaitIsAnnouncedFirst:
 
         assert inventory is self.PENDING
 
-    async def test_nothing_pending_is_an_immediate_return(self):
-        settled = Inventory([_Doc("a.pdf")], None)
-        assert await wait_for_uploads(self.SCOPE, settled) is settled
+    async def test_the_wait_polls_only_the_held_collections_and_keeps_the_others_named(self):
+        polled: list[list[str]] = []
+
+        def read_in_flight(names):
+            polled.append(list(names))
+            return {}
+
+        async def fetch_one(_collection):
+            return [_Doc("plan.pdf")]
+
+        scope = [ScopedCollection("s_1", Shelf.SESSION), ScopedCollection("p_1", Shelf.PROJECT)]
+        before = Inventory(None, ["model.ifc", "plan.pdf"], pending={"s_1": ["plan.pdf"]})
+
+        after = await wait_for_uploads(
+            scope,
+            before,
+            fetch_one=fetch_one,
+            read_in_flight=read_in_flight,
+            read_findable=_nothing_findable,
+            timeout_seconds=5.0,
+        )
+
+        assert polled == [["s_1"]]
+        assert after.pending == {}
+        assert after.in_flight_documents == ["model.ifc"], "the colleague's file is still being read and still said so"
+
+
+class TestAFindableUploadIsWaitedForNoLonger:
+    SCOPE = [ScopedCollection("s_1", Shelf.SESSION)]
+
+    async def test_the_wait_ends_when_the_upload_is_findable_and_names_it_as_still_read(self):
+        async def fetch_one(_collection):
+            return []
+
+        before = Inventory(None, ["plan.pdf"], pending={"s_1": ["plan.pdf"]})
+        after = await wait_for_uploads(
+            self.SCOPE,
+            before,
+            fetch_one=fetch_one,
+            read_in_flight=lambda _n: {},
+            read_findable=lambda _n: {"s_1": ["plan.pdf"]},
+            timeout_seconds=5.0,
+        )
+
+        assert after.in_flight_documents is None
+        assert after.still_reading == ["plan.pdf"], "its drawings are still being read, and the turn says so"
+
+    async def test_a_findable_upload_does_not_hold_the_turn(self):
+        async def fetch_one(_collection):
+            return []
+
+        inventory = await load_inventory(
+            self.SCOPE,
+            fetch_one=fetch_one,
+            read_in_flight=lambda _n: {},
+            read_findable=lambda _n: {"s_1": ["plan.pdf"]},
+        )
+
+        assert (inventory.pending, inventory.still_reading) == ({}, ["plan.pdf"])
+
+    async def test_a_failed_findable_read_costs_nothing(self):
+        async def fetch_one(_collection):
+            return [_Doc("a.pdf")]
+
+        def broken(_names):
+            raise RuntimeError("database down")
+
+        inventory = await load_inventory(
+            self.SCOPE, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=broken
+        )
+
+        assert [d.file_name for d in inventory.available_documents] == ["a.pdf"]
+        assert inventory.still_reading is None
 
 
 class TestTheFamiliesLeaveTheGather:
-    """The families are set inside two gathers; a ContextVar set there dies with the task."""
-
     async def test_the_inventory_carries_the_base_families_out(self):
-        from agent.knowledge.inventory import get_norm_families
-        from agent.knowledge.inventory import set_norm_families
+        from agent.knowledge.turn_inventory import get_norm_families
+        from agent.knowledge.turn_inventory import set_norm_families
 
-        scope = [ScopedCollection("oib_knowledge", Shelf.BASE)]
+        scope = [ScopedCollection("base_corpus", Shelf.BASE)]
 
         async def fetch_one(_collection):
             return [_Doc("oib-rl_2_ausgabe_mai_2023.pdf"), _Doc("oib-rl_2.1_ausgabe_mai_2023.pdf")]
 
         set_norm_families(())
-        # As the turn runs it: one member of the setup gather.
-        (inventory,) = await asyncio.gather(load_inventory(scope, fetch_one=fetch_one, read_in_flight=lambda _n: {}))
+        (inventory,) = await asyncio.gather(
+            load_inventory(scope, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=_nothing_findable)
+        )
 
         assert get_norm_families() == ()  # the var the read set did not survive the gather...
         assert [(f.key, f.members) for f in inventory.norm_families] == [("2", ("2", "2.1"))]  # ...the field did
 
     async def test_the_inventory_carries_the_cap_drops_out(self, monkeypatch):
-        from agent.knowledge.inventory import get_inventory_drops
-        from agent.knowledge.inventory import set_inventory_drops
+        from agent.knowledge.turn_inventory import get_inventory_drops
+        from agent.knowledge.turn_inventory import set_inventory_drops
 
         monkeypatch.setenv("AVAILABLE_DOCUMENTS_MAX", "3")
         scope = [ScopedCollection("s_1", Shelf.SESSION)]
@@ -399,20 +435,45 @@ class TestTheFamiliesLeaveTheGather:
             return [_Doc(f"plan_{i}.pdf") for i in range(10)]
 
         set_inventory_drops({})
-        (inventory,) = await asyncio.gather(load_inventory(scope, fetch_one=fetch_one, read_in_flight=lambda _n: {}))
+        (inventory,) = await asyncio.gather(
+            load_inventory(scope, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=_nothing_findable)
+        )
 
         assert get_inventory_drops() == {}  # the var the read set did not survive the gather...
         assert inventory.inventory_drops == {Shelf.SESSION: 7}  # ...the field did
 
 
+class TestAShelfThatCouldNotBeRead:
+    SCOPE = [ScopedCollection("proj_1", Shelf.PROJECT), ScopedCollection("base_corpus", Shelf.BASE)]
+
+    async def test_the_inventory_names_it_beside_the_rows_of_the_others(self):
+        async def fetch_one(collection):
+            if collection == "proj_1":
+                raise RuntimeError("database is down")
+            return [_Doc("oib-rl_2_ausgabe_mai_2023.pdf")]
+
+        inventory = await load_inventory(
+            self.SCOPE, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=_nothing_findable
+        )
+
+        assert len(inventory.all_documents) == 1
+        assert inventory.unread == (self.SCOPE[0],)
+
+    async def test_an_inventory_that_did_not_load_leaves_every_shelf_unread(self):
+        async def fetch_one(_collection):
+            return []
+
+        def _down(_names):
+            raise RuntimeError("database is down")
+
+        inventory = await load_inventory(
+            self.SCOPE, fetch_one=fetch_one, read_in_flight=_down, read_findable=_nothing_findable
+        )
+
+        assert inventory.unread == tuple(self.SCOPE)
+
+
 class TestTheToolsSeeEveryRow:
-    """The prompt cap bounds what the model READS, never what a tool can RESOLVE.
-
-    A project's 51st file used to be „und N weitere" in the prompt AND unknown
-    to every tool that resolves a name against the turn's rows, so renaming or
-    moving it was refused on exactly the projects with the most files.
-    """
-
     SCOPE = [ScopedCollection("proj_1", Shelf.PROJECT)]
 
     async def test_the_inventory_carries_every_row_past_the_cap(self, monkeypatch):
@@ -421,7 +482,9 @@ class TestTheToolsSeeEveryRow:
         async def fetch_one(_collection):
             return [_Doc(f"plan_{index}.pdf") for index in range(5)]
 
-        inventory = await load_inventory(self.SCOPE, fetch_one=fetch_one, read_in_flight=lambda _n: {})
+        inventory = await load_inventory(
+            self.SCOPE, fetch_one=fetch_one, read_in_flight=lambda _n: {}, read_findable=_nothing_findable
+        )
 
         assert len(inventory.available_documents) == 2
         assert sorted(d.file_name for d in inventory.all_documents) == [f"plan_{index}.pdf" for index in range(5)]

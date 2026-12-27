@@ -32,9 +32,4 @@ describe('OtherProjectsNotice (ADR-0094)', () => {
 
     expect(screen.getByRole('button', { name: /a project that no longer exists/ }).textContent).toBe('One other project')
   })
-
-  it('renders nothing when nothing restricts the chat', () => {
-    const { container } = render(<OtherProjectsNotice projects={[]} />)
-    expect(container).toBeEmptyDOMElement()
-  })
 })

@@ -4,8 +4,7 @@
  * A conversation's restricted use (ADR-0087, migration 0112) against a REAL
  * Postgres, through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/conversations/restricted-use.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/conversations/restricted-use.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  *
@@ -36,12 +35,10 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import type { FolderClearance } from '@/lib/authz/folder-access'
 import { NO_RATINGS_FILTERS, type FeedbackQuery } from '@/lib/feedback/filters'
 
-vi.mock('server-only', () => ({}))
 
 const STAMP = Date.now()
 const ORG = `org_ruse_${STAMP}`
 
-/** This organization's down-votes, over a range that holds every seeded vote. */
 const DOWN_IN_ORG: FeedbackQuery = {
   scope: {
     from: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
@@ -52,23 +49,14 @@ const DOWN_IN_ORG: FeedbackQuery = {
   ratings: { ...NO_RATINGS_FILTERS, verdict: 'down' },
 }
 const OTHER_ORG = `${ORG}_other`
-/** Owner of every chat here, cleared for the restricted folder. */
 const OWNER = `user_ruse_owner_${STAMP}`
-/** Cleared for the restricted folder too. */
 const CLEARED = `user_ruse_cleared_${STAMP}`
-/** A project member holding no folder role. */
 const UNCLEARED = `user_ruse_uncleared_${STAMP}`
 
-/**
- * The WorkOS answer, per person. `pause` holds the NEXT lookup until released,
- * which is how the interleaving tests put a share inside an admission's window.
- */
 const holders = new Set<string>([OWNER, CLEARED])
-/** The folders whose list holds OWNER and CLEARED, as folder-editor: every custom folder made here. */
 const listed = new Set<string>()
 const levelsOfHolder = (): FolderClearance['levels'] =>
   Object.fromEntries([...listed].map((folderId) => [folderId, 'write' as const]))
-/** A session's membership: `om_holder` holds the folder roles, any other holds none. */
 const HOLDER_MEMBERSHIP = 'om_holder'
 let pause: { reached: () => void; release: Promise<void> } | null = null
 
@@ -111,12 +99,11 @@ describe.skipIf(!url)('restricted use against Postgres (migrations 0112, 0111)',
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let withPlatformAccess: typeof import('@/lib/db/tenant-context').withPlatformAccess
-  let use: typeof import('./restricted-use')
+  let use: typeof import('./restricted-use') & typeof import('./audience-widening')
   let repo: typeof import('./repository')
   let upsertGrant: typeof import('@/lib/sharing/repository').upsertGrant
   let projectId = ''
   let restricted = ''
-  /** The source folder of `restricted`: what the record names (ADR-0088). */
   let folderId = ''
 
   const session: AuthorizedSession = {
@@ -136,7 +123,6 @@ describe.skipIf(!url)('restricted use against Postgres (migrations 0112, 0111)',
     withTenant({ organizationId, userId: OWNER }, fn)
   let chatSeq = 0
 
-  /** A fresh private chat of OWNER in the project, optionally already shared. */
   async function chat(grantees: readonly string[] = [], visibility: 'private' | 'project' = 'private') {
     chatSeq += 1
     const id = `s_ruse_${STAMP}_${chatSeq}`
@@ -188,12 +174,12 @@ describe.skipIf(!url)('restricted use against Postgres (migrations 0112, 0111)',
     )
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
     db = (await import('@/lib/db')).getDb()
-    use = await import('./restricted-use')
+    use = { ...(await import('./restricted-use')), ...(await import('./audience-widening')) }
     repo = await import('./repository')
     upsertGrant = (await import('@/lib/sharing/repository')).upsertGrant
     const folderAccess = await import('@/lib/authz/folder-access')
@@ -206,7 +192,6 @@ describe.skipIf(!url)('restricted use against Postgres (migrations 0112, 0111)',
       )
     )
     projectId = String(project.id)
-    // A folder with its own list; who is on it is WorkOS's (`listed`).
     const [folder] = Array.from(
       await inOrg(ORG, () =>
         db.execute<{ id: string }>(sql`
@@ -308,17 +293,11 @@ describe.skipIf(!url)('restricted use against Postgres (migrations 0112, 0111)',
     let release!: () => void
     pause = { reached, release: new Promise<void>((resolve) => (release = resolve)) }
 
-    // The admission reads the audience (OWNER alone), then stops while it asks
-    // WorkOS for the clearances, before it takes the lock.
     const admission = admit(id)
     await atCheck
-    // The share runs entirely inside that window: nothing is recorded yet, so
-    // it goes through.
     expect(await reasonOf(shareWith(id, UNCLEARED))).toBe('went through')
     release()
 
-    // Under the lock the admission reads the audience again, finds a reader it
-    // never asked about, and refuses.
     expect((await admission).refused).toEqual([restricted])
     expect(await recorded(id)).toEqual([])
     expect(await grantees(id)).toEqual([UNCLEARED])
@@ -331,8 +310,6 @@ describe.skipIf(!url)('restricted use against Postgres (migrations 0112, 0111)',
     let release!: () => void
     const held = new Promise<void>((resolve) => (release = resolve))
 
-    // The share has checked the record (empty) under the lock and stops
-    // before its write.
     const share = inOrg(ORG, () =>
       use.widenConversationAudience(session, id, { kind: 'person', userId: UNCLEARED, self: false }, async (executor) => {
         inside()
@@ -341,13 +318,11 @@ describe.skipIf(!url)('restricted use against Postgres (migrations 0112, 0111)',
       })
     )
     await atWrite
-    // The admission blocks on the same lock until the share commits...
     const admission = admit(id)
     await new Promise((resolve) => setTimeout(resolve, 200))
     release()
     await share
 
-    // ...and then sees the grant: refused, nothing recorded.
     expect((await admission).refused).toEqual([restricted])
     expect(await recorded(id)).toEqual([])
     expect(await grantees(id)).toEqual([UNCLEARED])
@@ -371,7 +346,6 @@ describe.skipIf(!url)('restricted use against Postgres (migrations 0112, 0111)',
     await admit(id)
     expect(await reasonOf(shareWith(id, UNCLEARED))).toBe('restricted-content')
 
-    // Everyone may read the folder now: nothing recorded restricts anyone.
     await inOrg(ORG, () => db.execute(sql`update project_folders set access_mode = 'inherit' where id = ${folderId}::uuid`))
     expect(await recorded(id)).toEqual([])
     const other = await chat()
@@ -382,14 +356,12 @@ describe.skipIf(!url)('restricted use against Postgres (migrations 0112, 0111)',
     )
     expect(await reasonOf(shareWith(other, UNCLEARED))).toBe('went through')
 
-    // Back to its own list: the same record restricts again, unrewritten.
     await inOrg(ORG, () => db.execute(sql`update project_folders set access_mode = 'custom' where id = ${folderId}::uuid`))
     expect(await recorded(id)).toEqual([folderId])
     expect(await reasonOf(shareWith(id, UNCLEARED))).toBe('restricted-content')
   })
 
   describe('who may still read a chat that recorded the folder (ADR-0088)', () => {
-    /** The same people, with the folder roles WorkOS reports for their membership NOW. */
     const asHolder = (userId: string, holdsFolderRoles: boolean): AuthorizedSession => ({
       ...session,
       userId,
@@ -410,13 +382,10 @@ describe.skipIf(!url)('restricted use against Postgres (migrations 0112, 0111)',
       listed.add(own)
     })
 
-    /** Record that the chat drew on this block's folder. */
     const admitOwn = (conversationId: string) =>
       inOrg(ORG, () => use.admitSourceFolders({ organizationId: ORG, conversationId, userId: OWNER, projectId }, [own]))
 
     it('locks the CREATOR and a grantee who lost the folder role, leaves the cleared one, and unlocks when it is back', async () => {
-      // Shared only with a person cleared for it: an admission refuses a folder
-      // somebody in the audience may not read, so this is the chat that has one.
       const id = await chat([CLEARED])
       await admitOwn(id)
       const plain = await chat()
@@ -427,16 +396,12 @@ describe.skipIf(!url)('restricted use against Postgres (migrations 0112, 0111)',
       const locked = (who: AuthorizedSession) => inOrg(ORG, () => use.lockedConversationIds(who, asked))
 
       expect([...(await locked(asHolder(OWNER, true)))]).toEqual([])
-      // The creator lost the folder role: ownership is not the right to read.
       expect([...(await locked(asHolder(OWNER, false)))]).toEqual([id])
       expect([...(await locked(asHolder(UNCLEARED, false)))]).toEqual([id])
-      // Given back, with nothing rewritten, the chat opens again.
       expect([...(await locked(asHolder(OWNER, true)))]).toEqual([])
     })
 
     it('answers per person from the folder as it is now: tightened closes, loosened opens', async () => {
-      // Shared only with a person cleared for it: an admission refuses a folder
-      // somebody in the audience may not read, so this is the chat that has one.
       const id = await chat([CLEARED])
       await admitOwn(id)
       const readers = () =>
@@ -459,17 +424,10 @@ describe.skipIf(!url)('restricted use against Postgres (migrations 0112, 0111)',
         inOrg(organizationId, () => use.lockedConversationIds(asHolder(OWNER, false), [{ id: a, projectId }, { id: b, projectId }]))
 
       expect([...(await read(ORG))]).toEqual([a])
-      // Another organization cannot read the record at all, so it cannot lock anything.
       expect([...(await read(OTHER_ORG))]).toEqual([])
     })
   })
 
-  /**
-   * The answer's id is minted by the agent for the turn (`answer_message_id`),
-   * streamed to the browser and persisted under it, and a vote names it. The
-   * server marks it when the turn admits restricted content, so no persisted
-   * answer is needed, and the conversation id a vote is sent with only adds.
-   */
   it('marks the answer a turn writes at admission, so a vote on it stays out whatever conversation it names', async () => {
     const drew = await chat()
     const open = await chat()
@@ -485,12 +443,10 @@ describe.skipIf(!url)('restricted use against Postgres (migrations 0112, 0111)',
     })
     const admission = await inOrg(ORG, () => use.admitRestrictedUse(request(drew, admitted), [restricted]))
     expect(admission.admitted).toEqual([restricted])
-    // A later turn of the same chat, asked at its start, before the model reads the history.
-    await inOrg(ORG, () => use.markTurnAnswer(request(drew, later)))
-    // A turn of a chat that drew on nothing: no mark.
-    await inOrg(ORG, () => use.markTurnAnswer(request(open, openAnswer)))
+    const { markAnswerRestrictedUse } = await import('@/lib/conversations/restricted-use-repository')
+    await inOrg(ORG, () => markAnswerRestrictedUse(db, ORG, drew, later))
+    await inOrg(ORG, () => markAnswerRestrictedUse(db, ORG, open, openAnswer))
 
-    // No `messages` row for any of these answers: the turn's persist is fail-soft.
     const vote = (messageId: string, claimed: string | null, voter: string, comment: string) =>
       inOrg(ORG, () =>
         db.execute(sql`
@@ -514,7 +470,6 @@ describe.skipIf(!url)('restricted use against Postgres (migrations 0112, 0111)',
     expect(JSON.stringify(reports)).not.toContain('ZIMMERER')
     expect(reports.map((report) => report.comment)).toEqual([`Treppe offen ${STAMP}`])
 
-    // Langfuse asks the same rule: the restricted votes are scored without their words.
     const ids = Array.from(
       await inOrg(ORG, () =>
         db.execute<{ id: string; message_id: string; user_id: string }>(

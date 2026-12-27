@@ -1,16 +1,10 @@
 /**
  * @vitest-environment node
  */
-/**
- * `getChatUsageNotice` is the decision plus the viewer's rights: a project the
- * viewer cannot see is dropped, `canChange` and the link follow who may move the
- * binding limit, and amounts travel only to someone who may already read them.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BudgetPolicy } from '@/lib/db/schema/budgets'
 import type { AuthorizedSession } from '@/lib/auth/types'
 
-vi.mock('server-only', () => ({}))
 const canManageBudgets = vi.fn(() => false)
 vi.mock('@/lib/authz/organizations', () => ({ canManageBudgets: () => canManageBudgets() }))
 const can = vi.fn(async (_session: unknown, _permission: string, _resource?: unknown) => true)
@@ -44,7 +38,7 @@ vi.mock('./repository', () => ({
   EMPTY_SPEND_WINDOW: {},
 }))
 
-import { getChatUsageNotice } from './service'
+import { getChatUsageNotice, getConnectionDiagnostics } from './service'
 
 const NOW = new Date('2026-10-21T12:00:00Z')
 const session = { userId: 'user-1', organizationId: 'org-1' } as AuthorizedSession
@@ -56,7 +50,6 @@ beforeEach(() => {
   canManageBudgets.mockReturnValue(false)
   can.mockResolvedValue(true)
   findActivePolicy.mockResolvedValue(null)
-  // The organization's seeded allowance: 100 a day, 1000 a month.
   sumRollupTotals.mockImplementation(async (_org: string, filter: { projectId?: string }) =>
     filter.projectId ? totals(0, 196) : totals(10, 100),
   )
@@ -138,6 +131,31 @@ describe('getChatUsageNotice', () => {
     findActivePolicy.mockImplementation(async (_org, scope) => (scope === 'project' ? projectPolicy : null))
     can.mockResolvedValue(false)
     expect(await getChatUsageNotice(session, { projectId: 'proj-hidden' }, NOW)).toBeNull()
+    expect(findActivePolicy).not.toHaveBeenCalledWith('org-1', 'project', 'proj-hidden', expect.anything())
+  })
+})
+
+describe('getConnectionDiagnostics', () => {
+  beforeEach(() => {
+    findActivePolicy.mockImplementation(async (_org, scope) => (scope === 'project' ? projectPolicy : null))
+    sumRollupTotals.mockImplementation(async (_org: string, filter: { projectId?: string }) =>
+      filter.projectId ? totals(0, 200) : totals(10, 100),
+    )
+  })
+
+  it('says that the budget of a project the viewer sees is used up', async () => {
+    expect(await getConnectionDiagnostics(session, { projectId: 'proj-1' })).toMatchObject({
+      budgetExhausted: true,
+      blockedScope: 'project',
+    })
+  })
+
+  it('says nothing about a project the viewer cannot see', async () => {
+    can.mockResolvedValue(false)
+    expect(await getConnectionDiagnostics(session, { projectId: 'proj-hidden' })).toMatchObject({
+      budgetExhausted: false,
+      blockedScope: null,
+    })
     expect(findActivePolicy).not.toHaveBeenCalledWith('org-1', 'project', 'proj-hidden', expect.anything())
   })
 })

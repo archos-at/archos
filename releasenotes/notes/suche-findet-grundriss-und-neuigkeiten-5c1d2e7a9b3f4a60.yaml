@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2026-12-16
+fixes:
+  - >
+    An outside agent now finds the right operation for "Grundriss messen",
+    "Schnitt anschauen" and "Was ist neu im Projekt", and is told plainly that
+    no operation moves a wall in a drawing. Input errors now name the field and
+    what to send.

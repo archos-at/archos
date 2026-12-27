@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-10-08
 security:
   - >
     A rated answer from a chat that used a folder with restricted access no

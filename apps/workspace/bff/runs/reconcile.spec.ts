@@ -1,19 +1,10 @@
 /**
  * @vitest-environment node
  */
-/**
- * The run reconciler: which runs it closes, how, and that doing it twice is
- * doing it once.
- *
- * The decision is a pure function of the run's age, the job store's answer and
- * the clock, so its table is pinned case by case. The moves are then pinned
- * against the three functions the worker's own writes reach — the reconciler
- * must be a second caller of the same path, never a second path.
- */
 
+import { RUN_STATUSES_WITH_A_JOB } from '@/lib/tasks/task-vocabulary'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/tasks/repository', () => ({
   claimRunsToReconcile: vi.fn(),
   claimClosedRunsToHeal: vi.fn(),
@@ -43,6 +34,7 @@ import {
   HEAL_BATCH,
   LOST_JOB_REASON,
   NEVER_SUBMITTED_REASON,
+  OUTLIVED_REASON,
   readReconcileConfig,
   reconcileRun,
   reconcileStaleRuns,
@@ -52,7 +44,7 @@ import { readRunMessage, settleRunLedger, writeRunReport } from './service'
 
 const NOW = new Date('2026-09-27T12:00:00.000Z')
 const minutesAgo = (m: number) => new Date(NOW.getTime() - m * 60_000)
-const CONFIG = { staleMinutes: 10, unknownGraceMinutes: 120, batch: 25 }
+const CONFIG = { staleMinutes: 10, unknownGraceMinutes: 120, maxLiveMinutes: 1440, batch: 25 }
 
 function makeRun(overrides: Partial<TaskRun> = {}): TaskRun {
   return {
@@ -90,7 +82,7 @@ function makeRun(overrides: Partial<TaskRun> = {}): TaskRun {
 }
 
 function outcome(overrides: Partial<BackendJobOutcome> = {}): BackendJobOutcome {
-  return { status: 'success', error: null, report: '# Bericht', cards: null, message: null, ...overrides }
+  return { status: 'success', error: null, report: '# Bericht', message: null, ...overrides }
 }
 
 const found = (o: Partial<BackendJobOutcome> = {}): JobProbe => ({ kind: 'found', outcome: outcome(o) })
@@ -100,10 +92,10 @@ describe('decideReconciliation', () => {
 
   it('closes a finished job exactly as its outcome says', () => {
     const message = { content: '# Bericht', metadata: { job_id: 'job-1' } }
-    const decision = decideReconciliation(run, found({ cards: [{ type: 'x' }], message }), NOW, CONFIG)
+    const decision = decideReconciliation(run, found({ message }), NOW, CONFIG)
     expect(decision).toEqual({
       kind: 'close',
-      outcome: { status: 'success', error: null, report: '# Bericht', cards: [{ type: 'x' }] },
+      outcome: { status: 'success', error: null, report: '# Bericht' },
       message,
     })
   })
@@ -120,9 +112,34 @@ describe('decideReconciliation', () => {
     expect(decideReconciliation(run, found({ status: 'submitted' }), NOW, CONFIG)).toEqual({ kind: 'wait', why: 'still-running' })
   })
 
-  it('never closes a run because the backend could not be reached', () => {
-    const ancient = makeRun({ startedAt: minutesAgo(10_000) })
-    expect(decideReconciliation(ancient, { kind: 'unreachable' }, NOW, CONFIG)).toEqual({ kind: 'wait', why: 'unreachable' })
+  it('does not close a run within its lifetime because the backend could not be reached', () => {
+    const late = makeRun({ startedAt: minutesAgo(1439) })
+    expect(decideReconciliation(late, { kind: 'unreachable' }, NOW, CONFIG)).toEqual({ kind: 'wait', why: 'unreachable' })
+  })
+
+  describe('a run past the longest a run can live, whatever the job store says (#1533)', () => {
+    const outlived = { kind: 'close', outcome: { status: 'failure', error: OUTLIVED_REASON }, message: null }
+    const stuck = makeRun({ status: 'queued', startedAt: null, createdAt: minutesAgo(34 * 24 * 60) })
+    const probes: Array<[string, JobProbe]> = [
+      ['still submitted', found({ status: 'submitted' })],
+      ['still running', found({ status: 'running' })],
+      ['unreachable', { kind: 'unreachable' }],
+      ['not found', { kind: 'not-found' }],
+      ['never submitted', { kind: 'no-job' }],
+    ]
+
+    it.each(probes)('is never left waiting when the job is %s', (_, probe) => {
+      expect(decideReconciliation(stuck, probe, NOW, CONFIG).kind).toBe('close')
+    })
+
+    it('says it outlived its lifetime where nothing else ended it', () => {
+      expect(decideReconciliation(stuck, found({ status: 'submitted' }), NOW, CONFIG)).toEqual(outlived)
+      expect(decideReconciliation(stuck, { kind: 'unreachable' }, NOW, CONFIG)).toEqual(outlived)
+    })
+
+    it('still takes a finished job’s own outcome over the ceiling', () => {
+      expect(decideReconciliation(stuck, found({ status: 'success' }), NOW, CONFIG)).toMatchObject({ outcome: { status: 'success' } })
+    })
   })
 
   it('waits out the grace before failing a job the store cannot find', () => {
@@ -149,10 +166,6 @@ describe('decideReconciliation', () => {
 })
 
 describe('readReconcileConfig', () => {
-  it('defaults to a ten-minute window and a two-hour grace', () => {
-    expect(readReconcileConfig({})).toEqual({ staleMinutes: 10, unknownGraceMinutes: 120, batch: 25 })
-  })
-
   it('reads the two knobs and never lets the grace be shorter than the window', () => {
     expect(
       readReconcileConfig({ RUN_RECONCILE_STALE_MINUTES: '15', RUN_RECONCILE_UNKNOWN_GRACE_MINUTES: '60' }),
@@ -161,6 +174,11 @@ describe('readReconcileConfig', () => {
       readReconcileConfig({ RUN_RECONCILE_STALE_MINUTES: '30', RUN_RECONCILE_UNKNOWN_GRACE_MINUTES: '5' }),
     ).toMatchObject({ staleMinutes: 30, unknownGraceMinutes: 30 })
     expect(readReconcileConfig({ RUN_RECONCILE_STALE_MINUTES: '0' }).staleMinutes).toBe(10)
+  })
+
+  it('bounds a live run at a day, and never below the grace', () => {
+    expect(readReconcileConfig({}).maxLiveMinutes).toBe(1440)
+    expect(readReconcileConfig({ RUN_RECONCILE_MAX_LIVE_MINUTES: '30', RUN_RECONCILE_UNKNOWN_GRACE_MINUTES: '60' }).maxLiveMinutes).toBe(60)
   })
 })
 
@@ -195,15 +213,12 @@ describe('reconcileRun', () => {
     expect(await reconcileRun(run, CONFIG, NOW)).toBe('closed')
 
     expect(writeRunReport).toHaveBeenCalledWith('job-1', message)
-    // The block is the recorder's to settle, the same as on the worker's own
-    // report: one path, so no closing path can forget it.
     expect(settleRunLedger).not.toHaveBeenCalled()
     expect(recordRunOutcome).toHaveBeenCalledWith(
       run,
-      { status: 'success', error: null, report: '# Bericht', cards: null },
-      { onlyIfActive: true },
+      { status: 'success', error: null, report: '# Bericht' },
+      { onlyIfActive: true, from: RUN_STATUSES_WITH_A_JOB },
     )
-    // The row last: a sweep that fails halfway leaves it active for the next one.
     expect(order).toEqual(['message', 'row'])
   })
 
@@ -231,11 +246,11 @@ describe('reconcileRun', () => {
     expect(recordRunOutcome).not.toHaveBeenCalled()
   })
 
-  it('treats an unreachable backend as a reason to wait, not to fail the run', async () => {
+  it('treats an unreachable backend as a reason to wait within the run’s lifetime, not to fail the run', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.mocked(fetchBackendJobOutcome).mockRejectedValue(new Error('ECONNREFUSED'))
 
-    expect(await reconcileRun(makeRun({ startedAt: minutesAgo(10_000) }), CONFIG, NOW)).toBe('waiting')
+    expect(await reconcileRun(makeRun({ startedAt: minutesAgo(1_000) }), CONFIG, NOW)).toBe('waiting')
     expect(recordRunOutcome).not.toHaveBeenCalled()
   })
 
@@ -253,10 +268,6 @@ describe('reconcileRun', () => {
   })
 
   describe('a job the store cannot produce, whose block already reads done', () => {
-    // The worker writes `done` only after it stored the report: the block is
-    // the evidence the lost job would have given. Before, such a run was
-    // closed as failed with „nicht mehr auffindbar" beside a block reading
-    // „fertig", and its report was never filed.
     const doneLedger = {
       runId: 'run-1',
       status: 'done' as const,
@@ -274,7 +285,7 @@ describe('reconcileRun', () => {
 
       expect(await reconcileRun(run, CONFIG, NOW)).toBe('closed')
 
-      expect(recordRunOutcome).toHaveBeenCalledWith(run, { status: 'success', report: '# Bericht' }, { onlyIfActive: true })
+      expect(recordRunOutcome).toHaveBeenCalledWith(run, { status: 'success', report: '# Bericht' }, { onlyIfActive: true, from: RUN_STATUSES_WITH_A_JOB })
       expect(writeRunReport).not.toHaveBeenCalled()
     })
 
@@ -284,7 +295,7 @@ describe('reconcileRun', () => {
 
       expect(await reconcileRun(run, CONFIG, NOW)).toBe('closed')
 
-      expect(recordRunOutcome).toHaveBeenCalledWith(run, { status: 'success', report: null }, { onlyIfActive: true })
+      expect(recordRunOutcome).toHaveBeenCalledWith(run, { status: 'success', report: null }, { onlyIfActive: true, from: RUN_STATUSES_WITH_A_JOB })
     })
 
     it('still fails a lost job whose block reads as live, after the grace', async () => {
@@ -297,7 +308,7 @@ describe('reconcileRun', () => {
       expect(recordRunOutcome).toHaveBeenCalledWith(
         run,
         { status: 'failure', error: LOST_JOB_REASON },
-        { onlyIfActive: true },
+        { onlyIfActive: true, from: RUN_STATUSES_WITH_A_JOB },
       )
     })
 
@@ -310,7 +321,7 @@ describe('reconcileRun', () => {
       expect(recordRunOutcome).toHaveBeenCalledWith(
         expect.anything(),
         expect.objectContaining({ status: 'success', report: '# Aus dem Speicher' }),
-        { onlyIfActive: true },
+        { onlyIfActive: true, from: RUN_STATUSES_WITH_A_JOB },
       )
     })
   })
@@ -396,7 +407,6 @@ describe('reconcileStaleRuns', () => {
     const result = await reconcileStaleRuns(NOW, CONFIG)
 
     expect(claimClosedRunsToHeal).toHaveBeenCalledWith(HEAL_BATCH)
-    // Dated to when the row ended, not to the heal.
     expect(settleRunLedger).toHaveBeenCalledWith(
       reaped,
       { status: 'failure', error: 'Job timed out' },
@@ -434,8 +444,6 @@ describe('reconcileStaleRuns', () => {
 
     await reconcileStaleRuns(NOW, CONFIG)
 
-    // The claim's stamp is past the run's finished_at, which never moves: left
-    // in place, the run would never be claimed again.
     expect(releaseHealClaim).toHaveBeenCalledTimes(1)
     expect(releaseHealClaim).toHaveBeenCalledWith('a')
     expect(withTenant).toHaveBeenCalledWith({ organizationId: 'org_a' }, expect.any(Function))

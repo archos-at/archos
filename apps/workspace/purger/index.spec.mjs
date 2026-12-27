@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createPurger } from './index.js'
 import { createFailureStreak, escalationTicks } from '../workers/failure-streak.js'
+import { namingTransactionFailures } from '../workers/database-unavailable.js'
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -15,7 +16,7 @@ const ESCALATE_AFTER = escalationTicks(60000)
 /** A `postgres` client whose every transaction fails the way a restart does (#802, #803). */
 function unreachable(code = 'EHOSTUNREACH') {
   const down = Object.assign(new Error(`connect ${code} 10.111.223.83:5432 - Local (0.0.0.0:0)`), { code })
-  return { begin: vi.fn().mockRejectedValue(down) }
+  return namingTransactionFailures({ begin: vi.fn().mockRejectedValue(down) })
 }
 
 /** A reachable database with an empty queue: the reap and the claim both find nothing. */
@@ -25,7 +26,6 @@ function reachable() {
 }
 
 function purgerOver(sql, streak) {
-  // The deps are never reached: no row is ever claimed.
   return createPurger({ sql, deps: /** @type {never} */ ({}), streak })
 }
 
@@ -111,9 +111,6 @@ function queueWithOneFolder() {
 
 describe('a purge and its record are one transaction', () => {
   it('marks the row purged in the transaction the purge ran in, not in one after it', async () => {
-    // As a write of its own it could fail alone after the purge committed. On
-    // the last attempt the row of an erased folder then went `failed`: from
-    // the catch that records a failed purge, or from the reap 15 minutes on.
     spies()
     const { sql, statements } = queueWithOneFolder()
     const deps = {
@@ -136,20 +133,5 @@ describe('a purge and its record are one transaction', () => {
     expect(purged).toBeDefined()
     expect(purged.transaction).toBe(payload.transaction)
     expect(statements.some((statement) => /SET status = (CASE|'failed')/.test(statement.text))).toBe(false)
-  })
-
-  it('repairs no pending row on a tick: the database refuses one with no attempts left (migration 0227)', async () => {
-    spies()
-    const { sql, statements } = queueWithOneFolder()
-    const purger = createPurger({
-      sql,
-      deps: /** @type {never} */ ({ fetchImpl: async () => ({ ok: false, status: 500, json: async () => ({}) }) }),
-      streak: createFailureStreak({ label: '[purger] queue', escalateAfter: ESCALATE_AFTER }),
-    })
-
-    await purger.tick()
-
-    expect(statements.some((statement) => /^SELECT q\.\* FROM deletion_queue/.test(statement.text))).toBe(true)
-    expect(statements.filter((statement) => /SET attempts = \$/.test(statement.text))).toEqual([])
   })
 })

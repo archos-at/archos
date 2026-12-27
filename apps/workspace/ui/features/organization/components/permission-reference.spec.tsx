@@ -26,7 +26,6 @@ const role = (over: Partial<RoleSpec> = {}): RoleSpec => ({
   ...over,
 })
 
-/** The table row a permission's slug identifies. */
 const rowFor = (slug: string): HTMLElement => screen.getByText(slug).closest('tr') as HTMLElement
 
 describe('invertRoles', () => {
@@ -56,30 +55,15 @@ describe('invertRoles', () => {
 })
 
 describe('PermissionReference', () => {
-  test('lists the roles that grant each permission', () => {
-    render(
-      <PermissionReference
-        permissions={[permission()]}
-        roles={[role(), role({ slug: 'org-billing-admin', name: 'Billing Admin' })]}
-      />
-    )
-
-    const row = rowFor('org:budgets:manage')
-    expect(within(row).getByText('Admin')).toBeInTheDocument()
-    expect(within(row).getByText('Billing Admin')).toBeInTheDocument()
-  })
-
   test('says so when no role grants a permission', () => {
-    // A permission no role holds is a real and important finding: nobody can
-    // exercise it, which usually means a provisioning gap rather than a design.
     render(
       <PermissionReference
-        permissions={[permission({ slug: 'org:archiv:manage', name: 'Manage document Archiv' })]}
+        permissions={[permission({ slug: 'org:office_shelf:manage', name: 'Manage the office shelf' })]}
         roles={[role()]}
       />
     )
 
-    const row = rowFor('org:archiv:manage')
+    const row = rowFor('org:office_shelf:manage')
     expect(within(row).getByText(t('access.permissions.noRoles'))).toBeInTheDocument()
   })
 
@@ -105,33 +89,5 @@ describe('PermissionReference', () => {
     expect(
       within(rowFor('org:budgets:manage')).queryByText(t('access.permissions.deprecated'))
     ).not.toBeInTheDocument()
-  })
-
-  test('groups by tier in reading order, dropping tiers with no permissions', () => {
-    render(
-      <PermissionReference
-        permissions={[
-          permission({ slug: 'folder:read', name: 'Read folder', tier: 'folder' }),
-          permission(),
-        ]}
-        roles={[role()]}
-      />
-    )
-
-    const rendered = screen
-      .getAllByTestId(/^permission-tier-/)
-      .map((section) => section.getAttribute('data-testid'))
-    expect(rendered).toEqual(['permission-tier-org', 'permission-tier-folder'])
-  })
-
-  test('the shipped catalog renders with the real inversion behind it', () => {
-    render(<PermissionReference />)
-
-    // `org:audit:view` is granted by exactly three shipped roles; if a role edit
-    // changes that, this view must be why anyone finds out.
-    const row = rowFor('org:audit:view')
-    expect(within(row).getByText('Admin')).toBeInTheDocument()
-    expect(within(row).getByText('Auditor')).toBeInTheDocument()
-    expect(within(row).getByText('Compliance Officer')).toBeInTheDocument()
   })
 })

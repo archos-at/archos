@@ -1,28 +1,5 @@
 'use client'
 
-/**
- * Dev preview: every ingestion state, side by side, on every surface that
- * names one.
- *
- * The other previews show a surface in a moment (`/dev/upload-tray` walks one
- * batch from drop to settled, `/dev/file-browser?variant=uploading` the grid
- * just after). This one is the comparison: each state a document can be in
- * between the drop and being readable, once per surface, so states that share
- * a colour can be checked for telling themselves apart anyway.
- *
- *   1. The status badge, as the list and the preview draw it.
- *   2. The file card, where the badge floats on the thumbnail's frost.
- *   3. The Files list, one row per state.
- *   4. The upload tray, one row per phase, the three failures apart:
- *      a retryable upload, a read that failed, and a taken name a retry
- *      cannot fix; and a file held because the one it replaces is held.
- *   5. The chat's file peek, for a held file beside a citable one.
- *
- * Backend-free: fixtures only, and a fetch shim that 404s thumbnails so every
- * card draws the sketch placeholder. `app/dev/layout.tsx` 404s the route
- * outside development.
- */
-
 import type { JSX, ReactNode } from 'react'
 import { DocumentStatusBadge } from '@/features/documents/components/document-status'
 import { FileCard } from '@/features/documents/components/file-card'
@@ -34,6 +11,8 @@ import { FileReferencePeek } from '@/features/chat/components/FileReferencePeek'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { PRODUCT_NAME } from '@/lib/brand'
+import type { InFlight } from '@/lib/documents/in-flight'
+import type { QuarantineVerdict } from '@/lib/upload-screening/quarantine'
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   const w = window as unknown as { __ingestionStatesShim?: boolean }
@@ -42,8 +21,6 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
     const real = window.fetch.bind(window)
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-      // Only this preview's fixtures (`s0`…`s8`): the shim outlives the page on
-      // a client navigation, and a real document's id is a UUID.
       if (/\/api\/documents\/s\d+\/thumbnail$/.test(url)) return new Response(null, { status: 404 })
       return real(input, init)
     }
@@ -52,26 +29,42 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
 
 const MB = 1_000_000
 
-const HELD_VERDICT =
-  'quarantined:{"reasons":[{"kind":"term","term":"Honorarvereinbarung","pages":[1,3]},{"kind":"iban","sample":"AT61 •••• 1234","pages":[3]}],"checked":"full"}'
+const HELD_VERDICT: QuarantineVerdict = {
+  reasons: [
+    { kind: 'term', term: 'Honorarvereinbarung', pages: [1, 3] },
+    { kind: 'iban', sample: 'AT61 •••• 1234', pages: [3] },
+  ],
+  checked: 'full',
+}
 
-/** One row per state a stored document can be in, in the order a reader scans for them. */
-const STATES: { status: string; note: string; queueAhead?: number; errorMessage?: string; name: string }[] = [
+const STATES: { status: string; note: string; inFlight?: InFlight; errorMessage?: string; quarantine?: QuarantineVerdict; name: string }[] = [
   { status: 'uploading', note: 'bytes still arriving', name: 'Wohnbau-Nord_Gesamtmodell.ifc' },
-  { status: 'pending', note: 'in the office’s ingest queue', queueAhead: 3, name: 'Baubeschreibung_Einreichung.pdf' },
-  { status: 'processing', note: PRODUCT_NAME + ' is reading it', name: 'Brandschutzkonzept_Wohnbau-Nord.pdf' },
+  { status: 'pending', note: 'queued at the file service', inFlight: { stage: 'queued' }, name: 'Baubeschreibung_Einreichung.pdf' },
+  {
+    status: 'processing',
+    note: 'the file service waits for the reading service',
+    inFlight: { stage: 'waiting', waitingFor: 'provider_busy', retryAt: '2026-06-14T09:15:00Z' },
+    name: 'Bauphysik_Gutachten.pdf',
+  },
+  { status: 'processing', note: PRODUCT_NAME + ' is reading it', inFlight: { stage: 'reading', findable: false }, name: 'Brandschutzkonzept_Wohnbau-Nord.pdf' },
+  {
+    status: 'processing',
+    note: 'its text is in the index, its drawings are still being read',
+    inFlight: { stage: 'reading', findable: true },
+    name: 'Wohnbau-Nord_Grundriss_EG.pdf',
+  },
   { status: 'cancelled', note: 'someone stopped the read', name: 'Wohnbau-Nord_Schnitt_A-A.pdf' },
   { status: 'completed', note: PRODUCT_NAME + ' can cite it', name: 'Energieausweis.pdf' },
   {
     status: 'quarantined',
     note: 'held by the content check (ADR-0086)',
-    errorMessage: HELD_VERDICT,
+    quarantine: HELD_VERDICT,
     name: 'Honorarvereinbarung_Wohnbau-Nord.pdf',
   },
   {
     status: 'failed',
     note: 'the read broke',
-    errorMessage: 'office_rendition_required: conversion timed out',
+    errorMessage: 'unreadable',
     name: 'Statik_Positionsplan.docx',
   },
   { status: 'stored', note: 'kept, deliberately not read', name: 'Lageplan_Bestand.dwg' },
@@ -85,11 +78,11 @@ const doc = (index: number, state: (typeof STATES)[number]): FileItem => ({
   fileSize: 2.4 * MB,
   contentType: state.name.endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream',
   status: state.status,
-  queueAhead: state.queueAhead ?? null,
+  inFlight: state.inFlight ?? null,
   folderId: null,
-  // Fixed, so the list's "added" column does not move between captures.
   createdAt: `2026-06-14T09:0${index}:00Z`,
   errorMessage: state.errorMessage ?? null,
+  quarantine: state.quarantine ?? null,
   summary: state.status === 'completed' ? 'Energieausweis nach OIB-Richtlinie 6, HWB 28 kWh/m²a.' : null,
   pageCount: state.status === 'completed' ? 6 : null,
   chunkCount: null,
@@ -108,7 +101,6 @@ const tracked = (overrides: Partial<TrackedFile> & Pick<TrackedFile, 'id' | 'fil
   ...overrides,
 })
 
-/** One row per live and settled phase. */
 const TRAY_LIVE: TrackedFile[] = [
   tracked({ id: 'q', fileName: 'Wohnbau-Nord_Gesamtmodell.ifc', fileSize: 152 * MB }),
   tracked({
@@ -119,6 +111,14 @@ const TRAY_LIVE: TrackedFile[] = [
     bytesUploaded: 3 * MB,
   }),
   tracked({ id: 'p', fileName: 'Fluchtwegplan_EG-2OG.pdf', fileSize: 1.2 * MB, status: 'ingesting', serverFileId: 'd-p' }),
+  tracked({
+    id: 'f',
+    fileName: 'Wohnbau-Nord_Grundriss_EG.pdf',
+    fileSize: 6.4 * MB,
+    status: 'ingesting',
+    serverFileId: 'd-f',
+    inFlight: { stage: 'reading', findable: true },
+  }),
   tracked({ id: 'r', fileName: 'Energieausweis.pdf', fileSize: 0.9 * MB, status: 'success', serverFileId: 'd-r' }),
   tracked({
     id: 'same',
@@ -133,12 +133,6 @@ const TRAY_LIVE: TrackedFile[] = [
 
 type FilesTranslator = ReturnType<typeof useTranslations>
 
-/**
- * The rows that ask something of the reader: held (by its own verdict, and
- * because the file it replaces is held, the 409 a re-upload meets), the three
- * failures apart, and a cancelled one. Said from the dictionary, as the upload
- * hook says them.
- */
 const traySettled = (t: FilesTranslator): TrackedFile[] => [
   tracked({
     id: 'h',
@@ -146,10 +140,8 @@ const traySettled = (t: FilesTranslator): TrackedFile[] => [
     fileSize: 0.4 * MB,
     status: 'held',
     serverFileId: 'd-h',
-    errorMessage: HELD_VERDICT,
+    quarantine: HELD_VERDICT,
   }),
-  // The 409 onto a held file its uploader may see: held with it, not failed,
-  // its own sentence and the request for a review of the held file.
   tracked({
     id: 'h-replace',
     fileName: 'Honorarvereinbarung_Wohnbau-Nord_v2.pdf',
@@ -159,7 +151,6 @@ const traySettled = (t: FilesTranslator): TrackedFile[] => [
     replacesHeld: { documentId: 'd-h', ownUpload: true },
     errorMessage: t('errors.quarantinedReplace', { name: 'Honorarvereinbarung_Wohnbau-Nord_v2.pdf' }),
   }),
-  // Never reached the server: a retry sends it again.
   tracked({
     id: 'f-up',
     fileName: 'Wohnbau-Nord_Fassade.ifc',
@@ -168,17 +159,14 @@ const traySettled = (t: FilesTranslator): TrackedFile[] => [
     bytesUploaded: 40 * MB,
     errorMessage: t('errors.uploadNetwork'),
   }),
-  // Accepted and could not be read: the reason in the reader's words, „Details" for the raw text.
   tracked({
     id: 'f-read',
     fileName: 'Statik_Positionsplan.docx',
     fileSize: 2.9 * MB,
     status: 'failed',
     serverFileId: 'd-f-read',
-    errorMessage: 'office_rendition_required: conversion timed out',
+    errorMessage: 'unreadable',
   }),
-  // A taken name, a refusal a retry meets again: no retry, only the sentence.
-  // A held file the uploader may not see reads exactly like this.
   tracked({
     id: 'f-final',
     fileName: 'Baubeschreibung.pdf',
@@ -204,7 +192,6 @@ function Stage({ title, note, children }: { title: string; note: string; childre
 
 const noop = () => {}
 
-/** The chat's file peek: a held file says it is held back, a citable one says nothing of the kind. */
 const PEEKS: { note: string; file: FileItem }[] = [
   { note: 'quarantined', file: DOCUMENTS[4] },
   { note: 'completed', file: DOCUMENTS[3] },
@@ -230,7 +217,7 @@ export default function IngestionStatesDevPage(): JSX.Element {
               <div key={state.status} className="flex items-center gap-4 px-4 py-2.5">
                 <dt className="w-28 shrink-0 font-mono text-xs text-muted-foreground">{state.status}</dt>
                 <dd className="flex min-w-0 flex-1 items-center gap-3">
-                  <DocumentStatusBadge status={state.status} queueAhead={state.queueAhead} />
+                  <DocumentStatusBadge status={state.status} inFlight={state.inFlight} />
                   <span className="hidden truncate text-xs text-muted-foreground sm:inline">{state.note}</span>
                 </dd>
               </div>
@@ -277,7 +264,7 @@ export default function IngestionStatesDevPage(): JSX.Element {
         note="Waiting for a slot, sending (the only percentage), reading, citable, unchanged, filed. One loop: the header's."
       >
         <div className="overflow-hidden rounded-lg border">
-          <UploadTray files={TRAY_LIVE} onRetry={noop} onCancel={noop} onCancelAll={noop} onDismiss={noop} />
+          <UploadTray files={TRAY_LIVE} onRetry={noop} onCancel={noop} onCancelAll={noop} onDismiss={noop} onOpenDocument={noop} />
         </div>
       </Stage>
 

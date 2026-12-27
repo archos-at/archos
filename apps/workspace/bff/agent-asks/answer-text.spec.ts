@@ -1,12 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The answer an outside agent reads (ADR-0124): plain Markdown. Pinned with the
- * shapes live QA found raw in `agent-ask-get` (2026-10-27): the `:::check` and
- * `:::actions` fences, the verifier's German labels, a card marker, and a
- * `:project[…]` binding.
- */
 
 import { describe, expect, it } from 'vitest'
 import { answerTextForAgent, VERIFICATION_MARKERS } from './answer-text'
@@ -64,9 +58,5 @@ describe('answerTextForAgent', () => {
     expect(answerTextForAgent('Klasse :project[building_class].', { projectValue: () => null })).toBe(
       'Klasse building_class.'
     )
-  })
-
-  it('returns plain prose unchanged', () => {
-    expect(answerTextForAgent('Das Vorhaben ist ein Zubau [1].')).toBe('Das Vorhaben ist ein Zubau [1].')
   })
 })

@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-22
+fixes:
+  - >
+    An answer that finishes before its chat could be saved is no longer lost.
+    It is kept for up to 15 minutes and added as soon as the chat is there.

@@ -1,19 +1,5 @@
 'use client'
 
-/**
- * Dev preview for the model surfaces that turn a file into work products:
- * the Raumbuch, the Massenermittlung, the derived project facts, the revision
- * timeline, and an element chip as it appears inside a chat answer.
- *
- * Fixtures are shaped after `tests/fixtures/ifc/sample-building.ifc`, and they
- * deliberately include the awkward cases — a room with no published area, a
- * wall group with no material, a revision whose extraction failed — because
- * those are the states these components exist to render honestly. A screenshot
- * of only the happy path would prove nothing.
- *
- * Not linked from anywhere and 404s outside development.
- */
-
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { notFound } from 'next/navigation'
@@ -122,28 +108,32 @@ const TAKEOFF: BimQuantityRow[] = [
 
 const SUGGESTIONS: BimProfileSuggestion[] = [
   {
-    key: 'storeys_above_ground',
+    name: 'storeys_above_ground',
+    key: 'storeys_above_ground@bldgN',
     value: 3,
     confidence: 'high',
     evidence: '3 Geschosse mit Höhenlage ≥ 0 im Modell: Erdgeschoss, 1. Obergeschoss, Dachgeschoss',
   },
   {
-    key: 'storeys_below_ground',
+    name: 'storeys_below_ground',
+    key: 'storeys_below_ground@bldgN',
     value: 1,
     confidence: 'high',
     evidence: '1 Geschosse mit negativer Höhenlage: Kellergeschoss (-2.85 m)',
   },
   {
-    key: 'escape_level',
-    value: '<=7m',
+    name: 'escape_level_m',
+    key: 'escape_level_m@bldgN',
+    value: 6,
     confidence: 'medium',
-    evidence: 'Oberstes belegtes Geschoss liegt bei 6 m (Dachgeschoss)',
+    evidence: 'Oberstes belegtes Geschoss liegt bei 6 m (Dachgeschoss), gemessen vom Nullpunkt des Modells, nicht vom Gelände',
   },
   {
-    key: 'main_use',
-    value: 'residential',
+    name: 'uses',
+    key: 'uses@bldgN',
+    value: ['residential'],
     confidence: 'medium',
-    evidence: '7 Räume im Modell tragen Namen dieser Nutzung',
+    evidence: 'Räume im Modell tragen Namen dieser Nutzungen: residential 7',
   },
 ]
 
@@ -180,7 +170,7 @@ function summary(elements: number, spaces: number, score: number): BimModelSumma
 
 function model(
   filename: string,
-  updatedAt: string,
+  arrivedAt: string,
   modelSummary: BimModelSummary | null
 ): BimModelHeaderView {
   return {
@@ -194,7 +184,9 @@ function model(
     elementCount: modelSummary?.totals.elements ?? 0,
     errorMessage: modelSummary ? null : 'Die Datei konnte nicht gelesen werden.',
     summary: modelSummary,
-    updatedAt,
+    arrivedAt,
+    extractedAt: null,
+    newerVersion: null,
   }
 }
 
@@ -219,7 +211,7 @@ function BimTablesPreview(): JSX.Element {
 
   return (
     <div data-testid="bim-tables-preview" className="bg-background text-foreground min-h-dvh p-6">
-      <div className="mx-auto grid max-w-[1200px] gap-8 lg:grid-cols-2">
+      <div className="mx-auto grid max-w-[1200px] grid-cols-1 gap-8 lg:grid-cols-2">
         <div className="flex flex-col gap-8">
           <IfcRoomSchedule
             schedule={SCHEDULE}

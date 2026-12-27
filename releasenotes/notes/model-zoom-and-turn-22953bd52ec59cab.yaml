@@ -1,0 +1,8 @@
+---
+# area: bim
+# date: 2026-12-15
+improvements:
+  - >
+    Scrolling over the model now zooms into whatever is under the pointer and stops when you stop, and a trackpad pinch zooms as far as your fingers spread.
+  - >
+    Dragging turns the model around the point you grabbed and follows your hand exactly; with an element selected it still turns around that element.

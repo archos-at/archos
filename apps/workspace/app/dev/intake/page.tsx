@@ -1,17 +1,5 @@
 'use client'
 
-/**
- * Dev gallery for the project intake wizard: renders the whole wizard offline
- * (no auth / DB / API) via `definitionOverride`, so its atomic field components
- * — number_tri with answer modes, yes_no_open, chip multi-select, document-role
- * slot, derivation placeholder, Bauwerk cards, review — can be reviewed and
- * screenshotted in one place. Not linked from anywhere; 404 outside development.
- *
- * `?variant=bestand` seeds a Bestandsgebäude and opens Modul C, which is where
- * the v1.2 catalog put its largest new block (CB1–CB7_*) and where a screenshot
- * is the only way to see the conditional block actually unfold.
- */
-
 import { notFound } from 'next/navigation'
 import { use } from 'react'
 
@@ -26,7 +14,6 @@ const fact = (value: unknown) => ({
   updatedAt: '2026-08-01T00:00:00.000Z',
 })
 
-/** A Bestandsgebäude mid-Sanierung: enough to unfold Modul C's whole block. */
 const EXISTING_PROFILE: ProjectProfile = {
   facts: {
     project_name: fact('Demo · Hoftrakt Lacknergasse'),
@@ -50,6 +37,11 @@ const EXISTING_PROFILE: ProjectProfile = {
   assumptions: {},
 }
 
+const CONTRADICTING_PROFILE: ProjectProfile = {
+  ...EXISTING_PROFILE,
+  facts: { ...EXISTING_PROFILE.facts, work_type: fact(['new_build']), 'heat_supply@bldg1': fact('gas') },
+}
+
 export default function IntakeGalleryPage({
   searchParams,
 }: {
@@ -59,17 +51,19 @@ export default function IntakeGalleryPage({
     notFound()
   }
   const params = use(searchParams)
-  const existing = params.variant === 'existing'
+  const conflict = params.variant === 'conflict'
+  const existing = conflict || params.variant === 'existing'
 
   return (
-    <main className="bg-background min-h-screen">
+    <main className="bg-background h-dvh overflow-y-auto">
       <ProjectIntakeWizard
-        key={existing ? 'existing' : 'default'}
+        key={conflict ? 'conflict' : existing ? 'existing' : 'default'}
         projectId={existing ? 'dev-bestand' : 'dev'}
         projectName={existing ? 'Demo · Hoftrakt Lacknergasse' : 'Demo · WHA Quellenstraße'}
         mode={existing ? 'edit' : 'create'}
         initialStep={existing ? 2 : 0}
-        initialProfile={existing ? EXISTING_PROFILE : null}
+        initialProfile={conflict ? CONTRADICTING_PROFILE : existing ? EXISTING_PROFILE : null}
+        conflictCheckEnabled={conflict}
         definitionOverride={projectIntakeDefinitionV1}
       />
     </main>

@@ -1,34 +1,5 @@
 'use client'
 
-/**
- * Dev preview for file references — the filenames an answer writes into its own
- * prose, rendered through the real `AgentResponse`.
- *
- * The three things this surface exists to show:
- *
- *   1. A FILENAME IS A CONTROL. „Beginnen Sie mit pd8280-2.pdf" names a
- *      document the reader owns; before this it was dead text and the way to
- *      act on it was Dateien, the search box and the name typed back in.
- *   2. A FILE REFERENCE IS NOT A CITATION, AND MUST NOT LOOK LIKE ONE. Both
- *      appear here in the same paragraph: the tinted numeric pill carries a
- *      claim about a passage, the quiet named chip carries none. The click
- *      verbs differ too — a citation previews first, a file reference opens.
- *   3. A NAME THAT RESOLVES TO NOTHING STAYS PROSE. `Konzept-Entwurf.pdf` is in
- *      this answer and in nobody's project, so it renders exactly as written.
- *
- * The reading-order table is deliberate rather than decorative: this is the
- * shape the agent actually writes for "which document first", and a filename in
- * a table cell is the case a raw-markdown rewrite would have missed.
- *
- * The three document lists are stubbed over `window.fetch` at MODULE SCOPE —
- * the resolution index fetches from a mount effect, so a shim installed in a
- * parent effect would race the first load. Fixtures cover all three shelves,
- * because which shelf a file sits on is one of the facts the peek exists to
- * state.
- *
- * Not linked anywhere; the `/dev` server layout 404s it outside development.
- */
-
 import { useEffect, type FC, type ReactNode } from 'react'
 import { AgentResponse } from '@/features/chat/components/AgentResponse'
 import { useChatStore } from '@/features/chat/store'
@@ -44,7 +15,7 @@ const doc = (id: string, filename: string, extra: Record<string, unknown> = {}) 
   displayName: null,
   fileSize: 2_400_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-08-20T08:00:00Z',
   errorMessage: null,
@@ -113,15 +84,14 @@ if (typeof window !== 'undefined') {
   }
 }
 
-/** One cited passage, so a citation pill sits beside the file chips. */
 const citations: CitationSource[] = [
   {
     id: 'oib-1',
     content: `[KB] ${OIB}, p.14\nGebäudeklasse 5 umfasst Gebäude mit nicht mehr als sechs oberirdischen Geschoßen.`,
     citationKey: `${OIB}, p.14`,
-    documentId: `doc:oib_knowledge:${OIB}`,
+    documentId: `doc:base_corpus:${OIB}`,
     fileName: OIB,
-    collection: 'oib_knowledge',
+    collection: 'base_corpus',
     title: 'OIB-Richtlinie 2, Ausgabe Mai 2023',
     origin: 'kb',
     kind: 'building_law',
@@ -135,12 +105,6 @@ const citations: CitationSource[] = [
   },
 ]
 
-/**
- * An answer in the shape the agent actually writes one: a reading order in
- * prose, the same order as a comparison table, and a list of what is still
- * missing. Nine filenames, on three different shelves, one of them owned by
- * nobody.
- */
 const answer = [
   'Das Projekt ist ein Wiener GK-5-Wohnbau-Zubau in Holzbauweise mit 12 m Fluchtniveau [1].',
   'Die beste Lesereihenfolge ist der Bebauungsplan pd8280-2.pdf, danach die',
@@ -178,13 +142,6 @@ const Block: FC<{ title: string; note: string; children: ReactNode }> = ({
   </section>
 )
 
-/**
- * The chat context the resolution index is scoped to.
- *
- * The peek that a hover opens is captured by the harness's own `hover` target
- * (`file-reference-peek`), with a real cursor — so there is nothing here to
- * simulate it with, and nothing that could go stale pretending to.
- */
 const Stage: FC = () => {
   useEffect(() => {
     useChatStore.setState({ projectId: 'proj-lacknergasse' })
@@ -194,7 +151,7 @@ const Stage: FC = () => {
 
 export default function FileReferencePreview() {
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <div
         data-testid="file-reference-preview"
         className="mx-auto flex w-full max-w-4xl flex-col gap-8 p-8"
@@ -202,7 +159,7 @@ export default function FileReferencePreview() {
         <Stage />
         <Block
           title="Filenames the answer names are openable"
-          note="Nine names across three shelves — project files, the Büroablage and a document attached to this chat — each a chip that opens the document in the pane beside the answer and makes it what the composer is asking about. Konzept-Entwurf.pdf resolves to nothing and stays prose, which is the rule: a control that opens nothing is worse than plain text. The tinted [1] beside them is a citation and deliberately does not look the same: it carries a claim about a passage, a file reference carries none."
+          note="Nine names across three shelves — project files, the Bürobibliothek and a document attached to this chat — each a chip that opens the document in the pane beside the answer and makes it what the composer is asking about. Konzept-Entwurf.pdf resolves to nothing and stays prose, which is the rule: a control that opens nothing is worse than plain text. The tinted [1] beside them is a citation and deliberately does not look the same: it carries a claim about a passage, a file reference carries none."
         >
           <AgentResponse
             content={answer}
@@ -211,20 +168,6 @@ export default function FileReferencePreview() {
             citations={citations}
             routingDecision="deep"
             answerConfidence="high"
-          />
-        </Block>
-
-        <Block
-          title="The same answer, inline variant"
-          note="The compact bubble used inside a running thread. Same chips, same behaviour — which document a name opens must not depend on which shell rendered the sentence."
-        >
-          <AgentResponse
-            content={answer}
-            messageId="file-ref-2"
-            conversationId="conv-lacknergasse"
-            citations={citations}
-            routingDecision="deep"
-            variant="inline"
           />
         </Block>
       </div>

@@ -1,6 +1,5 @@
 import type { en } from '../en'
 
-/** Wissensbasis-Transparenzseite: was das RAG aktuell kennt. */
 export const knowledge: typeof en.knowledge = {
   title: 'Wissensbasis',
   subtitle:
@@ -32,7 +31,7 @@ export const knowledge: typeof en.knowledge = {
     title: 'Projektdokumente',
     description:
       'In diesem Projekt hochgeladene Dateien. Nach der Verarbeitung sind sie in den Chats dieses Projekts zusätzlich zu den gemeinsamen Richtlinien durchsuchbar.',
-    empty: 'Noch keine Projektdokumente. Unter „Dateien“ hochgeladene Dateien werden Teil des Wissens des Assistenten.',
+    empty: 'Noch keine Projektdokumente. In der Ablage hochgeladene Dateien werden Teil des Wissens des Assistenten.',
     goToFiles: 'Dateien verwalten',
   },
   states: {
@@ -51,8 +50,6 @@ export const knowledge: typeof en.knowledge = {
     removed: 'Der Korpus führt dieses Dokument nicht mehr, seine indexierten Inhalte sind aber noch durchsuchbar. Zum Bereinigen löschen.',
     inconsistent: 'Als verarbeitet vermerkt, aber es wurden keine durchsuchbaren Inhalte gefunden. Synchronisierung erneut ausführen.',
   },
-  // Eine Seite klein, mit einer Stelle darauf markiert (ADR-0128): die
-  // Angesehen-Karte, die Zeile in der Herleitung und die Zitatvorschau.
   placeThumbnail: {
     page: 'Seite {page}',
     loading: 'Seite wird gezeichnet',
@@ -64,6 +61,8 @@ export const knowledge: typeof en.knowledge = {
     view: 'PDF ansehen',
     description: 'Originales Quelldokument.',
     openInTab: 'In neuem Tab öffnen',
+    actions: 'Aktionen für „{name}“',
+    actionsMenu: 'Aktionen',
     loading: 'Dokument wird geladen…',
     pageCount: '{count, plural, one {# Seite} other {# Seiten}}',
     pagePosition: 'Seite {page} von {count}',
@@ -75,8 +74,9 @@ export const knowledge: typeof en.knowledge = {
     findSimilar: 'Im Büro nachsehen',
     zoomIn: 'Vergrößern',
     zoomOut: 'Verkleinern',
-    zoomFitted: 'Zoom {percent} %, eingepasst',
-    zoomReset: 'Zoom {percent} %, wieder einpassen',
+    zoomFitted: 'Zoom {percent}, eingepasst',
+    fitWord: 'Einpassen',
+    zoomReset: 'Zoom {percent}, wieder einpassen',
     fitPage: 'Ganze Seite einpassen',
     controls: 'Dokumentsteuerung',
     previousPage: 'Vorherige Seite',
@@ -98,6 +98,7 @@ export const knowledge: typeof en.knowledge = {
     searchClose: 'Suche schließen',
     failedTitle: 'Das Dokument lässt sich hier nicht öffnen',
     failedBody: 'Die Datei ist womöglich beschädigt, oder die Verbindung ist beim Laden abgerissen. Versuchen Sie es erneut oder öffnen Sie sie im Browser.',
+    missingBody: 'Die Datei ist unter dieser Adresse nicht zu finden. Ist sie eben erst entstanden, versuchen Sie es gleich noch einmal; sonst wurde sie verschoben oder gelöscht, oder Sie haben keinen Zugriff darauf.',
     retry: 'Erneut versuchen',
     openInBrowser: 'Im Browser öffnen',
     passwordTitle: 'Das Dokument ist kennwortgeschützt',
@@ -106,9 +107,6 @@ export const knowledge: typeof en.knowledge = {
     passwordSubmit: 'Dokument öffnen',
     passwordIncorrect: 'Das Kennwort stimmt nicht.',
   },
-  // „Im Büro behandelt": hat das Büro die Stelle, die die Leserin gerade liest,
-  // schon einmal behandelt, und wo. Durchsucht wird nur, was sie lesen darf; ein
-  // gesperrtes Dokument erscheint nie, auch nicht ihr eigener Upload in Prüfung.
   similar: {
     title: 'Im Büro behandelt',
     action: 'Im Büro nachsehen',
@@ -117,19 +115,23 @@ export const knowledge: typeof en.knowledge = {
     backToSource: 'Zurück zur Fundstelle',
     found: '{count, plural, one {In # Projekt gefunden} other {In # Projekten gefunden}}',
     foundWithOfficeShelf:
-      '{count, plural, one {In # Projekt und der Büroablage gefunden} other {In # Projekten und der Büroablage gefunden}}',
-    foundOnlyOfficeShelf: 'In der Büroablage gefunden',
+      '{count, plural, one {In # Projekt und der Bürobibliothek gefunden} other {In # Projekten und der Bürobibliothek gefunden}}',
+    foundOnlyOfficeShelf: 'In der Bürobibliothek gefunden',
+    foundWithOwnShelf:
+      '{count, plural, one {In Meine Ablage und an # weiteren Ort gefunden} other {In Meine Ablage und an # weiteren Orten gefunden}}',
+    foundOnlyOwnShelf: 'In Meine Ablage gefunden',
     loading: '{productName} sieht in Ihren Projekten nach…',
     emptyTitle: 'Im Büro noch nicht behandelt',
     emptyBody:
-      'Durchgesehen: dieses Projekt, {count, plural, one {# weiteres Projekt} other {# weitere Projekte}} und die Büroablage.',
+      'Durchgesehen: dieses Projekt, {count, plural, one {# weiteres Projekt} other {# weitere Projekte}} und die Bürobibliothek.',
     failedTitle: 'Das hat gerade nicht geklappt',
     failedBody: 'Bitte gleich noch einmal versuchen.',
     heldTitle: 'Dieses Dokument wird noch geprüft',
     heldBody: 'Sobald die Prüfung abgeschlossen ist, sieht {productName} im Büro nach.',
     retry: 'Erneut versuchen',
     groupCurrent: 'Dieses Projekt',
-    groupOfficeShelf: 'Büroablage',
+    groupOfficeShelf: 'Bürobibliothek',
+    groupOwnShelf: 'Meine Ablage',
     groupClosed: 'abgeschlossen',
     datedOn: 'Stand {date}',
     page: 'S. {page}',
@@ -137,10 +139,7 @@ export const knowledge: typeof en.knowledge = {
     openPassage: '{document}, Seite {page} öffnen',
     openPassageNoPage: '{document} öffnen',
   },
-  // Der RIS-Leser: eine Rechtsquelle wird IN Piloti gelesen statt im Browser-Tab.
   risViewer: {
-    // „Lesefassung", nicht „Originaldokument": maßgeblich bleibt die
-    // Veröffentlichung im RIS, und der Link daneben führt dorthin.
     description: 'Lesefassung aus dem RIS.',
     openAtRis: 'Im RIS öffnen',
     loading: 'Rechtsquelle wird geladen…',

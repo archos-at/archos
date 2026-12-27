@@ -2,25 +2,7 @@ import type { CSSProperties, JSX } from 'react'
 
 import { cn } from '@/lib/utils'
 
-/**
- * The drawing on a status screen: a line drawing in the pens of a construction
- * drawing, drawn once as the screen opens (`ui/styles/status-drawing.css`).
- *
- *   missing  a floor plan: a door opens onto a room that was never built. The
- *            walk line runs through it and ends in the empty outline (not found).
- *   closed   the same plan with the door swinging shut in front of the walk
- *            line; the room behind is there, but seen only as hidden lines
- *            (no access).
- *   fault    a beam has lost the column at its end (hidden lines) and sags onto
- *            a temporary prop; a level line and a dimension show how far (an
- *            error).
- *
- * The website's 404 and 500 pages draw the same scenes with the same pens
- * (`apps/website/src/components/StatusDrawing.astro`). Decorative: the heading
- * beside it says what happened, so it is hidden from assistive technology and
- * has no words. Canvas 960 × 800 on a 40-unit module.
- */
-export type StatusDrawingKind = 'missing' | 'closed' | 'fault'
+export type StatusDrawingKind = 'missing' | 'fault'
 
 const W = 960
 const H = 800
@@ -31,15 +13,11 @@ const MODULE_LINES = [
   ...Array.from({ length: H / MODULE - 1 }, (_, i) => `M0 ${(i + 1) * MODULE}H${W}`),
 ].join('')
 
-/** A dimension tick: a short stroke at 45° through a point. */
 const tick = (x: number, y: number): string => `M${x - 8} ${y + 8}L${x + 8} ${y - 8}`
 
-/** The beam sags 40 units at its far end (x 760), turning about its column's outer edge (x 220). */
 const SAG = (Math.atan(40 / 540) * 180) / Math.PI
-/** Where the beam's underside meets the prop at x 600. */
 const PROP_TOP = 180 + 380 * Math.tan((SAG * Math.PI) / 180)
 
-/** Custom properties for one part: its step in the sequence, and what it turns about. */
 function part(vars: Record<string, string | number>): CSSProperties {
   return vars as CSSProperties
 }
@@ -52,7 +30,6 @@ function Mask({ id, children }: { id: string; children: JSX.Element | JSX.Elemen
   )
 }
 
-/** A mask path: the route a part is drawn along, `width` wide, from step `step`. */
 function Stroke({ d, width, step, quick = false }: { d: string; width: number; step: number; quick?: boolean }): JSX.Element {
   return (
     <path
@@ -65,10 +42,8 @@ function Stroke({ d, width, step, quick = false }: { d: string; width: number; s
   )
 }
 
-function PlanDrawing({ kind, id }: { kind: 'missing' | 'closed'; id: string }): JSX.Element {
-  const open = kind === 'missing'
-  const walk = open ? 'M280 680V400H640' : 'M280 680V400H364'
-  const arrow = open ? 'M624 392L640 400L624 408' : 'M348 392L364 400L348 408'
+function PlanDrawing({ id }: { id: string }): JSX.Element {
+  const walk = 'M280 680V400H640'
   return (
     <>
       <defs>
@@ -78,7 +53,7 @@ function PlanDrawing({ kind, id }: { kind: 'missing' | 'closed'; id: string }): 
           <Stroke d="M320 590H470V440" width={44} step={0} quick />
         </Mask>
         <Mask id={`${id}-swing`}>
-          <Stroke d={open ? 'M460 440A80 80 0 0 1 380 360' : 'M380 360A80 80 0 0 0 460 440'} width={14} step={2} />
+          <Stroke d="M460 440A80 80 0 0 1 380 360" width={14} step={2} />
         </Mask>
         <Mask id={`${id}-walk`}>
           <Stroke d={walk} width={28} step={5} />
@@ -89,7 +64,7 @@ function PlanDrawing({ kind, id }: { kind: 'missing' | 'closed'; id: string }): 
       <g className="fade" style={part({ '--step': 1 })}>
         <path className="pen-dim" d={`M160 140H800M160 128V188M480 128V188M800 128V188${tick(160, 140)}${tick(480, 140)}${tick(800, 140)}`} />
       </g>
-      {/* The room beyond the door, seen only as hidden lines: never built, or not yours to see. */}
+      {/* The room beyond the door, seen only as hidden lines: never built. */}
       <g className="fade" style={part({ '--step': 4 })}>
         <path className="pen-hidden" d="M480 200H800V600H480M480 220H780V580H480" />
       </g>
@@ -101,26 +76,19 @@ function PlanDrawing({ kind, id }: { kind: 'missing' | 'closed'; id: string }): 
         <rect className="pen-view" x="240" y="200" width="160" height="20" />
         <line className="pen-view" x1="240" y1="210" x2="400" y2="210" />
       </g>
-      {/* The door: its swing, and the leaf turning about its hinge (open, or swinging shut). */}
+      {/* The door: its swing, and the leaf turning about its hinge. */}
       <g mask={`url(#${id}-swing)`}>
         <path className="pen-view" d="M380 360A80 80 0 0 0 460 440" />
       </g>
-      <g
-        className={cn('leaf', open && 'is-open')}
-        style={part(
-          open
-            ? { '--hinge': '460px 360px', '--step': 2 }
-            : { '--hinge': '460px 360px', '--step': 2, '--swing-from': '0deg', transform: 'rotate(-90deg)' },
-        )}
-      >
+      <g className="leaf" style={part({ '--hinge': '460px 360px', '--step': 2 })}>
         <g>
           <rect className="body-paper pen-cut" x="380" y="357" width="80" height="6" />
         </g>
       </g>
-      {/* The walk line: from outside, through the entrance, to the door and, if it opens, beyond. */}
+      {/* The walk line: from outside, through the entrance, through the door and beyond. */}
       <g mask={`url(#${id}-walk)`}>
         <circle className="body-solid" cx="280" cy="680" r="7" />
-        <path className="pen-view" d={`${walk}${arrow}`} />
+        <path className="pen-view" d={`${walk}M624 392L640 400L624 408`} />
       </g>
     </>
   )
@@ -178,7 +146,6 @@ function FaultDrawing({ id }: { id: string }): JSX.Element {
 }
 
 export function StatusDrawing({ kind, className }: { kind: StatusDrawingKind; className?: string }): JSX.Element {
-  // Ids in inline SVG are document-wide; a status screen shows one drawing.
   const id = `status-${kind}`
   return (
     <svg
@@ -197,7 +164,7 @@ export function StatusDrawing({ kind, className }: { kind: StatusDrawingKind; cl
       </defs>
       <rect className="sheet-ground" width={W} height={H} />
       <path className="sheet-module" d={MODULE_LINES} />
-      {kind === 'fault' ? <FaultDrawing id={id} /> : <PlanDrawing kind={kind} id={id} />}
+      {kind === 'fault' ? <FaultDrawing id={id} /> : <PlanDrawing id={id} />}
     </svg>
   )
 }

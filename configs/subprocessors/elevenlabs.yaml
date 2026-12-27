@@ -1,5 +1,4 @@
 id: elevenlabs
-kind: processor
 status: active
 order: 35
 name: ElevenLabs, Inc. (via OpenRouter)
@@ -21,7 +20,6 @@ env: [DICTATION_MODEL, DICTATION_FALLBACK_MODEL]
 model_vendors: [elevenlabs]
 evidence:
   - apps/agent-host/src/agent_host/routes/dictation.py
-  - docs/architecture/voice-dictation.md
 agreement:
   entity: Reached through OpenRouter, so no contract of our own. ElevenLabs' EU terms name Eleven Labs Inc., 169 Madison Avenue, New York, USA
   dpa: None with us; reached only as an upstream of OpenRouter, under OpenRouter's agreement

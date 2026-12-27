@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/documents/repository', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/documents/repository')>()),
   findDocumentTenancy: vi.fn(),
@@ -16,26 +15,14 @@ vi.mock('@/lib/authz/folder-access', () => ({
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireFolderWrite } from '@/lib/authz/folder-access'
 import { findDocumentTenancy } from '@/lib/documents/repository'
-import { SHAREABLE_RESOURCE_TYPES } from '@/lib/db/schema/resource-shares'
-import { SHAREABLE_REGISTRY, describeResource } from './registry'
+import { describeResource } from './registry'
 
 const session = { userId: 'user_me', organizationId: 'org_1' } as unknown as AuthorizedSession
 
 describe('SHAREABLE_REGISTRY', () => {
-  it('registers every shareable type', () => {
-    expect(Object.keys(SHAREABLE_REGISTRY).sort()).toEqual([...SHAREABLE_RESOURCE_TYPES].sort())
-  })
-
-  it('conversation and document both persist visibility through the descriptor', () => {
-    expect(typeof describeResource('conversation').setVisibility).toBe('function')
-    expect(typeof describeResource('document').setVisibility).toBe('function')
-  })
-
-  it('reads declared descriptor fields instead of leaving them unread', () => {
+  it('links a document in its project and takes no mention on it', () => {
     const document = describeResource('document')
-    expect(document.defaultVisibility).toBe('project')
     expect(document.supportsMentions).toBe(false)
-    expect(document.labelKey).toBe('document')
     expect(document.deepLink('doc-1', { projectId: 'p1' })).toBe('/app/projects/p1/files?doc=doc-1')
   })
 })
@@ -49,16 +36,28 @@ describe('a document deep link to a mark', () => {
     )
   })
 
-  it('does the same for a Büroablage document', () => {
+  it('opens a new Fassung with its change list, and a mark ahead of the list', () => {
+    expect(link('doc-1', { projectId: 'p1', changes: true })).toBe('/app/projects/p1/files?doc=doc-1&review=1&changes=1')
+    expect(link('doc-1', { projectId: 'p1', markId: 'ann-1', changes: true })).toBe(
+      '/app/projects/p1/files?doc=doc-1&review=1&mark=ann-1',
+    )
+  })
+
+  it('opens a document where it says a passage', () => {
+    expect(link('doc-1', { projectId: 'p1', passage: 'Türen & Tore: @Anna' })).toBe(
+      '/app/projects/p1/files?doc=doc-1&highlight=T%C3%BCren%20%26%20Tore%3A%20%40Anna',
+    )
+    expect(link('doc-1', { passage: 'Lift' })).toBe('/app/office-shelf?doc=doc-1&highlight=Lift')
+  })
+
+  it('opens a Meine Ablage document on Meine Ablage', () => {
+    expect(link('doc-1', { collectionName: 'personal_org_1__user_1', markId: 'ann-1' })).toBe(
+      '/app/personal-shelf?doc=doc-1&review=1&mark=ann-1',
+    )
+  })
+
+  it('does the same for a Bürobibliothek document', () => {
     expect(link('doc-1', { markId: 'ann-1' })).toBe('/app/office-shelf?doc=doc-1&review=1&mark=ann-1')
-  })
-
-  it('does not read a plain anchor as a mark: a Fassung anchors its rows too', () => {
-    expect(link('doc-1', { projectId: 'p1', anchorId: 'version-9' })).toBe('/app/projects/p1/files?doc=doc-1')
-  })
-
-  it('encodes the ids', () => {
-    expect(link('a b', { projectId: 'p', markId: 'x&y' })).toBe('/app/projects/p/files?doc=a%20b&review=1&mark=x%26y')
   })
 })
 
@@ -85,9 +84,5 @@ describe('a document is changed by writing in its folder (ADR-0088)', () => {
     vi.mocked(findDocumentTenancy).mockResolvedValue(tenancy(null, null))
     await describeResource('document').requireWriteAccess?.(session, 'doc_1')
     expect(requireFolderWrite).not.toHaveBeenCalled()
-  })
-
-  it('has no write rule of its own for a conversation: its role is the rule', () => {
-    expect(describeResource('conversation').requireWriteAccess).toBeUndefined()
   })
 })

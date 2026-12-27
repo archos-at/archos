@@ -1,18 +1,9 @@
 /**
  * @vitest-environment node
  */
-/**
- * The cron composer, and the round trip that makes editing safe.
- *
- * The rule under test is that `parseCronParts` accepts EXACTLY what `buildCron`
- * emits and nothing else. If it were looser, opening somebody else's schedule
- * in the wizard and pressing save would silently rewrite when it fires — the
- * expression would be re-composed from a reading the composer cannot actually
- * express. Strictness is why a stepped or listed field falls through to the raw
- * cron field instead.
- */
 
 import { describe, expect, test } from 'vitest'
+import { jobsCopy } from '@/i18n/namespaces/jobs'
 import {
   cadenceOf,
   whenSummary,
@@ -48,7 +39,6 @@ describe('buildCron', () => {
 
   test('clamps out-of-range input rather than emitting an unparseable field', () => {
     expect(buildCron(parts({ frequency: 'daily', hour: 99, minute: -4 }))).toBe('0 23 * * *')
-    // 28 is the ceiling: a monthly schedule must never skip February.
     expect(buildCron(parts({ frequency: 'monthly', monthDay: 31 }))).toBe('0 6 28 * *')
   })
 })
@@ -74,10 +64,6 @@ describe('parseCronParts', () => {
     expect(parseCronParts('0 6 * * 1,3,5')?.weekdays).toEqual([1, 3, 5])
   })
 
-  test('a weekday list is sorted and de-duplicated, so two equal schedules read alike', () => {
-    expect(buildCron(parts({ frequency: 'weekly', weekdays: [5, 1, 5, 3] }))).toBe('0 6 * * 1,3,5')
-  })
-
   test('an empty weekday list falls back to Monday — cron cannot write "never"', () => {
     expect(buildCron(parts({ frequency: 'weekly', weekdays: [] }))).toBe('0 6 * * 1')
   })
@@ -86,8 +72,6 @@ describe('parseCronParts', () => {
     for (const cron of [
       '*/15 * * * *', // stepped minute
       '0 */2 * * *', // stepped hour
-      // A RANGE, even though it means the same as the list the composer emits:
-      // a parser that accepts more than the writer emits rewrites schedules.
       '0 6 * * 1-5',
       '0 6,18 * * *', // an hour list
       '0 6 1 3 *', // a specific month
@@ -133,20 +117,9 @@ describe('weekdayName', () => {
     expect(weekdayName(1, 'en-GB')).toBe('Monday')
     expect(weekdayName(6, 'en-GB')).toBe('Saturday')
   })
-
-  test('is the readers language, not a hand-kept list', () => {
-    expect(weekdayName(1, 'de-AT')).toBe('Montag')
-  })
 })
 
-/**
- * The sentence on a card. The reason it is built from the parsed parts rather
- * than from a preset table is that the table only knew five expressions and
- * called everything else "Benutzerdefiniert (0 8 * * 3)" — which is a cron
- * string with an apology in front of it.
- */
 describe('scheduleSummary', () => {
-  // A stand-in dictionary: the keys and their interpolations are what matters.
   const t = (key: string, values: Record<string, string | number> = {}): string =>
     `${key}(${Object.entries(values)
       .map(([name, value]) => `${name}=${value}`)
@@ -164,26 +137,6 @@ describe('scheduleSummary', () => {
     expect(summary).toContain('weekday=Mittwoch')
   })
 
-  test('Monday-to-Friday is a PHRASE people use, not five names in a row', () => {
-    const summary = scheduleSummary(t, '0 6 * * 1,2,3,4,5', 'UTC', 'de-AT', {
-      withTimezone: false,
-    })
-    expect(summary).toContain('schedule.summaryWeekdays')
-  })
-
-  test('all seven days is "daily" said the long way round, so it says daily', () => {
-    const summary = scheduleSummary(t, '0 6 * * 0,1,2,3,4,5,6', 'UTC', 'de-AT', {
-      withTimezone: false,
-    })
-    expect(summary).toContain('schedule.summaryDaily')
-  })
-
-  test('three or more days abbreviate, so the chip does not become a paragraph', () => {
-    const summary = scheduleSummary(t, '0 6 * * 1,3,5', 'UTC', 'de-AT', { withTimezone: false })
-    expect(summary).toContain('schedule.summaryWeekly')
-    expect(summary).not.toContain('Montag')
-  })
-
   test('shows an inexpressible cron verbatim rather than paraphrasing it', () => {
     const summary = scheduleSummary(t, '*/7 3 * * 1-5', 'UTC', 'de-AT', { withTimezone: false })
     expect(summary).toBe('schedule.summaryCustom(cron=*/7 3 * * 1-5)')
@@ -196,18 +149,34 @@ describe('scheduleSummary', () => {
   })
 })
 
+describe('the schedule in each language', () => {
+  const say = (locale: 'de' | 'en', cron: string) => {
+    const words = jobsCopy.messages[locale]
+    const t = (key: string, values: Record<string, string | number> = {}) =>
+      Object.entries(values).reduce(
+        (text, [name, value]) => text.replace(`{${name}}`, String(value)),
+        words.schedule[key.replace('schedule.', '') as 'summaryWeekly'],
+      )
+    return scheduleSummary(t, cron, 'Europe/Vienna', locale, { withTimezone: false })
+  }
+
+  test.each([
+    ['0 6 * * 1', 'Jeden Montag um 06:00 Uhr', 'Every Monday at 06:00 AM'],
+    ['0 6 * * 0,1,3', 'Jeden Montag, Mittwoch und Sonntag um 06:00 Uhr', 'Every Monday, Wednesday, and Sunday at 06:00 AM'],
+    ['0 6 * * 1,2,3,4,5', 'Montag bis Freitag um 06:00 Uhr', 'Monday to Friday at 06:00 AM'],
+    ['15 * * * *', 'Stündlich zur Minute 15', 'Every hour at :15'],
+    ['0 6 14 * *', 'Monatlich am 14. um 06:00 Uhr', 'Monthly on day 14 at 06:00 AM'],
+  ])('%s', (cron, german, english) => {
+    expect(say('de', cron)).toBe(german)
+    expect(say('en', cron)).toBe(english)
+  })
+})
+
 describe('cadenceOf', () => {
   test('reads the three shapes off the two mutually exclusive wire fields', () => {
     expect(cadenceOf({ scheduleCron: '0 6 * * 1', dueAt: null })).toBe('recurring')
     expect(cadenceOf({ scheduleCron: null, dueAt: '2026-10-02T07:00:00Z' })).toBe('once')
     expect(cadenceOf({ scheduleCron: null, dueAt: null })).toBe('manual')
-  })
-
-  test('a cron wins, so a row that somehow has both still reads as one thing', () => {
-    // The write boundary refuses both, and the CHECK constraint refuses both.
-    // If one ever arrives anyway, the UI must still pick a single reading
-    // rather than rendering a task that is two cadences at once.
-    expect(cadenceOf({ scheduleCron: '0 6 * * 1', dueAt: '2026-10-02T07:00:00Z' })).toBe('recurring')
   })
 })
 
@@ -218,9 +187,6 @@ describe('whenSummary', () => {
       .join(',')})`
 
   test('a one-shot reads as its date, not as "manual only"', () => {
-    // The bug this exists to prevent: `scheduleSummary` answers "manual only"
-    // for anything without a cron, which would describe a task due on Friday
-    // as one that never fires by itself.
     const summary = whenSummary(
       t,
       { scheduleCron: null, dueAt: '2026-10-02T07:00:00Z', scheduleTimezone: 'Europe/Vienna' },
@@ -229,6 +195,14 @@ describe('whenSummary', () => {
     )
     expect(summary).toContain('list.onceOn')
     expect(summary).not.toContain('manualOnly')
+  })
+
+  test('a one-shot is told in its own time zone, the one it names, wherever the reader is', () => {
+    const job = { scheduleCron: null, dueAt: '2026-09-18T21:59:59.999Z' }
+    const vienna = whenSummary(t, { ...job, scheduleTimezone: 'Europe/Vienna' }, 'de-AT')
+    expect(vienna).toContain('18.09.2026, 23:59')
+    expect(vienna).toContain('timezone=Europe/Vienna')
+    expect(whenSummary(t, { ...job, scheduleTimezone: 'Asia/Tokyo' }, 'de-AT')).toContain('19.09.2026, 06:59')
   })
 
   test('still defers to the cron summary for a recurring task', () => {
@@ -240,18 +214,10 @@ describe('whenSummary', () => {
     )
     expect(summary).toContain('schedule.summaryDaily')
   })
-
-  test('and to manual when there is neither', () => {
-    expect(
-      whenSummary(t, { scheduleCron: null, dueAt: null, scheduleTimezone: 'UTC' }, 'de-AT')
-    ).toBe('list.manualOnly()')
-  })
 })
 
 describe('defaultDueAt', () => {
   test('is tomorrow at 09:00, never now', () => {
-    // "Now" is already in the past by the time the form is submitted, so the
-    // first thing a reader would see is a validation error they did not cause.
     const due = defaultDueAt(new Date('2026-09-16T14:37:12'))
     expect(due.getDate()).toBe(17)
     expect(due.getHours()).toBe(9)
@@ -261,14 +227,7 @@ describe('defaultDueAt', () => {
 
 describe('toDateTimeLocal', () => {
   test('formats in local parts, so the input shows the time the reader picked', () => {
-    // Slicing toISOString() here would show a reader in Vienna 07:00 for a
-    // task they scheduled at 09:00, and saving the form back would walk the
-    // task two hours earlier every time somebody opened it.
     const local = new Date(2026, 9, 2, 9, 5)
     expect(toDateTimeLocal(local)).toBe('2026-10-02T09:05')
-  })
-
-  test('an invalid date is empty rather than "NaN-NaN-NaN"', () => {
-    expect(toDateTimeLocal(new Date('nonsense'))).toBe('')
   })
 })

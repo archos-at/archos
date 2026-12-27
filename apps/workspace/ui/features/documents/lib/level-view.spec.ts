@@ -1,28 +1,11 @@
 /**
  * @vitest-environment node
  */
-/**
- * Which read the Files workspace makes (ADR-0102): a folder level page by page
- * unless something only the whole shelf in the browser can answer is asked.
- */
 
 import { describe, expect, it } from 'vitest'
 import { NO_FILE_FILTERS, type FileFilters } from './file-filters'
-import { DEFAULT_FILE_SORT, type FileSortKey } from './file-sort'
-import { filtersNeedWholeShelf, levelSortOf, readFamiliesOf, readsWholeShelf } from './level-view'
-
-describe('levelSortOf', () => {
-  const ORDERS: Array<[FileSortKey, string | null]> = [
-    ['added', 'added'],
-    ['name', 'name'],
-    ['size', 'size'],
-    ['status', null],
-    ['relevance', null],
-  ]
-  it.each(ORDERS)('orders %s on the server as %s', (key, expected) => {
-    expect(levelSortOf({ key, direction: 'asc' })).toBe(expected)
-  })
-})
+import { DEFAULT_FILE_SORT } from './file-sort'
+import { filtersNeedWholeShelf, readFamiliesOf, readsWholeShelf } from './level-view'
 
 describe('readFamiliesOf', () => {
   it('asks the server for the read-state family each status group is a view of', () => {
@@ -56,9 +39,5 @@ describe('readsWholeShelf', () => {
   ]
   it.each(WHOLE_SHELF_FILTERS)('drains the shelf for %s', (_label, filter) => {
     expect(filtersNeedWholeShelf({ ...NO_FILE_FILTERS, ...filter }, true)).toBe(true)
-  })
-
-  it('ignores an assignment filter the reader is not offered', () => {
-    expect(filtersNeedWholeShelf({ ...NO_FILE_FILTERS, assignment: 'mine' }, false)).toBe(false)
   })
 })

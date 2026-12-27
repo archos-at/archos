@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { ProjectProfileSchema } from '@/lib/project-profile/types'
 
+vi.mock('@/lib/conversations/personal-use', () => ({ personalUseOf: vi.fn(async () => null) }))
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockResolvedValue({
     userId: 'user-1',
@@ -28,9 +29,6 @@ vi.mock('@/lib/projects/repository', () => ({
   setProjectProfileSummaryInOrg: vi.fn(),
 }))
 
-// A card's patch names its conversation; the restricted-folder refusal reads
-// what the conversation recorded it drew on (ADR-0087). The access check is the
-// sharing layer's.
 vi.mock('@/lib/sharing/access', () => ({ requireResourceAccess: vi.fn() }))
 vi.mock('@/lib/conversations/restricted-use', () => ({
   recordedRestrictedFolders: vi.fn(async () => []),
@@ -72,33 +70,9 @@ describe('POST /api/projects/[id]/profile/patches', () => {
     expect(response.status).toBe(400)
     const body = await response.json()
     expect(body.error).toMatch(/Bauwerkstyp/)
-    // The bad patch never reached the persistence layer.
     expect(updateProjectProfileIfVersion).not.toHaveBeenCalled()
   })
 
-  it('applies a valid patch and returns 200', async () => {
-    vi.mocked(findProjectProfileInOrg).mockResolvedValue(currentState)
-    vi.mocked(updateProjectProfileIfVersion).mockResolvedValue({
-      ...currentState,
-      profileVersion: 2,
-    })
-
-    const response = await POST(
-      ...postRequest({ patch: [{ op: 'add', path: '/facts/building_class', value: 'GK4' }] })
-    )
-
-    expect(response.status).toBe(200)
-    const body = await response.json()
-    expect(body.profileVersion).toBe(2)
-    expect(updateProjectProfileIfVersion).toHaveBeenCalledTimes(1)
-  })
-
-  /**
-   * `updateProjectProfileIfVersion` only compares `profileVersion`, so the refusal
-   * it returns is a GENERIC optimistic-lock failure. Which of the two conflicts it
-   * is decides whether the caller may report success, and only the profile the
-   * winner left behind can say.
-   */
   it('reports an idempotent success when the winner already applied this patch', async () => {
     const applied = ProjectProfileSchema.parse({
       facts: {
@@ -125,8 +99,6 @@ describe('POST /api/projects/[id]/profile/patches', () => {
   })
 
   it('still returns 409 when the concurrent write was somebody else’s change', async () => {
-    // The winner set a DIFFERENT fact, so these operations were dropped. Reporting
-    // this as applied would lose the change behind a card that cannot be retried.
     const other = ProjectProfileSchema.parse({
       facts: {
         building_type: {

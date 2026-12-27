@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-03
+fixes:
+  - >
+    Comparing two revisions of a drawing now shows a changed dimension in a chain as one change from old to new,
+    without listing the dimensions that only moved along as new. Changes in the title block, such as the new
+    revision letter, date and change note, show as one minor place instead of a changed opening.

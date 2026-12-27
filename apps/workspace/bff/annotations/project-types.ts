@@ -1,114 +1,106 @@
-/**
- * A project's Offene Punkte as data: the open Anmerkungen of every document of
- * one project, the list a Jour fixe is run from (`GET
- * /api/projects/{id}/annotations`), and its Protokoll (`…/annotations/export`).
- *
- * A Jour fixe is held per project, not per document. The Prüfansicht answers
- * „what is open on this sheet"; this answers „what is open in the project",
- * each row the same {@link annotationViewSchema} a document's list carries,
- * with the name of the document it sits on.
- *
- * No `server-only` and no drizzle: the browser, the typed client, the routes
- * and the specs share these, so the page, the link and the parser cannot
- * disagree about a filter (ADR-0055).
- */
-
 import { z } from 'zod'
+import { ME } from '@/lib/auth/me'
+import { sinceSchema } from '@/lib/day-bound'
 import { ANNOTATION_EXPORT_FORMATS, type AnnotationExportFormat } from './export-request'
+import { projectIssueViewSchema } from '@/lib/project-issues/wire'
 import { annotationViewSchema } from './types'
+import { ANNOTATION_ANCHORS, type AnnotationAnchor } from './viewpoint-wire'
 
-/**
- * Which marks: `open` (the default; the office's own open marks), `proposed`
- * (Piloti's proposals nobody decided on), `all-live` (both, `isLive`).
- */
 export const PROJECT_MARK_STATUSES = ['open', 'proposed', 'all-live'] as const
 export type ProjectMarkStatus = (typeof PROJECT_MARK_STATUSES)[number]
 
-/**
- * The Frist: `overdue`, a date before today; `soon`, from today through
- * {@link DUE_SOON_DAYS} days ahead, the week to the next Jour fixe. Both on the
- * office's calendar (`OFFICE_TIME_ZONE`), as the daily reminder counts.
- */
+export const LISTED_ISSUE_STATUSES = [...PROJECT_MARK_STATUSES, 'all'] as const
+export type ListedIssueStatus = (typeof LISTED_ISSUE_STATUSES)[number]
+
 export const PROJECT_MARK_DUE = ['overdue', 'soon'] as const
 export type ProjectMarkDue = (typeof PROJECT_MARK_DUE)[number]
 
-/** How far ahead „bald" looks, in calendar days after today. */
 export const DUE_SOON_DAYS = 7
 
-/**
- * The order of the page: `document` (by the document's name, then the mark's
- * number, so a page groups by document), or `due` (the earliest Frist first,
- * marks without one last, then as `document`).
- */
 export const PROJECT_MARK_ORDERS = ['document', 'due'] as const
 export type ProjectMarkOrder = (typeof PROJECT_MARK_ORDERS)[number]
 
-/** A page's size when the request names none, and the most one page holds. */
 export const PROJECT_MARKS_PAGE_SIZE = 50
 export const MAX_PROJECT_MARKS_PAGE = 100
 
-/** The longest `assignee` a request may name: `me`, or a user id. */
 const MAX_ASSIGNEE_ID = 200
 
-/** The longest cursor the route accepts; the service writes well under it (a name is at most 200 characters). */
 export const PROJECT_MARKS_CURSOR_MAX_LENGTH = 1200
 
-/** `assignee=me`: the reader. Anything else is a user id. */
-export const ASSIGNEE_ME = 'me'
-
-/** The filters, as the list and the Protokoll both take them. */
 const filterShape = {
   status: z.enum(PROJECT_MARK_STATUSES).default('open'),
-  assignee: z.string().trim().min(1).max(MAX_ASSIGNEE_ID).optional(),
-  due: z.enum(PROJECT_MARK_DUE).optional(),
+  assignee: z.string().trim().min(1).max(MAX_ASSIGNEE_ID).optional().describe(`Whose issues: \`${ME}\` for the caller, or a user id.`),
+  due: z.enum(PROJECT_MARK_DUE).optional().describe(`\`overdue\`, or \`soon\`: due within ${DUE_SOON_DAYS} days.`),
   order: z.enum(PROJECT_MARK_ORDERS).default('document'),
 }
 
-/** `GET /api/projects/{id}/annotations`: the filters, and the page. */
-export const projectMarksQuerySchema = z.object({
+export const issueListQuerySchema = z.object({
   ...filterShape,
+  anchor: z
+    .enum(ANNOTATION_ANCHORS)
+    .optional()
+    .describe('Only marks set on this: `view` a view of a building model, `page` a page, `passage` words of a text.'),
+  projectId: z.guid().optional().describe('One project. Leave it out for every project the person may open and the office’s shared documents.'),
+  status: z
+    .enum(LISTED_ISSUE_STATUSES)
+    .default('open')
+    .describe('`open` is the default; `proposed` waits for a person to accept; `all-live` is both; `all` adds the resolved and dismissed ones.'),
+  order: z.enum(PROJECT_MARK_ORDERS).optional().describe('Default: `document` in one project, `due` across projects.'),
+  since: sinceSchema('issues created, changed or answered'),
   limit: z.coerce.number().int().min(1).max(MAX_PROJECT_MARKS_PAGE).default(PROJECT_MARKS_PAGE_SIZE),
   cursor: z.string().min(1).max(PROJECT_MARKS_CURSOR_MAX_LENGTH).optional(),
 })
-export type ProjectMarksQuery = z.output<typeof projectMarksQuerySchema>
+export type IssueListQuery = z.output<typeof issueListQuerySchema>
 
-/** What the page asks for: the filters, every one optional. */
-export type ProjectMarksFilters = Partial<Pick<ProjectMarksQuery, 'status' | 'assignee' | 'due' | 'order'>>
+export type ProjectMarksFilters = Partial<{
+  status: ProjectMarkStatus
+  assignee: string
+  due: ProjectMarkDue
+  order: ProjectMarkOrder
+  anchor: AnnotationAnchor
+}>
 
-/** One row: a mark as a document's own list shows it, and the name of the document it sits on. */
+const ofProject = {
+  projectName: z.string().nullable().default(null),
+}
+
 export const projectMarkViewSchema = annotationViewSchema.extend({
-  /** The document's name as a person sees it (`documentDisplayName`). */
   documentName: z.string(),
+  projectId: z.string().nullable().default(null),
+  ...ofProject,
 })
 export type ProjectMarkView = z.infer<typeof projectMarkViewSchema>
 
+const listedProjectIssueSchema = projectIssueViewSchema.extend(ofProject)
+export type ListedProjectIssue = z.infer<typeof listedProjectIssueSchema>
+
+const count = z.number().int().min(0)
+
+const alsoWaitingSchema = z.object({ reviews: count, taskRuns: count, otherRequests: count })
+export type AlsoWaiting = z.infer<typeof alsoWaitingSchema>
+
 export const projectMarksResponseSchema = z.object({
   marks: z.array(projectMarkViewSchema),
-  /** Where the next page starts; null on the last one. */
+  issues: z.array(listedProjectIssueSchema).default([]),
   nextCursor: z.string().nullable(),
-  /**
-   * On the first page: whether any mark these filters select, on any page,
-   * sits on a document not every member of the project may open (a restricted
-   * folder, an upload held back). Its Protokoll quotes them, so it is not
-   * filed in the project root, which every member reads. Absent on a later page.
-   */
   restricted: z.boolean().optional(),
+  total: count.optional(),
+  issuesNotListed: count.optional(),
+  since: z.string().optional(),
+  alsoWaiting: alsoWaitingSchema.optional(),
 })
 export type ProjectMarksResponse = z.infer<typeof projectMarksResponseSchema>
 
-/** `GET /api/projects/{id}/annotations/export`: the list's filters, and the format. PDF by default. */
 export const projectProtocolQuerySchema = z.object({
   ...filterShape,
   format: z.enum(ANNOTATION_EXPORT_FORMATS).default('pdf'),
 })
 export type ProjectProtocolQuery = z.output<typeof projectProtocolQuerySchema>
 
-/** The most marks one project Protokoll carries; past it the export is refused, never cut. */
 export const PROJECT_PROTOCOL_MAX_MARKS = 1000
 
-const projectPath = (projectId: string) => `/api/projects/${encodeURIComponent(projectId)}/annotations`
+const ISSUES_PATH = '/api/issues'
 
-/** The filters as query parameters, leaving out what is the default, so a link reads as what it asks. */
 function filterParams(filters: ProjectMarksFilters): URLSearchParams {
   const query = new URLSearchParams()
   if (filters.status && filters.status !== 'open') query.set('status', filters.status)
@@ -123,19 +115,18 @@ const withQuery = (path: string, query: URLSearchParams) => {
   return text ? `${path}?${text}` : path
 }
 
-/** The list's URL: the filters, a page size, and where to start. */
 export function projectMarksHref(
   projectId: string,
   filters: ProjectMarksFilters = {},
   page: { limit?: number; cursor?: string | null } = {}
 ): string {
-  const query = filterParams(filters)
+  const query = new URLSearchParams([['projectId', projectId], ...filterParams(filters)])
+  if (filters.anchor) query.set('anchor', filters.anchor)
   if (page.limit !== undefined) query.set('limit', String(page.limit))
   if (page.cursor) query.set('cursor', page.cursor)
-  return withQuery(projectPath(projectId), query)
+  return withQuery(ISSUES_PATH, query)
 }
 
-/** The Protokoll's download link: the same filters as the list on screen. A GET, so the browser's own download handles it. */
 export function projectProtocolHref(
   projectId: string,
   filters: ProjectMarksFilters,
@@ -143,5 +134,5 @@ export function projectProtocolHref(
 ): string {
   const query = filterParams(filters)
   query.set('format', format)
-  return withQuery(`${projectPath(projectId)}/export`, query)
+  return withQuery(`/api/projects/${encodeURIComponent(projectId)}/annotations/export`, query)
 }

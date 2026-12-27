@@ -1,39 +1,11 @@
 'use client'
 
-/**
- * Dev preview for the closing debrief (docs/roadmap/office-experience.md, step
- * 3): the REAL `ProjectLifecycleCard`, whose close dialog (ADR-0098) carries the
- * REAL `ClosingDebrief` as its second step. Open it with „Projekt abschließen",
- * then „Weiter". The card's other states: `/dev/project-lifecycle`.
- *
- *   - default             — a project admin who may write the memory: the Vorhaben
- *                           is a suggestion read from the documents (with its
- *                           evidence and „Übernehmen"), the OIB edition is
- *                           suggested beside the fingerprint, the derived
- *                           Gebäudeklasse is open, a decision drawn from the
- *                           documents waits to be confirmed or dismissed, two
- *                           more decisions to confirm, a constraint a person
- *                           already pinned, and the lesson. „Aus den Unterlagen
- *                           erschließen" answers after 1.5 s with a fixed result.
- *   - `?variant=readonly` — a closer without `project:memory:write`: what stays,
- *                           and no control that would change it.
- *   - `?variant=empty`    — nothing recorded yet, and no profile at all.
- *   - `?variant=structure` — a Stützmauer: the class and the construction „trifft
- *                           nicht zu", not missing.
- *
- * A module-scope fetch shim (browser + dev only) answers the memory listing,
- * its two writes, the Steckbrief's „Wer war dabei" and the dialog's „Ausmisten" proposal (nothing to remove), so
- * confirming and recording are live; closing itself is refused, so the preview
- * stays open. Pinned to German, the product's primary
- * language (`docs/ux/visual-screenshots.md`).
- */
-
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 
 import { I18nProvider } from '@/i18n'
 import { answerProjectRecord } from '../_fixtures/project-record'
-import { ProjectLifecycleCard } from '@/features/projects/components/project-lifecycle-card'
+import { ProjectLifecycleGroup } from '@/features/projects/components/project-lifecycle-group'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { buildIntakeProfile } from '@/lib/project-profile/intake-profile'
 import type { ProjectAssumption, ProjectPrimitiveValue, ProjectProfile } from '@/lib/project-profile/types'
@@ -86,11 +58,9 @@ const MEMORY = [
   ),
 ]
 
-// Built by the intake's own producer, in the shape production stores.
 const built = (answers: Record<string, ProjectPrimitiveValue>): ProjectProfile =>
   buildIntakeProfile(answers, projectIntakeDefinitionV1, { buildings: [{ id: 'bldg1', name: 'Haupthaus' }] })
 
-/** A value the closing extraction read from a document, not yet a person's answer. */
 const suggested = (value: ProjectPrimitiveValue, reason: string): ProjectAssumption => ({
   value,
   status: 'unconfirmed',
@@ -109,11 +79,10 @@ const PROFILE: ProjectProfile = {
   }),
   assumptions: {
     work_type: suggested(['new_build'], 'Baubeschreibung.pdf, S. 2: „Neubau eines viergeschoßigen Wohnhauses“'),
-    oib_edition: suggested('2019', 'Einreichplan.pdf, S. 1: „Nachweis nach OIB-Richtlinien 2019“'),
+    'building_class@bldg1': suggested(4, 'Brandschutzkonzept.pdf, S. 3: „Gebäudeklasse 4“'),
   },
 }
 
-/** A Stützmauer: no Gebäudeklasse, no Bauweise to ask for. */
 const STRUCTURE = built({ A2_country: 'at', A2_land: 'tyrol', A5: ['new_build'], 'C1@bldg1': 'other' })
 
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
@@ -123,7 +92,6 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
     const real = window.fetch.bind(window)
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-      // „Wer war dabei": the Steckbrief of every variant, editable in the preview.
       const projectRecord = await answerProjectRecord(PROJECT, url, init)
       if (projectRecord) return projectRecord
       if (url === `/api/projects/${EMPTY}/memory`) return Response.json({ items: [] })
@@ -138,16 +106,13 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
         const body = JSON.parse(String(init?.body)) as { status?: string }
         return Response.json({ item: { ...found, ...(body.status ? { status: body.status } : { verification: 'user_confirmed' }) } })
       }
-      // Answered after a pause, as the BFF reads documents for a while; the fixture is not changed.
       if (url === `/api/projects/${PROJECT}/experience` && init?.method === 'POST') {
         await new Promise((resolve) => setTimeout(resolve, 1500))
         return Response.json({ suggested: 1, drafted: 1, documentsRead: ['Baubeschreibung.pdf', 'Bescheid.pdf'], error: null })
       }
-      // Accepting answers, but the fixture profile stays as it was rendered.
       if (url === `/api/projects/${PROJECT}/profile/patches` && init?.method === 'POST') {
         return Response.json({ profile: PROFILE })
       }
-      // The „Ausmisten" proposal the close dialog asks for first (ADR-0092): nothing to remove.
       if (url.endsWith('/cleanup/proposal')) return Response.json({ items: [], considered: 0, aiUsed: false, aiError: null })
       if (url.endsWith('/status')) return new Response('{}', { status: 409 })
       return real(input, init)
@@ -163,10 +128,11 @@ export default function ClosingDebriefDevPage(): JSX.Element {
   }, [])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main className="mx-auto max-w-3xl p-4 sm:p-8" data-testid="closing-debrief-preview">
-        <ProjectLifecycleCard
+        <ProjectLifecycleGroup
           key={variant}
+          projectName="Wohnbau Mariahilf"
           projectId={variant === 'empty' ? EMPTY : PROJECT}
           lifecycle={{
             status: 'active',

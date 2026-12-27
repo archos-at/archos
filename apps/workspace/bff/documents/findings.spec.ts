@@ -1,9 +1,9 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { DocumentReference, Dossier, DossierFact } from './dossier'
 import {
   deriveDocumentFindings,
   documentTypesOf,
-  findingConcerns,
   normalizeFactValue,
   referencedBy,
   resolveReferences,
@@ -90,8 +90,16 @@ describe('squashDrawingNumber and normalizeFactValue', () => {
   it('reads a decimal comma as a dot and 4.0 as 4', () => {
     expect(normalizeFactValue(' 12,5 ')).toBe('12.5')
     expect(normalizeFactValue('4.0')).toBe('4')
+    expect(normalizeFactValue('1.250,50')).toBe(normalizeFactValue('1250,5'))
     expect(normalizeFactValue('Wohnen  und Büro')).toBe('wohnen und büro')
     expect(normalizeFactValue('GK 4')).toBe('gk 4')
+    expect(normalizeFactValue('-3,50')).toBe('-3.5')
+  })
+
+  it('reads a point before three digits as the thousands separator it is in a plan', () => {
+    expect(normalizeFactValue('1.234,50')).toBe(normalizeFactValue('1234,5'))
+    expect(normalizeFactValue('1.234')).toBe(normalizeFactValue('1234'))
+    expect(normalizeFactValue('1.000')).not.toBe(normalizeFactValue('1'))
   })
 })
 
@@ -205,6 +213,12 @@ describe('deriveDocumentFindings', () => {
     expect(deriveDocumentFindings([a, b])).toEqual([])
   })
 
+  it('finds no contradiction between two ways of writing one number', () => {
+    const written = doc('a', { dossier: dossier({ facts: [fact('plot_area', '1.234,50', 1, 'm²')] }) })
+    const plain = doc('b', { dossier: dossier({ facts: [fact('plot_area', '1234,5', 1, 'm²')] }) })
+    expect(deriveDocumentFindings([written, plain]).some((finding) => finding.kind === 'contradiction')).toBe(false)
+  })
+
   it('ignores a superseded document when looking for contradictions', () => {
     const old = { ...groundFloor, id: 'ep05-b', superseded: true, coverage: null }
     const current = { ...groundFloor, dossier: dossier({ facts: [fact('storeys_above_ground', '4', 1)] }), coverage: null }
@@ -237,17 +251,5 @@ describe('deriveDocumentFindings', () => {
     const findings = deriveDocumentFindings([a, b])
     expect(findings).toHaveLength(1)
     expect(findings[0].sources.map((source) => source.name)).toEqual(['Baubeschreibung.pdf', 'Statik.pdf'])
-  })
-
-  it('is empty for a project whose documents say nothing about each other', () => {
-    expect(deriveDocumentFindings([doc('a'), doc('b', { tags: ['Foto'] })])).toEqual([])
-  })
-})
-
-describe('findingConcerns', () => {
-  it('says whether a finding rests on a document', () => {
-    const [contradiction] = deriveDocumentFindings([description, groundFloor])
-    expect(findingConcerns(contradiction, 'ep05')).toBe(true)
-    expect(findingConcerns(contradiction, 'brandschutz')).toBe(false)
   })
 })

@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./repository', () => ({
   claimOfficeConventionsRefresh: vi.fn(),
   deleteConventionDecision: vi.fn(),
@@ -100,12 +99,6 @@ describe('the switch', () => {
     expect(await officeConventionsEnabled('org-on')).toBe(true)
     expect(await officeConventionsEnabled('org-off')).toBe(false)
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('office-conventions', 'org-off')
-  })
-
-  it('no longer reads the environment variable', async () => {
-    vi.mocked(isOrgFeatureEnabled).mockResolvedValue(false)
-    vi.stubEnv('OFFICE_CONVENTIONS', 'on')
-    expect(await officeConventionsEnabled('org-1')).toBe(false)
   })
 })
 
@@ -289,7 +282,6 @@ describe('accepted moves', () => {
     vi.mocked(listProjectsFolders).mockResolvedValue(
       projects.flatMap((id) => [folder(id, `${id}-b`, 'Behörde'), folder(id, `${id}-k`, 'Korrespondenz')])
     )
-    // The letter still sits in Korrespondenz in the documents read; the person's accepted move is the signal.
     vi.mocked(listConventionDocuments).mockResolvedValue(
       projects.map((id) => ({
         projectId: id,

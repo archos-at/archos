@@ -1,40 +1,7 @@
 'use client'
 
-/**
- * The product tours: short, skippable walks for someone new — the org scope
- * right after they create their organization (`welcome`), and the inside of a
- * project right after they set up their first one (`project`). Which stops each
- * has, and why, is in `../lib/product-tour.ts`.
- *
- * Positioning, the spotlight and the overlay are bought, not built: NextStep
- * (`nextstepjs`, the maintained fork of Onborda) animates with the `motion`
- * package this app already ships and takes a custom card, so the tour is drawn
- * with our own {@link TourCard} instead of a restyled library default. What
- * this file owns is the product half: copy, when a tour starts, and what it
- * reports.
- *
- * WHEN IT RUNS. Three ways in, one start:
- *
- * - HAND-OVER: onboarding lands on `?tour=welcome`, the intake wizard's first
- *   save on `?tour=project` — the creator's road.
- * - FIRST VISIT: the server marks a tour `eligible` for someone new here who
- *   has not seen it — the joiner's road, since an invitation or a project role
- *   assignment passes through no URL of ours. Never on the intake wizard
- *   ({@link isSetupPage}).
- * - REPLAY: the account menu starts whichever tour belongs to the page it is
- *   opened on ({@link useStartProductTour}).
- *
- * Every start records the tour as seen in the reader's preferences, so a tour
- * starts by itself at most once per person.
- *
- * LAYOUT. NextStep wraps its children in two block `div`s. The shell is
- * `h-dvh` with its own scroll container, so wrapping it whole is harmless; the
- * one thing that must not happen is mounting NextStep as a flex SIBLING of the
- * chrome, where its `width: 100%` wrapper would take a share of the row.
- */
-
 import * as React from 'react'
-import { usePathname, useRouter } from 'next/navigation'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { NextStep, NextStepProvider, useNextStep, type CardComponentProps } from 'nextstepjs'
 import { useReducedMotion } from 'motion/react'
 
@@ -52,8 +19,8 @@ import {
   NO_TOURS,
   TOURS,
   TOUR_HOME,
-  TOUR_PLACEMENT_ATTRIBUTE,
   TOUR_SEEN_KEYS,
+  cardShiftY,
   isSetupPage,
   placeStops,
   requestedTour,
@@ -67,26 +34,20 @@ import {
   type TourId,
 } from '@/lib/onboarding/product-tour'
 import type { JSX } from 'react'
+import { settleAddress } from '@/shared/utils/settle-address'
 
-/** How long arrival waits for the page to render the tour's first anchor. */
 const ARRIVAL_TIMEOUT_MS = 5000
 const ARRIVAL_POLL_MS = 100
-/** A beat for the page to settle before a tour that waits for nothing. */
 const ARRIVAL_SETTLE_MS = 400
+const OPEN_DIALOG = '[role="dialog"]:not([aria-modal="false"]), [role="alertdialog"]'
+const OPEN_LAYER = `${OPEN_DIALOG}, [role="menu"]`
 
 const StartTourContext = React.createContext<(() => void) | null>(null)
-/** The running tour's placed stops, for the card to read its own sideways shift. */
 const PlacedStopsContext = React.createContext<readonly PlacedTourStop[]>([])
 
 export interface ProductTourProps extends TourFlags {
   children: React.ReactNode
-  /** Which tours start by themselves for this reader (server-decided). */
   eligible?: TourEligibility
-  /**
-   * Which tour belongs on a pathname. The product derives it from the route
-   * (`tourForPath`); the `/dev/product-tour` preview pins one so the real tour
-   * can run against fixtures on a `/dev` path.
-   */
   tourAt?: (pathname: string) => TourId | null
 }
 
@@ -98,12 +59,6 @@ export function ProductTour({ children, ...options }: ProductTourProps): JSX.Ele
   )
 }
 
-/**
- * Starts the tour that belongs to the current page, in place; from a page with
- * no tour, goes to the projects home and starts the welcome tour there. A
- * no-op outside {@link ProductTour}, so a menu rendered in a dev preview
- * without the shell does not crash.
- */
 export function useStartProductTour(): () => void {
   return React.useContext(StartTourContext) ?? noop
 }
@@ -122,25 +77,14 @@ function ProductTourRunner({
   const router = useRouter()
   const reduceMotion = useReducedMotion()
   const { startNextStep } = useNextStep()
-  // The phone shell (tab bar, drawer, search button) stands on the same `md`
-  // line the shell draws, and some stops have a phone variant for it.
+  const forgetPause = usePauseUnderDialogs(tourAt(pathname))
   const phone = useIsMobile()
   const t = useTranslations(onboardingCopy, 'tour')
   const [active, setActive] = React.useState<{ tour: TourId; stops: PlacedTourStop[] } | null>(null)
-  // Tours started in this tab. `eligible` came from the server when the frame
-  // was first rendered, and the frame does not re-render on navigation, so it
-  // goes stale the moment a tour starts; this is what keeps a first-visit
-  // tour from starting again on the next page of the same scope.
   const startedRef = React.useRef(new Set<TourId>())
-  // A replay asked for on a page with no tour of its own: carried across the
-  // navigation to the projects home in a ref, because the frame stays mounted.
-  // Not as `?tour=welcome` — that is the creator's hand-over URL, and it would
-  // greet a joiner who replays with "your organization is ready".
   const pendingReplayRef = React.useRef<TourId | null>(null)
   const here = tourAt(pathname)
 
-  // Both state updates land in one render, so NextStep sees the new steps on
-  // the same pass that opens the tour.
   const startHere = React.useCallback(
     (tour: TourId, handover: boolean) => {
       const reader = { canAccessOfficeShelf, canAccessInbox, canManageOrganization, handover, phone }
@@ -148,6 +92,7 @@ function ProductTourRunner({
         width: window.innerWidth,
         height: window.innerHeight,
       })
+      forgetPause()
       setActive({ tour, stops })
       startNextStep(tour)
       if (!startedRef.current.has(tour)) {
@@ -155,7 +100,7 @@ function ProductTourRunner({
         void patchUserPreferences({ [TOUR_SEEN_KEYS[tour]]: new Date().toISOString() })
       }
     },
-    [canAccessOfficeShelf, canAccessInbox, canManageOrganization, phone, startNextStep],
+    [canAccessOfficeShelf, canAccessInbox, canManageOrganization, phone, startNextStep, forgetPause],
   )
 
   const start = React.useCallback(() => {
@@ -167,10 +112,8 @@ function ProductTourRunner({
     router.push(TOUR_HOME)
   }, [here, router, startHere])
 
-  // Hand-over via `?tour=`, or a first visit the server marked eligible. Drop
-  // the parameter so a reload does not replay the tour, then wait for the page
-  // to render what the tour points at first.
-  const autoStart = here !== null && eligible[here] && !isSetupPage(pathname)
+  const search = useSearchParams()?.toString() ?? ''
+  const autoStart = here !== null && eligible[here] && !isSetupPage(pathname, search)
   React.useEffect(() => {
     const replay = pendingReplayRef.current
     if (replay && replay === here) {
@@ -179,7 +122,7 @@ function ProductTourRunner({
     }
     const requested = requestedTour(window.location.search)
     const handover = requested !== null && requested === here
-    if (requested) router.replace(withoutTourRequest(pathname, window.location.search), { scroll: false })
+    if (requested) settleAddress(() => router.replace(withoutTourRequest(pathname, window.location.search), { scroll: false }))
     const tour = handover ? requested : autoStart ? here : null
     if (!tour || (!handover && startedRef.current.has(tour))) return
     return waitForArrival(tour, () => startHere(tour, handover))
@@ -217,8 +160,6 @@ function ProductTourRunner({
         shadowRgb="0, 0, 0"
         shadowOpacity="0.32"
         cardTransition={reduceMotion ? motionInstant : motionDeliberate}
-        // The document never scrolls — the shell's `<main>` does — so the
-        // library's end-of-tour `window.scrollTo` would be a no-op at best.
         scrollToTop={false}
         disableConsoleLogs
         onComplete={(tour) => capturePosthog('product_tour_completed', { tour, stops: stopCount })}
@@ -238,40 +179,63 @@ function ProductTourRunner({
   )
 }
 
-/**
- * Run `start` once the page has rendered what the tour points at first — or
- * after a short settle for a tour whose anchors are already standing, or after
- * a timeout, so a slow page delays the tour rather than losing it. Returns the
- * cleanup for the effect that called it.
- */
-function waitForArrival(tour: TourId, start: () => void): () => void {
-  const anchor = ARRIVAL_ANCHOR[tour]
-  const startedAt = Date.now()
+function usePauseUnderDialogs(here: TourId | null): () => void {
+  const { currentTour, currentStep, isNextStepVisible, startNextStep, setCurrentStep, closeNextStep } = useNextStep()
+  const [paused, setPaused] = React.useState<{ tour: string; step: number } | null>(null)
+
+  React.useEffect(() => {
+    if (!isNextStepVisible || !currentTour) return
+    return pollUntil(
+      () => document.querySelector(OPEN_DIALOG) !== null,
+      () => {
+        setPaused({ tour: currentTour, step: currentStep })
+        closeNextStep()
+      },
+    )
+  }, [isNextStepVisible, currentTour, currentStep, closeNextStep])
+
+  React.useEffect(() => {
+    if (!paused) return
+    return pollUntil(
+      () => document.querySelector(OPEN_LAYER) === null,
+      () => {
+        setPaused(null)
+        if (paused.tour !== here) return
+        startNextStep(paused.tour)
+        setCurrentStep(paused.step)
+      },
+    )
+  }, [paused, here, startNextStep, setCurrentStep])
+
+  return React.useCallback(() => setPaused(null), [])
+}
+
+function pollUntil(reached: () => boolean, then: () => void): () => void {
   const timer = window.setInterval(() => {
-    const elapsed = Date.now() - startedAt
-    const ready = anchor ? locateAnchor(tourAnchorSelector(anchor)) !== null : elapsed >= ARRIVAL_SETTLE_MS
-    if (!ready && elapsed < ARRIVAL_TIMEOUT_MS) return
+    if (!reached()) return
     window.clearInterval(timer)
-    start()
+    then()
   }, ARRIVAL_POLL_MS)
   return () => window.clearInterval(timer)
 }
 
-/**
- * An anchor's box, or null when it is absent or not laid out (a closed drawer).
- *
- * The FIRST LAID-OUT match, not the first match: one stop can have two
- * elements, a rail entry and a phone tab, of which CSS hides one at any width.
- * The element may also say which edge it sits on ({@link TOUR_PLACEMENT_ATTRIBUTE}).
- */
+function waitForArrival(tour: TourId, start: () => void): () => void {
+  const anchors = ARRIVAL_ANCHOR[tour]
+  const startedAt = Date.now()
+  return pollUntil(() => {
+    const elapsed = Date.now() - startedAt
+    const ready =
+      anchors.length > 0
+        ? anchors.some((anchor) => locateAnchor(tourAnchorSelector(anchor)) !== null)
+        : elapsed >= ARRIVAL_SETTLE_MS
+    return (ready || elapsed >= ARRIVAL_TIMEOUT_MS) && document.querySelector(OPEN_LAYER) === null
+  }, start)
+}
+
 function locateAnchor(selector: string): AnchorBox | null {
   for (const element of Array.from(document.querySelectorAll(selector))) {
     const { left, right, top, bottom } = element.getBoundingClientRect()
-    if (!(right > left && bottom > top)) continue
-    const placement = element.getAttribute(TOUR_PLACEMENT_ATTRIBUTE)
-    return placement === 'above' || placement === 'below' || placement === 'beside'
-      ? { left, right, top, bottom, placement }
-      : { left, right, top, bottom }
+    if (right > left && bottom > top) return { left, right, top, bottom }
   }
   return null
 }
@@ -287,11 +251,16 @@ function ProductTourCard({
   skipTour,
 }: CardComponentProps): JSX.Element {
   const t = useTranslations(onboardingCopy, 'tour')
-  const shiftX = React.useContext(PlacedStopsContext)[currentStep]?.shiftX ?? 0
+  const placed = React.useContext(PlacedStopsContext)[currentStep]
+  const middleY = placed?.middleY
+  const cardRef = React.useRef<HTMLDivElement>(null)
+  const [shiftY, setShiftY] = React.useState(0)
+  React.useLayoutEffect(() => {
+    const height = cardRef.current?.offsetHeight
+    setShiftY(middleY === undefined || !height ? 0 : cardShiftY(middleY, height, window.innerHeight))
+  }, [middleY, currentStep])
   return (
-    // A card centred above a phone tab slides back on screen (`cardShift`);
-    // NextStep positions the box around this element and never clamps it.
-    <div style={shiftX ? { transform: `translateX(${shiftX}px)` } : undefined}>
+    <div ref={cardRef} style={shiftY ? { transform: `translateY(${shiftY}px)` } : undefined}>
     <TourCard
       title={step.title}
       step={currentStep}
@@ -313,32 +282,27 @@ function ProductTourCard({
   )
 }
 
-/**
- * A stop's body. Most are one paragraph; the shortcuts stop shows real keycaps,
- * and the Files-or-Archiv stop sets the two side by side, because "which one
- * does this document go in" is the question it exists to answer.
- */
 function StopBody({ stop }: { stop: PlacedTourStop }): JSX.Element {
   const t = useTranslations(onboardingCopy, 'tour')
-  if (stop.id === 'shortcuts') {
+  if (stop.id === 'search') {
     return (
       <div className="space-y-3">
-        <p>{t('stops.shortcuts.body')}</p>
+        <p>{t('stops.search.body')}</p>
         <dl className="space-y-2">
-          <TourDetailRow term={t('stops.shortcuts.palette')}>
+          <TourDetailRow term={t('stops.search.palette')}>
             <ShortcutKeys segments={[{ kind: 'chord', caps: [MOD, 'K'] }]} />
           </TourDetailRow>
-          <TourDetailRow term={t('stops.shortcuts.cheatsheet')}>
+          <TourDetailRow term={t('stops.search.cheatsheet')}>
             <ShortcutKeys segments={[{ kind: 'chord', caps: ['?'] }]} />
           </TourDetailRow>
         </dl>
       </div>
     )
   }
-  if (stop.id === 'filesOrOfficeShelf') {
+  if (stop.id === 'filesOrOfficeShelf' || stop.id === 'filesOrOfficeShelfPhone') {
     return (
       <div className="space-y-3">
-        <p>{t('stops.filesOrOfficeShelf.body')}</p>
+        <p>{t(`stops.${stop.id}.body`)}</p>
         <dl className="space-y-2.5">
           <TourDetailRow term={t('stops.filesOrOfficeShelf.filesTerm')} stacked>
             {t('stops.filesOrOfficeShelf.filesDetail')}
@@ -353,7 +317,6 @@ function StopBody({ stop }: { stop: PlacedTourStop }): JSX.Element {
   return <p>{t(`stops.${stop.id}.body`)}</p>
 }
 
-/** One term and its detail inside a stop: side by side, or stacked for prose. */
 function TourDetailRow({
   term,
   stacked = false,

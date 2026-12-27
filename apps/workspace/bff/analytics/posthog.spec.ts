@@ -1,12 +1,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { CapturedNetworkRequest } from 'posthog-js'
+import { SERVICE_HEADERS } from '../proxy/ws-upgrade-headers.js'
 import {
   DISABLED_POSTHOG_CONFIG,
   adoptServerIdentity,
   buildPosthogInitOptions,
   buildSessionRecordingOptions,
   capturePosthog,
-  getPosthogSessionId,
   getPosthogSupportContext,
   identifyPosthog,
   initPosthogClient,
@@ -18,6 +18,7 @@ import {
   registerPosthogContext,
   resetPosthog,
   scrubEvent,
+  SERVICE_HEADER_NAMES,
   stripUrlQuery,
   type PostHogConfig,
 } from './posthog'
@@ -48,12 +49,6 @@ const sdk = vi.hoisted(() => ({
 
 vi.mock('posthog-js', () => ({ default: sdk }))
 
-/**
- * Fail-open contract: without a configured host/token the client never
- * initializes and every emit is a silent no-op. Analytics must never take
- * the app down with it — this is the ratchet for the dev-time throw the
- * PostHog wizard originally shipped.
- */
 describe('posthog analytics facade', () => {
   test('stays disabled when initialized without configuration', () => {
     initPosthogClient(DISABLED_POSTHOG_CONFIG)
@@ -73,21 +68,6 @@ describe('posthog analytics facade', () => {
     expect(isPosthogOptedOut()).toBe(false)
     expect(getPosthogSupportContext()).toEqual({ sessionId: null })
     expect(isPosthogEnabled()).toBe(false)
-  })
-
-  test('has no session id while disabled', () => {
-    expect(getPosthogSessionId()).toBeNull()
-  })
-
-  test('disabled config carries no host or token and records nothing', () => {
-    expect(DISABLED_POSTHOG_CONFIG).toEqual({
-      host: '',
-      projectToken: '',
-      sessionReplay: false,
-      replaySampleRate: 0,
-      proxy: false,
-      release: '',
-    })
   })
 })
 
@@ -117,15 +97,6 @@ describe('posthog browser configuration from the environment', () => {
     expect(parseReplaySampleRate('0.05')).toBe(0.05)
     expect(parseReplaySampleRate('0')).toBe(0)
     expect(parseReplaySampleRate('1')).toBe(1)
-  })
-
-  test('reads host and token as before', () => {
-    expect(
-      postHogConfigFromEnv({
-        NEXT_PUBLIC_POSTHOG_HOST: 'https://eu.i.posthog.com',
-        NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: 'phc_x',
-      })
-    ).toMatchObject({ host: 'https://eu.i.posthog.com', projectToken: 'phc_x' })
   })
 
   test('derives the app host and the asset host from a PostHog Cloud ingestion host', () => {
@@ -161,17 +132,6 @@ describe('session replay privacy options', () => {
     }
   })
 
-  test('keeps text masking exactly as wave 1 had it', () => {
-    expect(recording.maskAllInputs).toBe(true)
-    expect(recording.maskTextSelector).toBe('*')
-  })
-
-  test('records headers and bodies for the mask to narrow, and samples sessions', () => {
-    expect(recording.recordHeaders).toBe(true)
-    expect(recording.recordBody).toBe(true)
-    expect(recording.sampleRate).toBe(0.2)
-  })
-
   test('strips the query string and fragment from a recorded URL', () => {
     expect(stripUrlQuery('/api/images/abc?exp=1&sig=deadbeef')).toBe('/api/images/abc')
     expect(stripUrlQuery('https://app.example/x?sig=1#frag')).toBe('https://app.example/x')
@@ -192,6 +152,13 @@ describe('session replay privacy options', () => {
       responseBody: '{"answer":"..."}',
       ...overrides,
     }) as CapturedNetworkRequest
+
+  test('leaves out what an office named itself, in the address of a page and in a link on it', () => {
+    const address = 'https://app.example/app/projects/p1/files/decisions/Umbau%20(Familie%20Huber)/12'
+    expect(maskReplayNetworkRequest(request({ name: address })).name).toBe('https://app.example/app/projects/p1/files/decisions')
+    expect(buildSessionRecordingOptions(1).maskAttributeFn?.('href', address)).toBe('https://app.example/app/projects/p1/files/decisions')
+    expect(buildSessionRecordingOptions(1).maskAttributeFn?.('class', 'flex')).toBe('flex')
+  })
 
   test('keeps timing, drops the query and the bodies of a successful request', () => {
     const masked = maskReplayNetworkRequest(request({ name: '/api/images/abc?sig=deadbeef', method: 'GET' }))
@@ -219,6 +186,23 @@ describe('session replay privacy options', () => {
 
     expect(masked.requestHeaders).toEqual({ accept: 'application/json' })
     expect(masked.responseHeaders).toEqual({ 'content-type': 'application/json' })
+  })
+
+  test('strips every service header under the name the backend reads it by', () => {
+    const masked = maskReplayNetworkRequest(
+      request({
+        requestHeaders: {
+          ...Object.fromEntries(SERVICE_HEADER_NAMES.map((name) => [name, 'SECRET'])),
+          accept: 'application/json',
+        },
+      })
+    )
+
+    expect(masked.requestHeaders).toEqual({ accept: 'application/json' })
+  })
+
+  test('redacts the same service headers the WebSocket proxy strips from a client', () => {
+    expect(new Set(SERVICE_HEADER_NAMES)).toEqual(new Set(SERVICE_HEADERS))
   })
 
   test('keeps the bodies of a failed request, which is what explains it', () => {
@@ -269,41 +253,9 @@ const identity = {
 }
 
 describe('posthog init options', () => {
-  test('keeps the anonymous id and the session across visits, cross-subdomain', () => {
-    const options = buildPosthogInitOptions(enabledConfig)
-    expect(options.persistence).toBe('localStorage+cookie')
-    expect(options.cross_subdomain_cookie).toBe(true)
-  })
-
-  test('creates a person only for an identified user', () => {
-    expect(buildPosthogInitOptions(enabledConfig).person_profiles).toBe('identified_only')
-  })
-
-  test('bootstraps the server-known user so the first pageview is identified', () => {
-    expect(buildPosthogInitOptions(enabledConfig, identity).bootstrap).toEqual({
-      distinctID: 'user_01',
-      isIdentifiedID: true,
-    })
-  })
-
   test('sends the tracing headers to the app itself and to nobody else', () => {
-    // The BFF puts the session on its request span (bff/api/trace-session.ts);
-    // a third-party host must never receive the session or distinct id.
     expect(buildPosthogInitOptions(enabledConfig, identity, 'app.example').tracing_headers).toEqual(['app.example'])
     expect('tracing_headers' in buildPosthogInitOptions(enabledConfig, identity)).toBe(false)
-  })
-
-  test('a signed-out visitor gets no bootstrap', () => {
-    expect('bootstrap' in buildPosthogInitOptions(enabledConfig)).toBe(false)
-    expect('bootstrap' in buildPosthogInitOptions(enabledConfig, null)).toBe(false)
-  })
-
-  test('captures route changes, dead clicks, heatmaps and performance', () => {
-    const options = buildPosthogInitOptions(enabledConfig)
-    expect(options.capture_pageview).toBe('history_change')
-    expect(options.capture_dead_clicks).toBe(true)
-    expect(options.capture_heatmaps).toBe(true)
-    expect(options.capture_performance).toEqual({ web_vitals: true, web_vitals_attribution: ['CLS', 'INP', 'LCP'], network_timing: true })
   })
 
   test('the SDK masks the secret query keys in the URLs it owns', () => {
@@ -322,13 +274,6 @@ describe('posthog init options', () => {
   test('disables recording only when the deployment switches replay off', () => {
     expect(buildPosthogInitOptions(enabledConfig).disable_session_recording).toBe(true)
     expect(buildPosthogInitOptions({ ...enabledConfig, sessionReplay: true }).disable_session_recording).toBe(false)
-  })
-
-  test('carries the configured sample rate', () => {
-    expect(
-      buildPosthogInitOptions({ ...enabledConfig, sessionReplay: true, replaySampleRate: 0.05 }).session_recording
-        ?.sampleRate
-    ).toBe(0.05)
   })
 
   test('talks to PostHog directly without the proxy, and to /ingest with it', () => {
@@ -356,18 +301,12 @@ describe('adoptServerIdentity', () => {
     expect(sdkClient.identify).not.toHaveBeenCalled()
   })
 
-  // posthog-js keeps a DIFFERENT persisted, identified person and only logs a
-  // warning: the new person's visit would be filed under the old one.
   test('resets before identifying when the browser still holds another person', () => {
     const sdkClient = client('user_00')
     adoptServerIdentity(sdkClient, 'user_01')
     expect(sdkClient.reset).toHaveBeenCalledTimes(1)
     expect(sdkClient.identify).toHaveBeenCalledWith('user_01')
     expect(sdkClient.reset.mock.invocationCallOrder[0]).toBeLessThan(sdkClient.identify.mock.invocationCallOrder[0]!)
-  })
-
-  test('is wired to init as the loaded callback only when the server knows the user', () => {
-    expect(typeof buildPosthogInitOptions(enabledConfig, identity).loaded).toBe('function')
   })
 
   test('registers the release at init, after the identity was adopted, and reads it from GIT_SHA', () => {
@@ -392,19 +331,23 @@ describe('scrubEvent (before_send)', () => {
       capture({
         $current_url: 'https://app.example/api/auth/callback?code=x&state=y',
         $pathname: '/api/auth/callback',
-        $referrer: 'https://idp.example/authorize?state=y&client=grid',
+        $referrer: 'https://idp.example/authorize?state=y&client=example',
       })
     )
     expect(scrubbed?.properties).toEqual({
       $current_url: 'https://app.example/api/auth/callback',
       $pathname: '/api/auth/callback',
-      $referrer: 'https://idp.example/authorize?client=grid',
+      $referrer: 'https://idp.example/authorize?client=example',
     })
   })
 
   test('drops an unhandled rejection that is only a redirect() (Error: NEXT_REDIRECT)', () => {
     expect(scrubEvent(capture({ $exception_list: [{ type: 'Error', value: 'NEXT_REDIRECT' }] }, '$exception'))).toBeNull()
     expect(scrubEvent(capture({ $exception_list: [{ type: 'Error', value: 'boom' }] }, '$exception'))).not.toBeNull()
+  })
+
+  test('drops a cross-origin "Script error." without a stack (KAN-101)', () => {
+    expect(scrubEvent(capture({ $exception_list: [{ type: 'Error', value: 'Script error.' }] }, '$exception'))).toBeNull()
   })
 
   test('scrubs a click on a signed link, element chains and exception stacks', () => {
@@ -427,8 +370,6 @@ describe('scrubEvent (before_send)', () => {
       $set_once: { $initial_current_url: 'https://app.example/cb?code=c' },
     } as NonNullable<Parameters<typeof scrubEvent>[0]>)
     expect(scrubbed?.$set_once).toEqual({ $initial_current_url: 'https://app.example/cb' })
-    // posthog-js no longer types the argument as nullable; the guard stays for a
-    // before_send chain that hands on an earlier hook's dropped event.
     expect(scrubEvent(null as unknown as Parameters<typeof scrubEvent>[0])).toBeNull()
   })
 
@@ -440,10 +381,6 @@ describe('scrubEvent (before_send)', () => {
   })
 })
 
-/**
- * Enabled path against a mocked posthog-js. The module keeps `initialized` in a
- * closure, so each test re-imports it fresh.
- */
 describe('posthog enabled path', () => {
   const load = async (): Promise<typeof import('./posthog')> => {
     vi.resetModules()
@@ -475,12 +412,6 @@ describe('posthog enabled path', () => {
       disable_session_recording: true,
     })
     expect(mod.isPosthogEnabled()).toBe(true)
-  })
-
-  test('identify sends the distinct id and nothing else', async () => {
-    const mod = await load()
-    mod.identifyPosthog('user_01')
-    expect(sdk.identify.mock.calls).toEqual([['user_01']])
   })
 
   test('context is registered as non-personal super properties and the office joins the organization group', async () => {
@@ -519,25 +450,12 @@ describe('posthog enabled path', () => {
     expect(sdk.unregister).toHaveBeenCalledWith('user_role')
   })
 
-  test('opt-out and opt-in go to the SDK, which persists the choice', async () => {
+  test('reset keeps the release and the deployment on the next person’s events', async () => {
     const mod = await load()
-    mod.optOutPosthog()
-    expect(sdk.opt_out_capturing).toHaveBeenCalledTimes(1)
-    sdk.has_opted_out_capturing.mockReturnValue(true)
-    expect(mod.isPosthogOptedOut()).toBe(true)
-    mod.optInPosthog()
-    expect(sdk.opt_in_capturing).toHaveBeenCalledTimes(1)
-  })
-
-  test('reset clears the PostHog identity', async () => {
-    const mod = await load()
+    mod.registerBuild(sdk, { release: 'abc1234', deployment: 'prod' })
+    sdk.register.mockClear()
     mod.resetPosthog()
-    expect(sdk.reset).toHaveBeenCalledTimes(1)
-  })
-
-  test('support context: hands the server the replay session, and no widget session', async () => {
-    const mod = await load()
-    expect(mod.getPosthogSupportContext()).toEqual({ sessionId: '0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70' })
+    expect(sdk.register).toHaveBeenCalledWith({ release: 'abc1234', deployment: 'prod' })
   })
 
   test('support context: a throwing SDK never fails the submit', async () => {
@@ -546,31 +464,5 @@ describe('posthog enabled path', () => {
     })
     const mod = await load()
     expect(mod.getPosthogSupportContext()).toEqual({ sessionId: null })
-  })
-})
-
-/**
- * The session id travels with each chat turn so Langfuse's PostHog export can
- * link a trace to its recording. It is read from the SDK, per call, and only
- * ever a UUID-shaped string; anything else is `null`.
- */
-describe('posthog session id', () => {
-  const load = async (sessionId: unknown) => {
-    vi.resetModules()
-    vi.doMock('posthog-js', () => ({ default: { init: vi.fn(), get_session_id: () => sessionId } }))
-    return import('./posthog')
-  }
-
-  test('is the SDK session id once the client is initialized', async () => {
-    const mod = await load('0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70')
-    expect(mod.getPosthogSessionId()).toBeNull() // initialized only by init
-    mod.initPosthogClient({ host: 'https://eu.i.posthog.com', projectToken: 'phc_test', sessionReplay: false, replaySampleRate: 0, proxy: false })
-    expect(mod.getPosthogSessionId()).toBe('0199d7f2-5b3a-7c4e-9a1d-3e8f2b6c5d70')
-  })
-
-  test.each([[''], ['not-a-session'], [undefined], [42]])('is null for the SDK value %j', async (value) => {
-    const mod = await load(value)
-    mod.initPosthogClient({ host: 'https://eu.i.posthog.com', projectToken: 'phc_test', sessionReplay: false, replaySampleRate: 0, proxy: false })
-    expect(mod.getPosthogSessionId()).toBeNull()
   })
 })

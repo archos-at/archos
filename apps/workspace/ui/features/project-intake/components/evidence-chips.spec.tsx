@@ -1,13 +1,9 @@
-/**
- * Evidence chips: a document chip is the chat's own source chip (project
- * provenance signal, hover peek, the same viewer), and the other evidence is
- * neutral because it is not a document source.
- */
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetSourcePreviewIndexCache } from '@/features/chat/components/source-preview/source-preview-index'
 import { setDocumentsByNameFetch } from '@/features/documents/lib/documents-by-name'
+import { registerViewerActionRunner, type ViewerActionCall } from '@/features/chat/lib/viewer-actions'
 import type { ProfileEvidence } from '@/lib/project-intake/types'
 import { citationOfEvidence, EvidenceChips, EvidenceProjectContext } from './evidence-chips'
 
@@ -66,49 +62,32 @@ describe('EvidenceChips', () => {
     expect(viewer).toHaveBeenLastCalledWith(
       expect.objectContaining({ open: true, fileName: 'Baubeschreibung.pdf', page: 3, highlight: QUOTE })
     )
-    // Resolved by name in the page's own project, not in whatever chat was last open.
     expect(JSON.parse(String(byName.mock.calls[0][1].body))).toEqual({ projectId: 'project-1', names: ['Baubeschreibung.pdf'] })
   })
 
-  it('shows the quote on hover without opening anything', async () => {
-    render(ui([document]))
-
-    await userEvent.hover(await screen.findByRole('button', { name: /Baubeschreibung\.pdf, p\. 3/ }))
-
-    expect(await screen.findByText(QUOTE)).toBeInTheDocument()
-    expect(screen.queryByRole('dialog', { name: 'viewer' })).toBeNull()
-  })
-
-  it('is the chat\'s project source chip: icon and words, and the viewer marks in the project colour', async () => {
-    render(ui([document]))
-    const chip = await screen.findByRole('button', { name: /Baubeschreibung\.pdf, p\. 3/ })
-
-    expect(chip.querySelector('svg')).not.toBeNull()
-    expect(chip).toHaveTextContent('Baubeschreibung.pdf, p. 3')
-    // Not the neutral chip the other evidence wears.
-    expect(chip.closest('[data-slot="chip"]')).toBeNull()
-
-    await userEvent.click(chip)
-    await waitFor(() =>
-      expect(viewer).toHaveBeenLastCalledWith(expect.objectContaining({ highlightColor: 'var(--source-project)' }))
+  it('opens a text file at the quote and names no page of it', async () => {
+    byName.mockImplementation(async () =>
+      new Response(
+        JSON.stringify({ documents: [{ id: 'doc-2', filename: 'Notiz.md', createdAt: '2026-10-14T08:30:00.000Z', contentType: 'text/markdown' }] }),
+        { status: 200 }
+      )
     )
-  })
+    const opened: ViewerActionCall[] = []
+    const release = registerViewerActionRunner({
+      hasRoom: () => true,
+      run: async (call) => {
+        opened.push(call)
+        return { outcome: 'shown', where: 'beside', undo: () => true }
+      },
+    })
+    render(ui([{ kind: 'document', fileName: 'Notiz.md', page: 3, quote: '**Sechs** Geschoße' }]))
 
-  it('keeps the address search, a derivation and the person\'s own answer neutral', () => {
-    render(
-      ui([
-        { kind: 'geocoder', provider: 'photon', label: 'Lacknergasse 12, 1170 Wien', resolvedAt: '2026-10-14T08:30:00.000Z' },
-        { kind: 'derivation', rule: 'building_class', citation: 'OIB', inputs: [] },
-        { kind: 'person', userId: 'u', at: '2026-10-14T08:30:00.000Z' },
-      ])
-    )
+    await userEvent.click(await screen.findByRole('button', { name: /Notiz\.md/ }))
 
-    const chips = screen.getByTestId('evidence-chips').querySelectorAll('[data-slot="chip"]')
-    expect(chips).toHaveLength(3)
-    for (const chip of chips) {
-      expect(chip.getAttribute('style') ?? '').not.toContain('--source-')
-      expect(chip.className).toMatch(/bg-muted/)
-    }
+    await waitFor(() => expect(opened).toHaveLength(1))
+    release()
+    expect(opened[0]).toMatchObject({ tool_call_name: 'highlight_passage', args: { document_id: 'doc-2', page: null, passage: '**Sechs** Geschoße' } })
+    expect(window.document.body.textContent).not.toMatch(/p\.\s*3/)
   })
 
   it('cites a project file at the page and passage, and a page-less one by its passage alone', () => {

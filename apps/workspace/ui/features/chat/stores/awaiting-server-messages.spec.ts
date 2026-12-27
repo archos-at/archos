@@ -1,13 +1,3 @@
-/**
- * A conversation whose messages this browser never loaded, across a reload.
- *
- * The server lists a conversation without its messages; its empty list means
- * "not here", and the upload-only cleanup must not read it as "none". The flag
- * that says so lived only in memory, and the next write stored the empty list
- * as `[]`: after a reload the key was present, the flag was gone, and opening
- * the conversation and leaving it before the history arrived deleted it on the
- * server (regression from the per-conversation storage, 2026-09).
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/features/layout/store', () => ({
@@ -18,10 +8,6 @@ vi.mock('@/features/layout/store', () => ({
       setEnabledDataSources: vi.fn(),
     }),
   },
-}))
-vi.mock('@/adapters/api/deep-research-client', () => ({
-  getJobStatus: vi.fn(),
-  cancelJob: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('@/features/documents/discard-session-resources', () => ({
   discardSessionDocumentsResources: vi.fn(),
@@ -34,13 +20,16 @@ const client = vi.hoisted(() => ({
   updateTitle: vi.fn().mockResolvedValue(undefined),
   delete: vi.fn().mockResolvedValue(undefined),
   listMessages: vi.fn(),
+  listReadableMessages: vi.fn(async function (this: { listMessages: (id: string) => Promise<unknown[]> }, id: string) {
+    return { messages: await this.listMessages(id) }
+  }),
   createMessage: vi.fn().mockResolvedValue({}),
-  createMessages: vi.fn(),
   newestFrameAge: vi.fn().mockResolvedValue(null),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({ conversationsClient: client }))
 
 import { useChatStore } from '../store'
+import { forgetSideLoads } from './session-server-sync'
 import type { Conversation } from '../types'
 import {
   chatIndexKey,
@@ -75,13 +64,11 @@ const serverListing = [
   },
 ]
 
-/** A reload: the in-memory flag is gone, and the store reads storage again. */
 const reload = async (id: string) => {
   clearAwaitingServerMessages(id)
   await useChatStore.persist.rehydrate()
 }
 
-/** Open `id`, and leave it for `s_open` before its history arrives. */
 const openAndLeaveBeforeTheHistory = async (id: string) => {
   let resolve!: (rows: unknown[]) => void
   client.listMessages.mockReturnValue(new Promise((r) => (resolve = r)))
@@ -93,6 +80,7 @@ const openAndLeaveBeforeTheHistory = async (id: string) => {
 
 describe('a conversation the server listed without its messages', () => {
   beforeEach(() => {
+    forgetSideLoads()
     localStorage.clear()
     vi.clearAllMocks()
     useChatStore.setState({
@@ -111,10 +99,8 @@ describe('a conversation the server listed without its messages', () => {
   it('stays awaiting across a reload, and is never deleted on the server', async () => {
     await useChatStore.getState().loadServerConversations()
     expect(isAwaitingServerMessages('s_srv')).toBe(true)
-    // Any later write: storage writes every conversation it has not written.
     useChatStore.getState().updateConversationTitle('s_open', 'renamed')
 
-    // Not loaded is not empty: no `[]` is stored for it, and the index names it.
     expect(localStorage.getItem(chatMessagesKey(STORE, 's_srv'))).toBeNull()
     const index = JSON.parse(localStorage.getItem(chatIndexKey(STORE))!)
     expect(index.state.awaitingServerMessages).toEqual(['s_srv'])
@@ -132,7 +118,6 @@ describe('a conversation the server listed without its messages', () => {
   it('reads a stored empty list as not loaded (storage the regression already wrote)', async () => {
     await useChatStore.getState().loadServerConversations()
     useChatStore.getState().updateConversationTitle('s_open', 'renamed')
-    // What the bug left behind: `[]` for it, and an index that does not name it.
     localStorage.setItem(chatMessagesKey(STORE, 's_srv'), '[]')
     const index = JSON.parse(localStorage.getItem(chatIndexKey(STORE))!)
     delete index.state.awaitingServerMessages
@@ -156,9 +141,25 @@ describe('a conversation the server listed without its messages', () => {
     expect(isAwaitingServerMessages('s_srv')).toBe(false)
     useChatStore.getState().selectConversation('s_open')
 
-    // Known to be empty now, on the server's word: the upload-only cleanup runs.
     await flush()
-    expect(client.delete).toHaveBeenCalledWith('s_srv')
+    expect(client.delete).toHaveBeenCalledWith('s_srv', { onlyIfEmpty: true })
+  })
+
+  it.each([
+    ['the thread of a task, which holds only the report', 's_task', { startedByAgent: true }],
+    ['a chat whose messages are locked for the reader', 's_locked', { contentLocked: true }],
+  ])('is kept when left: %s', async (_kind, id, row) => {
+    client.list.mockResolvedValue([{ ...serverListing[0], ...row, id }])
+    await useChatStore.getState().loadServerConversations()
+    client.listMessages.mockResolvedValue([])
+
+    useChatStore.getState().selectConversation(id)
+    await flush()
+    expect(useChatStore.getState().currentConversation?.id).toBe(id)
+    useChatStore.getState().startNewSessionDraft()
+
+    await flush()
+    expect(client.delete).not.toHaveBeenCalled()
   })
 
   it('is not discarded while its history is still being fetched', async () => {

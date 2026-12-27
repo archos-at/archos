@@ -1,12 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * `GET /api/projects/[id]/runs` — a project's task runs, one keyset page at a
- * time (ADR-0131). It absorbed one task's run history (`/jobs/[jobId]/runs`,
- * `?limit&offset`): the task is now the `taskId` filter, and a page continues
- * by `cursor`, never by offset.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
@@ -22,15 +16,17 @@ vi.mock('@/lib/auth/require-auth', () => ({
 
 vi.mock('@/lib/authz/feature-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/authz/feature-flags')>()),
-  requireSkillsEnabled: vi.fn().mockReturnValue(null),
-  requireTaskAutomationEnabled: vi.fn().mockReturnValue(null),
+  requireAutomationEnabled: vi.fn().mockReturnValue(null),
+  requireFeature: vi.fn().mockReturnValue(null),
 }))
 
 vi.mock('@/lib/tasks/service', () => ({
   listTaskRunViews: vi.fn(),
 }))
 
-import { requireTaskAutomationEnabled } from '@/lib/authz/feature-flags'
+vi.mock('@/lib/organizations/time-zone', () => ({ officeTimeZone: vi.fn(async () => 'Europe/Vienna') }))
+
+import { FEATURE_FLAGS, requireAutomationEnabled, requireFeature } from '@/lib/authz/feature-flags'
 import { listTaskRunViews } from '@/lib/tasks/service'
 import { GET } from './route'
 
@@ -48,14 +44,6 @@ beforeEach(() => {
 })
 
 describe('GET /api/projects/[id]/runs', () => {
-  it('answers { runs, nextCursor } with the default page of 50', async () => {
-    const response = await get()
-
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ runs: [], nextCursor: null })
-    expect(listTaskRunViews).toHaveBeenCalledWith(expect.anything(), PROJECT, { limit: 50 })
-  })
-
   it('passes the task, status, review filters and the cursor through, parsed', async () => {
     await get(`?taskId=${TASK}&status=failed&review=none&limit=25&cursor=abc`)
 
@@ -65,7 +53,14 @@ describe('GET /api/projects/[id]/runs', () => {
       taskId: TASK,
       status: 'failed',
       review: 'none',
+      since: null,
     })
+  })
+
+  it('reads the runs since a day of the office', async () => {
+    await get('?since=2026-10-01')
+
+    expect(listTaskRunViews).toHaveBeenCalledWith(expect.anything(), PROJECT, { limit: 50, since: { day: '2026-10-01', timeZone: 'Europe/Vienna' } })
   })
 
   it('refuses a status outside the run vocabulary, a limit past the ceiling and an offset-era id', async () => {
@@ -75,12 +70,29 @@ describe('GET /api/projects/[id]/runs', () => {
     expect(listTaskRunViews).not.toHaveBeenCalled()
   })
 
-  it('reads one task’s history without the task-automation gate, as the schedule drawer always did', async () => {
-    vi.mocked(requireTaskAutomationEnabled).mockReturnValue(
+  it('reads no task history while task automation is off, a single task’s included', async () => {
+    vi.mocked(requireAutomationEnabled).mockReturnValue(
       Response.json({ error: 'feature-disabled' }, { status: 403 }),
     )
 
-    expect((await get(`?taskId=${TASK}`)).status).toBe(200)
+    expect((await get(`?taskId=${TASK}`)).status).toBe(403)
     expect((await get()).status).toBe(403)
+  })
+
+  it('lists the deep-research runs under the deep-research entitlement, not the task gates', async () => {
+    vi.mocked(requireAutomationEnabled).mockReturnValue(
+      Response.json({ error: 'feature-disabled' }, { status: 403 }),
+    )
+
+    expect((await get('?kind=deep-research')).status).toBe(200)
+    expect(requireFeature).toHaveBeenCalledWith(expect.anything(), FEATURE_FLAGS.deepResearch)
+    expect(listTaskRunViews).toHaveBeenCalledWith(expect.anything(), PROJECT, { limit: 50, kind: 'deep-research', since: null })
+  })
+
+  it('answers 403 for deep-research runs where the organization has no deep research', async () => {
+    vi.mocked(requireFeature).mockReturnValue(Response.json({ code: 'feature_disabled' }, { status: 403 }) as never)
+
+    expect((await get('?kind=deep-research')).status).toBe(403)
+    expect(listTaskRunViews).not.toHaveBeenCalled()
   })
 })

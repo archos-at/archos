@@ -1,3 +1,4 @@
+// @vitest-environment node
 // @disk-inputs: ../../tests/fixtures/revision_series_cases.json
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -11,11 +12,6 @@ import {
   revisionSeriesKeyOf,
 } from './revision-series'
 
-/**
- * The cases are shared with the agent's Python parser
- * (`tests/knowledge_layer_tests/test_revision_series.py`): one file, so the folder
- * brief and `list_files` cannot read the same file name differently.
- */
 interface Cases {
   parse: { name: string; key: string | null; index: [string, string] | null; date: string | null }[]
   series: {
@@ -98,6 +94,18 @@ describe('findRevisionCandidate', () => {
     expect(findRevisionCandidate('Schnitt_2026-07-01.pdf', [doc('Schnitt_2026-08-01.pdf')])).toMatchObject({ newer: false })
   })
 
+  it.each([
+    ['Schnitt_2026-09-01.pdf', 'Schnitt_2026-08-01.pdf', false],
+    ['Schnitt_Index_B_2026-09-01.pdf', 'Schnitt_Index_B_2026-08-01.pdf', false],
+    ['Schnitt_Index_A_2026-09-01.pdf', 'Schnitt_2026-08-01.pdf', false],
+    ['Schnitt_Index_1_2026-09-01.pdf', 'Schnitt_Index_A_2026-08-01.pdf', false],
+    ['Schnitt_Index_C_2026-09-01.pdf', 'Schnitt_Index_B_2026-08-01.pdf', true],
+    ['Schnitt_Index_C_2026-07-01.pdf', 'Schnitt_Index_B_2026-08-01.pdf', true],
+    ['Schnitt_Index_10.pdf', 'Schnitt_Index_9.pdf', true],
+  ])('ticks %s after %s only for a higher index: %s', (dropped, held, ticked) => {
+    expect(findRevisionCandidate(dropped, [doc(held)])).toMatchObject({ newer: true, higherIndex: ticked, unambiguous: ticked })
+  })
+
   it('has no candidate for a name the shelf already holds, in either Unicode form: that is a new version', () => {
     expect(
       findRevisionCandidate('Küche_Index_C.pdf'.normalize('NFC'), [
@@ -105,6 +113,22 @@ describe('findRevisionCandidate', () => {
         doc('Küche_Index_B.pdf'),
       ]),
     ).toBeNull()
+  })
+
+  it('has no candidate when the drop folder holds the name in another case: that is a new version too', () => {
+    const plans = { filename: 'kueche_index_c.PDF', createdAt: null, folderId: 'folder-plans' }
+
+    expect(findRevisionCandidate('Kueche_Index_C.pdf', [plans, doc('Kueche_Index_B.pdf')], 'folder-plans')).toBeNull()
+  })
+
+  it('reads the same name in ANOTHER folder as a different document, never as this one’s version', () => {
+    const elsewhere = { filename: 'Kueche_Index_C.pdf', createdAt: null, folderId: 'folder-archive' }
+    const older = { filename: 'Kueche_Index_B.pdf', createdAt: null, folderId: 'folder-plans' }
+
+    const found = findRevisionCandidate('Kueche_Index_C.pdf', [elsewhere, older], 'folder-plans')
+
+    expect(found?.candidates.map((candidate) => candidate.item)).toEqual([older])
+    expect(found).toMatchObject({ newer: true, unambiguous: true })
   })
 
   it('has no candidate across formats, across series, or for a name without a series', () => {

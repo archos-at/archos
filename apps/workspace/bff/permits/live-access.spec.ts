@@ -1,14 +1,8 @@
 /**
  * @vitest-environment node
  */
-/**
- * Who may be served a permit record, judged from the document's live folder
- * against the project's folder tree, never from the restriction stored on the
- * record (`live-access.ts`).
- */
 import { describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/folder-access', async () => ({
   ...(await vi.importActual<typeof import('@/lib/authz/folder-access-rule')>('@/lib/authz/folder-access-rule')),
   loadCustomFolderTree: vi.fn(),

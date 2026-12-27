@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-15
+improvements:
+  - >
+    Word documents, workbooks, slide decks and PDFs the agent makes now share
+    one look, set in General Sans with the same colours, type sizes and page
+    margins. A report and the slides that go with it read as the work of one
+    office, and captions and chart colours are always dark enough to read.

@@ -22,7 +22,7 @@ const input = (patch: Partial<FilingPlanInput> = {}): FilingPlanInput => ({
   basis: 'name',
   shelf: 'project',
   documents: DOCUMENTS,
-  batchFilenames: DOCUMENTS.map((document) => document.filename),
+  batch: DOCUMENTS,
   judged: true,
   moves: [],
   restrictedDocumentIds: new Set(),
@@ -62,13 +62,13 @@ describe('planFiling', () => {
       basis: 'name',
       new_folder: null,
       operations: [
-        { document: 'MA37_Bescheid.pdf', source: 'project', target_folder: 'Bescheide', reason: 'd1 gehört nach Bescheide.' },
-        { document: 'EG.pdf', source: 'project', target_folder: 'Bescheide', reason: 'd3 gehört nach Bescheide.' },
+        { document: 'MA37_Bescheid.pdf', document_id: 'd1', source: 'project', target_folder: 'Bescheide', reason: 'd1 gehört nach Bescheide.' },
+        { document: 'EG.pdf', document_id: 'd3', source: 'project', target_folder: 'Bescheide', reason: 'd3 gehört nach Bescheide.' },
       ],
     })
   })
 
-  it('names the new folder a convention would create, and files the Büroablage as buero', () => {
+  it('names the new folder a convention would create, and files the Bürobibliothek as buero', () => {
     const plan = planFiling(
       input({
         shelf: 'office_shelf',
@@ -81,6 +81,7 @@ describe('planFiling', () => {
         operations: [
           {
             document: 'Fristerstreckung.pdf',
+            document_id: 'd2',
             source: 'office',
             target_folder: 'Korrespondenz',
             reason: 'd2 gehört nach Korrespondenz.',
@@ -94,7 +95,7 @@ describe('planFiling', () => {
 
   it('splits a folder with more than eight files into proposals of eight', () => {
     const many = Array.from({ length: 10 }, (_, index) => ({ id: `m${index}`, filename: `Bescheid ${index}.pdf` }))
-    const plan = planFiling(input({ documents: many, moves: many.map((document) => move(document.id, 'Bescheide')) }))
+    const plan = planFiling(input({ documents: many, batch: many, moves: many.map((document) => move(document.id, 'Bescheide')) }))
     expect(plan.create.map((payload) => payload.operations.length)).toEqual([8, 2])
   })
 
@@ -163,6 +164,61 @@ describe('planFiling', () => {
     expect(plan.create).toEqual([])
   })
 
+  it('keeps a name suggestion whose judged files are confirmed while one of its files could not be read', () => {
+    const plan = planFiling(
+      input({
+        basis: 'content',
+        documents: DOCUMENTS.slice(0, 2),
+        moves: [move('d1', 'Bescheide'), move('d2', 'Bescheide')],
+        record: [
+          recorded('p-name', 'proposed', [
+            ['MA37_Bescheid.pdf', 'Bescheide'],
+            ['Fristerstreckung.pdf', 'Bescheide'],
+            ['EG.pdf', 'Bescheide'],
+          ]),
+        ],
+      })
+    )
+    expect(plan).toEqual({ create: [], withdraw: [] })
+  })
+
+  it('proposes the files nobody judged again when the rest of their suggestion is withdrawn', () => {
+    const plan = planFiling(
+      input({
+        basis: 'content',
+        documents: DOCUMENTS.slice(0, 2),
+        moves: [move('d1', 'Bescheide'), move('d2', 'Korrespondenz')],
+        record: [
+          recorded('p-name', 'proposed', [
+            ['MA37_Bescheid.pdf', 'Bescheide'],
+            ['Fristerstreckung.pdf', 'Bescheide'],
+            ['EG.pdf', 'Bescheide'],
+          ]),
+        ],
+      })
+    )
+    expect(plan.withdraw).toEqual(['p-name'])
+    expect(
+      plan.create.map((payload) => [payload.basis, payload.operations[0].target_folder, payload.operations.map((item) => item.document)])
+    ).toEqual([
+      ['name', 'Bescheide', ['EG.pdf']],
+      ['content', 'Bescheide', ['MA37_Bescheid.pdf']],
+      ['content', 'Korrespondenz', ['Fristerstreckung.pdf']],
+    ])
+  })
+
+  it('withdraws the suggestion for a file that may no longer be filed', () => {
+    const plan = planFiling(
+      input({
+        basis: 'content',
+        documents: DOCUMENTS.slice(0, 2),
+        restrictedDocumentIds: new Set(['d3']),
+        record: [recorded('p-norm', 'proposed', [['EG.pdf', 'Bescheide']])],
+      })
+    )
+    expect(plan).toEqual({ create: [], withdraw: ['p-norm'] })
+  })
+
   it('never withdraws a chat proposal, one being applied, or anything while the judgement failed', () => {
     const record = [
       recorded('p-chat', 'proposed', [['EG.pdf', 'Bescheide']], { originConversationId: 'conv-1' }),
@@ -172,6 +228,67 @@ describe('planFiling', () => {
     expect(planFiling(input({ basis: 'content', judged: false, record: [recorded('p', 'proposed', [['EG.pdf', 'X']])] }))).toEqual({
       create: [],
       withdraw: [],
+    })
+  })
+
+  describe('two documents of one name in different folders of the batch', () => {
+    const PAIR = [
+      { id: 'entwurf', filename: 'Plan.pdf' },
+      { id: 'einreichung', filename: 'Plan.pdf' },
+    ]
+    const recordedById = (id: string, status: 'proposed' | 'dismissed', documentId: string, target: string, extra: Partial<RecordedProposal> = {}) => ({
+      ...recorded(id, status, [['Plan.pdf', target]], extra),
+      payload: {
+        operation: 'move' as const,
+        operations: [{ document: 'Plan.pdf', document_id: documentId, source: 'project' as const, target_folder: target }],
+        basis: 'name' as const,
+      },
+    })
+
+    it('names each document by its id in the proposal, so the applier moves that one', () => {
+      const plan = planFiling(input({ documents: PAIR, batch: PAIR, moves: [move('entwurf', 'Entwurf'), move('einreichung', 'Einreichung')] }))
+      expect(plan.create.flatMap((payload) => payload.operations.map((item) => [item.document_id, item.target_folder]))).toEqual([
+        ['entwurf', 'Entwurf'],
+        ['einreichung', 'Einreichung'],
+      ])
+    })
+
+    it('lets an open proposal for one of them cover that one only', () => {
+      const plan = planFiling(
+        input({
+          documents: PAIR,
+          batch: PAIR,
+          moves: [move('entwurf', 'Entwurf'), move('einreichung', 'Einreichung')],
+          record: [recordedById('p-open', 'proposed', 'entwurf', 'Entwurf')],
+        })
+      )
+      expect(plan.create.flatMap((payload) => payload.operations.map((item) => item.document_id))).toEqual(['einreichung'])
+    })
+
+    it('remembers a dismissal for the document it was made on, not for its namesake', () => {
+      const plan = planFiling(
+        input({
+          documents: PAIR,
+          batch: PAIR,
+          moves: [move('entwurf', 'Archiv'), move('einreichung', 'Archiv')],
+          record: [recordedById('p-no', 'dismissed', 'entwurf', 'Archiv')],
+        })
+      )
+      expect(plan.create.flatMap((payload) => payload.operations.map((item) => item.document_id))).toEqual(['einreichung'])
+    })
+
+    it('withdraws a content-revisable suggestion for one of them by its id, whatever its namesake is judged to need', () => {
+      const plan = planFiling(
+        input({
+          basis: 'content',
+          documents: PAIR,
+          batch: PAIR,
+          moves: [move('entwurf', 'Entwurf'), move('einreichung', 'Einreichung')],
+          record: [recordedById('p-name', 'proposed', 'einreichung', 'Einreichung'), recordedById('p-stale', 'proposed', 'entwurf', 'Einreichung')],
+        })
+      )
+      expect(plan.withdraw).toEqual(['p-stale'])
+      expect(plan.create.flatMap((payload) => payload.operations.map((item) => item.document_id))).toEqual(['entwurf'])
     })
   })
 

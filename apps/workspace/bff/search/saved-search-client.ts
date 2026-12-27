@@ -1,11 +1,5 @@
-/**
- * The browser's door to saved searches (`/api/search/saved`): a person's own
- * searches, and the ones colleagues shared within the office.
- *
- * The shapes are the routes' own (`./saved-search-wire`).
- */
-
-import type { SavedSearchView } from './saved-search-wire'
+import { collectPages, MAX_PAGE_LIMIT } from '@/lib/api/offset-page'
+import type { SavedSearchDisplay, SavedSearchListResponse, SavedSearchView } from './saved-search-wire'
 import type { SearchBody, SearchScopeQuery } from './search-wire'
 
 export type { SavedSearchView }
@@ -14,6 +8,7 @@ export interface SavedSearchDraft {
   name: string
   scope: SearchScopeQuery
   query: SearchBody
+  display?: SavedSearchDisplay
   shared: boolean
 }
 
@@ -33,8 +28,11 @@ async function read<T>(response: Response): Promise<T> {
 }
 
 export async function listSavedSearches(): Promise<SavedSearchView[]> {
-  const body = await read<{ savedSearches: SavedSearchView[] }>(await fetch(BASE))
-  return body.savedSearches
+  return collectPages(async (cursor) => {
+    const query = new URLSearchParams({ limit: String(MAX_PAGE_LIMIT), ...(cursor ? { cursor } : {}) })
+    const page = await read<SavedSearchListResponse>(await fetch(`${BASE}?${query}`))
+    return { items: page.savedSearches, nextCursor: page.nextCursor }
+  })
 }
 
 export async function createSavedSearch(draft: SavedSearchDraft): Promise<SavedSearchView> {

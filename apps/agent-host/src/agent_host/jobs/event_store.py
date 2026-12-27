@@ -1,56 +1,19 @@
-"""Event store for real-time SSE streaming.
-
-Uses async SQLAlchemy with psycopg (psycopg3) for PostgreSQL - the same driver
-used by LangGraph checkpointer, reducing dependency footprint.
-"""
-
 from __future__ import annotations
 
-import asyncio
 import logging
 import threading
-import time
 from collections.abc import Sequence
+from contextlib import suppress
 from typing import Any
 
 from agent.common.db_utils import ensure_schema
-from agent.common.db_utils import lock_schema
-from agent.common.db_utils import normalize_db_url as _normalize_db_url
 from agent.common.db_utils import redact_db_url
+from agent.knowledge.document_metadata_store import DocumentMetadataStore
 
 logger = logging.getLogger(__name__)
 
 
-class SQLAlchemyPoolFilter(logging.Filter):
-    """
-    Filter to suppress expected CancelledError exceptions from SQLAlchemy pool.
-
-    These occur normally when SSE clients disconnect and async tasks are cancelled.
-    The errors are benign but noisy in logs.
-    """
-
-    def filter(self, record: logging.LogRecord) -> bool:
-        if record.levelno >= logging.ERROR:
-            msg = str(record.getMessage())
-            if "CancelledError" in msg or "Exception terminating connection" in msg:
-                return False
-        return True
-
-
-def configure_sqlalchemy_logging():
-    """Apply filter to suppress expected async cancellation errors."""
-    pool_logger = logging.getLogger("sqlalchemy.pool")
-    pool_logger.addFilter(SQLAlchemyPoolFilter())
-
-
-configure_sqlalchemy_logging()
-
-ENGINE_CACHE_TTL_SECONDS = 3600
-ENGINE_CACHE_MAX_SIZE = 10
-
-
 def _create_job_events_table(conn) -> None:
-    """Create ``job_events`` and its indexes over a live sync connection (the caller commits, under the schema lock)."""
     from sqlalchemy import Column
     from sqlalchemy import DateTime
     from sqlalchemy import Index
@@ -79,7 +42,6 @@ def _create_job_events_table(conn) -> None:
 def _events_query(
     job_id: str, after_id: int, limit: int, event_types: Sequence[str] | None
 ) -> tuple[Any, dict[str, Any]]:
-    """The page-of-events SELECT, narrowed to ``event_types`` when given."""
     from sqlalchemy import bindparam
     from sqlalchemy import text
 
@@ -93,8 +55,6 @@ def _events_query(
             ),
             params,
         )
-    # Two literal statements rather than one with a spliced clause: nothing
-    # but bound parameters ever reaches the SQL text.
     params["event_types"] = list(event_types)
     statement = text(
         "SELECT id, event_data FROM job_events "
@@ -105,260 +65,38 @@ def _events_query(
 
 
 class EventStore:
-    """
-    Event store for real-time SSE streaming using SQLAlchemy.
-
-    Uses SQLAlchemy with psycopg (psycopg3) for PostgreSQL, consolidating
-    on the same driver used by LangGraph checkpointer.
-
-    Features:
-    - Automatic SQLite/PostgreSQL support based on db_url
-    - Connection pooling with TTL-based cache management
-    - Both sync and async operations supported
-
-    PostgreSQL deployments use LISTEN/NOTIFY for real-time push-based events.
-    SQLite deployments use polling (SQLite doesn't support pub-sub).
-    """
-
-    _async_engine_cache: dict[str, tuple[Any, float]] = {}
-    _sync_engine_cache: dict[str, tuple[Any, float]] = {}
-    _cache_lock = threading.Lock()
     _tables_initialized: set[str] = set()
 
     def __init__(self, db_url: str = "sqlite+aiosqlite:///./jobs.db", job_id: str | None = None):
         self.db_url = db_url
         self.job_id = job_id
-        self._is_postgres = db_url.startswith("postgres")
         self._sync_engine = self._get_or_create_sync_engine(db_url)
-        self._ensure_table_sync()
+        self._ensure_table_exists(db_url)
 
     @classmethod
     def _get_or_create_sync_engine(cls, db_url: str):
-        """Get or create a sync SQLAlchemy engine with TTL-based caching."""
-        with cls._cache_lock:
-            cls._cleanup_stale_engines(cls._sync_engine_cache)
-
-            if db_url in cls._sync_engine_cache:
-                engine, _ = cls._sync_engine_cache[db_url]
-                cls._sync_engine_cache[db_url] = (engine, time.monotonic())
-                return engine
-
-            from sqlalchemy import create_engine
-
-            normalized_url = _normalize_db_url(db_url, async_mode=False)
-            connect_args = {}
-            if normalized_url.startswith("sqlite"):
-                connect_args = {"check_same_thread": False, "timeout": 30}
-            else:
-                try:
-                    import psycopg  # noqa: F401
-                except ImportError as e:
-                    raise ImportError(
-                        "PostgreSQL support requires psycopg (v3). "
-                        "Install with: pip install 'agent-host[postgres]' or pip install 'psycopg[binary]'"
-                    ) from e
-
-            engine = create_engine(
-                normalized_url,
-                pool_pre_ping=True,
-                pool_size=5,
-                max_overflow=10,
-                pool_recycle=1800,
-                connect_args=connect_args,
-            )
-            cls._sync_engine_cache[db_url] = (engine, time.monotonic())
-            logger.debug("Created sync engine for %s", redact_db_url(db_url))
-            return engine
-
-    @classmethod
-    def _get_or_create_async_engine(cls, db_url: str):
-        """Get or create an async SQLAlchemy engine with TTL-based caching."""
-        with cls._cache_lock:
-            cls._cleanup_stale_engines(cls._async_engine_cache)
-
-            if db_url in cls._async_engine_cache:
-                engine, _ = cls._async_engine_cache[db_url]
-                cls._async_engine_cache[db_url] = (engine, time.monotonic())
-                return engine
-
-            from sqlalchemy.ext.asyncio import create_async_engine
-
-            normalized_url = _normalize_db_url(db_url, async_mode=True)
-
-            engine = create_async_engine(
-                normalized_url,
-                pool_pre_ping=True,
-                pool_size=5,
-                max_overflow=10,
-                pool_recycle=1800,
-            )
-            cls._async_engine_cache[db_url] = (engine, time.monotonic())
-            logger.debug("Created async engine for %s", redact_db_url(db_url))
-            return engine
-
-    @classmethod
-    def _cleanup_stale_engines(cls, cache: dict[str, tuple[Any, float]]):
-        """Remove engines that haven't been used recently."""
-        now = time.monotonic()
-        stale_keys = [key for key, (_, last_used) in cache.items() if now - last_used > ENGINE_CACHE_TTL_SECONDS]
-        for key in stale_keys:
-            engine, _ = cache.pop(key, (None, 0))
-            if engine:
-                cls._dispose_engine(engine, log_debug_key=key)
-
-        if len(cache) > ENGINE_CACHE_MAX_SIZE:
-            sorted_entries = sorted(cache.items(), key=lambda x: x[1][1])
-            for key, (engine, _) in sorted_entries[: len(sorted_entries) - ENGINE_CACHE_MAX_SIZE]:
-                cache.pop(key, None)
-                if engine:
-                    cls._dispose_engine(engine, log_debug_key=key)
-
-    @classmethod
-    def _dispose_engine(cls, engine: Any, log_debug_key: str | None = None) -> None:
-        """Dispose a sync or async SQLAlchemy engine safely."""
-        try:
-            dispose_result = engine.dispose()
-        except RuntimeError, OSError:
-            return
-        except Exception:
-            logger.exception("Failed to dispose engine")
-            return
-
-        if log_debug_key:
-            logger.debug("Disposed stale engine for %s", redact_db_url(log_debug_key))
-
-        if asyncio.iscoroutine(dispose_result):
-            try:
-                loop = asyncio.get_running_loop()
-            except RuntimeError:
-                try:
-                    asyncio.run(dispose_result)
-                except RuntimeError, OSError:
-                    pass
-            else:
-                loop.create_task(dispose_result)
+        return DocumentMetadataStore._get_or_create_sync_engine(db_url)
 
     @classmethod
     async def dispose_all_engines_async(cls):
-        """Dispose all cached engines (async-safe shutdown)."""
-        async_engines: list[Any] = []
-        with cls._cache_lock:
-            for _, (engine, _) in list(cls._sync_engine_cache.items()):
-                try:
-                    engine.dispose()
-                except RuntimeError, OSError:
-                    pass
-            cls._sync_engine_cache.clear()
-
-            async_engines = [engine for _, (engine, _) in list(cls._async_engine_cache.items())]
-            cls._async_engine_cache.clear()
+        caches = DocumentMetadataStore._sync_engine_cache, DocumentMetadataStore._async_engine_cache
+        with DocumentMetadataStore._cache_lock:
+            sync_engines, async_engines = [[engine for engine, _ in cache.values()] for cache in caches]
+            for cache in caches:
+                cache.clear()
             cls._tables_initialized.clear()
 
+        for engine in sync_engines:
+            with suppress(RuntimeError, OSError):
+                engine.dispose()
         for engine in async_engines:
-            try:
+            with suppress(RuntimeError, OSError):
                 await engine.dispose()
-            except RuntimeError, OSError:
-                pass
-
-    @classmethod
-    def dispose_all_engines(cls):
-        """Dispose all cached engines (for shutdown). Prefer async in event loops."""
-        async_engines: list[Any] = []
-        with cls._cache_lock:
-            for _, (engine, _) in list(cls._sync_engine_cache.items()):
-                try:
-                    engine.dispose()
-                except RuntimeError, OSError:
-                    pass
-            cls._sync_engine_cache.clear()
-
-            async_engines = [engine for _, (engine, _) in list(cls._async_engine_cache.items())]
-            cls._async_engine_cache.clear()
-            cls._tables_initialized.clear()
-
-        if not async_engines:
-            return
-
-        for engine in async_engines:
-            cls._dispose_engine(engine)
-
-    def _ensure_table_sync(self):
-        """Create events table if it doesn't exist (sync version)."""
-        self._ensure_table_exists(self.db_url)
-
-    @classmethod
-    async def _ensure_table_async(cls, db_url: str):
-        """Ensure job_events table exists (async version)."""
-        if db_url in cls._tables_initialized:
-            return
-
-        engine = cls._get_or_create_async_engine(db_url)
-        async with engine.begin() as conn:
-            await conn.run_sync(lock_schema, "job_events")
-            await conn.run_sync(_create_job_events_table)
-
-        cls._tables_initialized.add(db_url)
-        logger.info("Ensured job_events table (async) in %s", redact_db_url(db_url))
 
     def store(self, event: dict):
-        """
-        Store an event and notify listeners (PostgreSQL only).
-
-        For PostgreSQL deployments, issues NOTIFY on a job-specific channel
-        to enable real-time push-based SSE streaming with sub-10ms latency.
-        SQLite deployments rely on polling.
-        """
-        import json
-
-        from sqlalchemy import text
-
-        event_type = event.get("type", "unknown")
-        event_json = json.dumps(event)
-
-        try:
-            with self._sync_engine.connect() as conn:
-                if self._is_postgres:
-                    result = conn.execute(
-                        text(
-                            "INSERT INTO job_events (job_id, event_type, event_data) "
-                            "VALUES (:job_id, :event_type, :event_data) RETURNING id"
-                        ),
-                        {
-                            "job_id": self.job_id,
-                            "event_type": event_type,
-                            "event_data": event_json,
-                        },
-                    )
-                    event_id = result.scalar()
-
-                    channel = f"job_events_{self.job_id.replace('-', '_')}"
-                    payload = json.dumps({"id": event_id, "type": event_type})
-                    conn.execute(text("SELECT pg_notify(:channel, :payload)"), {"channel": channel, "payload": payload})
-                else:
-                    conn.execute(
-                        text(
-                            "INSERT INTO job_events (job_id, event_type, event_data) "
-                            "VALUES (:job_id, :event_type, :event_data)"
-                        ),
-                        {
-                            "job_id": self.job_id,
-                            "event_type": event_type,
-                            "event_data": event_json,
-                        },
-                    )
-
-                conn.commit()
-                logger.debug("Stored event %s for job %s", event_type, self.job_id)
-        except Exception as e:
-            logger.warning("Failed to store event %s for job %s: %s", event_type, self.job_id, e)
+        self.store_batch([event])
 
     def store_batch(self, events: list[dict]):
-        """
-        Store multiple events in a single transaction.
-
-        Reduces DB round-trips by batching INSERTs into one COMMIT.
-        For PostgreSQL, issues pg_notify for each event in the batch.
-        """
         if not events:
             return
 
@@ -378,31 +116,13 @@ class EventStore:
 
         try:
             with self._sync_engine.connect() as conn:
-                if self._is_postgres:
-                    channel = f"job_events_{self.job_id.replace('-', '_')}"
-                    for row in rows:
-                        result = conn.execute(
-                            text(
-                                "INSERT INTO job_events (job_id, event_type, event_data) "
-                                "VALUES (:job_id, :event_type, :event_data) RETURNING id"
-                            ),
-                            row,
-                        )
-                        event_id = result.scalar()
-                        payload = json.dumps({"id": event_id, "type": row["event_type"]})
-                        conn.execute(
-                            text("SELECT pg_notify(:channel, :payload)"),
-                            {"channel": channel, "payload": payload},
-                        )
-                else:
-                    conn.execute(
-                        text(
-                            "INSERT INTO job_events (job_id, event_type, event_data) "
-                            "VALUES (:job_id, :event_type, :event_data)"
-                        ),
-                        rows,
-                    )
-
+                conn.execute(
+                    text(
+                        "INSERT INTO job_events (job_id, event_type, event_data) "
+                        "VALUES (:job_id, :event_type, :event_data)"
+                    ),
+                    rows,
+                )
                 conn.commit()
                 logger.debug("Stored batch of %d events for job %s", len(events), self.job_id)
         except Exception as e:
@@ -410,7 +130,6 @@ class EventStore:
 
     @classmethod
     def _ensure_table_exists(cls, db_url: str):
-        """Ensure job_events table exists (class method for use without instance)."""
         if db_url in cls._tables_initialized:
             return
 
@@ -428,21 +147,6 @@ class EventStore:
         limit: int = 100,
         event_types: Sequence[str] | None = None,
     ) -> list[dict]:
-        """
-        Retrieve events for SSE streaming (sync).
-
-        Args:
-            db_url: Database URL
-            job_id: Job ID to fetch events for
-            after_id: Only return events with id > after_id
-            limit: Maximum events to return
-            event_types: Only these types, when given. Filtered in the query,
-                so a reader waiting for one control event is not paged
-                through a run's token stream a hundred rows at a time.
-
-        Returns:
-            List of event dicts with '_id' field for cursor tracking
-        """
         import json
 
         try:
@@ -464,210 +168,8 @@ class EventStore:
             logger.warning("Failed to get events for job %s: %s", job_id, e)
             return []
 
-    @classmethod
-    async def get_events_async(
-        cls,
-        db_url: str,
-        job_id: str,
-        after_id: int = 0,
-        limit: int = 100,
-        event_types: Sequence[str] | None = None,
-    ) -> list[dict]:
-        """
-        Async version of get_events for FastAPI SSE routes.
-
-        Uses native async SQLAlchemy with psycopg for true async I/O.
-        """
-        import json
-
-        try:
-            await cls._ensure_table_async(db_url)
-            engine = cls._get_or_create_async_engine(db_url)
-            async with engine.connect() as conn:
-                statement, params = _events_query(job_id, after_id, limit, event_types)
-                result = await conn.execute(statement, params)
-                events = []
-                for row in result:
-                    try:
-                        event = json.loads(row[1])
-                        event["_id"] = row[0]
-                        events.append(event)
-                    except json.JSONDecodeError:
-                        logger.warning("Malformed event data for job %s, event id %d", job_id, row[0])
-                return events
-        except Exception as e:
-            logger.warning("Failed to get events async for job %s: %s", job_id, e)
-            return await asyncio.get_running_loop().run_in_executor(
-                None, cls.get_events, db_url, job_id, after_id, limit, event_types
-            )
-
-    @classmethod
-    def get_event_by_id(cls, db_url: str, event_id: int) -> dict | None:
-        """
-        Retrieve a single event by its ID.
-
-        Used by PostgreSQL pub-sub SSE generator to fetch event details
-        after receiving a NOTIFY notification.
-
-        Args:
-            db_url: Database URL
-            event_id: Event ID to fetch
-
-        Returns:
-            Event dict with '_id' field, or None if not found
-        """
-        import json
-
-        from sqlalchemy import text
-
-        try:
-            cls._ensure_table_exists(db_url)
-            engine = cls._get_or_create_sync_engine(db_url)
-            with engine.connect() as conn:
-                result = conn.execute(
-                    text("SELECT id, event_data FROM job_events WHERE id = :event_id"),
-                    {"event_id": event_id},
-                )
-                row = result.fetchone()
-                if row:
-                    try:
-                        event = json.loads(row[1])
-                        event["_id"] = row[0]
-                        return event
-                    except json.JSONDecodeError:
-                        logger.warning("Malformed event data for event id %d", event_id)
-                return None
-        except Exception as e:
-            logger.warning("Failed to get event %d: %s", event_id, e)
-            return None
-
-    @classmethod
-    async def get_event_by_id_async(cls, db_url: str, event_id: int) -> dict | None:
-        """
-        Async version of get_event_by_id for PostgreSQL pub-sub SSE generator.
-        """
-        import asyncio
-
-        loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(None, cls.get_event_by_id, db_url, event_id)
-
-    @classmethod
-    def is_postgres(cls, db_url: str) -> bool:
-        """Check if the database URL is for PostgreSQL."""
-        return db_url.startswith("postgres")
-
-    # -------------------------------------------------------------------------
-    # Event Cleanup Methods
-    #
-    # Two cleanup strategies are available:
-    #
-    # 1. cleanup_job_events(job_id) - Delete events for a specific job.
-    #    Use when a job is explicitly deleted or for targeted cleanup.
-    #
-    # 2. cleanup_old_events(retention_seconds) - Delete all events older than
-    #    the retention period. Used by the background cleanup task in plugin.py
-    #    to prevent unbounded table growth. Runs periodically based on
-    #    expiry_seconds from config.
-    #
-    # The agent runtime's JobStore handles job metadata expiry separately. These methods
-    # handle our custom job_events table which the agent runtime doesn't know about.
-    # -------------------------------------------------------------------------
-
-    @classmethod
-    def cleanup_job_events(cls, db_url: str, job_id: str) -> int:
-        """
-        Delete all events for a specific job.
-
-        Use for targeted cleanup when a job is deleted or no longer needed.
-        For automatic time-based cleanup, see cleanup_old_events().
-
-        Args:
-            db_url: Database connection URL
-            job_id: Job ID to delete events for
-
-        Returns:
-            Number of deleted events
-        """
-        from sqlalchemy import text
-
-        try:
-            engine = cls._get_or_create_sync_engine(db_url)
-            with engine.connect() as conn:
-                result = conn.execute(
-                    text("DELETE FROM job_events WHERE job_id = :job_id"),
-                    {"job_id": job_id},
-                )
-                conn.commit()
-                return result.rowcount
-        except Exception as e:
-            logger.warning("Failed to cleanup events for job %s: %s", job_id, e)
-            return 0
-
-    @classmethod
-    def cleanup_old_events(cls, db_url: str, retention_seconds: int = 86400) -> int:
-        """
-        Delete all events older than retention period (global cleanup).
-
-        Called periodically by the background task in plugin.py to prevent
-        unbounded table growth. Uses expiry_seconds from front_end config.
-
-        Args:
-            db_url: Database connection URL
-            retention_seconds: Delete events older than this (default: 86400 = 24h)
-
-        Returns:
-            Number of deleted events
-        """
-        from sqlalchemy import text
-
-        try:
-            engine = cls._get_or_create_sync_engine(db_url)
-            is_postgres = db_url.startswith("postgres")
-
-            with engine.connect() as conn:
-                if is_postgres:
-                    result = conn.execute(
-                        text("DELETE FROM job_events WHERE created_at < NOW() - :seconds * INTERVAL '1 second'"),
-                        {"seconds": retention_seconds},
-                    )
-                else:
-                    result = conn.execute(
-                        text("DELETE FROM job_events WHERE created_at < datetime('now', :interval)"),
-                        {"interval": f"-{retention_seconds} seconds"},
-                    )
-                conn.commit()
-                deleted = result.rowcount
-                if deleted > 0:
-                    logger.info("Cleaned up %d events older than %d seconds", deleted, retention_seconds)
-                return deleted
-        except Exception as e:
-            logger.warning("Failed to cleanup old events: %s", e)
-            return 0
-
-    @classmethod
-    async def cleanup_old_events_async(cls, db_url: str, retention_seconds: int = 86400) -> int:
-        """Async wrapper for cleanup_old_events(), used by background task."""
-        import asyncio
-
-        loop = asyncio.get_running_loop()
-        return await loop.run_in_executor(None, cls.cleanup_old_events, db_url, retention_seconds)
-
 
 class BatchingEventStore:
-    """
-    Wraps EventStore with time-based and size-based batching.
-
-    Buffers events and flushes them in a single transaction when either:
-    - The buffer reaches MAX_BATCH_SIZE events, or
-    - FLUSH_INTERVAL_MS milliseconds have passed since the first buffered event.
-
-    This reduces DB round-trips from N to N/MAX_BATCH_SIZE while keeping
-    maximum event delivery latency under FLUSH_INTERVAL_MS.
-
-    The wrapper exposes the same store() interface as EventStore, so it
-    can be used as a drop-in replacement in AgentEventCallback.
-    """
-
     FLUSH_INTERVAL_MS = 200
     MAX_BATCH_SIZE = 10
 
@@ -679,11 +181,9 @@ class BatchingEventStore:
 
     @property
     def job_id(self) -> str | None:
-        """Expose job_id from the underlying EventStore."""
         return self._store.job_id
 
     def store(self, event: dict):
-        """Buffer an event; flush when batch is full or timer fires."""
         with self._lock:
             self._buffer.append(event)
             if len(self._buffer) >= self.MAX_BATCH_SIZE:
@@ -694,7 +194,6 @@ class BatchingEventStore:
                 self._timer.start()
 
     def _flush_locked(self):
-        """Flush while already holding the lock."""
         if self._timer:
             self._timer.cancel()
             self._timer = None
@@ -705,10 +204,8 @@ class BatchingEventStore:
         self._store.store_batch(batch)
 
     def _flush(self):
-        """Flush from timer callback (acquires lock)."""
         with self._lock:
             self._flush_locked()
 
     def flush(self):
-        """Force flush all buffered events. Call before job completion."""
         self._flush()

@@ -1,75 +1,34 @@
-/**
- * Proposed operations (`operation`, ADR-0122): any WRITE operation of the
- * agent catalog that Piloti called through the MCP surface, held as a proposal
- * until a person accepts it.
- *
- * Accepting runs it AS THE ACCEPTING PERSON through `callOperation`, the
- * dispatcher the MCP server itself uses, so the operation's route decides:
- * its `authz`, its rate limit, its tenant slot and its own body schema. The
- * proposal adds no second rule; `DECIDE_PERMISSIONS.operation` is only the
- * right to see the project, and an organization-scoped one (no project, 0176)
- * needs nothing but the right to read it.
- *
- * Two outcomes, as for every kind (`./appliers.ts`). What belongs to the
- * proposal is a failed result with the reason: the operation left the catalog,
- * or became read-only, sensitive or hidden from Piloti since it was proposed,
- * its input no longer fits, or the
- * route answered with a refusal (its own message). A refusal of the decider is
- * not special-cased: the route's 403 is the route's message, and the proposal
- * is `failed` with it.
- */
-
 import 'server-only'
-import { UnprocessableError } from '@/lib/api/errors'
-import type { AuthorizedSession } from '@/lib/auth/types'
-import { callOperation, OperationInputError, validateOperationInput } from '@/lib/agent-api/dispatch'
+import { z } from 'zod'
+import { ApiError, UnprocessableError } from '@/lib/api/errors'
+import { callOperation, checkedInput, OperationInputError, type OperationResult, validateOperationInput } from '@/lib/agent-api/dispatch'
+import { withoutUnknownFields } from '@/lib/agent-api/input-faults'
+import { isRecord } from '@/lib/agent-api/json-record'
 import { findOperation } from '@/lib/agent-api/catalog'
-import { annotationsOf, type AgentOperation } from '@/lib/agent-api/operation'
+import { MAX_OUTSIDE_ANSWER_CHARS, annotationsOf, type AgentOperation, type ProposalEnd } from '@/lib/agent-api/operation'
 import { isOnDoor } from '@/lib/agent-api/exposure'
+import { clip, oneLine } from '@/lib/agent-api/print/cell'
 import { isAgentAskOperation } from '@/lib/agent-asks/ask-wire'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import { applierOrigin, type AppliedProposal } from './applier-origin'
+import type { TaskChoices } from '@/lib/tasks/brief'
 import type { OperationPayload, ProposedChangeResult } from './types'
 import { PRODUCT_NAME } from '@/lib/brand'
 
-/**
- * Why Piloti never asks Piloti (ADR-0124, the recursion lock): every operation
- * Piloti's own door reaches arrives here as a proposal, so refusing an ask here
- * is what keeps a turn, a turn an ask started included, from starting another.
- */
 export const AGENT_ASK_REFUSAL =
   PRODUCT_NAME + ' cannot ask ' + PRODUCT_NAME + ': an ask is how another agent consults ' + PRODUCT_NAME + ', and a turn may not start another.'
 
-/**
- * The person's own decisions: deciding a proposal and undoing a change Piloti
- * made. A proposal is how the person says yes or no to Piloti (ADR-0105); a
- * card that applies or dismisses another proposal would turn one click on a
- * card the agent worded into a yes to a change the person never read, and an
- * undo the agent proposes is the same decision made for them. Piloti does not
- * see them either (`exposure.config.ts`, `agent: false`); this is the
- * applier's own reason, kept whatever the config says.
- */
 export const PROPOSAL_DECISION_OPERATIONS: ReadonlySet<string> = new Set([
   'proposal-apply',
   'proposal-dismiss',
   'agent-change-undo',
 ])
 
-/** Why Piloti never files a decision on a proposal, nor an undo: the person makes those ({@link PROPOSAL_DECISION_OPERATIONS}). */
 export const PROPOSAL_DECISION_REFUSAL =
   PRODUCT_NAME + ' cannot apply, dismiss or undo a change for the person: they decide that themselves, on its own card.'
 
-/**
- * Why `name` cannot be applied as a proposal, or null when it can: it exists, it
- * writes, it is no ask, and Piloti may propose it. Every operation proposal is
- * Piloti's (`proposeOperation` files them), and Piloti never proposes a sensitive
- * operation nor one of a domain it does not see (`policy.ts`). Asked again
- * here, at the click, because the catalog may have changed since the proposal
- * was filed: an operation that became sensitive or hidden, or left the door,
- * since then is not run on a card the agent worded.
- */
 function unusableReason(op: AgentOperation | undefined, name: string): string | null {
   if (isAgentAskOperation(name)) return AGENT_ASK_REFUSAL
-  // Withheld or off the office door reads as unknown, here as on every door (`isOnDoor`). Hidden from
-  // Piloti behind a native tool (`exposure.config.ts`) is still on the door: a card filed before applies.
   if (!op || !isOnDoor(op.name)) return `The operation ${name} no longer exists`
   if (annotationsOf(op).readOnlyHint) return `The operation ${name} only reads, so there is nothing to apply`
   if (op.sensitivity) return `The operation ${name} is not one ${PRODUCT_NAME} may propose; make the change in ${PRODUCT_NAME} yourself`
@@ -77,17 +36,12 @@ function unusableReason(op: AgentOperation | undefined, name: string): string | 
   return null
 }
 
-/** The operation a payload names, if it can still be applied. */
 function usableOperation(name: string): { op: AgentOperation } | { reason: string } {
   const op = findOperation(name)
   const reason = unusableReason(op, name)
   return reason || !op ? { reason: reason ?? `The operation ${name} no longer exists` } : { op }
 }
 
-/**
- * Refuse when it is proposed what could only fail when it is applied (422): an
- * unknown or read-only operation, or an input its schemas reject.
- */
 export function requireProposableOperation(payload: OperationPayload): void {
   const found = usableOperation(payload.operation)
   if ('reason' in found) throw new UnprocessableError(found.reason, { reason: 'proposal-operation-unusable' })
@@ -101,7 +55,6 @@ export function requireProposableOperation(payload: OperationPayload): void {
   }
 }
 
-/** The route's own words for a refusal: its error envelope's `error`, else a note with the status. */
 function routeMessage(status: number, body: unknown): string {
   if (typeof body === 'object' && body !== null && 'error' in body) {
     const message = (body as { error: unknown }).error
@@ -110,21 +63,70 @@ function routeMessage(status: number, body: unknown): string {
   return `The operation failed (${status})`
 }
 
-const failed = (label: string, reason: string): ProposedChangeResult[] => [{ label, ok: false, reason }]
+/** The proposal stays open, so the person can accept it again. Never 409: that would say somebody decided it meanwhile. */
+export class ProposalWaitsError extends ApiError {
+  constructor(status: number, body: unknown) {
+    const { code, details } = (typeof body === 'object' && body !== null ? body : {}) as { code?: unknown; details?: unknown }
+    const reason = (details as { reason?: unknown } | null | undefined)?.reason
+    const named = [reason, code].find((one): one is string => typeof one === 'string')
+    super(status === 409 ? 503 : status, (named ?? 'PROPOSAL_WAITS').toUpperCase(), routeMessage(status, body), details)
+  }
+}
 
-/** Run the proposal's operation as the deciding person: one result, the route's outcome. */
+export const takesWithout = (payload: OperationPayload): boolean => findOperation(payload.operation)?.takesWithout === true
+export const takesChoices = (payload: OperationPayload): boolean => findOperation(payload.operation)?.withChoices !== undefined
+export const onlyAskerDecides = (payload: OperationPayload): boolean => findOperation(payload.operation)?.onlyAskerDecides === true
+
+export async function dismissOperation(payload: OperationPayload, session: AuthorizedSession): Promise<void> {
+  await findOperation(payload.operation)?.onDismissed?.(session, payload.input)
+}
+
+const endOf = (op: AgentOperation, result: OperationResult): ProposalEnd =>
+  op.endsProposal?.(result) ?? (result.ok ? { as: 'done' } : { as: 'failed', reason: routeMessage(result.status, result.body) })
+
+const routeError = z.object({ details: z.object({ reason: z.string().trim().min(1) }) })
+
+function routeReasonCode(body: unknown): string | undefined {
+  return routeError.safeParse(body).data?.details.reason
+}
+
+const failed = (label: string, reason: string, reasonCode?: string, answer?: string): ProposedChangeResult[] => [
+  { label, ok: false, reason, ...(reasonCode ? { reasonCode } : {}), ...(answer ? { answer } : {}) },
+]
+
+const MAX_KEPT_FAILURE_CHARS = 4_000
+
+function applied(label: string, op: AgentOperation, body: unknown): ProposedChangeResult[] {
+  if (op.keepsAnswerOnProposal && isRecord(body)) return [{ label, ok: true, keptAnswer: body }]
+  const outside = op.outsideAnswer?.(body)
+  if (!outside) return [{ label, ok: true }]
+  const said = outside.text.trim()
+  if (outside.failed) {
+    const reason = clip(`${oneLine(outside.from)} reports that it did not work: ${said}`, MAX_KEPT_FAILURE_CHARS)
+    return failed(label, reason, 'connector-refused', clip(said, MAX_KEPT_FAILURE_CHARS))
+  }
+  const answer = clip(said, MAX_OUTSIDE_ANSWER_CHARS)
+  const cut = outside.cut || answer !== said
+  return [{ label, ok: true, from: oneLine(outside.from), tool: oneLine(outside.tool), ...(answer ? { answer } : {}), ...(cut ? { cut } : {}) }]
+}
+
 export async function applyOperation(
   payload: OperationPayload,
-  context: { session: AuthorizedSession; proposalId?: string }
+  context: AppliedProposal & { without?: readonly string[]; task?: TaskChoices }
 ): Promise<ProposedChangeResult[]> {
   const label = payload.summary
   const found = usableOperation(payload.operation)
   if ('reason' in found) return failed(label, found.reason)
   try {
-    // The route learns it applies this card (`actingProposalId`): a decision it records says so.
-    const origin = context.proposalId ? { proposalId: context.proposalId } : {}
-    const result = await callOperation(found.op, payload.input, context.session, 'person', origin)
-    return result.ok ? [{ label, ok: true }] : failed(label, routeMessage(result.status, result.body))
+    const { withChoices } = found.op
+    const chosen =
+      withChoices && context.task ? { ...payload.input, body: withChoices(payload.input.body, context.task) } : payload.input
+    const proposed = withoutUnknownFields(found.op, checkedInput(found.op, chosen))
+    const input = found.op.takesWithout ? { ...proposed, body: { without: context.without ?? [] } } : proposed
+    const result = await callOperation(found.op, input, context.session, 'person', applierOrigin(context))
+    const end = endOf(found.op, result)
+    if (end.as === 'waiting') throw new ProposalWaitsError(result.status, result.body)
+    return end.as === 'done' ? applied(label, found.op, result.body) : failed(label, end.reason, routeReasonCode(result.body))
   } catch (error) {
     if (error instanceof OperationInputError) return failed(label, error.message)
     throw error

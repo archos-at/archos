@@ -1,33 +1,3 @@
-"""Every chat model and embedding client passes the provider limiter (ADR-0081).
-
-``test_openrouter_call_sites`` is the ratchet on zero data retention; this is the
-same ratchet on the limiter. The limiter is only a ceiling if nothing calls a
-model around it, and "nothing" is a claim that review alone cannot keep: a new
-agent that builds its own ``ChatOpenAI``, or a script that builds its own
-embedding client, goes out ungated and nothing says so until the provider does.
-
-The seams that carry the limiter, one per call-site shape:
-
-- a LangChain chat model: ``llm_factory.get_langchain_llm``, whose
-  ``enforce_chat_request_contract`` makes every ``_generate`` / ``_stream`` take a
-  slot. A model built any other way never passes it;
-- an OpenAI SDK client, which is every embedding, vision and rerank call:
-  ``openrouter.openai_client`` / ``pinned_http_client``, whose transport takes the
-  slot;
-- the embedding client: ``knowledge_layer.embedding.make_embed_model``,
-  which hands those transports to llama-index.
-
-- a utility call that shapes its own JSON body (a title, a summary, the decision
-  model, the reranker): ``openrouter.limited_async_http_client``, which takes the
-  slot and leaves the data policy to the body. A raw ``httpx`` client talking to
-  OpenRouter is the one way around the limiter that is not a model object, so the
-  third scan fails on it.
-
-The first three tests scan the source, the rest are behavioural: they send a call
-through each seam and watch the pool, so a seam that is rewired to skip the
-limiter fails here even though every name still matches.
-"""
-
 from __future__ import annotations
 
 import json
@@ -39,22 +9,17 @@ import httpx
 import pytest
 
 from agent.common import provider_limiter as pl
-from agent.common.openrouter import openai_client
-from agent.common.openrouter import pinned_async_http_client
-from agent.common.openrouter import pinned_http_client
 
 ROOT = Path(__file__).resolve().parents[4]
 SCANNED = [
     ROOT / "packages" / "agent" / "src",
     ROOT / "packages" / "knowledge-layer",
-    ROOT / "packages" / "ris-adapter",
     ROOT / "packages" / "tavily-web-search",
     ROOT / "apps" / "agent-host" / "src",
     ROOT / "scripts",
+    ROOT / "evals",
 ]
 
-#: Building a chat model by hand, or acquiring one from the agent runtime without the seam.
-#: Every one of them yields a model the contract subclass never wraps.
 CHAT_MODEL = re.compile(
     r"\b(?:ChatOpenAI|AzureChatOpenAI|ChatNVIDIA|ChatAnthropic|ChatGoogleGenerativeAI|ChatMistralAI|ChatOllama"
     r"|ChatLiteLLM|ChatBedrock|ChatBedrockConverse|ChatDeepSeek|ChatOpenRouter)\(|\binit_chat_model\(|\.get_llm\("
@@ -63,45 +28,39 @@ CHAT_MODEL_HOMES = {
     "packages/agent/src/agent/common/llm_factory.py": (
         "get_langchain_llm, the one place a chat model is taken from NAT"
     ),
-    "scripts/turn_census/render_fixture_permits.py": (
-        "runs outside NAT; its model goes through enforce_chat_request_contract, the slot seam"
-    ),
-    "scripts/licensed_eval.py": (
+    "evals/licensed_eval.py": (
         "an eval outside NAT; its model goes through enforce_chat_request_contract, the seam it measures"
     ),
 }
 
-#: Building an embedding client by hand. Its HTTP client must come from the seam.
 EMBEDDING_CLIENT = re.compile(r"\b[A-Za-z]*Embeddings?\(|\.embeddings\.create\(")
 EMBEDDING_CLIENT_HOMES = {
-    "packages/knowledge-layer/src/embedding.py": "make_embed_model hands llama-index the limited transports",
+    "packages/knowledge-layer/src/knowledge_layer/embedding.py": (
+        "make_embed_model hands llama-index the limited transports"
+    ),
     "packages/agent/src/agent/common/openrouter.py": "mentions `.embeddings` in a docstring only",
 }
-#: A match that is not a client: a class that merely has "Embedding" in its name.
 NOT_A_CLIENT = re.compile(r"\b(?:Mock|Fake|Stub|Noop)\w*Embedding|\bQueryEmbedding\(|\b_InflightEmbedding\(")
 
 
-#: A raw httpx client or one-shot call.
 RAW_HTTPX = re.compile(r"\bhttpx\.(?:Async)?Client\(|\bhttpx\.(?:post|request|stream|put|patch)\(")
-#: Signs a file sends requests to a model: an endpoint path, the host, or a body shaped for OpenRouter.
 MODEL_TRAFFIC = re.compile(
     r"/chat/completions|/audio/transcriptions|[\"']/rerank[\"']|/api/alpha/decisions|\.responses\.[\w.]*create\("
     r"|openrouter\.ai|\brequest_body\(|\bPLATFORM_FIXED\.apply\(|\bZERO_DATA_RETENTION\b"
 )
 RAW_HTTPX_HOMES = {
+    "evals/oib-retrieval/src/oib_retrieval/record_vector.py": "records a cassette by hand, never inside a turn",
     "packages/agent/src/agent/common/openrouter.py": "the seam builds the clients that take the slot",
-    "packages/knowledge-layer/src/ingest/adapter.py": "its httpx.Client PUTs a thumbnail to a presigned URL",
-    "scripts/release_notes_translate.py": "sends the release notes from a release script",
-    "scripts/smoke_card_generation.py": "a dev smoke test on fixed sample text",
+    "scripts/release_notes/translate.py": "sends the release notes from a release script",
 }
 
 
+def _is_test(path: Path) -> bool:
+    return bool({"tests", "testing"} & set(path.relative_to(ROOT).parts)) or path.name.startswith("test_")
+
+
 def _python_files() -> list[Path]:
-    files: list[Path] = []
-    for base in SCANNED:
-        # Tests and their support packages (`testing/`) are not call sites.
-        files.extend(p for p in base.rglob("*.py") if not {"tests", "testing"} & set(p.relative_to(ROOT).parts))
-    return files
+    return [path for base in SCANNED for path in base.rglob("*.py") if not _is_test(path)]
 
 
 def _rel(path: Path) -> str:
@@ -109,18 +68,16 @@ def _rel(path: Path) -> str:
 
 
 def _code(path: Path) -> str:
-    """The file without comments, so a docstring or comment naming a class is not a construction."""
     return "\n".join(
         line for line in path.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#")
     )
 
 
 def test_the_scan_sees_the_known_call_sites():
-    """Guards the test itself: a glob that silently matched nothing would pass everything."""
     scanned = {_rel(p) for p in _python_files()}
     assert "packages/agent/src/agent/common/llm_factory.py" in scanned
-    assert "packages/knowledge-layer/src/ingest/adapter.py" in scanned
-    assert "packages/agent/src/agent/agents/piloti/register.py" in scanned
+    assert "packages/knowledge-layer/src/knowledge_layer/embedding.py" in scanned
+    assert "packages/agent/src/agent/core/register.py" in scanned
 
 
 @pytest.mark.parametrize("path", _python_files(), ids=_rel)
@@ -144,7 +101,7 @@ def test_no_embedding_client_is_built_outside_the_limited_seam(path: Path):
     match = EMBEDDING_CLIENT.search(code)
     assert match is None, (
         f"{_rel(path)} builds an embedding client with {match.group(0)!r}. Build it through "
-        "knowledge_layer.embedding.make_embed_model (or openrouter.openai_client), whose HTTP "
+        "knowledge_layer.embedding.make_embed_model, whose HTTP "
         "transport takes a provider slot (ADR-0081). A client built by hand calls the provider ungated."
     )
 
@@ -165,17 +122,12 @@ def test_no_raw_httpx_call_reaches_a_model_endpoint(path: Path):
 
 
 def test_the_allowlists_name_files_that_exist():
-    """A stale entry would quietly exempt whatever file next takes that path."""
     for rel in [*CHAT_MODEL_HOMES, *EMBEDDING_CLIENT_HOMES, *RAW_HTTPX_HOMES]:
         assert (ROOT / rel).is_file(), rel
 
 
-# --------------------------------------------------------------- behavioural
-
-
 @pytest.fixture
 def pool(monkeypatch):
-    """A one-slot pool on a Redis with Lua, and a way to see how many slots are held."""
     client = fakeredis.FakeRedis(server=fakeredis.FakeServer(), decode_responses=True)
     monkeypatch.setattr(
         pl.cache, "eval_script", lambda script, keys, args: client.eval(script, len(keys), *keys, *args)
@@ -234,38 +186,7 @@ async def test_the_embedding_clients_async_side_holds_a_slot_too(pool):
     assert pool() == 0
 
 
-def test_a_vision_or_rerank_client_from_the_seam_holds_a_slot(pool):
-    client = openai_client(
-        base_url="https://openrouter.ai/api/v1",
-        api_key="k",  # pragma: allowlist secret
-        policy=pl_policy(),
-        max_retries=0,
-    )
-    seen = _seen_while_serving(client._client, pool)
-    try:
-        client.chat.completions.create(model="vendor/vision", messages=[{"role": "user", "content": "x"}])
-    except Exception:  # noqa: BLE001 - the stub reply may not parse; the call was made either way
-        pass
-    assert seen == [1]
-    assert pool() == 0
-
-
-def pl_policy():
-    from agent.common.openrouter import PLATFORM_FIXED
-
-    return PLATFORM_FIXED
-
-
-@pytest.mark.parametrize("make", [pinned_http_client, pinned_async_http_client], ids=["sync", "async"])
-def test_every_pinned_client_is_built_on_the_limited_transport(make):
-    from agent.common import openrouter
-
-    transport = make()._transport
-    assert isinstance(transport, (openrouter._PinningTransport, openrouter._AsyncPinningTransport))
-
-
 async def test_a_chat_model_from_the_seam_holds_a_slot_for_every_call(pool, monkeypatch):
-    """`get_langchain_llm` through a real agent-runtime builder: what every agent in the fleet is handed."""
     from langchain_openai import ChatOpenAI
 
     import nat.plugins.langchain.llm  # noqa: F401 - registers the agent runtime's LangChain clients
@@ -279,7 +200,6 @@ async def test_a_chat_model_from_the_seam_holds_a_slot_for_every_call(pool, monk
         seen.append(pool())
         return httpx.Response(500, json={"error": {"message": "stub", "code": 500}})
 
-    # Whatever transport LangChain built (it adds socket options and proxy mounts), the call ends here.
     monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", serve)
     config = OpenAIModelConfig(
         model_name="vendor/model",
@@ -299,7 +219,6 @@ async def test_a_chat_model_from_the_seam_holds_a_slot_for_every_call(pool, monk
 
 
 async def test_a_per_request_copy_of_a_seam_model_still_holds_a_slot(pool):
-    """The model-override and ZDR seams `model_copy` the model; the copy must keep the limiter."""
     from agent_testing.llm_factory import _resolved_through_nat
 
     from agent.common.model_overrides import override_model
@@ -309,11 +228,7 @@ async def test_a_per_request_copy_of_a_seam_model_still_holds_a_slot(pool):
     assert getattr(type(copy), "__request_contract__", False)
 
 
-# ------------------------------------------------- the limiter-only client
-
-
 def _serving(monkeypatch, pool, sent: list[tuple[int, dict]]) -> None:
-    """Answer every socket-level request, noting the held slots and the body it carried."""
 
     async def serve(self, request: httpx.Request) -> httpx.Response:
         sent.append((pool(), json.loads(request.content or b"{}")))
@@ -323,7 +238,6 @@ def _serving(monkeypatch, pool, sent: list[tuple[int, dict]]) -> None:
 
 
 async def test_the_limited_client_holds_a_slot_and_leaves_the_body_alone(pool, monkeypatch):
-    """An organization that switched ZDR off keeps its choice: the transport only takes the slot."""
     from agent.common.openrouter import limited_async_http_client
 
     sent: list[tuple[int, dict]] = []

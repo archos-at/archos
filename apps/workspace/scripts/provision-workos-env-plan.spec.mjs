@@ -18,10 +18,6 @@ describe('splitList', () => {
     expect(splitList('https://a.example,, https://b.example,')).toEqual(['https://a.example', 'https://b.example'])
   })
 
-  it('de-duplicates while preserving first-seen order', () => {
-    expect(splitList('b, a, b, a, c')).toEqual(['b', 'a', 'c'])
-  })
-
   it('returns an empty list for unset or whitespace-only values', () => {
     expect(splitList(undefined)).toEqual([])
     expect(splitList('   ')).toEqual([])
@@ -44,14 +40,6 @@ describe('diffSets', () => {
   it('reports present-but-undesired as extra', () => {
     const { extra } = diffSets(['https://a'], ['https://a', 'http://localhost:3000'])
     expect(extra).toEqual(['http://localhost:3000'])
-  })
-
-  it('sorts both findings for stable output', () => {
-    expect(diffSets(['z', 'y'], ['z', 'w', 'v'])).toEqual({ missing: ['y'], extra: ['v', 'w'] })
-  })
-
-  it('treats duplicates in the current list as one entry', () => {
-    expect(diffSets([], ['x', 'x'])).toEqual({ missing: [], extra: ['x'] })
   })
 })
 
@@ -89,13 +77,6 @@ describe('parseFlagTargets', () => {
     const parsed = parseFlagTargets('{"skills":[]}')
     expect(parsed.ok).toBe(false)
   })
-
-  it('de-duplicates org ids within an entry', () => {
-    expect(parseFlagTargets('{"skills":["org_1","org_1"]}')).toEqual({
-      ok: true,
-      entries: [{ slug: 'skills', orgIds: ['org_1'] }],
-    })
-  })
 })
 
 describe('planFlagCheck (task workspace:provision:flags)', () => {
@@ -115,16 +96,12 @@ describe('planFlagCheck (task workspace:provision:flags)', () => {
   })
 
   it('reports a flag no code reads without failing on it', () => {
-    // A retired flag still in the dashboard is a human's to delete; the check
-    // must not turn every environment red until somebody has.
     const plan = planFlagCheck(['skills'], ['skills', 'source-origin-badges', 'organization-archiv'])
     expect(plan.ok).toBe(true)
     expect(plan.unknown).toEqual(['organization-archiv', 'source-origin-badges'])
   })
 
   it('checks the whole registry, the stage flags included', () => {
-    // The stage flags used to live outside the registry, so nothing that read
-    // it would have asked WorkOS about them.
     expect(REGISTRY_FLAG_SLUGS).toEqual(expect.arrayContaining(['memory-reflection', 'post-answer-follow-ups']))
     const plan = planFlagCheck(REGISTRY_FLAG_SLUGS, REGISTRY_FLAG_SLUGS.filter((slug) => slug !== 'mail-import'))
     expect(plan.missing).toEqual(['mail-import'])

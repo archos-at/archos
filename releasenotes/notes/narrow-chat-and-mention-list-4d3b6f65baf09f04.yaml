@@ -1,0 +1,18 @@
+---
+# area: general
+# date: 2026-12-11
+fixes:
+  - >
+    In a narrow chat, the buttons under an answer wrap onto a second line instead
+    of running past the edge, so every one of them can be reached with a mouse or
+    a finger.
+  - >
+    In a narrow chat the title keeps room to be read: „Teilen“ moves into the „…“
+    menu, and „Projekt“ and „Organisation“ show as their icons.
+  - >
+    When you type „@“ in a comment on a plan, the list of people opens under the
+    card at its width, or above it when there is no room below. It no longer
+    covers „Setzen“ or pushes the line you are typing out of view.
+  - >
+    A drawing opened beside a chat on a tablet leaves the chat room to read,
+    instead of squeezing it into a narrow strip.

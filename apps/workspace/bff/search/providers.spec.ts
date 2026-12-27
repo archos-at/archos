@@ -13,7 +13,6 @@ import type { AuthorizedSession } from '@/lib/auth/types'
 import { makeProject } from '@/test-utils/db-fixtures'
 import type { ReachedProject, SearchReach } from './reach'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/db/tenant-context', () => ({
   withTenant: (_scope: unknown, run: () => unknown) => run(),
 }))
@@ -26,18 +25,17 @@ vi.mock('./providers-repository', () => ({
 vi.mock('@/lib/conversations/restricted-use', () => ({ lockedConversationIds: vi.fn() }))
 
 import { lockedConversationIds } from '@/lib/conversations/restricted-use'
+import { runAsActingSession } from '@/lib/agent-api/acting-session'
 import {
   conversationReachOf,
   conversationTagsNamedBy,
   searchAnnotations,
   searchConversations,
-  searchFolders,
   searchProjects,
 } from './providers'
 import {
   searchAnnotationRows,
   searchConversationRows,
-  searchFolderRows,
 } from './providers-repository'
 
 const P1 = '00000000-0000-4000-8000-000000000001'
@@ -144,11 +142,43 @@ describe('conversationReachOf', () => {
 })
 
 describe('searchConversations', () => {
-  const row = (id: string, title: string, projectId: string | null = P1) => ({
+  const row = (id: string, title: string, projectId: string | null = P1, extra: { createdBy?: string; personalShelfUsedAt?: Date | null; connectorsUsedAt?: Date | null } = {}) => ({
     id,
     projectId,
     title,
     updatedAt: new Date('2026-10-01T00:00:00Z'),
+    createdBy: 'user_me',
+    personalShelfUsedAt: null,
+    connectorsUsedAt: null,
+    matchedMessage: null,
+    ...extra,
+  })
+
+  describe('a chat that read its owner’s shelf (ADR-0193)', () => {
+    const shelfUsed = new Date('2026-11-01T00:00:00Z')
+    const rows = () => [
+      row('s_own_shelf', 'Brandschutz privat', null, { personalShelfUsedAt: shelfUsed }),
+      row('s_their_shelf', 'Brandschutz Kollegin', null, { createdBy: 'user_ina', personalShelfUsedAt: shelfUsed }),
+      row('s_plain', 'Brandschutz Stiege', null),
+    ]
+    const ids = (found: { hits: { id: string }[] }) => found.hits.map((hit) => hit.id)
+    const search = () => searchConversations(session, reach(), 'Brandschutz', { limit: 10, offset: 0 })
+
+    beforeEach(() => {
+      vi.mocked(searchConversationRows).mockResolvedValue(rows())
+      vi.mocked(lockedConversationIds).mockResolvedValue(new Set())
+    })
+
+    it('stays in the person’s own search', async () => {
+      expect(ids(await search())).toEqual(['s_own_shelf', 's_their_shelf', 's_plain'])
+    })
+
+    it('is left out of an agent’s search, even its owner’s, unless the call may read the owner’s shelf', async () => {
+      const asAgent = await runAsActingSession(session, search, 'agent')
+      expect(ids(asAgent)).toEqual(['s_plain'])
+      const asOwnersShelfTurn = await runAsActingSession(session, search, 'agent', { ownShelfReadable: true })
+      expect(ids(asOwnersShelfTurn)).toEqual(['s_own_shelf', 's_plain'])
+    })
   })
 
   it('drops a withheld conversation before it is counted or shown', async () => {
@@ -181,12 +211,31 @@ describe('searchConversations', () => {
           kind: 'conversation',
           id: 's_open',
           title: 'Brandschutz Stiege',
+          excerpt: null,
           projectId: null,
           projectName: null,
           updatedAt: '2026-10-01T00:00:00.000Z',
         },
       ],
     })
+  })
+
+  it('quotes the message that matched when the title does not say why', async () => {
+    vi.mocked(lockedConversationIds).mockResolvedValue(new Set())
+    vi.mocked(searchConversationRows).mockResolvedValue([
+      { ...row('s_open', 'Stiegenhaus'), matchedMessage: 'Welche Türbreite gilt\nim Fluchtweg?' },
+    ])
+    const found = await searchConversations(session, reach(), 'Fluchtweg', { limit: 10, offset: 0 })
+    expect(found.hits[0]).toMatchObject({ title: 'Stiegenhaus', excerpt: 'Welche Türbreite gilt im Fluchtweg?' })
+  })
+
+  it('says there may be more once the candidates stopped at the cap', async () => {
+    vi.mocked(lockedConversationIds).mockResolvedValue(new Set())
+    vi.mocked(searchConversationRows).mockResolvedValue(Array.from({ length: 1000 }, (_, n) => row(`s_${n}`, 'Stiege')))
+
+    const found = await searchConversations(session, reach(), 'Stiege', { limit: 10, offset: 0 })
+
+    expect(found).toMatchObject({ total: 1000, totalIsLowerBound: true })
   })
 
   it('asks nothing for blank text', async () => {
@@ -204,6 +253,7 @@ describe('searchAnnotations', () => {
     documentId: 'd1',
     filename: 'EG.pdf',
     displayName: null,
+    scope: 'project' as const,
     projectId: P1,
     projectName: 'Wohnbau Hubergasse',
     kind: 'defect',
@@ -233,7 +283,6 @@ describe('searchAnnotations', () => {
         kinds: null,
         assigneeUserId: 'user_me',
         createdBy: 'user_me',
-        // The annotation narrows through its document: the documents' question goes along unchanged.
         documents: { filters: { documentTypes: ['submission_drawing'] }, citedBy: null, citing: null },
       },
       { limit: 100, offset: 0 }
@@ -263,37 +312,5 @@ describe('searchAnnotations', () => {
       kinds: ['defect'],
     })
     expect(found.hits[0].excerpt).toBe('Fluchtweg zu schmal')
-  })
-})
-
-describe('searchFolders', () => {
-  it('maps a row to a hit with the description as excerpt', async () => {
-    vi.mocked(searchFolderRows).mockResolvedValue({
-      rows: [
-        {
-          id: 'f1',
-          name: 'Verträge',
-          description: 'Werkverträge der Fachplaner',
-          scope: 'project',
-          projectId: P1,
-          projectName: 'Wohnbau',
-        },
-      ],
-      total: 1,
-    })
-    expect(await searchFolders(reach(), 'vertr', { limit: 5, offset: 0 })).toEqual({
-      total: 1,
-      hits: [
-        {
-          kind: 'folder',
-          id: 'f1',
-          name: 'Verträge',
-          shelf: 'project',
-          projectId: P1,
-          projectName: 'Wohnbau',
-          excerpt: 'Werkverträge der Fachplaner',
-        },
-      ],
-    })
   })
 })

@@ -1,0 +1,10 @@
+The BCF-XML 2.1 schemas in this directory are (c) buildingSMART International Ltd.
+
+The release_2_1 branch of https://github.com/buildingSMART/BCF-XML, from which
+they are copied unmodified (commit 92fdcf4bfaa8f0576e7562730f341fc7781e2065),
+has no LICENSE file. buildingSMART publishes the same repository's 3.0 schemas
+under Creative Commons Attribution-NoDerivatives 4.0 International (see
+../bcf-3.0/LICENSE), and these files are kept under the same terms: attributed,
+and never modified.
+
+https://creativecommons.org/licenses/by-nd/4.0/

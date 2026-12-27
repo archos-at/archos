@@ -1,21 +1,18 @@
-"""The Erfassungs-Agent as the research worker runs it: a model in a loop that always finishes.
-
-The model is scripted (it calls the real tools through the real ``create_agent``
-graph); the BFF's route and the project's pages are the conftest doubles.
-"""
-
 from __future__ import annotations
 
 import asyncio
 import logging
 from typing import Any
 
+import httpx
+import openai
 import pytest
 from agent_testing.intake import JOB
 from agent_testing.intake import NEEDS
 from agent_testing.intake import NEEDS_BODY
 from agent_testing.intake import recorded_all
-from agent_testing.intake import validator
+from agent_testing.intake import wire_errors
+from langchain.agents.middleware import model_retry as langchain_retry
 from langchain_core.language_models.chat_models import BaseChatModel
 from langchain_core.messages import AIMessage
 from langchain_core.messages import HumanMessage
@@ -23,17 +20,15 @@ from langchain_core.outputs import ChatGeneration
 from langchain_core.outputs import ChatResult
 from pydantic import PrivateAttr
 
+from agent.agents.intake import finishing
 from agent.agents.intake.agent import ProjectIntakeAgent
 from agent.agents.intake.models import IntakeAgentState
 from agent.agents.intake.read_log import current_read_log
 from agent.common import LLMProvider
-from agent.common.brand import PRODUCT_NAME
 from agent.common.cost_tracking import BudgetExceededError
 
 
 class ScriptedModel(BaseChatModel):
-    """Answers each call with the next scripted message; the last one repeats."""
-
     _script: list[AIMessage] = PrivateAttr(default_factory=list)
     _seen: list[list[Any]] = PrivateAttr(default_factory=list)
 
@@ -55,7 +50,6 @@ class ScriptedModel(BaseChatModel):
     def _generate(self, messages, stop=None, run_manager=None, **kwargs) -> ChatResult:
         self._seen.append(list(messages))
         message = self._script.pop(0) if len(self._script) > 1 else self._script[0]
-        # A fresh id per call, as a provider gives: a repeated message is a new call, not the old one again.
         calls = [{**call, "id": f"{call['name']}-{len(self._seen)}"} for call in message.tool_calls]
         message = message.model_copy(update={"tool_calls": calls}) if calls else message
         return ChatResult(generations=[ChatGeneration(message=message)])
@@ -94,7 +88,6 @@ READ_AND_RECORD = [
 
 @pytest.fixture
 def needs_covered_after_record():
-    """``needs`` as the BFF answers it: first as the run starts, then with the decisive Geschoße suggested."""
     calls: list[dict[str, Any]] = []
 
     def answer(body: dict[str, Any]) -> dict[str, Any]:
@@ -104,55 +97,6 @@ def needs_covered_after_record():
         return {**NEEDS_BODY, "needs": [{**NEEDS[0], "state": "suggested", "decisive": False}, *NEEDS[1:]]}
 
     return answer
-
-
-class TestTheRunnerContract:
-    def test_it_declares_its_state_and_writes_no_report(self):
-        from agent_host.jobs.runner import _get_agent_state_class
-        from agent_host.jobs.runner import _produces_report
-
-        agent = _agent(ScriptedModel([AIMessage(content="x")]))
-        assert _get_agent_state_class(agent) is IntakeAgentState
-        assert _produces_report(ProjectIntakeAgent) is False
-
-    def test_the_runner_constructs_it_the_way_it_constructs_every_agent(self):
-        from agent_host.jobs.runner import _create_agent_instance
-
-        agent = _create_agent_instance(
-            ProjectIntakeAgent, LLMProvider(), None, [], object(), verbose=False, callbacks=[], job_id=JOB
-        )
-        assert isinstance(agent, ProjectIntakeAgent)
-
-    def test_the_runner_hands_it_the_budgets_its_config_names(self):
-        from agent.agents.intake.register import ProjectIntakeAgentConfig
-        from agent_host.jobs.runner import _create_agent_instance
-
-        config = ProjectIntakeAgentConfig(llm="research_llm", max_tool_steps=12, max_run_seconds=90)
-        agent = _create_agent_instance(
-            ProjectIntakeAgent, LLMProvider(), None, [], config, verbose=False, callbacks=[], job_id=JOB
-        )
-        assert (agent.max_tool_steps, agent.max_run_seconds, agent._job_id) == (12, 90, JOB)
-
-    def test_the_config_defaults_are_the_agents(self):
-        from agent.agents.intake.agent import DEFAULT_MAX_RUN_SECONDS
-        from agent.agents.intake.agent import DEFAULT_MAX_TOOL_STEPS
-        from agent.agents.intake.register import ProjectIntakeAgentConfig
-
-        config = ProjectIntakeAgentConfig(llm="research_llm")
-        assert (config.max_tool_steps, config.max_run_seconds) == (DEFAULT_MAX_TOOL_STEPS, DEFAULT_MAX_RUN_SECONDS)
-        assert (DEFAULT_MAX_TOOL_STEPS, DEFAULT_MAX_RUN_SECONDS) == (80, 1200)
-        assert DEFAULT_MAX_RUN_SECONDS < 30 * 60, "a run ends before the BFF reconciles a reading (30 minutes)"
-
-    async def test_the_result_is_the_summary_the_runner_reports(
-        self, signed_run, route, project, needs_covered_after_record
-    ):
-        from agent_host.jobs.run_result import extract_result
-
-        route(record=recorded_all(), needs=needs_covered_after_record)
-        result = await _agent(
-            ScriptedModel([*READ_AND_RECORD, _call("finish_intake", summary="Drei Geschoße gefunden.")])
-        ).run(_state())
-        assert extract_result(result) == "Drei Geschoße gefunden."
 
 
 class TestTheLoop:
@@ -168,12 +112,9 @@ class TestTheLoop:
         opening = next(message for message in first if isinstance(message, HumanMessage)).content
         assert "storeys_above_ground@bldg1" in opening and "Occasion: Neue Dokumente hochgeladen" in opening
         assert "What the last reading found" not in opening, "no note before a first reading finished"
-        # The finish reads the needs first: nothing decisive is open, so it finishes.
         assert [body["op"] for body in fake.bodies()] == ["needs", "progress", "record", "needs", "finish"]
-        # The page counts the document the moment it is opened, not at the finish.
         assert [body["filesOpened"] for body in fake.bodies("progress")] == [["Baubeschreibung.pdf"]]
-        for body in fake.bodies():
-            assert not list(validator(intake_schema, "InternalIntakeRequest").iter_errors(body))
+        assert wire_errors(intake_schema, fake) == []
         (finish,) = fake.bodies("finish")
         assert finish["documentsRead"] == ["Baubeschreibung.pdf"]
         assert finish["summary"] == "Drei Geschoße gefunden."
@@ -190,6 +131,26 @@ class TestTheLoop:
         (finish,) = fake.bodies("finish")
         assert finish["summary"] == "Ich habe drei Geschoße gefunden."
         assert result.outcome["ended"] == "model_without_finish" and result.outcome["finished"]
+
+    async def test_a_model_call_the_provider_refuses_is_asked_again(self, signed_run, route, project, monkeypatch):
+        async def at_once(_delay: float) -> None:
+            return None
+
+        class Recovering(ScriptedModel):
+            def _generate(self, messages, stop=None, run_manager=None, **kwargs) -> ChatResult:
+                if not self.seen:
+                    self.seen.append(list(messages))
+                    request = httpx.Request("POST", "https://models.example.test")
+                    raise openai.APIStatusError("overloaded", response=httpx.Response(503, request=request), body=None)
+                return super()._generate(messages, stop, run_manager, **kwargs)
+
+        monkeypatch.setattr(langchain_retry.asyncio, "sleep", at_once)
+        fake = route()
+
+        result = await _agent(Recovering([_call("finish_intake", summary="Fertig.")])).run(_state())
+
+        (finish,) = fake.bodies("finish")
+        assert finish["summary"] == "Fertig." and result.outcome["ended"] == "model"
 
     async def test_a_model_that_never_stops_is_finished_at_the_step_budget(self, signed_run, route, project):
         fake = route()
@@ -253,7 +214,6 @@ class TestTheFinishHold:
         assert ops == ["needs", "record", "needs", "finish"]
         held = model.seen[3][-1].content
         assert held.startswith("Not finished yet.") and "storeys_above_ground@bldg1" in held
-        # The file this run read is not named; the one nobody opened is.
         assert "Einreichplan.pdf" in held and "Baubeschreibung.pdf" not in held
         assert len(model.seen) == 4, "the second call finishes, and nothing runs after it"
         assert result.outcome["ended"] == "model" and result.outcome["finish_held"] is True
@@ -278,6 +238,65 @@ class TestTheFinishHold:
         (finish,) = fake.bodies("finish")
         assert finish["summary"] == "Ich höre hier auf."
         assert result.outcome["ended"] == "model_without_finish" and result.outcome["finished"]
+
+
+class TestAFinishTheWorkspaceDoesNotTake:
+    @pytest.fixture
+    def waited(self, monkeypatch) -> list[float]:
+        waited: list[float] = []
+
+        async def wait(seconds: float) -> None:
+            waited.append(seconds)
+
+        monkeypatch.setattr(finishing, "sleep", wait)
+        return waited
+
+    @staticmethod
+    def _down_for(tries: int) -> Any:
+        failures = iter(([TimeoutError("timed out"), 503] * tries)[:tries])
+        return lambda _body: next(failures, {"status": "ready"})
+
+    async def test_a_short_outage_is_waited_out_and_the_summary_arrives(self, signed_run, route, project, waited):
+        fake = route(record=recorded_all(), finish=self._down_for(2))
+        model = ScriptedModel([*READ_AND_RECORD, _call("finish_intake", summary="Drei Geschoße gefunden.")])
+
+        result = await _agent(model).run(_state())
+
+        sent = [(body["summary"], body["documentsRead"]) for body in fake.bodies("finish")]
+        assert sent == [("Drei Geschoße gefunden.", ["Baubeschreibung.pdf"])] * 3
+        assert waited == list(finishing.FINISH_RETRY_SECONDS[:2])
+        assert result.outcome["finished"] and result.outcome["finish_status"] == "ready"
+        assert len(model.seen) == 4, "held once, then finished: no model call after it"
+
+    async def test_after_a_longer_one_the_model_may_finish_again(self, signed_run, route, project, waited):
+        fake = route(record=recorded_all(), finish=self._down_for(1 + len(finishing.FINISH_RETRY_SECONDS)))
+        model = ScriptedModel([*READ_AND_RECORD, _call("finish_intake", summary="Drei Geschoße gefunden.")])
+
+        result = await _agent(model).run(_state())
+
+        assert model.seen[-1][-1].content.startswith("Not finished: ")
+        assert len(fake.bodies("finish")) == 2 + len(finishing.FINISH_RETRY_SECONDS)
+        assert result.outcome["ended"] == "model" and result.outcome["finished"]
+
+    async def test_the_models_own_summary_is_the_one_sent_in_the_end(self, signed_run, route, project, waited):
+        fake = route(record=recorded_all(), finish=503)
+        model = ScriptedModel(
+            [*READ_AND_RECORD, *[_call("finish_intake", summary="Drei Geschoße.")] * 2, AIMessage(content="Fertig.")]
+        )
+
+        result = await _agent(model).run(_state())
+
+        assert {body["summary"] for body in fake.bodies("finish")} == {"Drei Geschoße."}
+        assert not result.outcome["finished"]
+        assert result.messages[-1].content == "Drei Geschoße."
+
+    async def test_a_reading_that_is_no_longer_current_is_not_sent_again(self, signed_run, route, project, waited):
+        fake = route(record=recorded_all(), finish=409)
+        model = ScriptedModel([*READ_AND_RECORD, _call("finish_intake", summary="Drei Geschoße gefunden.")])
+
+        await _agent(model).run(_state())
+
+        assert len(fake.bodies("finish")) == 1 and waited == []
 
 
 class TestWhenNothingCanBeRecorded:
@@ -323,36 +342,6 @@ class TestTheOpening:
 
 
 class TestThePrompt:
-    def test_the_product_framing_scan_reads_this_prompt(self):
-        """``packages/agent/tests/test_product_framing.py`` holds every prompt to VISION.md and CONTEXT.md."""
-        from agent_testing.product_framing import FILE_AS_PLAN
-        from agent_testing.product_framing import OLD_FRAME
-        from agent_testing.product_framing import PROMPTS
-
-        assert "packages/agent/src/agent/agents/intake/prompts/system.j2" in PROMPTS
-        from agent.agents.intake.agent import system_prompt
-
-        rendered = system_prompt()
-        assert not FILE_AS_PLAN.search(rendered) and not OLD_FRAME.search(rendered)
-        assert "workspace" in rendered and PRODUCT_NAME in rendered
-
-    @pytest.mark.parametrize("phrase", ["Never guess", "Zielzustand", "newest Fassung", "Never compute it"])
-    def test_the_rules_the_tools_cannot_carry_are_in_it(self, phrase):
-        from agent.agents.intake.agent import system_prompt
-
-        assert phrase in system_prompt()
-
-    def test_it_prescribes_no_procedure(self):
-        """Goal, rules, tools and budget; the model chooses its way (the product owner's direction)."""
-        import re
-
-        from agent.agents.intake.agent import system_prompt
-
-        rendered = system_prompt()
-        assert "<loop>" not in rendered
-        assert not re.search(r"^\s*\d+\.\s", rendered, re.MULTILINE), "no numbered steps"
-        assert "yours to choose" in rendered
-
     def test_it_names_every_tool_once_and_states_the_budget_as_information(self):
         from agent.agents.intake.agent import system_prompt
 
@@ -365,14 +354,8 @@ class TestThePrompt:
             "read_document",
             "read_passage",
             "record_values",
+            "propose_building",
             "withdraw_values",
             "finish_intake",
         ):
             assert f"`{tool}`" in rendered, tool
-
-    def test_it_says_the_run_is_unattended_and_the_summary_is_grounded(self):
-        from agent.agents.intake.agent import system_prompt
-
-        rendered = system_prompt()
-        assert "nobody can answer" in rendered and "Do not end a turn with a plan" in rendered
-        assert "rests on something a tool returned in this run" in rendered

@@ -1,11 +1,3 @@
-"""A stand-in for the Hatchet client, installed at its one fake point (``orchestrator_client.reset_for_tests``).
-
-No engine is reachable in a test run, so a test asserts what OUR code hands the
-SDK: the workflow's declaration and its steps, each run's input, metadata and
-priority, the runs it cancels, the worker it starts. The fake records those and
-runs nothing; a test calls a step's function itself.
-"""
-
 from __future__ import annotations
 
 import itertools
@@ -27,8 +19,6 @@ class FakeRun:
 
 @dataclass
 class FakeStep:
-    """A step as ``Workflow.task`` (or ``on_failure_task``) declared it."""
-
     options: dict[str, Any]
     fn: Any
     on_failure: bool = False
@@ -43,12 +33,9 @@ class FakeStep:
 
 @dataclass
 class FakeWorkflow:
-    """A workflow as ``Hatchet.workflow`` declared it, its steps, and the runs started of it."""
-
     options: dict[str, Any]
     steps: list[FakeStep] = field(default_factory=list)
     runs: list[FakeRun] = field(default_factory=list)
-    #: Raised by the next ``run`` instead of starting one, when set.
     refuse_with: BaseException | None = None
     _ids: Any = field(default_factory=lambda: itertools.count(1))
 
@@ -80,6 +67,25 @@ class FakeWorkflow:
     def step(self, name: str) -> FakeStep:
         return next(step for step in self.steps if step.name == name)
 
+    @property
+    def name(self) -> str:
+        return self.options["name"]
+
+    @property
+    def tasks(self) -> list[FakeStep]:
+        return [step for step in self.steps if not step.on_failure]
+
+    @property
+    def concurrency_arr(self) -> list[Any]:
+        declared = self.options.get("concurrency") or []
+        return list(declared) if isinstance(declared, (list, tuple)) else [declared]
+
+    def HasField(self, name: str) -> bool:
+        return name == "on_failure_task" and any(step.on_failure for step in self.steps)
+
+    def to_proto(self) -> FakeWorkflow:
+        return self
+
 
 class FakeRuns:
     def __init__(self) -> None:
@@ -109,17 +115,26 @@ class FakeWorker:
 class FakeRateLimits:
     def __init__(self) -> None:
         self.put_calls: list[tuple[str, int, Any]] = []
+        self.fail_with: list[BaseException] = []
 
     def put(self, key: str, limit: int, duration: Any = None) -> None:
         self.put_calls.append((key, limit, duration))
+        if self.fail_with:
+            raise self.fail_with.pop(0)
+
+
+class FakeAdmin:
+    def __init__(self) -> None:
+        self.put_calls: list[str] = []
+        self.fail_with: list[BaseException] = []
+
+    def put_workflow(self, proto: FakeWorkflow) -> None:
+        self.put_calls.append(proto.name)
+        if self.fail_with:
+            raise self.fail_with.pop(0)
 
 
 class FakeWorkflows(list):
-    """The declared workflows, which also answer ``workflows.list`` as the engine would once a worker registered them.
-
-    ``registered = False`` is an engine no worker has registered anything on yet.
-    """
-
     registered = True
 
     def list(self, workflow_name: str | None = None, **_: Any) -> SimpleNamespace:
@@ -135,14 +150,14 @@ class FakeConfig:
 
 
 class FakeHatchet:
-    """What ``hatchet_sdk.Hatchet`` offers that our code calls."""
-
     def __init__(self) -> None:
         self.workflows: FakeWorkflows = FakeWorkflows()
         self.config = FakeConfig()
         self.runs = FakeRuns()
         self.workers: list[FakeWorker] = []
         self.rate_limits = FakeRateLimits()
+        self.admin = FakeAdmin()
+        self._client = SimpleNamespace(admin=self.admin)
 
     def workflow(self, **options) -> FakeWorkflow:
         workflow = FakeWorkflow(options)
@@ -160,15 +175,12 @@ class FakeHatchet:
 
 
 def install() -> FakeHatchet:
-    """Install a fresh fake as the process's client; ``orchestrator_client.reset_for_tests(None)`` removes it."""
     fake = FakeHatchet()
     orchestrator_client.reset_for_tests(fake)  # type: ignore[arg-type]
     return fake
 
 
 class FakeContext:
-    """The ``Context`` a task function gets: the attempt, whether the run was cancelled, its metadata."""
-
     def __init__(
         self, *, attempt: int = 1, max_attempts: int = 3, cancelled: bool = False, metadata: dict | None = None
     ) -> None:
@@ -184,30 +196,10 @@ class FakeContext:
 
 
 def install_for(monkeypatch) -> FakeHatchet:
-    """A fresh fake for one test, undone with it, and the payload key a hand-over needs."""
     import base64
-
-    from agent.knowledge import ingest_workflow
 
     monkeypatch.setenv("JOB_PAYLOAD_KEK", base64.b64encode(b"k" * 32).decode())
     fake = FakeHatchet()
     monkeypatch.setattr(orchestrator_client, "_client", fake)
-    monkeypatch.setattr(ingest_workflow, "_declared", None)
+    monkeypatch.setattr(orchestrator_client, "_worker_name", None)
     return fake
-
-
-def waiting_runs() -> list[FakeRun]:
-    """The runs started that no worker has taken and nobody cancelled, oldest first."""
-    fake = orchestrator_client.client()
-    gone = {*getattr(fake, "taken", set()), *fake.runs.cancelled}
-    return [run for run in fake.workflow_runs if run.workflow_run_id not in gone]
-
-
-def take_run(job_id: str | None = None) -> FakeRun | None:
-    """The next waiting run (of ``job_id``, when given), now taken; None when nothing waits."""
-    runs = [run for run in waiting_runs() if job_id is None or run.input.job_id == job_id]
-    if not runs:
-        return None
-    fake = orchestrator_client.client()
-    fake.taken = {*getattr(fake, "taken", set()), runs[0].workflow_run_id}
-    return runs[0]

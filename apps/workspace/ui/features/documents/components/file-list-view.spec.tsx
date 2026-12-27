@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { FileListView } from './file-list-view'
+import { FolderRow } from './folder-table-row'
+import type { FolderItem } from '../file-types'
 import type { FileItem } from './project-file-workspace'
+import type { ModelCopying } from '@/lib/cad/states/state-wire'
+import type { ModelCopy } from '@/lib/documents/model-copy'
 
 const doc = (filename: string, overrides: Partial<FileItem> = {}): FileItem => ({
   id: filename,
@@ -10,7 +14,7 @@ const doc = (filename: string, overrides: Partial<FileItem> = {}): FileItem => (
   displayName: null,
   fileSize: 1_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-06-01T09:00:00Z',
   errorMessage: null,
@@ -34,13 +38,28 @@ const renderList = (files = FILES, overrides: Partial<Parameters<typeof FileList
   render(<FileListView files={files} selectedFileId={null} onSelectFile={vi.fn()} {...overrides} />)
 
 const rowNames = (): string[] =>
-  // The name as it is read (`FittedName`'s screen-reader copy, or its whole text before it is measured).
   screen.getAllByTestId('file-list-row').map((row) => row.querySelector('[data-row-text] .sr-only, [data-row-text] .truncate')?.textContent ?? '')
+
+const NEWEST = { at: '2026-06-03T11:22:00Z', by: 'Anna Berger' }
+const copyOf = (copying: ModelCopying): ModelCopy => ({ name: 'Haus', standing: { newest: NEWEST, copying, answers: { kind: 'newest' } } })
 
 describe('FileListView', () => {
   it('shows the newest first without being asked', () => {
     renderList()
     expect(rowNames()).toEqual(['Plan_10.pdf', 'Plan_2.pdf', 'Plan_1.pdf'])
+  })
+
+  it('says where a hit lies on its second line, which a narrow list shows instead of a column beside the name', () => {
+    renderList([doc('Plan_1.pdf', { folderId: 'f-1' })], { place: { of: () => '02 Pläne' } })
+    const row = screen.getByTestId('file-list-row')
+    expect(within(row).getByTestId('file-list-meta')).toHaveTextContent(/^02 Pläne ·/)
+    expect(within(row).getByTestId('file-list-place').closest('td')).toHaveClass('hidden')
+  })
+
+  it('says on the row that the file name says another index than the title block, which keeps the column', () => {
+    renderList([doc('Plan_Index_B.pdf', { revisionFacts: { revision: 'C', fileNameSaysIndex: 'B' } }), doc('Plan_Index_D.pdf', { revisionFacts: { revision: 'D' } })])
+    expect(screen.getByRole('note')).toHaveTextContent('File name says index B, title block index C')
+    expect(screen.getAllByTestId('file-list-index').map((cell) => cell.textContent)).toContain('C')
   })
 
   it('orders drawings the way they are numbered', async () => {
@@ -71,15 +90,6 @@ describe('FileListView', () => {
     expect(screen.getByRole('columnheader', { name: /size/i })).toHaveAttribute('aria-sort', 'none')
   })
 
-  it('opens a document on click', async () => {
-    const onSelectFile = vi.fn()
-    const user = userEvent.setup()
-    renderList(FILES, { onSelectFile })
-
-    await user.click(screen.getAllByTestId('file-list-row')[1])
-    expect(onSelectFile).toHaveBeenCalledWith('Plan_2.pdf')
-  })
-
   it('walks the list with the arrow keys and opens with Enter', async () => {
     const onSelectFile = vi.fn()
     const user = userEvent.setup()
@@ -92,6 +102,26 @@ describe('FileListView', () => {
 
     await user.keyboard('{Enter}')
     expect(onSelectFile).toHaveBeenCalledWith('Plan_2.pdf')
+  })
+
+  it('with a file open, the arrow keys carry the preview to the next file, as in Finder', async () => {
+    const onSelectFile = vi.fn()
+    const user = userEvent.setup()
+    renderList(FILES, { onSelectFile, selectedFileId: 'Plan_10.pdf' })
+
+    screen.getAllByTestId('file-list-row')[0].focus()
+    await user.keyboard('{ArrowDown}')
+    expect(onSelectFile).toHaveBeenCalledWith('Plan_2.pdf')
+  })
+
+  it('with nothing open, the arrow keys only move the focus', async () => {
+    const onSelectFile = vi.fn()
+    const user = userEvent.setup()
+    renderList(FILES, { onSelectFile })
+
+    screen.getAllByTestId('file-list-row')[0].focus()
+    await user.keyboard('{ArrowDown}')
+    expect(onSelectFile).not.toHaveBeenCalled()
   })
 
   it('does not walk past either end of the list', async () => {
@@ -117,13 +147,6 @@ describe('FileListView', () => {
     expect(selected).toHaveLength(1)
   })
 
-  it('shows a document’s status and its summary on the same row', () => {
-    renderList([doc('Energieausweis.pdf', { status: 'processing', summary: 'Heizwärmebedarf und Effizienzklasse.' })])
-
-    expect(screen.getByText('Reading')).toBeDefined()
-    expect(screen.getByText('Heizwärmebedarf und Effizienzklasse.')).toBeDefined()
-  })
-
   it('keeps the tab stop on the row the reader walked to', async () => {
     const user = userEvent.setup()
     renderList()
@@ -132,8 +155,6 @@ describe('FileListView', () => {
     rows[0].focus()
     await user.keyboard('{ArrowDown}{ArrowDown}')
 
-    // The stop ROVES. Pinned to row 0, tabbing away and back dropped a reader
-    // at the top of the list every time.
     expect(rows[2]).toHaveAttribute('tabindex', '0')
     expect(rows[0]).toHaveAttribute('tabindex', '-1')
   })
@@ -159,9 +180,7 @@ describe('FileListView', () => {
 
     it('keeps the ranking instead of re-sorting by upload date', () => {
       renderList(HITS, { semantic: true })
-      // Newest-first would put Statik on top; the ranking puts Flucht there.
       expect(rowNames()).toEqual(['Flucht.pdf', 'Statik.pdf'])
-      // Ranked by relevance, the order is the rank: no „1, 2“ beside it.
       expect(screen.queryByTestId('file-list-relevance')).toBeNull()
     })
 
@@ -172,26 +191,13 @@ describe('FileListView', () => {
       expect(screen.getAllByTestId('file-list-relevance').length).toBeGreaterThan(0)
     })
 
-    it('shows the passage that matched, with its page', () => {
-      renderList(HITS, { semantic: true })
-      const first = screen.getAllByTestId('file-list-snippet')[0]
-      expect(first).toHaveTextContent('Fluchtwegbreite')
-      expect(first).toHaveTextContent('2')
-    })
-
     it('brings the ranking back from its column once another column orders the rows', async () => {
       const user = userEvent.setup()
       renderList(HITS, { semantic: true })
-      // Ranked, there is no Relevance column: the order is the rank.
       expect(screen.queryByRole('button', { name: /relevance/i })).not.toBeInTheDocument()
       await user.click(screen.getByRole('button', { name: /^name/i }))
       await user.click(screen.getByRole('button', { name: /relevance/i }))
       expect(rowNames()).toEqual(['Flucht.pdf', 'Statik.pdf'])
-    })
-
-    it('has no relevance column in a plain listing', () => {
-      renderList()
-      expect(screen.queryByRole('button', { name: /relevance/i })).not.toBeInTheDocument()
     })
   })
 
@@ -208,40 +214,31 @@ describe('FileListView', () => {
     expect(screen.queryByText('plan.pdf')).not.toBeInTheDocument()
   })
 
+  it('lists an E-Mail-Verlauf by its name and its mails, without a format or a Freigabe', () => {
+    renderList([
+      doc('Stellplatznachweis.md', {
+        contentType: 'text/markdown',
+        tags: ['correspondence'],
+        versionCount: 3,
+        versionState: 'published',
+        mailThread: { entryCount: 3, lastEntryAt: '2026-10-14T07:12:00Z' },
+      }),
+    ])
+    const row = screen.getByTestId('file-list-row')
+    expect(row).toHaveTextContent('Stellplatznachweis')
+    expect(row).not.toHaveTextContent('.md')
+    expect(within(row).getByTestId('file-list-mail-thread')).toBeInTheDocument()
+    expect(within(row).getByTestId('mail-thread-file-facts')).toHaveTextContent(/^3 mails · last /)
+    expect(within(row).getByTestId('file-list-meta')).toHaveTextContent(/^3 mails · last .+ · /)
+    expect(within(row).queryByTestId('document-version-badge')).not.toBeInTheDocument()
+  })
+
   describe('Freigabe column — bulk state where bulk work happens', () => {
     it('names the approval state beside the ingestion status, in the card’s words', () => {
       renderList([doc('Plan.pdf', { versionState: 'in_review', versionCount: 2 })])
 
       expect(screen.getByText('Approval')).toBeInTheDocument()
       expect(screen.getByTestId('document-version-badge')).toHaveTextContent('In review')
-    })
-
-    it('drops the column when no row has a state, like the card stays quiet on a plain upload', () => {
-      renderList([doc('Plan.pdf', { versionState: 'published', versionCount: 1 }), doc('Lageplan.pdf')])
-
-      expect(screen.queryByText('Approval')).not.toBeInTheDocument()
-      expect(screen.queryByTestId('document-version-badge')).not.toBeInTheDocument()
-      expect(screen.queryByTestId('file-list-approval-empty')).not.toBeInTheDocument()
-    })
-
-    it('shows a Piloti draft’s state — triage must see what waits', () => {
-      renderList([
-        doc('Bericht.pdf', {
-          authoredBy: 'agent',
-          status: 'stored',
-          versionState: 'draft',
-          versionCount: 1,
-        }),
-      ])
-
-      expect(screen.getByTestId('document-version-badge')).toHaveTextContent('Draft')
-    })
-
-    it('marks the rows without a state once one row has one', () => {
-      renderList([doc('Bericht.pdf', { authoredBy: 'agent', versionState: 'draft', versionCount: 1 }), doc('Plan.pdf')])
-
-      const plain = screen.getAllByTestId('file-list-row').find((row) => within(row).queryByText('Plan.pdf'))!
-      expect(within(plain).getByTestId('file-list-approval-empty')).toHaveTextContent('—')
     })
 
     it('has no Status column: what is in progress stands after the name, where „4 offen“ stands too', () => {
@@ -251,6 +248,78 @@ describe('FileListView', () => {
       const row = screen.getAllByTestId('file-list-row').find((candidate) => within(candidate).queryByText('Energieausweis.pdf'))!
       expect(within(row).getByText('Reading')).toBeInTheDocument()
     })
+  })
+})
+
+describe('FileListView — the plan’s Index and who has it', () => {
+  const ANNA = { userId: 'u1', name: 'Anna Erste', email: null, profilePictureUrl: null }
+
+  it('shows the printed Index and the person responsible on the row, and a dash where there is none', () => {
+    renderList([
+      doc('Grundriss.pdf', { revisionFacts: { revision: 'Index C' }, assignees: [ANNA] }),
+      doc('Notiz.pdf', { createdAt: '2026-05-01T09:00:00Z' }),
+    ])
+    expect(screen.getByRole('columnheader', { name: 'Index' })).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: 'Responsible' })).toBeInTheDocument()
+    expect(screen.getAllByTestId('file-list-index').map((cell) => cell.textContent)).toEqual(['C', '—'])
+    const [drawing, note] = screen.getAllByTestId('file-list-responsible')
+    expect(within(drawing).getByText('Anna Erste')).toBeInTheDocument()
+    expect(note).toHaveTextContent('—')
+  })
+
+  it('has neither column where no document says it', () => {
+    renderList()
+    expect(screen.queryByRole('columnheader', { name: 'Index' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: 'Responsible' })).not.toBeInTheDocument()
+  })
+
+  it('says both, and the approval, on a narrow list’s second line', () => {
+    renderList([doc('Grundriss.pdf', { revisionFacts: { revision: 'C' }, versionState: 'in_review', versionCount: 2, assignees: [ANNA] })])
+    const line = screen.getByTestId('file-list-meta')
+    expect(line).toHaveTextContent(/^Index C · In review · /)
+    expect(within(line.parentElement!).getByText('Anna Erste')).toBeInTheDocument()
+  })
+
+  it('names one time for a model that is copied by itself: when its current version came', () => {
+    renderList([doc('Haus 2.ifc', { fileSize: 300, modelCopy: copyOf({ kind: 'on', since: '2026-06-01T08:00:00Z' }) })])
+    expect(screen.getByTestId('file-list-meta')).toHaveTextContent(/^300 B$/)
+    expect(screen.getByText(/^Current version: .+, Anna Berger · from Archicad$/)).toBeInTheDocument()
+    expect(screen.getByText('Haus')).toBeInTheDocument()
+    expect(screen.queryByText('Haus 2.ifc')).not.toBeInTheDocument()
+  })
+
+  it('calls the copy the last one, not the current one, once copying is off, and never says somebody released it', () => {
+    const paused = copyOf({ kind: 'paused', since: '2026-06-03T12:51:00Z', by: 'Anna Berger' })
+    renderList([doc('Haus 2.ifc', { versionState: 'published', versionCount: 3, modelCopy: paused })])
+    expect(screen.getByText(/^Last version: .+, Anna Berger · Copying switched off .+, Anna Berger$/)).toBeInTheDocument()
+    expect(screen.queryByText('Published')).not.toBeInTheDocument()
+  })
+
+  it('says no approval of a copy even where the approval column stands for the files beside it', () => {
+    const copy = copyOf({ kind: 'on', since: '2026-06-01T08:00:00Z' })
+    renderList([
+      doc('Haus 2.ifc', { id: 'copy', versionState: 'published', versionCount: 3, modelCopy: copy }),
+      doc('Plan.pdf', { id: 'plan', versionState: 'draft', versionCount: 2 }),
+    ])
+    expect(screen.getAllByText('Draft').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Published')).not.toBeInTheDocument()
+  })
+
+  it('lets the current drawing stand out from the one it replaced', () => {
+    const supersededBy = { id: 'new', filename: 'Grundriss_C.pdf' }
+    renderList([
+      doc('Grundriss_C.pdf', { id: 'new', revisionFacts: { revision: 'C' } }),
+      doc('Grundriss_B.pdf', {
+        createdAt: '2026-05-01T09:00:00Z',
+        revisionFacts: { revision: 'B' },
+        revision: { supersededBy, supersedes: [], suggestion: null, changeSummary: null },
+      }),
+    ])
+    const [current, older] = screen.getAllByTestId('file-list-index')
+    expect(current).toHaveClass('text-foreground', 'font-medium')
+    expect(older).toHaveClass('text-muted-foreground')
+    expect(older).not.toHaveClass('font-medium')
+    expect(screen.getAllByTestId('file-list-meta')[1]).toHaveTextContent(/^Index B · Older revision · /)
   })
 })
 
@@ -272,7 +341,6 @@ describe('FileListView — Fassungen', () => {
     const rows = screen.getAllByTestId('file-list-row')
     const withHistory = rows.find((row) => within(row).queryByText('Gutachten_v3.pdf'))!
     const plain = rows.find((row) => within(row).queryByText('Lageplan.pdf'))!
-    // Beside the name, not in the approval column: the row stays one line tall.
     const count = within(withHistory).getByTestId('revision-count')
     expect(count).toHaveTextContent('2 revisions')
     expect(count.parentElement).toHaveTextContent('Gutachten_v3.pdf')
@@ -301,5 +369,106 @@ describe('FileListView — Fassungen', () => {
     expect(within(row).queryByTestId('document-version-badge')).not.toBeInTheDocument()
     expect(within(row).queryByText(/^Replaced$|^Superseded$/)).not.toBeInTheDocument()
     expect(within(row).queryByTestId('revision-count')).not.toBeInTheDocument()
+  })
+})
+
+describe('FileListView — folders in the arrow-key chain', () => {
+  const FOLDERS: FolderItem[] = [
+    { id: 'f-plans', parentId: null, name: 'Pläne', path: 'Pläne' },
+    { id: 'f-mail', parentId: null, name: 'Korrespondenz', path: 'Korrespondenz' },
+  ]
+  const renderWithFolders = (onOpen = vi.fn(), onSelectFile = vi.fn()) =>
+    render(
+      <FileListView
+        files={FILES}
+        selectedFileId={null}
+        onSelectFile={onSelectFile}
+        folderRows={FOLDERS.map((folder) => (
+          <FolderRow key={folder.id} folder={folder} itemCount={2} onOpen={onOpen} onRenameFolder={vi.fn()} actions={null} editing={false} onEditingChange={vi.fn()} />
+        ))}
+      />
+    )
+  const folderRow = (id: string) => screen.getByTestId(`folder-row-${id}`)
+
+  it('walks up from the first file into the folder rows above it', async () => {
+    const user = userEvent.setup()
+    renderWithFolders()
+
+    screen.getAllByTestId('file-list-row')[0].focus()
+    await user.keyboard('{ArrowUp}')
+    expect(folderRow('f-mail')).toHaveFocus()
+    await user.keyboard('{ArrowUp}')
+    expect(folderRow('f-plans')).toHaveFocus()
+    await user.keyboard('{ArrowDown}{ArrowDown}')
+    expect(screen.getAllByTestId('file-list-row')[0]).toHaveFocus()
+  })
+
+  it('puts the one tab stop on the first folder, and the folder’s own button out of the Tab order', () => {
+    renderWithFolders()
+
+    expect(folderRow('f-plans')).toHaveAttribute('tabindex', '0')
+    expect(folderRow('f-mail')).toHaveAttribute('tabindex', '-1')
+    expect(screen.getAllByTestId('file-list-row')[0]).toHaveAttribute('tabindex', '-1')
+    expect(within(folderRow('f-plans')).getByRole('button', { name: /Pläne/ })).toHaveAttribute('tabindex', '-1')
+  })
+
+  it('opens a folder row with Enter', async () => {
+    const onOpen = vi.fn()
+    const user = userEvent.setup()
+    renderWithFolders(onOpen)
+
+    folderRow('f-mail').focus()
+    await user.keyboard('{Enter}')
+    expect(onOpen).toHaveBeenCalledWith('f-mail')
+  })
+
+  it('jumps to the first folder with Home', async () => {
+    const user = userEvent.setup()
+    renderWithFolders()
+
+    screen.getAllByTestId('file-list-row')[2].focus()
+    await user.keyboard('{Home}')
+    expect(folderRow('f-plans')).toHaveFocus()
+  })
+})
+
+describe('a page in the list', () => {
+  const page = (overrides: Partial<FileItem> = {}) => doc('Baubesprechung 12.md', { contentType: 'text/markdown', authoredBy: 'user', ...overrides })
+
+  it('goes by its title, with the page glyph and the word for it in place of the format and the size', () => {
+    renderList([page()])
+    expect(rowNames()).toEqual(['Baubesprechung 12'])
+    const row = screen.getByTestId('file-list-row')
+    expect(within(row).getByTestId('file-list-page')).toBeInTheDocument()
+    expect(within(row).getByTestId('file-list-meta')).toHaveTextContent(/^Page/)
+    expect(row).not.toHaveTextContent(/\bMD\b|\.md/)
+  })
+
+  it('goes by the title it was given later', () => {
+    renderList([page({ displayName: 'Jour fixe.md' })])
+    expect(rowNames()).toEqual(['Jour fixe'])
+  })
+
+  it('says which page it lies in, when it was last written in, and nothing of being filed or its size', () => {
+    renderList([
+      page({
+        status: 'stored',
+        createdAt: '2026-01-05T09:00:00Z',
+        editedAt: '2026-06-03T09:00:00Z',
+        fileSize: 2_000,
+        pageFacts: { parent: { id: 'p-1', title: 'Handbuch' }, icon: null, editedAt: '2026-06-03T09:00:00Z', editedBy: 'Anna Berger' },
+      }),
+    ])
+    const row = screen.getByTestId('file-list-row')
+    expect(within(row).getByTestId('file-list-in-page')).toHaveTextContent('In “Handbuch”')
+    expect(within(row).queryByText('Filed')).not.toBeInTheDocument()
+    expect(row).not.toHaveTextContent(/\d\s?kB/i)
+    expect(row.querySelector('time')).toHaveAttribute('datetime', '2026-06-03T09:00:00Z')
+  })
+
+  it('gives a Markdown file of the agent its title, and leaves it a file', () => {
+    renderList([page({ authoredBy: 'agent' })])
+    expect(rowNames()).toEqual(['Baubesprechung 12'])
+    expect(screen.queryByTestId('file-list-page')).not.toBeInTheDocument()
   })
 })

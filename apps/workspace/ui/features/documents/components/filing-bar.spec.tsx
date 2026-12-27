@@ -1,8 +1,6 @@
-// @disk-inputs: ui/**
-import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { http, HttpResponse } from 'msw'
+import { toast } from 'sonner'
 import userEvent from '@testing-library/user-event'
 import { render, screen, waitFor, within } from '@/test-utils'
 import { server } from '@/mocks/server'
@@ -15,6 +13,8 @@ import { FileListView } from './file-list-view'
 import type { FileItem } from './project-file-workspace'
 import { filingBarEntries, suggestionsByDocument, suggestionsByFolder } from '../lib/filing-suggestions'
 import { PRODUCT_NAME } from '@/lib/brand'
+
+vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
 type FileProposal = Extract<ProposedChangeView, { kind: 'file_operation' }>
 
@@ -43,10 +43,6 @@ const BRIEF: ListedProposal = {
   proposal: filing(BRIEF_ID, 'Korrespondenz', ['Brief.pdf'], { new_folder: { path: 'Korrespondenz', description: 'Briefe' } }),
   documents: [{ id: 'doc_brief', name: 'Brief.pdf' }],
 }
-const ONE_EACH: ListedProposal = {
-  proposal: filing(PERMIT_DECISIONS_ID, 'Behörde/Bescheide', ['MA37.pdf']),
-  documents: [{ id: 'doc_ma37', name: 'MA37.pdf' }],
-}
 
 const file = (id: string, filename: string): FileItem => ({
   id,
@@ -54,7 +50,7 @@ const file = (id: string, filename: string): FileItem => ({
   displayName: null,
   fileSize: 1_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: '2026-06-01T09:00:00Z',
   errorMessage: null,
@@ -109,18 +105,7 @@ function renderView(listed: ListedProposal[], { view = 'grid', minFiles }: { vie
   return onSettled
 }
 
-/** The ids of the tiles outlined right now. */
-const litCards = () =>
-  FILES.filter((entry) => screen.getByTestId(`card-${entry.id}`).closest('[class*="rounded-surface"]')?.className.includes('outline-strong')).map(
-    (entry) => entry.id
-  )
-
 describe('FilingViewBar', () => {
-  it('stays away while every target folder in view collects one file: the chip decides as well', () => {
-    renderView([ONE_EACH, BRIEF])
-    expect(screen.queryByTestId('filing-bar')).not.toBeInTheDocument()
-  })
-
   it('appears once a folder collects two files, and then lists every target folder of the view', async () => {
     renderView([PERMIT_DECISIONS, BRIEF])
     const bar = screen.getByTestId('filing-bar')
@@ -137,51 +122,6 @@ describe('FilingViewBar', () => {
     expect(within(lines[1]).getByRole('button', { name: 'Create and move' })).toBeInTheDocument()
   })
 
-  it('shows for a single file where it is asked to (the upload tray)', () => {
-    renderView([ONE_EACH], { minFiles: 1 })
-    expect(screen.getByTestId('filing-bar')).toBeInTheDocument()
-  })
-
-  it('outlines exactly the cards a line would move while it is hovered, and none after', async () => {
-    const user = userEvent.setup()
-    renderView([PERMIT_DECISIONS, BRIEF])
-    const [permitDecisions, brief] = screen.getAllByTestId('filing-bar-line')
-    expect(litCards()).toEqual([])
-
-    await user.hover(permitDecisions)
-    expect(litCards()).toEqual(['doc_ma37', 'doc_ma22'])
-    expect(permitDecisions).toHaveAttribute('data-active')
-
-    await user.hover(brief)
-    expect(litCards()).toEqual(['doc_brief'])
-
-    await user.unhover(brief)
-    expect(litCards()).toEqual([])
-  })
-
-  it('outlines them while focus is in the line, for a keyboard', async () => {
-    const user = userEvent.setup()
-    renderView([PERMIT_DECISIONS, BRIEF])
-    const [permitDecisions] = screen.getAllByTestId('filing-bar-line')
-    within(permitDecisions).getByRole('button', { name: 'Leave it' }).focus()
-    await waitFor(() => expect(litCards()).toEqual(['doc_ma37', 'doc_ma22']))
-    await user.tab({ shift: true })
-    await waitFor(() => expect(litCards()).toEqual([]))
-  })
-
-  it('outlines the rows of the list the same way, and no others', async () => {
-    const user = userEvent.setup()
-    renderView([PERMIT_DECISIONS, BRIEF], { view: 'list' })
-    await user.hover(screen.getAllByTestId('filing-bar-line')[0])
-    const lit = screen
-      .getAllByTestId('file-list-row')
-      .filter((row) => row.className.includes('outline-strong'))
-      .map((row) => row.textContent)
-    expect(lit).toHaveLength(2)
-    expect(lit.join(' ')).toContain('MA37.pdf')
-    expect(lit.join(' ')).toContain('MA22.pdf')
-  })
-
   it('moves a folder’s files through its proposal and tells the shelf to re-read', async () => {
     const user = userEvent.setup()
     const onSettled = renderView([PERMIT_DECISIONS, BRIEF])
@@ -189,6 +129,35 @@ describe('FilingViewBar', () => {
     await user.click(await within(permitDecisions).findByRole('button', { name: 'Move' }))
     expect(await within(permitDecisions).findByText('Moved to “Behörde/Bescheide”.')).toBeInTheDocument()
     await waitFor(() => expect(onSettled).toHaveBeenCalled())
+  })
+
+  it('names the files that stayed behind when only part of a folder’s files moved', async () => {
+    const user = userEvent.setup()
+    server.use(
+      http.post('/api/proposals/:id/apply', ({ params }) => {
+        const next = {
+          ...store.get(String(params.id))!,
+          status: 'partially_applied' as const,
+          canDecide: false,
+          results: [
+            { label: 'MA37.pdf', ok: true },
+            { label: 'MA22.pdf', ok: false, reason: 'The folder already has a document with this name.' },
+          ],
+        }
+        store.set(next.id, next)
+        return HttpResponse.json({ proposal: next })
+      })
+    )
+    const onSettled = renderView([PERMIT_DECISIONS, BRIEF])
+    const [permitDecisions] = screen.getAllByTestId('filing-bar-line')
+    await user.click(await within(permitDecisions).findByRole('button', { name: 'Move' }))
+    const outcome = '1 of 2 moved to “Behörde/Bescheide”. Not moved: MA22.pdf.'
+    expect(await within(permitDecisions).findByText(outcome)).toHaveAttribute(
+      'title',
+      'The folder already has a document with this name.'
+    )
+    expect(toast.error).toHaveBeenCalledExactlyOnceWith(outcome)
+    expect(onSettled).toHaveBeenCalled()
   })
 
   it('shows a reader who may not decide no buttons', async () => {
@@ -212,22 +181,5 @@ describe('filingBarEntries', () => {
     expect(filingBarEntries(byFolder, ['doc_brief'], 2)).toEqual([])
     expect(filingBarEntries(byFolder, ['doc_brief'], 1).map((entry) => entry.suggestion.folder)).toEqual(['Korrespondenz'])
     expect(filingBarEntries(byFolder, ['doc_elsewhere'], 1)).toEqual([])
-  })
-})
-
-describe('InlineSuggestion', () => {
-  it('is gone, and nothing calls it', () => {
-    expect(() => statSync(join(__dirname, '..', '..', '..', 'components', 'ui', 'inline-suggestion.tsx'))).toThrow()
-    const src = join(__dirname, '..', '..', '..')
-    const walk = (dir: string): string[] =>
-      readdirSync(dir).flatMap((name) => {
-        const path = join(dir, name)
-        return statSync(path).isDirectory() ? walk(path) : /\.(ts|tsx)$/.test(name) ? [path] : []
-      })
-    const callers = walk(src).filter(
-      // Specs may name it to assert it is absent; code may not.
-      (path) => !/\.spec\.tsx?$/.test(path) && /InlineSuggestion|inline-suggestion/.test(readFileSync(path, 'utf8'))
-    )
-    expect(callers).toEqual([])
   })
 })

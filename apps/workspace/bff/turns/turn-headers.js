@@ -3,23 +3,17 @@
  * The headers a chat turn's socket upgrade carries to the backend, from the
  * turn context the BFF resolved (`resolveTurnContext`, `./turn-context.ts`).
  *
- * Two callers, one copy. `server.js` proxies a browser's upgrade and sets these
- * on the forwarded request; the wake job (`lib/annotations/wake-job.ts`) opens
- * the socket itself, as the person whose act woke Piloti (ADR-0106). Both
- * build the headers here, from the same data, so a field one of them forgets
- * cannot exist: before this, the mapping lived inline in `server.js` and the
- * wake would have been its second copy.
+ * Whoever opens a turn's socket builds its headers here, whether it forwards a
+ * browser's upgrade or connects itself.
  *
- * The envelope builder below DUPLICATES `buildRequestContextEnvelopePayload`
- * in `request-context.ts`, which stays the one canonical definition: this file
- * is plain CommonJS because `server.js` requires it at startup with no build
- * step, and cannot import a TS module. `request-context.spec.ts` pins the two:
- * the field names and their order (the signature is over the bytes), and the
- * signed bytes for every fixture case. The production image copies this file
- * in by path (`deploy/Dockerfile`).
+ * The envelope builder below is the only one; `request-context.ts` mints with
+ * it. It is plain CommonJS because `server.js` requires this file at startup
+ * with no build step. `request-context.spec.ts` pins the field names, their
+ * order (the signature is over the bytes) and the signed bytes for every
+ * fixture case. The production image copies this file in by path
+ * (`deploy/Dockerfile`).
  */
 
-// `require`, not `import`: `server.js` loads this file as CommonJS at startup.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const crypto = require('crypto')
 
@@ -37,15 +31,13 @@ const crypto = require('crypto')
  * @property {string | null | undefined} [accessToken]
  * @property {string | undefined} [projectId]
  * @property {string | undefined} [conversationId] the conversation the BFF AUTHORIZED, never a query param
- * @property {string | null | undefined} [projectContext]
- * @property {string | null | undefined} [projectMemory]
- * @property {string | null | undefined} [orgInstructions]
  * @property {boolean | undefined} [memoryReflectionEnabled]
  * @property {object | null | undefined} [modelOverrides]
  * @property {object | null | undefined} [budget]
  * @property {ReadonlyArray<string> | undefined} [disabledSources]
  * @property {string | null | undefined} [federalState]
  * @property {Requester | null | undefined} [requester] who `userId` is, by name (envelope-only)
+ * @property {'run' | 'headless' | 'external' | undefined} [contextKind] the caller's kind; absent for a chat turn
  */
 
 /**
@@ -58,7 +50,7 @@ const crypto = require('crypto')
  */
 
 /**
- * `requesterOf` in `request-context.ts`: trimmed, empty as null, null when it names nobody.
+ * Who the request is for: trimmed, empty as null, null when it names nobody.
  *
  * @param {Requester | null | undefined} value
  */
@@ -91,19 +83,17 @@ function requesterOf(value) {
  * @property {number | null} [issuedAt]
  * @property {'bff'} [contextTransport]
  * @property {Requester | null} [requester]
+ * @property {'run' | 'headless' | 'external' | null} [contextKind]
  */
 
 /**
  * The signed `X-Request-Context` envelope (and its signature when
- * `secret` is set). Field list, omission rules and key order are those of
- * `buildRequestContextEnvelopePayload` in `request-context.ts`: every
- * field added since `memoryReflectionEnabled` was appended LAST so earlier
- * signed payloads stay byte-identical. `conversationId` and `issuedAt` make it
- * a credential (ADR-0054): which conversation asked, and when it was minted.
+ * `secret` is set). Every field added since `memoryReflectionEnabled` was
+ * appended LAST so earlier signed payloads stay byte-identical.
+ * `conversationId` and `issuedAt` make it a credential (ADR-0054): which
+ * conversation asked, and when it was minted.
  *
- * Fail-open note (dev): with no secret the envelope is still minted and
- * forwarded, unsigned; the backend skips the signature check only when it has
- * no token configured either.
+ * With no secret the envelope goes out unsigned, and the backend refuses it.
  *
  * @param {EnvelopeInput} input
  * @param {string | null | undefined} secret
@@ -131,6 +121,7 @@ function buildRequestContextEnvelopeHeaders(input, secret) {
   if (input.contextTransport) payload.contextTransport = input.contextTransport
   const requester = requesterOf(input.requester)
   if (requester) payload.requester = requester
+  if (input.contextKind) payload.contextKind = input.contextKind
 
   const json = JSON.stringify(payload)
   /** @type {Record<string, string>} */
@@ -138,23 +129,31 @@ function buildRequestContextEnvelopeHeaders(input, secret) {
     'x-request-context': Buffer.from(json, 'utf8').toString('base64url'),
   }
   if (secret) {
-    headers['x-request-context-sig'] = crypto.createHmac('sha256', secret).update(json, 'utf8').digest('hex')
+    headers['x-request-context-sig'] = hmacHex(json, secret)
   }
   return headers
 }
 
-/** @param {unknown} value */
-const base64urlJson = (value) => Buffer.from(JSON.stringify(value), 'utf8').toString('base64url')
+/**
+ * The HMAC every signed internal header carries: SHA-256 over the raw JSON
+ * with the internal token, hex. The request envelope and the turn decision
+ * (`bff/conversation-context/wire.ts`) sign the same way.
+ *
+ * @param {string} json
+ * @param {string} secret
+ */
+function hmacHex(json, secret) {
+  return crypto.createHmac('sha256', secret).update(json, 'utf8').digest('hex')
+}
 
 /**
- * Every header the upgrade carries for one turn context: the individual
- * `x-grid-*` headers (the DUAL-WRITE the backend still reads beside the
- * envelope) and the signed envelope, built from the SAME values.
+ * Every header the upgrade carries for one turn context: the organization, the
+ * person's own credential and the signed envelope, which holds everything else.
  *
- * An authenticated context (organization and user) sends its prompt blocks by
- * the per-turn `POST /api/internal/turn-context` instead (`contextTransport:
- * 'bff'`), because base64 alone can push them past the upstream header-line
- * limit; an anonymous one keeps them inline.
+ * The prompt blocks are not among them: for an authenticated context
+ * (organization and user, `contextTransport: 'bff'`) the agent reads them each
+ * turn from `POST /api/internal/turn-context`, because base64 alone can push
+ * them past the upstream header-line limit; an anonymous one has none.
  *
  * @param {TurnContextData} data
  * @param {{ issuedAt: number, secret: string | null | undefined }} options
@@ -166,36 +165,9 @@ const base64urlJson = (value) => Buffer.from(JSON.stringify(value), 'utf8').toSt
 function turnContextHeaders(data, { issuedAt, secret }) {
   /** @type {Record<string, string>} */
   const headers = {}
-  if (data.header) headers['x-collection-scope'] = data.header
   const authenticated = Boolean(data.organizationId && data.userId)
-  // Who the caller is, so the backend knows without a token lookup.
-  if (data.organizationId) {
-    headers['x-organization-id'] = data.organizationId
-    if (data.userId) headers['x-user-id'] = data.userId
-  }
+  if (data.organizationId) headers['x-organization-id'] = data.organizationId
   if (data.accessToken) headers.authorization = `Bearer ${data.accessToken}`
-  if (!authenticated) {
-    for (const [field, header] of /** @type {const} */ ([
-      ['projectContext', 'x-project-context'],
-      ['projectMemory', 'x-project-memory'],
-      ['orgInstructions', 'x-org-instructions'],
-    ])) {
-      const value = data[field]
-      if (value) headers[header] = Buffer.from(value, 'utf8').toString('base64url')
-    }
-  }
-  if (data.projectId) headers['x-project-id'] = data.projectId
-  // Always sent, so the backend fails closed when it is absent.
-  headers['x-feature-memory-reflection'] = data.memoryReflectionEnabled ? 'true' : 'false'
-  // Per-org model overrides and the remaining budget, JSON then base64url;
-  // decoded in agent (model_overrides.py, cost_tracking.py). Absent is the
-  // workflow defaults and no cap.
-  if (data.modelOverrides) headers['x-model-overrides'] = base64urlJson(data.modelOverrides)
-  if (data.budget) headers['x-budget'] = base64urlJson(data.budget)
-  // Sources the organization switched off (web search, ADR-0022).
-  if (Array.isArray(data.disabledSources) && data.disabledSources.length > 0) {
-    headers['x-disabled-sources'] = base64urlJson(data.disabledSources)
-  }
   Object.assign(
     headers,
     buildRequestContextEnvelopeHeaders(
@@ -203,24 +175,17 @@ function turnContextHeaders(data, { issuedAt, secret }) {
         organizationId: data.organizationId,
         userId: data.userId,
         projectId: data.projectId,
-        // Shelf-bearing entries when the resolver supplied them, bare names
-        // otherwise: the envelope is the copy `scoping.py` trusts (ADR-0047).
         collectionScope: data.scopedCollections ?? data.scope,
-        projectContext: data.projectContext,
-        projectMemory: data.projectMemory,
-        orgInstructions: data.orgInstructions,
         modelOverrides: data.modelOverrides,
         budget: data.budget,
         disabledSources: data.disabledSources,
         memoryReflectionEnabled: data.memoryReflectionEnabled,
         federalState: data.federalState,
-        // The conversation the BFF authorized, not the raw query param: a
-        // caller-chosen value must never sit inside a signature a write route
-        // trusts.
         conversationId: data.conversationId,
         issuedAt,
         contextTransport: authenticated ? 'bff' : undefined,
         requester: data.requester,
+        contextKind: data.contextKind,
       },
       secret,
     ),
@@ -228,4 +193,16 @@ function turnContextHeaders(data, { issuedAt, secret }) {
   return headers
 }
 
-module.exports = { buildRequestContextEnvelopeHeaders, turnContextHeaders }
+/**
+ * The headers of a chat-socket turn: the turn context without its collection
+ * scope, which the turn takes from its signed decision (ADR-0194).
+ *
+ * @param {TurnContextData} data
+ * @param {{ issuedAt: number, secret: string | null | undefined }} options
+ * @returns {Record<string, string>}
+ */
+function socketTurnHeaders(data, options) {
+  return turnContextHeaders({ ...data, header: undefined, scope: undefined, scopedCollections: undefined }, options)
+}
+
+module.exports = { buildRequestContextEnvelopeHeaders, hmacHex, requesterOf, socketTurnHeaders, turnContextHeaders }

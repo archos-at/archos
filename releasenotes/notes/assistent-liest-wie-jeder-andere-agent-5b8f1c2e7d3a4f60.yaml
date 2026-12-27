@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    The assistant now looks up building law, searches your documents, looks at
+    pages and measures drawings and models the same way every other connected
+    assistant does. Answers, sources and the status lines in the chat look as
+    before, and a source you switched off is still not consulted.

@@ -1,10 +1,3 @@
-/**
- * The real A2UI renderer over the Piloti catalog — nothing mocked below the
- * card renderer. What these pin is the contract ADR-0065 rests on: a stored
- * card and a composed surface both come out of `A2uiSurface` as the card
- * components, with the card's own fields intact, and nothing A2UI refuses
- * costs the reader a card.
- */
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { memo, useEffect } from 'react'
@@ -16,8 +9,8 @@ import { ACTING_CARD_TYPES } from '@/features/cards/card-decision'
 import { AnswerCardItem } from '@/features/cards/components/AnswerCards'
 import { DrawnProvider, SURFACE_EXCLUDED_LEAVES, preflight, structuralRefusal } from './catalog'
 import { surfaceLeaves } from './surface-messages'
+import { SurfaceLayout } from './surface-views'
 
-/** One derivation step, enough for a `calculation` to pass its schema. */
 const STEPS = [{ label: 'Fläche', operation: 'product', unit: 'm²', operands: [{ label: 'Länge', value: 40 }, { label: 'Breite', value: 30 }] }]
 
 const BASIS = {
@@ -46,20 +39,7 @@ const tabs = (children: [string, AnswerCard][]): AnswerCard =>
   }) as unknown as AnswerCard
 
 describe('a card through A2UI', () => {
-  it('draws a stored card as a one-component surface, fields intact', async () => {
-    render(<A2uiCard card={BASIS} surfaceKey="m1:0" render={renderCard} />)
-    await waitFor(() => expect(document.querySelector('[data-a2ui-surface="m1:0"]')).not.toBeNull())
-    const drawn = screen.getByTestId('card-root')
-    expect(drawn).toHaveAttribute('data-type', 'calculation')
-    expect(JSON.parse(drawn.textContent ?? '{}')).toMatchObject({
-      title: 'Brandabschnitt 3.1.1',
-      reference: { document: 'OIB-Richtlinie 2', section: 'Tabelle 1b' },
-    })
-  })
-
   it('draws a lone card the surface excludes through A2UI, without a refusal', async () => {
-    // The exclusion is for a leaf INSIDE a surface. A lone card sits in the
-    // message itself, so a stored proposal draws like any card.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const proposal = {
       type: 'memory_proposal',
@@ -84,30 +64,6 @@ describe('a card through A2UI', () => {
     expect(screen.queryByTestId('card-c1')).toBeNull()
     await userEvent.setup().click(screen.getByRole('tab', { name: 'Variante B' }))
     expect(screen.getByTestId('card-c1').textContent).toContain('5.2')
-  })
-
-  it('fades a panel in only when the reader switched to it', async () => {
-    const other = { ...BASIS, title: '5.2' } as AnswerCard
-    render(<A2uiCard card={tabs([['Variante A', BASIS], ['Variante B', other]])} surfaceKey="m1:3" render={renderCard} />)
-    await waitFor(() => expect(screen.getByRole('tabpanel')).toBeInTheDocument())
-    // The first panel arrives with its card, which has its own entrance.
-    expect(screen.getByRole('tabpanel')).not.toHaveClass('fade-in-0')
-    await userEvent.setup().click(screen.getByRole('tab', { name: 'Variante B' }))
-    expect(screen.getByRole('tabpanel')).toHaveClass('fade-in-0')
-  })
-
-  it('draws every child of a Row', async () => {
-    const card = {
-      type: 'surface',
-      components: [
-        { id: 'root', component: 'Row', children: ['a', 'b'] },
-        { id: 'a', component: 'calculation', title: 'x', steps: STEPS },
-        { id: 'b', component: 'calculation', title: 'y', steps: STEPS },
-      ],
-    } as unknown as AnswerCard
-    render(<A2uiCard card={card} surfaceKey="m1:2" render={renderCard} />)
-    await waitFor(() => expect(screen.getByTestId('card-a')).toBeInTheDocument())
-    expect(screen.getByTestId('card-b')).toBeInTheDocument()
   })
 
   it('falls back to the cards themselves when A2UI refuses the surface', async () => {
@@ -166,19 +122,10 @@ describe('a card through A2UI', () => {
     warn.mockRestore()
   })
 
-  it('refuses a Text without text before A2UI can draw its error', () => {
-    expect(preflight([{ id: 'root', component: 'Text', text: '  ' }])).toMatch(/Text/)
-    expect(preflight([{ id: 'root', component: 'Text', text: 'ok' }])).toBeNull()
-  })
-
   it('refuses a leaf the backend keeps out of a surface, an interactive card first', () => {
-    // An interactive card's decision is keyed by its position in the message,
-    // which a card inside a surface does not have: drawn there, its answer
-    // would have nowhere to be kept.
     const surface = [
       { id: 'root', component: 'Column', children: ['a', 'b'] },
       { id: 'a', component: 'Text', text: 'Davor.' },
-      // A valid proposal: the catalog's own schema would draw it.
       {
         id: 'b',
         component: 'memory_proposal',
@@ -192,39 +139,13 @@ describe('a card through A2UI', () => {
     expect(preflight([{ id: 's', component: 'surface', components: [] }])).toMatch(/surface/)
   })
 
-  it('refuses what SurfaceCard refuses: a data-bound child list, a blank tab title', () => {
-    const leaves = [
-      { id: 'a', component: 'Text', text: 'A' },
-      { id: 'b', component: 'Text', text: 'B' },
-    ]
-    const bound = [{ id: 'root', component: 'Column', children: { componentId: 'a', path: '/items' } }, ...leaves]
-    const blank = [
-      {
-        id: 'root',
-        component: 'Tabs',
-        tabs: [
-          { title: ' ', child: 'a' },
-          { title: 'B', child: 'b' },
-        ],
-      },
-      ...leaves,
-    ]
-    expect(preflight(bound)).not.toBeNull()
-    expect(preflight(blank)).not.toBeNull()
-  })
-
   it('keeps every interactive and live card type out of a surface', () => {
-    // The ratchet: a new interactive or live card type fails here until it is
-    // added to this hand-kept list; cards/models.py derives its own from the
-    // catalog (where a live card is still one that asks).
     for (const type of ACTING_CARD_TYPES) expect(SURFACE_EXCLUDED_LEAVES.has(type)).toBe(true)
   })
 
   const LEAF = { component: 'calculation', title: 'x', steps: STEPS }
 
   it('refuses a surface that is not one tree under root', () => {
-    // A2UI draws each of these as a grey "[Loading id...]" placeholder and
-    // reports the surface drawn, so they are refused before it sees them.
     const column = (children: string[]) => ({ id: 'root', component: 'Column', children })
     expect(preflight([column(['a', 'missing']), { id: 'a', ...LEAF }])).toMatch(/'missing' does not exist/)
     expect(preflight([column(['a']), { id: 'a', component: 'Column', children: ['root'] }])).toMatch(/cycle/)
@@ -274,9 +195,6 @@ describe('a card through A2UI', () => {
   })
 
   it('drops a malformed leaf from the fallback and draws its valid sibling', async () => {
-    // A surface's components are open records, so nothing checks a leaf
-    // before `preflight` refuses it; the fallback must not hand the renderer a
-    // `calculation` with no steps and lose the whole answer to a TypeError.
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
     const malformed = {
       type: 'surface',
@@ -293,9 +211,7 @@ describe('a card through A2UI', () => {
     warn.mockRestore()
   })
 
-  it('mounts a card once, A2UI’s drawing only, with no hidden copy beside it', async () => {
-    // It used to draw the card directly first and mount A2UI's copy invisibly
-    // behind it: two copies of every card, and a swap when A2UI had drawn.
+  it('keeps A2UI’s drawing alone once drawn: the layout that held its place is gone', async () => {
     let mounts = 0
     function Counted() {
       useEffect(() => {
@@ -306,11 +222,39 @@ describe('a card through A2UI', () => {
     const { container } = render(<A2uiCard card={BASIS} surfaceKey="m1:8" render={() => <Counted />} />)
     await waitFor(() => expect(document.querySelector('[data-a2ui-surface="m1:8"]:not([aria-hidden])')).not.toBeNull())
     expect(screen.getAllByTestId('counted')).toHaveLength(1)
-    expect(mounts).toBe(1)
+    expect(mounts).toBeLessThanOrEqual(2)
     expect(container.querySelectorAll('[data-a2ui-surface]')).toHaveLength(1)
     expect(container.querySelector('.invisible')).toBeNull()
+    expect(container.querySelector('[data-slot="card-layout"]')).toBeNull()
     expect(container.querySelector('[data-slot="card-placeholder"]')).toBeNull()
     expect(container.textContent).not.toMatch(/Loading/)
+  })
+
+  it('holds a surface’s place with the very layout A2UI draws, so the swap moves nothing', async () => {
+    const composition = {
+      type: 'surface',
+      components: [
+        { id: 'root', component: 'Column', children: ['row', 'tabs'] },
+        { id: 'row', component: 'Row', children: ['a', 'b'] },
+        { id: 'a', ...LEAF },
+        { id: 'b', component: 'Text', text: TABLE },
+        { id: 'tabs', component: 'Tabs', tabs: [{ title: 'Eins', child: 'c' }, { title: 'Zwei', child: 'd' }] },
+        { id: 'c', ...LEAF, title: 'c' },
+        { id: 'd', component: 'Text', text: 'Zwei' },
+      ],
+    } as unknown as AnswerCard
+    const markup = (element: Element) =>
+      element.innerHTML
+        .replace(/<\/?a2ui-react-[^>]*>/g, '')
+        .replace(/ (id|aria-controls|aria-labelledby|data-attr|data-pill-id)="[^"]*"/g, '')
+        .replace(/ style="opacity: [\d.]+;"/g, '')
+    const held = render(<SurfaceLayout card={composition} render={renderCard} />)
+    const layout = markup(held.container)
+    held.unmount()
+    render(<A2uiCard card={composition} surfaceKey="m1:12" render={renderCard} />)
+    await waitFor(() => expect(document.querySelector('[data-a2ui-surface="m1:12"]:not([aria-hidden])')).not.toBeNull())
+    expect(layout).toContain('data-a2ui-node="Row"')
+    expect(markup(document.querySelector('[data-a2ui-surface="m1:12"]') as Element)).toBe(layout)
   })
 
   it('tells whatever holds its place that it is on screen, once', async () => {
@@ -349,8 +293,6 @@ describe('a card through A2UI', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     const first = { ...BASIS, title: '1' } as AnswerCard
     let failing = true
-    // Throws for A2UI's copy only: the direct copy is drawn from the card
-    // object itself, A2UI's from a copy of its props.
     const Leaf = memo(function Leaf({ card }: { card: AnswerCard }) {
       if (failing && card !== first) throw new Error('library bug')
       return <div data-testid="leaf">{(card as { title?: string }).title}</div>

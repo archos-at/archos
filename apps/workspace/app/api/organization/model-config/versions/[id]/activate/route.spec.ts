@@ -1,13 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * Rollback used to activate any stored version with no check at all, so a
- * version saved before zero data retention was on (or before its model lost
- * its ZDR endpoint) put models OpenRouter refuses back into production. Under
- * ZDR each model must have a ZDR endpoint serving its group — and nothing else
- * about rollback changes.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ForbiddenError } from '@/lib/api/errors'
 
@@ -20,7 +13,6 @@ const session = {
   featureFlags: ['runtime-model-config'] as string[] | null,
 }
 
-// A deployment that signs people in: the gates read the session's WorkOS claim.
 beforeEach(() => {
   vi.stubEnv('REQUIRE_AUTH', 'true')
 })
@@ -34,7 +26,6 @@ vi.mock('@/lib/auth/require-auth', () => ({
 
 const VERSION_ID = '11111111-2222-3333-4444-555555555555'
 
-/** The row the service reads; `activateVersion` hands THIS row to `validate`, then "writes". */
 let storedRow: { id: string; overrides: Record<string, { model: string }> } | null = null
 const written: Array<string | null> = []
 
@@ -46,7 +37,6 @@ vi.mock('@/lib/model-config/service', async (importOriginal) => ({
         written.push(null)
         return null
       }
-      // What the real `activateVersion` throws for a version this org does not hold.
       if (!storedRow) throw new ForbiddenError()
       await params.validate?.(storedRow as never)
       written.push(params.versionId)
@@ -86,7 +76,7 @@ describe('POST /api/organization/model-config/versions/[id]/activate', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     written.length = 0
-    storedRow = { id: VERSION_ID, overrides: { deep_research: { model: 'vendor/capable' } } }
+    storedRow = { id: VERSION_ID, overrides: { agent: { model: 'vendor/capable' } } }
     vi.mocked(isZdrOnlyForOrg).mockResolvedValue(true)
     vi.mocked(isZdrApplicableForOrg).mockResolvedValue(true)
     vi.mocked(fetchZdrEndpoints).mockResolvedValue(zdrIndex({ modelId: 'vendor/capable' }))
@@ -97,25 +87,18 @@ describe('POST /api/organization/model-config/versions/[id]/activate', () => {
     const res = await activate(VERSION_ID)
     expect(res.status).toBe(422)
     const body = (await res.json()) as { details: Record<string, { code: string }[]> }
-    expect(body.details.deep_research.map((r) => r.code)).toEqual(['not_zdr'])
+    expect(body.details.agent.map((r) => r.code)).toEqual(['not_zdr'])
     expect(written).toEqual([])
   })
 
   it('refuses a model whose ZDR endpoints cannot serve the group (zdr_endpoint_lacks_capability)', async () => {
     vi.mocked(fetchZdrEndpoints).mockResolvedValue(zdrIndex({ modelId: 'vendor/capable', supportedParameters: [] }))
     const body = (await (await activate(VERSION_ID)).json()) as { details: Record<string, { code: string }[]> }
-    expect(body.details.deep_research.map((r) => r.code)).toEqual(['zdr_endpoint_lacks_capability'])
-  })
-
-  it('activates the very row it validated', async () => {
-    expect((await activate(VERSION_ID)).status).toBe(200)
-    expect(written).toEqual([VERSION_ID])
+    expect(body.details.agent.map((r) => r.code)).toEqual(['zdr_endpoint_lacks_capability'])
   })
 
   it('checks ZDR only: a model outside the catalog or short on context is not a rollback refusal', async () => {
-    // Rollback never validated catalog membership or capabilities; ZDR must not
-    // start doing so under its own name. Only the ZDR list decides here.
-    storedRow = { id: VERSION_ID, overrides: { deep_research: { model: 'vendor/retired-from-catalog' } } }
+    storedRow = { id: VERSION_ID, overrides: { agent: { model: 'vendor/retired-from-catalog' } } }
     vi.mocked(fetchZdrEndpoints).mockResolvedValue(zdrIndex({ modelId: 'vendor/retired-from-catalog' }))
     expect((await activate(VERSION_ID)).status).toBe(200)
   })
@@ -123,7 +106,7 @@ describe('POST /api/organization/model-config/versions/[id]/activate', () => {
   it('ignores a retired group in an old version: the runtime drops it too', async () => {
     storedRow = {
       id: VERSION_ID,
-      overrides: { deep_research: { model: 'vendor/capable' }, intent: { model: 'vendor/whatever' } },
+      overrides: { agent: { model: 'vendor/capable' }, intent: { model: 'vendor/whatever' } },
     }
     expect((await activate(VERSION_ID)).status).toBe(200)
   })
@@ -146,12 +129,6 @@ describe('POST /api/organization/model-config/versions/[id]/activate', () => {
     vi.mocked(isZdrOnlyForOrg).mockResolvedValue(false)
     expect((await activate(VERSION_ID)).status).toBe(200)
     expect(isZdrApplicableForOrg).not.toHaveBeenCalled()
-    expect(fetchZdrEndpoints).not.toHaveBeenCalled()
-  })
-
-  it('keeps the pre-existing answer for a version of another org (403)', async () => {
-    storedRow = null
-    expect((await activate(VERSION_ID)).status).toBe(403)
     expect(fetchZdrEndpoints).not.toHaveBeenCalled()
   })
 

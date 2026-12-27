@@ -1,16 +1,9 @@
-/**
- * What the platform view shows (ADR-0165): each country with its released
- * records by type, its open change requests, how many offices are entitled to
- * it and how many released editions are past their check target; and the
- * review queue, which holds the submitted requests and every request approved
- * alone whose second review is due. Read as the platform role, bounded.
- */
-
 import 'server-only'
 import { sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { withPlatformAccess } from '@/lib/db/tenant-context'
 import { HOME_COUNTRIES } from '@/lib/organizations/home-country'
+import { lastGoldenRuns } from '@/lib/base-knowledge/golden/repository'
 import type { KnowledgeWorkKind } from '@/lib/base-knowledge/wire/vocab'
 import { platformEditionOverdue } from './freshness'
 import { listChangeRequests } from './store'
@@ -65,7 +58,7 @@ export async function readOverview(now: Date = new Date()): Promise<PlatformKnow
   const country = (id: string) => {
     const existing = countries.get(id)
     if (existing) return existing
-    const fresh: CountryCoverage = { countryId: id, released: {}, openRequests: 0, entitledOffices: 0, overdueEditions: 0 }
+    const fresh: CountryCoverage = { countryId: id, released: {}, openRequests: 0, entitledOffices: 0, overdueEditions: 0, lastGoldenRun: null }
     countries.set(id, fresh)
     return fresh
   }
@@ -77,9 +70,8 @@ export async function readOverview(now: Date = new Date()): Promise<PlatformKnow
     const last = row.checked_at ? { checkedAt: new Date(row.checked_at), result: String(row.result) } : null
     if (platformEditionOverdue(row.kind, last, now)) country(row.country_id).overdueEditions += 1
   }
-  // The queue: what waits for a review, and what was approved alone and still owes its second one (ADR-0176).
-  const [submitted, secondReviewDue] = await Promise.all([listChangeRequests({ status: 'submitted' }), listChangeRequests({ secondReview: 'due' })])
-  // A submitted one is listed once; a rejected one reached no office and owes no review.
+  const [submitted, secondReviewDue, runs] = await Promise.all([listChangeRequests({ status: 'submitted' }), listChangeRequests({ secondReview: 'due' }), lastGoldenRuns()])
+  for (const [id, run] of runs) country(id).lastGoldenRun = run
   const queue = [...submitted, ...secondReviewDue.filter((request) => request.status !== 'submitted' && request.status !== 'rejected')]
   return { countries: [...countries.values()].sort((a, b) => a.countryId.localeCompare(b.countryId)), queue }
 }

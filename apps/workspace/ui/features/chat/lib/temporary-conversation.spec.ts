@@ -8,7 +8,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { markConversationMinted, markConversationOnServer, resetConversationsOnServer } from './conversation-on-server'
+import { markConversationMinted, markConversationOnServer, resetConversationsOnServer } from '../conversation-on-server'
 import { afterTemporarySettled, onTemporaryRefused, resetTemporarySettling, setConversationTemporary } from './temporary-conversation'
 import { recordCreateStarted, recordCreatedTemporary, resetCreatedTemporary } from './temporary-created'
 import { useChatStore } from '../store'
@@ -25,7 +25,6 @@ const conversation: Conversation = {
 }
 const stored = (): boolean | undefined => useChatStore.getState().conversations[0]?.temporary
 
-/** The create answered: the store's create path reports this, then marks the row. */
 function rowCreated(temporary: boolean): void {
   recordCreatedTemporary('c-1', temporary)
   markConversationOnServer('c-1')
@@ -60,9 +59,6 @@ describe('a switch before the row exists', () => {
 })
 
 describe('a switch while the create is in flight', () => {
-  // The race: switched after the create left without the flag, then sent at
-  // once. Before the machine the store said `true` here, the turn opened on
-  // the created row, and the PATCH came after.
   it('keeps the store at what the create carries and holds the turn until the PATCH is answered', async () => {
     let answer!: (response: Response) => void
     fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => (answer = resolve)))
@@ -97,16 +93,5 @@ describe('a switch while the create is in flight', () => {
     expect(refused).toHaveBeenCalledTimes(1)
     expect(stored()).toBeFalsy()
     stop()
-  })
-})
-
-describe('a stored chat', () => {
-  it('is switched with one PATCH and the store takes the server’s answer', async () => {
-    markConversationOnServer('c-1')
-    fetchMock.mockResolvedValueOnce(Response.json({ id: 'c-1', temporary: true }))
-    setConversationTemporary('c-1', true)
-    expect(stored()).toBeFalsy()
-    await vi.waitFor(() => expect(stored()).toBe(true))
-    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

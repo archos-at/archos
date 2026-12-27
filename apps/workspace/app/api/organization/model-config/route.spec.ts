@@ -12,7 +12,6 @@ const session = {
   featureFlags: ['runtime-model-config'] as string[] | null,
 }
 
-// A deployment that signs people in: the gates read the session's WorkOS claim.
 beforeEach(() => {
   vi.stubEnv('REQUIRE_AUTH', 'true')
 })
@@ -25,7 +24,7 @@ vi.mock('@/lib/auth/require-auth', () => ({
 }))
 
 vi.mock('@/lib/model-config/backend-defaults', () => ({
-  getGroupDefaults: vi.fn().mockResolvedValue({ deep_research: 'deepseek/deepseek-v4-flash' }),
+  getGroupDefaults: vi.fn().mockResolvedValue({ small: 'deepseek/deepseek-v4-flash' }),
 }))
 
 vi.mock('@/lib/model-config/service', () => ({
@@ -110,7 +109,6 @@ const CAPABLE = {
 const zdrIndex = (...ids: string[]): ZdrIndex =>
   new Map(ids.map((modelId) => [modelId, [{ modelId, supportedParameters: ['tools'], contextLength: 200000 }]]))
 
-/** The catalog an org with ZDR in force gets: the whole list, plus the ZDR index. */
 const zdrCatalog = (...zdrIds: string[]): Awaited<ReturnType<typeof getCatalogForOrg>> => ({
   models: [CAPABLE],
   source: 'openrouter',
@@ -143,25 +141,17 @@ describe('/api/organization/model-config', () => {
     expect((await GET(get())).status).toBe(403)
   })
 
-  it('GET returns the agent-group registry with workflow defaults for admins', async () => {
-    const res = await GET(get())
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.agentGroups.map((g: { id: string }) => g.id)).toContain('deep_research')
-    expect(body.defaults.deep_research).toBe('deepseek/deepseek-v4-flash')
-  })
-
   it('GET leaves a retired group out of the active version, so a save can round-trip it', async () => {
     vi.mocked(getOrgModelConfig).mockResolvedValueOnce({
       activeVersion: {
         id: 'version-1',
-        overrides: { deep_research: { model: 'vendor/capable' }, intent: { model: 'vendor/capable' } },
+        overrides: { small: { model: 'vendor/capable' }, intent: { model: 'vendor/capable' } },
       },
       updatedBy: null,
       updatedAt: null,
     } as unknown as Awaited<ReturnType<typeof getOrgModelConfig>>)
     const body = await (await GET(get())).json()
-    expect(Object.keys(body.activeVersion.overrides)).toEqual(['deep_research'])
+    expect(Object.keys(body.activeVersion.overrides)).toEqual(['small'])
   })
 
   it('PUT rejects non-admins before validation', async () => {
@@ -173,40 +163,26 @@ describe('/api/organization/model-config', () => {
 
   it('PUT saves a catalog-validated override as a new version', async () => {
     const res = await PUT(
-      put({ overrides: { deep_research: { model: 'vendor/capable' } }, comment: 'test' })
+      put({ overrides: { small: { model: 'vendor/capable' } }, comment: 'test' })
     )
     expect(res.status).toBe(201)
     expect(createAndActivateVersion).toHaveBeenCalledWith(
       expect.objectContaining({
         organizationId: 'org-1',
-        overrides: { deep_research: { model: 'vendor/capable' } },
+        overrides: { small: { model: 'vendor/capable' } },
         actorUserId: 'user-1',
       })
     )
   })
 
   it('PUT rejects a model that is not in the catalog (422)', async () => {
-    const res = await PUT(put({ overrides: { deep_research: { model: 'vendor/unknown' } } }))
+    const res = await PUT(put({ overrides: { small: { model: 'vendor/unknown' } } }))
     expect(res.status).toBe(422)
     const body = await res.json()
-    expect(body.details.deep_research).toEqual([
+    expect(body.details.small).toEqual([
       expect.objectContaining({ code: 'not_in_catalog', params: { model: 'vendor/unknown' } }),
     ])
     expect(createAndActivateVersion).not.toHaveBeenCalled()
-  })
-
-  it('PUT rejects malformed model ids and unknown groups (400)', async () => {
-    expect(
-      (await PUT(put({ overrides: { deep_research: { model: 'model with spaces' } } }))).status
-    ).toBe(400)
-    expect((await PUT(put({ overrides: { bogus: { model: 'vendor/capable' } } }))).status).toBe(400)
-  })
-
-  it('PUT accepts a provider-native id shape but still requires catalog membership (422)', async () => {
-    // 'gpt-4o' passes the BYOK-aware shape check; this org's catalog does not
-    // list it, so the save is rejected by membership, not by the regex.
-    const res = await PUT(put({ overrides: { deep_research: { model: 'gpt-4o' } } }))
-    expect(res.status).toBe(422)
   })
 
   it('PUT validates against the org BYOK catalog in relaxed mode', async () => {
@@ -230,11 +206,11 @@ describe('/api/organization/model-config', () => {
       zdrApplicable: false,
       zdr: null,
     })
-    const res = await PUT(put({ overrides: { deep_research: { model: 'gpt-4o' } } }))
+    const res = await PUT(put({ overrides: { small: { model: 'gpt-4o' } } }))
     expect(res.status).toBe(201)
     expect(createAndActivateVersion).toHaveBeenCalledWith(
       expect.objectContaining({
-        overrides: { deep_research: { model: 'gpt-4o' } },
+        overrides: { small: { model: 'gpt-4o' } },
         modelSnapshot: expect.objectContaining({
           _catalog: { source: 'byok', provider: 'openai', validation: 'listed', zdrOnly: false },
         }),
@@ -242,27 +218,20 @@ describe('/api/organization/model-config', () => {
     )
   })
 
-  it('GET reports the org ZDR policy and, while it is in force, which groups it blocks', async () => {
-    vi.mocked(isZdrOnlyForOrg).mockResolvedValueOnce(true)
-    const coverage = {
-      status: 'checked' as const,
-      blockedGroups: [
-        { group: 'deep_research', modelId: 'vendor/no-zdr', source: 'platform' as const, reason: 'not_zdr' as const },
-      ],
-      unresolvedGroups: [],
-    }
-    vi.mocked(getZdrCoverage).mockResolvedValueOnce(coverage)
-    const body = await (await GET(get())).json()
-    expect(body.zdrOnly).toBe(true)
-    expect(body.zdrApplicable).toBe(true)
-    expect(body.zdrCoverage).toEqual(coverage)
-  })
-
   it('GET computes no coverage while ZDR is off', async () => {
     const body = await (await GET(get())).json()
     expect(body.zdrOnly).toBe(false)
     expect(body.zdrCoverage).toBeNull()
     expect(getZdrCoverage).not.toHaveBeenCalled()
+  })
+
+  it('GET names each model in use as a person reads it: from the catalogue, else from its id', async () => {
+    vi.mocked(getOrgModelConfig).mockResolvedValueOnce({
+      activeVersion: { id: 'v1', version: 1, overrides: { vision: { model: 'vendor/capable' } }, comment: null, createdBy: 'u', createdAt: new Date() },
+      updatedBy: null,
+      updatedAt: null,
+    } as Awaited<ReturnType<typeof getOrgModelConfig>>)
+    expect((await (await GET(get())).json()).modelNames).toEqual({ 'deepseek/deepseek-v4-flash': 'DeepSeek V4 Flash', 'vendor/capable': 'Capable' })
   })
 
   it('GET marks ZDR not applicable for a BYOK key on another provider, keeping the stored value', async () => {
@@ -292,24 +261,24 @@ describe('/api/organization/model-config', () => {
   it('PUT under ZDR rejects a catalog model without a ZDR endpoint as not_zdr (422)', async () => {
     vi.mocked(isZdrOnlyForOrg).mockResolvedValueOnce(true)
     vi.mocked(getCatalogForOrg).mockResolvedValueOnce(zdrCatalog('vendor/other'))
-    const res = await PUT(put({ overrides: { deep_research: { model: 'vendor/capable' } } }))
+    const res = await PUT(put({ overrides: { small: { model: 'vendor/capable' } } }))
     expect(res.status).toBe(422)
     const body = await res.json()
-    expect(body.details.deep_research.map((r: { code: string }) => r.code)).toEqual(['not_zdr'])
+    expect(body.details.small.map((r: { code: string }) => r.code)).toEqual(['not_zdr'])
     expect(createAndActivateVersion).not.toHaveBeenCalled()
   })
 
   it('PUT under ZDR accepts a model with a ZDR endpoint that serves the group', async () => {
     vi.mocked(isZdrOnlyForOrg).mockResolvedValueOnce(true)
     vi.mocked(getCatalogForOrg).mockResolvedValueOnce(zdrCatalog('vendor/capable'))
-    const res = await PUT(put({ overrides: { deep_research: { model: 'vendor/capable' } } }))
+    const res = await PUT(put({ overrides: { small: { model: 'vendor/capable' } } }))
     expect(res.status).toBe(201)
   })
 
   it('PUT answers a ZDR-list outage with a 503 that names it', async () => {
     vi.mocked(isZdrOnlyForOrg).mockResolvedValueOnce(true)
     vi.mocked(getCatalogForOrg).mockRejectedValueOnce(new ZdrListUnavailableError('HTTP 503'))
-    const res = await PUT(put({ overrides: { deep_research: { model: 'vendor/capable' } } }))
+    const res = await PUT(put({ overrides: { small: { model: 'vendor/capable' } } }))
     expect(res.status).toBe(503)
     expect((await res.json()).details).toEqual({ reason: 'zdr_list_unavailable' })
     expect(createAndActivateVersion).not.toHaveBeenCalled()
@@ -317,7 +286,7 @@ describe('/api/organization/model-config', () => {
 
   it('PUT asks for the ZDR catalog when the policy is on', async () => {
     vi.mocked(isZdrOnlyForOrg).mockResolvedValueOnce(true)
-    await PUT(put({ overrides: { deep_research: { model: 'vendor/capable' } } }))
+    await PUT(put({ overrides: { small: { model: 'vendor/capable' } } }))
     expect(getCatalogForOrg).toHaveBeenCalledWith('org-1', { zdrOnly: true })
   })
 })

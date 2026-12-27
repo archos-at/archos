@@ -1,67 +1,6 @@
 'use client'
 
-/**
- * Dev preview for the floating **chat toolbar** — the two pills that ride above
- * the chat plane (`ChatToolbar`), rendered at the real width they get in the app.
- *
- * Why this preview exists: the toolbar is the one surface where four independent
- * features meet in a fixed 768px column — the history door, the thread's
- * identity (project / title), who can reach the thread, and the actions. Each was
- * added on its own and looked fine on its own; together they became a flat list of
- * six equal-weight things that squeezed the breadcrumb until the project name
- * rendered as "Te…". Nothing in the app captured that, because `ChatToolbar` is
- * mounted by `MainLayout`, not by `ChatArea`, so the `/dev/shared-thread` shot
- * does not contain it.
- *
- * What the shots are evidence OF, now that it is not a flat list:
- *   - status and controls are separated by a hairline, and status is never
- *     clickable — the avatar stack used to be a button that looked like
- *     information, the access chip information that looked like a control;
- *   - only New chat stays in the open. Share and rename are occasional, so they
- *     live in the one "…" menu;
- *   - nothing appears that has nothing to say: no chip on a private thread, no
- *     separator with an empty status group, no menu at all when there is no
- *     action to disclose.
- *
- * The rows are the states whose *combination* is the hard part:
- *   0. **fresh, empty chat** — the state every thread starts in, and the one
- *      nothing captured until it was noticed by eye. The right pill is absent
- *      here by design (nothing in it is true yet), so the LEFT one drops its
- *      frame too: a single pill facing an empty half reads as a broken toolbar.
- *   1. **solo private** — the overwhelmingly common thread. Must carry no
- *      collaboration furniture at all: no faces, no access chip.
- *   2. **shared, long names** — the reported crowding case: a long project name,
- *      a long session title and three people, all at once.
- *   3. **project-wide** — the rule REPLACES the faces. The audience was never
- *      enumerated and keeps changing as people join the project, so avatars there
- *      are a partial sample of it, not a summary; "Projekt" is the whole truth.
- *
- * Variants via `?variant=`:
- *   - default    — a thread at rest. This is what most threads look like, which
- *                  is the point of capturing it.
- *   - `running`  — deep research in flight. This is now the ONLY research state
- *                  the toolbar has, and it belongs in the open row because it is
- *                  STATUS: the thread's own progress banner scrolls away, and
- *                  this then is the only persistent "still working" signal. A
- *                  finished report used to add a "Recherchebericht" entry to the
- *                  menu; a run is read in the thread that commissioned it now
- *                  (ADR-0062), so the row states and never offers a way out.
- *
- * Each row reproduces the app's geometry: `max-w-3xl` (the message column) inside
- * a `relative` block, because the toolbar positions itself `absolute inset-x-0
- * top-0`.
- *
- * The sharing state comes from a module-scope fetch shim — installed before any
- * effect can fire, browser + development only, idempotent — matching
- * `dev/shared-thread/page.tsx`. `EventSource` is replaced for the same reason it
- * is there: `useSharing` subscribes to the live channel, and without the stub the
- * preview would poll `/api/stream` behind an auth wall for its whole life.
- *
- * Pinned to German (`I18nProvider initialLocale="de" fixedLocale`): German is the
- * product's primary language, so the committed evidence must carry the copy most
- * users actually see.
- */
-
+import { NO_SIGN_IN_USER_ID } from '@/adapters/auth/use-auth'
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { notFound } from 'next/navigation'
@@ -70,8 +9,10 @@ import { I18nProvider } from '@/i18n'
 import { AppConfigProvider, type AppConfig } from '@/shared/context'
 import { getFileUploadConfigFromEnv } from '@/shared/config/file-upload'
 import { ChatToolbar } from '@/features/layout/components/ChatToolbar'
+import { CHAT_COLUMN } from '@/components/ui/thread-column'
 import { useChatStore } from '@/features/chat/store'
 import { emptyRunLedger, setRunStatus } from '@/lib/runs/run-ledger'
+import { markConversationMinted, markConversationOnServer } from '@/features/chat/conversation-on-server'
 import type { ResourceAccessEntry, ResourceSharingState } from '@/lib/sharing/types'
 
 const config: AppConfig = {
@@ -79,8 +20,7 @@ const config: AppConfig = {
   fileUpload: getFileUploadConfigFromEnv(),
 }
 
-/** `useAuth` returns this id when auth is disabled, so it is "me" in the preview. */
-const ME = 'default-user'
+const ME = NO_SIGN_IN_USER_ID
 const CONV_ID = 'conv-toolbar-preview'
 
 const person = (userId: string, name: string) => ({
@@ -116,14 +56,10 @@ const sharingState = (
     entries,
   }) as ResourceSharingState
 
-/**
- * One row per state, keyed by the conversation id the shim answers for. The ids
- * are what the toolbar asks the server about, so they are the fixture's key.
- */
 const ROWS = [
   {
     id: 'conv-empty',
-    caption: 'Frischer, leerer Chat — nur die Tür zum Verlauf, ohne Pillen-Rahmen',
+    caption: 'Frischer, leerer Chat — ab sm leer; die Tür zum Verlauf steht nur am Telefon',
     sessionTitle: '',
     started: false,
     state: sharingState('conv-empty', 'private', [ME_ENTRY]),
@@ -148,22 +84,75 @@ const ROWS = [
   },
   {
     id: 'conv-project',
-    caption: 'Projektweit — die Regel ersetzt die Gesichter',
+    caption: 'Projektweit — drei Gesichter, der Rest hinter dem Plus',
     sessionTitle: 'Brandschutz Stiegenhaus',
     started: true,
     state: sharingState('conv-project', 'project', [
       ME_ENTRY,
-      entry('u-anna', 'Anna Berger', 'collaborator', 'visibility-project'),
+      entry('u-anna', 'Anna Berger', 'collaborator', 'grant'),
+      entry('u-tom', 'Tom Kainz', 'collaborator', 'grant'),
+      entry('u-lena', 'Lena Fuchs', 'collaborator', 'grant'),
+      entry('u-paul', 'Paul Huber', 'collaborator', 'grant'),
+      entry('u-ida', 'Ida Moser', 'collaborator', 'grant'),
     ]),
   },
 ] as const
 
-const STATES_BY_ID = new Map<string, ResourceSharingState>(
-  ROWS.map((row) => [row.id, row.state]),
-)
+const JOURNEY_ID = 'conv-journey'
 
-// Module scope, so the very first fetch of the hook is already served (idempotent,
-// browser + dev only).
+const NARROW_COLUMN_PX = 301
+
+const STATES_BY_ID = new Map<string, ResourceSharingState>([
+  ...ROWS.map((row): [string, ResourceSharingState] => [row.id, row.state]),
+  [JOURNEY_ID, sharingState(JOURNEY_ID, 'private', [ME_ENTRY])],
+])
+
+const JOURNEY_FIRST_LINE = 'Was ist eine Abstandsfläche? Antworte in zwei Sätzen.'
+const JOURNEY_NAMED = 'Abstandsflächen nach § 79 der Bauordnung für Wien'
+
+function ToolbarJourney(): JSX.Element {
+  const [step, setStep] = useState(0)
+  const [title, setTitle] = useState('')
+
+  const advance = (): void => {
+    if (step === 0) {
+      markConversationMinted(JOURNEY_ID)
+      const now = new Date()
+      useChatStore.setState({
+        currentConversation: { id: JOURNEY_ID, userId: ME, title: '', createdAt: now, updatedAt: now, messages: [] },
+      })
+      setTimeout(() => setTitle(JOURNEY_FIRST_LINE), 60)
+      setTimeout(() => markConversationOnServer(JOURNEY_ID), 300)
+    } else {
+      setTitle(JOURNEY_NAMED)
+    }
+    setStep((current) => current + 1)
+  }
+
+  return (
+    <section className={`flex flex-col gap-2 ${CHAT_COLUMN}`}>
+      <button
+        type="button"
+        onClick={advance}
+        className="mx-auto w-full max-w-3xl text-left text-xs text-muted-foreground"
+        data-testid="chat-toolbar-journey"
+      >
+        {step === 0 ? 'Erste Nachricht senden' : 'Den Namen des Chats bringen'}
+      </button>
+      <div className={`${CHAT_COLUMN} relative h-20 rounded-lg border border-dashed border-base max-md:h-36`}>
+        <ChatToolbar
+          sessionTitle={title}
+          conversationId={step === 0 ? null : JOURNEY_ID}
+          currentUserId={ME}
+          isCollaborationEnabled
+          isChatStarted={step > 0}
+          onDeleteSession={() => {}}
+        />
+      </div>
+    </section>
+  )
+}
+
 if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
   const w = window as unknown as { __chatToolbarShim?: boolean }
   if (!w.__chatToolbarShim) {
@@ -175,9 +164,6 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
       const match = /^\/api\/sharing\/conversation\/([^/?]+)$/.exec(url)
       const state = match ? STATES_BY_ID.get(decodeURIComponent(match[1])) : undefined
       if (state) return Response.json(state)
-      // The phone's connection line pings the health route. The preview has no
-      // backend, so it answers for it: healthy by default (the line stays out of
-      // sight, as in the product), unreachable with `?variant=offline` (the line).
       if (url === '/api/health') {
         const offline = new URLSearchParams(window.location.search).get('variant') === 'offline'
         return Response.json({ ok: !offline }, { status: offline ? 503 : 200 })
@@ -205,15 +191,13 @@ export default function ChatToolbarPreviewPage(): JSX.Element {
     notFound()
   }
 
-  // Seeded after mount so the server and the first client render agree. The
-  // toolbar reads the current conversation to decide whether renaming is
-  // possible and whether a run is going in it (a live ledger on one of its
-  // messages), which is why "research is running" is a page variant rather
-  // than a fourth row.
   const [ready, setReady] = useState(false)
+  const [journey, setJourney] = useState(false)
+  const [narrow, setNarrow] = useState(false)
   useEffect(() => {
-    const isRunning =
-      new URLSearchParams(window.location.search).get('variant') === 'running'
+    const params = new URLSearchParams(window.location.search)
+    const isRunning = params.get('variant') === 'running'
+    const isNarrow = params.get('case') === 'narrow'
     useChatStore.setState({
       currentUserId: ME,
       hasHydrated: true,
@@ -241,21 +225,36 @@ export default function ChatToolbarPreviewPage(): JSX.Element {
               ],
             },
           }
-        : {}),
+        : isNarrow
+          ? {
+              currentConversation: {
+                id: CONV_ID,
+                userId: ME,
+                title: '',
+                createdAt: new Date('2026-12-11T09:00:00Z'),
+                updatedAt: new Date('2026-12-11T09:00:00Z'),
+                messages: [],
+              },
+            }
+          : {}),
     })
+    setJourney(params.get('case') === 'journey')
+    setNarrow(isNarrow)
     setReady(true)
   }, [])
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <AppConfigProvider config={config}>
         <main
           className="bg-background flex min-h-dvh flex-col gap-8 p-6"
           data-testid="chat-toolbar-preview"
         >
+          {ready && journey && <ToolbarJourney />}
           {ready &&
+            !journey &&
             ROWS.map((row) => (
-              <section key={row.id} className="flex flex-col gap-2">
+              <section key={row.id} className={`flex flex-col gap-2 ${CHAT_COLUMN}`}>
                 <p className="text-muted-foreground mx-auto w-full max-w-3xl text-xs">
                   {row.caption}
                 </p>
@@ -263,7 +262,10 @@ export default function ChatToolbarPreviewPage(): JSX.Element {
                     does against the chat plane in MainLayout. On the phone shell the
                     toolbar is its pills, and a line more while the connection
                     line speaks. */}
-                <div className="relative h-20 rounded-lg border border-dashed border-base max-md:h-36">
+                <div
+                  className={`${CHAT_COLUMN} relative rounded-lg border border-dashed border-base max-md:h-36 ${narrow ? 'h-24' : 'h-20'}`}
+                  style={narrow ? { width: NARROW_COLUMN_PX, boxSizing: 'content-box' } : undefined}
+                >
                   <ChatToolbar
                     sessionTitle={row.sessionTitle}
                     conversationId={row.id}

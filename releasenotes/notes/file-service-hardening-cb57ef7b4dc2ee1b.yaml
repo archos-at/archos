@@ -1,0 +1,19 @@
+---
+# area: documents
+# date: 2026-12-09
+fixes:
+  - >
+    A file whose reading stopped on a fault of ours is no longer marked unreadable
+    for good, and a file that hangs while it is read now gives up after an hour
+    instead of blocking its office's other files.
+security:
+  - >
+    Adopting an object stored before the file service takes only the calling
+    office's own keys and buckets, and an office declares documents only into its
+    own shelves.
+operators:
+  - >
+    The file service reads two new settings, FILES_READ_DEADLINE_SECONDS (default
+    3600) and FILES_TENANT_BUCKET_PREFIX (default grid-org-, from
+    seaweedfsTenantBucketPrefix). A defect (a row that no longer decodes, bytes
+    missing from the store) now answers 500 internal with its cause logged, not 503.

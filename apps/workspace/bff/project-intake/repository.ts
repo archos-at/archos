@@ -1,22 +1,5 @@
-/**
- * Project intakes repository: the SQL over `project_intakes` (migration 0144,
- * ADR-0111). No authorization here; `./service` owns it. Every statement is
- * keyed by the organization as well as the project, and runs in its tenant
- * scope, except the insert, which runs in the caller's transaction (the create
- * flow writes the row with the project's profile, or not at all).
- *
- * The reading's lifecycle is carried by compare-and-swap updates: a reading is
- * claimed only from a status that is not `reading` (and not `completed`), and
- * every write a run makes names its `job_id` and finds no row once the intake
- * has moved on to another reading. The service turns "no row" into a 409.
- *
- * The jsonb columns are parsed on the way out (`toRow`): the CHECKs keep their
- * kinds, not their shapes, and a reading that stored something unexpected must
- * not take the review page down with it.
- */
-
 import 'server-only'
-import { and, eq, inArray, ne, notInArray, sql } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 import { z } from 'zod'
 import { getDb } from '@/lib/db'
 import type { DbExecutor } from '@/lib/db/executor'
@@ -24,22 +7,42 @@ import { projectIntakes, type NewProjectIntakeRow, type ProjectIntakeRow } from 
 import { withTenant } from '@/lib/db/tenant-context'
 import { geocodeResultSchema } from '@/lib/geocoding/types'
 import {
+  buildingProposalSchema,
   closingIntentSchema,
   dismissedValueSchema,
   documentReadSchema,
   intakeCountsSchema,
+  type BuildingProposal,
+  SETUP_STEPS,
   type DismissedValue,
   type DocumentRead,
   type IntakeCounts,
+  type IntakeStatus,
+  type SetupStep,
 } from './types'
 
 export type { NewProjectIntakeRow, ProjectIntakeRow }
 
-/** Most projects one lookup of open intakes asks about: a settle completes a handful of batches. */
 export const MAX_OPEN_INTAKE_LOOKUP = 100
 
-/** Most dismissed values an intake keeps; the oldest go first. Each one is a key and a value. */
 export const MAX_DISMISSED_VALUES = 500
+
+const { status, mode, jobId, finishedAt } = projectIntakes
+
+const finishedButWorking = and(eq(status, 'completed'), eq(mode, 'active'))
+
+/** A finished setup stays finished: a later reading of a working project shows only in its job, which has not ended. */
+const readingRuns = or(eq(status, 'reading'), and(finishedButWorking, isNotNull(jobId), isNull(finishedAt)))
+
+const readingMayStart = or(
+  inArray(status, ['waiting', 'ready', 'failed']),
+  and(finishedButWorking, or(isNull(jobId), isNotNull(finishedAt)))
+)
+
+const takesLaterFiles = or(ne(status, 'completed'), eq(mode, 'active'))
+
+const unlessFinished = (next: Exclude<IntakeStatus, 'completed'>) =>
+  sql<IntakeStatus>`CASE WHEN ${status} = 'completed' THEN ${status} ELSE ${next} END`
 
 const lenientArray = <T extends z.ZodType>(item: T) =>
   z
@@ -55,12 +58,8 @@ const lenientArray = <T extends z.ZodType>(item: T) =>
 const documentsReadColumn = lenientArray(documentReadSchema)
 const dismissedColumn = lenientArray(dismissedValueSchema)
 const readingFilesColumn = lenientArray(z.string().min(1).max(512))
+const proposedBuildingsColumn = lenientArray(buildingProposalSchema)
 
-/**
- * The row with its jsonb columns parsed. An entry that does not parse is
- * dropped, the rest kept; a whole column that does not parse is null (or
- * empty), never a thrown read.
- */
 function toRow(row: ProjectIntakeRow): ProjectIntakeRow {
   return {
     ...row,
@@ -70,6 +69,8 @@ function toRow(row: ProjectIntakeRow): ProjectIntakeRow {
     documentsRead: documentsReadColumn.parse(row.documentsRead),
     dismissed: dismissedColumn.parse(row.dismissed),
     readingFiles: readingFilesColumn.parse(row.readingFiles),
+    proposedBuildings: proposedBuildingsColumn.parse(row.proposedBuildings),
+    setupStep: z.enum(SETUP_STEPS).nullable().catch(null).parse(row.setupStep ?? null),
   }
 }
 
@@ -78,16 +79,11 @@ const first = (rows: ProjectIntakeRow[]): ProjectIntakeRow | null => (rows[0] ? 
 const ofProject = (organizationId: string, projectId: string) =>
   and(eq(projectIntakes.organizationId, organizationId), eq(projectIntakes.projectId, projectId))
 
-/**
- * Store a project's intake, in the caller's transaction (the create flow's,
- * which writes the profile with it). The tenant context is the caller's.
- */
 export async function insertProjectIntake(executor: DbExecutor, row: NewProjectIntakeRow): Promise<ProjectIntakeRow> {
   const [inserted] = await executor.insert(projectIntakes).values(row).returning()
   return toRow(inserted)
 }
 
-/** The project's intake, or null when it was set up without one. */
 export async function findProjectIntake(organizationId: string, projectId: string): Promise<ProjectIntakeRow | null> {
   const rows = await withTenant({ organizationId }, () =>
     getDb().select().from(projectIntakes).where(ofProject(organizationId, projectId)).limit(1)
@@ -95,7 +91,6 @@ export async function findProjectIntake(organizationId: string, projectId: strin
   return first(rows)
 }
 
-/** The intake whose current or last reading is this backend job, in this organization; null for any other job. */
 export async function findProjectIntakeByJobId(organizationId: string, jobId: string): Promise<ProjectIntakeRow | null> {
   const rows = await withTenant({ organizationId }, () =>
     getDb()
@@ -107,17 +102,30 @@ export async function findProjectIntakeByJobId(organizationId: string, jobId: st
   return first(rows)
 }
 
-/**
- * Of these projects, the ones with an intake a reading may still serve: not
- * `completed`. Bounded: at most {@link MAX_OPEN_INTAKE_LOOKUP} projects are
- * asked about, the rest are ignored.
- */
-export async function listOpenIntakeProjectIds(organizationId: string, projectIds: readonly string[]): Promise<string[]> {
+export interface OpenIntake {
+  projectId: string
+  setupStep: SetupStep | null
+}
+
+export async function listProjectIdsTakingFiles(organizationId: string, projectIds: readonly string[]): Promise<string[]> {
   const asked = [...new Set(projectIds)].slice(0, MAX_OPEN_INTAKE_LOOKUP)
   if (asked.length === 0) return []
   const rows = await withTenant({ organizationId }, () =>
     getDb()
       .select({ projectId: projectIntakes.projectId })
+      .from(projectIntakes)
+      .where(and(eq(projectIntakes.organizationId, organizationId), inArray(projectIntakes.projectId, asked), takesLaterFiles))
+      .limit(asked.length)
+  )
+  return rows.map((row) => row.projectId)
+}
+
+export async function listOpenIntakes(organizationId: string, projectIds: readonly string[]): Promise<OpenIntake[]> {
+  const asked = [...new Set(projectIds)].slice(0, MAX_OPEN_INTAKE_LOOKUP)
+  if (asked.length === 0) return []
+  return withTenant({ organizationId }, () =>
+    getDb()
+      .select({ projectId: projectIntakes.projectId, setupStep: projectIntakes.setupStep })
       .from(projectIntakes)
       .where(
         and(
@@ -128,24 +136,15 @@ export async function listOpenIntakeProjectIds(organizationId: string, projectId
       )
       .limit(asked.length)
   )
-  return rows.map((row) => row.projectId)
 }
 
 export interface IntakeReadingClaim {
-  /** The backend job id the reading will run as, minted before the submission. */
   jobId: string
-  /** The person whose upload or click starts it; the run acts as them (ADR-0108). */
   requestedBy: string
-  /** Forget what was read, so every document is read again (`scope: 'all'`). */
   forgetRead: boolean
   now: Date
 }
 
-/**
- * Claim a reading: `reading`, with its job, its requester and its start, from
- * any status but `reading` and `completed`. Null when a reading already runs
- * (the caller records a rerun instead) or the review was finished.
- */
 export async function claimIntakeReading(
   organizationId: string,
   projectId: string,
@@ -155,7 +154,7 @@ export async function claimIntakeReading(
     getDb()
       .update(projectIntakes)
       .set({
-        status: 'reading',
+        status: unlessFinished('reading'),
         jobId: claim.jobId,
         requestedBy: claim.requestedBy,
         traceId: null,
@@ -166,30 +165,38 @@ export async function claimIntakeReading(
         readingFiles: [],
         ...(claim.forgetRead ? { documentsRead: [] } : {}),
       })
-      .where(and(ofProject(organizationId, projectId), notInArray(projectIntakes.status, ['reading', 'completed'])))
+      .where(and(ofProject(organizationId, projectId), readingMayStart))
       .returning()
   )
   return first(rows)
 }
 
-/** Remember that a trigger arrived during a reading. Null when no reading runs any more. */
 export async function requestIntakeRerun(organizationId: string, projectId: string): Promise<ProjectIntakeRow | null> {
   const rows = await withTenant({ organizationId }, () =>
     getDb()
       .update(projectIntakes)
       .set({ rerunRequested: true, updatedAt: new Date() })
-      .where(and(ofProject(organizationId, projectId), eq(projectIntakes.status, 'reading')))
+      .where(and(ofProject(organizationId, projectId), readingRuns))
       .returning()
   )
   return first(rows)
 }
 
-/**
- * The files the reading `jobId` has opened so far (step 3's live progress),
- * replacing what it reported before: the run sends its whole list each time.
- * The same compare-and-swap as {@link endIntakeReading}: null when the intake
- * has moved on, so a stale run cannot write another reading's progress.
- */
+export async function setIntakeSetupStep(
+  organizationId: string,
+  projectId: string,
+  step: SetupStep
+): Promise<ProjectIntakeRow | null> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .update(projectIntakes)
+      .set({ setupStep: step, updatedAt: new Date() })
+      .where(ofProject(organizationId, projectId))
+      .returning()
+  )
+  return first(rows)
+}
+
 export async function setIntakeReadingFiles(
   organizationId: string,
   projectId: string,
@@ -201,7 +208,7 @@ export async function setIntakeReadingFiles(
       .update(projectIntakes)
       .set({ readingFiles: [...fileNames], updatedAt: new Date() })
       .where(
-        and(ofProject(organizationId, projectId), eq(projectIntakes.jobId, jobId), eq(projectIntakes.status, 'reading'))
+        and(ofProject(organizationId, projectId), eq(projectIntakes.jobId, jobId), readingRuns)
       )
       .returning()
   )
@@ -211,19 +218,12 @@ export async function setIntakeReadingFiles(
 export interface IntakeReadingEnd {
   status: 'ready' | 'failed'
   now: Date
-  /** The whole list after this reading; absent leaves it as it is (a failed reading read nothing for sure). */
   documentsRead?: DocumentRead[]
   counts?: IntakeCounts
   summary?: string | null
   traceId?: string | null
 }
 
-/**
- * End the reading `jobId`: `ready` with what it read, or `failed`. A
- * compare-and-swap on the job and on `reading`: null when the intake has moved
- * on (another reading claimed it, a person finished the review, or this one
- * already ended).
- */
 export async function endIntakeReading(
   organizationId: string,
   projectId: string,
@@ -234,7 +234,7 @@ export async function endIntakeReading(
     getDb()
       .update(projectIntakes)
       .set({
-        status: end.status,
+        status: unlessFinished(end.status),
         finishedAt: end.now,
         updatedAt: end.now,
         ...(end.documentsRead ? { documentsRead: end.documentsRead } : {}),
@@ -243,29 +243,68 @@ export async function endIntakeReading(
         ...(end.traceId !== undefined ? { traceId: end.traceId } : {}),
       })
       .where(
-        and(ofProject(organizationId, projectId), eq(projectIntakes.jobId, jobId), eq(projectIntakes.status, 'reading'))
+        and(ofProject(organizationId, projectId), eq(projectIntakes.jobId, jobId), readingRuns)
       )
       .returning()
   )
   return first(rows)
 }
 
-/**
- * Remember values a person dismissed, appended in SQL so two people
- * dismissing at once both land. Keeps the newest {@link MAX_DISMISSED_VALUES}.
- */
+export interface StoredProposals {
+  row: ProjectIntakeRow
+  stored: unknown
+}
+
+export async function findIntakeProposals(organizationId: string, projectId: string): Promise<StoredProposals | null> {
+  const rows = await withTenant({ organizationId }, () =>
+    getDb().select().from(projectIntakes).where(ofProject(organizationId, projectId)).limit(1)
+  )
+  return rows[0] ? { row: toRow(rows[0]), stored: rows[0].proposedBuildings } : null
+}
+
+export interface ProposalsChange {
+  expected: unknown
+  next: readonly BuildingProposal[]
+  dismissed?: readonly DismissedValue[]
+}
+
+function keptDismissed(values: readonly DismissedValue[]) {
+  const appended = sql`${projectIntakes.dismissed} || ${JSON.stringify(values)}::jsonb`
+  return sql`(
+    SELECT coalesce(jsonb_agg(entry ORDER BY position), '[]'::jsonb)
+    FROM jsonb_array_elements(${appended}) WITH ORDINALITY AS item(entry, position)
+    WHERE position > jsonb_array_length(${appended}) - ${MAX_DISMISSED_VALUES}
+  )`
+}
+
+export async function replaceIntakeProposals(
+  organizationId: string,
+  projectId: string,
+  change: ProposalsChange
+): Promise<ProjectIntakeRow | null> {
+  const dismissed = change.dismissed && change.dismissed.length > 0 ? { dismissed: keptDismissed(change.dismissed) } : {}
+  const rows = await withTenant({ organizationId }, () =>
+    getDb()
+      .update(projectIntakes)
+      .set({ proposedBuildings: sql`${JSON.stringify(change.next)}::jsonb`, ...dismissed, updatedAt: new Date() })
+      .where(
+        and(
+          ofProject(organizationId, projectId),
+          sql`${projectIntakes.proposedBuildings} = ${JSON.stringify(change.expected)}::jsonb`
+        )
+      )
+      .returning()
+  )
+  return first(rows)
+}
+
 export async function addIntakeDismissed(
   organizationId: string,
   projectId: string,
   values: readonly DismissedValue[]
 ): Promise<ProjectIntakeRow | null> {
   if (values.length === 0) return findProjectIntake(organizationId, projectId)
-  const appended = sql`${projectIntakes.dismissed} || ${JSON.stringify(values)}::jsonb`
-  const kept = sql`(
-    SELECT coalesce(jsonb_agg(entry ORDER BY position), '[]'::jsonb)
-    FROM jsonb_array_elements(${appended}) WITH ORDINALITY AS item(entry, position)
-    WHERE position > jsonb_array_length(${appended}) - ${MAX_DISMISSED_VALUES}
-  )`
+  const kept = keptDismissed(values)
   const rows = await withTenant({ organizationId }, () =>
     getDb()
       .update(projectIntakes)
@@ -276,11 +315,6 @@ export async function addIntakeDismissed(
   return first(rows)
 }
 
-/**
- * Finish the review: `completed`, by whom and when, from any status but
- * `completed`. A reading still running is left to find its job no longer
- * current. Null when it was finished already.
- */
 export async function completeProjectIntake(
   organizationId: string,
   projectId: string,
@@ -290,7 +324,7 @@ export async function completeProjectIntake(
   const rows = await withTenant({ organizationId }, () =>
     getDb()
       .update(projectIntakes)
-      .set({ status: 'completed', completedAt: now, completedBy, rerunRequested: false, updatedAt: now })
+      .set({ status: 'completed', completedAt: now, completedBy, updatedAt: now })
       .where(and(ofProject(organizationId, projectId), ne(projectIntakes.status, 'completed')))
       .returning()
   )

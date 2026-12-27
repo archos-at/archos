@@ -1,15 +1,26 @@
 import { describe, expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { blogEntries } from './blog-sitemap';
 import { assetUrl, authorization, cmsSettings, fetchCmsPosts, postsUrl, swrCache } from './cms';
 import { previewRequestUrl } from './cms-preview';
-import { fromCms, type CmsPost, type Post } from './post-model';
+import { draftFromCms, fromCms, type CmsPost, type Post } from './post-model';
+
+const HOOK = join(import.meta.dir, '../../../cms/src/hooks/revalidate-website.ts');
+const ROUTE = join(import.meta.dir, '../pages/api/cms/revalidate.ts');
+const REVALIDATE_CHAIN = `
+const hook = await import(${JSON.stringify(HOOK)});
+const route = await import(${JSON.stringify(ROUTE)});
+const settings = hook.revalidateSettings(process.env);
+const notified = settings
+  ? await hook.notifyWebsite(settings, (url, init) => route.POST({ request: new Request(url, init) }))
+  : false;
+console.log(JSON.stringify({ configured: settings !== undefined, notified }));
+`;
 
 const text = (value: string, format = 0) => ({ type: 'text', version: 1, detail: 0, format, mode: 'normal', style: '', text: value });
 const body = (...children: unknown[]) => ({ root: { type: 'root', version: 1, direction: null, format: '', indent: 0, children } });
 
-/** A post as the CMS answers `postsUrl` (`locale=all&depth=1`; shape read from Payload 3.93.0 on 2026-11-05). */
+// Shape read from Payload 3.93.0 on 2026-11-05.
 const CMS_POST: CmsPost = {
   id: 3,
   publishedAt: '2026-08-27T00:00:00.000Z',
@@ -51,10 +62,23 @@ describe('a CMS post', () => {
     expect(fromCms({ ...CMS_POST, body: { de: { blocks: [] } } }, 'de')).toBeUndefined();
     const file = { url: '/api/media/file/f1.png', aiGenerated: true, sizes: { share: { url: '/api/media/file/f1-1200x630.jpg' } } };
     expect(fromCms({ ...CMS_POST, coverType: 'image', coverImage: file, coverAlt: { de: null } }, 'de')).toBeUndefined();
-    // An image that did not populate (an id) is no cover either.
     expect(fromCms({ ...CMS_POST, coverType: 'image', coverImage: 9, coverAlt: { de: 'Ein Plan' } }, 'de')).toBeUndefined();
     const image = fromCms({ ...CMS_POST, coverType: 'image', coverImage: file, coverAlt: { de: 'Ein Plan' } }, 'de');
     expect(image?.cover).toEqual({ kind: 'image', file, alt: 'Ein Plan', aiGenerated: true });
+  });
+
+  test('names no twin the site would not show', () => {
+    expect(fromCms({ ...CMS_POST, description: { de: 'Ein Rundgang.', en: null } }, 'de')?.translationSlug).toBeUndefined();
+    expect(fromCms({ ...CMS_POST, body: { de: CMS_POST.body?.de, en: null } }, 'de')?.translationSlug).toBeUndefined();
+  });
+
+  test('is previewed from its first word on, with what is missing named', () => {
+    const begun = draftFromCms({ id: 9, title: { de: 'Ein Anfang' }, coverType: 'drawing' }, 'de');
+    expect(begun.missing).toEqual(['description', 'body', 'slug', 'category', 'cover']);
+    expect([begun.title, begun.published, begun.body.kind]).toEqual(['Ein Anfang', false, 'rich-text']);
+    expect(begun.pubDate.valueOf()).not.toBeNaN();
+    const done = draftFromCms({ ...CMS_POST, _status: 'published' }, 'de');
+    expect([done.missing, done.published]).toEqual([[], true]);
   });
 });
 
@@ -65,7 +89,6 @@ describe('the CMS client', () => {
     const settings = cmsSettings({ CMS_URL: 'http://cms:3000', CMS_API_KEY: 'k', CMS_PUBLIC_URL: 'https://cms.example.com/' })!;
     const file = { url: 'http://cms:3000/api/media/file/a%20b.png', sizes: { share: { url: '/api/media/file/a%20b-1200x630.jpg' } } };
     expect(assetUrl(settings, file, 'share')).toBe('https://cms.example.com/api/media/file/a%20b-1200x630.jpg');
-    // A size the CMS did not make (an image smaller than it) is the original.
     expect(assetUrl(settings, file, 'cover')).toBe('https://cms.example.com/api/media/file/a%20b.png');
     expect(authorization(settings)).toBe('users API-Key k');
   });
@@ -98,10 +121,18 @@ describe('the CMS client', () => {
     expect(previewRequestUrl({ url: 'http://cms:3000' }, search)).toBeUndefined();
   });
 
-  test('the CMS sends the bearer the revalidate route checks, from the same variable names', () => {
-    const hook = readFileSync(join(import.meta.dir, '../../../cms/src/hooks/revalidate-website.ts'), 'utf8');
-    expect(hook).toContain('WEBSITE_REVALIDATE_TOKEN');
-    expect(hook).toContain('Authorization: `Bearer ${settings.token}`');
+  test('the CMS hook sends the bearer the revalidate route accepts, and nothing else', () => {
+    const run = (routeToken: string, hookToken: string) => {
+      const child = Bun.spawnSync([process.execPath, '-e', REVALIDATE_CHAIN], {
+        env: { WEBSITE_REVALIDATE_URL: 'http://web/api/cms/revalidate', WEBSITE_REVALIDATE_TOKEN: hookToken, CMS_REVALIDATE_TOKEN: routeToken },
+        stdout: 'pipe',
+        stderr: 'pipe',
+      });
+      expect(child.exitCode, child.stderr.toString()).toBe(0);
+      return JSON.parse(child.stdout.toString()) as { configured: boolean; notified: boolean };
+    };
+    expect(run('secret', 'secret')).toEqual({ configured: true, notified: true });
+    expect(run('secret', 'other')).toEqual({ configured: true, notified: false });
   });
 });
 
@@ -128,6 +159,32 @@ describe('the posts cache', () => {
     expect(await cache.get()).toBe(2);
     await new Promise((r) => setTimeout(r, 0));
     expect(await cache.get()).toBe(2);
+  });
+
+  test('shows a published post to the first reader after it, whatever was loading before', async () => {
+    let published = 'old';
+    const waiting: (() => void)[] = [];
+    let slow = false;
+    const cache = swrCache(async () => {
+      const read = published;
+      if (slow) await new Promise<void>((resolve) => waiting.push(resolve));
+      return read;
+    }, 60, () => clock);
+    let clock = 0;
+    expect(await cache.get()).toBe('old');
+    clock = 61;
+    slow = true;
+    expect(await cache.get()).toBe('old');
+    slow = false;
+    published = 'new';
+    cache.invalidate();
+    expect(await cache.get()).toBe('new');
+    waiting.forEach((resolve) => resolve());
+    await new Promise((r) => setTimeout(r, 0));
+    expect(await cache.get()).toBe('new');
+    clock = 200;
+    published = 'newer';
+    expect(await cache.get({ current: true })).toBe('newer');
   });
 });
 

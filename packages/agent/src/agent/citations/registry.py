@@ -1,12 +1,11 @@
-"""``SourceRegistry``: every source the turn's tools returned, by URL and by citation key."""
-
 from __future__ import annotations
 
+import dataclasses
+import hashlib
 import logging
-from datetime import UTC
-from datetime import datetime
+from collections.abc import Iterable
+from dataclasses import dataclass
 from urllib.parse import parse_qs
-from urllib.parse import urlparse
 
 from agent.citations.citation_keys import ParsedURL
 from agent.citations.citation_keys import entry_shelf
@@ -15,18 +14,19 @@ from agent.citations.citation_keys import parse_citation_key
 from agent.citations.citation_keys import parse_citation_ref
 from agent.citations.entries import SourceEntry
 from agent.citations.entries import normalize_url
+from agent.citations.entries import split_url
+from agent.citations.handed_links import HandedLinks
 from agent.common.grounding_block import SourceRegion
+from agent.common.office_day import office_today
+from agent.common.source_kinds import TOOL_RESULT_SOURCE_TYPE
 
 logger = logging.getLogger(__name__)
 
 
-#: How many boxes one page's source carries. A sheet analysed into more
-#: depictions than this is marked on its best-scoring ones, which arrive first.
 MAX_REGIONS_PER_SOURCE = 6
 
 
 def _merge_regions(entry: SourceEntry, regions: list[SourceRegion]) -> None:
-    """Fold ``regions`` into ``entry``'s, dropping repeats and holding the cap."""
     for region in regions:
         if len(entry.regions) >= MAX_REGIONS_PER_SOURCE:
             return
@@ -35,8 +35,6 @@ def _merge_regions(entry: SourceEntry, regions: list[SourceRegion]) -> None:
 
 
 def _merge_passage(existing: SourceEntry, entry: SourceEntry) -> None:
-    """Fold a second chunk of the same page into the entry that arrived first: its body, the first stated
-    Punkt, the best score, its boxes and reading, and the record its producer stated."""
     if entry.chunk_text:
         if not existing.chunk_text:
             existing.chunk_text = entry.chunk_text
@@ -53,83 +51,128 @@ def _merge_passage(existing: SourceEntry, entry: SourceEntry) -> None:
     _merge_regions(existing, entry.regions)
     if entry.read and entry.read not in (existing.read or ""):
         existing.read = f"{existing.read}\n{entry.read}" if existing.read else entry.read
+    existing.document_id = existing.document_id or entry.document_id
+    existing.folder_path = existing.folder_path or entry.folder_path
+
+
+NameIdentity = tuple[str | None, str, int | None]
+
+PASSAGE_ID_PREFIX = "S"
+
+
+@dataclass(frozen=True)
+class Passage:
+    id: str
+    entry: SourceEntry
+    held: SourceEntry
+
+
+def _passage_key(entry: SourceEntry) -> tuple[str | None, ...] | None:
+    if entry.source_type == TOOL_RESULT_SOURCE_TYPE:
+        return None
+    text = entry.chunk_text or entry.read or ""
+    digest = hashlib.sha256(text.strip().encode("utf-8")).hexdigest()[:16]
+    if entry.citation_key:
+        document = entry.document_id or _home_of(entry)
+        return (
+            "key",
+            document,
+            _version(entry),
+            entry.citation_key.strip().lower(),
+            _folder_key(entry),
+            entry.clause,
+            digest,
+        )
+    if entry.url:
+        return ("url", normalize_url(entry.url), digest)
+    return None
+
+
+def _home_of(entry: SourceEntry) -> str:
+    return (entry.collection or entry.shelf or "").strip().lower()
+
+
+def _version(entry: SourceEntry) -> str | None:
+    return entry.version_id or entry.content_hash
+
+
+def _folder_key(entry: SourceEntry) -> str:
+    return (entry.folder_path or "").strip("/").casefold()
+
+
+def _snapshot(entry: SourceEntry) -> SourceEntry:
+    return dataclasses.replace(entry, regions=list(entry.regions))
+
+
+def bare_file_name(entry: SourceEntry) -> str:
+    filename, _page = parse_citation_key(entry.citation_key or "")
+    folder = (entry.folder_path or "").strip("/")
+    if folder and filename.casefold().startswith(f"{folder.casefold()}/"):
+        return filename[len(folder) + 1 :]
+    return filename
 
 
 class SourceRegistry:
-    """Registry of sources captured from tool call results.
-
-    Not thread-safe — this is intentional.  All access happens on a single
-    asyncio event loop (cooperative concurrency), and Python's GIL already
-    protects the underlying dict/list/set operations from corruption.
-    The module-level ``_session_registries`` dict *is* lock-protected because
-    it is accessed across event loops when creating/looking up sessions.
-    """
-
     def __init__(self) -> None:
+        self.handed_links = HandedLinks()
         self._urls: dict[str, SourceEntry] = {}
         self._parsed_urls: dict[str, ParsedURL] = {}
         self._citation_keys: list[SourceEntry] = []
-        # Dedup key is (collection, filename, page).
-        #
-        # `page`: two chunks from the SAME document at DIFFERENT pages are
-        # distinct evidence and must both become chips. Keying on filename alone
-        # silently dropped every page after the first (and mismatched the
-        # page-aware Trace-Lanes fan-out — see ADR-0026).
-        #
-        # `collection`: a document is `(collection, filename)` — the PRIMARY KEY
-        # of `document_metadata`, and the only pair that is unique. One search
-        # fans out across the base corpus, the session collection and the project
-        # collections at once, so a project `Plan.pdf` and an Archiv `Plan.pdf`
-        # can land in the same result set. Keying on the filename alone collapsed
-        # them onto whichever chunk arrived first and discarded the other
-        # document's evidence entirely.
-        self._citation_key_files: set[tuple[str | None, str, int | None]] = set()
+        self._by_name: dict[NameIdentity, list[SourceEntry]] = {}
+        self._by_document: dict[tuple[str, str | None, int | None], SourceEntry] = {}
         self._all: list[SourceEntry] = []
-        #: This turn's licensed passages whole, by citation key, for quote verification only (ADR-0164). Held in
-        #: memory for the turn: the session cache stores ``_all``, never this, and the next turn starts it empty.
+        self._passages: dict[str, Passage] = {}
+        self._passage_keys: dict[tuple[str | None, ...], str] = {}
+        self._last_passage = 0
         self.licensed_text: dict[str, str] = {}
 
     def keep_licensed_text(self, key: str, body: str) -> None:
-        """File a licensed passage under its citation key; a page's chunks share one key, so they are joined."""
         held = self.licensed_text.get(key)
         self.licensed_text[key] = body if not held else held if body in held else f"{held}\n\n{body}"
 
     def for_turn(self) -> SourceRegistry:
-        """This registry, for a new turn: licensed text is not carried between turns, not even for verification."""
         self.licensed_text.clear()
         return self
 
     @staticmethod
-    def _identity(entry: SourceEntry) -> tuple[str | None, str, int | None]:
-        """The `(collection, filename, page)` a document entry is unique under.
+    def _identity(entry: SourceEntry) -> NameIdentity:
+        _filename, page = parse_citation_key(entry.citation_key or "")
+        return (_home_of(entry) or None, bare_file_name(entry).lower(), page)
 
-        The collection is kept RAW (not reduced to its scope): two projects'
-        `Plan.pdf` really are two documents, and dedup must never merge them even
-        though a citation key can only ever name the coarser scope.
-        """
-        filename, page = parse_citation_key(entry.citation_key or "")
-        collection = (entry.collection or "").strip().lower() or None
-        return (collection, filename.lower(), page)
+    def _held(self, entry: SourceEntry) -> SourceEntry | None:
+        identity = self._identity(entry)
+        named = [existing for existing in self._by_name.get(identity, []) if _version(existing) == _version(entry)]
+        folder = _folder_key(entry)
+        if entry.document_id:
+            held = self._by_document.get((entry.document_id, _version(entry), identity[2]))
+            unclaimed = (
+                existing
+                for existing in named
+                if not existing.document_id and (not folder or _folder_key(existing) in ("", folder))
+            )
+            return held or next(unclaimed, None)
+        return next((existing for existing in named if _folder_key(existing) == folder), named[0] if named else None)
 
-    def add(self, entry: SourceEntry) -> None:
-        """Register a source entry. One entry per logical URL (dedup by normalized form).
+    def _index(self, entry: SourceEntry) -> None:
+        identity = self._identity(entry)
+        named = self._by_name.setdefault(identity, [])
+        if not any(existing is entry for existing in named):
+            named.append(entry)
+        if entry.document_id:
+            self._by_document.setdefault((entry.document_id, _version(entry), identity[2]), entry)
 
-        Raw URL = entry.url (exactly as the tool returned it); that is what we
-        retain in the report. Normalized URL is used only as a key for dedup
-        and matching. Both raw and normalized are stored as keys to the same
-        entry so we never have duplicate entries and lookups find the tool URL.
-        """
+    def add(self, entry: SourceEntry) -> SourceEntry | None:
         added = False
+        held_by_url: SourceEntry | None = None
+        held_by_key: SourceEntry | None = None
         if entry.retrieved_at is None and (entry.url or entry.public_url):
-            # Read live over the network: the day of this turn, kept through the session cache (an entry
-            # restored from it already carries its day).
-            entry.retrieved_at = datetime.now(UTC).date().isoformat()
+            entry.retrieved_at = office_today().isoformat()
         if entry.url:
             raw = entry.url
             normalized = normalize_url(raw)
             if normalized not in self._urls:
                 self._urls[normalized] = entry
-                parsed = urlparse(normalized)
+                parsed = split_url(normalized)
                 self._parsed_urls[normalized] = ParsedURL(
                     host=parsed.netloc,
                     path=parsed.path,
@@ -140,40 +183,79 @@ class SourceRegistry:
                 added = True
             if raw != normalized:
                 self._urls[raw] = self._urls[normalized]
+            held_by_url = self._urls[normalized]
         if entry.citation_key:
-            dedup_key = self._identity(entry)
-            if dedup_key not in self._citation_key_files:
-                self._citation_key_files.add(dedup_key)
+            held = self._held(entry)
+            if held is None:
                 self._citation_keys.append(entry)
-                if not added:
-                    added = True
+                self._index(entry)
+                added = True
+                held_by_key = entry
             else:
-                # A single page may hold >1 retrieved chunk; dedup collapses them
-                # onto one (collection, filename, page) entry, but each chunk's
-                # body is distinct evidence for quote verification. Append the new
-                # body to the surviving entry so the whole-registry fuzzy match
-                # sees every chunk of the page rather than only the first. The
-                # provenance fields fold the same way: the first stated Punkt
-                # survives, and the page keeps the best score any chunk earned.
-                for existing in self._citation_keys:
-                    if self._identity(existing) == dedup_key:
-                        _merge_passage(existing, entry)
-                        break
+                _merge_passage(held, entry)
+                self._index(held)
+                held_by_key = held
         if added:
             self._all.append(entry)
+        return held_by_key or held_by_url
+
+    def add_passage(self, entry: SourceEntry) -> str | None:
+        key = _passage_key(entry)
+        held = self.add(entry)
+        if key is None or held is None:
+            return None
+        known = self._passage_keys.get(key)
+        if known is not None:
+            return known
+        passage_id = f"{PASSAGE_ID_PREFIX}{self._last_passage + 1}"
+        self._keep_passage(Passage(passage_id, _snapshot(entry), held), key)
+        return passage_id
+
+    def restore_passage(self, passage_id: str, entry: SourceEntry) -> None:
+        key = _passage_key(entry)
+        if key is None or passage_id in self._passages:
+            return
+        held = self._held(entry) if entry.citation_key else None
+        if held is None and entry.url:
+            held = self.entry_for_url(entry.url)
+        if held is None:
+            held = self.add(_snapshot(entry))
+        if held is not None:
+            self._keep_passage(Passage(passage_id, entry, held), key)
+
+    def continue_after(self, passage_ids: Iterable[str]) -> None:
+        numbers = (passage_id.strip().upper().removeprefix(PASSAGE_ID_PREFIX) for passage_id in passage_ids)
+        self._last_passage = max([self._last_passage, *(int(number) for number in numbers if number.isdigit())])
+
+    def _keep_passage(self, passage: Passage, key: tuple[str | None, ...]) -> None:
+        number = passage.id.removeprefix(PASSAGE_ID_PREFIX)
+        self._last_passage = max(self._last_passage, int(number) if number.isdigit() else 0)
+        self._passages[passage.id] = passage
+        self._passage_keys.setdefault(key, passage.id)
+
+    def passage(self, passage_id: str) -> Passage | None:
+        return self._passages.get(passage_id.strip().upper())
+
+    def passages(self) -> list[Passage]:
+        return list(self._passages.values())
+
+    def passage_ids_for(self, entry: SourceEntry) -> list[str]:
+        return [passage.id for passage in self._passages.values() if passage.held is entry]
+
+    def entry_for_citation(self, citation: dict) -> SourceEntry | None:
+        if citation.get("passage") and (passage := self.passage(citation["passage"])) is not None:
+            return passage.entry
+        if citation.get("citation_key"):
+            return self.entry_for_citation_key(citation["citation_key"])
+        if citation.get("url"):
+            return self.entry_for_url(citation["url"])
+        return None
 
     def has_url(self, url: str) -> bool:
-        """Check if a URL (after normalization) is in the registry."""
         return normalize_url(url) in self._urls
 
     @staticmethod
     def _pick_unique(candidates: list[SourceEntry], strategy: str, url: str) -> str | None:
-        """Return the registry URL when exactly one candidate matches.
-
-        The source section can only show one URL per citation. If multiple
-        registry URLs match (e.g. same path, different query), we cannot know
-        which one the author meant, so we reject.
-        """
         if len(candidates) == 1:
             logger.debug("[CitationVerify] %s match: '%s' → '%s'", strategy, url, candidates[0].url)
             return candidates[0].url
@@ -187,35 +269,17 @@ class SourceRegistry:
         return None
 
     def resolve_url(self, url: str) -> str | None:
-        """Return the registry URL (full, as returned by the tool) when the report URL matches.
-
-        Matching strategy (first unambiguous match wins):
-        1. Exact match — raw or normalized
-        2. Truncation — report URL is a prefix of exactly one registry URL (raw)
-        3. Prefix — report normalized is prefix of registry normalized
-        4. Child-path — report path is a subpath of exactly one registry URL
-        5. Query-subset — same host+path, report params subset of one registry URL
-
-        Always returns the tool's URL (with query params etc.). If multiple
-        registry URLs match, we reject (ambiguous).
-        """
-        # 1. Exact match — raw or normalized; retain the tool's URL
         if url in self._urls:
             return self._urls[url].url
         normalized = normalize_url(url)
         if normalized in self._urls:
             return self._urls[normalized].url
 
-        # 2. Truncation — report URL is a prefix of exactly one registry URL (raw).
-        #    Normalized match fails when the report is cut mid-query (param order differs).
         truncation_entries = [e for e in self._urls.values() if e.url and e.url.startswith(url)]
         result = self._pick_unique(list({e.url: e for e in truncation_entries}.values()), "truncation", url)
         if result:
             return result
 
-        # 3. Prefix match — report normalized is prefix of registry normalized
-        #    Deduplicate by url to avoid raw+normalized keys for the same entry
-        #    being counted as ambiguous.
         prefix_entries = [e for n, e in self._urls.items() if n.startswith(normalized)]
         result = self._pick_unique(
             list({e.url: e for e in prefix_entries}.values()),
@@ -225,13 +289,10 @@ class SourceRegistry:
         if result:
             return result
 
-        parsed = urlparse(normalized)
+        parsed = split_url(normalized)
         host, path = parsed.netloc, parsed.path
         same_host = [p for p in self._parsed_urls.values() if p.host == host]
 
-        # 4. Child-path match — report path extends a registry path (subpage)
-        #    Use rstrip("/") + "/" to enforce segment boundaries (prevents
-        #    /us/benefits matching /us/benefitsOther).
         result = self._pick_unique(
             [
                 p.entry
@@ -244,7 +305,6 @@ class SourceRegistry:
         if result:
             return result
 
-        # 5. Query-subset match — same host+path, report params are a subset of registry params
         report_qs = parse_qs(parsed.query, keep_blank_values=True)
         if report_qs:
             result = self._pick_unique(
@@ -262,19 +322,6 @@ class SourceRegistry:
         return None
 
     def _entries_for_key(self, key: str) -> tuple[list[SourceEntry], int | None]:
-        """Registry entries a citation key names, plus the page it asked for.
-
-        Filename (case-insensitive) is the match. A key that carries a shelf
-        qualifier — `Plan.pdf (Projektwissen), p.3`, emitted only when one
-        filename was retrieved from several shelves in the same turn — narrows
-        to the entries actually on that shelf.
-
-        The narrowing is FAIL-OPEN: a qualifier that matches no entry is
-        ignored rather than rejecting the key. Verification only ever removes
-        citations, so a stricter reading here would silently cost an answer its
-        source over a qualifier the model mistyped, and the unqualified filename
-        was already proof enough that the document was retrieved.
-        """
         target_file, target_shelf, target_page = parse_citation_ref(key)
         named = [(parse_citation_key(e.citation_key)[0].lower(), e) for e in self._citation_keys]
         matches: list[SourceEntry] = []
@@ -282,62 +329,49 @@ class SourceRegistry:
             matches = [entry for entry_name, entry in named if entry_name == name.lower()]
             if matches:
                 break
+        if not matches:
+            matches = self._entries_named(target_file)
         if target_shelf:
             scoped = [entry for entry in matches if entry_shelf(entry) == target_shelf]
             if scoped:
                 return scoped, target_page
         return matches, target_page
 
-    def has_citation_key(self, key: str) -> bool:
-        """Lenient match of a citation key against registry entries.
+    def _entries_named(self, target_file: str) -> list[SourceEntry]:
+        folder, _slash, leaf = target_file.strip().rpartition("/")
+        wanted_folder, wanted = folder.strip("/").casefold(), leaf.casefold()
+        return [
+            entry
+            for entry in self._citation_keys
+            if bare_file_name(entry).casefold() == wanted and (not folder or _folder_key(entry) == wanted_folder)
+        ]
 
-        Matches if filename (case-insensitive) matches ANY registry entry.
-        Page numbers are not required to match — the LLM may cite a different
-        page than what the knowledge layer returned, and that's acceptable
-        since the document itself was verified as a real source.
-        """
-        return bool(self._entries_for_key(key)[0])
+    def entries_named(self, file_name: str) -> list[SourceEntry]:
+        return self._entries_named(file_name)
+
+    def has_citation_key(self, key: str) -> bool:
+        return self.entry_for_citation_key(key) is not None
 
     def entry_for_url(self, url: str) -> SourceEntry | None:
-        """Return the registry entry for a URL already resolved via ``resolve_url``.
-
-        ``resolve_url`` returns the registry's canonical URL string, which is
-        stored (raw and normalized) as a key to its entry, so an exact lookup
-        recovers the owning :class:`SourceEntry` for origin-token labeling.
-        """
         entry = self._urls.get(url)
         if entry is not None:
             return entry
         return self._urls.get(normalize_url(url))
 
     def entry_for_citation_key(self, key: str) -> SourceEntry | None:
-        """Return the registry entry best matching ``key`` (lenient on the page).
-
-        Identity matches :meth:`has_citation_key` — same filename match, same
-        fail-open scope narrowing — but when the SAME document was retrieved at
-        several pages, the entry whose page the citation actually names wins.
-        The entry this returns is what supplies the wire's ``page``, and
-        therefore the page the UI opens the PDF at; returning "whichever chunk
-        landed in the registry first" made a citation to p.30 open at p.12
-        whenever both were retrieved. Falls back to the first match (so a page
-        the retrieval never returned still resolves to a real, retrieved page
-        rather than to nothing).
-        """
         matches, target_page = self._entries_for_key(key)
-        if target_page is not None:
-            for entry in matches:
-                if parse_citation_key(entry.citation_key)[1] == target_page:
-                    return entry
-        return matches[0] if matches else None
+        on_page = [entry for entry in matches if parse_citation_key(entry.citation_key)[1] == target_page]
+        if target_page is None:
+            candidates = matches
+        else:
+            candidates = on_page or sorted(matches, key=lambda entry: _page_distance(entry, target_page))
+        documents = {entry.document_id for entry in candidates if entry.document_id}
+        return candidates[0] if candidates and len(documents) <= 1 else None
 
     def all_sources(self) -> list[SourceEntry]:
-        """Return all registered sources."""
         return list(self._all)
 
-    def clear(self) -> None:
-        """Reset the registry."""
-        self._urls.clear()
-        self._parsed_urls.clear()
-        self._citation_keys.clear()
-        self._citation_key_files.clear()
-        self._all.clear()
+
+def _page_distance(entry: SourceEntry, target_page: int) -> tuple[bool, int]:
+    page = parse_citation_key(entry.citation_key)[1]
+    return (page is None, abs(page - target_page) if page is not None else 0)

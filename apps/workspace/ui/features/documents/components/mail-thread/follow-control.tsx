@@ -1,34 +1,17 @@
 'use client'
 
-/**
- * „Verlauf folgen“ in the „E-Mails“ tab (D31, D10): the viewer's own standing
- * decision about this thread, and for a project manager everybody's.
- *
- * - **Following:** „Sie folgen diesem E-Mail-Verlauf bis 21.12.2026“ with
- *   „Verlängern“ (only while the follow can still grow: 180 days from its
- *   start is the most) and „Nicht mehr folgen“.
- * - **Not following**, for whoever may file mail here: what following does,
- *   in one line, and „Diesem E-Mail-Verlauf folgen“. The toast it leaves
- *   carries the undo.
- * - **Others:** a count for everybody; for a viewer who `managesFollows`, the
- *   followers by name with „Beenden“ each. Nobody else ever sees „Beenden“
- *   on someone else's follow, and the route refuses it anyway.
- *
- * Every press is one call of the thread's client (`mail-thread-follow`,
- * `mail-thread-unfollow`), then the tab reads the thread again: the server's
- * answer is the state, never a local guess.
- */
-
+import { undoable } from '@/components/ui/undo-toast'
 import type { JSX } from 'react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { UserRound } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
 import { useLocale, useTranslations } from '@/i18n'
-import { formatCalendarDate } from '@/lib/format'
+import { formatDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import type { MailThreadFollowView, MailThreadView } from '@/lib/mail-thread/mail-thread-wire'
 import type { MailThreadClient } from './client'
-import { FollowCard, FollowCardHint } from './follow-card'
+import { FollowSwitch } from './follow-switch'
 import { mayEndFollow, mayWrite, otherFollows, viewerFollow } from './mail-thread-model'
 import { refusalKey } from './refusal'
 import { mailThreadCopy } from '@/i18n/namespaces/mail-thread'
@@ -38,7 +21,6 @@ export interface FollowControlProps {
   view: MailThreadView
   viewerUserId: string | null
   client: MailThreadClient
-  /** A follow changed: read the thread again. */
   onChanged: () => void
   className?: string
 }
@@ -54,7 +36,6 @@ export function FollowControl({ projectId, view, viewerUserId, client, onChanged
   const others = otherFollows(view, viewerUserId)
   const manages = view.managesFollows && others.length > 0
 
-  // A manager reads the followers by name; the roster is theirs to read (`project:manage`).
   useEffect(() => {
     if (!manages) return
     let alive = true
@@ -71,7 +52,7 @@ export function FollowControl({ projectId, view, viewerUserId, client, onChanged
     }
   }, [client, manages, projectId])
 
-  const date = (iso: string) => formatCalendarDate(iso, locale)
+  const date = (iso: string) => formatDate(iso, locale)
   const fail = (error: unknown) => toast.error(t(`refusals.${refusalKey(error)}`))
 
   const run = async (which: Exclude<Pending, null>, action: () => Promise<void>): Promise<void> => {
@@ -89,12 +70,7 @@ export function FollowControl({ projectId, view, viewerUserId, client, onChanged
   const follow = () =>
     run('follow', async () => {
       const result = await client.follow(projectId, view.id)
-      toast.success(t('follow.followed', { name: view.name, date: date(result.follow.expiresAt) }), {
-        action: {
-          label: t('follow.undo'),
-          onClick: () => void client.unfollow(projectId, view.id).then(onChanged, fail),
-        },
-      })
+      toast.success(t('follow.followed', { name: view.name, date: date(result.follow.expiresAt) }), undoable(t('follow.undo'), () => void client.unfollow(projectId, view.id).then(onChanged, fail)))
     })
   const renew = () =>
     run('renew', async () => {
@@ -114,59 +90,47 @@ export function FollowControl({ projectId, view, viewerUserId, client, onChanged
 
   const canFollow = own.kind === 'none' && mayWrite(view)
   if (own.kind === 'none' && !canFollow && others.length === 0) return null
+  const switchable = canFollow || own.kind === 'following'
 
   return (
-    <FollowCard
-      className={className}
+    <section
+      className={cn('bg-card rounded-surface flex flex-col gap-2.5 border p-3', className)}
       data-testid="mail-thread-follow"
       data-following={own.kind === 'following' || undefined}
-      titleTestId="mail-thread-follow-state"
-      title={
-        own.kind === 'following'
-          ? own.follow
-            ? t('follow.following', { date: date(own.follow.expiresAt) })
-            : t('follow.followingUndated')
-          : t('follow.offer')
-      }
-      hint={
-        own.kind === 'none' && canFollow ? (
-          <FollowCardHint>{t('follow.explain')}</FollowCardHint>
-        ) : own.kind === 'following' && own.follow && !own.renewable ? (
-          <FollowCardHint testId="mail-thread-follow-limit">{t('follow.renewLimit')}</FollowCardHint>
-        ) : undefined
-      }
-      // The line above says what this is; the buttons only what the press does.
-      actions={
-        canFollow || own.kind === 'following' ? (
-          <>
-          {canFollow && (
-            <BusyButton type="button" size="sm" variant="secondary" busy={pending === 'follow'} busyLabel={t('follow.start')} onClick={() => void follow()} data-testid="mail-thread-follow-start">
-              {t('follow.start')}
-            </BusyButton>
-          )}
+    >
+      {switchable && (
+        <FollowSwitch
+          on={own.kind === 'following'}
+          until={own.kind === 'following' && own.follow ? date(own.follow.expiresAt) : null}
+          disabled={pending !== null}
+          onChange={(on) => void (on ? follow() : unfollow())}
+          testId="mail-thread-follow-switch"
+        >
           {own.kind === 'following' && own.renewable && (
-            <BusyButton type="button" size="sm" variant="secondary" busy={pending === 'renew'} busyLabel={t('follow.renew')} onClick={() => void renew()} data-testid="mail-thread-follow-renew">
+            <BusyButton
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="mt-1 self-start"
+              busy={pending === 'renew'}
+              busyLabel={t('follow.renew')}
+              onClick={() => void renew()}
+              data-testid="mail-thread-follow-renew"
+            >
               {t('follow.renew')}
             </BusyButton>
           )}
-          {own.kind === 'following' && (
-            <BusyButton type="button" size="sm" variant="secondary" busy={pending === 'unfollow'} busyLabel={t('follow.unfollow')} onClick={() => void unfollow()} data-testid="mail-thread-follow-stop">
-              {t('follow.unfollow')}
-            </BusyButton>
-          )}
-          </>
-        ) : undefined
-      }
-    >
+        </FollowSwitch>
+      )}
 
       {others.length > 0 && !view.managesFollows && (
         <p className="text-muted-foreground text-xs" data-testid="mail-thread-follow-others">
-          {t('follow.others', { count: others.length })}
+          {switchable ? t('follow.others', { count: others.length }) : t('follow.othersOnly', { count: others.length })}
         </p>
       )}
 
       {manages && (
-        <div className="flex flex-col gap-1 border-t pt-2.5" data-testid="mail-thread-followers">
+        <div className={cn('flex flex-col gap-1', switchable && 'border-t pt-2.5')} data-testid="mail-thread-followers">
           <p className="text-muted-foreground text-xs font-medium">{t('follow.followers')}</p>
           <ul className="flex flex-col">
             {others.map((follow) => {
@@ -199,6 +163,6 @@ export function FollowControl({ projectId, view, viewerUserId, client, onChanged
           </ul>
         </div>
       )}
-    </FollowCard>
+    </section>
   )
 }

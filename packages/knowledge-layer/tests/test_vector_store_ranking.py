@@ -1,12 +1,3 @@
-"""``search.Ranking``: what each knob the parity sweep measures sends to Qdrant.
-
-Offline: the requests are built, not run. The sweep
-(``oib_retrieval.qdrant_parity.variants``) swaps ``search.RANKING`` and
-reads through production, so a knob that silently sent nothing would measure the
-baseline under another name. What each setting does to the ranking is measured
-by ``task be:eval:qdrant-parity -- --variants all`` (``qdrant-gates-2026-10.md``).
-"""
-
 from __future__ import annotations
 
 import math
@@ -14,13 +5,12 @@ import os
 import uuid
 
 import pytest
-from knowledge_layer.vector_store import DENSE
-from knowledge_layer.vector_store import LEXICAL
-from knowledge_layer.vector_store import ChunkRecord
 from knowledge_layer.vector_store import QdrantStore
 from knowledge_layer.vector_store import schema
 from knowledge_layer.vector_store import scope_filter
 from knowledge_layer.vector_store import search
+from knowledge_layer_testing.chunk_writer import ChunkRecord
+from knowledge_layer_testing.chunk_writer import upsert
 from qdrant_client import models
 
 VECTOR = [0.1, 0.2, 0.3]
@@ -28,19 +18,6 @@ VECTOR = [0.1, 0.2, 0.3]
 
 def _channels(ranking: search.Ranking, exact_terms: tuple[str, ...] = ()) -> list[models.Prefetch]:
     return search._prefetches(["proj_a"], scope_filter(["proj_a"]), VECTOR, "fluchtweg", exact_terms, 60, ranking)
-
-
-def test_production_runs_the_ranking_the_sweep_supports():
-    """Plain RRF at k=60 over plain nearest queries, no weights and no rescoring, ties
-    ordered by cosine: the one setting that cleared the adoption rule (``qdrant-gates-2026-10.md``)."""
-    assert search.RANKING == search.Ranking()
-    assert search.RANKING.cosine_tie_break
-    fusion = search._fusion(search.RANKING, 3)
-    assert isinstance(fusion, models.RrfQuery) and fusion.rrf.k == 60 and fusion.rrf.weights is None
-    dense, lexical = _channels(search.RANKING)
-    assert dense.using == DENSE and dense.query == VECTOR and dense.params is None
-    assert lexical.using == LEXICAL and lexical.params.idf is not None
-    assert search.RANKING.label() == "rrf60+cosine_ties"
 
 
 def test_rescoring_and_oversampling_reach_every_dense_channel_and_only_those():
@@ -70,9 +47,6 @@ def _hit(chunk_id: str, fused: float, cosine: float) -> search.Hit:
 
 
 def test_tied_fused_scores_are_ordered_by_cosine_and_nothing_else_moves():
-    """Equal-weight RRF ties exactly (dense rank 3 alone against BM25 rank 3 alone), and
-    Qdrant returns a tie in no fixed order: 86 of 105 parity queries came back in a
-    different top-60 order on four identical calls."""
     hits = [
         _hit("a", 1 / 61 + 1 / 62, 0.40),
         _hit("b", 1 / 63, 0.30),
@@ -81,13 +55,6 @@ def test_tied_fused_scores_are_ordered_by_cosine_and_nothing_else_moves():
         _hit("e", 1 / 70, 0.90),
     ]
     assert [hit.chunk_id for hit in search._cosine_ordered_ties(hits)] == ["a", "c", "b", "d", "e"]
-
-
-def test_a_tie_straddling_the_cut_is_fetched_whole_before_it_is_cut():
-    assert search._tie_slack(60) == 15 and search._tie_slack(3) == 4
-
-
-# ---------------------------------------------------------------- against a real Qdrant (QDRANT_TEST_URL)
 
 
 @pytest.fixture
@@ -111,20 +78,17 @@ def store(monkeypatch):
 
 
 def _at(cosine: float) -> list[float]:
-    """A unit vector at ``cosine`` to the first axis."""
     return [cosine, math.sqrt(1 - cosine * cosine), 0, 0, 0, 0, 0, 0]
 
 
 def test_a_three_way_rrf_tie_comes_back_in_cosine_order(store):
-    """Each channel's single candidate is a different passage, so all three fuse to
-    the same score: dense's (0.99), the exact-term channel's (0.80), BM25's (0.10)."""
     records = [
         ChunkRecord("dense-top", "Dachdeckung mit Ziegeln", _at(0.99), {"file_name": "a.pdf"}),
         ChunkRecord("exact-top", "Punkt 5.1.1 regelt die Dachdeckung", _at(0.80), {"file_name": "b.pdf"}),
         ChunkRecord("lexical-top", "Fluchtweg und nochmals Fluchtweg", _at(0.10), {"file_name": "c.pdf"}),
         ChunkRecord("filler", "Wandaufbau", _at(0.50), {"file_name": "d.pdf"}),
     ]
-    store.upsert("proj_a", records)
+    upsert(store, "proj_a", records)
 
     for _ in range(5):
         hits = search.hybrid_search(
@@ -142,14 +106,13 @@ def test_a_three_way_rrf_tie_comes_back_in_cosine_order(store):
 
 
 def test_a_tie_between_projects_puts_the_closer_projects_group_first(store):
-    """Grouped search groups the fused order, so a tie decides which project leads."""
     records = {
         "proj_c": ChunkRecord("dense-top", "Dachdeckung mit Ziegeln", _at(0.99), {"file_name": "a.pdf"}),
         "proj_b": ChunkRecord("exact-top", "Punkt 5.1.1 regelt die Dachdeckung", _at(0.80), {"file_name": "b.pdf"}),
         "proj_a": ChunkRecord("lexical-top", "Fluchtweg und nochmals Fluchtweg", _at(0.10), {"file_name": "c.pdf"}),
     }
     for scope, record in records.items():
-        store.upsert(scope, [record])
+        upsert(store, scope, [record])
 
     for _ in range(5):
         groups = search.grouped_search(

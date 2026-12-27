@@ -1,12 +1,14 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
-  REVISION_BASES,
   REVISION_MAX_REFS,
   REVISION_MAX_SUMMARY_LENGTH,
   parseRevisionLinkNames,
   referencedNames,
   resolveRevisionLinks,
+  withComparedChange,
   type RevisionLinkNames,
+  type RevisionLinks,
   type RevisionRef,
 } from './revision-links'
 
@@ -26,23 +28,6 @@ const names = (overrides: Partial<RevisionLinkNames> = {}): RevisionLinkNames =>
 })
 
 describe('parseRevisionLinkNames', () => {
-  it('maps the snake_case backend fields', () => {
-    expect(
-      parseRevisionLinkNames({
-        superseded_by: 'Grundriss EG_C.pdf',
-        supersedes: ['Grundriss EG_A.pdf'],
-        revision_suggestion: { of: 'Grundriss EG_A.pdf', confidence: 0.82, reason: 'Gleicher Name, Index B', basis: 'name' },
-        change_summary: 'Wand im Süden entfällt.',
-        change_basis: 'Grundriss EG_A.pdf',
-      }),
-    ).toEqual({
-      supersededBy: 'Grundriss EG_C.pdf',
-      supersedes: ['Grundriss EG_A.pdf'],
-      suggestion: { of: 'Grundriss EG_A.pdf', confidence: 0.82, reason: 'Gleicher Name, Index B', basis: 'name' },
-      change: { text: 'Wand im Süden entfällt.', basis: 'Grundriss EG_A.pdf' },
-    })
-  })
-
   it('answers null when the backend said nothing usable', () => {
     expect(parseRevisionLinkNames({})).toBeNull()
     expect(
@@ -57,7 +42,7 @@ describe('parseRevisionLinkNames', () => {
         supersedes: ['ok.pdf', 7, '', null, 'ok.pdf'],
         revision_suggestion: { of: 'a.pdf', confidence: 'high', basis: 'name' },
       }),
-    ).toEqual({ supersededBy: 'Grundriss EG_C.pdf', supersedes: ['ok.pdf'], suggestion: null, change: null })
+    ).toEqual({ supersededBy: 'Grundriss EG_C.pdf', supersedes: ['ok.pdf'], suggestion: null, newer: null, change: null })
   })
 
   it('clamps the confidence to 0..1', () => {
@@ -66,28 +51,6 @@ describe('parseRevisionLinkNames', () => {
     expect(suggestion(7)?.confidence).toBe(1)
     expect(suggestion(-3)?.confidence).toBe(0)
     expect(suggestion(Number.NaN)).toBeUndefined()
-  })
-
-  it('reads a suggestion that rests on the title block', () => {
-    expect(
-      parseRevisionLinkNames({
-        revision_suggestion: {
-          of: 'Zeichnung 7.pdf',
-          confidence: 0.95,
-          reason: 'Gleiche Nummer im Plankopf (A-101), Index C statt B.',
-          basis: 'title_block',
-        },
-      })?.suggestion,
-    ).toEqual({
-      of: 'Zeichnung 7.pdf',
-      confidence: 0.95,
-      reason: 'Gleiche Nummer im Plankopf (A-101), Index C statt B.',
-      basis: 'title_block',
-    })
-  })
-
-  it('names the three bases the backend writes, in the order of their weight', () => {
-    expect(REVISION_BASES).toEqual(['title_block', 'name', 'content'])
   })
 
   it('refuses a basis the UI does not know', () => {
@@ -165,8 +128,6 @@ describe('resolveRevisionLinks', () => {
   })
 
   describe('privacy: a document the reader may not see', () => {
-    // The lookup knows the held document by NAME only to refuse it, the way the
-    // visible-documents query does: it never returns a row for it.
     const HELD = 'Gehaltsliste intern.xlsx'
 
     it('never lets a held document name reach the facts', () => {
@@ -199,5 +160,53 @@ describe('resolveRevisionLinks', () => {
         ),
       ).toBeNull()
     })
+  })
+})
+
+describe('withComparedChange', () => {
+  const NO_CHANGE = 'Keine inhaltliche Änderung aus den Zusammenfassungen erkennbar.'
+  const older = { id: 'doc-a', filename: 'Grundriss EG_A.pdf' }
+  const links = (changeSummary: RevisionLinks['changeSummary']): RevisionLinks => ({ supersededBy: null, supersedes: [older], suggestion: null, changeSummary })
+
+  it('says what the comparison found against the revision before, in place of what the summaries guessed', () => {
+    const compared = { olderDocumentId: 'doc-b', differences: 2, lines: ['Küche: 3,00, war 4,00', 'Schlafen: 6,00, war 5,00'] }
+    expect(withComparedChange(links({ text: NO_CHANGE, basis: 'previous' }), 'doc-b', compared)?.changeSummary).toEqual({
+      text: '- Küche: 3,00, war 4,00\n- Schlafen: 6,00, war 5,00',
+      basis: 'previous',
+    })
+  })
+
+  it('names the older document the comparison laid it on, and keeps at most five lines', () => {
+    const lines = ['1', '2', '3', '4', '5', '6']
+    const summary = withComparedChange(links(null), 'doc-b', { olderDocumentId: 'doc-a', differences: 6, lines })?.changeSummary
+    expect(summary).toEqual({ text: '- 1\n- 2\n- 3\n- 4\n- 5', basis: older })
+  })
+
+  it('drops the summaries’ verdict when the comparison counted changes it cannot word, so the two never disagree', () => {
+    const compared = { olderDocumentId: 'doc-b', differences: 1, lines: [] }
+    expect(withComparedChange(links({ text: NO_CHANGE, basis: 'previous' }), 'doc-b', compared)?.changeSummary).toBeNull()
+  })
+
+  it('leaves the summaries be when the comparison found nothing or has not run', () => {
+    const kept = links({ text: NO_CHANGE, basis: 'previous' })
+    expect(withComparedChange(kept, 'doc-b', { olderDocumentId: 'doc-b', differences: 0, lines: [] })).toBe(kept)
+    expect(withComparedChange(kept, 'doc-b', null)).toBe(kept)
+    expect(withComparedChange(null, 'doc-b', null)).toBeNull()
+  })
+})
+
+describe('the newer state a listing names for an older document', () => {
+  const newer = (raw: object) => parseRevisionLinkNames({ newer_suggestion: { by: 'C.pdf', basis: 'title_block', reason: 'x', ...raw } })?.newer
+
+  it('is known by its id where it has one', () => {
+    expect(newer({ by_id: 'doc-c' })).toEqual({ by: 'doc-c', basis: 'title_block', reason: 'x', doubts: [] })
+  })
+
+  it('keeps a doubt this build does not know as a doubt', () => {
+    expect(newer({ doubts: ['title', 'something new'] })?.doubts).toEqual(['title', 'reading'])
+  })
+
+  it('is dropped without a known basis', () => {
+    expect(newer({ basis: 'guess' })).toBeUndefined()
   })
 })

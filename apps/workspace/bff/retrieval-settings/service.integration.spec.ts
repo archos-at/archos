@@ -1,25 +1,14 @@
 /**
  * @vitest-environment node
  */
-/**
- * Opt-in integration test: the platform retrieval settings against a real
- * Postgres with migration 0029 applied. Skipped unless TEST_DATABASE_URL
- * is set (CI has no database).
- *
- * The behaviour worth a real database: a save is a REPLACE, not a patch — a
- * key left out of the payload is cleared back to the catalog default — and
- * the cached read reflects it immediately rather than after a TTL.
- */
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 
 describe.skipIf(!url)('platform retrieval settings against live Postgres', () => {
   beforeAll(() => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
   })
 
   afterAll(async () => {
@@ -34,14 +23,15 @@ describe.skipIf(!url)('platform retrieval settings against live Postgres', () =>
       savePlatformRetrievalSettings,
     } = await import('./service')
 
+    const { RETRIEVAL_SETTING_KEYS, RETRIEVAL_SETTINGS } = await import('./catalog')
+    const defaults = Object.fromEntries(RETRIEVAL_SETTINGS.map((setting) => [setting.key, setting.defaultValue]))
     const actor = { actorUserId: 'user_test', actorEmail: 'owner@example.test' }
 
-    // Nothing pinned: the map is empty, the view shows catalog defaults.
     await savePlatformRetrievalSettings({ settings: {}, note: null, ...actor })
     expect(await getPlatformRetrievalSettings()).toEqual({})
 
     let view = await listPlatformRetrievalSettings()
-    expect(view).toHaveLength(10)
+    expect(view.map((row) => row.key)).toEqual([...RETRIEVAL_SETTING_KEYS])
     expect(view.every((row) => !row.overridden && row.value === row.defaultValue)).toBe(true)
 
     await savePlatformRetrievalSettings({
@@ -51,14 +41,21 @@ describe.skipIf(!url)('platform retrieval settings against live Postgres', () =>
     })
     expect(await getPlatformRetrievalSettings()).toEqual({ 'knowledge.top_k': 12, 'web.max_results': 7 })
 
-    // A save is the whole set: `knowledge.top_k` changes, `web.max_results` is dropped.
     await savePlatformRetrievalSettings({ settings: { 'knowledge.top_k': 10 }, note: 'bump', ...actor })
     expect(await getPlatformRetrievalSettings()).toEqual({ 'knowledge.top_k': 10 })
 
     view = await listPlatformRetrievalSettings()
     const topK = view.find((row) => row.key === 'knowledge.top_k')
-    expect(topK).toMatchObject({ value: 10, defaultValue: 8, overridden: true, note: 'bump' })
-    expect(view.find((row) => row.key === 'web.max_results')).toMatchObject({ value: 5, overridden: false })
+    expect(topK).toMatchObject({
+      value: 10,
+      defaultValue: defaults['knowledge.top_k'],
+      overridden: true,
+      note: 'bump',
+    })
+    expect(view.find((row) => row.key === 'web.max_results')).toMatchObject({
+      value: defaults['web.max_results'],
+      overridden: false,
+    })
 
     await savePlatformRetrievalSettings({ settings: {}, note: null, ...actor })
     expect(await getPlatformRetrievalSettings()).toEqual({})
@@ -74,7 +71,6 @@ describe.skipIf(!url)('platform retrieval settings against live Postgres', () =>
       actorEmail: 'first@example.test',
     })
 
-    // The form resends every pinned key; only web.max_results actually moves.
     await savePlatformRetrievalSettings({
       settings: { 'knowledge.top_k': 12, 'web.max_results': 8 },
       note: 'more web hits',
@@ -110,7 +106,7 @@ describe.skipIf(!url)('platform retrieval settings against live Postgres', () =>
       savePlatformRetrievalSettings({ settings: { 'knowledge.top_k': 0 }, note: null, ...actor })
     ).rejects.toMatchObject({ status: 422 })
     await expect(
-      savePlatformRetrievalSettings({ settings: { 'ris.page_size': 30 }, note: null, ...actor })
+      savePlatformRetrievalSettings({ settings: { 'chat.answer_streaming': 2 }, note: null, ...actor })
     ).rejects.toMatchObject({ status: 422 })
     await expect(
       savePlatformRetrievalSettings({ settings: { 'not.a.key': 1 }, note: null, ...actor })

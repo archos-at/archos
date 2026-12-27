@@ -1,71 +1,35 @@
 /**
  * @vitest-environment node
  */
-/**
- * A chat attachment dropped a second time under the same name.
- *
- * The project and Archiv paths already replaced instead of inserting; the
- * session path still minted a fresh id every time. Same table, same
- * filename-keyed chunk replacement in the ingest pipeline, same ghost: the
- * first row listed and downloadable, its passages already replaced by the
- * second's, and the conversation charged for both.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { DeleteObjectCommand, PutObjectCommand } from '@aws-sdk/client-s3'
 
-/**
- * `document_versions` is not this suite's subject (ADR-0054). The upload path
- * records a version through the lifecycle; here that reduces to "it was asked
- * for", and the version table's own behaviour is `lifecycle.spec.ts`'s.
- */
+const files = vi.hoisted(() => ({ upload: vi.fn(), forgetFile: vi.fn() }))
+vi.mock('@/lib/files/client', async (original) => ({ ...(await original<typeof import('@/lib/files/client')>()), files }))
+vi.mock('@/lib/files/declaration', () => ({ declareDocuments: vi.fn(async () => []) }))
+vi.mock('@/lib/documents/forget', () => ({ eraseDocument: vi.fn() }))
+
 vi.mock('@/lib/documents/version-repository', () => ({
-  DOCUMENT_VERSION_LIST_LIMIT: 200,
-  insertDocumentVersion: vi.fn(async (values: Record<string, unknown>) => ({
-    id: 'version_1',
-    state: 'published',
-    versionNumber: 1,
-    ...values,
-  })),
-  // The born-published insert every upload records its version with.
+  latestRoundOf: vi.fn().mockResolvedValue(null),
+  latestRoundsFor: vi.fn().mockResolvedValue(new Map()),
+  lastRefusalOf: vi.fn().mockResolvedValue(null),
+  insertDocumentVersion: vi.fn(),
   insertPublishedVersion: vi.fn(async (values: Record<string, unknown>) => ({
     version: { id: 'version_1', state: 'published', versionNumber: 1, ...values },
     superseded: [],
   })),
-  listDocumentVersions: vi.fn().mockResolvedValue([]),
-  findDocumentVersion: vi.fn().mockResolvedValue(null),
   findPublishedVersion: vi.fn().mockResolvedValue(null),
   findOpenVersion: vi.fn().mockResolvedValue(null),
-  // 2: the only caller asks for it on the REPLACE path, where the next version
-  // is by definition not the first.
-  nextVersionNumber: vi.fn().mockResolvedValue(2),
-  compareAndSwapVersionState: vi.fn().mockResolvedValue(null),
-  promoteVersionToPublished: vi.fn().mockResolvedValue(null),
-  setDocumentLifecycle: vi.fn(),
-  listDocumentVersionObjects: vi.fn().mockResolvedValue([]),
 }))
-
-vi.mock('server-only', () => ({}))
+vi.mock('@/lib/documents/version-effects', () => ({ runEffects: vi.fn().mockResolvedValue(undefined) }))
 
 const CONVERSATION_ID = 's_11111111-2222-3333-4444-555555555555'
 const ORG_ID = 'org_1'
 const USER_ID = 'user_me'
+const SHA = 'ef'.repeat(32)
+const HASH = `sha256:${SHA}`
 
-const s3Send = vi.fn()
-vi.mock('@/lib/s3', async () => {
-  const actual = await vi.importActual<typeof import('@/lib/s3')>('@/lib/s3')
-  return {
-    ...actual,
-    s3Client: { send: (...args: unknown[]) => s3Send(...args) },
-    bucketAdminS3Client: { send: vi.fn() },
-  }
-})
-vi.mock('@/lib/storage/bucket', () => ({
-  ensureTenantBucketChecked: vi.fn().mockResolvedValue('grid-org-org1-abc'),
-  resolveDocumentBucket: (bucket: string | null) => bucket ?? 'grid-documents',
-}))
 vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
-// The upload-screening policy (ADR-0086) the name gate reads: an office on
-// Piloti's suggested list. Unreadable settings refuse the upload outright.
+vi.mock('@/lib/analytics/ingest-events', () => ({ announceDocumentUploaded: vi.fn() }))
 vi.mock('@/lib/organizations/service', () => ({
   getOrgSettings: vi.fn(async () => ({ displayName: null, defaultLocale: 'de', settings: {} })),
   writeDedicatedOrgSetting: vi.fn(),
@@ -75,24 +39,19 @@ vi.mock('@/lib/conversations/service', () => ({
   assertConversationAcceptsUploads: vi.fn(),
   createConversation: vi.fn(),
 }))
-// The type and size gates, mocked where they live: `admitUpload`
-// (`@/lib/documents/upload-admission`) imports them from there.
 vi.mock('@/lib/documents/upload-type', () => ({ assertUploadTypeAllowed: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/storage/upload-limit', () => ({ assertFileSizeAllowed: vi.fn().mockResolvedValue(undefined) }))
-vi.mock('@/lib/documents/document-dispatch', () => ({
-  dispatchDocument: vi.fn().mockResolvedValue({ jobId: 'job-1', status: 'pending' }),
-}))
 vi.mock('@/lib/documents/reconcile-status', () => ({ reconcileDocumentStatuses: vi.fn() }))
-vi.mock('@/lib/storage/service', () => ({ assertWithinStorageQuota: vi.fn() }))
-vi.mock('@/lib/storage/admission', () => ({
-  admitOrDiscard: vi.fn(),
-  admitReplacementOrDiscard: vi.fn(),
+vi.mock('@/lib/storage/service', () => ({
+  assertWithinStorageQuota: vi.fn(),
+  getStorageQuotaBytes: vi.fn().mockResolvedValue(null),
+  STORAGE_QUOTA_EXCEEDED_MESSAGE: 'no storage space left',
 }))
+vi.mock('@/lib/documents/shelf-live', () => ({ publishShelfChanged: vi.fn() }))
 vi.mock('@/lib/documents/repository', () => ({
   findLiveDocumentByFilename: vi.fn(),
-  // Read back by `recordUploadedVersionOrDiscard` (ADR-0054) before it records
-  // the version. The row the upload just wrote: a miss means the attachment was
-  // deleted mid-upload, a 409 of its own, so the default is the row existing.
+  insertDocument: vi.fn(),
+  replaceDocumentFile: vi.fn(),
   findDocumentInOrg: vi.fn(async (id: string) =>
     (await import('@/test-utils/db-fixtures')).makeDocument({
       id,
@@ -102,10 +61,6 @@ vi.mock('@/lib/documents/repository', () => ({
     }),
   ),
 }))
-vi.mock('@/lib/documents/object-cleanup', () => ({
-  deleteDocumentObjects: vi.fn(),
-}))
-vi.mock('./cleanup', () => ({ purgeCollectionChunks: vi.fn() }))
 vi.mock('@/lib/compliance/repository', () => ({
   isCoveredByActiveHold: vi.fn().mockResolvedValue(false),
 }))
@@ -118,14 +73,15 @@ vi.mock('./repository', () => ({
 
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { recordAuditEvent } from '@/lib/audit/service'
-import { dispatchDocument } from '@/lib/documents/document-dispatch'
-import { findDocumentInOrg, findLiveDocumentByFilename } from '@/lib/documents/repository'
-import { admitOrDiscard, admitReplacementOrDiscard } from '@/lib/storage/admission'
+import { findDocumentInOrg, findLiveDocumentByFilename, insertDocument, replaceDocumentFile } from '@/lib/documents/repository'
+import { makeDocument } from '@/test-utils/db-fixtures'
+import type { DocumentStatus } from '@/lib/documents/document-status'
 import { ConflictError } from '@/lib/api/errors'
 import { isCoveredByActiveHold } from '@/lib/compliance/repository'
+import { FilesRefusal } from '@/lib/files/client'
+import { declareDocuments } from '@/lib/files/declaration'
 import { requireResourceAccess } from '@/lib/sharing/access'
-import { deleteDocumentObjects } from '@/lib/documents/object-cleanup'
-import { purgeCollectionChunks } from './cleanup'
+import { createConversation } from '@/lib/conversations/service'
 import {
   deleteSessionDocument as deleteSessionDocumentRow,
   findSessionDocument,
@@ -133,8 +89,9 @@ import {
 } from './repository'
 import { reconcileDocumentStatuses } from '@/lib/documents/reconcile-status'
 import { deleteSessionDocument, listSessionDocuments, uploadSessionDocument } from './service'
-import { LiveFilenameTakenError, ReplacedDocumentGoneError } from '@/lib/documents/unique-conflicts'
-import { nextVersionNumber } from '@/lib/documents/version-repository'
+import { LiveFilenameTakenError, RACED_UPLOAD_ATTEMPTS, ReplacedDocumentGoneError } from '@/lib/documents/unique-conflicts'
+import { insertPublishedVersion } from '@/lib/documents/version-repository'
+import { eraseDocument } from '@/lib/documents/forget'
 import { makeLiveDocumentMatch } from '@/test-utils/db-fixtures'
 
 const session = {
@@ -148,21 +105,113 @@ function file(name = 'brandschutz.pdf'): File {
   return new File([new Uint8Array([1, 2, 3])], name, { type: 'application/pdf' })
 }
 
+const EXISTING_FILE = '00000000-0000-4000-8000-0000000000e0'
 const existing = makeLiveDocumentMatch({
   id: 'doc-existing',
-  storageKey: `org/${ORG_ID}/session/${CONVERSATION_ID}/doc/doc-existing/brandschutz.pdf`,
-  storageBucket: 'grid-org-org1-abc',
+  filename: 'brandschutz.pdf',
+  fileId: EXISTING_FILE,
   fileSize: 900,
   contentHash: null,
   folderId: null,
   status: 'completed',
 })
 
+const REQUEST = new Request('http://x')
+const upload = (name?: string) => uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file(name) }, REQUEST)
+const storedIds = (): string[] => files.upload.mock.calls.map(([, fileId]) => fileId as string)
+const forgotten = (): string[] => files.forgetFile.mock.calls.map(([, fileId]) => fileId as string)
+
+const sessionRow = (id: string, status: DocumentStatus) =>
+  makeDocument({ id, projectId: null, scope: 'session', conversationId: CONVERSATION_ID, status })
+
 beforeEach(() => {
   vi.clearAllMocks()
-  s3Send.mockResolvedValue({})
+  files.upload.mockImplementation(async (_org: string, id: string) => ({
+    id,
+    home: `chat.${CONVERSATION_ID}`,
+    media: 'application/pdf',
+    size: 3,
+    sha256: SHA,
+    created: '2026-12-08T00:00:00Z',
+  }))
+  files.forgetFile.mockResolvedValue(undefined)
   vi.mocked(findLiveDocumentByFilename).mockResolvedValue(null)
-  vi.stubGlobal('crypto', { ...globalThis.crypto, randomUUID: () => 'doc-fresh' })
+  vi.mocked(findDocumentInOrg).mockImplementation(async (id) => sessionRow(id, 'completed'))
+  vi.mocked(insertDocument).mockResolvedValue(undefined)
+  vi.mocked(replaceDocumentFile).mockResolvedValue(undefined)
+  vi.mocked(eraseDocument).mockImplementation(async (_id, _org, deleteRow) => {
+    await deleteRow({} as never)
+  })
+})
+
+describe('uploadSessionDocument, a genuinely new file', () => {
+  it('stores the bytes in the home of the chat, then writes a row that names the file and what the service measured', async () => {
+    const attached = file('neu.pdf')
+
+    const result = await uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: attached }, REQUEST)
+
+    const [organizationId, fileId, sent] = files.upload.mock.calls[0]
+    expect(organizationId).toBe(ORG_ID)
+    expect(sent).toEqual({ home: `chat.${CONVERSATION_ID}`, limit: undefined, contentType: 'application/pdf', body: attached })
+    expect(insertDocument).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: result.documentId,
+        scope: 'session',
+        conversationId: CONVERSATION_ID,
+        filename: 'neu.pdf',
+        fileId,
+        fileSize: 3,
+        contentHash: HASH,
+        status: 'uploaded',
+      }),
+    )
+    expect(files.upload.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(insertDocument).mock.invocationCallOrder[0])
+    expect(replaceDocumentFile).not.toHaveBeenCalled()
+  })
+
+  it('records the first version with the same file, declares the document, and answers the state the declaration left its row in', async () => {
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) => sessionRow(id, 'pending'))
+
+    const result = await upload('neu.pdf')
+
+    expect(vi.mocked(insertPublishedVersion).mock.calls[0][0]).toMatchObject({ documentId: result.documentId, fileId: storedIds()[0], contentHash: HASH })
+    expect(declareDocuments).toHaveBeenCalledWith(ORG_ID, [result.documentId])
+    expect(vi.mocked(insertPublishedVersion).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(declareDocuments).mock.invocationCallOrder[0],
+    )
+    expect(result).toEqual({ documentId: result.documentId, status: 'pending', filename: 'neu.pdf', collectionName: CONVERSATION_ID })
+  })
+
+  it('answers the upload as stored when the declaration fails, and leaves the document to the sweep', async () => {
+    const refused = new Error('the file service did not answer')
+    vi.mocked(declareDocuments).mockRejectedValueOnce(refused)
+    vi.mocked(findDocumentInOrg).mockImplementation(async (id) => sessionRow(id, 'uploaded'))
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+
+    const result = await upload('neu.pdf')
+
+    expect(result).toEqual({ documentId: result.documentId, status: 'uploaded', filename: 'neu.pdf', collectionName: CONVERSATION_ID })
+    expect(files.forgetFile).not.toHaveBeenCalled()
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining(result.documentId), refused)
+    logged.mockRestore()
+  })
+
+  it('forgets the file when the row cannot be written', async () => {
+    vi.mocked(insertDocument).mockRejectedValue(new Error('deadlock detected'))
+
+    await expect(upload('neu.pdf')).rejects.toThrow('deadlock detected')
+
+    expect(forgotten()).toEqual(storedIds())
+    expect(declareDocuments).not.toHaveBeenCalled()
+  })
+
+  it('answers 507 and writes no row when the service says the quota is reached', async () => {
+    files.upload.mockRejectedValue(new FilesRefusal('upload', 507, { error: 'over_limit', message: 'over the limit', used: 10, limit: 10 }))
+
+    await expect(upload('neu.pdf')).rejects.toMatchObject({ status: 507 })
+
+    expect(insertDocument).not.toHaveBeenCalled()
+  })
 })
 
 describe('uploadSessionDocument, a file already attached under that name', () => {
@@ -170,59 +219,63 @@ describe('uploadSessionDocument, a file already attached under that name', () =>
     vi.mocked(findLiveDocumentByFilename).mockResolvedValue(existing)
   })
 
-  it('probes the conversation\'s own collection, not the project\'s', async () => {
-    await uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file() }, new Request('http://x'))
+  it('starts the chat in Persönlich when the upload comes before its create and it has no project', async () => {
+    await upload()
 
-    expect(findLiveDocumentByFilename).toHaveBeenCalledWith(ORG_ID, CONVERSATION_ID, 'brandschutz.pdf')
+    expect(createConversation).toHaveBeenCalledWith(session, { id: CONVERSATION_ID, projectId: null, personal: true })
   })
 
-  it('keeps the document id and replaces the row instead of inserting a second one', async () => {
-    const result = await uploadSessionDocument(
-      session,
-      { conversationId: CONVERSATION_ID, file: file() },
-      new Request('http://x'),
+  it('probes the conversation\'s own collection, not the project\'s, which has no folders', async () => {
+    await upload()
+
+    expect(findLiveDocumentByFilename).toHaveBeenCalledWith(ORG_ID, { folderId: null, collectionName: CONVERSATION_ID }, 'brandschutz.pdf')
+  })
+
+  it('takes a name that differs only in case as the same attachment, and keeps the name it was stored under', async () => {
+    const result = await upload('BRANDSCHUTZ.pdf')
+
+    expect(vi.mocked(replaceDocumentFile).mock.calls.at(-1)?.[1]).toBe('doc-existing')
+    expect(result.filename).toBe('brandschutz.pdf')
+  })
+
+  it('keeps the document id and replaces the file of the row instead of inserting a second one', async () => {
+    const result = await upload()
+
+    expect(result).toMatchObject({ documentId: 'doc-existing', replaced: true })
+    expect(insertDocument).not.toHaveBeenCalled()
+    expect(replaceDocumentFile).toHaveBeenCalledWith(
+      ORG_ID,
+      'doc-existing',
+      expect.objectContaining({
+        fileId: storedIds()[0],
+        fileSize: 3,
+        contentHash: HASH,
+        createdBy: USER_ID,
+        metadata: { reuploadedAt: expect.any(String) },
+      }),
     )
-
-    expect(result.documentId).toBe('doc-existing')
-    expect(admitOrDiscard).not.toHaveBeenCalled()
-    expect(admitReplacementOrDiscard).toHaveBeenCalled()
-    // The quota is charged the delta, under the same lock, against THIS row.
-    expect(vi.mocked(admitReplacementOrDiscard).mock.calls.at(-1)?.[3]).toBe('doc-existing')
   })
 
-  /**
-   * Since ADR-0054 a re-upload is a new VERSION, so it writes to a new key and
-   * the previous bytes stay where the previous version's row says they are. The
-   * old expectation — new bytes on the old key, then discard the derivatives —
-   * described exactly the behaviour that made a version history impossible.
-   */
-  it('writes the new bytes under a v2 key and leaves the previous object alone', async () => {
-    await uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file() }, new Request('http://x'))
+  it('stores the new bytes as a file of their own and leaves the previous file to the version that names it', async () => {
+    await upload()
 
-    const put = s3Send.mock.calls.find((call) => call[0] instanceof PutObjectCommand)?.[0] as PutObjectCommand
-    expect(put.input.Key).not.toBe(existing.storageKey)
-    expect(put.input.Key).toContain('/v2/')
-    const deleted = s3Send.mock.calls
-      .map((call) => call[0])
-      .filter((command) => command instanceof DeleteObjectCommand)
-    expect(deleted).toEqual([])
+    expect(storedIds()).toHaveLength(1)
+    expect(storedIds()[0]).not.toBe(EXISTING_FILE)
+    expect(files.forgetFile).not.toHaveBeenCalled()
   })
 
-  it('re-dispatches under the kept id and records the replacement', async () => {
-    await uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file() }, new Request('http://x'))
+  it('declares the document again under the kept id and records the replacement', async () => {
+    await upload()
 
-    expect(dispatchDocument).toHaveBeenCalledWith(expect.objectContaining({ documentId: 'doc-existing' }))
+    expect(declareDocuments).toHaveBeenCalledWith(ORG_ID, ['doc-existing'])
     const event = vi.mocked(recordAuditEvent).mock.calls.at(-1)?.[0]
     expect(event?.targetId).toBe('doc-existing')
-    expect(event?.metadata).toMatchObject({ replaced: true })
+    expect(event?.metadata).toMatchObject({ replaced: true, fileSize: 3 })
   })
 })
 
-// A re-upload keeps the replaced bytes as an earlier version (ADR-0054), so
-// replacing somebody else's quarantined attachment would hand its held-back
-// bytes to the whole chat (ADR-0086).
 describe("uploadSessionDocument onto somebody else's quarantined attachment", () => {
-  it('is refused like a taken name, and nothing is admitted', async () => {
+  it('is refused like a taken name, nothing is written, and the bytes it stored are forgotten', async () => {
     vi.mocked(findLiveDocumentByFilename).mockResolvedValue({
       ...existing,
       scope: 'session',
@@ -231,162 +284,82 @@ describe("uploadSessionDocument onto somebody else's quarantined attachment", ()
       status: 'quarantined',
     })
 
-    await expect(
-      uploadSessionDocument(
-        { ...session, permissions: [] } as unknown as AuthorizedSession,
-        { conversationId: CONVERSATION_ID, file: file() },
-        new Request('http://x'),
-      ),
-    ).rejects.toBeInstanceOf(ConflictError)
-    expect(admitReplacementOrDiscard).not.toHaveBeenCalled()
+    await expect(upload()).rejects.toBeInstanceOf(ConflictError)
+
+    expect(replaceDocumentFile).not.toHaveBeenCalled()
+    expect(forgotten()).toEqual(storedIds())
   })
 })
 
-// The browser screens a dropped folder's names before a chat attachment goes;
-// the server's repeat reads the same segments (ADR-0086), so a client that
-// skipped the check cannot slip a file in from „Personalunterlagen“.
 describe('uploadSessionDocument screens the folders the file came from', () => {
   it('refuses a file because of its origin folder, before anything is stored', async () => {
     const error = await uploadSessionDocument(
       session,
       { conversationId: CONVERSATION_ID, file: file('scan_0042.pdf'), originPath: 'Akt/Personalunterlagen/scan_0042.pdf' },
-      new Request('http://x'),
+      REQUEST,
     ).catch((caught: unknown) => caught)
 
     expect(error).toMatchObject({
       code: 'UPLOAD_SCREENED',
       details: { matches: [{ term: 'Personal', segment: 'Personalunterlagen', kind: 'folder' }] },
     })
-    expect(admitOrDiscard).not.toHaveBeenCalled()
-    expect(s3Send).not.toHaveBeenCalled()
+    expect(insertDocument).not.toHaveBeenCalled()
+    expect(files.upload).not.toHaveBeenCalled()
   })
 
   it('lets the same file through without a path', async () => {
-    await uploadSessionDocument(
-      session,
-      { conversationId: CONVERSATION_ID, file: file('scan_0042.pdf') },
-      new Request('http://x'),
-    )
-    expect(admitOrDiscard).toHaveBeenCalled()
+    await upload('scan_0042.pdf')
+    expect(insertDocument).toHaveBeenCalled()
   })
 })
 
-describe('uploadSessionDocument, a genuinely new file', () => {
-  it('inserts under a fresh id and never touches the replace path', async () => {
-    const result = await uploadSessionDocument(
-      session,
-      { conversationId: CONVERSATION_ID, file: file('neu.pdf') },
-      new Request('http://x'),
-    )
-
-    expect(result.documentId).toBe('doc-fresh')
-    expect(admitOrDiscard).toHaveBeenCalledWith(
-      'grid-org-org1-abc',
-      expect.stringContaining('/doc/doc-fresh/neu.pdf'),
-      expect.objectContaining({ id: 'doc-fresh', scope: 'session', conversationId: CONVERSATION_ID }),
-    )
-    expect(admitReplacementOrDiscard).not.toHaveBeenCalled()
-  })
-})
-
-/**
- * The races the project and Archiv shelves already answer, on the chat shelf.
- * Session documents version like the others (ADR-0054), so the loser of two
- * simultaneous first uploads of one name becomes the winner's next version
- * rather than a 409, and a re-upload whose attachment was deleted underneath it
- * becomes a first upload. The losing attempt's object is discarded by the
- * admission, which these mocks stand in for.
- */
 describe('uploadSessionDocument, when the shelf changes under the probe', () => {
-  it('retries a lost first-upload race as a new version of the winner', async () => {
+  it('retries a lost first-upload race as a new version of the winner, with the one file it stored', async () => {
     vi.mocked(findLiveDocumentByFilename).mockResolvedValueOnce(null).mockResolvedValueOnce(existing)
-    vi.mocked(admitOrDiscard).mockRejectedValueOnce(new LiveFilenameTakenError('brandschutz.pdf'))
+    vi.mocked(insertDocument).mockRejectedValueOnce(new LiveFilenameTakenError('brandschutz.pdf'))
 
-    const result = await uploadSessionDocument(
-      session,
-      { conversationId: CONVERSATION_ID, file: file() },
-      new Request('http://x'),
-    )
+    const result = await upload()
 
     expect(result.documentId).toBe('doc-existing')
-    expect(admitOrDiscard).toHaveBeenCalledTimes(1)
-    expect(admitReplacementOrDiscard).toHaveBeenCalledTimes(1)
-    const puts = s3Send.mock.calls.map((call) => call[0]).filter((c) => c instanceof PutObjectCommand)
-    expect(puts).toHaveLength(2)
-    // The retry never aims at the winner's flat key.
-    expect((puts[1] as PutObjectCommand).input.Key).not.toBe(existing.storageKey)
-    expect((puts[1] as PutObjectCommand).input.Key).toMatch(/\/doc\/doc-existing\/v\d+\/[0-9a-f]{12}\/brandschutz\.pdf$/)
+    expect(insertDocument).toHaveBeenCalledTimes(1)
+    expect(replaceDocumentFile).toHaveBeenCalledTimes(1)
+    expect(files.upload).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(replaceDocumentFile).mock.calls[0][2]).toMatchObject({ fileId: storedIds()[0] })
+    expect(files.forgetFile).not.toHaveBeenCalled()
   })
 
   it('retries a re-upload of a just-deleted attachment as a first upload', async () => {
     vi.mocked(findLiveDocumentByFilename).mockResolvedValueOnce(existing).mockResolvedValueOnce(null)
-    vi.mocked(admitReplacementOrDiscard).mockRejectedValueOnce(new ReplacedDocumentGoneError('doc-existing'))
+    vi.mocked(replaceDocumentFile).mockRejectedValueOnce(new ReplacedDocumentGoneError('doc-existing'))
 
-    const result = await uploadSessionDocument(
-      session,
-      { conversationId: CONVERSATION_ID, file: file() },
-      new Request('http://x'),
-    )
+    const result = await upload()
 
-    expect(result.documentId).toBe('doc-fresh')
-    expect(admitOrDiscard).toHaveBeenCalledWith(
-      'grid-org-org1-abc',
-      expect.stringContaining('/doc/doc-fresh/brandschutz.pdf'),
-      expect.objectContaining({ id: 'doc-fresh', scope: 'session' }),
-    )
+    expect(result.documentId).not.toBe('doc-existing')
+    expect(insertDocument).toHaveBeenCalledWith(expect.objectContaining({ id: result.documentId, scope: 'session', fileId: storedIds()[0] }))
+    expect(files.upload).toHaveBeenCalledTimes(1)
   })
 
-  it('answers 409 when the shelf changes twice in one request', async () => {
-    vi.mocked(admitOrDiscard)
-      .mockRejectedValueOnce(new LiveFilenameTakenError('brandschutz.pdf'))
-      .mockRejectedValueOnce(new LiveFilenameTakenError('brandschutz.pdf'))
+  it('answers 409 when the shelf keeps changing under the request, after a few tries, and forgets the file', async () => {
+    for (let lost = 0; lost < RACED_UPLOAD_ATTEMPTS; lost += 1) {
+      vi.mocked(insertDocument).mockRejectedValueOnce(new LiveFilenameTakenError('brandschutz.pdf'))
+    }
 
-    const error = await uploadSessionDocument(
-      session,
-      { conversationId: CONVERSATION_ID, file: file() },
-      new Request('http://x'),
-    ).catch((e: unknown) => e)
+    const error = await upload().catch((e: unknown) => e)
 
     expect(error).toBeInstanceOf(ConflictError)
-    expect(dispatchDocument).not.toHaveBeenCalled()
-  })
-
-  it('writes a re-upload under a write key even when the version number reads 1', async () => {
-    // The hint reads 1 while a concurrent first upload has its row but not
-    // yet its version. The old version-1 shortcut put this PUT on that
-    // upload's own key.
-    vi.mocked(nextVersionNumber).mockResolvedValueOnce(1)
-    vi.mocked(findLiveDocumentByFilename).mockResolvedValue(existing)
-
-    await uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file() }, new Request('http://x'))
-
-    const put = s3Send.mock.calls.find((call) => call[0] instanceof PutObjectCommand)?.[0] as PutObjectCommand
-    expect(put.input.Key).not.toBe(existing.storageKey)
-    expect(put.input.Key).toMatch(/\/doc\/doc-existing\/v1\/[0-9a-f]{12}\/brandschutz\.pdf$/)
+    expect(declareDocuments).not.toHaveBeenCalled()
+    expect(forgotten()).toEqual(storedIds())
   })
 })
 
-/**
- * An attachment deleted, or its chat discarded, after the admission and before
- * the version is recorded. The lenient recorder answered null and the upload
- * went on: it dispatched a gone document for ingest, audited it as uploaded and
- * left its object in the bucket with no row naming it.
- */
 describe('uploadSessionDocument, when the attachment is deleted mid-upload', () => {
-  it('answers 409, discards the stored object, and neither dispatches nor audits', async () => {
+  it('answers 409, forgets the stored file, and neither declares nor audits', async () => {
     vi.mocked(findDocumentInOrg).mockResolvedValueOnce(null)
 
-    await expect(
-      uploadSessionDocument(session, { conversationId: CONVERSATION_ID, file: file('neu.pdf') }, new Request('http://x')),
-    ).rejects.toMatchObject({ status: 409, details: { reason: 'deleted_during_upload' } })
+    await expect(upload('neu.pdf')).rejects.toMatchObject({ status: 409, details: { reason: 'deleted_during_upload' } })
 
-    const put = s3Send.mock.calls.find((call) => call[0] instanceof PutObjectCommand)?.[0] as PutObjectCommand
-    const deletedKeys = s3Send.mock.calls
-      .map((call) => call[0])
-      .filter((command): command is DeleteObjectCommand => command instanceof DeleteObjectCommand)
-      .map((command) => command.input.Key)
-    expect(deletedKeys).toContain(put.input.Key)
-    expect(dispatchDocument).not.toHaveBeenCalled()
+    expect(forgotten()).toEqual(storedIds())
+    expect(declareDocuments).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 })
@@ -399,30 +372,22 @@ describe('deleteSessionDocument under a legal hold', () => {
     filename: 'brandschutz.pdf',
   }
 
-  it('refuses with a 409 after the access check and before the first erasure', async () => {
+  it('refuses with a 409 after the access check and before anything is forgotten', async () => {
     vi.mocked(findSessionDocument).mockResolvedValue(attached as never)
     vi.mocked(isCoveredByActiveHold).mockResolvedValueOnce(true)
 
-    const error = await deleteSessionDocument(session, 'doc-existing', new Request('http://x')).catch(
-      (e: unknown) => e,
-    )
+    const error = await deleteSessionDocument(session, 'doc-existing', REQUEST).catch((e: unknown) => e)
 
     expect(error).toBeInstanceOf(ConflictError)
     expect(requireResourceAccess).toHaveBeenCalledWith(session, 'conversation', CONVERSATION_ID, 'collaborator')
     expect(isCoveredByActiveHold).toHaveBeenCalledWith(ORG_ID, 'document', 'doc-existing')
-    expect(purgeCollectionChunks).not.toHaveBeenCalled()
-    expect(deleteDocumentObjects).not.toHaveBeenCalled()
+    expect(eraseDocument).not.toHaveBeenCalled()
     expect(deleteSessionDocumentRow).not.toHaveBeenCalled()
     expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 })
 
-/**
- * An ingest whose existence check landed before the row delete still saw the
- * row and kept the chunks it inserted after the first purge (ADR-0054,
- * correction 18). The delete purges once more after the row is gone.
- */
-describe('deleteSessionDocument purges the chunks again after the row', () => {
+describe('deleteSessionDocument erases the row, and its files after it', () => {
   const attached = {
     ...existing,
     conversationId: CONVERSATION_ID,
@@ -431,63 +396,29 @@ describe('deleteSessionDocument purges the chunks again after the row', () => {
     authoredBy: 'user',
   }
 
-  it('purges, erases the objects, deletes the row, then purges again', async () => {
-    const order: string[] = []
+  beforeEach(() => {
     vi.mocked(findSessionDocument).mockResolvedValue(attached as never)
-    vi.mocked(purgeCollectionChunks).mockImplementation(async () => {
-      order.push('purge')
-      return { ok: true }
-    })
-    vi.mocked(deleteDocumentObjects).mockImplementation(async () => {
-      order.push('objects')
-      return { ok: true }
-    })
-    vi.mocked(deleteSessionDocumentRow).mockImplementation(async () => {
-      order.push('row')
-    })
-
-    await deleteSessionDocument(session, 'doc-existing', new Request('http://x'))
-
-    expect(order).toEqual(['purge', 'objects', 'row', 'purge'])
-    const calls = vi.mocked(purgeCollectionChunks).mock.calls
-    expect(calls[1]).toEqual(calls[0])
   })
 
-  it('logs a failed second purge and still completes the delete', async () => {
-    vi.mocked(findSessionDocument).mockResolvedValue(attached as never)
-    vi.mocked(purgeCollectionChunks)
-      .mockResolvedValueOnce({ ok: true })
-      .mockResolvedValueOnce({ ok: false, reason: 'answered 502' })
-    vi.mocked(deleteDocumentObjects).mockResolvedValue({ ok: true })
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+  it('deletes the attachment row through the erase, in its transaction, and audits', async () => {
+    const tx = { tx: true }
+    vi.mocked(eraseDocument).mockImplementation(async (_id, _org, deleteRow) => {
+      await deleteRow(tx as never)
+    })
 
-    await expect(
-      deleteSessionDocument(session, 'doc-existing', new Request('http://x')),
-    ).resolves.toBeUndefined()
+    await deleteSessionDocument(session, 'doc-existing', REQUEST)
 
-    expect(deleteSessionDocumentRow).toHaveBeenCalled()
-    expect(recordAuditEvent).toHaveBeenCalled()
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('second chunk purge'),
-      'doc-existing',
-      'answered 502',
-    )
-    warn.mockRestore()
+    expect(eraseDocument).toHaveBeenCalledWith('doc-existing', ORG_ID, expect.any(Function))
+    expect(deleteSessionDocumentRow).toHaveBeenCalledWith('doc-existing', ORG_ID, CONVERSATION_ID, tx)
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ action: 'session.document.deleted', targetId: 'doc-existing' }))
   })
 
-  it('makes no second purge when the first erase failed and the row is kept', async () => {
-    vi.mocked(findSessionDocument).mockResolvedValue(attached as never)
-    vi.mocked(purgeCollectionChunks).mockResolvedValue({ ok: true })
-    vi.mocked(deleteDocumentObjects).mockResolvedValue({ ok: false, reason: 'SeaweedFS 500' })
-    const error = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+  it('audits nothing when the erase does not delete the row', async () => {
+    vi.mocked(eraseDocument).mockRejectedValue(new Error('connection lost'))
 
-    await expect(
-      deleteSessionDocument(session, 'doc-existing', new Request('http://x')),
-    ).rejects.toThrow()
+    await expect(deleteSessionDocument(session, 'doc-existing', REQUEST)).rejects.toThrow('connection lost')
 
-    expect(purgeCollectionChunks).toHaveBeenCalledTimes(1)
-    expect(deleteSessionDocumentRow).not.toHaveBeenCalled()
-    error.mockRestore()
+    expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 })
 
@@ -503,8 +434,6 @@ describe('listSessionDocuments and a quarantined attachment (ADR-0086)', () => {
     expect(listSessionDocumentRows).toHaveBeenCalledWith('conv_1', ORG_ID, { kind: 'member', userId: USER_ID }, 100)
   })
 
-  // The first read after the verdict finds the row `pending`, which the query
-  // keeps; the reconcile turns it `quarantined` on the way out.
   it('narrows again after the reconcile turns a row quarantined', async () => {
     const row = (id: string, createdBy: string) =>
       ({ id, filename: `${id}.pdf`, status: 'pending', createdBy, metadata: null }) as never
@@ -518,6 +447,41 @@ describe('listSessionDocuments and a quarantined attachment (ADR-0086)', () => {
 
     expect(documents.map((doc) => doc.id)).toEqual(['mine'])
     expect(documents[0]).not.toHaveProperty('createdBy')
+  })
+
+  it('answers what a chat shows of an attachment, not who holds it or how its reading failed', async () => {
+    const row = {
+      id: 'once',
+      filename: 'once.pdf',
+      status: 'failed',
+      createdBy: USER_ID,
+      createdAt: new Date('2026-12-01T08:00:00Z'),
+      metadata: null,
+      scope: 'session',
+      projectId: null,
+      ownerUserId: USER_ID,
+      ingestFailureCategory: 'service_down',
+      ingestRetryable: true,
+    }
+    vi.mocked(reconcileDocumentStatuses).mockResolvedValue([row as never])
+
+    const { documents } = await listSessionDocuments(session, 'conv_1')
+
+    expect(Object.keys(documents[0]!).sort()).toEqual(['createdAt', 'filename', 'id', 'quarantine', 'status', 'uploadedAt'])
+  })
+
+  it('dates an attachment by its last upload, so the newest stays the newest after a reload', async () => {
+    const createdAt = new Date('2026-12-01T08:00:00Z')
+    const row = (id: string, metadata: unknown) =>
+      ({ id, filename: `${id}.pdf`, status: 'completed', createdBy: USER_ID, createdAt, metadata }) as never
+    vi.mocked(reconcileDocumentStatuses).mockResolvedValue([
+      row('once', null),
+      row('again', { reuploadedAt: '2026-12-02T08:00:00.000Z' }),
+    ])
+
+    const { documents } = await listSessionDocuments(session, 'conv_1')
+
+    expect(documents.map((doc) => doc.uploadedAt)).toEqual([createdAt, '2026-12-02T08:00:00.000Z'])
   })
 
   it("lists every attachment to an organization's admin", async () => {

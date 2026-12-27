@@ -1,0 +1,9 @@
+---
+# area: bim
+# date: 2026-12-15
+features:
+  - >
+    A model now opens on the floor plan of its ground storey, and „Grundriss | 3D“ at the top left switches between that plan, where a drag moves the sheet, and the turnable building.
+improvements:
+  - >
+    The storeys show their heights and the cut's height above the floor, the cut moves with you to the next storey, and Eigenschaften stays open while you click from one component to the next.

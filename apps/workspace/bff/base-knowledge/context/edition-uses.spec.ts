@@ -8,7 +8,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 const { turnContextOf, insertValues } = vi.hoisted(() => ({ turnContextOf: vi.fn(), insertValues: vi.fn() }))
 vi.mock('./turn-snapshot', () => ({ turnContextOf }))
 vi.mock('@/lib/db', () => ({
@@ -16,32 +15,12 @@ vi.mock('@/lib/db', () => ({
 }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: async (_scope: unknown, run: () => Promise<unknown>) => run() }))
 
-import { citedFiles, citedRecords, editionUsesOf, recordEditionUses } from './edition-uses'
+import { citedRecords, editionUsesOf, recordEditionUses } from './edition-uses'
 import { packsUpdatedSince } from './last-answer'
 import type { KnowledgeContext } from './wire'
+import { contextUse } from './wire.fixtures'
 
-const editionUse = (workId: string, editionId: string | null, corpusFiles: string[]): KnowledgeContext['uses'][number] => ({
-  workId,
-  editionId,
-  role: 'binding',
-  qualifier: null,
-  via: 'relation',
-  date: '2026-12-14',
-  freshness: 'current',
-  lastCheckedAt: null,
-  connectsBy: ['site'],
-  labels: [],
-  corpusFiles,
-  designation: null,
-  editionLabel: null,
-  sourceRefs: [],
-  sourceUrl: null,
-  route: null,
-  roleSince: null,
-  language: null,
-  textStatus: null,
-  applicability: null,
-})
+const editionUse = (workId: string, editionId: string | null, corpusFiles: string[]) => contextUse(workId, 'as held', { workId, editionId, corpusFiles })
 
 const CONTEXT: KnowledgeContext = {
   gate: { state: 'core', reason: null, leaves: [] },
@@ -63,11 +42,6 @@ const CONTEXT: KnowledgeContext = {
 describe('the editions an answer used', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('reads the cited files off the backend sources, and nothing else', () => {
-    expect(citedFiles({ sources: [{ file_name: 'OIB-RL2-2019.pdf' }, { url: 'https://x' }, 'junk'] })).toEqual(new Set(['OIB-RL2-2019.pdf']))
-    expect(citedFiles(undefined)).toEqual(new Set())
-  })
-
   it('records only the uses whose text the answer cited, at the context’s pack sequences', () => {
     expect(editionUsesOf(CONTEXT, new Set(['OIB-RL2-2019.pdf']))).toEqual([
       { workId: 'work:oib-rl-2', editionId: 'edition:oib-rl-2-2019', role: 'binding', qualifier: null, packSeqs: { AT: 41, EU: 7 } },
@@ -81,7 +55,6 @@ describe('the editions an answer used', () => {
     const records = citedRecords({
       sources: [
         { file_name: 'renamed.pdf', work_id: 'work:oib-rl-6', edition_id: 'edition:oib-rl-6-2025' },
-        // Law read live at its source: a work, no edition, no file.
         { citation_key: 'Building Act, § 12', work_id: 'work:building-act' },
         'junk',
       ],
@@ -91,7 +64,6 @@ describe('the editions an answer used', () => {
       ['work:oib-rl-6', 'edition:oib-rl-6-2025'],
       ['work:building-act', null],
     ])
-    // A work cited WITH an edition is that edition only: it never drags in the work's live text.
     expect(editionUsesOf(context, new Set(), { editionIds: new Set(), liveWorkIds: new Set(['work:oib-rl-6']) })).toEqual([])
   })
 
@@ -117,7 +89,6 @@ describe('the editions an answer used', () => {
   })
 
   it('records the pack sequences the turn was answered on, not a release that landed since (E42)', async () => {
-    // The turn read AT at 41; AT 42 was released before the answer persisted. The snapshot is the turn's.
     turnContextOf.mockResolvedValue(CONTEXT)
     await recordEditionUses('org_1', 'project_1', 'conv_1', [
       { id: 'm1', role: 'assistant', metadata: { sources: [{ file_name: 'OIB-RL6-2025.pdf' }] } },

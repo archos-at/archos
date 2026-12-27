@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
 vi.mock('@/lib/jobs-queue/enqueue', () => ({ enqueueJob: vi.fn() }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: (_scope: unknown, run: () => unknown) => run() }))
@@ -41,13 +40,7 @@ describe('queueFilingReview', () => {
       payload: {
         batchId: BATCH.id,
         basis: 'name',
-        requester: {
-          userId: 'uploader',
-          email: 'a@buero.at',
-          organizationMembershipId: 'om-1',
-          role: 'member',
-          permissions: ['project:documents:write'],
-        },
+        requester: { userId: 'uploader', email: 'a@buero.at' },
       },
       priority: 0,
     })
@@ -70,8 +63,6 @@ describe('queueFilingReview', () => {
     expect(enqueueJob).not.toHaveBeenCalled()
   })
 
-  // Migration 0195: a batch a person placed on purpose (a mail they filed) is
-  // not re-judged, at the seal or at the settle, and its neighbours still are.
   it('queues neither review for a batch opened without filing reviews', async () => {
     const quiet = { ...BATCH, id: '00000000-0000-4000-8000-0000000000b3', reviewsFiling: false }
     expect(await queueFilingReview('org-1', quiet, 'name')).toBe(false)

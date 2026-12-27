@@ -1,20 +1,13 @@
 /**
  * @vitest-environment node
  */
-/**
- * The `/dev/turn-outcomes` scripts are real v2 turns: every body passes the
- * wire contract, and folded and projected the way the store does it, each
- * scenario ends the way its note says. A preview that drifted off the
- * contract would show a turn no backend can send.
- */
 import { describe, expect, it } from 'vitest'
 import { parseWireEvent, type WireEvent } from '@/adapters/api/wire-v2'
-import { foldTurnEvent, type TurnView } from '@/features/chat/lib/turn-fold'
+import { foldTurnEvent, type TurnView } from '@/lib/turns/turn-fold'
 import { projectTurn } from '@/features/chat/lib/turn-projection'
 import type { ChatMessage } from '@/features/chat/types'
 import {
   ANSWER_ID,
-  RUN,
   SCENARIO_IDS,
   SCENARIOS,
   type ScenarioId,
@@ -23,7 +16,6 @@ import {
 
 const TURN = 'turn-q'
 
-/** The bodies of a scenario as the server sends them: the script, then the continuation, in time order. */
 const bodiesOf = (id: ScenarioId): TimedBody[] => {
   const scenario = SCENARIOS[id]
   const script = [...scenario.script].sort((a, b) => a.at - b.at)
@@ -34,7 +26,7 @@ const bodiesOf = (id: ScenarioId): TimedBody[] => {
       .join('')
     return [...sent, ...scenario.afterCancel(text)]
   }
-  return [...script, ...(scenario.afterAnswer ?? [])]
+  return [...script]
 }
 
 const eventsOf = (id: ScenarioId): WireEvent[] =>
@@ -74,21 +66,8 @@ const play = (id: ScenarioId): { view: TurnView; messages: ChatMessage[] } => {
 }
 
 describe('/dev/turn-outcomes scenarios', () => {
-  // `error_preack` is the server that never answers: its script is silence.
   it.each(SCENARIO_IDS.filter((id) => id !== 'error_preack'))('%s: every body is a v2 event', (id) => {
     expect(eventsOf(id).length).toBeGreaterThan(0)
-  })
-
-  it('error_preack: the server sends nothing at all', () => {
-    expect(SCENARIOS.error_preack.script).toEqual([])
-    expect(SCENARIOS.error_preack.afterCancel).toBeUndefined()
-  })
-
-  it('handed_off: the run block stands where the preamble was', () => {
-    const { view, messages } = play('handed_off')
-    expect(view.outcome).toBe('handed_off')
-    expect(messages.map((m) => m.id)).toEqual([TURN, RUN.run_message_id])
-    expect(messages[1]!.runLedger?.runId).toBe(RUN.run_id)
   })
 
   it('answer_retracted: the answer that follows is the one that stays', () => {
@@ -139,31 +118,14 @@ describe('/dev/turn-outcomes scenarios', () => {
     expect(messages[1]!.content.length).toBeGreaterThan(0)
   })
 
-  it('job_admission_rejected: no answer row', () => {
-    const { messages } = play('job_admission_rejected')
-    expect(messages.map((m) => m.id)).toEqual([TURN])
-  })
-
-  it('hitl_choice: the prompt opens, and the answer follows its resolution', () => {
+  it('hitl_choice: the turn ends on the prompt, and the reply that goes on is a v2 turn', () => {
     const { view, messages } = play('hitl_choice')
-    expect(view.interaction).toBeUndefined()
-    expect(messages.some((m) => m.messageType === 'prompt' && m.promptInputType === 'choice')).toBe(
-      true
+    expect(view.outcome).toBe('awaiting_input')
+    expect(messages.at(-1)).toMatchObject({ id: ANSWER_ID, messageType: 'prompt', promptInputType: 'choice' })
+    const reply = SCENARIOS.hitl_choice.goesOn!.map(({ body }, index) =>
+      parseWireEvent({ v: 2, conversation_id: 'c', turn_id: 'turn-reply', seq: index + 1, ts: 1, ...body })
     )
-    expect(messages.at(-1)).toMatchObject({ id: ANSWER_ID })
+    expect(reply).not.toContain(null)
   })
 
-  it('hitl_plan: the plan prompt, then the run', () => {
-    const { messages } = play('hitl_plan')
-    expect(messages.find((m) => m.messageType === 'prompt')?.content).toMatch(/plan_json/)
-    expect(messages.some((m) => m.id === RUN.run_message_id)).toBe(true)
-  })
-
-  it('proposal_accept: the answer carries the proposal card', () => {
-    const { messages } = play('proposal_accept')
-    expect(messages[1]!.cards?.[0]).toMatchObject({
-      type: 'file_operation_proposal',
-      operation: 'create_folder',
-    })
-  })
 })

@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-26
 fixes:
   - >
     The derivation's header no longer counts steps; the count included

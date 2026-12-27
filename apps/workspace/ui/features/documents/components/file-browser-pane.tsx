@@ -1,294 +1,104 @@
 'use client'
 
 import { cn } from '@/lib/utils'
-import { Fragment, memo, useCallback, useDeferredValue, useMemo, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useDeferredValue, useMemo, useState, type ReactNode } from 'react'
 import type { FileItem, FolderItem } from '../file-types'
-import { CheckSquare, Search, SearchX, FilterX, FolderOpen, Sparkles } from 'lucide-react'
+import { FilterX, FolderOpen } from 'lucide-react'
 import { RisoPrint } from '@/components/brand/riso-print'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
-import { SectionLabel } from '@/components/ui/section-label'
 import { ProjectSectionPlace, useSectionPlaceSlot, useSectionTabActionsSlot } from '@/components/shell/project-section-frame'
 import { navCopy } from '@/i18n/namespaces/nav'
 import { useLocale, useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { tagLabel } from '@/lib/documents/tag-vocabulary'
-import { fileMatchesQuery } from '../lib/file-query-match'
+import { pagesCopy } from '@/i18n/namespaces/pages'
+import type { NewPage } from '@/hooks/use-new-page-offer'
 import type { FileSearch } from '../hooks/use-file-search'
-import { useCoarsePointer } from '../hooks/use-coarse-pointer'
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import { useLevelDirection } from '../hooks/use-level-direction'
 import { motion } from '@/components/motion'
 import { ActionMenu } from '@/components/ui/action-menu'
-import { useMoveInSheet } from './document-actions'
-import { FileCard, type FileCardProps } from './file-card'
+import type { FileCardProps } from './file-card'
+import { FileTile } from './file-browser-tile'
+import { SemanticSearchResults } from './file-browser-semantic-results'
+import { NameSearchResults } from './file-browser-search-results'
+import { useSearchHits } from '../hooks/use-search-hits'
+import { useSearchSpelling } from '../hooks/use-search-spelling'
+import { BriefSliceListing } from './file-browser-slice-listing'
 import { FilingViewBar } from './filing-bar'
-import { FileGrid, FileCardSkeleton } from './file-grid'
-import { FileListSkeleton, FileListView } from './file-list-view'
-import { FolderRow } from './folder-table-row'
-import { FolderActionsTrigger, FolderObjectMenu } from './folder-object-menu'
+import { WAITS_FOR_THE_ORDER } from './file-list-layout'
+import { FileListView } from './file-list-view'
+import { FoldersThenFiles } from './folders-then-files'
+import { LevelFolder } from './level-folder'
+import { ListingEndRoom } from './listing-end-room'
+import { SelectionToggle } from './selection-toggle'
+import { useFolderDropRules } from '../hooks/use-folder-drop-rules'
 import { FolderDescriptionLine } from './folder-description-dialog'
 import { listingActionEntries } from './listing-action-entries'
 import { NewFolderDialog } from './new-folder-dialog'
-import { DEFAULT_FILE_SORT, sortFiles, type FileSort } from '../lib/file-sort'
-import { subtreeTallies, type KnowledgeTally } from '../lib/folder-knowledge'
+import { NewPageButton } from './new-page-button'
+import type { FileShelf } from '../lib/file-shelf'
+import { DEFAULT_FILE_SORT, sortFiles, sortFolders, type FileSort } from '../lib/file-sort'
+import type { KnowledgeTally } from '../lib/folder-knowledge'
+import { folderRollupsOf } from '../lib/folder-rollups'
 import { LoadMore } from '@/components/ui/load-more'
-import { withoutOlderRevisions } from '../lib/revision-chain'
 import {
   FolderBreadcrumbRow,
-  FolderCard,
   type DropFilesInFolder,
 } from './folder-navigation'
-import type { FileDropAim } from '../hooks/use-document-drag'
-import { AssignmentFaces } from './assignment-faces'
+import type { DropDocuments, FileDropAim } from '../hooks/use-document-drag'
 import { CONTENT_MAX, FileBrowserSkeleton, levelTransition } from './file-browser-skeleton'
-
-/** Finder-style drill-down wiring — see `folder-navigation.tsx`. */
-export interface FolderNavigation {
-  folders: FolderItem[]
-  /** The level the reader is standing in; null is the root. */
-  currentFolderId: string | null
-  onNavigate: (id: string | null) => void
-  onCreateFolder: (name: string, parentId?: string) => Promise<boolean>
-  onRenameFolder: (folderId: string, name: string) => Promise<boolean>
-  onDeleteFolder: (folderId: string) => Promise<boolean>
-  /**
-   * A viewer who may look and not touch: the tree is walkable, and there is no
-   * „Neuer Ordner", no rename or delete, no context menu on a tile.
-   */
-  readOnly?: boolean
-  /**
-   * Open the folder's access dialog (ADR-0088). Present only for a reader who
-   * manages the project; absent hides „Zugriff…" from the folder menu. A
-   * project's folders only: the Archiv's are governed by who manages it.
-   */
-  onEditFolderAccess?: (folderId: string) => void
-  /**
-   * Open the folder's description (migration 0145): „Beschreibung …" in its
-   * menu and the edit on the line at the top of the folder. Absent for a
-   * reader who may not write the shelf.
-   */
-  onDescribeFolder?: (folderId: string) => void
-  /**
-   * What the reader may do at the project root (ADR-0088): `read` hides the
-   * root's upload and new-folder affordances. Absent reads as `write`; each
-   * folder carries its own `access`. The server decides either way.
-   */
-  rootAccess?: 'read' | 'write'
-}
-
-/** Whether the reader may write at `folderId` (null: the root), as the listing reported it. */
-export function mayWriteAt(folderNav: FolderNavigation | undefined, folderId: string | null): boolean {
-  if (!folderNav) return true
-  if (folderId === null) return folderNav.rootAccess !== 'read'
-  return folderNav.folders.find((folder) => folder.id === folderId)?.access !== 'read'
-}
+import { mayWriteAt, type BriefSlice, type FileBrowserSelection, type FolderNavigation } from '../lib/file-browser-contract'
+import { folderDepthOf } from '../lib/folder-nesting'
+import { useSelectionGestures } from '../hooks/use-selection-gestures'
+import { useLevelUpKeys } from '../hooks/use-level-up-keys'
+import { useFilePlace } from '../hooks/use-file-place'
+import { documentKey, folderKey } from '../lib/selection-key'
+export { mayWriteAt, type FileBrowserSelection, type FolderNavigation } from '../lib/file-browser-contract'
 
 interface FileBrowserPaneProps {
-  /** The CURRENT LEVEL's files (the caller applies the folder filter). */
   files: readonly FileItem[]
-  /**
-   * The order both views draw in, owned by the caller.
-   *
-   * The detail view used to hold this privately, so the card grid had no order
-   * at all and switching views discarded the one you had chosen. The pane
-   * orders what it hands to the cards and passes the same state to the list, so
-   * the list's column headers and the header's filter menu write to one place.
-   *
-   * Omitted by fixtures, which then get the default (newest first).
-   */
   sort?: FileSort
+  /** The order the rows are in, behind `sort` until the server has sorted a partly loaded level. */
+  rowSort?: FileSort
+  isSorting?: boolean
   onSortChange?: (next: FileSort) => void
   selectedFileId: string | null
   onSelectFile: (id: string | null) => void
   isLoading: boolean
-  /**
-   * What emptied this level, when a FILTER did rather than the folder being
-   * empty. The pane is handed already-filtered files and cannot tell the two
-   * apart; the caller owns the filter state, so it owns the sentence.
-   *
-   * Without it, turning on a filter that matches nothing rendered "this folder
-   * is empty" over a folder full of documents — which is how „Von Piloti" came
-   * to read as a broken or meaningless filter rather than an empty one.
-   */
   filterEmptyNotice?: { title: string; description: string; onClear: () => void } | null
-  /**
-   * Move a document into a folder by dragging it there. Absent turns the drag
-   * OFF (a read-only viewer): a card that lifts under the finger where nothing
-   * can receive it promises a move this surface cannot make.
-   */
-  onDropDocumentInFolder?: (documentId: string, folderId: string | null) => void
-  /**
-   * Re-parent one folder into another by dragging it there. Absent turns the
-   * folder drag off entirely, for the same reason as the document drag.
-   */
+  onDropDocumentInFolder?: DropDocuments
+  mayMoveFile?: (file: FileItem) => boolean
   onDropFolderInFolder?: (draggedFolderId: string, parentId: string | null) => void
-  /**
-   * Files from the desktop released on a folder tile or a way up (a breadcrumb
-   * segment, „Zurück") go into THAT folder. Absent leaves every file drop to the
-   * surface around the pane, which files it in the folder on screen.
-   */
   onDropFilesInFolder?: DropFilesInFolder
-  /** Told which folder desktop files would land in while they hover a target, for the overlay to name it. */
   onFileAim?: (aim: FileDropAim | null) => void
-  /** Upload control rendered inside the first-run empty state. */
   uploadControl?: ReactNode
-  /**
-   * Folder drill-down: breadcrumb path on top, folder cards/rows beside the
-   * files, create/rename/delete in place. Omitted by callers that have no
-   * folder listing to show (a fixture, a failed folder read).
-   */
+  newPage?: NewPage
+  shelfSource?: FileShelf['source']
   folderNav?: FolderNavigation
-  /**
-   * The whole corpus (after the caller's other filters), for the type-ahead
-   * filter: a search escapes the current folder, so a document two levels down
-   * is findable from the root. Defaults to `files`.
-   */
   searchFiles?: readonly FileItem[]
-  /**
-   * Whether older Fassungen are listed. A search keeps one entry per document
-   * too: an older match is dropped when its current Fassung matched as well.
-   */
   showOlderRevisions?: boolean
-  /**
-   * The query and semantic mode, owned by the caller — see {@link FileSearch}.
-   * The pane filters and renders results; it does not draw the field, because
-   * on the Files page the field lives in the page header, one component above
-   * this one.
-   */
   search: FileSearch
-  /**
-   * How the listing renders. `cards` is the browsing surface; `list` is the
-   * explorer's sortable detail view for a corpus too large to skim as tiles.
-   * Search, folder filtering and selection are identical in both — the view is
-   * a presentation choice, never a different data path.
-   */
   view?: 'cards' | 'list'
   showAssignment?: boolean
-  /** Per-file rename / delete / download — shown on the card and the list row. */
   renderActions?: (file: FileItem) => ReactNode
-  /** Wrap a file card (right-click host). */
   wrapFile?: (file: FileItem, node: ReactNode) => ReactNode
   wrapFileRow?: (file: FileItem, row: ReactNode) => ReactNode
   onViewChange?: (view: 'cards' | 'list') => void
   onPickFiles?: () => void
   onPickFolder?: () => void
-  /**
-   * What Piloti knows about this level's whole subtree (`FolderBrief`), drawn
-   * above the level. The caller builds it because the caller holds the
-   * unfiltered corpus: the brief describes the folder, not the filter.
-   */
   brief?: ReactNode
-  /**
-   * A slice of the subtree the brief opened — every failed document under this
-   * folder, every Grundriss — drawn flat in place of the level, with the way
-   * back. A folder's documents are spread over its subfolders; walking each to
-   * find them is the chore the brief exists to remove. `loading` while the
-   * documents it is drawn from are still being read (ADR-0102).
-   */
-  slice?: { files: readonly FileItem[]; label: string; onClear: () => void; loading?: boolean }
-  /**
-   * The level is read page by page (ADR-0102): the end of the grid or list
-   * reads the next page when the reader reaches it. Absent: everything is here.
-   */
+  unreadHint?: ReactNode
+  slice?: BriefSlice
   paging?: { hasMore: boolean; loading: boolean; failed: boolean; onLoadMore: () => void }
-  /**
-   * What every folder tile shows, counted by the server for the whole shelf
-   * (the shelf summary, ADR-0102). Absent: folded from `searchFiles ?? files`,
-   * which is the corpus only when the caller holds the whole shelf.
-   */
   folderStats?: { counts: ReadonlyMap<string, number>; tallies: ReadonlyMap<string, KnowledgeTally> }
-  /**
-   * Whether the shelf holds no document at all, when the caller knows better
-   * than the rows it handed over (a paged level, a search's results). Absent:
-   * `searchFiles ?? files` is empty.
-   */
   shelfEmpty?: boolean
-  /**
-   * The search matches file names only (a paged level asks the server, which
-   * reads names; the content is the semantic search's). The empty result then
-   * says so rather than suggesting a tag or a description.
-   */
   searchMatchesNamesOnly?: boolean
-  /**
-   * Picking several documents (`useDocumentSelection`, owned by the caller,
-   * who also owns what the picks are for). While `active`, a press on a card
-   * or row toggles it, the ⋯ and the drag step aside, and ranked semantic hits
-   * stay as they are: a result set is read, not filed.
-   */
   selection?: FileBrowserSelection
-  /** A phone: the root's „Auswählen“ and „Ordner anlegen“ are in the header's ⋯, so the root has no path row. */
   rootToolsInMenu?: boolean
+  onShowInFolder?: (file: FileItem) => void
+  searchFolderId?: string | null
 }
-
-export interface FileBrowserSelection {
-  active: boolean
-  selectedIds: ReadonlySet<string>
-  onToggle: (documentId: string) => void
-  /** „Auswählen" in the path row. Absent where nothing can be done to a selection. */
-  onStart?: () => void
-}
-
-interface FileTileProps {
-  file: FileItem
-  isSelected: boolean
-  onSelectFile: (id: string | null) => void
-  locale: string
-  match?: FileCardProps['match']
-  showAssignment: boolean
-  renderActions?: (file: FileItem) => ReactNode
-  wrapFile?: (file: FileItem, node: ReactNode) => ReactNode
-  draggable: boolean
-  /** Where it lies, first on its meta line: a search's results span every folder. */
-  where?: string
-  /** Selection mode: the card is a toggle, `checked` says whether it is picked. */
-  selecting: boolean
-  checked: boolean
-  onToggle: (documentId: string) => void
-}
-
-/**
- * One cell of the grid: the card and its menu.
- *
- * Memoised, and handed only stable functions by the workspace, so a pane that
- * re-renders (a poll patched one row, the reader typed, the preview opened
- * another file) re-renders the cells whose document or selection changed and
- * leaves the other few thousand alone.
- */
-const FileTile = memo(function FileTile({
-  file,
-  isSelected,
-  onSelectFile,
-  locale,
-  match,
-  showAssignment,
-  renderActions,
-  wrapFile,
-  draggable,
-  selecting,
-  checked,
-  onToggle,
-  where,
-}: FileTileProps): ReactNode {
-  const onSelect = useCallback(
-    () => (selecting ? onToggle(file.id) : onSelectFile(file.id)),
-    [selecting, onToggle, onSelectFile, file.id]
-  )
-  const card = (
-    <FileCard
-      file={file}
-      isSelected={isSelected}
-      onSelect={onSelect}
-      locale={locale}
-      match={match}
-      footerLead={showAssignment ? <AssignmentFaces assignees={file.assignees} /> : undefined}
-      actions={renderActions?.(file)}
-      draggable={draggable}
-      selection={selecting ? { checked } : undefined}
-      where={where}
-    />
-  )
-  return wrapFile ? wrapFile(file, card) : card
-})
 
 export function FileBrowserPane({
   files,
@@ -296,6 +106,8 @@ export function FileBrowserPane({
   onSelectFile,
   isLoading,
   uploadControl,
+  newPage,
+  shelfSource = 'project',
   folderNav,
   searchFiles,
   showOlderRevisions = false,
@@ -304,6 +116,7 @@ export function FileBrowserPane({
   showAssignment = false,
   filterEmptyNotice,
   onDropDocumentInFolder,
+  mayMoveFile,
   onDropFolderInFolder,
   onDropFilesInFolder,
   onFileAim,
@@ -314,8 +127,11 @@ export function FileBrowserPane({
   onPickFiles,
   onPickFolder,
   sort = DEFAULT_FILE_SORT,
+  rowSort = sort,
+  isSorting = false,
   onSortChange,
   brief,
+  unreadHint,
   slice,
   paging,
   folderStats,
@@ -323,52 +139,41 @@ export function FileBrowserPane({
   searchMatchesNamesOnly = false,
   selection,
   rootToolsInMenu = false,
+  onShowInFolder,
+  searchFolderId = null,
 }: FileBrowserPaneProps) {
   const t = useTranslations(filesCopy)
   const nav = useTranslations(navCopy)
+  const tPages = useTranslations(pagesCopy)
   const { locale } = useLocale()
   const { semantic } = search
   const { clear: clearSearch } = search
   const searchUp = useMemo(() => ({ label: t('browser.clearSearch'), onSelect: clearSearch }), [t, clearSearch])
-  // Whether the path row went elsewhere (its tools to the tabs row or a phone's ⋯; inside a folder its path to the
-  // header's title and crumb): the brief then rises to the tabs.
   const tabSlot = useSectionTabActionsSlot()
   const placeSlot = useSectionPlaceSlot()
   const toolsGone = tabSlot || rootToolsInMenu
   const rootRowGone = toolsGone && ((folderNav?.currentFolderId ?? null) === null || placeSlot)
-  // The field answers every keystroke; the filter over the whole corpus, and
-  // everything drawn from it, follows a beat behind and is dropped for a newer
-  // keystroke. Typing stays immediate at five thousand documents.
   const query = useDeferredValue(search.query)
 
-  // The level, ordered. The list view re-applies the identical sort to the rows
-  // it is handed — a no-op, and cheaper than teaching every branch below which
-  // of the two views it is about to render into.
-  const orderedFiles = useMemo(() => sortFiles(files, sort, locale), [files, sort, locale])
+  const shownSort = useDeferredValue(rowSort)
+  const orderedFiles = useMemo(() => sortFiles(files, shownSort, locale), [files, shownSort, locale])
   const levelDocumentIds = useMemo(() => files.map((file) => file.id), [files])
   const orderedSlice = useMemo(() => (slice ? sortFiles(slice.files, sort, locale) : []), [slice, sort, locale])
 
-  // Client-side filter: name, plus AI tags, topics and summary when the backend
-  // generated them. A typed query escapes the current folder (the query is the
-  // context), so it runs over the corpus, not the level.
-  const filteredFiles = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return orderedFiles
-    const matches = (searchFiles ?? files).filter((f) => fileMatchesQuery(f, q, (tag) => tagLabel(tag, t)))
-    return sortFiles(withoutOlderRevisions(matches, showOlderRevisions), sort, locale)
-  }, [orderedFiles, files, searchFiles, query, sort, locale, showOlderRevisions, t])
+  const hits = useSearchHits({ query, files, searchFiles, folders: folderNav?.folders, searchFolderId, sort: rowSort, showOlderRevisions })
+  const searching = hits.searching
+  const suggestion = useSearchSpelling({ hits, query, files: searchFiles ?? files, folders: folderNav?.folders, searchFolderId, fromShelf: search.suggestion })
 
   const currentFolderId = folderNav?.currentFolderId ?? null
-  // A level the reader may only read offers no upload and no new folder
-  // (ADR-0088); a notice says why. The server refuses either way.
   const writableHere = mayWriteAt(folderNav, currentFolderId)
-  /**
-   * Whether a document card lifts. Moving it out is a write where it is
-   * (ADR-0088): in a read-only level the server would refuse it. And not while
-   * a search is in force: the folders and the path, every place it could be
-   * dropped, are hidden then, so a card that lifted had nowhere to go.
-   */
-  const liftable = Boolean(onDropDocumentInFolder) && writableHere && query.trim() === '' && !semantic.active
+  const liftable = useCallback(
+    (file: FileItem) =>
+      Boolean(onDropDocumentInFolder) &&
+      !semantic.active &&
+      (searching ? mayWriteAt(folderNav, file.folderId ?? null) : writableHere) &&
+      (mayMoveFile?.(file) ?? true),
+    [onDropDocumentInFolder, semantic.active, searching, writableHere, folderNav, mayMoveFile]
+  )
   const [createFolderIn, setCreateFolderIn] = useState<string | null | undefined>(undefined)
   const [editingFolderId, setEditingFolderId] = useState<string | null>(null)
 
@@ -377,6 +182,7 @@ export function FileBrowserPane({
     () =>
       listingActionEntries({
         labels: {
+          newPage: tPages('create'),
           newFolder: t('folders.newFolder'),
           uploadFiles: t('upload.uploadFiles'),
           uploadFolder: t('upload.uploadFolder'),
@@ -385,23 +191,27 @@ export function FileBrowserPane({
           sortName: t('list.columns.name'),
           sortStatus: t('list.columns.status'),
           sortSize: t('list.columns.size'),
+          sortType: t('list.columns.type'),
           sortAdded: t('list.columns.added'),
+          sortEdited: t('list.columns.edited'),
         },
         view,
         sort,
+        isCreatingPage: newPage?.creating,
+        onNewPage: newPage && writableHere ? () => void newPage.create() : undefined,
         onNewFolder:
           folderNav && !folderNav.readOnly && writableHere && !semantic.active && query.trim() === ''
             ? () => setCreateFolderIn(currentFolderId)
             : undefined,
         onUploadFiles: writableHere ? onPickFiles : undefined,
-        // iOS Safari cannot pick a folder: the entry would open a plain file
-        // picker, so a finger is not offered it.
         onUploadFolder: writableHere && !touch ? onPickFolder : undefined,
         onViewChange,
         onSortChange,
       }),
     [
       t,
+      tPages,
+      newPage,
       view,
       sort,
       folderNav,
@@ -418,8 +228,10 @@ export function FileBrowserPane({
   )
 
   const picking = selection?.active === true
+  const gestures = useSelectionGestures(selection?.onReplace && !semantic.active ? { ...selection, onReplace: selection.onReplace } : undefined, selectedFileId)
+  useLevelUpKeys(gestures.ref, folderNav, !semantic.active && query.trim() === '', picking)
   const toggleSelected = selection?.onToggle ?? noToggle
-  const moveInSheet = useMoveInSheet()
+  const place = useFilePlace(folderNav, onShowInFolder)
 
   const fileCard = (file: FileItem, extra: { match?: FileCardProps['match']; where?: string } = {}) => (
     <FileTile
@@ -431,177 +243,68 @@ export function FileBrowserPane({
       showAssignment={showAssignment}
       renderActions={renderActions}
       wrapFile={wrapFile}
-      draggable={liftable}
+      draggable={liftable(file)}
       selecting={picking && !extra.match}
-      checked={selection?.selectedIds.has(file.id) === true}
+      checked={selection?.selectedKeys.has(documentKey(file.id)) === true}
       onToggle={toggleSelected}
       where={extra.where}
+      onShowInFolder={place?.open}
     />
   )
-  const folderNameOf = (folderId: string | null | undefined): string =>
-    (folderId && folderNav?.folders.find((folder) => folder.id === folderId)?.name) || nav('sections.files')
 
-  const folderTile = (folder: FolderItem, asRow: boolean) => {
-    const props = {
-      folder,
-      itemCount: folderItemCount(folder.id),
-      lastModified: folderLastModified(folder.id),
-      knowledge: folderAggregates.tallies.get(folder.id),
-      onOpen: folderNav!.onNavigate,
-      onRenameFolder: folderNav!.onRenameFolder,
-      onDeleteFolder: folderNav!.onDeleteFolder,
-      onDropDocument: onDropDocumentInFolder,
-      onDropFolder: onDropFolderInFolder,
-      canAcceptFolder,
-      onDropFiles: onDropFilesInFolder,
-      onFileAim,
-      actions: folderNav ? (folderNav.readOnly ? <Fragment /> : <FolderActionsTrigger />) : undefined,
-      editing: editingFolderId === folder.id,
-      onEditingChange: (next: boolean) => setEditingFolderId(next ? folder.id : null),
-      readOnly: folder.access === 'read',
-    }
-    const tile = asRow ? <FolderRow {...props} /> : <FolderCard {...props} />
-    if (!folderNav || folderNav.readOnly) return tile
-    return (
-      <FolderObjectMenu
+  const navigate = folderNav?.onNavigate
+  const openFound = useCallback(
+    (id: string | null) => {
+      clearSearch()
+      navigate?.(id)
+    },
+    [clearSearch, navigate]
+  )
+  const folderTile = (folder: FolderItem, asRow: boolean, found = false) =>
+    folderNav && (
+      <LevelFolder
         folder={folder}
-        folders={folderNav.folders}
-        canAcceptMove={(target) => canMoveFolderTo(folder.id, target)}
-        onOpen={() => folderNav.onNavigate(folder.id)}
-        onNewInside={() => setCreateFolderIn(folder.id)}
-        onRename={() => setEditingFolderId(folder.id)}
-        onDescribe={
-          folderNav.onDescribeFolder && folder.access !== 'read'
-            ? () => folderNav.onDescribeFolder?.(folder.id)
-            : undefined
-        }
-        onMove={
-          onDropFolderInFolder
-            ? (parentId) => void onDropFolderInFolder(folder.id, parentId)
-            : undefined
-        }
-        onAccess={
-          folderNav.onEditFolderAccess ? () => folderNav.onEditFolderAccess?.(folder.id) : undefined
-        }
-        onDelete={() => void folderNav.onDeleteFolder(folder.id)}
-        readOnly={folder.access === 'read'}
-        moveInSheet={moveInSheet}
-        asChild={asRow}
-      >
-        {tile}
-      </FolderObjectMenu>
+        asRow={asRow}
+        folderNav={folderNav}
+        where={found ? place?.of(folder.parentId) : undefined}
+        itemCount={folderItemCount(folder.id)}
+        lastModified={folderLastModified(folder.id)}
+        knowledge={folderAggregates.tallies.get(folder.id)}
+        onOpen={found ? openFound : folderNav.onNavigate}
+        onDropDocument={onDropDocumentInFolder}
+        onDropFolder={onDropFolderInFolder}
+        onDropFiles={onDropFilesInFolder}
+        onFileAim={onFileAim}
+        canAcceptFolder={canAcceptFolder}
+        canMoveFolderTo={canMoveFolderTo}
+        editing={editingFolderId === folder.id}
+        onEditFolder={setEditingFolderId}
+        onNewInside={setCreateFolderIn}
+        picking={!asRow && picking}
+        checked={picking && selection?.selectedKeys.has(folderKey(folder.id)) === true}
+        onToggle={toggleSelected}
+      />
     )
-  }
 
-  /**
-   * Which way the level moved: deeper slides in from the right, shallower from
-   * the left. Zero is the first paint and every render that is not a level
-   * change, which is what keeps a server-rendered listing from sliding in under
-   * a reader who has not navigated anywhere.
-   *
-   * The derivation lives in {@link useLevelDirection} because the version that
-   * did not — two refs written during render — was wrong in a way that only
-   * showed up as "the animation goes the wrong way sometimes".
-   */
-  const folderDepth = useMemo(() => {
-    if (!folderNav || currentFolderId === null) return 0
-    let depth = 0
-    let cur: string | null = currentFolderId
-    const byId = new Map(folderNav.folders.map((f) => [f.id, f]))
-    while (cur) {
-      depth += 1
-      cur = byId.get(cur)?.parentId ?? null
-      if (depth > folderNav.folders.length) break
-    }
-    return depth
-  }, [folderNav, currentFolderId])
+  const folderDepth = useMemo(() => folderDepthOf(folderNav, currentFolderId), [folderNav, currentFolderId])
 
   const navDirection = useLevelDirection(folderDepth)
 
-  /**
-   * Whether a folder may be dropped on a given target — asked DURING the drag,
-   * so a target that cannot take it never highlights.
-   *
-   * Three refusals, and the third is the one that matters. A folder is not its
-   * own parent; a move into the parent it already has is a no-op dressed up as
-   * a gesture; and a folder cannot go inside its own descendant, which would
-   * cut the subtree off from the tree entirely. `updateProjectFolder` refuses
-   * all three server-side — this is what stops the reader being invited to make
-   * a move that will be rejected.
-   *
-   * The ancestor walk is bounded by the folder count rather than trusting the
-   * tree to be acyclic: `parentId` comes off the wire, and a cycle here would
-   * be an infinite loop inside a `dragover` handler.
-   */
-  const canAcceptFolder = useCallback(
-    (draggedId: string, targetId: string | null): boolean => {
-      if (draggedId === targetId) return false
-      const all = folderNav?.folders ?? []
-      const dragged = all.find((folder) => folder.id === draggedId)
-      if (!dragged) return false
-      if ((dragged.parentId ?? null) === targetId) return false
-      if (targetId === null) return true
-      const byId = new Map(all.map((folder) => [folder.id, folder]))
-      let cursor: string | null = targetId
-      for (let step = 0; cursor !== null && step <= all.length; step += 1) {
-        if (cursor === draggedId) return false
-        cursor = byId.get(cursor)?.parentId ?? null
-      }
-      return true
-    },
-    [folderNav]
-  )
-  /**
-   * What the menu's „Verschieben" may pick: where it may go, and where the
-   * reader may write (ADR-0088). A drag shows the second as a red, refusing
-   * target instead (the target's `refusal`), so the reader learns why.
-   */
-  const canMoveFolderTo = useCallback(
-    (draggedId: string, targetId: string | null) => canAcceptFolder(draggedId, targetId) && mayWriteAt(folderNav, targetId),
-    [canAcceptFolder, folderNav]
-  )
+  const { canAcceptFolder, canMoveFolderTo } = useFolderDropRules(folderNav)
 
-  /** The folders directly inside the current level — the drill-down tiles. */
   const childFolders = useMemo(
-    () => (folderNav?.folders ?? []).filter((f) => f.parentId === currentFolderId),
-    [folderNav?.folders, currentFolderId]
+    () => sortFolders((folderNav?.folders ?? []).filter((f) => f.parentId === currentFolderId), shownSort, locale),
+    [folderNav?.folders, currentFolderId, shownSort, locale]
   )
 
-  /**
-   * What every folder card shows — its item count, the newest thing under it
-   * and where its subtree stands with Piloti — for the WHOLE tree, in one pass.
-   *
-   * These were once functions called per rendered card, each re-scanning the
-   * corpus, so a project with 500 documents and 30 folders paid that on every
-   * keystroke and every poll. The subtree fold is `subtreeTallies`, shared with
-   * the folder brief so a tile and the brief above it cannot disagree about
-   * the same folder; the item count is direct children only and needs no walk.
-   */
-  const folderAggregates = useMemo((): {
-    counts: ReadonlyMap<string, number>
-    tallies: ReadonlyMap<string, KnowledgeTally>
-  } => {
-    // The server counted the whole shelf (ADR-0102): the rows on screen are
-    // one level's first pages and would undercount every folder.
-    if (folderStats) return folderStats
-    // One entry per document, like the cards below the tiles: a folder holding
-    // Index A, B and C of one drawing counts one item unless older Fassungen
-    // are asked for (ADR-0099).
-    const corpus = withoutOlderRevisions(searchFiles ?? files, showOlderRevisions)
-    const allFolders = folderNav?.folders ?? []
-    const counts = new Map<string, number>()
-    const bump = (id: string | null | undefined) => {
-      if (id != null) counts.set(id, (counts.get(id) ?? 0) + 1)
-    }
-    for (const file of corpus) bump(file.folderId)
-    for (const folder of allFolders) bump(folder.parentId)
-    return { counts, tallies: subtreeTallies(corpus, allFolders) }
-  }, [folderStats, files, searchFiles, folderNav?.folders, showOlderRevisions])
+  const folderAggregates = useMemo(
+    () => folderRollupsOf(folderStats, files, searchFiles, folderNav?.folders, showOlderRevisions),
+    [folderStats, files, searchFiles, folderNav?.folders, showOlderRevisions]
+  )
 
-  /** Documents + subfolders directly inside `folderId`, for the count line. */
-  const folderItemCount = (folderId: string): number => folderAggregates.counts.get(folderId) ?? 0
+  const counted = folderStats !== undefined || paging === undefined
+  const folderItemCount = (folderId: string): number | undefined => (counted ? (folderAggregates.counts.get(folderId) ?? 0) : undefined)
 
-  /** Most recent child timestamp — the folder's "last change", like file cards show. */
   const folderLastModified = (folderId: string): string | null =>
     folderAggregates.tallies.get(folderId)?.latest ?? null
 
@@ -611,16 +314,9 @@ export function FileBrowserPane({
     )
   }
 
-  // A FILTER EMPTIED IT, AND THAT OUTRANKS BOTH EMPTY STATES BELOW.
-  //
-  // Checked first because a filter that matches nothing empties the CORPUS,
-  // not just the level — which sent the reader to the first-run "no documents
-  // yet, upload one" panel in a project with a hundred documents in it. Both
-  // states below describe an absence of files; this one describes an absence
-  // of MATCHES, and only it can name what to do about it.
   if (filterEmptyNotice) {
     return (
-      <div className="flex h-full items-center justify-center p-8">
+      <div className="flex h-full items-center justify-center p-8 phone:pb-32">
         <EmptyState
           variant="bare"
           icon={FilterX}
@@ -636,30 +332,35 @@ export function FileBrowserPane({
     )
   }
 
-  // First-run empty state — nothing anywhere: no documents, no folders. An
-  // EMPTY FOLDER is not this case; it keeps the breadcrumb so the reader can
-  // walk back out or create something where they stand.
+  const newPageControl = newPage && writableHere && <NewPageButton newPage={newPage} attr="files-empty-new-page" />
+  const emptyLevelActions = newPageControl ? (
+    <div className="flex flex-wrap items-center gap-2">
+      {uploadControl}
+      {newPageControl}
+    </div>
+  ) : (
+    uploadControl
+  )
+
   const corpusEmpty = shelfEmpty ?? (searchFiles ?? files).length === 0
   if (corpusEmpty && (folderNav?.folders ?? []).length === 0) {
     return (
-      <div className="flex h-full items-center justify-center p-8">
+      <div className="flex h-full items-center justify-center p-8 phone:pb-32">
         <EmptyState variant="bare"
           art={<RisoPrint id="vignetten/planschrank/empty" />}
           title={t('browser.noDocumentsTitle')}
-          description={t('browser.noDocumentsDescription')}
-          action={uploadControl}
+          description={t(`browser.noDocumentsDescription.${shelfSource}`)}
+          action={emptyLevelActions}
         />
       </div>
     )
   }
 
-  const searching = query.trim() !== ''
   const currentFolder =
     folderNav && currentFolderId ? (folderNav.folders.find((folder) => folder.id === currentFolderId) ?? null) : null
   const levelEmpty = files.length === 0 && childFolders.length === 0 && !paging?.hasMore
-  const bothKinds = Boolean(folderNav) && childFolders.length > 0 && orderedFiles.length > 0
+  const nothingToPick = searching ? hits.keys.length === 0 : orderedFiles.length === 0 && childFolders.length === 0
 
-  // The end of a paged level or search: the next page when the reader gets there.
   const pagingFooter = paging ? (
     <LoadMore
       hasMore={paging.hasMore}
@@ -673,19 +374,8 @@ export function FileBrowserPane({
   ) : null
 
   return (
-    // `min-h-full`, not `h-full`: the breadcrumb row pins to the top of the
-    // scroll container, and a sticky box only sticks inside its parent. At
-    // `h-full` the parent is exactly one screen tall and the row would let go
-    // after one screenful.
-    <div className="flex min-h-full flex-col">
-      {/* No banner over the results. It restated in a tinted strip what the
-          listing below it already shows — how many hits, for which query —
-          and it moved the whole listing down a row the moment a search ran.
-          Everything it carried has a better home: the skeletons say a search
-          is running, the empty and failed panels say what came back, and the
-          field's own ✕ is the way out. The field itself is the caller's — on
-          Files it sits in the page header, one component above this one. */}
-
+    <div ref={gestures.ref} {...gestures.handlers} tabIndex={-1} className="arrives flex min-h-full flex-col">
+      {gestures.overlay}
       {/* The path, Finder-style: where the reader stands, every ancestor a
           click back out, and "New folder" for the level they are in. Hidden
           while a query is active in either mode (the query is the context and
@@ -694,11 +384,9 @@ export function FileBrowserPane({
         <FolderBreadcrumbRow
           searching={searching}
           itemCount={currentFolderId === null ? undefined : folderItemCount(currentFolderId)}
-          emptyLevel={levelEmpty && !searching && !slice}
           folders={folderNav.folders}
           currentFolderId={folderNav.currentFolderId}
           onNavigate={folderNav.onNavigate}
-          onCreateFolder={folderNav.readOnly || picking ? undefined : folderNav.onCreateFolder}
           onDropDocument={onDropDocumentInFolder}
           onDropFolder={onDropFolderInFolder}
           canAcceptFolder={canAcceptFolder}
@@ -706,39 +394,32 @@ export function FileBrowserPane({
           onFileAim={onFileAim}
           mayWriteAt={(folderId) => mayWriteAt(folderNav, folderId)}
           readOnly={!writableHere}
-          rootToolsElsewhere={rootToolsInMenu}
         >
           {/* Wherever the reader may file, at a level of folders only too (disabled, nothing to pick): a press that came
-              and went moved „Ordner anlegen“ under the pointer (finding 19). */}
-          {selection?.onStart && !picking && writableHere && (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              className="gap-1.5"
-              onClick={selection.onStart}
-              disabled={orderedFiles.length === 0}
-              title={orderedFiles.length === 0 ? t('selection.nothingToPick') : t('selection.start')}
-              data-testid="selection-start"
-            >
-              <CheckSquare className="size-4" aria-hidden />
-              <span className={cn(folderNav.currentFolderId !== null && 'phone:sr-only')}>{t('selection.start')}</span>
-            </Button>
+              and went moved the presses beside it under the pointer (finding 19). */}
+          {selection?.onStart && (
+            <SelectionToggle
+              ref={selection.toggleRef}
+              selecting={picking}
+              nothingToPick={nothingToPick}
+              glyphOnPhone={folderNav.currentFolderId !== null}
+              onPress={picking ? selection.onClear : selection.onStart}
+            />
           )}
         </FolderBreadcrumbRow>
       )}
 
       {/* While the field filters, the query is where the reader is: the title says it and how much it found, the crumb
-          that it searches the whole of Dateien, and the phone's ← clears it (finding 13). */}
+          where it searches (all of Dateien or the chosen folder), and the phone's ← clears it (finding 13). */}
       {searching && placeSlot && (
         <ProjectSectionPlace
           title={t('browser.searchTitle', { query: query.trim() })}
-          trail={<span className="shrink-0">{nav('sections.files')}</span>}
+          trail={<span className="min-w-0 truncate">{searchFolderId && place ? place.of(searchFolderId) : nav('sections.files')}</span>}
           up={searchUp}
-          count={paging?.hasMore ? undefined : t('browser.searchCount', { count: filteredFiles.length })}
+          count={paging?.hasMore || hits.keys.length === 0 ? undefined : t('browser.searchCount', { count: hits.keys.length })}
         />
       )}
-      {/* What Piloti knows about the level's whole subtree. Hidden while a
+      {/* What the agent knows about the level's whole subtree. Hidden while a
           query runs for the same reason the breadcrumb is: the query is the
           context then, and its results span the corpus. */}
       {/* The folder's description, where it has one, as the first line under the tabs; „Beschreiben …“ is in the
@@ -752,11 +433,9 @@ export function FileBrowserPane({
           />
         </div>
       )}
-      {/* Under the tabs where the root's row went (tabs, ⋯). While picking the bar owns the action: no „Ordner anlegen“. */}
-      {brief && !semantic.active && !searching && (
-        <div className={cn(CONTENT_MAX, 'px-4 phone:pt-2', rootRowGone && !currentFolder?.description ? 'pt-0' : 'pt-4')}>{brief}</div>
-      )}
-      {/* Piloti's filing suggestions for the documents of this level, one line
+      {/* What could not be read, said at the top only when something was (KAN-86); the read state is the list's last line. */}
+      {unreadHint && !semantic.active && !searching && <div className={cn(CONTENT_MAX, 'px-4 pt-4')}>{unreadHint}</div>}
+      {/* The agent's filing suggestions for the documents of this level, one line
           per target folder, when one folder would collect two or more: the
           decision that moves several files, made where they are all in view. */}
       {!semantic.active && !searching && !slice && (
@@ -765,201 +444,57 @@ export function FileBrowserPane({
 
       <ActionMenu mode="context" entries={listingEntries}>
       {semantic.active ? (
-        // Semantic results — one card per matched file, each showing the match
-        // evidence (snippet + page + relevance). A backend error/timeout fails
-        // open to an empty result set (never a crash).
-        semantic.isSearching ? (
-          // Placeholders shaped like the view the answer will arrive in. Card
-          // skeletons were drawn whatever the reader had chosen, so a search
-          // from the list flashed a wall of tiles and then snapped to a table.
-          view === 'list' ? (
-            <div className={CONTENT_MAX}>
-              <FileListSkeleton />
-            </div>
-          ) : (
-            // The cap the answer will be drawn inside. Without it the running
-            // search filled the full width and the results snapped to 1200px
-            // under the reader the instant they arrived.
-            <div className={`${CONTENT_MAX} p-4`}>
-              <FileGrid>
-                {Array.from({ length: 6 }).map((_, i) => (
-                  <FileCardSkeleton key={i} />
-                ))}
-              </FileGrid>
-            </div>
-          )
-        ) : semantic.error ? (
-          // A SEARCH THAT NEVER RAN IS NOT ONE THAT FOUND NOTHING: a timeout read as „keine Treffer“ misinformed.
-          <div className="p-8">
-            <EmptyState
-              variant="bare"
-              icon={SearchX}
-              title={t('browser.semantic.failed')}
-              description={t('browser.semantic.failedDescription')}
-              action={
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  {/* Retries the SAME query — offering only "show all files"
-                      asks the reader to give up and retype a search they have
-                      already made. */}
-                  <Button size="sm" onClick={search.run}>
-                    {t('browser.semantic.retry')}
-                  </Button>
-                  <Button variant="secondary" size="sm" onClick={search.clear}>
-                    {t('browser.semantic.reset')}
-                  </Button>
-                </div>
-              }
-            />
-          </div>
-        ) : semantic.hits.length === 0 ? (
-          <div className="p-8">
-            <EmptyState
-              variant="bare"
-              icon={Sparkles}
-              title={t('browser.semantic.noResults', { query: semantic.query ?? '' })}
-              description={t('browser.semantic.noResultsDescription')}
-              action={
-                <Button variant="secondary" size="sm" onClick={search.clear}>
-                  {t('browser.semantic.reset')}
-                </Button>
-              }
-            />
-          </div>
-        ) : view === 'list' ? (
-          /* The view toggle keeps meaning while searching. It used to be read
-             only on the un-searched branch, so a reader who had deliberately
-             switched to the detail view was thrown back into cards the moment
-             they pressed Enter — and back again when they cleared the query.
-             `key` on the query so a new result set starts at the top of its own
-             ranking rather than inheriting the last one's sort and tab stop. */
-          <div className={CONTENT_MAX}>
-            <FileListView
-              key={semantic.query ?? ''}
-              semantic
-              query={semantic.query}
-              files={semantic.hits}
-              selectedFileId={selectedFileId}
-              onSelectFile={onSelectFile}
-              renderActions={renderActions}
-              wrapRow={wrapFileRow}
-            />
-          </div>
-        ) : (
-          <div className={`${CONTENT_MAX} p-4`}>
-            <FileGrid>
-              {semantic.hits.map((hit) => (
-                <Fragment key={hit.id}>
-                  {fileCard(hit, { match: { snippet: hit.snippet, page: hit.page, query: semantic.query } })}
-                </Fragment>
-              ))}
-            </FileGrid>
-          </div>
-        )
+        <SemanticSearchResults
+          search={search}
+          view={view}
+          selectedFileId={selectedFileId}
+          onSelectFile={onSelectFile}
+          renderActions={renderActions}
+          wrapFileRow={wrapFileRow}
+          fileCard={fileCard}
+          place={place}
+        />
       ) : searching ? (
-        /* Substring-filtered listing (instant, as you type) — over the CORPUS,
-           so a match two folders down is reachable from anywhere. */
-        filteredFiles.length === 0 && !paging?.hasMore && !paging?.loading ? (
-          <div className="p-8">
-            <EmptyState
-              variant="bare"
-              icon={Search}
-              title={t('browser.noMatch', { query })}
-              description={t(searchMatchesNamesOnly ? 'browser.noMatchNamesDescription' : 'browser.noMatchDescription')}
-              action={
-                <Button variant="secondary" size="sm" onClick={search.clear}>
-                  {t('browser.clearSearch')}
-                </Button>
-              }
-            />
-          </div>
-        ) : view === 'list' ? (
-          <div className={CONTENT_MAX}>
-            <FileListView
-              files={filteredFiles}
-              selectedFileId={selectedFileId}
-              onSelectFile={onSelectFile}
-              renderActions={renderActions}
-              wrapRow={wrapFileRow}
-              sort={sort}
-              onSortChange={onSortChange}
-              selection={selection}
-            />
-            {pagingFooter}
-          </div>
-        ) : (
-          <div className={`${CONTENT_MAX} p-4`}>
-            <FileGrid>
-              {filteredFiles.map((file) => (
-                <Fragment key={file.id}>{fileCard(file, { where: folderNav ? folderNameOf(file.folderId) : undefined })}</Fragment>
-              ))}
-            </FileGrid>
-            {pagingFooter}
-          </div>
-        )
+        <NameSearchResults
+          hits={hits}
+          query={query}
+          view={view}
+          namesOnly={searchMatchesNamesOnly}
+          onClear={search.clear}
+          suggestion={suggestion}
+          onSuggestion={search.setQuery}
+          pending={Boolean(paging?.hasMore || paging?.loading)}
+          footer={pagingFooter}
+          list={{ selectedFileId, onSelectFile, renderActions, wrapRow: wrapFileRow, sort, rowSort, isSorting, onSortChange, selection, place, draggable: liftable }}
+          fileCard={fileCard}
+          folderTile={(folder, asRow) => folderTile(folder, asRow, true)}
+          whereOf={(folderId) => place?.of(folderId)}
+        />
       ) : slice ? (
-        /* A slice of the subtree the brief opened, flat — over every subfolder,
-           like a search, and with the same views. */
-        <div className={CONTENT_MAX} data-testid="folder-brief-slice">
-          <div className="flex items-center gap-2 px-4 pt-4">
-            <p className="text-foreground min-w-0 flex-1 truncate text-sm font-medium">{slice.label}</p>
-            <Button type="button" variant="secondary" size="sm" onClick={slice.onClear} data-testid="folder-brief-slice-clear">
-              {t('brief.sliceClear')}
-            </Button>
-          </div>
-          {slice.loading ? (
-            view === 'list' ? (
-              <FileListSkeleton />
-            ) : (
-              <div className="p-4">
-                <FileGrid>
-                  {Array.from({ length: 6 }).map((_, i) => (
-                    <FileCardSkeleton key={i} />
-                  ))}
-                </FileGrid>
-              </div>
-            )
-          ) : slice.files.length === 0 ? (
-            <div className="p-8">
-              <EmptyState variant="bare" icon={FolderOpen} title={t('brief.sliceEmpty')} />
-            </div>
-          ) : view === 'list' ? (
-            <FileListView
-              files={orderedSlice}
-              selectedFileId={selectedFileId}
-              onSelectFile={onSelectFile}
-              renderActions={renderActions}
-              wrapRow={wrapFileRow}
-              sort={sort}
-              onSortChange={onSortChange}
-              selection={selection}
-            />
-          ) : (
-            <div className="p-4">
-              <FileGrid>
-                {orderedSlice.map((file) => (
-                  <Fragment key={file.id}>{fileCard(file)}</Fragment>
-                ))}
-              </FileGrid>
-            </div>
-          )}
-        </div>
+        <BriefSliceListing
+          slice={slice}
+          orderedSlice={orderedSlice}
+          view={view}
+          sort={sort}
+          onSortChange={onSortChange}
+          selectedFileId={selectedFileId}
+          onSelectFile={onSelectFile}
+          renderActions={renderActions}
+          wrapFileRow={wrapFileRow}
+          selection={selection}
+          fileCard={fileCard}
+        />
       ) : levelEmpty ? (
-        /* An empty folder keeps its breadcrumb (above) — the way back out and
-           the "New folder" control stay where the reader expects them. */
         <motion.div
           key={`empty-${currentFolderId ?? 'root'}`}
           {...levelTransition(navDirection, 16)}
-          // On the column's left edge with the press under it (paper on a desk, „an empty state's object“), not centred
-          // in the pane at an edge of its own.
           className={cn(CONTENT_MAX, 'px-4 pt-6')}
         >
-          {/* `data-empty-level`: its Hochladen is the pane's one ink press, so the phone's floating one steps out
-              (`UploadFab`) and the tool row's steps back (`useSectionPrimaryYields`). A finger cannot drop on a page. */}
-          <EmptyState variant="bare" className="items-start py-0 text-left" data-empty-level=""
+          <EmptyState variant="bare" className="items-start py-0 text-left"
             icon={FolderOpen}
             title={t('browser.folderEmptyTitle')}
             description={t(touch ? 'browser.folderEmptyDescriptionTouch' : 'browser.folderEmptyDescription')}
-            action={writableHere ? uploadControl : undefined}
+            action={writableHere ? emptyLevelActions : undefined}
           />
         </motion.div>
       ) : view === 'list' ? (
@@ -970,7 +505,6 @@ export function FileBrowserPane({
         >
             {(orderedFiles.length > 0 || (folderNav && childFolders.length > 0)) && (
               <FileListView
-                // The folders are the table's first rows, under its one head and in its columns.
                 folderRows={folderNav && childFolders.length > 0 ? childFolders.map((folder) => <Fragment key={folder.id}>{folderTile(folder, true)}</Fragment>) : undefined}
                 files={orderedFiles}
                 selectedFileId={selectedFileId}
@@ -978,6 +512,8 @@ export function FileBrowserPane({
                 renderActions={renderActions}
                 wrapRow={wrapFileRow}
                 sort={sort}
+                rowSort={rowSort}
+                isSorting={isSorting}
                 onSortChange={onSortChange}
                 draggable={liftable}
                 selection={selection}
@@ -989,47 +525,27 @@ export function FileBrowserPane({
         <motion.div
           key={`grid-${currentFolderId ?? 'root'}`}
           {...levelTransition(navDirection, 20)}
-          // 32px from the brief's read line to the first label, so the line reads as the level's and not as the
-          // folders' caption (finding 11); 24px under the tool row where there is no brief.
-          className={`${CONTENT_MAX} px-4 pb-4 pt-6`}
+          aria-busy={isSorting || undefined}
+          className={cn(CONTENT_MAX, 'px-4 pb-4 pt-6')}
         >
             {/* ONE ENTRANCE FOR THE LEVEL, NOT ONE PER TILE. A `motion.div` per cell compounded with the level's own
                 slide, and motion writes `initial` into the server's HTML, so every card shipped at `opacity: 0`
                 until hydration. The level's transition carries the grid: one animation, a Finder-style drill. */}
-            {/* One grammar at every level: folders first, then files, each labelled when both are there (32px apart, 12px
-                over their tiles); a subfolder mixed them and stretched „Index C“ to a thumbnail's height (finding 9). */}
-            {folderNav && childFolders.length > 0 && (
-              <section aria-label={t('folders.heading')} data-testid="folder-tiles">
-                {bothKinds && (
-                  <SectionLabel as="p" className="mb-1.5 px-0" /* 12px to the sheets, past the tiles' 6px inset */ data-testid="folders-label">
-                    {t('folders.heading')}
-                  </SectionLabel>
-                )}
-                <FileGrid className="md:[grid-template-columns:repeat(auto-fill,minmax(240px,1fr))]" /* a name of one line: 196px cut half */>
-                  {childFolders.map((folder) => (
-                    <Fragment key={folder.id}>{folderTile(folder, false)}</Fragment>
-                  ))}
-                </FileGrid>
-              </section>
-            )}
-            {orderedFiles.length > 0 && (
-              <section aria-label={t('browser.recentlyUploaded')} className={cn(bothKinds && 'mt-8')}>
-                {bothKinds && (
-                  <SectionLabel as="p" className="mb-1.5 px-0">
-                    {t('browser.recentlyUploaded')}
-                  </SectionLabel>
-                )}
-                <FileGrid>
-                  {orderedFiles.map((file) => (
-                    <Fragment key={file.id}>{fileCard(file)}</Fragment>
-                  ))}
-                </FileGrid>
-              </section>
-            )}
+            <div className={cn(isSorting && WAITS_FOR_THE_ORDER)}>
+              <FoldersThenFiles
+                folders={folderNav ? childFolders : []}
+                files={orderedFiles}
+                folderTile={(folder) => folderTile(folder, false)}
+                fileCard={fileCard}
+                foldersTestId="folder-tiles"
+              />
+            </div>
             {pagingFooter}
         </motion.div>
       )}
       </ActionMenu>
+      {brief && !semantic.active && !searching && <div className={cn(CONTENT_MAX, 'px-4 pb-8')}>{brief}</div>}
+      {selection && <ListingEndRoom taken={picking} />}
       {folderNav && !folderNav.readOnly && (
         <NewFolderDialog
           open={createFolderIn !== undefined}
@@ -1042,8 +558,5 @@ export function FileBrowserPane({
     </div>
   )
 }
-
-
-
 
 const noToggle = (): void => undefined

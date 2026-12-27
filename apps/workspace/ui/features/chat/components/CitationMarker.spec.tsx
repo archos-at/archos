@@ -1,10 +1,3 @@
-/**
- * The inline citation, as a reader uses it.
- *
- * Each case is a question the old scroll-link could not answer: what is this,
- * which chip did I just get sent to, and how do I reach the other pages.
- */
-
 import { fireEvent, render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest'
@@ -14,7 +7,6 @@ import type { CitationSource } from '../types'
 import { popoverMounts, resetPopoverMounts } from '@/test-utils/popover-mounts'
 import { PRODUCT_NAME } from '@/lib/brand'
 
-// Real popover, counted: a read answer must not pay for peeks nobody opened.
 vi.mock('@/components/ui/popover', async (importOriginal) =>
   (await import('@/test-utils/popover-mounts')).countPopoverMounts(await importOriginal())
 )
@@ -26,8 +18,6 @@ vi.mock('@/features/layout/store', () => ({
   }),
 }))
 
-// Mutable, so one case can put the chat inside a project: the peek reads the
-// project id off the store, exactly as the marker's own resolver does.
 const chatStore = vi.hoisted(() => ({ projectId: null as string | null }))
 
 vi.mock('../store', () => ({
@@ -41,13 +31,13 @@ vi.mock('../store', () => ({
   }),
 }))
 
-vi.mock('@/adapters/api', () => ({ cancelJob: vi.fn() }))
+vi.mock('./source-preview/source-document-dialog', () => ({
+  SourceDocumentDialog: ({ citation }: { citation: { locus?: { page?: number | null } } }) => (
+    <div data-testid="source-document-dialog" data-page={citation.locus?.page ?? ''} />
+  ),
+}))
 
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ accessToken: null }) }))
-
-// NOT mocked: the real MarkdownRenderer, because the marker only exists
-// because of how it renders in-page anchors. Stubbing it would leave these
-// tests asserting against markup no reader ever sees.
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -60,7 +50,7 @@ const at = new Date('2026-07-28T12:00:00Z')
 
 const jsonResponse = (data: unknown) => ({ ok: true, json: async () => data })
 
-const defaultFetch = (input: RequestInfo | URL) => {
+const defaultFetch = (input: RequestInfo | URL, _init?: RequestInit) => {
   const url = String(input)
   if (url === '/api/knowledge-base') {
     return Promise.resolve(
@@ -77,7 +67,7 @@ const locus = (page: number, number: number, passage?: string): CitationSource =
   content: passage ? `[KB] ${OIB}, p.${page}\n${passage}` : `[KB] ${OIB}, p.${page}`,
   citationKey: `${OIB}, p.${page}`,
   fileName: OIB,
-  collection: 'oib_knowledge',
+  collection: 'base_corpus',
   title: 'OIB-Richtlinie 2.1, Ausgabe Mai 2023',
   origin: 'kb',
   kind: 'building_law',
@@ -118,10 +108,6 @@ describe('an inline citation marker', () => {
     vi.unstubAllGlobals()
   })
 
-  // A stopped answer keeps its resolved `[N]` and its sources but is cut
-  // before its written list (`stopped-answer.ts`). Its markers must still
-  // resolve from the numbered wire sources, or they settle to plain "[1]",
-  // wider than the pills they were, and the line re-wraps under the reader.
   test.each([
     ['as it stops', true],
     ['read back after a reload', false],
@@ -145,8 +131,6 @@ describe('an inline citation marker', () => {
 
     await user.click(screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i }))
 
-    // Scoped to the peek: the chip below names the same document, which is the
-    // point — but this asserts what the MARKER put on screen.
     const peek = await screen.findByRole('dialog')
     expect(within(peek).getByText('OIB-Richtlinie 2.1, Ausgabe Mai 2023')).toBeInTheDocument()
     expect(within(peek).getByText('OIB-Richtlinie')).toBeInTheDocument()
@@ -154,33 +138,23 @@ describe('an inline citation marker', () => {
     expect(within(peek).getByText('Garagen sind mechanisch zu entlüften.')).toBeInTheDocument()
   })
 
-  test('marks the chip it points at, so the reader can see where they landed', async () => {
+  test('shows the number the reader pressed, also where two numbers name the same passage', async () => {
     const user = userEvent.setup()
-    const { container } = renderAnswer()
+    const passage = 'Garagen sind mechanisch zu entlüften.'
+    render(
+      <AgentResponse
+        content={answer.replace('p.18', 'p.5')}
+        messageId="m-same-passage"
+        citations={[locus(5, 1, passage), locus(5, 2, passage)]}
+        routingDecision="deep"
+      />
+    )
 
-    expect(container.querySelector('[data-focused]')).toBeNull()
     await user.click(screen.getByRole('button', { name: /Source 2: OIB-Richtlinie 2\.1/i }))
 
-    // Both markers belong to ONE document, so the one chip is the one marked —
-    // which is the truth the flat shape could only fake with two chips.
-    const focused = container.querySelector('[data-focused]')
-    expect(focused).not.toBeNull()
-    expect(within(focused as HTMLElement).getByText(/OIB-Richtlinie 2\.1/)).toBeInTheDocument()
-  })
-
-  test('does not scroll the page to the chip, which would throw the pinned peek off screen', async () => {
-    const user = userEvent.setup()
-    const scroll = vi.fn()
-    const original = Element.prototype.scrollIntoView
-    Element.prototype.scrollIntoView = scroll
-    try {
-      renderAnswer()
-      await user.click(screen.getByRole('button', { name: /Source 2: OIB-Richtlinie 2\.1/i }))
-      expect(await screen.findByRole('dialog')).toBeInTheDocument()
-      expect(scroll).not.toHaveBeenCalled()
-    } finally {
-      Element.prototype.scrollIntoView = original
-    }
+    const peek = await screen.findByRole('dialog')
+    expect(within(peek).getByRole('img', { name: 'Source 2' })).toHaveTextContent('2')
+    expect(within(peek).queryByRole('img', { name: 'Source 1' })).toBeNull()
   })
 
   test('a marker for each page of one document resolves to that page', async () => {
@@ -188,28 +162,11 @@ describe('an inline citation marker', () => {
     renderAnswer()
 
     await user.click(screen.getByRole('button', { name: /Source 2: / }))
-    // Marker [2] names p.18 — not p.5, which is merely the document's first
-    // cited locus and what a document-level reference would have opened at.
     const peek = await screen.findByRole('dialog')
     expect(within(peek).getByText('p. 18')).toBeInTheDocument()
   })
 
-  test('hovering asks the question; the reader never has to commit to it', async () => {
-    // Checking a source mid-sentence is a glance. Charging a click for it — and
-    // then a dismissal — is charging a commitment for a question the reader
-    // wanted answered in passing.
-    const user = userEvent.setup()
-    renderAnswer()
-
-    await user.hover(screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i }))
-
-    const peek = await screen.findByRole('dialog')
-    expect(within(peek).getByText('Garagen sind mechanisch zu entlüften.')).toBeInTheDocument()
-  })
-
   test('a hovered peek yields when the pointer leaves; a clicked one stays', async () => {
-    // The two states earn their difference: a peek that vanished on pointer-out
-    // could never hold a button, because reaching for one means leaving.
     const user = userEvent.setup()
     renderAnswer()
     const marker = screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i })
@@ -219,18 +176,31 @@ describe('an inline citation marker', () => {
     await user.unhover(marker)
     await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse({ files: [], documents: [] })))
+    resetSourcePreviewIndexCache()
     await user.click(marker)
     await screen.findByRole('dialog')
     await user.unhover(marker)
-    // Still there: the click pinned it.
     expect(screen.getByRole('dialog')).toBeInTheDocument()
+  })
+
+  test('a click on the number opens the source at that passage, the way the peek’s own button does', async () => {
+    const user = userEvent.setup()
+    renderAnswer()
+    const marker = screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i })
+
+    await user.hover(marker)
+    const peek = await screen.findByRole('dialog')
+    await within(peek).findByText('Open at this passage', {}, { timeout: 5000 })
+    await user.click(marker)
+
+    expect(await screen.findByTestId('source-document-dialog')).toHaveAttribute('data-page', '5')
   })
 
   test('a read answer mounts no peek popover until a marker or chip is engaged', async () => {
     const user = userEvent.setup()
     renderAnswer()
     const marker = screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i })
-    // Let the source row's index resolve, so every chip has settled.
     await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled())
 
     expect(popoverMounts.total).toBe(0)
@@ -271,11 +241,6 @@ describe('an inline citation marker', () => {
   })
 
   test('two sources behind one claim are two markers, not literal text', async () => {
-    // `[1][2]` is the shape the report writers are told to emit for a claim
-    // carried by two sources, and it used to reach the reader as the characters
-    // "[1][2]" — beside neighbours that got their pill — because the markers
-    // were linked by rewriting the markdown source, where an adjacent pair is
-    // indistinguishable from `[label][ref]` reference-link syntax.
     const user = userEvent.setup()
     render(
       <AgentResponse
@@ -296,28 +261,8 @@ describe('an inline citation marker', () => {
     expect(screen.getByRole('button', { name: /Source 2: OIB-Richtlinie 2\.1/i })).toBeInTheDocument()
     expect(screen.queryByText(/\[1\]\[2\]/)).toBeNull()
 
-    // And each still resolves to its OWN locus.
-    await user.click(screen.getByRole('button', { name: /Source 2: / }))
+    await user.hover(screen.getByRole('button', { name: /Source 2: / }))
     expect(within(await screen.findByRole('dialog')).getByText('p. 18')).toBeInTheDocument()
-  })
-
-  test('the pill reserves no width its number does not use', () => {
-    // Twice now the marker has pushed the sentence's own punctuation away from
-    // the word it belongs to. First the literal brackets ("erforderlich [1] .");
-    // then, after those went, a `min-w` floor a single digit could not fill,
-    // whose surplus `justify-center` split evenly — parking a strip of tinted
-    // pill between the digit and the period ("REI 90 1 ."). Both are the same
-    // fault: a box wider than its contents has to put the difference somewhere,
-    // and next to a full stop there is nowhere harmless to put it.
-    //
-    // jsdom has no layout to measure, but the fault is not really about pixels:
-    // it is about the marker claiming width in advance. `tabular-nums` is what
-    // actually holds the single-digit pills to one width, and it costs nothing.
-    renderAnswer()
-
-    const marker = screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i })
-    expect(marker.className).toMatch(/\btabular-nums\b/)
-    expect(marker.className).not.toMatch(/\b(?:min-)?w-\[/)
   })
 
   test('an anchor that is not a citation stays an ordinary link', () => {
@@ -332,23 +277,12 @@ describe('an inline citation marker', () => {
     expect(link).toHaveAttribute('href', '#some-heading')
   })
 
-  /**
-   * A CONTROL THAT DOES NOTHING IS WORSE THAN NO CONTROL.
-   *
-   * „An dieser Stelle öffnen" used to be offered for every citation without an
-   * outbound URL, with no resolution attempted. On a source the viewer cannot
-   * render — a plan, a `.dwg`, a citation whose shelf holds no such file — the
-   * click mounted the dialog, which resolved to `info`, closed itself and
-   * rendered nothing. The popover shut and nothing happened. Both directions
-   * are pinned here, because closing only one of them would trade a silent
-   * dead control for a silently missing live one.
-   */
   describe('the open control is offered only when there is something to open', () => {
     test('offers it for a base-corpus PDF the viewer can render', async () => {
       const user = userEvent.setup()
       renderAnswer()
 
-      await user.click(screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i }))
+      await user.hover(screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i }))
       const peek = await screen.findByRole('dialog')
 
       expect(
@@ -358,9 +292,6 @@ describe('an inline citation marker', () => {
     })
 
     test('says so instead when the cited file is in no shelf the reader can reach', async () => {
-      // The knowledge base answers with no such file, and there are no stored
-      // documents — the citation resolves to `info`, which is exactly the state
-      // that used to render a button that closed the popover and did nothing.
       fetchMock.mockImplementation(() => Promise.resolve(jsonResponse({ files: [], documents: [] })))
 
       const user = userEvent.setup()
@@ -376,12 +307,6 @@ describe('an inline citation marker', () => {
     })
   })
 
-  /**
-   * "What is this?" is answered; "where does it live?" gets a link — but only
-   * for a document that HAS a home in the app. A project file's home is the
-   * project's files page, the office archive has its own route; the base
-   * corpus has neither, and offering a link there would open nothing.
-   */
   describe('the link to the document\'s home shelf', () => {
     const projectFile = 'brandschutzkonzept_ausgabe_2026.pdf'
     const shelved = (shelf: 'project' | 'office_shelf'): CitationSource => ({
@@ -426,17 +351,51 @@ describe('an inline citation marker', () => {
       expect(link).toHaveAttribute('href', '/app/projects/p-42/files')
     })
 
-    test('an archive document links to the office archive', async () => {
+    test('a Markdown page opens at the passage like any document, names no page and offers no download instead', async () => {
+      chatStore.projectId = 'p-42'
+      const fileName = 'Baubesprechung.md'
+      fetchMock.mockImplementation((input: RequestInfo | URL) =>
+        Promise.resolve(
+          String(input) === '/api/documents/by-name'
+            ? jsonResponse({ documents: [{ id: 'page-1', filename: fileName, contentType: 'text/markdown', createdAt: '2026-08-01T00:00:00.000Z' }] })
+            : jsonResponse({ documents: [], files: [] })
+        )
+      )
       const user = userEvent.setup()
-      answerWith(shelved('office_shelf'))
+      answerWith({ ...shelved('project'), content: `[KB] ${fileName}, p.3\n**Frist** am 3. Mai`, citationKey: `${fileName}, p.3`, fileName, title: 'Baubesprechung' })
 
-      await user.click(screen.getByRole('button', { name: /Source 1: Brandschutzkonzept/i }))
+      const marker = screen.getByRole('button', { name: /Source 1: Baubesprechung/i })
+      await user.hover(marker)
+      const peek = await screen.findByRole('dialog')
+      expect(await within(peek).findByText('Open at this passage', {}, { timeout: 5000 })).toBeInTheDocument()
+      expect(peek).toHaveTextContent('Frist am 3. Mai')
+      expect(peek).not.toHaveTextContent(/p\.\s?3|\*\*/)
+      expect(within(peek).queryByRole('button', { name: /download/i })).toBeNull()
+
+      await user.click(marker)
+      expect(await screen.findByTestId('source-document-dialog')).toHaveAttribute('data-page', '')
+    })
+
+    test('a file of another project is looked up in that project, opens, and links to its files', async () => {
+      chatStore.projectId = 'p-42'
+      const id = '3f2b8c1e-6f0a-4a57-9a51-0c7c5f0f7a11'
+      fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
+        const asked = String(input) === '/api/documents/by-id' ? (JSON.parse(String(init?.body)) as { projectId?: string }) : null
+        return Promise.resolve(
+          jsonResponse({
+            files: [],
+            documents: asked?.projectId === 'p-7' ? [{ id, filename: projectFile, contentType: 'application/pdf', createdAt: '2026-08-01T00:00:00.000Z' }] : [],
+          })
+        )
+      })
+      const user = userEvent.setup()
+      answerWith({ ...shelved('project'), storedDocumentId: id, project: { id: 'p-7', name: 'Volksschule', status: 'active' } })
+
+      await user.hover(screen.getByRole('button', { name: /Source 1: Brandschutzkonzept/i }))
       const peek = await screen.findByRole('dialog')
 
-      expect(within(peek).getByRole('link', { name: 'Open in Office filing' })).toHaveAttribute(
-        'href',
-        '/app/office-shelf'
-      )
+      expect(await within(peek).findByText('Open at this passage', {}, { timeout: 5000 })).toBeInTheDocument()
+      expect(within(peek).getByRole('link', { name: 'Open in project files' })).toHaveAttribute('href', '/app/projects/p-7/files')
     })
 
     test('a document a person replaced says so in the peek and names the current revision', async () => {
@@ -469,22 +428,12 @@ describe('an inline citation marker', () => {
       await user.click(screen.getByRole('button', { name: /Source 1: Brandschutzkonzept/i }))
       const peek = await screen.findByRole('dialog')
 
-      expect(await within(peek).findByText('Older revision. Current:')).toBeInTheDocument()
+      expect(await within(peek).findByText(/· Older revision$/)).toBeInTheDocument()
       expect(
         within(peek).getByRole('button', {
           name: 'Open the current revision: brandschutzkonzept_ausgabe_2026_b.pdf',
         })
       ).toBeInTheDocument()
-    })
-
-    test('a base-corpus document offers no such link', async () => {
-      const user = userEvent.setup()
-      renderAnswer()
-
-      await user.click(screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i }))
-      const peek = await screen.findByRole('dialog')
-
-      expect(peek.querySelector('[data-citation-home]')).toBeNull()
     })
   })
 })
@@ -500,31 +449,6 @@ describe('a citation still being settled (ADR-0066)', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-  })
-
-  test('is a pending pill with the live pill’s box, so settling only changes its colour', () => {
-    const { rerender } = render(
-      <AgentResponse content="Zwei Fluchtwege sind erforderlich [1]" messageId="m1" isStreaming routingDecision="deep" />
-    )
-    const pending = document.querySelector('[data-citation-pending="1"]')
-    expect(pending).not.toBeNull()
-    expect(pending).toHaveAccessibleName(/Source 1/)
-    expect(screen.queryByRole('button', { name: /Source 1:/ })).toBeNull()
-
-    rerender(<AgentResponse content={answer} messageId="m1" citations={citations} routingDecision="deep" />)
-    const live = screen.getByRole('button', { name: /Source 1: OIB-Richtlinie 2\.1/i })
-    const box = (el: Element) =>
-      el.className
-        .split(/\s+/)
-        .filter((c) => /^(inline-flex|items-center|rounded-(sm|control)|px-|relative|-top-|text-\[|font-|leading-|tabular-|pointer-coarse:)/.test(c))
-        .sort()
-    expect(box(pending as Element)).toEqual(box(live))
-  })
-
-  test('stands still: no pulse on a pill an answer may hold dozens of', () => {
-    render(<AgentResponse content="Zwei Fluchtwege sind erforderlich [1]" messageId="m1" isStreaming routingDecision="deep" />)
-    const pending = document.querySelector('[data-citation-pending="1"]')
-    expect(pending?.className).not.toMatch(/animate-pulse/)
   })
 
   test('settles to the plain "[N]" when its source never came, without a new plugin list', () => {

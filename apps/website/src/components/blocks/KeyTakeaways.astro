@@ -23,9 +23,11 @@ const id = blockId('takeaways', items);
 const Heading = `h${level}` as 'h2' | 'h3';
 ---
 
-<aside class:list={['ui-block ui-takeaways', className]} aria-labelledby={id}>
-  <Heading class="ui-takeaways-title" id={id}>{title ?? ui.blockTakeaways}</Heading>
-  <ul class="ui-takeaways-list" role="list">
-    {items.map((item) => <li class="ui-takeaways-item">{item}</li>)}
-  </ul>
+<aside class:list={['ui-block ui-sheet ui-takeaways', className]} aria-labelledby={id}>
+  <div class="ui-sheet-row">
+    <Heading class="ui-takeaways-title" id={id}>{title ?? ui.blockTakeaways}</Heading>
+    <ul class="ui-takeaways-list" role="list">
+      {items.map((item) => <li class="ui-takeaways-item">{item}</li>)}
+    </ul>
+  </div>
 </aside>

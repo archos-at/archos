@@ -1,0 +1,26 @@
+diff --git a/dist/esm/parser/traverser/expression.js b/dist/esm/parser/traverser/expression.js
+index aa6717fc3101fed9a1635e9c31eed0c100ee96ca..c8727ef0f855e5d91d70b4775b70b4dd7d9e9884 100644
+--- a/dist/esm/parser/traverser/expression.js
++++ b/dist/esm/parser/traverser/expression.js
+@@ -390,6 +390,8 @@ export function baseParseSubscript(
+ export function atPossibleAsync() {
+   // This was made less strict than the original version to avoid passing around nodes, but it
+   // should be safe to have rare false positives here.
++  const beforeAsync = state.tokens[state.tokens.length - 2];
++  if (beforeAsync && (beforeAsync.type === tt.dot || beforeAsync.type === tt.questionDot)) return false;
+   return (
+     state.tokens[state.tokens.length - 1].contextualKeyword === ContextualKeyword._async &&
+     !canInsertSemicolon()
+diff --git a/dist/parser/traverser/expression.js b/dist/parser/traverser/expression.js
+index d0011e370c6d14caa559cd3b83fb6dba55a05d98..299180199966c5864c70514fc8ab7ae115b65a12 100644
+--- a/dist/parser/traverser/expression.js
++++ b/dist/parser/traverser/expression.js
+@@ -390,6 +390,8 @@ function parseSubscript(startTokenIndex, noCalls, stopState) {
+  function atPossibleAsync() {
+   // This was made less strict than the original version to avoid passing around nodes, but it
+   // should be safe to have rare false positives here.
++  const beforeAsync = _base.state.tokens[_base.state.tokens.length - 2];
++  if (beforeAsync && (beforeAsync.type === _types3.TokenType.dot || beforeAsync.type === _types3.TokenType.questionDot)) return false;
+   return (
+     _base.state.tokens[_base.state.tokens.length - 1].contextualKeyword === _keywords.ContextualKeyword._async &&
+     !_util.canInsertSemicolon.call(void 0, )

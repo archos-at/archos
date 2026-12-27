@@ -3,7 +3,7 @@
 # merge base, and no further.
 #
 # Repo checks used to clone the whole history (about 75 s of every PR's
-# critical path, docs/audit/blast-radius-2026-10.md §7) for three readers that
+# critical path) for three readers that
 # need only base..HEAD: the release-note rule diffs against the merge base, and
 # gitleaks reads the commits the PR adds. A PR rarely sits more than a few
 # hundred commits off its base, so deepening in steps fetches a few MB instead
@@ -36,7 +36,7 @@ for step in 32 128 512 2048; do
 done
 
 echo "no merge base within the deepened history; fetching all of it"
-git fetch --no-tags --quiet --unshallow origin
+ci/unshallow.sh --no-tags
 merge_base="$(git merge-base "$base" "$head")" || {
   echo "::error::$head shares no merge base with $base" >&2
   exit 1

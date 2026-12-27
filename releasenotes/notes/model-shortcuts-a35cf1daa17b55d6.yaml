@@ -1,0 +1,4 @@
+# area: bim
+# date: 2026-12-15
+features:
+  - The keyboard shortcuts overview lists the model viewer's own gestures, among them Shift-click to select more components and Command-drag to select everything inside a box.

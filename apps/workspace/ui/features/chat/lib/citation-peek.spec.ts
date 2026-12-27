@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { CitationSource } from '../types'
 import type { ChatMessage } from '../types'
@@ -5,7 +6,6 @@ import { buildCitationModel } from './citations'
 import {
   latestFinishedAssistantMessage,
   peekableCitedFile,
-  peekableFileForMessage,
 } from './citation-peek'
 
 const cited = (overrides: Partial<CitationSource> = {}): CitationSource => ({
@@ -53,7 +53,7 @@ describe('peekableCitedFile', () => {
         cited({
           id: 'oib',
           kind: 'building_law',
-          collection: 'oib_knowledge',
+          collection: 'base_corpus',
           fileName: 'oib-rl_2.pdf',
           content: 'oib-rl_2.pdf, p.5',
         }),
@@ -100,20 +100,13 @@ describe('peekableCitedFile', () => {
         cited({
           id: 'oib',
           kind: 'building_law',
-          collection: 'oib_knowledge',
+          collection: 'base_corpus',
           fileName: 'oib-rl_2.pdf',
           content: 'oib-rl_2.pdf, p.5',
         }),
       ],
     })
     expect(peekableCitedFile(docs)?.fileName).toBe('Plan.pdf')
-  })
-
-  it('does not peek a nameless cited project document (still counts as the one)', () => {
-    const docs = buildCitationModel({
-      citations: [cited({ fileName: undefined, content: 'Projektwissen', collection: undefined })],
-    })
-    expect(peekableCitedFile(docs)).toBeNull()
   })
 })
 
@@ -142,15 +135,5 @@ describe('latestFinishedAssistantMessage', () => {
         message({ id: 'status', messageType: 'status', content: 'thinking' }),
       ]),
     ).toBe(answer)
-  })
-})
-
-describe('peekableFileForMessage', () => {
-  it('reads structured citations on the message', () => {
-    expect(peekableFileForMessage(message({ citations: [cited()] }))?.fileName).toBe('Plan.pdf')
-  })
-
-  it('does not peek a finished answer with no project/office citation', () => {
-    expect(peekableFileForMessage(message())).toBeNull()
   })
 })

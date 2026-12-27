@@ -1,11 +1,3 @@
-"""Law texts for the parity rig's document pages, written for the test (not the laws' wording).
-
-Each is laid out the way a consolidated text on a statute database's page reads
-once converted: a heading line, then ``§ N.`` with its first Absatz on the same
-line, later Absätze on their own lines. The rig (``law_lookup_parity``) wraps
-each in a document page; what is being tested is the cutting, not the content.
-"""
-
 from __future__ import annotations
 
 _BO = "https://www.ris.bka.gv.at/GeltendeFassung.wxe?Abfrage="
@@ -94,6 +86,29 @@ Geltungsbereich
 § 1. (1) Dieses Gesetz gilt für Kleingärten im Gebiet der Stadt Wien.
 Bebauung
 § 12. (1) Auf einem Kleingarten darf ein Kleingartenhaus errichtet werden.
+""",
+    ),
+    "https://www.ris.bka.gv.at/Dokumente/Landesnormen/LWI40018197/LWI40018197.html": (
+        "Bauordnung für Wien § 63",
+        """
+Bauordnung für Wien
+Bauansuchen
+§ 63. (1) Dem Ansuchen um Baubewilligung sind anzuschließen:
+a) der Nachweis des Eigentums,
+b) die Baupläne in dreifacher Ausfertigung.
+(2) Die Baupläne müssen von einem hierzu Befugten verfasst sein.
+(3) Die Behörde kann weitere Unterlagen verlangen.
+""",
+    ),
+    f"{_BO}LrNO&Gesetzesnummer=20001081": (
+        "NÖ Bautechnikverordnung 2014",
+        """
+NÖ Bautechnikverordnung 2014
+Geltungsbereich
+§ 1. (1) Diese Verordnung gilt für Bauwerke im Land Niederösterreich.
+Fluchtwege
+§ 4. (1) Gänge im Verlauf von Fluchtwegen müssen eine nutzbare Breite von mindestens 1,20 m aufweisen.
+(2) Die Breite darf durch Einbauten nicht eingeschränkt werden.
 """,
     ),
     "__default__": (

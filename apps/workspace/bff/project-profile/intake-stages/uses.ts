@@ -1,5 +1,3 @@
-/** Stage D, Nutzungen: the use zones of each building. */
-
 import { FOUND_IN, USES } from '../intake-options'
 import type { ProjectIntakeStage } from '../intake-types'
 
@@ -7,7 +5,6 @@ export const USES_STAGE: ProjectIntakeStage = {
   id: 'D',
   title: 'Nutzungen',
   scope: 'building',
-  repeatable: true,
   description:
     'Nutzungsmix je Bauwerk. Jede gewählte Nutzung erzeugt eine Zone mit generischen und nutzungsspezifischen Kennzahlen.',
   questions: [
@@ -17,7 +14,6 @@ export const USES_STAGE: ProjectIntakeStage = {
       label: 'Welche Nutzungen enthält dieses Bauwerk (Zielzustand)?',
       type: 'multi_select',
       why: 'Jede Nutzung bringt eigene Themen und Regelwerke mit — vom Brandschutz bis zu speziellen Genehmigungen.',
-      hint: 'Mehrfachauswahl — je Nutzung folgen Kennzahlen.',
       options: USES,
       writesTo: '/facts/uses/value',
       foundIn: [FOUND_IN.buildingDescription, FOUND_IN.floorLayout, FOUND_IN.permit],
@@ -37,7 +33,6 @@ export const USES_STAGE: ProjectIntakeStage = {
       label: 'Ist das Bauwerk (teilweise) Arbeitsstätte?',
       type: 'yes_no_open',
       why: 'Für Arbeitsstätten gelten zusätzlich Vorschriften des Arbeitnehmerschutzes.',
-      hint: 'Aus den Nutzungen vorbelegt (z. B. Büro, Handel, Produktion) — hier bestätigen.',
       writesTo: '/facts/workplace/value',
     },
   ],

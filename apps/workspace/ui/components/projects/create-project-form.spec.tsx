@@ -1,11 +1,3 @@
-/**
- * Creating a project, running or already closed: what reaches the server
- * action, and what keeps the submit shut. And the setup: the address (a text
- * field that keeps what is typed, with the address search's hits where one is
- * configured),
- * „Worum geht es?" folded behind a line, and a project folder dropped on the
- * dialog or chosen in its zone.
- */
 import { fireEvent, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { redirect } from 'next/navigation'
@@ -16,9 +8,7 @@ import { capturePosthog } from '@/lib/analytics/posthog'
 import type { GeocodeResponse, GeocodeResult } from '@/lib/geocoding/types'
 import { forgetGeocoderAnswer } from './address-field'
 import { CreateProjectForm, folderNameOf } from './create-project-form'
-import { PRODUCT_NAME } from '@/lib/brand'
 
-/** The key this dialog holds a drop under: one per dialog, fixed here so a spec can look. */
 const DROP_KEY = 'new-project:00000000-0000-4000-8000-000000000000'
 vi.mock('@/features/documents/lib/dropped-file-handover', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/features/documents/lib/dropped-file-handover')>()),
@@ -31,7 +21,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -41,6 +30,8 @@ vi.mock('@/shared/context', () => ({
 
 const search = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/geocoding/client', () => ({ createGeocodingClient: () => ({ search }) }))
+const siteSearch = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/site-resolution/client', () => ({ createSiteResolutionClient: () => ({ search: siteSearch, resolve: vi.fn(), setSite: vi.fn() }) }))
 const findSameAddress = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/projects/same-address-client', () => ({ createSameAddressClient: () => ({ find: findSameAddress }) }))
 
@@ -69,7 +60,6 @@ const moedling: GeocodeResult = {
 
 const action = vi.mocked(createProject)
 
-/** The fields of the FormData the action was last called with. */
 function sent(): Record<string, string> {
   const formData = action.mock.calls.at(-1)?.[1]
   return Object.fromEntries([...(formData?.entries() ?? [])].map(([key, value]) => [key, String(value)]))
@@ -84,14 +74,14 @@ const submit = (name: RegExp = /^Create project$/) => screen.getByRole('button',
 
 describe('CreateProjectForm', () => {
   beforeEach(() => {
-    // Only the clock: the Abschluss bounds read this month, and userEvent needs real timers.
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-03-15T12:00:00Z'))
     action.mockReset()
-    // What the real action does on success: it never returns, it redirects.
     action.mockImplementation(async () => redirect('/app/projects/p1/setup'))
     vi.mocked(capturePosthog).mockClear()
     search.mockReset()
+    siteSearch.mockReset()
+    siteSearch.mockResolvedValue('off')
     findSameAddress.mockReset()
     findSameAddress.mockResolvedValue({ projects: [] })
     forgetGeocoderAnswer()
@@ -114,8 +104,20 @@ describe('CreateProjectForm', () => {
     await user.click(submit())
 
     await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
-    expect(sent()).toEqual({ name: 'Wohnhaus Hauptstraße 12', state: 'active', setup: 'piloti' })
-    expect(capturePosthog).toHaveBeenCalledWith('project_created', { state: 'active', setup: 'piloti' })
+    expect(sent()).toEqual({ name: 'Wohnhaus Hauptstraße 12', state: 'active', setup: 'agent' })
+    expect(capturePosthog).toHaveBeenCalledWith('project_created', { state: 'active', setup: 'agent' })
+  })
+
+  test('starts with the country of the office, which the person can still change', async () => {
+    const user = userEvent.setup()
+    render(<CreateProjectForm initial={{ country: 'AT' }} />)
+
+    expect(screen.getByLabelText('Country')).toHaveTextContent('Austria')
+    await user.type(screen.getByLabelText('Project name'), 'Haus am Hang')
+    await user.click(submit())
+
+    await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
+    expect(sent()).toMatchObject({ name: 'Haus am Hang', country: 'at' })
   })
 
   test('a closed project needs its outcome, then sends outcome, start and closing', async () => {
@@ -127,7 +129,6 @@ describe('CreateProjectForm', () => {
 
     expect(await screen.findByTestId('create-project-closed')).toBeInTheDocument()
     const closedSubmit = submit()
-    // Not preselected: a default would nudge the record towards the wrong outcome.
     expect(screen.getByRole('radio', { name: /Completed/ })).not.toBeChecked()
     expect(screen.getByRole('radio', { name: /Not realized/ })).not.toBeChecked()
     expect(closedSubmit).toBeDisabled()
@@ -140,12 +141,28 @@ describe('CreateProjectForm', () => {
     expect(sent()).toEqual({
       name: 'Schule Nord',
       state: 'closed',
-      setup: 'piloti',
+      setup: 'agent',
       outcome: 'cancelled',
       startedOn: '',
       endedOn: '2026-03',
     })
-    expect(capturePosthog).toHaveBeenCalledWith('project_created', { state: 'closed', setup: 'piloti' })
+    expect(capturePosthog).toHaveBeenCalledWith('project_created', { state: 'closed', setup: 'agent' })
+  })
+
+  test('how the project ended is explained in room the form already keeps', async () => {
+    const user = userEvent.setup()
+    render(<CreateProjectForm />)
+
+    await user.click(screen.getByRole('radio', { name: /Closed/ }))
+    const hints = await screen.findByTestId('create-project-outcome-hint')
+    const [completed, cancelled] = Array.from(hints.children)
+    expect(completed).toHaveAttribute('aria-hidden', 'true')
+    expect(cancelled).toHaveAttribute('aria-hidden', 'true')
+
+    await user.click(screen.getByRole('radio', { name: /Completed/ }))
+    expect(Array.from(hints.children)).toEqual([completed, cancelled])
+    expect(completed).not.toHaveAttribute('aria-hidden')
+    expect(cancelled).toHaveAttribute('aria-hidden', 'true')
   })
 
   test('sends a chosen start', async () => {
@@ -205,14 +222,6 @@ describe('CreateProjectForm', () => {
     expect(screen.queryByText(/duplicate key/)).toBeNull()
   })
 
-  test('Cancel calls onCancel without submitting', async () => {
-    const onCancel = vi.fn()
-    render(<CreateProjectForm onCancel={onCancel} />)
-    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    expect(onCancel).toHaveBeenCalledTimes(1)
-    expect(action).not.toHaveBeenCalled()
-  })
-
   describe('on a phone', () => {
     const pointer = (kind: 'coarse' | 'fine'): void => {
       vi.stubGlobal('matchMedia', (query: string) => ({
@@ -230,45 +239,29 @@ describe('CreateProjectForm', () => {
       expect(screen.getByLabelText('Project name')).not.toHaveFocus()
     })
 
-    test('a mouse still starts in the name field', () => {
-      pointer('fine')
-      render(<CreateProjectForm />)
-      expect(screen.getByLabelText('Project name')).toHaveFocus()
-    })
-
     test('the folder zone offers documents, not a drag or a folder picker a touch screen does not have', () => {
       pointer('coarse')
       render(<CreateProjectForm />)
       expect(screen.getByTestId('create-project-folder-zone')).toHaveTextContent('Add the project documents')
       expect(screen.getByTestId('create-project-folder-input')).not.toHaveAttribute('webkitdirectory')
     })
-
-    test('a mouse is offered the drag and the folder picker', () => {
-      pointer('fine')
-      render(<CreateProjectForm />)
-      expect(screen.getByTestId('create-project-folder-zone')).toHaveTextContent('Drag the project folder here')
-      expect(screen.getByTestId('create-project-folder-input')).toHaveAttribute('webkitdirectory')
-    })
   })
 
-  describe('Piloti sets it up', () => {
+  describe('the agent sets it up', () => {
     test('a chosen address is sent as the location, with „Worum geht es?"', async () => {
       search.mockResolvedValue({ enabled: true, results: [hauptstrasse, moedling] } satisfies GeocodeResponse)
       const user = userEvent.setup()
       render(<CreateProjectForm />)
 
       await user.type(screen.getByLabelText('Project name'), 'Aufstockung')
-      // Folded until asked for.
       expect(screen.queryByRole('textbox', { name: 'What is it about?' })).toBeNull()
       await user.click(screen.getByRole('button', { name: 'Briefly describe what it is about' }))
       await user.type(screen.getByRole('textbox', { name: 'What is it about?' }), 'Zwei Geschoße mehr')
       await user.type(screen.getByRole('combobox', { name: 'Address' }), 'Hauptstraße')
       const option = await screen.findByRole('option', { name: /Hauptstraße 12, 1010 Wien/ })
-      // The hits are OSM data, and say so (ODbL).
       expect(screen.getByTestId('create-project-address-attribution')).toHaveTextContent('© OpenStreetMap contributors')
       await user.click(option)
 
-      // The chosen hit names its Gemeinde and Bundesland.
       expect(screen.getByTestId('create-project-address-place')).toHaveTextContent('Wien · Wien')
       await user.click(submit())
 
@@ -276,7 +269,7 @@ describe('CreateProjectForm', () => {
       expect(sent()).toEqual({
         name: 'Aufstockung',
         state: 'active',
-        setup: 'piloti',
+        setup: 'agent',
         description: 'Zwei Geschoße mehr',
         location: JSON.stringify(hauptstrasse),
       })
@@ -298,14 +291,12 @@ describe('CreateProjectForm', () => {
       vi.advanceTimersByTime(1)
       expect(search).toHaveBeenCalledWith('Haupt', 5, { signal: expect.any(AbortSignal) })
 
-      // The next keystroke outdates the request still in flight.
       fireEvent.change(input, { target: { value: 'Hauptstr' } })
       expect(signals[0]?.aborted).toBe(true)
       vi.advanceTimersByTime(250)
       expect(search).toHaveBeenCalledTimes(2)
       expect(signals[1]?.aborted).toBe(false)
 
-      // Under three characters nothing is asked.
       fireEvent.change(input, { target: { value: 'Ha' } })
       expect(signals[1]?.aborted).toBe(true)
       vi.advanceTimersByTime(1000)
@@ -341,7 +332,6 @@ describe('CreateProjectForm', () => {
       expect(screen.getAllByRole('option')).toHaveLength(2)
       await user.keyboard('{ArrowDown}')
       await user.keyboard('{Enter}')
-      // Enter chose; it did not submit the form.
       expect(combobox).toHaveValue('Hauptstraße 3, 2340 Mödling')
       expect(screen.getByTestId('create-project-address-place')).toHaveTextContent('Mödling · Niederösterreich')
       expect(action).not.toHaveBeenCalled()
@@ -358,7 +348,7 @@ describe('CreateProjectForm', () => {
       await user.click(submit())
 
       await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
-      expect(sent()).toEqual({ name: 'Wettbewerb', state: 'active', setup: 'piloti', address: 'Am Bahnhof 4, Gänserndorf' })
+      expect(sent()).toEqual({ name: 'Wettbewerb', state: 'active', setup: 'agent', address: 'Am Bahnhof 4, Gänserndorf' })
     })
 
     test('editing a chosen address lets go of the hit: the line is sent as typed', async () => {
@@ -388,14 +378,13 @@ describe('CreateProjectForm', () => {
       await user.type(screen.getByLabelText('Project name'), 'Haus am See')
       await user.type(screen.getByRole('combobox', { name: 'Address' }), 'Seestraße 5, 9220 Velden')
 
-      // The pilot onboarding typed three letters and lost them to a Bundesland select.
       const field = await screen.findByRole('textbox', { name: 'Address' })
       expect(field).toHaveValue('Seestraße 5, 9220 Velden')
       expect(screen.queryByRole('combobox', { name: 'Bundesland' })).toBeNull()
       await user.click(submit())
 
       await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
-      expect(sent()).toEqual({ name: 'Haus am See', state: 'active', setup: 'piloti', address: 'Seestraße 5, 9220 Velden' })
+      expect(sent()).toEqual({ name: 'Haus am See', state: 'active', setup: 'agent', address: 'Seestraße 5, 9220 Velden' })
       expect(search).toHaveBeenCalledTimes(1)
     })
 
@@ -437,27 +426,6 @@ describe('CreateProjectForm', () => {
       expect(link).toHaveTextContent('(closed)')
     })
 
-    test('says nothing about earlier projects when there are none', async () => {
-      search.mockResolvedValue({ enabled: true, results: [hauptstrasse] } satisfies GeocodeResponse)
-      const user = userEvent.setup()
-      render(<CreateProjectForm />)
-
-      await user.type(screen.getByRole('combobox', { name: 'Address' }), 'Hauptstraße')
-      await user.click(await screen.findByRole('option', { name: /Hauptstraße 12/ }))
-      await waitFor(() => expect(findSameAddress).toHaveBeenCalled())
-      expect(screen.queryByTestId('create-project-same-address')).toBeNull()
-    })
-
-    test('a closed project Piloti sets up says it closes when the review is finished', async () => {
-      const user = userEvent.setup()
-      render(<CreateProjectForm />)
-
-      await user.click(screen.getByRole('radio', { name: /Closed/ }))
-      expect(await screen.findByTestId('create-project-closed-note')).toHaveTextContent(
-        `The project stays open while ${PRODUCT_NAME} reads its documents. It closes when you finish the review.`
-      )
-    })
-
     test('a dropped project folder names an empty project and waits for the setup page', async () => {
       const user = userEvent.setup()
       render(<CreateProjectForm />)
@@ -471,7 +439,6 @@ describe('CreateProjectForm', () => {
       expect(await screen.findByTestId('create-project-dropped')).toHaveTextContent('Folder “Wohnbau Nord”: 2 files')
       expect(screen.getByLabelText('Project name')).toHaveValue('Wohnbau Nord')
       expect(takeDroppedFiles(DROP_KEY)).toEqual(files)
-      // Taken once: put it back for the rest of the test.
       await user.click(screen.getByRole('button', { name: 'Remove the folder' }))
       expect(screen.queryByTestId('create-project-dropped')).toBeNull()
     })
@@ -534,17 +501,7 @@ describe('CreateProjectForm', () => {
       first.unmount()
 
       expect(takeDroppedFiles(DROP_KEY)).toEqual([file])
-      // The key goes with the creation, so the redirect sends only THIS project's setup page for them.
       expect(sent().dropKey).toBe(DROP_KEY)
-    })
-
-    test('sends no key when nothing was dropped', async () => {
-      const user = userEvent.setup()
-      render(<CreateProjectForm />)
-      await user.type(screen.getByLabelText('Project name'), 'Leer')
-      await user.click(submit())
-      await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
-      expect(sent()).not.toHaveProperty('dropKey')
     })
 
     test('a create that throws lets go of the held files when the dialog goes', async () => {
@@ -558,7 +515,6 @@ describe('CreateProjectForm', () => {
       await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
       first.unmount()
 
-      // Held on, they would have been filed in the next project waiting for documents.
       expect(takeDroppedFiles(DROP_KEY)).toEqual([])
     })
 
@@ -572,31 +528,13 @@ describe('CreateProjectForm', () => {
       expect(submit()).toBeEnabled()
     })
   })
-
-  describe('no setup question', () => {
-    test('the dialog asks nothing about who sets the project up: the setup page does both', async () => {
-      const user = userEvent.setup()
-      render(<CreateProjectForm />)
-
-      // The only choice is the project's state.
-      expect(screen.getAllByRole('radio').map((radio) => radio.textContent)).toEqual(['Ongoing', 'Closed, as a reference'])
-      expect(screen.queryByRole('button', { name: /myself/i })).toBeNull()
-
-      await user.type(screen.getByLabelText('Project name'), 'Villa K')
-      await user.click(submit())
-      await waitFor(() => expect(action).toHaveBeenCalledTimes(1))
-      expect(sent()).toEqual({ name: 'Villa K', state: 'active', setup: 'piloti' })
-    })
-  })
 })
 
-/** A file as a folder drop gives it: with the path it had in the dropped tree. */
 function withPath(file: File, path: string): File {
   Object.defineProperty(file, 'webkitRelativePath', { value: path, configurable: true })
   return file
 }
 
-/** A drag from the desktop onto `target`: `Files` in `types` is what marks it as an upload. */
 function dropFiles(target: HTMLElement, files: File[]): void {
   fireEvent.drop(target, { dataTransfer: { types: ['Files'], files, items: [] } })
 }

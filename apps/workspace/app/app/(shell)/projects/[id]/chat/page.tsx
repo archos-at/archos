@@ -1,4 +1,7 @@
-import { type ReactNode } from 'react'
+import { Suspense, type ReactNode } from 'react'
+import { redirect } from 'next/navigation'
+import { chatRouteElsewhere } from '@/lib/conversations/chat-route'
+import { chatArrivalResumes } from '@/lib/conversations/chat-arrival'
 import { getUserSession } from '@/lib/auth/session'
 import { runWithTenantSlot } from '@/lib/db/tenant-context'
 import { isCollaborationEnabled } from '@/lib/authz/feature-flags'
@@ -6,58 +9,39 @@ import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
 import { requireProjectAccess } from '@/lib/authz/projects'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { findProjectInOrg } from '@/lib/projects/repository'
+import { OpenModelProvider } from '@/features/cad'
+import { officeBesideModel } from '@/lib/cad/office'
+import { officeTimeZone } from '@/lib/organizations/time-zone'
 import { ProjectChatClient } from './project-chat-client'
+import { ProjectStandingSlot } from './project-standing-slot'
 
 interface ProjectChatPageProps {
   params: Promise<{ id: string }>
+  searchParams: Promise<{ session?: string; new?: string }>
 }
 
-/**
- * Project chat route (server shell).
- *
- * Deliberately thin: the interactive chat surface is a client component
- * (ProjectChatClient). This server boundary exists only to resolve what needs
- * the session — the collaboration gate and the reader's `project:chat` right —
- * and hand the booleans to the client tree. The project layout already guards
- * auth/access, so reaching here implies an authorized session; session lookup
- * is still wrapped defensively so a transient failure never blanks chat.
- */
-const ProjectChatPage = async ({ params }: ProjectChatPageProps): Promise<ReactNode> => {
+const ProjectChatPage = async ({ params, searchParams }: ProjectChatPageProps): Promise<ReactNode> => {
   return runWithTenantSlot(async () => {
     const { id } = await params
+    const search = await searchParams
+    const conversationId = search.session
+    if (conversationId) {
+      const session = await getUserSession().catch(() => null)
+      if (session?.organizationId && session.organizationMembershipId) {
+        const elsewhere = await chatRouteElsewhere(session as AuthorizedSession, conversationId, id)
+        if (elsewhere) redirect(elsewhere)
+      }
+    }
 
-    // Collaboration is default-DENY: it changes who can see a conversation, so
-    // a session-lookup failure must leave it off (spec NF-7).
     let canCollaborate = false
     let organizationId: string | null = null
-    // Whether this reader may actually USE the agent here (`project:chat`).
-    //
-    // The layout admits anyone with `project:view`, which is right — a Viewer
-    // reads the project's threads. But the send path enforces `project:chat`, so
-    // without this a Viewer would type a question and watch it fail. Resolved
-    // here because the authz modules are `server-only`, and prop-drilled the way
-    // `canCollaborate` already is.
-    //
-    // Defaults to TRUE, and FAILS CLOSED from there — which is the opposite of
-    // what this comment used to claim, so state it plainly:
-    // `requireProjectAccess` collapses a transport failure into the same
-    // `NotFoundError` it uses for a denial (`effectiveResourcePermissions` catches
-    // the SDK error and grants nothing; `projects.spec.ts` pins that as "fails
-    // CLOSED when the FGA call itself errors"). A `catch` here therefore cannot
-    // tell "you may not chat" from "WorkOS is down", so during an outage an
-    // Editor sees a locked composer.
-    //
-    // Kept fail-closed on purpose — the safe direction for an authorization
-    // affordance — but the copy it drives must not assert a cause it cannot
-    // know, which is why the notice says what to do rather than accusing the
-    // reader of lacking a role. Distinguishing the two needs a signal out of
-    // `requireProjectAccess` that does not exist yet; until then the honest
-    // thing is to say so here.
+    let greetingName: string | null = null
     let canChatInProject = true
     try {
       const session = await getUserSession()
       if (session) {
         organizationId = session.organizationId
+        greetingName = session.name
         canCollaborate = isCollaborationEnabled(session)
         if (session.organizationId && session.organizationMembershipId) {
           try {
@@ -71,28 +55,40 @@ const ProjectChatPage = async ({ params }: ProjectChatPageProps): Promise<ReactN
       // Fail open: a session-lookup problem must not hide chat affordances.
     }
 
-    // Project lookup for the chat surface: the project name in the
-    // thread header (WS-3). The Deep Research section needs only the project
-    // id, which the job proxy checks and signs (ADR-0084). Fail-soft: a missing
-    // row just degrades to a nameless header, never a broken chat.
+    const office = await officeBesideModel()
+
     let projectName: string | null = null
     try {
-      // Scoped to the session's organization: the previous lookup matched on id
-      // alone, so it read across tenants and — once row-level security landed —
-      // ran with no tenant context at all. `findProjectInOrg` supplies both.
       const project = organizationId ? await findProjectInOrg(id, organizationId) : null
       projectName = project?.name ?? null
     } catch {
       // Fail open: the affordances degrade rather than blanking chat.
     }
 
-    return (
+    const chat = (
       <ProjectChatClient
         projectId={id}
         projectName={projectName}
         canCollaborate={canCollaborate}
         canChatInProject={canChatInProject}
+        arrival={{
+          resumes: await chatArrivalResumes(id, search),
+          greetingName,
+          officeTimeZone: organizationId ? await officeTimeZone(organizationId) : undefined,
+          standing: conversationId ? undefined : (
+            <Suspense fallback={null}>
+              <ProjectStandingSlot projectId={id} />
+            </Suspense>
+          ),
+        }}
       />
+    )
+    return office ? (
+      <OpenModelProvider projectId={id} office={office}>
+        {chat}
+      </OpenModelProvider>
+    ) : (
+      chat
     )
   })
 }

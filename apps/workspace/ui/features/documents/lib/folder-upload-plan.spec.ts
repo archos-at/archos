@@ -1,5 +1,7 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
+  admittedFiles,
   buildFolderUploadPlan,
   countPlan,
   filesToUpload,
@@ -9,8 +11,9 @@ import {
 } from './folder-upload-plan'
 import type { FileItem, FolderItem } from '../components/project-file-workspace'
 import { SUGGESTED_SCREENING_POLICY } from '@/lib/upload-screening/policy'
+import { uploadRefusal } from '../validation'
+import type { FileUploadConfig } from '@/shared/context'
 
-/** A `File` carrying the path a folder input would have given it. */
 function pathed(relativePath: string, size = 100): File {
   const name = relativePath.split('/').pop()!
   const file = new File(['x'.repeat(size)], name, { type: 'application/pdf' })
@@ -24,7 +27,7 @@ function doc(overrides: Partial<FileItem> & Pick<FileItem, 'id' | 'filename'>): 
     displayName: null,
     fileSize: 100,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     originPath: null,
     contentHash: null,
@@ -74,14 +77,11 @@ describe('buildFolderUploadPlan — the folders', () => {
       'Wohnbau/03_Einreichung',
       'Wohnbau/03_Einreichung/Plaene',
     ])
-    // Nothing exists yet, so all three are creations.
     expect(result.counts.foldersCreated).toBe(3)
     expect(result.counts.foldersMatched).toBe(0)
   })
 
   it('matches an existing folder despite case and macOS Unicode form', () => {
-    // What a Mac hands over: a decomposed umlaut. It renders identically to the
-    // folder that is already here and is a different string.
     const decomposed = 'Pläne'
     const result = plan({
       files: [pathed(`Wohnbau/${decomposed}/EG.pdf`)],
@@ -109,8 +109,6 @@ describe('buildFolderUploadPlan — the folders', () => {
       folders: [folder('f1', 'Wohnbau'), folder('f2', 'Wohnbau/Plaene', 'f1')],
       currentFolderId: 'f1',
     })
-    // Without the fold this would be `Wohnbau/Wohnbau/Plaene`, and the next
-    // sync would make a third level.
     expect(result.mergedIntoCurrentFolder).toBe(true)
     expect(result.folders).toEqual([{ path: 'Plaene', existingId: 'f2' }])
     expect(result.files[0].targetPath).toBe('Plaene')
@@ -128,66 +126,149 @@ describe('buildFolderUploadPlan — the folders', () => {
 })
 
 describe('buildFolderUploadPlan — what happens to each file', () => {
-  it('is new when the project has no document of that name', () => {
-    const result = plan({ files: [pathed('Wohnbau/EG.pdf')] })
-    expect(result.files[0].action).toBe('new')
-    expect(result.counts.uploading).toBe(1)
-  })
-
-  it('is an update when a document of that name exists', () => {
+  it('is an update when the folder it lands in holds a document of that name', () => {
     const result = plan({
       files: [pathed('Wohnbau/EG.pdf')],
-      documents: [doc({ id: 'd1', filename: 'EG.pdf' })],
+      documents: [doc({ id: 'd1', filename: 'EG.pdf', folderId: 'f1' })],
+      folders: [folder('f1', 'Wohnbau')],
     })
-    expect(result.files[0]).toMatchObject({ action: 'update', existingId: 'd1' })
+    expect(result.files[0]).toMatchObject({
+      action: 'update',
+      existingId: 'd1',
+      conflict: { within: 'folder', choice: 'replace', keepBothAs: 'EG 2.pdf' },
+      onConflict: 'replace',
+    })
   })
 
-  it('matches by filename across the WHOLE project, because the server does', () => {
-    // The document sits in a different folder from the one the tree puts it in.
-    // Matching per folder would promise a second `EG.pdf`, and the unique index
-    // on (organization, collection, filename) would refuse to give one.
+  it('matches by name only inside the target folder: the same name in another folder is another document', () => {
     const result = plan({
       files: [pathed('Wohnbau/Plaene/EG.pdf')],
       documents: [doc({ id: 'd1', filename: 'EG.pdf', folderId: 'elsewhere' })],
       folders: [folder('f1', 'Wohnbau'), folder('f2', 'Wohnbau/Plaene', 'f1')],
     })
-    expect(result.files[0]).toMatchObject({
-      action: 'update',
-      existingId: 'd1',
-      refiledFromFolderId: 'elsewhere',
-    })
-    expect(result.counts.refiled).toBe(1)
+    expect(result.files[0].action).toBe('new')
+    expect(result.files[0].existingId).toBeUndefined()
+    expect(result.files[0].onConflict).toBeUndefined()
+    expect(filesToUpload(result).map((planned) => planned.file.name)).toEqual(['EG.pdf'])
   })
 
-  it('leaves a machine-authored row alone — a person is not correcting Piloti', () => {
+  it('counts the project root as a folder of its own', () => {
+    const atRoot = plan({ files: [new File(['x'], 'EG.pdf')], documents: [doc({ id: 'd1', filename: 'EG.pdf' })] })
+    const inFolder = plan({
+      files: [new File(['x'], 'EG.pdf')],
+      documents: [doc({ id: 'd1', filename: 'EG.pdf' })],
+      folders: [folder('f1', 'Plaene')],
+      currentFolderId: 'f1',
+    })
+    expect(atRoot.files[0].action).toBe('update')
+    expect(inFolder.files[0].action).toBe('new')
+  })
+
+  it('finds nothing in a folder the drop has still to create', () => {
     const result = plan({
-      files: [pathed('Wohnbau/Bericht.pdf')],
-      documents: [doc({ id: 'd1', filename: 'Bericht.pdf', authoredBy: 'agent' })],
+      files: [pathed('Neu/EG.pdf')],
+      documents: [doc({ id: 'd1', filename: 'EG.pdf', folderId: null })],
     })
     expect(result.files[0].action).toBe('new')
   })
 
-  it('refuses to pick a winner when one drop carries a filename twice', () => {
+  it('makes a file under the name a document of the agent shows its next Fassung, as the server does', () => {
+    const result = plan({
+      files: [new File(['x'], 'Protokoll.md')],
+      documents: [doc({ id: 'd1', filename: 'generated/d1/protokoll-2026-12-15.md', displayName: 'Protokoll.md', authoredBy: 'agent' })],
+    })
+    expect(result.files[0]).toMatchObject({ action: 'update', existingId: 'd1' })
+  })
+
+  it('plans two files of one name in different folders of one drop as two documents', () => {
     const result = plan({
       files: [pathed('Wohnbau/A/Deckblatt.pdf'), pathed('Wohnbau/B/Deckblatt.pdf')],
     })
-    // A project holds one document per filename. Uploading both means one
-    // overwriting the other, silently — which is the loss this reports instead.
-    expect(result.files.map((f) => f.action)).toEqual(['collision', 'collision'])
-    expect(result.counts.uploading).toBe(0)
+    expect(result.files.map((f) => f.action)).toEqual(['new', 'new'])
+    expect(result.files.every((f) => f.conflict === undefined && f.onConflict === undefined)).toBe(true)
+    expect(result.counts.uploading).toBe(2)
+  })
+
+  it('groups equal names in the SAME folder of one drop, and keeps both under the next free name', () => {
+    const first = pathed('Wohnbau/A/Deckblatt.pdf')
+    const second = pathed('Wohnbau/A/deckblatt.PDF')
+    const result = plan({ files: [first, second] })
+
+    expect(result.files[0]).toMatchObject({ action: 'new', onConflict: 'keep_both' })
+    expect(result.files[0].conflict).toBeUndefined()
+    expect(result.files[1]).toMatchObject({
+      action: 'collision',
+      conflict: { within: 'drop', choice: 'keep_both', keepBothAs: 'deckblatt 2.PDF' },
+      onConflict: 'keep_both',
+    })
+    expect(result.counts.uploading).toBe(2)
+    expect(filesToUpload(result).map((f) => f.file)).toEqual([first, second])
+  })
+
+  it('sends a drop duplicate the reader skips nowhere, and never as a replacement', () => {
+    const first = pathed('A/Plan.pdf')
+    const second = pathed('A/PLAN.pdf')
+    const skipped = plan({ files: [first, second], conflictChoices: new Map([[second, 'skip']]) })
+    const replaced = plan({ files: [first, second], conflictChoices: new Map([[second, 'replace']]) })
+
+    expect(skipped.files[1]).toMatchObject({ action: 'collision', conflict: { choice: 'skip' } })
+    expect(skipped.files[1].onConflict).toBeUndefined()
+    expect(filesToUpload(skipped).map((f) => f.file)).toEqual([first])
+    expect(skipped.counts).toMatchObject({ uploading: 1, skipped: 1 })
+    expect(replaced.files[1]).toMatchObject({ conflict: { choice: 'keep_both' }, onConflict: 'keep_both' })
+  })
+})
+
+describe('buildFolderUploadPlan — a drop of hundreds of repeated names (feld72, 1,881 files)', () => {
+  it('plans every one of 250 name pairs across two folders for upload', () => {
+    const files = Array.from({ length: 250 }, (_, i) => `Plan-${String(i + 1).padStart(3, '0')}.pdf`).flatMap((name) => [
+      pathed(`Projekt/A/${name}`),
+      pathed(`Projekt/B/${name}`),
+    ])
+    const result = plan({ files })
+
+    expect(result.counts.collision).toBe(0)
+    expect(result.counts.uploading).toBe(500)
+    expect(filesToUpload(result)).toHaveLength(500)
+    expect(needsUploadDecision(result)).toBe(false)
+  })
+
+  it('plans the whole 1,881-file tree, its 496 repeated names included, for upload', () => {
+    const repeated = Array.from({ length: 248 }, (_, i) => `Detail_${i + 1}.pdf`).flatMap((name, i) => [
+      pathed(`feld72/0${i % 7}_Planung/Bestand/${name}`),
+      pathed(`feld72/0${i % 7}_Planung/Entwurf/${name}`),
+    ])
+    const unique = Array.from({ length: 1_881 - repeated.length }, (_, i) =>
+      pathed(`feld72/${String(i % 23).padStart(2, '0')}_Ordner/Unterordner_${i % 5}/Datei_${i + 1}.pdf`),
+    )
+    const result = plan({ files: [...repeated, ...unique] })
+
+    expect(repeated).toHaveLength(496)
+    expect(result.files).toHaveLength(1_881)
+    expect(result.files.filter((f) => f.action !== 'new')).toEqual([])
+    expect(filesToUpload(result)).toHaveLength(1_881)
+  })
+
+  it('against a project that already holds the tree once, replaces each document in its own folder only', () => {
+    const names = Array.from({ length: 250 }, (_, i) => `Plan-${String(i + 1).padStart(3, '0')}.pdf`)
+    const files = names.flatMap((name) => [pathed(`A/${name}`), pathed(`B/${name}`)])
+    const result = plan({
+      files,
+      folders: [folder('fa', 'A'), folder('fb', 'B')],
+      documents: names.map((name, i) => doc({ id: `a-${i}`, filename: name, folderId: 'fa' })),
+    })
+
+    const inA = result.files.filter((f) => f.targetPath === 'A')
+    const inB = result.files.filter((f) => f.targetPath === 'B')
+    expect(inA.every((f) => f.action === 'update' && f.existingId === `a-${names.indexOf(f.file.name)}`)).toBe(true)
+    expect(inB.every((f) => f.action === 'new' && f.existingId === undefined)).toBe(true)
+    expect(filesToUpload(result)).toHaveLength(500)
   })
 })
 
 describe('buildFolderUploadPlan — the names a document answers to', () => {
-  /*
-   * THE DEFECT THIS SUITE EXISTS FOR.
-   *
-   * macOS stores filenames decomposed. A folder matched (that comparison was
-   * already normalized) and then every file inside it came back `new`, so the
-   * one gesture this feature exists to serve — a büro re-syncing an Einreichung
-   * off the office Mac — re-uploaded the entire corpus and, because the server
-   * compared raw too, put a second copy of every document beside the first.
-   */
+  const statik = [folder('f-statik', 'Statik')]
+
   it('matches a decomposed name against the composed one already stored', () => {
     const composed = 'Pr\u00fcfbericht.pdf'
     const decomposed = 'Pru\u0308fbericht.pdf'
@@ -195,7 +276,8 @@ describe('buildFolderUploadPlan — the names a document answers to', () => {
 
     const result = plan({
       files: [pathed(`Statik/${decomposed}`)],
-      documents: [doc({ id: 'd1', filename: composed })],
+      folders: statik,
+      documents: [doc({ id: 'd1', filename: composed, folderId: 'f-statik' })],
     })
 
     expect(result.files[0].action).toBe('update')
@@ -203,17 +285,18 @@ describe('buildFolderUploadPlan — the names a document answers to', () => {
     expect(result.counts.new).toBe(0)
   })
 
-  it('counts two Unicode spellings of one name inside a drop as one collision', () => {
+  it('counts two Unicode spellings of one name in one folder of a drop as one group', () => {
     const result = plan({
-      files: [pathed('A/Pr\u00fcfung.pdf'), pathed('B/Pru\u0308fung.pdf')],
+      files: [pathed('A/Pr\u00fcfung.pdf'), pathed('A/Pru\u0308fung.pdf')],
     })
-    expect(result.files.map((file) => file.action)).toEqual(['collision', 'collision'])
+    expect(result.files.map((file) => file.action)).toEqual(['new', 'collision'])
   })
 
   it('names the document a row will replace when the project calls it something else', () => {
     const result = plan({
       files: [pathed('Statik/Deckblatt.pdf')],
-      documents: [doc({ id: 'd1', filename: 'Deckblatt.pdf', displayName: 'Statik — Deckblatt' })],
+      folders: statik,
+      documents: [doc({ id: 'd1', filename: 'Deckblatt.pdf', displayName: 'Statik — Deckblatt', folderId: 'f-statik' })],
     })
     expect(result.files[0].action).toBe('update')
     expect(result.files[0].existingName).toBe('Statik — Deckblatt')
@@ -222,157 +305,98 @@ describe('buildFolderUploadPlan — the names a document answers to', () => {
   it('says nothing about the name when it is the one in the drop', () => {
     const result = plan({
       files: [pathed('Statik/Deckblatt.pdf')],
-      documents: [doc({ id: 'd1', filename: 'Deckblatt.pdf' })],
+      folders: statik,
+      documents: [doc({ id: 'd1', filename: 'Deckblatt.pdf', folderId: 'f-statik' })],
     })
     expect(result.files[0].existingName).toBeUndefined()
   })
 
-  /*
-   * A match the SERVER would not make. Uploading it adds a second copy rather
-   * than replacing anything, so calling it an update would be a promise the
-   * upload cannot keep — and calling it new is how a project ends up holding
-   * one document twice.
-   */
-  it('reports a file that differs only in case as already here, and does not send it', () => {
+  it('holds a file that differs only in case as the same name, as APFS and NTFS do', () => {
     const result = plan({
       files: [pathed('Statik/DECKBLATT.pdf')],
-      documents: [doc({ id: 'd1', filename: 'Deckblatt.pdf' })],
+      folders: statik,
+      documents: [doc({ id: 'd1', filename: 'Deckblatt.pdf', folderId: 'f-statik' })],
     })
-    expect(result.files[0].action).toBe('duplicate')
-    expect(result.files[0].existingName).toBe('Deckblatt.pdf')
-    expect(result.counts.uploading).toBe(0)
-    expect(filesToUpload(result, true)).toEqual([])
+    expect(result.files[0]).toMatchObject({
+      action: 'update',
+      existingId: 'd1',
+      existingName: 'Deckblatt.pdf',
+      conflict: { within: 'folder', choice: 'replace', keepBothAs: 'DECKBLATT 2.pdf' },
+    })
   })
 
-  it('recognizes a file named after the rename somebody gave the document', () => {
+  it('holds a name the document was renamed to, as the server does', () => {
     const result = plan({
       files: [pathed('Statik/Statikbericht 2026.pdf')],
-      documents: [doc({ id: 'd1', filename: 'sb-final-v3.pdf', displayName: 'Statikbericht 2026.pdf' })],
+      folders: statik,
+      documents: [
+        doc({ id: 'd1', filename: 'sb-final-v3.pdf', displayName: 'Statikbericht 2026.pdf', folderId: 'f-statik' }),
+      ],
     })
-    expect(result.files[0].action).toBe('duplicate')
-    expect(result.files[0].existingId).toBe('d1')
+    expect(result.files[0]).toMatchObject({ action: 'update', existingId: 'd1' })
   })
 
-  /*
-   * `origin_path` is not an alias. Its last segment is the filename the row
-   * already carries, so it can only match what the identity key matched first
-   * — and a looser key that adds nothing can still hold back a file somebody
-   * meant to upload.
-   */
   it('does not hold back a file that merely shares a name with somebody\'s origin path', () => {
     const result = plan({
       files: [pathed('Statik/EG.pdf')],
-      documents: [doc({ id: 'd1', filename: 'EG (1).pdf', originPath: 'Wohnbau/Statik/EG.pdf' })],
+      folders: statik,
+      documents: [doc({ id: 'd1', filename: 'EG (1).pdf', originPath: 'Wohnbau/Statik/EG.pdf', folderId: 'f-statik' })],
     })
     expect(result.files[0].action).toBe('new')
   })
 
-  it('prefers the real identity over a looser one', () => {
+  it('prefers the exact name over a looser one', () => {
     const result = plan({
       files: [pathed('Statik/Bericht.pdf')],
+      folders: statik,
       documents: [
-        doc({ id: 'alias', filename: 'BERICHT.pdf' }),
-        doc({ id: 'exact', filename: 'Bericht.pdf' }),
+        doc({ id: 'renamed', filename: 'x.pdf', displayName: 'Bericht.pdf', folderId: 'f-statik' }),
+        doc({ id: 'alias', filename: 'BERICHT.pdf', folderId: 'f-statik' }),
+        doc({ id: 'exact', filename: 'Bericht.pdf', folderId: 'f-statik' }),
       ],
     })
     expect(result.files[0].action).toBe('update')
     expect(result.files[0].existingId).toBe('exact')
   })
-})
 
-describe('buildFolderUploadPlan — the documents that only have to move', () => {
-  /*
-   * An unchanged document sends no bytes, so nothing about the upload puts it
-   * where the tree says it belongs. Without a move of its own, "the folder
-   * structure is recreated" is false for exactly the files a re-sync is mostly
-   * made of.
-   */
-  it('moves an unchanged document that is filed somewhere else', () => {
-    const files = [pathed('Statik/EG.pdf')]
+  it('suggests a name for keeping both that is free in that folder, past the names the drop brings along', () => {
     const result = plan({
-      files,
-      folders: [folder('f-statik', 'Statik')],
+      files: [pathed('Statik/Plan.pdf'), pathed('Statik/Plan 3.pdf')],
+      folders: statik,
       documents: [
-        doc({ id: 'd1', filename: 'EG.pdf', folderId: null, contentHash: 'sha256:aa' }),
+        doc({ id: 'd1', filename: 'Plan.pdf', folderId: 'f-statik' }),
+        doc({ id: 'd2', filename: 'Plan 2.pdf', folderId: 'f-statik' }),
+        doc({ id: 'other', filename: 'Plan 4.pdf', folderId: 'elsewhere' }),
       ],
-      digests: new Map([[files[0], 'sha256:aa']]),
     })
-    expect(result.files[0].action).toBe('unchanged')
-    expect(result.moves).toEqual([{ documentId: 'd1', targetPath: 'Statik' }])
-    expect(result.counts.moving).toBe(1)
-    expect(result.counts.uploading).toBe(0)
+    expect(result.files[0].conflict?.keepBothAs).toBe('Plan 4.pdf')
   })
 
-  /*
-   * Re-uploading a file whose reading failed, or that was never read, is how a
-   * person retries it, and the server accepts it (`placeUpload`). A plan that
-   * called those bytes "unchanged" made the retry impossible from the upload
-   * dialog. A copy being read or held stays "unchanged": sending it again would
-   * read it twice, or be refused as the replacement of a held file.
-   */
-  it.each([
-    ['failed', 'update'],
-    ['error', 'update'],
-    ['uploaded', 'update'],
-    ['completed', 'unchanged'],
-    ['pending', 'unchanged'],
-    ['quarantined', 'unchanged'],
-  ])('plans identical bytes over a %s copy as %s', (status, action) => {
-    const files = [pathed('EG.pdf')]
+  it('takes the reader\'s answer for a held name, and sends it with the file', () => {
+    const files = [pathed('Statik/A.pdf'), pathed('Statik/B.pdf'), pathed('Statik/C.pdf')]
     const result = plan({
       files,
-      documents: [doc({ id: 'd1', filename: 'EG.pdf', status, contentHash: 'sha256:aa' })],
-      digests: new Map([[files[0], 'sha256:aa']]),
+      folders: statik,
+      documents: ['A.pdf', 'B.pdf', 'C.pdf'].map((name) => doc({ id: name, filename: name, folderId: 'f-statik' })),
+      conflictChoices: new Map([
+        [files[1], 'keep_both'],
+        [files[2], 'skip'],
+      ]),
     })
-    expect(result.files[0].action).toBe(action)
-  })
-
-  it('leaves an unchanged document that is already in the right folder alone', () => {
-    const files = [pathed('Statik/EG.pdf')]
-    const result = plan({
-      files,
-      folders: [folder('f-statik', 'Statik')],
-      documents: [
-        doc({ id: 'd1', filename: 'EG.pdf', folderId: 'f-statik', contentHash: 'sha256:aa' }),
-      ],
-      digests: new Map([[files[0], 'sha256:aa']]),
-    })
-    expect(result.moves).toEqual([])
-    expect(result.counts.moving).toBe(0)
-  })
-
-  /*
-   * The folder the document is moving INTO may not exist yet, and a folder that
-   * has still to be created cannot already hold it. Reading the unresolved id
-   * as "the project root" is how a re-file into a new folder went uncounted —
-   * and would have sent the document to the root instead of into the folder.
-   */
-  it('moves an unchanged document into a folder the tree has still to create', () => {
-    const files = [pathed('Neu/EG.pdf')]
-    const result = plan({
-      files,
-      folders: [],
-      documents: [doc({ id: 'd1', filename: 'EG.pdf', folderId: null, contentHash: 'sha256:aa' })],
-      digests: new Map([[files[0], 'sha256:aa']]),
-    })
-    expect(result.moves).toEqual([{ documentId: 'd1', targetPath: 'Neu' }])
-  })
-
-  it('counts a re-filed update as a re-file and not as a move — the upload does it', () => {
-    const result = plan({
-      files: [pathed('Statik/EG.pdf')],
-      folders: [folder('f-statik', 'Statik')],
-      documents: [doc({ id: 'd1', filename: 'EG.pdf', folderId: null })],
-    })
-    expect(result.counts.refiled).toBe(1)
-    expect(result.counts.moving).toBe(0)
-    expect(result.moves).toEqual([])
+    expect(result.files.map((f) => [f.conflict?.choice, f.onConflict])).toEqual([
+      ['replace', 'replace'],
+      ['keep_both', 'keep_both'],
+      ['skip', undefined],
+    ])
+    expect(filesToUpload(result).map((f) => f.file)).toEqual(files.slice(0, 2))
+    expect(result.counts).toMatchObject({ update: 3, skipped: 1, uploading: 2 })
   })
 })
 
 describe('buildFolderUploadPlan — the delta', () => {
   const digestA = `sha256:${'a'.repeat(64)}`
   const digestB = `sha256:${'b'.repeat(64)}`
+  const w = [folder('f-w', 'W')]
 
   it('asks for a digest only where "unchanged" is possible at all', () => {
     const sameNameSameSize = pathed('W/EG.pdf', 100)
@@ -382,15 +406,14 @@ describe('buildFolderUploadPlan — the delta', () => {
 
     const result = plan({
       files: [sameNameSameSize, sameNameOtherSize, noStoredDigest, brandNew],
+      folders: w,
       documents: [
-        doc({ id: 'd1', filename: 'EG.pdf', fileSize: 100, contentHash: digestA }),
-        doc({ id: 'd2', filename: 'OG.pdf', fileSize: 999, contentHash: digestA }),
-        doc({ id: 'd3', filename: 'DG.pdf', fileSize: 100, contentHash: null }),
+        doc({ id: 'd1', filename: 'EG.pdf', fileSize: 100, contentHash: digestA, folderId: 'f-w' }),
+        doc({ id: 'd2', filename: 'OG.pdf', fileSize: 999, contentHash: digestA, folderId: 'f-w' }),
+        doc({ id: 'd3', filename: 'DG.pdf', fileSize: 100, contentHash: null, folderId: 'f-w' }),
       ],
     })
 
-    // A different size is already an answer; a row with no digest predates the
-    // column and cannot say. Neither is worth reading a file into memory for.
     expect(result.hashCandidates).toEqual([sameNameSameSize])
   })
 
@@ -400,10 +423,10 @@ describe('buildFolderUploadPlan — the delta', () => {
     const input: FolderUploadPlanInput = {
       files: [unchanged, changed],
       documents: [
-        doc({ id: 'd1', filename: 'EG.pdf', fileSize: 100, contentHash: digestA }),
-        doc({ id: 'd2', filename: 'OG.pdf', fileSize: 100, contentHash: digestA }),
+        doc({ id: 'd1', filename: 'EG.pdf', fileSize: 100, contentHash: digestA, folderId: 'f-w' }),
+        doc({ id: 'd2', filename: 'OG.pdf', fileSize: 100, contentHash: digestA, folderId: 'f-w' }),
       ],
-      folders: [],
+      folders: w,
       currentFolderId: null,
       digests: new Map([
         [unchanged, digestA],
@@ -414,19 +437,16 @@ describe('buildFolderUploadPlan — the delta', () => {
     const result = buildFolderUploadPlan(input)
     expect(result.files.map((f) => f.action)).toEqual(['unchanged', 'update'])
     expect(result.counts.unchanged).toBe(1)
-    expect(filesToUpload(result, true).map((f) => f.file)).toEqual([changed])
+    expect(filesToUpload(result).map((f) => f.file)).toEqual([changed])
   })
 
   it('treats a digest it could not compute as changed, never as unchanged', () => {
     const unreadable = pathed('W/EG.pdf', 100)
     const result = buildFolderUploadPlan({
       files: [unreadable],
-      documents: [doc({ id: 'd1', filename: 'EG.pdf', fileSize: 100, contentHash: digestA })],
-      folders: [],
+      documents: [doc({ id: 'd1', filename: 'EG.pdf', fileSize: 100, contentHash: digestA, folderId: 'f-w' })],
+      folders: w,
       currentFolderId: null,
-      // Hashing ran and this file is absent from the answers — `crypto.subtle`
-      // refused it, or it moved since it was picked. "I do not know" must read
-      // as changed: the other way silently drops a corrected plan.
       digests: new Map(),
     })
     expect(result.files[0].action).toBe('update')
@@ -434,23 +454,22 @@ describe('buildFolderUploadPlan — the delta', () => {
 })
 
 describe('countPlan / filesToUpload', () => {
-  it('drops the updates from both the count and the batch when the reader declines them', () => {
-    const result = plan({
-      files: [pathed('W/New.pdf'), pathed('W/EG.pdf')],
-      documents: [doc({ id: 'd1', filename: 'EG.pdf' })],
-    })
+  it('drops a skipped update from both the count and the batch', () => {
+    const files = [pathed('W/New.pdf'), pathed('W/EG.pdf')]
+    const input = {
+      files,
+      folders: [folder('f-w', 'W')],
+      documents: [doc({ id: 'd1', filename: 'EG.pdf', folderId: 'f-w' })],
+    }
+    const replaced = plan(input)
+    const skipped = plan({ ...input, conflictChoices: new Map([[files[1], 'skip']]) })
 
-    expect(countPlan(result.files, result.folders, true).uploading).toBe(2)
-    expect(countPlan(result.files, result.folders, false).uploading).toBe(1)
-    expect(filesToUpload(result, false).map((f) => f.file.name)).toEqual(['New.pdf'])
+    expect(countPlan(replaced.files, replaced.folders).uploading).toBe(2)
+    expect(countPlan(skipped.files, skipped.folders).uploading).toBe(1)
+    expect(filesToUpload(skipped).map((f) => f.file.name)).toEqual(['New.pdf'])
   })
 })
 
-/**
- * LOOSE FILES take the same plan (U1): a picked or dropped file whose name the
- * shelf already holds is a new version of that document, and whether anybody
- * is asked must not depend on what one browser remembers.
- */
 describe('a loose file against the listing', () => {
   function loose(name: string, size = 100): File {
     const file = new File(['x'.repeat(size)], name, { type: 'application/pdf' })
@@ -468,11 +487,10 @@ describe('a loose file against the listing', () => {
 
     expect(result.folders).toEqual([])
     expect(result.files[0]).toMatchObject({ action: 'update', existingId: 'd1', targetPath: '' })
-    expect(result.files[0].refiledFromFolderId).toBeUndefined()
     expect(needsUploadDecision(result)).toBe(true)
   })
 
-  it('says when the document lives in another folder than the one the reader drops into', () => {
+  it('is a document of its own when the name lives in another folder than the one the reader drops into', () => {
     const result = plan({
       files: [loose('EG.pdf')],
       documents: [doc({ id: 'd1', filename: 'EG.pdf', folderId: 'f1' })],
@@ -480,15 +498,7 @@ describe('a loose file against the listing', () => {
       currentFolderId: 'f2',
     })
 
-    expect(result.files[0]).toMatchObject({ action: 'update', refiledFromFolderId: 'f1' })
-  })
-
-  it('needs no decision when nothing on the shelf shares a name', () => {
-    const result = plan({
-      files: [loose('Neu.pdf'), loose('Auch-neu.pdf')],
-      documents: [doc({ id: 'd1', filename: 'EG.pdf' })],
-    })
-
+    expect(result.files[0].action).toBe('new')
     expect(needsUploadDecision(result)).toBe(false)
   })
 
@@ -502,21 +512,16 @@ describe('a loose file against the listing', () => {
     expect(needsUploadDecision(result)).toBe(true)
   })
 
-  it('ignores a machine-authored row of the same name, as the server does', () => {
+  it('asks when a document of the agent shows the same name, as the server does', () => {
     const result = plan({
-      files: [loose('Bericht.pdf')],
-      documents: [doc({ id: 'a1', filename: 'Bericht.pdf', authoredBy: 'agent' })],
+      files: [loose('Protokoll.md')],
+      documents: [doc({ id: 'a1', filename: 'generated/a1/protokoll-2026-12-15.md', displayName: 'Protokoll.md', authoredBy: 'agent' })],
     })
 
-    expect(needsUploadDecision(result)).toBe(false)
+    expect(needsUploadDecision(result)).toBe(true)
   })
 })
 
-/**
- * The server versions a same-name document whatever its lifecycle, so the
- * name probe returns archived matches too — and the plan has to say which
- * they are, because the new version stays out of the listing with them.
- */
 describe('buildFolderUploadPlan — an archived match', () => {
   it('marks an update of an archived document', () => {
     const result = plan({
@@ -524,22 +529,6 @@ describe('buildFolderUploadPlan — an archived match', () => {
       documents: [{ ...doc({ id: 'd1', filename: 'EG.pdf' }), lifecycle: 'archived' }],
     })
     expect(result.files[0]).toMatchObject({ action: 'update', existingId: 'd1', existingArchived: true })
-  })
-
-  it('marks a recognised-by-alias archived document', () => {
-    const result = plan({
-      files: [new File(['x'], 'eg.pdf')],
-      documents: [{ ...doc({ id: 'd1', filename: 'EG.pdf' }), lifecycle: 'archived' }],
-    })
-    expect(result.files[0]).toMatchObject({ action: 'duplicate', existingArchived: true })
-  })
-
-  it('leaves an active match unmarked', () => {
-    const result = plan({
-      files: [new File(['x'.repeat(50)], 'EG.pdf')],
-      documents: [doc({ id: 'd1', filename: 'EG.pdf' })],
-    })
-    expect(result.files[0]).not.toHaveProperty('existingArchived')
   })
 
   it('plans against a name-probe row, which carries only what matching needs', () => {
@@ -554,7 +543,6 @@ describe('buildFolderUploadPlan — an archived match', () => {
           contentHash: null,
           status: 'completed',
           folderId: null,
-          authoredBy: 'user',
           lifecycle: 'active',
         },
       ],
@@ -563,11 +551,6 @@ describe('buildFolderUploadPlan — an archived match', () => {
   })
 })
 
-/**
- * ADR-0086: what the office's upload screening names is shown in the plan and
- * never sent — not the file, and not the folder it would have created — unless
- * the reader releases that one file.
- */
 describe('buildFolderUploadPlan — upload screening', () => {
   const screening = { policy: SUGGESTED_SCREENING_POLICY, basePath: null }
 
@@ -580,12 +563,11 @@ describe('buildFolderUploadPlan — upload screening', () => {
     expect(excluded?.screening).toEqual([{ term: 'Personal', segment: 'Personalakten', kind: 'folder' }])
     expect(result.folders.map((planned) => planned.path)).toEqual(['Büro', 'Büro/Pläne'])
     expect(result.counts.excluded).toBe(1)
-    expect(filesToUpload(result, true).map((planned) => planned.file)).not.toContain(payslip)
+    expect(filesToUpload(result).map((planned) => planned.file)).not.toContain(payslip)
     expect(needsUploadDecision(result)).toBe(true)
   })
 
   it('screens what a ZIP holds by its path inside the archive, as a dropped folder (#850)', async () => {
-    // The archive is unpacked in the browser; nothing of it leaves before the plan.
     const { zipSync, strToU8 } = await import('fflate')
     const bytes = zipSync({
       'Büro/Pläne/EG.pdf': strToU8('plan'),
@@ -619,7 +601,7 @@ describe('buildFolderUploadPlan — upload screening', () => {
     expect(result.files[0]).toMatchObject({ action: 'new', screeningReleased: true })
     expect(result.files[0]?.screening?.length).toBeGreaterThan(0)
     expect(result.folders.map((planned) => planned.path)).toEqual(['Projekt', 'Projekt/Verträge'])
-    expect(filesToUpload(result, true)).toHaveLength(1)
+    expect(filesToUpload(result)).toHaveLength(1)
   })
 
   it('does not let an excluded file collide with an admitted one of the same name', () => {
@@ -627,11 +609,6 @@ describe('buildFolderUploadPlan — upload screening', () => {
     const plan2 = pathed('A/Rechnungen/Deckblatt.pdf')
     const result = plan({ files: [plan1, plan2], screening })
     expect(result.files.map((file) => file.action)).toEqual(['new', 'excluded'])
-  })
-
-  it('screens nothing when no policy is handed in', () => {
-    const result = plan({ files: [pathed('X/Rechnungen/a.pdf')] })
-    expect(result.files[0]?.action).toBe('new')
   })
 
   it('screens the folders on disk a file came from, and plans no folder for it', () => {
@@ -644,16 +621,16 @@ describe('buildFolderUploadPlan — upload screening', () => {
   })
 })
 
-/** An answer of the Fassung probe (`name-probe-types.ts`) for one dropped name. */
 function offer(
   name: string,
   candidates: Array<{ id: string; filename: string; label?: string; displayName?: string | null }>,
-  overrides: { newer?: boolean; unambiguous?: boolean } = {},
+  overrides: { newer?: boolean; higherIndex?: boolean; unambiguous?: boolean } = {},
 ) {
   return {
     name,
     candidates: candidates.map((candidate) => ({ label: '', displayName: null, ...candidate })),
     newer: overrides.newer ?? true,
+    higherIndex: overrides.higherIndex ?? overrides.newer ?? true,
     unambiguous: overrides.unambiguous ?? candidates.length === 1,
   }
 }
@@ -663,7 +640,7 @@ describe('buildFolderUploadPlan — Fassungen across names (ADR-0099)', () => {
 
   it('attaches the offer to a new file and ticks it when the match is unambiguous', () => {
     const file = new File(['x'], 'EG_Grundriss_Index_C.pdf')
-    const result = plan({ files: [file], revisionOffers: new Map([[file.name, offer(file.name, [B])]]) })
+    const result = plan({ files: [file], revisionOffers: new Map([[file, offer(file.name, [B])]]) })
 
     expect(result.files[0].action).toBe('new')
     expect(result.files[0].revisionOf).toMatchObject({
@@ -677,7 +654,7 @@ describe('buildFolderUploadPlan — Fassungen across names (ADR-0099)', () => {
     const file = new File(['x'], 'EG_Grundriss_Index_C.pdf')
     const result = plan({
       files: [file],
-      revisionOffers: new Map([[file.name, offer(file.name, [{ ...B, displayName: 'Grundriss EG' }])]]),
+      revisionOffers: new Map([[file, offer(file.name, [{ ...B, displayName: 'Grundriss EG' }])]]),
     })
 
     expect(result.files[0].revisionOf?.of.name).toBe('Grundriss EG')
@@ -686,7 +663,7 @@ describe('buildFolderUploadPlan — Fassungen across names (ADR-0099)', () => {
   it('leaves an ambiguous offer unticked, and takes the newest candidate as the one it is about', () => {
     const file = new File(['x'], 'EG_Grundriss_Index_C.pdf')
     const other = { id: 'a', filename: 'EG_Grundriss_Index_A.pdf' }
-    const result = plan({ files: [file], revisionOffers: new Map([[file.name, offer(file.name, [B, other])]]) })
+    const result = plan({ files: [file], revisionOffers: new Map([[file, offer(file.name, [B, other])]]) })
 
     expect(result.files[0].revisionOf).toMatchObject({ of: { id: 'b' }, unambiguous: false, chosen: false })
   })
@@ -695,7 +672,7 @@ describe('buildFolderUploadPlan — Fassungen across names (ADR-0099)', () => {
     const file = new File(['x'], 'EG_Grundriss_Index_A.pdf')
     const result = plan({
       files: [file],
-      revisionOffers: new Map([[file.name, offer(file.name, [B], { newer: false, unambiguous: false })]]),
+      revisionOffers: new Map([[file, offer(file.name, [B], { newer: false, unambiguous: false })]]),
     })
 
     expect(result.files[0].revisionOf).toMatchObject({ newer: false, chosen: false })
@@ -704,12 +681,12 @@ describe('buildFolderUploadPlan — Fassungen across names (ADR-0099)', () => {
   it('takes the reader’s tick over the default, and their pick among the candidates', () => {
     const file = new File(['x'], 'EG_Grundriss_Index_C.pdf')
     const other = { id: 'a', filename: 'EG_Grundriss_Index_A.pdf' }
-    const input = { files: [file], revisionOffers: new Map([[file.name, offer(file.name, [B, other])]]) }
+    const input = { files: [file], revisionOffers: new Map([[file, offer(file.name, [B, other])]]) }
 
     expect(plan({ ...input, revisionChoices: new Map([[file, { chosen: true }]]) }).files[0].revisionOf?.chosen).toBe(true)
     const picked = plan({ ...input, revisionChoices: new Map([[file, { targetId: 'a', chosen: true }]]) }).files[0]
     expect(picked.revisionOf).toMatchObject({ of: { id: 'a' }, chosen: true })
-    expect(plan({ files: [file], revisionOffers: new Map([[file.name, offer(file.name, [B])]]), revisionChoices: new Map([[file, { chosen: false }]]) }).files[0].revisionOf?.chosen).toBe(false)
+    expect(plan({ files: [file], revisionOffers: new Map([[file, offer(file.name, [B])]]), revisionChoices: new Map([[file, { chosen: false }]]) }).files[0].revisionOf?.chosen).toBe(false)
   })
 
   it('offers nothing to a file whose name the shelf already holds: that is a new version (ADR-0054)', () => {
@@ -717,7 +694,7 @@ describe('buildFolderUploadPlan — Fassungen across names (ADR-0099)', () => {
     const result = plan({
       files: [file],
       documents: [doc({ id: 'c', filename: 'EG_Grundriss_Index_C.pdf', fileSize: 999 })],
-      revisionOffers: new Map([[file.name, offer(file.name, [B])]]),
+      revisionOffers: new Map([[file, offer(file.name, [B])]]),
     })
 
     expect(result.files[0].action).toBe('update')
@@ -728,9 +705,10 @@ describe('buildFolderUploadPlan — Fassungen across names (ADR-0099)', () => {
     const file = pathed('Export/EG_Grundriss_Index_C.pdf', 100)
     const result = plan({
       files: [file],
-      documents: [doc({ id: 'c', filename: 'EG_Grundriss_Index_C.pdf', fileSize: 100, contentHash: 'sha-1' })],
+      folders: [folder('f-export', 'Export')],
+      documents: [doc({ id: 'c', filename: 'EG_Grundriss_Index_C.pdf', fileSize: 100, contentHash: 'sha-1', folderId: 'f-export' })],
       digests: new Map([[file, 'sha-1']]),
-      revisionOffers: new Map([[file.name, offer(file.name, [B])]]),
+      revisionOffers: new Map([[file, offer(file.name, [B])]]),
     })
 
     expect(result.files[0]).toMatchObject({ action: 'unchanged' })
@@ -742,7 +720,7 @@ describe('buildFolderUploadPlan — Fassungen across names (ADR-0099)', () => {
     const file = new File(['x'], 'Rechnung_Index_C.pdf')
     const result = plan({
       files: [file],
-      revisionOffers: new Map([[file.name, offer(file.name, [B])]]),
+      revisionOffers: new Map([[file, offer(file.name, [B])]]),
       screening: { policy: SUGGESTED_SCREENING_POLICY, basePath: null },
     })
 
@@ -755,8 +733,8 @@ describe('buildFolderUploadPlan — Fassungen across names (ADR-0099)', () => {
     const result = plan({
       files: [c, d],
       revisionOffers: new Map([
-        [c.name, offer(c.name, [B])],
-        [d.name, offer(d.name, [B])],
+        [c, offer(c.name, [B])],
+        [d, offer(d.name, [B])],
       ]),
     })
 
@@ -768,7 +746,7 @@ describe('buildFolderUploadPlan — Fassungen across names (ADR-0099)', () => {
   it('asks about a drop of loose files that only continue documents', () => {
     const file = new File(['x'], 'EG_Grundriss_Index_C.pdf')
     const without = plan({ files: [file] })
-    const withOffer = plan({ files: [file], revisionOffers: new Map([[file.name, offer(file.name, [B])]]) })
+    const withOffer = plan({ files: [file], revisionOffers: new Map([[file, offer(file.name, [B])]]) })
 
     expect(needsUploadDecision(without)).toBe(false)
     expect(needsUploadDecision(withOffer)).toBe(true)
@@ -776,21 +754,97 @@ describe('buildFolderUploadPlan — Fassungen across names (ADR-0099)', () => {
 
   it('counts a file filed as a Fassung like any new file, and uploads it', () => {
     const file = new File(['x'], 'EG_Grundriss_Index_C.pdf')
-    const result = plan({ files: [file], revisionOffers: new Map([[file.name, offer(file.name, [B])]]) })
+    const result = plan({ files: [file], revisionOffers: new Map([[file, offer(file.name, [B])]]) })
 
-    expect(filesToUpload(result, true).map((planned) => planned.file)).toEqual([file])
+    expect(filesToUpload(result).map((planned) => planned.file)).toEqual([file])
     expect(result.counts.new).toBe(1)
   })
 
   it('is a different outcome when the reader ticks another box', async () => {
     const { samePlanOutcome } = await import('./folder-upload-plan')
     const file = new File(['x'], 'EG_Grundriss_Index_C.pdf')
-    const offers = new Map([[file.name, offer(file.name, [B])]])
+    const offers = new Map([[file, offer(file.name, [B])]])
 
     const ticked = plan({ files: [file], revisionOffers: offers })
     const unticked = plan({ files: [file], revisionOffers: offers, revisionChoices: new Map([[file, { chosen: false }]]) })
 
     expect(samePlanOutcome(ticked, ticked)).toBe(true)
     expect(samePlanOutcome(ticked, unticked)).toBe(false)
+  })
+})
+
+describe('buildFolderUploadPlan — files the upload will refuse', () => {
+  const config: FileUploadConfig = {
+    acceptedTypes: '.pdf,.ifc',
+    acceptedMimeTypes: [],
+    maxFileSize: 1000,
+    maxIfcFileSize: 5000,
+    maxTotalSize: 100_000,
+    maxFileCount: 10,
+    imageUploadBlockedReason: 'vlm-unavailable',
+  }
+  const refusalOf = (file: File) => uploadRefusal(file, config)
+
+  it('marks an unaccepted type and an oversized file as refused, apart from the new ones', () => {
+    const result = plan({
+      refusalOf,
+      files: [pathed('Drop/a.pdf'), pathed('Drop/plan.dwg'), pathed('Drop/big.pdf', 2000), pathed('Drop/model.ifc', 2000)],
+    })
+    expect(result.files.map((file) => [file.file.name, file.action])).toEqual([
+      ['a.pdf', 'new'],
+      ['plan.dwg', 'refused'],
+      ['big.pdf', 'refused'],
+      ['model.ifc', 'new'],
+    ])
+    expect(result.counts).toMatchObject({ new: 2, refused: 2, uploading: 2 })
+    expect(result.files[1].refusal).toEqual({ code: 'INVALID_TYPE' })
+    expect(result.files[2].refusal).toEqual({ code: 'FILE_TOO_LARGE', limit: 1000 })
+  })
+
+  it('marks an empty file as refused for being empty, whatever its type would allow', () => {
+    const result = plan({ refusalOf, files: [pathed('Drop/a.pdf'), pathed('Drop/Tief/leer.pdf', 0), pathed('Drop/leer.dwg', 0)] })
+    expect(result.files.map((file) => [file.file.name, file.action, file.refusal])).toEqual([
+      ['a.pdf', 'new', undefined],
+      ['leer.pdf', 'refused', { code: 'FILE_EMPTY' }],
+      ['leer.dwg', 'refused', { code: 'INVALID_TYPE' }],
+    ])
+    expect(admittedFiles(result).map((file) => file.name)).toEqual(['a.pdf'])
+  })
+
+  it('names an image the environment cannot read as refused for its own reason', () => {
+    const result = plan({ refusalOf, files: [pathed('Drop/photo.jpg')] })
+    expect(result.files[0].refusal).toEqual({ code: 'INVALID_TYPE', reason: 'image-vlm-unavailable' })
+  })
+
+  it('refuses the files under a folder path the server would refuse, plans no folder for them, and keeps the rest', () => {
+    const deep = `Drop/${Array.from({ length: 12 }, (_, index) => `d${index}`).join('/')}`
+    const long = 'x'.repeat(121)
+    const files = [pathed('Drop/Statik/a.pdf'), pathed(`${deep}/b.pdf`), pathed('Drop/aux/Plan/c.pdf'), pathed(`Drop/${long}/d.pdf`)]
+    const result = plan({ files })
+    expect(result.files.map((file) => file.refusal)).toEqual([
+      undefined,
+      { code: 'FOLDER_PATH', reason: 'too_deep' },
+      { code: 'FOLDER_PATH', reason: 'reserved_name' },
+      { code: 'FOLDER_PATH', reason: 'name_too_long' },
+    ])
+    expect(filesToUpload(result).map((file) => file.file)).toEqual([files[0]])
+    expect(result.folders.map((each) => each.path)).toEqual(['Drop', 'Drop/Statik'])
+  })
+
+  it('creates no folder that would hold only refused files', () => {
+    const result = plan({
+      refusalOf,
+      files: [pathed('Drop/Docs/a.pdf'), pathed('Drop/CAD/plan.dwg'), pathed('Drop/CAD/Old/x.dwg')],
+    })
+    expect(result.folders.map((entry) => entry.path)).toEqual(['Drop', 'Drop/Docs'])
+    expect(result.counts.foldersCreated).toBe(2)
+  })
+
+  it('sends, probes and asks about none of the refused files', () => {
+    const files = [pathed('Drop/a.pdf'), pathed('Drop/plan.dwg')]
+    const result = plan({ refusalOf, files })
+    expect(filesToUpload(result).map((entry) => entry.file)).toEqual([files[0]])
+    expect(admittedFiles(result)).toEqual([files[0]])
+    expect(needsUploadDecision(plan({ refusalOf, files: [new File(['x'], 'notes.dwg')] }))).toBe(false)
   })
 })

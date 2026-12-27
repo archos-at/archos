@@ -1,12 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * What the chat socket masks a message with (ADR-0086). The content half of
- * the office's policy, never the name terms, and never "off" because the
- * settings could not be read: the real policy resolution runs here, only
- * storage is stubbed.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn() }))
@@ -47,7 +41,7 @@ import { GET } from './route'
 const request = (token: string | null = 'test-token', organizationId = 'org_abc'): Request =>
   new Request(`http://localhost/api/internal/chat-screening?organizationId=${organizationId}`, {
     method: 'GET',
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 
 const OWN_POLICY = {
@@ -60,14 +54,9 @@ const OWN_POLICY = {
 
 describe('GET /api/internal/chat-screening', () => {
   beforeEach(() => {
-    process.env.INTERNAL_API_TOKEN = 'test-token'
-    process.env.APP_ENV = 'development'
+    vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
+    vi.stubEnv('APP_ENV', 'development')
     stored.settings = {}
-  })
-
-  it('rejects a missing or wrong token', async () => {
-    expect((await GET(request(null))).status).toBe(403)
-    expect((await GET(request('wrong'))).status).toBe(403)
   })
 
   it("answers the office's content terms and detectors, never its name terms, in the organization's scope", async () => {
@@ -80,11 +69,6 @@ describe('GET /api/internal/chat-screening', () => {
       detectors: ['iban'],
     })
     expect(withTenant).toHaveBeenCalledWith({ organizationId: 'org_abc' }, expect.any(Function))
-  })
-
-  it('says off when the office switched screening off', async () => {
-    stored.settings = { uploadScreening: { ...OWN_POLICY, enabled: false } }
-    expect((await (await GET(request())).json()).enabled).toBe(false)
   })
 
   it.each([

@@ -1,4 +1,3 @@
-/** The right-side settings panel + the project Settings page. */
 export const settings = {
   title: 'Settings',
   loading: 'Loading settings …',
@@ -13,75 +12,52 @@ export const settings = {
     ariaLabel: 'Interface language',
   },
   openProfile: 'Open full profile',
-  /**
-   * The project Settings tier: one route per section, moved between by a
-   * section nav (the organization tier's pattern). Each section answers one
-   * question about the project; the copy below is grouped the same way.
-   */
   project: {
     nav: {
       label: 'Project settings',
       overview: 'Overview',
       members: 'Members',
       memory: 'Project memory',
+      skills: 'Skills',
       usage: 'Usage & budget',
       documents: 'Documents & index',
+      design: 'Appearance',
       references: 'Similar projects',
     },
     overview: {
-      createdOn: 'Created {date}',
-      documentsCount: '{count, plural, one {# document} other {# documents}}',
-      summaryEmpty: 'No briefing yet. Set one up so {productName} knows what this project is before it answers.',
-      setUpBrief: 'Set up briefing',
-      editBrief: 'Edit briefing',
+      about: 'Project',
+      sections: 'Sections',
+      name: 'Name',
+      briefing: 'Briefing',
+      briefingEmpty: 'None yet',
       openSetup: 'Continue setup',
-      askAgent: 'Ask {productName}',
-      openFiles: 'Open files',
-      actions: 'Project actions',
-      rename: 'Rename',
-      delete: 'Delete project',
+      unreadable: 'Not loaded',
       activity: {
         label: 'Activity',
         thisMonth: 'This month',
-        questionsWord: '{count, plural, one {question} other {questions}}',
+        asked: '{questions, plural, one {# question} other {# questions}} · {people, plural, one {# person} other {# people}}',
+        none: 'No questions',
         questions: '{count, plural, one {# question} other {# questions}}',
-        peopleLabel: 'People asking',
-        empty: 'No questions in the last 30 days. Ask {productName} something about this project to get it going.',
+        empty: 'No questions in the last 30 days.',
       },
       similar: {
-        label: 'Similar projects',
-        open: '{count, plural, one {Open the similar project} other {All # similar projects}}',
-        openOthers: 'See the closed projects',
-        openMore: 'See more similar projects',
-        empty: 'No closed project in the office yet. One appears here once it is closed.',
+        none: 'None',
       },
       usage: {
-        label: 'Used this month',
-        noLimit: 'No monthly limit',
-        blocked: 'Limit reached, requests are blocked',
-        open: 'Usage & budget',
+        ofLimit: '{spent} of {limit}',
+        blocked: 'Limit reached',
       },
       documents: {
-        label: 'Documents',
-        storage: '{size} stored',
-        empty: 'No documents yet. Drop files anywhere in the project to add them.',
-        open: 'Documents & index',
+        count: '{count, plural, one {# document} other {# documents}}',
+        empty: 'None yet',
       },
       memory: {
-        label: 'Project memory',
-        notes: '{count, plural, one {note} other {notes}}',
-        toReview: '{count, plural, one {# to review} other {# to review}}',
-        allReviewed: 'All confirmed',
-        empty: '{productName} has not noted anything about this project yet.',
-        error: 'Memory could not be loaded.',
-        open: 'Project memory',
+        notes: '{count, plural, one {# note} other {# notes}}',
+        toReview: '{count} to review',
+        empty: 'Still empty',
       },
       members: {
-        label: 'Members',
-        count: '{count, plural, one {person} other {people}}',
-        empty: 'Nobody is assigned to this project yet.',
-        error: 'The roster could not be loaded.',
-        open: 'Members',
+        empty: 'Nobody assigned',
       },
     },
     members: {
@@ -94,8 +70,7 @@ export const settings = {
     },
     usage: {
       title: 'Usage',
-      description:
-        'What {productName} has used in this project, against the limits that would stop it. Windows are UTC: today since midnight, this month since the 1st.',
+      description: 'Measured against the limits that would stop {productName} here.',
       today: 'Today',
       thisMonth: 'This month',
       requests: '{count, plural, one {# request} other {# requests}}',
@@ -116,7 +91,7 @@ export const settings = {
       uploadsTitle: 'Upload history',
       indexTitle: 'Knowledge index',
       indexDescription:
-        'Rebuild the indexed content of every document in this project. Nothing you uploaded is deleted, only the derived chunks answers are grounded on. Use this after a change to how documents are indexed.',
+        'Rebuild the indexed content of every document in this project. Your files stay as they are.',
       reindexAction: 'Re-index project',
       reindexConfirmTitle: 'Re-index every document in this project?',
       reindexBusy: 'Re-indexing…',
@@ -124,11 +99,9 @@ export const settings = {
         'Re-indexing started. It runs in the background and carries on after a restart; the status of each document updates as it finishes.',
       reindexFailed: 'Re-indexing could not be started',
       knowledgeTitle: 'Knowledge base',
-      knowledgeDescription: 'What the project’s knowledge base contains, chunk by chunk.',
+      knowledgeDescription: 'What {productName} has read from this project’s documents.',
       knowledgeLink: 'Open knowledge base',
       inboundMailTitle: 'Project mail address',
-      inboundMailDescription:
-        'Put it in Cc when you write to the authority, the structural engineer or the client, or forward documents to it. Mail someone who may file in the project sends from their own address, verified by their own domain, is filed directly. Everything else waits in Project mail under Files until someone files it; for mail from verified domains {productName} suggests a folder, a name and a document type for each attachment.',
     },
   },
 }

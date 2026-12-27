@@ -3,14 +3,11 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('./seen-repository', () => ({
   findReleaseNoticeRecord: vi.fn(),
   recordReleaseWeekSeen: vi.fn(),
   setReleaseNoticeEnabled: vi.fn(),
 }))
-// The specs read their own weeks, never the committed artifact: that file is whatever the
-// release-notes workflow last wrote, and the current week may have no summary yet.
 vi.mock('./release-notes', async (original) => ({
   ...(await original<typeof import('./release-notes')>()),
   releaseNoteArtifact: vi.fn(),
@@ -34,8 +31,6 @@ const SESSION = { userId: 'user-1', organizationId: 'org-1' } as AuthorizedSessi
 
 const week = (id: string, summary: string | null) => ({
   id,
-  kind: 'week' as const,
-  version: null,
   date: '2026-10-26',
   dateEnd: '2026-11-01',
   summary: summary ? { en: summary, de: `${summary} (de)` } : null,
@@ -45,7 +40,6 @@ const week = (id: string, summary: string | null) => ({
 const SOURCE: ReleaseNoteArtifact = {
   sections: RELEASE_NOTE_SECTIONS,
   areas: RELEASE_NOTE_AREAS,
-  // The current week has no summary yet; the latest summary is W44's.
   releases: [week('2026-W45', null), week('2026-W44', 'The week.'), week('2026-W43', 'The week before.')],
 }
 
@@ -76,14 +70,6 @@ describe('the weekly summary notice (ADR-0156, amendment)', () => {
     expect(unseenSummary(latest, { lastSeenWeek: '2026-W30', enabled: false })).toBeNull()
   })
 
-  it('is recorded quietly for someone new here, whom a product tour is about to greet', async () => {
-    vi.mocked(findReleaseNoticeRecord).mockResolvedValue(ON)
-    const returning = await resolveWhatsNewNotice(SESSION, NO_TOURS)
-    const fresh = await resolveWhatsNewNotice(SESSION, { welcome: true, project: true })
-    expect(returning?.quietly).toBe(false)
-    expect(fresh?.quietly).toBe(true)
-  })
-
   it('a failed read means no notice, never a broken frame', async () => {
     vi.mocked(findReleaseNoticeRecord).mockRejectedValue(new Error('db down'))
     expect(await resolveWhatsNewNotice(SESSION, NO_TOURS)).toBeNull()
@@ -100,14 +86,12 @@ describe('the weekly summary notice (ADR-0156, amendment)', () => {
     vi.mocked(recordReleaseWeekSeen).mockResolvedValue({ lastSeenWeek: '2026-W44', enabled: true })
     vi.mocked(setReleaseNoticeEnabled).mockResolvedValue({ lastSeenWeek: '2026-W40', enabled: false })
     expect(await setReleaseNoticePreference(SESSION, true)).toEqual({ enabled: true })
-    // Re-enabling records the newest summary as seen in the same write.
     expect(recordReleaseWeekSeen).toHaveBeenCalledWith('user-1', 'org-1', latestReleaseSummary()?.id, true)
     expect(await setReleaseNoticePreference(SESSION, false)).toEqual({ enabled: false })
     expect(setReleaseNoticeEnabled).toHaveBeenCalledWith('user-1', 'org-1', false)
   })
 
   it('after turning it back on, the next week shows: the latest only, never a backlog', async () => {
-    // Off since W40, back on in W44 (which recorded W44): W45 and W46 are published since.
     const later: ReleaseNoteArtifact = {
       ...SOURCE,
       releases: [week('2026-W46', 'Two weeks on.'), week('2026-W45', 'A week on.'), ...SOURCE.releases.slice(1)],

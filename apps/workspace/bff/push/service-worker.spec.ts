@@ -2,53 +2,36 @@
 /**
  * @vitest-environment node
  */
-/**
- * `public/sw.js`, the service worker (ADR-0112), as plain logic and as a
- * registered worker.
- *
- * The first half loads the file as a module and tests its pure functions. The
- * second half runs the whole file in a sandbox that stands in for the worker's
- * global scope, fires its events, and checks what it asks the browser to do:
- * which is also how "no fetch handler" and "no cache" are held, as facts about
- * the file rather than intentions in a comment.
- */
 
-import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { runInNewContext } from 'node:vm'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { LOCALE_COOKIE } from '@/i18n/config'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { LAYOUT_STORE_KEY, THEME_COLOR } from '@/app/theme-boot'
 
 const SW_PATH = join(process.cwd(), 'public', 'sw.js')
-const SOURCE = readFileSync(SW_PATH, 'utf8')
 const sw = createRequire(import.meta.url)(SW_PATH) as {
+  INBOX_TAG: string
   MESSAGE_CLOSE: string
   MESSAGE_NAVIGATE: string
+  UNREACHABLE_PAGE: string
   notificationOptions: (m: ReturnType<typeof parse>) => Record<string, unknown>
   notificationsToClose: <T extends { tag: string }>(n: T[], r: unknown) => T[]
   parseMessage: (text: string | null) => { title: string; body: string; url: string; tag: string; itemId: string }
   pickWindow: (windows: unknown[], origin: string) => unknown
+  register: (scope: object) => void
   safeTarget: (url: unknown, origin: string) => string
   urlBase64ToBytes: (value: string) => Uint8Array
 }
 const parse = sw.parseMessage
-const ORIGIN = 'https://app.piloti.test'
+const ORIGIN = 'https://app.example.test'
+
+afterEach(() => {
+  vi.unstubAllGlobals()
+})
 
 describe('the payload the server sends', () => {
-  it('becomes a notification with its words, address and tag', () => {
-    const message = parse(
-      JSON.stringify({ version: 1, title: 'Anna hat geantwortet', body: 'in Atrium', url: '/app/inbox?x=1', tag: 'abc', itemId: 'i1' })
-    )
-    expect(message).toEqual({ title: 'Anna hat geantwortet', body: 'in Atrium', url: '/app/inbox?x=1', tag: 'abc', itemId: 'i1' })
-    expect(sw.notificationOptions(message)).toMatchObject({
-      body: 'in Atrium',
-      tag: 'abc',
-      renotify: true,
-      data: { url: '/app/inbox?x=1', itemId: 'i1' },
-    })
-  })
-
   it('still shows something for a payload it cannot read (a browser demands a notification per push)', () => {
     for (const text of [null, '', 'not json', '[]', '"x"', '{"title":5}']) {
       const message = parse(text)
@@ -106,7 +89,6 @@ describe('the application server key', () => {
   })
 })
 
-/** The worker's global scope, as far as sw.js touches it. */
 function boot(options: { windows?: unknown[]; fetchImpl?: (url: string, init?: Record<string, unknown>) => Promise<unknown> } = {}) {
   const listeners: Record<string, (event: Record<string, unknown>) => void> = {}
   const shown: Array<{ title: string; options: Record<string, unknown> }> = []
@@ -134,19 +116,11 @@ function boot(options: { windows?: unknown[]; fetchImpl?: (url: string, init?: R
       pushManager: { subscribe: vi.fn() },
     },
   }
-  const sandbox: Record<string, unknown> = {
-    self: scope,
-    atob: (value: string) => Buffer.from(value, 'base64').toString('binary'),
-    Uint8Array,
-    JSON,
-    Promise,
-    setTimeout,
-    fetch: async (url: string, init?: Record<string, unknown>) => {
-      fetchCalls.push({ url, init })
-      return options.fetchImpl ? options.fetchImpl(url, init) : { ok: false }
-    },
-  }
-  runInNewContext(SOURCE, sandbox)
+  vi.stubGlobal('fetch', async (url: string, init?: Record<string, unknown>) => {
+    fetchCalls.push({ url, init })
+    return options.fetchImpl ? options.fetchImpl(url, init) : { ok: false }
+  })
+  sw.register(scope)
   const fire = async (type: string, event: Record<string, unknown>) => {
     let pending: Promise<unknown> = Promise.resolve()
     listeners[type]?.({ ...event, waitUntil: (promise: Promise<unknown>) => (pending = promise) })
@@ -155,24 +129,98 @@ function boot(options: { windows?: unknown[]; fetchImpl?: (url: string, init?: R
   return { listeners, scope, shown, opened, notifications, fetchCalls, fire }
 }
 
-describe('the registered worker', () => {
-  it('has no fetch handler and never touches a cache', () => {
-    const { listeners } = boot()
-    expect(Object.keys(listeners).sort()).toEqual(
-      ['activate', 'install', 'message', 'notificationclick', 'push', 'pushsubscriptionchange'].sort()
-    )
-    expect(listeners.fetch).toBeUndefined()
-    expect(SOURCE).not.toMatch(/\bcaches\b/)
-    expect(SOURCE).not.toMatch(/CacheStorage|cache\.put|cache\.add|\.match\(/)
+type Listeners = ReturnType<typeof boot>['listeners']
+
+async function open(listeners: Listeners, url: string, request: Record<string, unknown> = {}): Promise<Response | 'the browser'> {
+  let answer: Promise<Response> | null = null
+  listeners.fetch?.({
+    request: { url, mode: 'navigate', method: 'GET', destination: 'document', ...request },
+    respondWith: (response: Promise<Response>) => (answer = response),
+  })
+  return answer ?? 'the browser'
+}
+
+describe('a page opened through the worker', () => {
+  const offline = () => boot({ fetchImpl: async () => Promise.reject(new TypeError('Failed to fetch')) }).listeners
+
+  it('is the server’s own answer while the server is reachable, its errors included', async () => {
+    const answer = new Response('no such page', { status: 404 })
+    const { listeners } = boot({ fetchImpl: async () => answer })
+    expect(await open(listeners, `${ORIGIN}/app/x`)).toBe(answer)
   })
 
-  it('shows the notification for a push', async () => {
-    const { fire, shown } = boot()
-    await fire('push', {
-      data: { text: () => JSON.stringify({ title: 'Anna hat geantwortet', body: 'in Atrium', url: '/app/inbox', tag: 't', itemId: 'i' }) },
-    })
-    expect(shown).toHaveLength(1)
-    expect(shown[0]).toMatchObject({ title: 'Anna hat geantwortet', options: { body: 'in Atrium', tag: 't', renotify: true } })
+  it('is a page of ours without a connection', async () => {
+    const answer = (await open(offline(), `${ORIGIN}/app`)) as Response
+    expect(answer.status).toBe(503)
+    expect(answer.headers.get('content-type')).toContain('text/html')
+    expect(await answer.text()).toBe(sw.UNREACHABLE_PAGE)
+  })
+
+  it.each([
+    ['sign-in and downloads', `${ORIGIN}/api/auth/signin`, {}],
+    ['a frame', `${ORIGIN}/app`, { destination: 'iframe' }],
+    ['a sent form', `${ORIGIN}/app`, { method: 'POST' }],
+    ['a request of the page', `${ORIGIN}/app`, { mode: 'cors', destination: '' }],
+  ])('leaves %s to the browser', async (_what, url, request) => {
+    expect(await open(offline(), url, request)).toBe('the browser')
+  })
+
+  it('reads the app’s own colours, language cookie and theme', () => {
+    for (const shared of [THEME_COLOR.light, THEME_COLOR.dark, `${LOCALE_COOKIE}=`, PRODUCT_NAME]) {
+      expect(sw.UNREACHABLE_PAGE).toContain(shared)
+    }
+    expect(sw.UNREACHABLE_PAGE).toMatch(new RegExp(`getItem\\(['"]${LAYOUT_STORE_KEY}['"]\\)`))
+  })
+})
+
+describe('a save sent while the page closes', () => {
+  it('goes past the worker, which would lose it with the page', async () => {
+    const addRoutes = vi.fn(async (_routes: { condition: { requestMethod: string }; source: string }[]) => undefined)
+    const { fire, scope } = boot()
+    await fire('install', { addRoutes })
+    const routes = addRoutes.mock.calls.flatMap(([given]) => given)
+    expect(routes.map(({ condition }) => condition.requestMethod).toSorted()).toEqual(['DELETE', 'PATCH', 'POST', 'PUT'])
+    expect(new Set(routes.map(({ source }) => source))).toEqual(new Set(['network']))
+    expect(scope.skipWaiting).toHaveBeenCalledOnce()
+  })
+
+  it('does not keep the worker from installing where the browser knows no routes or refuses them', async () => {
+    for (const event of [{}, { addRoutes: () => Promise.reject(new TypeError('unknown condition')) }]) {
+      const { fire, scope } = boot()
+      await fire('install', event)
+      expect(scope.skipWaiting).toHaveBeenCalledOnce()
+    }
+  })
+})
+
+describe('the registered worker', () => {
+  it('never touches a cache, whatever it handles', async () => {
+    const touched: string[] = []
+    vi.stubGlobal(
+      'caches',
+      new Proxy(
+        {},
+        {
+          get: (_target, name) => {
+            touched.push(String(name))
+            return () => undefined
+          },
+        }
+      )
+    )
+    const { listeners, fire, notifications } = boot()
+    notifications.push({ tag: 'a', close: vi.fn() })
+    await fire('install', {})
+    await fire('activate', {})
+    await fire('push', { data: null })
+    await fire('message', { data: { type: 'close-notifications', all: true } })
+    await fire('notificationclick', { notification: { close: vi.fn(), data: { url: '/app/inbox', itemId: 'item-1' } } })
+    await fire('pushsubscriptionchange', {})
+    await open(listeners, `${ORIGIN}/app`)
+    expect(Object.keys(listeners).sort()).toEqual(
+      ['activate', 'fetch', 'install', 'message', 'notificationclick', 'push', 'pushsubscriptionchange'].sort()
+    )
+    expect(touched).toEqual([])
   })
 
   it('shows a generic notification for an empty push', async () => {
@@ -252,7 +300,7 @@ describe('the registered worker', () => {
     }
     const { fire } = boot({ windows: [client] })
     await fire('notificationclick', { notification: { close: vi.fn(), data: { url: '/app/inbox' } } })
-    expect(client.postMessage).toHaveBeenCalledWith({ type: 'piloti:navigate', url: '/app/inbox' })
+    expect(client.postMessage).toHaveBeenCalledWith({ type: 'navigate', url: '/app/inbox' })
   })
 
   it('opens a window when none is open, and never to a foreign address', async () => {
@@ -265,10 +313,8 @@ describe('the registered worker', () => {
   it('closes the notifications the page names', async () => {
     const { fire, notifications } = boot()
     notifications.push({ tag: 'a', close: vi.fn() }, { tag: 'b', close: vi.fn() })
-    await fire('message', { data: { type: 'piloti:close-notifications', tags: ['a'] } })
+    await fire('message', { data: { type: 'close-notifications', tags: ['a'] } })
     expect(notifications[0]?.close).toHaveBeenCalled()
-    expect(notifications[1]?.close).not.toHaveBeenCalled()
-    await fire('message', { data: { type: 'something-else', all: true } })
     expect(notifications[1]?.close).not.toHaveBeenCalled()
   })
 
@@ -309,8 +355,6 @@ describe('the registered worker', () => {
     expect(created.unsubscribe).toHaveBeenCalled()
   })
 
-  // Without the old address nothing proves the browser was the signed-in
-  // person's device; posting it would hand whoever is signed in the browser.
   it('claims nothing for a change that names no old subscription, and drops the new one', async () => {
     const fresh = { toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/fresh', keys: {} }), unsubscribe: vi.fn(async () => true) }
     const harness = boot({

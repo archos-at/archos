@@ -1,6 +1,5 @@
 import type { en } from '../en'
 
-/** Das plattformweite Dashboard des Plattform-Inhabers (ADR-0016). */
 export const platform: typeof en.platform = {
   title: 'Plattform',
   subtitle: 'Organisationsübergreifende Übersicht für den Plattform-Inhaber.',
@@ -20,12 +19,6 @@ export const platform: typeof en.platform = {
   countryKnowledge: {
     disabledTitle: 'Kein Zugriff auf das Plattformwissen',
     disabledBody: 'Länder, ihre Einträge und die Prüfliste sehen Mitglieder der Plattform-Organisation mit der Berechtigung, Plattformwissen zu lesen.',
-    countriesTitle: 'Länder',
-    countriesDescription: 'Was die Büros eines Landes von der Plattform lesen: freigegebene Einträge, offene Änderungsanträge, berechtigte Büros und Ausgaben, deren Prüfung fällig ist.',
-    noneReleased: 'noch nichts freigegeben',
-    queueTitle: 'Wartet auf Ihre Prüfung',
-    queueDescription: 'Plattformwissen ändert sich nur über einen Änderungsantrag. Öffnen Sie einen, um seine Einträge mit den Quellen zu vergleichen.',
-    queueEmpty: 'Nichts wartet auf Prüfung',
     approval: {
       single: 'Ohne Zweitprüfung freigegeben',
     },
@@ -36,18 +29,14 @@ export const platform: typeof en.platform = {
       void: 'Zweitprüfung entfällt',
     },
     secondReviewDueIn: 'Zweitprüfung offen als: {roles}',
+    noDueRole: 'Die Zweitprüfung ist offen als {roles}; Sie haben keine dieser Rollen, daher gibt sie eine andere Person ab.',
     roles: {
       domain_expert: 'Fachprüfung',
       counsel: 'Rechtsprüfung',
       privacy_reviewer: 'Datenschutzprüfung',
     },
-    secondReviewNext: {
-      due: 'Ohne Zweitprüfung freigegeben. Prüfen Sie jeden Eintrag gegen seine Quelle und bestätigen oder beanstanden Sie die Freigabe.',
-      disputed: 'Die Zweitprüfung hat die Freigabe beanstandet. Der Antrag wird nicht weiter veröffentlicht: Lehnen Sie ihn ab, das zieht auch seine Vorschau zurück, oder nehmen Sie ihn zurück, wenn er schon veröffentlicht ist.',
-    },
     aloneReason: 'Warum gibt niemand sonst frei?',
     aloneReasonHint: 'Mindestens 20 Zeichen. Der Grund steht im Antrag und im Prüfprotokoll.',
-    open: 'Prüfen',
     close: 'Schließen',
     columns: {
       country: 'Land',
@@ -57,21 +46,6 @@ export const platform: typeof en.platform = {
       overdue: 'Prüfung fällig',
       request: 'Änderungsantrag',
       records: 'Einträge',
-    },
-    types: {
-      territory: 'Gebiete',
-      authority: 'Behörden',
-      work: 'Werke',
-      edition: 'Ausgaben',
-      manifestation: 'Texte',
-    },
-    recordTypes: {
-      ruleset: 'Regel',
-      territory: 'Gebiet',
-      authority: 'Behörde',
-      work: 'Gesetz, Norm oder Weisung',
-      edition: 'Ausgabe',
-      manifestation: 'Text',
     },
     kinds: {
       technical_standard: 'Technische Norm',
@@ -85,6 +59,11 @@ export const platform: typeof en.platform = {
       district: 'Bezirk',
       municipality: 'Gemeinde',
       city_district: 'Gemeindebezirk',
+      ordinance: 'Verordnung',
+      administrative_regulation: 'Verwaltungsvorschrift',
+      directive: 'EU-Richtlinie',
+      intergovernmental_agreement: 'Staatsvertrag',
+      model_code: 'Mustervorschrift',
     },
     functions: {
       building_permit: 'Baubewilligung',
@@ -96,32 +75,6 @@ export const platform: typeof en.platform = {
       public_restricted: 'Öffentlich, mit Auflagen',
       licensed: 'Lizenziert',
     },
-    fields: {
-      name: 'Name',
-      title: 'Titel',
-      kind: 'Art',
-      identifiers: 'Bezeichnung',
-      label: 'Ausgabe',
-      issuer: 'Herausgeber',
-      competenceTerritoryIds: 'Zuständig für',
-      seatTerritoryId: 'Sitz',
-      functionCodes: 'Aufgaben',
-      territoryIds: 'Gilt in',
-      addressees: 'Gerichtet an',
-      parents: 'Liegt in',
-      issuedOn: 'Herausgegeben am',
-      inForceFrom: 'In Kraft seit',
-      inForceTo: 'Außer Kraft ab',
-      validFrom: 'Gültig ab',
-      validTo: 'Nicht mehr gültig ab',
-      workId: 'Ausgabe von',
-      editionId: 'Text der Ausgabe',
-      form: 'Form',
-      language: 'Sprache',
-      licenceClass: 'Lizenz',
-      corpusFile: 'Datei',
-      aliases: 'Weitere Codes',
-    },
     status: {
       draft: 'Entwurf',
       submitted: 'Wartet auf Prüfung',
@@ -130,28 +83,6 @@ export const platform: typeof en.platform = {
       published: 'Veröffentlicht',
       rolled_back: 'Zurückgenommen',
     },
-    rail: {
-      label: 'Schritte eines Änderungsantrags',
-      progress: 'Schritt {current} von {total}',
-      check: 'Einträge prüfen',
-      approve: 'Freigeben',
-      preview: 'Vorschau prüfen',
-      stable: 'Veröffentlichen',
-    },
-    next: {
-      check: 'Vergleichen Sie jeden Eintrag mit seiner Quelle und markieren Sie ihn als richtig oder nicht richtig.',
-      wrong: 'Einige Einträge stimmen nicht. Lehnen Sie den Antrag ab, damit sie in einem neuen Antrag korrigiert werden.',
-      approve: 'Alle Einträge sind geprüft. Geben Sie den Antrag frei; danach kommt er in die Vorschau.',
-      preview: 'Freigegeben. Veröffentlichen Sie ihn zuerst in die Vorschau: Die Büros sehen ihn noch nicht.',
-      stable: 'In der Vorschau. Wenn alles passt, veröffentlichen Sie ihn: Ab dann lesen ihn alle für dieses Land berechtigten Büros.',
-      published: 'Veröffentlicht. Die für dieses Land berechtigten Büros lesen ihn. Stimmt etwas nicht, nehmen Sie ihn zurück.',
-      draft: 'Noch ein Entwurf: Es können Einträge dazukommen. Zur Prüfung erscheint er hier, sobald er eingereicht ist.',
-      rejected: 'Abgelehnt. Nichts davon hat die Büros erreicht.',
-      rolled_back: 'Zurückgenommen. Die Büros lesen wieder den Stand vor diesem Antrag.',
-    },
-    progressLabel: 'Geprüfte Einträge',
-    progress: '{checked} von {total} Einträgen geprüft',
-    wrongCount: 'nicht richtig: {count}',
     why: {
       own: 'Sie haben in diesem Antrag geschrieben, daher gibt ihn eine andere Person frei.',
       ownUnchecked:
@@ -159,20 +90,14 @@ export const platform: typeof en.platform = {
       open: 'Noch zu prüfen: {count}',
       alone: 'Sie haben in diesem Antrag geschrieben: eine zweite Person gibt ihn frei, oder Sie geben ihn mit Grund ohne Zweitprüfung frei.',
       wrong: 'Nicht richtig: {count}. Ein Antrag mit falschem Eintrag kann nicht freigegeben werden.',
+      otherRole: 'Freigabe fehlt noch als: {roles}. Diese Rolle haben Sie nicht, daher gibt eine andere Person frei.',
+      inRole: 'Freigabe fehlt noch als: {roles}. Sie geben frei als: {role}.',
     },
-    acceptAll: 'Alle richtig',
-    acceptChecked: 'Mit der Quelle verglichen, alles richtig',
-    pastedHint:
-      'Diese Seite wurde eingefügt oder über eine Quelle abgerufen, die noch niemand sonst geprüft hat. Öffnen Sie die Quelle und vergleichen Sie: „richtig“ heißt hier auch, dass der Text mit der Quelle übereinstimmt.',
-    unfetchedTextHint:
-      'Dieser Text wurde hochgeladen oder über eine Quelle abgerufen, die noch niemand sonst geprüft hat. Öffnen Sie ihn und vergleichen Sie ihn mit dem des Herausgebers: „richtig“ heißt hier auch, dass es dieser Text ist.',
-    operatorSupplied: 'eingefügt, nicht abgerufen',
+    warnings: {
+      country_states_no_coverage:
+        'Das Land nennt keine Abdeckung: Ein Standort darin bleibt beim Gate „none“, ohne verbindliche Ausgaben, außer eine Region auf seiner Kette nennt eine.',
+    },
     unreviewedSource: 'über eine ungeprüfte Quelle abgerufen',
-    draftsTitle: 'In Arbeit',
-    draftsDescription: 'Entwürfe, in die noch Einträge und Texte kommen. Öffnen Sie einen, um einer Ausgabe ihren Text anzuhängen.',
-    draftsLoadError: 'Die Entwürfe konnten nicht geladen werden',
-    draftsMore: 'Weitere Entwürfe anzeigen',
-    draftsLoadingMore: 'Weitere Entwürfe werden geladen …',
     text: {
       label: 'Text',
       uploaded: 'hochgeladen',
@@ -191,15 +116,8 @@ export const platform: typeof en.platform = {
       fetch: 'Abrufen',
       attached: '{name} angehängt',
     },
-    checkAgainst: 'Vergleichen mit',
-    noSource: 'Keine Quelle angegeben. Fragen Sie nach einer, bevor Sie etwas als richtig markieren.',
-    unchecked: 'nicht geprüft',
-    verdicts: {
-      accepted: 'Richtig',
-      edited: 'Bearbeitet',
-      rejected: 'Nicht richtig',
-    },
     failed: 'Das hat nicht geklappt: {reason}',
+    noAnswer: 'Der Server hat nicht geantwortet. Prüfen Sie den Stand des Antrags, bevor Sie es noch einmal versuchen.',
     cancel: 'Abbrechen',
     rollbackReason: 'In der Plattformansicht zurückgenommen',
     steps: {
@@ -214,6 +132,7 @@ export const platform: typeof en.platform = {
     },
     done: {
       approve: 'Freigegeben.',
+      awaiting: 'Ihre Freigabe ist vermerkt. Sie fehlt noch als: {roles}.',
       reject: 'Abgelehnt.',
       preview: 'In der Vorschau veröffentlicht.',
       stable: 'Veröffentlicht. Berechtigte Büros lesen ihn ab jetzt.',
@@ -334,6 +253,7 @@ export const platform: typeof en.platform = {
       work: 'Werk',
       newWork: 'Ein neues Werk',
       pickWork: 'Werk wählen',
+      worksError: 'Die Werke dieses Landes konnten nicht geladen werden.',
       workTitle: 'Titel des Werks',
       designation: 'Kurzbezeichnung (optional)',
       kind: 'Was es ist',
@@ -369,6 +289,7 @@ export const platform: typeof en.platform = {
     works: {
       addTitle: 'Dokument hinzufügen',
       addDescription: 'Ein Dokument wird zum Text einer Ausgabe, in einem Änderungsantrag, den die Prüfung freigibt. Offene Entwürfe stehen hier.',
+      readOnly: 'Sie können die Werke dieses Landes ansehen, aber keine Dokumente hinzufügen.',
       attach: 'Text anhängen',
       title: 'Werke und Ausgaben mit Text',
       description: 'Jede Ausgabe mit dem Text, den die Büros lesen, oder dem Antrag, in dem er noch steckt.',
@@ -417,9 +338,14 @@ export const platform: typeof en.platform = {
     },
     quality: {
       title: 'Qualität',
-      description: 'Prüffragen mit erwarteter Antwort, die bei jeder Veröffentlichung laufen.',
+      description: 'Prüffragen mit erwarteter Antwort und wie die Antworten im letzten Lauf abschnitten.',
       emptyTitle: 'Noch keine Prüffragen',
       none: 'Für dieses Land gibt es noch keine Prüffragen und keinen Lauf. Sobald Prüffragen als Einträge vorliegen, steht ihr letztes Ergebnis hier.',
+      questions: '{count, plural, one {# Prüffrage} other {# Prüffragen}} veröffentlicht.',
+      noRun: 'Noch kein Lauf.',
+      finished: 'Letzter Lauf am {date}: {passed} von {cases} bestanden.',
+      running: 'Lauf vom {date}: {settled} von {cases} bisher beantwortet, davon {passed} bestanden.',
+      inPreview: 'Er stellte die Prüffragen eines Änderungsantrags in der Vorschau.',
     },
   },
   orgUsage: {
@@ -459,19 +385,22 @@ export const platform: typeof en.platform = {
     saveError: 'Das Organisationskontingent konnte nicht gespeichert werden.',
     unitChanged: 'Die Budgeteinheit der Organisation wurde geändert. Schließen und öffnen Sie das Kontingent erneut, bevor Sie speichern.',
     saved: 'Organisationskontingent gespeichert.',
+    ingestTitle: 'Einlesen von Unterlagen',
+    ingestUsedMonth: 'Diesen Monat eingelesen',
+    ingestLabel: 'Einlesekontingent pro Monat ({unit})',
+    ingestDefaultBadge: 'Standard',
+    ingestExplicitBadge: 'Individuell',
+    ingestDefaultPlaceholder: 'Standard: {amount}',
+    ingestDefaultUnlimited: 'Standard: unbegrenzt',
+    ingestHint: 'Das Einlesen hochgeladener Unterlagen wird aus diesem Kontingent bezahlt, nicht aus den Limits oben. Leer lassen für den Standard; 0 liest keine neuen Unterlagen mehr ein. Gilt nur für diese Budgeteinheit.',
+    ingestUseDefault: 'Standard verwenden',
+    ingestInvalid: 'Eine Zahl ab 0 eingeben oder für den Standard leer lassen.',
+    ingestSaveError: 'Das Einlesekontingent konnte nicht gespeichert werden.',
+    ingestSaveErrorAfterLimits: 'Die Limits wurden gespeichert, das Einlesekontingent aber nicht.',
   },
-  /**
-   * Plattform → Basiswissen, neu aufgebaut auf den gemeinsamen Admin-Primitiven
-   * (SectionCard + DataToolbar + Table + Sheet + Pagination). Hier steht nur die
-   * Copy, die durch die neue Form dazugekommen ist; die Formulierungen, die den
-   * Umbau überlebt haben — Upload, Synchronisierung, Löschen, Dokumentart,
-   * Umbenennen — bleiben in `platform.knowledge`.
-   */
   knowledgeAdmin: {
-    // Der Upload ist jetzt eine Aktion, keine dauerhaft offene Ablagefläche.
     addDocuments: 'Dokumente hinzufügen',
     hideUpload: 'Upload ausblenden',
-    // Korpus-Kennzahlen.
     summaryDocuments: 'Dokumente',
     summaryDocumentsHint: '{count} davon verbindliche OIB-Grundlagen',
     summaryIndexed: 'Indexiert',
@@ -482,7 +411,6 @@ export const platform: typeof en.platform = {
     summaryIssues: 'Probleme',
     summaryIssuesHint: 'Brauchen eine Neuindexierung oder das Entfernen',
     summaryIssuesNone: 'Nichts zu tun',
-    // Werkzeugleiste.
     searchLabel: 'Dokumente filtern',
     searchClear: 'Filter zurücksetzen',
     typeFilterLabel: 'Dokumentart',
@@ -493,7 +421,6 @@ export const platform: typeof en.platform = {
     moreActions: 'Weitere Aktionen',
     reingestIssues: 'Probleme neu indexieren',
     readOnly: 'Nur Lesezugriff. Basisdokumente hinzufügen, ändern oder entfernen können nur Plattform-Admins.',
-    // Tabelle.
     colDocument: 'Dokument',
     colType: 'Dokumentart',
     colState: 'Status',
@@ -513,7 +440,6 @@ export const platform: typeof en.platform = {
     range: '{from}–{to} von {total}',
     previous: 'Zurück',
     next: 'Weiter',
-    // Auswahl / Sammelaktionen.
     selectedCount: '{count} ausgewählt',
     clearSelection: 'Aufheben',
     bulkReclassify: 'Dokumentart ändern',
@@ -527,6 +453,8 @@ export const platform: typeof en.platform = {
       '{count, plural, one {# Dokument wird} other {# Dokumente werden}} neu indexiert. Der Status aktualisiert sich laufend.',
     bulkReingestNothing: 'Keines der gewählten Dokumente ist noch im Korpus',
     bulkReingestFailed: 'Neuindexierung konnte nicht gestartet werden',
+    reingestSlow: 'Die Neuindexierung dauert länger. Diese Liste aktualisiert sich nicht mehr von selbst.',
+    reingestCheckAgain: 'Weiter prüfen',
     reingestConfirmTitle: '{count, plural, one {# Dokument} other {# Dokumente}} neu indexieren?',
     reingestConfirmDescription:
       'Die Abschnitte werden komplett neu aufgebaut, auch wenn sich die Datei nicht geändert hat. Bis ein Dokument fertig ist, können Antworten es nicht verwenden.',
@@ -548,7 +476,6 @@ export const platform: typeof en.platform = {
     bulkDeleteDone: '{count, plural, one {# Dokument entfernt} other {# Dokumente entfernt}}',
     bulkDeleteFailed:
       '{count, plural, one {# Dokument konnte} other {# Dokumente konnten}} nicht entfernt werden',
-    // Detailbereich.
     detailClose: 'Schließen',
     detailChunks: 'Indexierte Abschnitte',
     detailSize: 'Größe',
@@ -556,7 +483,6 @@ export const platform: typeof en.platform = {
     detailDisplayTitle: 'Anzeigename',
     detailSummary: 'Zusammenfassung',
     detailFacts: 'Angaben',
-    // Leerzustand.
     emptyTitle: 'Noch keine Basisdokumente',
     emptyDescription:
       'Fügen Sie eine PDF hinzu oder ein ZIP mit vielen auf einmal — alle Projekte stützen ihre Antworten auf diesen Korpus.',
@@ -634,10 +560,6 @@ export const platform: typeof en.platform = {
       cancel: 'Abbrechen',
       delete: 'Löschen',
     },
-    /**
-     * Schritt 1 der Erfassung. Der Rang entscheidet über alles Weitere, daher
-     * wird er zuerst gefragt — in Klartext, nicht in Enum-Bezeichnungen.
-     */
     kinds: {
       legend: 'Um welche Art von Quelle handelt es sich?',
       hint: 'Die Art bestimmt, was der Katalog von Ihnen braucht und wo der Agent den Eintrag einordnet.',
@@ -791,63 +713,53 @@ export const platform: typeof en.platform = {
     noMatches: 'Keine Organisation passt zu dieser Suche.',
     noMatchesHint: 'Versuchen Sie einen anderen Namen oder setzen Sie die Suche zurück, um alle Organisationen zu sehen.',
     emptyHint: 'Organisationen erscheinen hier, sobald die erste angelegt wurde.',
-    // Das Verzeichnis liest eine Seite aus WorkOS. Das offen zu sagen ist ehrlicher als ein blankes „100+“.
     cappedTile: 'Nur die ersten {count} geladen, es gibt mehr',
     cappedNoMatchHint:
       'Es sind nur die ersten {count} Organisationen geladen, die gesuchte kann darunter fehlen. Versuchen Sie einen anderen Namen.',
     refreshError: 'Die Übersicht konnte nicht aktualisiert werden. Die angezeigten Zahlen sind womöglich veraltet.',
   },
-  // Der Wartungsbereich (Bereinigung verwaister Vektoren). Eigener Namensraum,
-  // damit Erklärung, Bestätigung und Ergebniszusammenfassung als eine Stimme
-  // gelesen – und übersetzt – werden können.
   vectorMaintenance: {
-    title: 'Vektor-Wartung',
+    title: 'Wartung des Suchindex',
     description:
-      'Den gemeinsamen Vektorspeicher mit dem Dokumentenkatalog abgleichen und indexierte Textabschnitte löschen, deren Dokument nicht mehr existiert.',
-    // Wer diese Seite braucht, versteht per Definition nicht, warum Suche und
-    // Katalog auseinanderlaufen — die Antwort steht deshalb hier.
+      'Jedes Dokument aus dem Dokumentenkatalog erneut beim Dateidienst anmelden, damit durchsuchbar ist, was der Katalog sagt.',
     howTitle: 'Was der Abgleich macht',
     howBody:
-      'Ein Dokument zu löschen sind zwei Schritte: zuerst seine indexierten Textabschnitte aus dem Vektorspeicher entfernen, dann seinen Eintrag aus dem Katalog. Wird der erste Schritt übersprungen oder schlägt er fehl, verschwindet der Eintrag, die Abschnitte bleiben aber zurück – in der App nirgends sichtbar, in der Suche jedoch weiterhin auffindbar und zitierbar. Der Abgleich durchläuft jede Sammlung, vergleicht sie mit dem Katalog und löscht die Abschnitte, zu denen es kein Dokument mehr gibt. Danach vergisst er den umgekehrten Rest: einen Eintrag im Dokumentinventar des Assistenten, zu dessen Datei keine Abschnitte mehr existieren – damit der Assistent keine Datei mehr auflistet, die er nicht lesen kann.',
+      'Der Katalog entscheidet, wo ein Dokument abgelegt ist, wie es heißt und ob es gefunden werden darf: Ein Dokument im Papierkorb, ein archiviertes oder ein zurückgehaltener lizenzierter Text bleibt erhalten, ist aber nicht durchsuchbar. Jede solche Änderung wird dem Dateidienst gemeldet, wenn sie geschieht. Schlägt diese Meldung fehl, stimmt der Katalog und der Suchindex hinkt nach. Der Abgleich durchläuft jede Organisation und meldet jedes ihrer Dokumente erneut so an, wie der Katalog es führt. Der Dateidienst verschiebt, verbirgt oder zeigt, was abweicht, und lässt den Rest unberührt.',
     whenTitle: 'Wann Sie ihn brauchen',
     whenBody:
-      'Führen Sie ihn aus, wenn eine Antwort ein Dokument zitiert, das niemand findet, wenn eine gelöschte Datei immer wieder als Quelle auftaucht oder nach einer Sammellöschung mit Fehlern. Wiederholen ist unbedenklich: In einem sauberen Speicher findet und löscht er nichts.',
+      'Er läuft nach Zeitplan. Starten Sie ihn von Hand, wenn die Suche noch ein Dokument findet, das gelöscht, archiviert oder in einen eingeschränkten Ordner verschoben wurde, oder ein wiederhergestelltes nicht findet. Wiederholen ist unbedenklich: Ein Dokument, das bereits so angemeldet ist, ändert nichts und wird nicht erneut gelesen.',
     scopeTitle: 'Was unberührt bleibt',
     scopeBody:
-      'Jede Datei mit Katalogeintrag gilt als vorhanden – auch eine, die noch indexiert wird, oder eine, deren Indexierung fehlgeschlagen ist – und bleibt unangetastet. Sammlungen ganz ohne Einträge, etwa der separat gepflegte OIB-Basiskorpus, werden gar nicht erst angefasst.',
-    run: 'Verwaiste Vektoren bereinigen',
-    running: 'Wird bereinigt…',
-    confirmTitle: 'Verwaiste Vektoren bereinigen?',
+      'Er löscht nichts und liest keine Datei erneut. Die Katalogeinträge bleiben, wie sie sind; nur der Dateidienst wird an sie angeglichen.',
+    run: 'Suchindex abgleichen',
+    running: 'Wird abgeglichen…',
+    confirmTitle: 'Suchindex abgleichen?',
     confirmDescription:
-      'Jede Sammlung der Plattform wird durchsucht, und jeder Abschnitt ohne zugehöriges Dokument wird aus dem gemeinsamen Vektorspeicher gelöscht.',
+      'Jedes Dokument jeder Organisation wird erneut beim Dateidienst angemeldet, so wie der Katalog es führt.',
     confirmWarning:
-      'Der Vorgang läuft über alle Organisationen zugleich und kann nicht rückgängig gemacht werden. Der Katalogeintrag eines verwaisten Abschnitts fehlt bereits – erneutes Hochladen stellt daher nichts wieder her.',
-    confirmCta: 'Bereinigung starten',
+      'Der Vorgang läuft über alle Organisationen zugleich. Er löscht nichts, und ein Dokument, das bereits übereinstimmt, bleibt unberührt.',
+    confirmCta: 'Abgleich starten',
     cancel: 'Abbrechen',
     lastRunTitle: 'Letzter Lauf',
     lastRunHint: 'Nicht protokolliert. Zeigt den hier gestarteten Lauf, bis Sie die Seite verlassen.',
     neverRunTitle: 'Noch kein Lauf',
     neverRunBody:
-      'Starten Sie eine Bereinigung, um zu sehen, wie viele Sammlungen geprüft wurden und was genau entfernt wurde.',
+      'Starten Sie einen Abgleich, um zu sehen, wie viele Organisationen und Dokumente angemeldet wurden.',
     colMeasure: 'Kennzahl',
     colCount: 'Anzahl',
-    measureCollections: 'Geprüfte Sammlungen',
-    measureCollectionsHint: 'Sammlungen mit mindestens einem katalogisierten Dokument.',
-    measureFound: 'Verwaiste gefunden',
-    measureFoundHint: 'Indexierte Dateien ohne zugehörigen Katalogeintrag.',
-    measureDeleted: 'Abschnitte entfernt',
-    measureDeletedHint: 'Abschnitte, deren Löschung der Vektorspeicher bestätigt hat.',
-    measureSummaries: 'Inventareinträge vergessen',
-    measureSummariesHint: 'Dateien, die der Assistent noch auflistete, obwohl nichts mehr davon zu lesen war.',
-    outcomeRemoved: '{chunks} verwaiste(r) Abschnitt(e) in {collections} Sammlung(en) entfernt.',
-    outcomeClean: 'Nichts zu bereinigen – jeder indexierte Abschnitt hat noch sein Dokument.',
-    failuresTitle: '{count} Sammlung(en) konnten nicht bereinigt werden',
-    failuresHint: 'Der Lauf ist darüber hinweggegangen. Sie bleiben unbereinigt, bis ein späterer Lauf erfolgreich ist.',
-    colCollection: 'Sammlung',
+    measureOrganizations: 'Organisationen',
+    measureOrganizationsHint: 'Organisationen mit mindestens einem Dokument.',
+    measureDocuments: 'Angemeldete Dokumente',
+    measureDocumentsHint: 'Dokumente, die der Dateidienst so übernommen hat, wie der Katalog sie führt.',
+    outcomeDeclared: '{documents} Dokument(e) in {organizations} Organisation(en) angemeldet.',
+    outcomeNone: 'Nichts anzumelden – keine Organisation hält ein Dokument.',
+    failuresTitle: '{count} Organisation(en) konnten nicht abgeglichen werden',
+    failuresHint: 'Der Lauf ist darüber hinweggegangen. Sie bleiben, wie sie waren, bis ein späterer Lauf erfolgreich ist.',
+    colOrganization: 'Organisation',
     colError: 'Grund',
-    failed: 'Bereinigung fehlgeschlagen',
+    failed: 'Abgleich fehlgeschlagen',
     failedHint:
-      'Die Seite hat keine Antwort erhalten und weiß daher nicht, was passiert ist. Die Bereinigung kann auf dem Server trotzdem gelaufen sein. Erneut starten ist unbedenklich: Sie entfernt nur, was dann noch verwaist ist.',
+      'Die Seite hat keine Antwort erhalten und weiß daher nicht, was passiert ist. Der Abgleich kann auf dem Server trotzdem gelaufen sein. Erneut starten ist unbedenklich.',
     readOnly: 'Nur Plattform-Admins können das auslösen.',
   },
   runKillSwitch: {
@@ -901,7 +813,6 @@ export const platform: typeof en.platform = {
   skills: {
     new: 'Neuer kuratierter Skill',
     draft: 'Entwurf',
-    edit: 'Bearbeiten',
     delete: 'Löschen',
     deleted: '„{name}“ wurde gelöscht.',
     deleteTitle: 'Diesen kuratierten Skill löschen?',
@@ -910,14 +821,11 @@ export const platform: typeof en.platform = {
     deleteConfirm: 'Skill löschen',
     cancel: 'Abbrechen',
     publishLabel: 'Veröffentlicht',
-    publishHint:
-      'An: Der Skill ist live und erscheint auf dem Skills-Tab jeder Organisation; jede entscheidet selbst, ob sie ihn einschaltet. Aus: Er ist ein Entwurf, den außerhalb dieses Dashboards niemand sieht, und Organisationen, die ihn eingeschaltet hatten, führen ihn nicht mehr aus.',
     catalogTitle: 'Katalog',
     catalogCount: '{total} Skills · {published} veröffentlicht',
     published: '„{name}“ wird jetzt jeder Organisation angeboten.',
     deleteError: 'Der kuratierte Skill konnte nicht gelöscht werden.',
     readOnly: 'Sie können den Katalog ansehen, aber nicht ändern.',
-    editAria: '„{name}“ bearbeiten',
     deleteAria: '„{name}“ löschen',
     publishConfirmTitle: 'Diesen Skill allen Organisationen anbieten?',
     publishConfirmDescription:
@@ -925,19 +833,97 @@ export const platform: typeof en.platform = {
     publishConfirm: 'Veröffentlichen',
     publishAria: 'Kuratierten Skill „{name}“ für alle Organisationen veröffentlichen',
     createTitle: 'Neuer kuratierter Skill',
-    editTitle: 'Kuratierten Skill bearbeiten',
-    createSubtitle:
-      'Ein Skill im agentskills.io-Format, der jeder Organisation auf der Plattform angeboten wird.',
-    editSubtitle:
-      'Eine Änderung erreicht sofort jede Organisation, die diesen Skill eingeschaltet hat.',
-    createSuccess: 'Kuratierter Skill erstellt.',
-    updateSuccess: 'Kuratierter Skill gespeichert.',
     saveError: 'Der kuratierte Skill konnte nicht gespeichert werden.',
     loadError: 'Der kuratierte Katalog konnte nicht geladen werden.',
     empty: {
       title: 'Noch nichts kuratiert',
       description:
         'Ein kuratierter Skill wird einmal geschrieben und jeder Organisation auf der Plattform angeboten. Ihre Verbesserungen erreichen alle, die ihn eingeschaltet haben.',
+    },
+    openAria: '„{name}“ öffnen',
+    fileCount: '{count, plural, one {# Datei} other {# Dateien}}',
+    importZip: 'Zip importieren',
+    imported: '„{name}“ als Entwurf importiert.',
+    importReplaced: '„{name}“ aus dem Zip ersetzt.',
+    importInvalid: 'Das Zip ist kein gültiger Skill-Ordner.',
+    importError: 'Das Zip konnte nicht importiert werden.',
+    importReplaceTitle: 'Ein Skill dieses Namens existiert bereits',
+    importReplaceDescription:
+      'Das Zip enthält einen Skill, dessen Name schon im Katalog steht. Dessen Dateien durch das Zip ersetzen? Er bleibt veröffentlicht oder Entwurf und behält seine Auslieferung.',
+    importReplaceConfirm: 'Dateien ersetzen',
+    create: {
+      description: 'Ein Entwurf mit einer Vorlage für SKILL.md. Den Rest schreiben Sie auf seiner Seite; außerhalb dieser Konsole sieht ihn niemand, bis Sie ihn veröffentlichen.',
+      name: 'Name',
+      nameHint: 'Kleinbuchstaben und Ziffern, mit einzelnen Bindestrichen verbunden. Er ist auch der Ordnername.',
+      descriptionLabel: 'Beschreibung',
+      descriptionHint: 'Wann der Agent zu diesem Skill greifen soll. Davon hängt ab, ob er je gewählt wird.',
+      submit: 'Entwurf anlegen',
+    },
+    page: {
+      loadingTitle: 'Skill',
+      loadError: 'Der Skill konnte nicht geladen werden.',
+      notFound: 'Diesen Skill gibt es nicht (mehr).',
+      readOnly: 'Sie können diesen Skill lesen, aber nicht ändern.',
+      save: 'Speichern',
+      saved: 'Skill gespeichert.',
+      unsaved: 'Ungespeicherte Änderungen',
+      importZip: 'Zip importieren',
+      exportZip: 'Zip exportieren',
+      exportHint: 'Lädt die gespeicherte Fassung des Ordners herunter.',
+      zipUnreadable: 'Das Zip kann nicht gelesen werden.',
+      zipStaged: '{count, plural, one {# Datei} other {# Dateien}} aus dem Zip geladen. Speichern ersetzt diesen Skill.',
+      zipOverUnsavedTitle: 'Ungespeicherte Änderungen ersetzen?',
+      zipOverUnsavedDescription: 'Das Zip ersetzt jede Datei im Editor, auch die Änderungen, die Sie noch nicht gespeichert haben.',
+      zipOverUnsavedConfirm: 'Zip laden',
+      deliveryLabel: 'Auslieferung',
+      deliveryOffer: 'Angebot',
+      deliveryAlways: 'Immer',
+      deliveryOfferHint: 'Jedem Büro angeboten; jedes entscheidet selbst, ob es ihn einschaltet.',
+      deliveryAlwaysHint: 'Erreicht sofort jeden Agenten jedes Büros, und kein Büro kann ihn ausschalten.',
+      alwaysConfirmTitle: 'Diesen Skill an jedes Büro ausliefern?',
+      alwaysConfirmDescription:
+        '„{name}“ erreicht dann jeden Agenten jedes Büros, sobald er veröffentlicht ist, und kein Büro kann ihn ausschalten.',
+      alwaysConfirm: 'Immer ausliefern',
+      categoryLabel: 'Kategorie',
+      noCategory: 'Keine Kategorie',
+      categoriesError: 'Die Kategorien konnten nicht geladen werden.',
+      metaError: 'Die Einstellung konnte nicht gespeichert werden.',
+      staleTitle: 'Jemand anderes hat diesen Skill gespeichert',
+      staleDescription:
+        'Er hat sich geändert, seit Sie ihn geöffnet haben, deshalb wurde Ihr Speichern nicht übernommen. Laden Sie neu, um die andere Fassung zu sehen; Ihre ungespeicherten Änderungen hier gehen verloren.',
+      reload: 'Neu laden',
+      invalid: 'Nicht gespeichert: {count, plural, one {# Problem} other {# Probleme}} im Ordner, bei den Dateien angezeigt.',
+      files: 'Dateien',
+      addFile: 'Datei hinzufügen',
+      addFileIn: 'Datei zu {folder} hinzufügen',
+      collapse: '{folder} zuklappen',
+      expand: '{folder} aufklappen',
+      fileActions: 'Aktionen für {path}',
+      fileHasProblems: 'Diese Datei hat Probleme',
+      rename: 'Umbenennen',
+      deleteFile: 'Datei löschen',
+      deleteFileTitle: '{path} löschen?',
+      deleteFileDescription: 'Die Datei verlässt den Skill, wenn Sie speichern.',
+      addTitle: 'Datei hinzufügen',
+      renameTitle: 'Datei umbenennen',
+      addConfirm: 'Hinzufügen',
+      renameConfirm: 'Umbenennen',
+      pathLabel: 'Pfad',
+      pathHint: 'SKILL.md, LICENSE und NOTICE liegen oben; alles andere unter scripts/, references/ oder assets/. Verlinken Sie jede Referenz aus SKILL.md.',
+      pathErrors: {
+        empty: 'Geben Sie der Datei einen Pfad.',
+        absolute: 'Ein Pfad ist relativ zum Skill-Ordner: ohne führendes /.',
+        dots: 'Ein Pfad hat keinen leeren, .- oder ..-Abschnitt.',
+        backslash: 'Verwenden Sie Schrägstriche (/).',
+        taken: 'Eine Datei mit diesem Pfad gibt es im Skill schon.',
+      },
+      uploadLabel: 'Hochladen (optional)',
+      uploadHint: 'Ohne Upload beginnt die Datei leer.',
+      editorLabel: 'Inhalt von {path}',
+      binaryTitle: 'Binärdatei',
+      binarySize: '{size}',
+      binaryReplace: 'Ersetzen',
+      binaryDownload: 'Herunterladen',
     },
   },
   qualityWorkspace: {
@@ -976,7 +962,6 @@ export const platform: typeof en.platform = {
       timing: 'Der Ausführungsverlauf jedes Turns: welcher Schritt wie lange gedauert hat und wo es gescheitert ist.',
     },
   },
-  /** Plattform → Agenten: den eigenen Assistenten an die Konsole und an die MCP-Server im Cluster anschließen. */
   agents: {
     urlLabel: 'Adresse des MCP-Servers',
     urlCode: 'MCP-URL',
@@ -1008,7 +993,7 @@ export const platform: typeof en.platform = {
       stays: {
         title: 'Was gleich bleibt',
         permissions: 'Ihre Rolle entscheidet: Mit Plattform-Support liest Ihr Agent nur.',
-        confirm: 'Eine Änderung, die alle Organisationen trifft, lässt der Client Sie vorher einzeln bestätigen.',
+        confirm: 'Eine Änderung, die alle Organisationen trifft, lässt {productName} Sie vorher einzeln bestätigen, außer Sie haben sie unten übergeben. Ihr Client kann weiterhin fragen.',
         organization: 'Der Zugang ist nur für die Plattform-Organisation eingeschaltet und gilt für keine Büro-Organisation.',
       },
     },
@@ -1022,6 +1007,41 @@ export const platform: typeof en.platform = {
       notDeployedTitle: 'In dieser Umgebung nicht ausgerollt',
       notDeployedBody:
         'Das Gateway läuft hier nicht (mcpGatewayEnabled ist aus). Bis es eingeschaltet ist, erreicht man diese Server nur per Port-Forward.',
+    },
+    handover: {
+      title: 'Bestätigungen übergeben',
+      description:
+        'Normalerweise fragt {productName} Sie vor jeder Änderung, die alle Büros trifft. Was Sie hier einschalten, darf Ihr eigener Agent ohne Rückfrage tun. Es gilt nur für Agenten, die mit Ihrem Konto verbunden sind, und jede Änderung steht im Audit-Log als übergeben.',
+      loadError: 'Die Übergaben konnten nicht geladen werden.',
+      saveError: 'Das Speichern ließ sich nicht bestätigen. Die Schalter zeigen, was jetzt gilt.',
+      readOnly: 'Nur Plattform-Eigentümer können Bestätigungen übergeben.',
+      asks: '{productName} fragt Sie jedes Mal.',
+      since: 'Übergeben seit {date}',
+      given: 'Übergeben. {productName} fragt dafür nicht mehr nach. Die App Ihres Agenten kann weiterhin fragen.',
+      taken: 'Zurückgenommen. {productName} fragt Sie wieder.',
+      confirmTitle: 'Diese Bestätigung übergeben?',
+      confirmCta: 'Übergeben',
+      acts: {
+        fleet_settings: {
+          title: 'Modelle, Denkaufwand und Abruf einstellen',
+          hint: 'Gilt sofort für alle Büros und lässt sich jederzeit zurückstellen. Preise gehören nicht dazu.',
+          confirm:
+            'Ihr Agent kann dann Standardmodelle, Denkaufwand und Abruf-Einstellungen für alle Büros ändern, ohne dass {productName} Sie vorher fragt. Seine eigene App kann weiterhin fragen. Sie können das jederzeit zurücknehmen.',
+        },
+        knowledge_publish: {
+          title: 'Freigegebenes Basiswissen veröffentlichen',
+          hint: 'Nur Änderungsanträge, die ein Mensch freigegeben hat, zuerst in die Vorschau, dann für alle Büros.',
+          confirm:
+            'Ihr Agent kann dann freigegebene Änderungsanträge für alle Büros veröffentlichen, ohne dass {productName} Sie vorher fragt. Seine eigene App kann weiterhin fragen. Die Freigabe selbst bleibt bei Ihnen. Sie können das jederzeit zurücknehmen.',
+        },
+      },
+      always: {
+        title: 'Das fragt {productName} Sie immer',
+        approve: 'Quellen prüfen und Basiswissen freigeben: Ein Mensch muss gesehen haben, was als Recht gilt.',
+        undo: 'Löschen, zurückrollen und alles, was sich nicht rückgängig machen lässt',
+        reach: 'Preise, Skills, Quellen-Schlüssel und welches Büro welches Land bekommt',
+        handover: 'Diese Übergaben selbst: Sie ändern sich nur hier, nie durch einen Agenten.',
+      },
     },
     runbook: 'Einrichtung und Prüfung',
     runbookHint: 'Für den Betrieb: WorkOS-Einstellungen, Stack-Schlüssel und die Prüfungen nach dem ersten Deploy.',
@@ -1246,7 +1266,7 @@ export const platform: typeof en.platform = {
     skills: {
       title: 'Skills',
       subtitle:
-        'Skills, die {productName} einmal schreibt und jeder Organisation anbietet. Jede entscheidet selbst, ob sie einen einschaltet; Entwürfe sieht niemand. Was für jede Antwort gelten soll, gehört in den Plattform-Prompt.',
+        'Skills, die {productName} einmal schreibt. Ein Angebot schaltet jede Organisation selbst ein; „Immer“ liest der Agent jedes Büros, wenn er ihn braucht. Entwürfe sieht niemand. Was für jede Antwort gelten soll, gehört in den Plattform-Prompt.',
     },
     models: {
       title: 'Modelle',
@@ -1298,8 +1318,6 @@ export const platform: typeof en.platform = {
       subtitle: 'Ihren eigenen KI-Assistenten an die Betriebskonsole und an die MCP-Server im Cluster anschließen.',
     },
   },
-  /** Platform → Karten: das Darstellungsvokabular des Agenten, gerendert. */
-  /** Plattform → Lektionen: das Fehlerlern-Register (als Pflaster gerahmt). */
   lessons: {
     description:
       'Automatisch aus negativ bewerteten Antworten destilliert: Jede Meldung wird anonymisiert, gegen das Register abgeglichen und — wenn sie verallgemeinerbar ist und die Prüfung besteht — als Prozess-Hinweis aktiviert, den der Assistent bei jeder Antwort liest.',
@@ -1378,7 +1396,6 @@ export const platform: typeof en.platform = {
     emptyTitle: 'Keine Kartentypen',
     emptyDescription: 'Der Katalog dieser Installation ist leer. Fehlt eine Karte, fragen Sie sie an.',
   },
-  /** Plattform → Modelle: das flottenweite Standardmodell je Agentenbereich. */
   models: {
     title: 'Agentenbereiche',
     readOnly: 'Sie können diese Standards ansehen, aber nicht ändern.',
@@ -1394,7 +1411,6 @@ export const platform: typeof en.platform = {
     effortInheritWith: 'Workflow: {level}',
     description:
       'Das Modell, auf dem jeder Teil des Agenten läuft. Eine Änderung hier bewegt jede Organisation, die für diesen Teil kein eigenes Modell gewählt hat — ab ihrer nächsten Nachricht, ohne Deployment.',
-    // Zustand je Bereich.
     pinnedBadge: 'Plattform-Standard',
     yamlBadge: 'Workflow-Konfiguration',
     unknownFallback: 'Workflow-Konfiguration',
@@ -1407,14 +1423,12 @@ export const platform: typeof en.platform = {
     zdrListUnavailable:
       'Die Zero-Data-Retention-Liste konnte nicht geladen werden; deshalb lässt sich kein Modell prüfen. Bis sie wieder erreichbar ist, wird nichts angeboten oder gespeichert.',
     noZdrResults: 'Kein Modell mit Zero-Data-Retention-Endpunkt passt zu Ihrer Suche.',
-    // Denkstufe je Bereich — der zweite Hebel derselben Zeile.
     effortPinnedBadge: 'Plattform-Stufe',
     effortInherit: 'Workflow-Konfig.',
+    effortPerJob: 'Pro Aufgabe in der Workflow-Konfig.',
     effortClear: 'Denkstufe zurück zur Workflow-Konfiguration',
     effortSelectLabel: 'Denkstufe für {group}',
     effortSaveError: 'Die Denkstufen konnten nicht gespeichert werden.',
-    // Die Stufen selbst (OpenRouter-Vokabular). Der Hinweis nennt die Kosten,
-    // nicht nur den Namen — Denk-Tokens sind unsichtbar, bis die Rechnung kommt.
     levels: {
       none: {
         label: 'Aus',
@@ -1429,11 +1443,9 @@ export const platform: typeof en.platform = {
         hint: 'Maximales Nachdenken. Vervielfacht Kosten und Laufzeit über hunderte Agentenschritte.',
       },
     },
-    // Auswahl.
     searchPlaceholder: 'Modelle suchen…',
     contextWindow: 'Kontext',
     noResults: 'Kein passendes Modell gefunden.',
-    // Speichern.
     unsavedChanges: 'Nicht gespeicherte Änderungen.',
     note: 'Notiz',
     notePlaceholder: 'Warum diese Änderung? (optional)',
@@ -1448,12 +1460,10 @@ export const platform: typeof en.platform = {
       'Jede Organisation, die für diese Teile des Agenten kein eigenes Modell gewählt hat, wechselt mit ihrer nächsten Nachricht. Organisationen mit eigener Wahl bleiben unberührt. Geänderte Denkstufen gelten für JEDE Organisation — höhere Stufen vervielfachen versteckte Denk-Tokens und Laufzeit.',
     confirmSave: 'Standards ändern',
   },
-  /** Plattform → Abruf: die flottenweiten Abruf-Tiefen (Chunks/Ergebnisse je Suche). */
   retrieval: {
     title: 'Abruf-Tiefen',
     description:
       'Wie viele Chunks und Ergebnisse die einzelnen Suchen holen und zusammenführen. Eine Änderung hier gilt für jede Organisation — ab ihrer nächsten Anfrage, ohne Deployment.',
-    // Zustand je Einstellung.
     pinnedBadge: 'Angepasst',
     defaultBadge: 'Standard',
     defaultHint: 'Standard: {value}',
@@ -1468,7 +1478,6 @@ export const platform: typeof en.platform = {
     emptyDescription: 'Der Server meldet keine einstellbaren Werte. Prüfen Sie, ob das Backend den Katalog ausliefert.',
     reset: 'Zurück zum Standard',
     updatedBy: 'von {email}',
-    // Speichern.
     unsavedChanges: 'Nicht gespeicherte Änderungen.',
     note: 'Notiz',
     notePlaceholder: 'Warum diese Änderung? (optional)',
@@ -1622,8 +1631,6 @@ export const platform: typeof en.platform = {
     viewPdf: 'PDF ansehen',
     noMatch: 'Keine Dokumente entsprechen dem Filter.',
     clearFilters: 'Filter zurücksetzen',
-    // Dokumentarten. Deutsch identisch mit DOCUMENT_CLASS_LABELS im Backend
-    // (`lib/knowledge/doc-class.ts`); base-knowledge.spec.tsx prüft das.
     docClasses: {
       oib_guideline: 'OIB-Richtlinie',
       oib_guide: 'OIB-Leitfaden',
@@ -1685,10 +1692,6 @@ export const platform: typeof en.platform = {
     copyFailed: 'Kopieren in die Zwischenablage fehlgeschlagen',
     titleWithheld: 'Titel zurückgehalten: eingeschränkter Ordner',
   },
-  /**
-   * Zitations-Qualität (citation_events-Ledger): wie oft die Quellenprüfung in
-   * einen Recherche-Turn eingreifen musste — und warum.
-   */
   citations: {
     title: 'Zitations-Qualität',
     description:
@@ -1759,7 +1762,7 @@ export const platform: typeof en.platform = {
         meaning:
           '{sources} verschiedene Quelle(n) wurden in {turns} Turn(s) zitiert, keine davon liegt im Basiskorpus oder im Normenkatalog. Am häufigsten: {subject}.',
         action:
-          'Arbeiten Sie die Liste „Quellen zum Ergänzen“ unten ab. {automatic} davon sind RIS-Verweise, bei denen nur der Rechtsrang zu bestätigen ist; der Rest sind Dokumente, deren PDF Sie beisteuern müssen.',
+          'Arbeiten Sie die Liste „Quellen zum Ergänzen“ unten ab. {automatic} davon sind aus dem RIS zitiert, der Rest sind Dokumente mit Namen. Jede kommt in ihr Land und wird dort geprüft.',
       },
       sources_unretrievable: {
         title: 'Vorhandene Quellen erreichen die Antworten nicht',
@@ -1782,7 +1785,6 @@ export const platform: typeof en.platform = {
       },
     },
     export: 'Diagnose exportieren',
-    /** The scope a view is read in, after its date range: „1.–30. Sept. 2026 · 2 Organisationen“. */
     scopeLabel: {
       organizations: '{count, plural, one {# Organisation} other {# Organisationen}}',
       projects: '{count, plural, one {# Projekt} other {# Projekte}}',
@@ -1821,8 +1823,8 @@ export const platform: typeof en.platform = {
       'Quellen, die Antworten immer wieder zitieren und die die Prüfung nicht bestätigen konnte, abgeglichen mit dem Bestand der Plattform. Meistzitierte zuerst.',
     missingCited: '{turns} Turn(s) · {organizations} Org.',
     missingCaveat:
-      'Jede Schaltfläche öffnet die zuständige Verwaltung und legt die Kennung in die Zwischenablage. Ein PDF muss von Ihnen kommen, und ein Eintrag im Normenkatalog braucht bestätigten Rechtsrang und Bundesland, bevor {productName} ihn als verbindlich zitieren darf.',
-    missingReadOnly: 'Zum Ergänzen von Quellen braucht es die Berechtigung, Plattformwissen zu schreiben, oder für den Normenkatalog, Plattform-Einstellungen zu verwalten.',
+      'Jede Schaltfläche öffnet die Länder und legt die Kennung in die Zwischenablage. Fügen Sie die Quelle dort als Dokument ihres Landes hinzu; eine zweite Person prüft sie, bevor {productName} sie zitieren darf.',
+    missingReadOnly: 'Zum Ergänzen von Quellen braucht es die Berechtigung, Plattformwissen zu schreiben.',
     shownOfTotal: '{shown} von {total} angezeigt.',
     missingInventoryUnknown:
       'Der Bestand der Plattform konnte nicht geprüft werden. Ob diese Quellen schon vorhanden sind, ist offen; Ergänzen ist ausgeblendet, bis die Prüfung wieder klappt.',
@@ -1844,7 +1846,7 @@ export const platform: typeof en.platform = {
     },
     missingActions: {
       upload_to_base_knowledge: 'Zum Basiswissen hinzufügen',
-      add_to_norm_catalog: 'Zum Normenkatalog hinzufügen',
+      add_to_norm_catalog: 'Zum Basiswissen hinzufügen',
       investigate_retrieval: 'Indexierung prüfen',
       none: 'Außerhalb des Korpus',
       inventory_unknown: 'Bestand nicht abrufbar',
@@ -1908,7 +1910,6 @@ export const platform: typeof en.platform = {
       deep: 'Tiefenrecherche',
     },
   },
-  /** Speicher: Verbrauch je Mandant und das begrenzende Kontingent. */
   storage: {
     title: 'Belegung je Organisation',
     description:
@@ -1923,7 +1924,6 @@ export const platform: typeof en.platform = {
     columnQuota: 'Kontingent',
     unlimited: 'Unbegrenzt',
     inherited: 'Plattform-Standard',
-    /** `count` wählt das Nomen, `formatted` ist dieselbe Zahl mit Tausendertrennung. */
     rowDocuments: '{count, plural, one {{formatted} Dokument} other {{formatted} Dokumente}}',
     rowOver: 'Kontingent erreicht, Uploads abgelehnt',
     rowNear: 'Fast voll',
@@ -1944,9 +1944,7 @@ export const platform: typeof en.platform = {
     empty: 'Noch keine Organisation hat Daten gespeichert.',
     hint: 'Kontingent leer lassen, um das Limit zu entfernen. Ein Kontingent unter der aktuellen Belegung wird abgelehnt, weil die Organisation es sonst nicht beheben könnte.',
     columnUploadLimit: 'Max. Dateigröße',
-    /** Organisation ohne eigene Obergrenze; `size` ist der Standard des Deployments. */
     uploadLimitDefault: 'Standard ({size})',
-    /** Schmale Ansicht, unter der Belegung. */
     uploadLimitShort: 'max. {size} je Datei',
     quotaFor: 'Kontingent für {org} in GB',
     uploadLimitFor: 'Max. Dateigröße für {org} in MB',

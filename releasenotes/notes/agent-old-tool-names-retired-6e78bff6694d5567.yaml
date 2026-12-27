@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-16
+upgrade:
+  - >
+    An agent you connect to ARCHOS now calls each action by its current name
+    only. When it uses one of the names from before the tools were combined,
+    ARCHOS answers with the name and setting to use instead, so the agent can
+    correct itself on its next step.

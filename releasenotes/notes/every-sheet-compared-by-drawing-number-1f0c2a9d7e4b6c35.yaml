@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-10
+features:
+  - >
+    When a new revision of a drawing arrives, every sheet is now compared with the sheet of the same
+    drawing number, and each change is listed once, at the place it was made. A new revision letter
+    in the title block no longer counts as a change, and an ink note added in the PDF does.

@@ -9,7 +9,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TaskDefinition } from '@/lib/db/schema/task-model'
 
-vi.mock('server-only', () => ({}))
 
 const findDefinitionsToRepair = vi.fn<(grace: number, limit: number) => Promise<TaskDefinition[]>>()
 vi.mock('./repository', () => ({
@@ -18,7 +17,8 @@ vi.mock('./repository', () => ({
 }))
 const syncScheduledRun = vi.fn(async (_definition: TaskDefinition, _now: Date) => undefined)
 vi.mock('./scheduled-runs', () => ({ syncScheduledRun: (definition: TaskDefinition, now: Date) => syncScheduledRun(definition, now) }))
-vi.mock('@/lib/jobs/service', () => ({ fireScheduledJob: vi.fn() }))
+const requireFireableNow = vi.fn(async () => undefined)
+vi.mock('@/lib/jobs/service', () => ({ fireScheduledJob: vi.fn(), requireFireableNow: () => requireFireableNow() }))
 const tenants: string[] = []
 vi.mock('@/lib/db/tenant-context', () => ({
   withTenant: async <T,>(tenant: { organizationId: string }, fn: () => Promise<T>) => {
@@ -60,5 +60,19 @@ describe('the schedule repair', () => {
     expect(findDefinitionsToRepair).toHaveBeenCalledWith(REPAIR_GRACE_MINUTES, REPAIR_BATCH)
     expect(REPAIR_BATCH).toBeGreaterThanOrEqual(500)
     expect(syncScheduledRun).not.toHaveBeenCalled()
+  })
+})
+
+describe('a task that comes due while WorkOS does not answer', () => {
+  it('keeps its due time, so the repair sweep fires it later', async () => {
+    const { fireTaskDefinition } = await import('./fire-definition')
+    const { advanceDueDefinition } = await import('./repository')
+    requireFireableNow.mockRejectedValueOnce(new Error('WorkOS unavailable'))
+
+    await expect(
+      fireTaskDefinition({ definition_id: 'd-1', organization_id: 'org-a', due_at: '2026-11-03T08:00:00Z' }),
+    ).rejects.toThrow('WorkOS unavailable')
+
+    expect(advanceDueDefinition).not.toHaveBeenCalled()
   })
 })

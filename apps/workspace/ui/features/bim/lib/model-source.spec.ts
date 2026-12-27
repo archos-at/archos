@@ -1,18 +1,11 @@
 /**
  * @vitest-environment node
  */
-/**
- * What the geometry kernel is handed.
- *
- * `@ifc-lite/geometry` parses STEP and reports nothing at all for anything
- * else — the entity scan finds no entities, the stream yields no batches, and
- * the viewport finishes on an empty scene. So a zipped model rendered as
- * nothing, under a file the server had already parsed and listed as ready.
- */
 
+import { gzipSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { createZip } from '@/lib/bim/zip'
-import { looksLikeArchive, unwrapModelSource } from './model-source'
+import { looksGzipped, looksLikeArchive, unwrapModelSource } from './model-source'
 
 const STEP = "ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n"
 const step = (): Uint8Array => new TextEncoder().encode(STEP)
@@ -32,17 +25,26 @@ describe('unwrapModelSource', () => {
   })
 
   it('opens a container, so a model stored as an archive still renders', async () => {
-    // Reachable for models extracted before the pipeline started storing the
-    // unwrapped source, and whenever `getModelSource` falls back to the
-    // original object — which for a `.ifczip` upload IS the container.
     const unwrapped = await unwrapModelSource(createZip([{ path: 'haus.ifc', content: STEP }]))
 
     expect(new TextDecoder().decode(unwrapped)).toBe(STEP)
   })
 
+  it('unpacks the gzipped source a model keeps in the file service, which no response header announces', async () => {
+    const packed = new Uint8Array(gzipSync(step()))
+    expect(looksGzipped(packed)).toBe(true)
+    expect(looksGzipped(step())).toBe(false)
+
+    expect(new TextDecoder().decode(await unwrapModelSource(packed))).toBe(STEP)
+  })
+
+  it('hands back gzip bytes that do not unpack, rather than throwing', async () => {
+    const broken = new Uint8Array([0x1f, 0x8b, 0, 1, 2, 3])
+
+    await expect(unwrapModelSource(broken)).resolves.toBe(broken)
+  })
+
   it('hands back the input when the archive cannot be opened, rather than throwing', async () => {
-    // Trying and showing what we can beats refusing to try: the kernel's own
-    // "no geometry" outcome is no worse than an exception here.
     const broken = new Uint8Array(32)
     broken.set([0x50, 0x4b, 0x03, 0x04])
 

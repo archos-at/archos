@@ -29,6 +29,8 @@ beforeEach(() => {
   vi.clearAllMocks()
 })
 
+const PROJECT = '11111111-1111-4111-8111-111111111111'
+
 describe('mail-import-part-upload', () => {
   it('hands the service the ids, the part number and a request carrying the bytes', async () => {
     let received = ''
@@ -46,14 +48,14 @@ describe('mail-import-part-upload', () => {
     const result = await callOperation(
       op,
       {
-        params: { id: 'proj-1', importId: 'imp-1', partNumber: '3' },
+        params: { id: PROJECT, importId: 'imp-1', partNumber: '3' },
         body: { contentBase64: Buffer.from('archive-bytes').toString('base64') },
       },
       session,
     )
 
     expect(result.body).toEqual({ partNumber: 3 })
-    expect(putMailImportPart).toHaveBeenCalledWith(expect.anything(), 'proj-1', 'imp-1', 3, expect.any(Request))
+    expect(putMailImportPart).toHaveBeenCalledWith(expect.anything(), PROJECT, 'imp-1', 3, expect.any(Request))
     expect(received).toBe('archive-bytes')
     expect(length).toBe('13')
     expect(type).toBe('application/octet-stream')

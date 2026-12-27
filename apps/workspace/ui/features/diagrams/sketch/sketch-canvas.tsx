@@ -1,78 +1,59 @@
 'use client'
 
-/**
- * The Excalidraw canvas, and the only module that imports `@excalidraw/excalidraw`.
- *
- * It is 2.5 MB gzipped (`docs/architecture/diagrams.md`, "Measured cost"), so
- * it is never imported statically: `sketch-dialog.tsx` loads this file with
- * `next/dynamic` and `ssr: false` when a person presses „Als Skizze
- * bearbeiten", and not before. Nothing else may import it; the bundle numbers
- * in ADR-0141 depend on that.
- *
- * ## What is switched off, and why
- *
- * Excalidraw is a whole whiteboard app. Inside Piloti it is a sketch pad for
- * one drawing, so everything that reaches outside the office or outside that
- * drawing is off:
- *
- *   - **Fonts from our own origin** (`excalidraw-assets.ts`), staged into
- *     `public/excalidraw/` the way pdf.js's are.
- *   - **No images, no embeds.** An image would be refused by the SVG
- *     validator, and an embed is a third-party page inside a filed document.
- *   - **No load, save, export or image download of its own.** Filing into the
- *     project is the one way out, so the file lands where the office looks
- *     and carries its provenance. No collaboration (it needs a room server),
- *     no library browser (it opens libraries.excalidraw.com).
- *   - **Helvetica for new text** (`SKETCH_FONT_FAMILY`), the type the SVG and
- *     the PDF can show, so what is filed reads like what was drawn.
- */
-
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import './excalidraw-assets'
 import {
   convertToExcalidrawElements,
   Excalidraw,
+  exportToBlob,
   exportToSvg,
+  loadFromBlob,
   MainMenu,
   serializeAsJSON,
 } from '@excalidraw/excalidraw'
 import '@excalidraw/excalidraw/index.css'
-import { DIAGRAM_SOURCE_FACTS } from '@/lib/diagrams/diagram-sources'
+import { PICTURE_DENSITY } from '@/shared/components/SketchDrawing/picture-density'
+import { MAX_SOURCE_BYTES_BY_KIND } from '@/lib/diagrams/diagram-sources'
 import { SKETCH_FONT_FAMILY, SKETCH_FONT_SIZE } from './sketch-from-model'
 import { fileableSketchSvg } from './sketch-svg'
 
 type ExcalidrawApi = Parameters<NonNullable<React.ComponentProps<typeof Excalidraw>['excalidrawAPI']>>[0]
 
-/** What the dialog can ask of the canvas without importing Excalidraw itself. */
 export interface SketchCanvasHandle {
-  /** The scene as an `.excalidraw` document and its paper SVG, ready to file. */
   prepare: () => Promise<{ source: string; svg: string }>
+  /** The drawing as a PNG that carries its scene, so it can be drawn on again; null when nothing is drawn. */
+  picture: () => Promise<Blob | null>
 }
 
 export interface SketchCanvasProps {
-  /** Excalidraw skeletons: a model laid out (`sketch-from-model.ts`) or a sketch fence (`lib/diagrams/sketch-fence.ts`). */
   initialElements: readonly object[]
+  /** Address of a picture made by `picture`, drawn on instead of `initialElements`. */
+  initialPicture?: string
+  onUnreadable?: () => void
   theme: 'light' | 'dark'
   langCode: string
-  /** Called once the canvas can be asked for its scene. */
   onReady: (handle: SketchCanvasHandle) => void
-  /** True once the person changed anything, false again only by reopening. */
   onDirtyChange: (dirty: boolean) => void
-  /**
-   * Once filed, the canvas only shows. An edit after filing would be neither in
-   * the project nor guarded by the discard question; a second version starts
-   * again from the answer.
-   */
   readOnly?: boolean
 }
 
-/** A scene's version: Excalidraw bumps an element's `version` on every edit. */
 function sceneVersion(elements: readonly { version: number; isDeleted?: boolean }[]): number {
   return elements.reduce((sum, element) => sum + element.version + (element.isDeleted ? 1 : 0), 0)
 }
 
-/** The source cap the server applies to an Excalidraw scene; refused here first, with the same rule. */
-const MAX_SCENE_BYTES = DIAGRAM_SOURCE_FACTS.excalidraw.maxSourceBytes
+const PICTURE_MAX_SIDE = 4000
+const PADDING = 16
+const ON_PAPER = { exportBackground: true, viewBackgroundColor: '#ffffff', exportWithDarkMode: false }
+
+type Elements = ReturnType<typeof convertToExcalidrawElements>
+
+async function elementsInPicture(address: string): Promise<Elements> {
+  const response = await fetch(address)
+  if (!response.ok) throw new Error(`the picture answered ${response.status}`)
+  return (await loadFromBlob(await response.blob(), null, null)).elements as Elements
+}
+
+const MAX_SCENE_BYTES = MAX_SOURCE_BYTES_BY_KIND.excalidraw
 
 export class SketchTooLargeError extends Error {
   constructor() {
@@ -83,6 +64,8 @@ export class SketchTooLargeError extends Error {
 
 export default function SketchCanvas({
   initialElements,
+  initialPicture,
+  onUnreadable,
   theme,
   langCode,
   onReady,
@@ -93,11 +76,27 @@ export default function SketchCanvas({
   const baseline = useRef<number | null>(null)
   const dirty = useRef(false)
 
-  // The skeletons are bound and measured once, by Excalidraw itself.
-  const elements = useMemo(
+  const written = useMemo(
     () => convertToExcalidrawElements(initialElements as unknown as Parameters<typeof convertToExcalidrawElements>[0]),
     [initialElements]
   )
+  const [drawn, setDrawn] = useState<Elements | null>(null)
+  const elements = initialPicture ? drawn : written
+  useEffect(() => {
+    if (!initialPicture) return
+    let isLeft = false
+    void elementsInPicture(initialPicture).then(
+      (found) => {
+        if (!isLeft) setDrawn(found)
+      },
+      () => {
+        if (!isLeft) onUnreadable?.()
+      }
+    )
+    return () => {
+      isLeft = true
+    }
+  }, [initialPicture, onUnreadable])
 
   const prepare = useCallback(async () => {
     const api = apiRef.current
@@ -109,22 +108,39 @@ export default function SketchCanvas({
     if (new TextEncoder().encode(source).length > MAX_SCENE_BYTES) throw new SketchTooLargeError()
     const svg = await exportToSvg({
       elements: scene,
-      // Always paper: a filed document is previewed, printed and attached on white.
-      appState: { ...appState, exportBackground: true, viewBackgroundColor: '#ffffff', exportWithDarkMode: false },
+      appState: { ...appState, ...ON_PAPER },
       files,
-      exportPadding: 16,
+      exportPadding: PADDING,
       skipInliningFonts: true,
     })
     return { source, svg: fileableSketchSvg(svg) }
   }, [])
 
+  const picture = useCallback(async () => {
+    const api = apiRef.current
+    if (!api) throw new Error('the canvas is not ready')
+    const drawing = api.getSceneElements()
+    if (drawing.length === 0) return null
+    return exportToBlob({
+      elements: drawing,
+      appState: { ...api.getAppState(), ...ON_PAPER, exportEmbedScene: true },
+      files: api.getFiles(),
+      mimeType: 'image/png',
+      exportPadding: PADDING,
+      getDimensions: (width: number, height: number) => {
+        const scale = Math.min(PICTURE_DENSITY, PICTURE_MAX_SIDE / Math.max(width, height))
+        return { width: width * scale, height: height * scale, scale }
+      },
+    })
+  }, [])
+
   useEffect(() => {
-    onReady({ prepare })
-  }, [onReady, prepare])
+    onReady({ prepare, picture })
+  }, [onReady, picture, prepare])
+
+  if (!elements) return <div className="h-full" aria-busy="true" />
 
   return (
-    // The library sidebar's trigger opens a browser for libraries.excalidraw.com;
-    // there is no prop for it in 0.18, so it is hidden here.
     <div className="h-full w-full [&_.default-sidebar-trigger]:hidden!" data-testid="sketch-canvas">
       <Excalidraw
         excalidrawAPI={(api) => {
@@ -143,12 +159,12 @@ export default function SketchCanvas({
         }}
         onChange={(sceneElements) => {
           const version = sceneVersion(sceneElements)
-          // The first change is Excalidraw settling the initial scene (text
-          // measured, arrows bound); that is the baseline, not an edit.
           if (baseline.current === null) {
             baseline.current = version
-            // `initialData.scrollToContent` only centres; a flow taller than
-            // the dialog then opened cut off below its third step.
+            if (sceneElements.length === 0) {
+              apiRef.current?.setActiveTool({ type: 'freedraw' })
+              return
+            }
             requestAnimationFrame(() =>
               apiRef.current?.scrollToContent(undefined, { fitToViewport: true, viewportZoomFactor: 0.75 })
             )

@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-15
+features:
+  - >
+    Select a passage in a Markdown, CSV or text file and choose „Fragen“: your next question is about exactly those words, and ARCHOS answers about that passage rather than the whole file.

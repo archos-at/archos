@@ -1,12 +1,13 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { MAIL_ENTRY_PARAM } from '../components/mail-thread/mail-thread-model'
 import type { FileItem } from '../file-types'
 import { refreshedFileFields } from '../lib/file-item'
-import type { FileShelf } from '../lib/file-shelf'
+import { mayChangeFile, type FileShelf } from '../lib/file-shelf'
 import { clearDocumentLocus } from '../lib/document-locus'
+import type { PageShelfFacts } from '@/lib/pages/shelf-facts-wire'
 import { backLandsOn } from '@/lib/navigation/history-step'
 import { clearReviewParams, readDocumentBack } from '../lib/open-review'
 import { useFilePreviewStore, type FilePreviewContext } from '../stores/file-preview-store'
@@ -14,6 +15,9 @@ import { useFilePreviewStore, type FilePreviewContext } from '../stores/file-pre
 export interface PreviewHandlers {
   onRenamed: (fileId: string, displayName: string | null) => void
   onDeleted: (fileId: string) => void
+  onMoved: (fileId: string, folderId: string | null) => void
+  onArranged: (fileId: string, facts: PageShelfFacts) => void
+  onCopy: NonNullable<FilePreviewContext['onCopy']>
   onReingested: (fileId: string, status: string) => void
   onTagsUpdated: (fileId: string, tags: string[], topics?: string[]) => void
   onOpenDocument: (fileId: string) => void
@@ -22,106 +26,76 @@ export interface PreviewHandlers {
   onMarksChanged: NonNullable<FilePreviewContext['onMarksChanged']>
 }
 
-/**
- * Which file is open, and how to open and shut it — whichever way the shelf
- * holds its preview.
- *
- * A project's shell mounts the preview host and a chat can drive the same store,
- * so its preview lives there. The Archiv sheet has no host, so its preview is
- * local to the page. Both answer the same three questions — which id is open,
- * open this, shut it — and everything above this hook (the `?doc=` link, the row
- * highlight, the reconciliation) is written once against them.
- *
- * Both halves are always called: hooks cannot be conditional, and the unused
- * half is one subscription and one `useState`. Only the shelf's own is read.
- */
+function shelfPreviewContext(shelf: FileShelf, handlers: PreviewHandlers, file: FileItem): FilePreviewContext {
+  return {
+    projectId: shelf.projectId ?? undefined,
+    projectName: shelf.projectName,
+    scope: shelf.documentScope,
+    shelf: shelf.source === 'project' ? 'project' : shelf.source === 'office' ? 'office_shelf' : null,
+    canManage: mayChangeFile(shelf, file),
+    canCollaborate: shelf.canCollaborate,
+    showModels: shelf.showModels,
+    lifecyclePermissions: shelf.lifecyclePermissions,
+    viewerUserId: shelf.currentUserId,
+    ...handlers,
+  }
+}
+
 export function usePreviewChannel(
   shelf: FileShelf,
   files: readonly FileItem[],
   handlers: PreviewHandlers
 ) {
   const storeFileId = useFilePreviewStore((state) => state.file?.id ?? null)
-  const [dialogId, setDialogId] = useState<string | null>(null)
-  const viaStore = shelf.preview.kind === 'store'
-  // A dialog's file is derived from the list, so a document deleted behind it
-  // closes it — and `?doc=` follows, because the id read here goes null.
-  const dialogFile = viaStore ? null : (files.find((f) => f.id === dialogId) ?? null)
-  const openId = viaStore ? storeFileId : (dialogFile?.id ?? null)
-  const projectName = shelf.preview.kind === 'store' ? shelf.preview.projectName : undefined
+  const storeParked = useFilePreviewStore(
+    (state) => state.file !== null && !state.handoff && (state.hidden || state.mode !== 'modal')
+  )
+  const parkedId = storeParked ? storeFileId : null
+  const openId = storeParked ? null : storeFileId
 
-  const open = useCallback(
-    (file: FileItem) => {
-      if (!viaStore) {
-        setDialogId(file.id)
-        return
-      }
-      useFilePreviewStore.getState().open(file, 'modal', {
-        projectId: shelf.projectId ?? undefined,
-        projectName,
-        scope: shelf.documentScope,
-        canCollaborate: shelf.canCollaborate,
-        showModels: shelf.showModels,
-        lifecyclePermissions: shelf.lifecyclePermissions,
-        viewerUserId: shelf.currentUserId,
-        ...handlers,
-      })
-    },
-    [viaStore, shelf, projectName, handlers]
+  const context = useCallback((file: FileItem): FilePreviewContext => shelfPreviewContext(shelf, handlers, file), [shelf, handlers])
+
+  const open = useCallback((file: FileItem) => useFilePreviewStore.getState().reveal(file, context(file)), [context])
+
+  const show = useCallback(() => {
+    const held = useFilePreviewStore.getState().file
+    if (held) useFilePreviewStore.getState().reveal(held, context(held))
+  }, [context])
+
+  const close = useCallback(() => useFilePreviewStore.getState().close(), [])
+
+  const drop = useCallback((fileId: string) => useFilePreviewStore.getState().drop(fileId), [])
+
+  const patchHeld = useCallback(
+    (fileId: string, patch: Partial<FileItem>) => useFilePreviewStore.getState().patchFile(fileId, patch),
+    []
   )
 
-  const close = useCallback(() => {
-    if (viaStore) useFilePreviewStore.getState().close()
-    else setDialogId(null)
-  }, [viaStore])
-
-  // The open modal is a snapshot the store took when it was opened, and the
-  // listing is the fresher read of the same row: without this the grid behind
-  // the modal said "Bereit" while the modal kept "Wird verarbeitet…" until it
-  // was closed and reopened. A dialog derives its file from the list instead.
   useEffect(() => {
-    if (!viaStore) return
     const store = useFilePreviewStore.getState()
     const held = store.file
     const fresh = held && files.find((f) => f.id === held.id)
     if (!held || !fresh) return
     const patch = refreshedFileFields(held, fresh)
-    if (patch) store.patchFile(patch)
-  }, [viaStore, files])
+    if (patch) store.patchFile(held.id, patch)
+  }, [files])
 
-  return { openId, open, close, dialogFile }
+  return { openId, parkedId, open, show, close, drop, patchHeld }
 }
 
-/**
- * Keep `?doc=` and the open preview saying the same thing, in both directions.
- *
- * This was two effects pulling one way each, and the transition neither owned
- * was the one the change exists for: pressing Back dropped the parameter and
- * left the file open. One effect, and the rule is WHICH SIDE MOVED. The
- * snapshot alone cannot tell a Back from a `router.push` that has not landed
- * yet — in both, the URL names no file while the preview shows one — so each
- * side is compared against what it was, and the side that changed is the cause.
- * When the preview moved the URL is rewritten: opening pushes (on a phone,
- * back is how anyone dismisses a full-screen overlay), closing replaces, so
- * shutting the preview leaves no entry back would re-open. When the URL moved,
- * the preview is opened or shut to match.
- *
- * A link from another page that says where it came from (`back`, a search
- * hit's: `lib/open-review.ts`) is closed back to that page, the way a review
- * link is: Back when the entry behind is that page, else a replace with it.
- *
- * `onUrlOpen` is the way in for a link: the rows may still be loading, and then
- * it is NOT yet handled — `previousDocRef` is left behind on purpose, so the
- * render that has them still counts as a move.
- */
 export function useDocParamSync({
   openId,
+  parkedId,
   files,
   onUrlOpen,
+  onUrlShow,
   onUrlClose,
 }: {
   openId: string | null
+  parkedId: string | null
   files: readonly FileItem[]
   onUrlOpen: (id: string) => void
+  onUrlShow: () => void
   onUrlClose: () => void
 }): void {
   const router = useRouter()
@@ -130,12 +104,25 @@ export function useDocParamSync({
   const docParam = searchParams?.get('doc')
   const previousDocRef = useRef<string | null>(null)
   const previousOpenRef = useRef<string | null>(null)
+  const writtenRef = useRef<string[]>([])
+
+  useEffect(
+    () => () => {
+      previousDocRef.current = null
+      previousOpenRef.current = null
+      writtenRef.current = []
+    },
+    []
+  )
 
   useEffect(() => {
     const wanted = docParam ?? null
     const urlMoved = previousDocRef.current !== wanted
     const previewMoved = previousOpenRef.current !== openId
     previousOpenRef.current = openId
+    const written = urlMoved && wanted !== null ? writtenRef.current.indexOf(wanted) : -1
+    if (written !== -1) writtenRef.current = writtenRef.current.slice(written + 1)
+    else if (urlMoved && wanted === null) writtenRef.current = []
 
     if (wanted === openId) {
       previousDocRef.current = wanted
@@ -150,11 +137,7 @@ export function useDocParamSync({
         else router.replace(back, { scroll: false })
         return
       }
-      // The review and the place a link opened at belong to the document that
-      // was open: a different one, or none, starts without them
-      // (`lib/open-review.ts`, `lib/document-locus.ts`).
       const params = clearDocumentLocus(clearReviewParams(new URLSearchParams(searchParams?.toString() ?? '')))
-      // So does the mail a link pointed at in a thread document (`?mailEntry=`).
       params.delete(MAIL_ENTRY_PARAM)
       const path = pathname ?? ''
       if (openId === null) {
@@ -163,20 +146,32 @@ export function useDocParamSync({
         router.replace(query ? `${path}?${query}` : path, { scroll: false })
       } else {
         params.set('doc', openId)
-        router.push(`${path}?${params.toString()}`, { scroll: false })
+        writtenRef.current.push(openId)
+        const href = `${path}?${params.toString()}`
+        if (useFilePreviewStore.getState().steppedTo === openId) router.replace(href, { scroll: false })
+        else router.push(href, { scroll: false })
       }
       return
     }
 
     if (!urlMoved) return
+    if (written !== -1) {
+      previousDocRef.current = wanted
+      return
+    }
 
     if (wanted === null) {
       previousDocRef.current = wanted
       onUrlClose()
       return
     }
+    if (wanted === parkedId) {
+      previousDocRef.current = wanted
+      onUrlShow()
+      return
+    }
     if (!files.some((file) => file.id === wanted)) return
     previousDocRef.current = wanted
     onUrlOpen(wanted)
-  }, [docParam, openId, files, onUrlOpen, onUrlClose, pathname, router, searchParams])
+  }, [docParam, openId, parkedId, files, onUrlOpen, onUrlShow, onUrlClose, pathname, router, searchParams])
 }

@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2026-12-16
+fixes:
+  - >
+    When ARCHOS tells you what a new revision changed, the document view, the
+    change list and the answer now say the same thing, and say so while the
+    comparison is still running. Work ARCHOS hands off to a background run can
+    read the project's files again.

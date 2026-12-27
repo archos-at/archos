@@ -1,0 +1,13 @@
+---
+# area: general
+# date: 2026-12-25
+fixes:
+  - >
+    The weekly news and the right-click menu in the building view no longer take the cursor away from where you are
+    working, and long file names, the pop-up on selected text and the sidebar edge behave on the first try.
+  - >
+    In the feedback editor a screenshot and a link are no longer dropped without a word, and the mail count is right
+    after you file a mail.
+operators:
+  - >
+    A change request now names every kind of record and of work in words.

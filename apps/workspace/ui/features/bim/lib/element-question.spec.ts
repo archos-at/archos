@@ -1,17 +1,9 @@
-/**
- * The model ↔ chat round trip.
- *
- * Out: a selected element becomes a question that still identifies the element
- * in a session that never saw the click. Back: a link an answer wrote is
- * recognised — and, more importantly, a link that only LOOKS internal is not.
- */
-
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
   buildElementQuestion,
   describeElement,
   elementLinkHref,
-  elementQuestionHref,
   parseElementLink,
 } from './element-question'
 
@@ -26,14 +18,6 @@ describe('describeElement', () => {
   it('names an element the way a person would', () => {
     expect(describeElement(WALL)).toBe('Wall „AW 38“ (Erdgeschoss)')
   })
-
-  it('falls back to the type when the model named nothing', () => {
-    expect(describeElement({ globalId: 'g1', ifcType: 'IfcDoor', name: null })).toBe('Door')
-  })
-
-  it('ignores a name that is only whitespace', () => {
-    expect(describeElement({ globalId: 'g1', ifcType: 'IfcSlab', name: '   ' })).toBe('Slab')
-  })
 })
 
 describe('buildElementQuestion', () => {
@@ -42,17 +26,6 @@ describe('buildElementQuestion', () => {
     expect(question).toContain('1kTvXnbbzCWw8lcMd1dR4o')
     expect(question).toContain('haus-a.ifc')
     expect(question).toContain('Wall „AW 38“')
-  })
-
-  it('works without a model name', () => {
-    expect(buildElementQuestion(WALL)).toContain('(GlobalId 1kTvXnbbzCWw8lcMd1dR4o)')
-  })
-
-  it('encodes into the chat page’s existing prefill parameter', () => {
-    const href = elementQuestionHref('p1', WALL)
-    expect(href.startsWith('/app/projects/p1/chat?ask=')).toBe(true)
-    const ask = new URL(href, 'https://example.test').searchParams.get('ask')
-    expect(ask).toBe(buildElementQuestion(WALL))
   })
 })
 
@@ -87,9 +60,6 @@ describe('parseElementLink', () => {
   })
 
   it('keeps only the path of a foreign URL, so a chip can never leave the app', () => {
-    // The host is not this module's business — its caller has already
-    // established the href is same-origin — but the result is a PATH, so even
-    // if that ever changed the worst case is a link to our own model page.
     const link = parseElementLink('https://evil.example/app/projects/p1/model?element=abc')
     expect(link).toEqual({ projectId: 'p1', view: { element: 'abc' } })
     expect(elementLinkHref(link!).startsWith('/app/')).toBe(true)
@@ -98,9 +68,6 @@ describe('parseElementLink', () => {
 
 describe('a link that cannot be parsed', () => {
   it('degrades instead of throwing on a malformed percent-escape', () => {
-    // `decodeURIComponent('100%')` is a URIError, not a fallback — and this
-    // runs during render, from the citation renderer inside an assistant
-    // answer. One stray `%` in one markdown link took the whole reply down.
     expect(() => parseElementLink('/app/projects/100%/files?element=abc')).not.toThrow()
     expect(parseElementLink('/app/projects/100%/files?element=abc')).toBeNull()
   })

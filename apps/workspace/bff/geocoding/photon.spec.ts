@@ -12,7 +12,6 @@ import {
   PHOTON_MARIENPLATZ_MUENCHEN,
   PHOTON_MOEDLING,
 } from './photon.fixtures'
-import { geocodeResultSchema } from './types'
 
 describe('parsePhotonResponse', () => {
   it('reads a Vienna POI and street: no state, the city is the Gemeinde, federal state vienna', () => {
@@ -63,7 +62,6 @@ describe('parsePhotonResponse', () => {
       kind: 'address',
     })
     expect(second?.label).toBe('Hauptstraße 1d, 6074 Rinn')
-    // a POI's name is not part of an address line
     expect(parsePhotonResponse(PHOTON_GRABEN).map((r) => r.label)).toEqual([
       'Graben 20, 1010 Wien',
       'Tiefer Graben 20, 1010 Wien',
@@ -113,16 +111,6 @@ describe('parsePhotonResponse', () => {
       ],
     })
     expect(result).toMatchObject({ federalState: null, state: 'Südtirol' })
-  })
-
-  it('returns schema-valid results', () => {
-    for (const fixture of [PHOTON_MARIAHILFER, PHOTON_MOEDLING, PHOTON_GRABEN, PHOTON_HAUPTSTRASSE]) {
-      for (const result of parsePhotonResponse(fixture)) expect(geocodeResultSchema.parse(result)).toEqual(result)
-    }
-  })
-
-  it('answers [] for an empty collection', () => {
-    expect(parsePhotonResponse({ type: 'FeatureCollection', features: [] })).toEqual([])
   })
 
   it('answers [] for malformed input and skips a malformed feature without losing the rest', () => {

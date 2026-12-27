@@ -5,11 +5,9 @@ import { describe, expect, it } from 'vitest'
 import { getErrorMeta } from './error-registry'
 import { isZdrPolicyRefusal, runErrorCard } from './run-error'
 
-/** OpenRouter's documented refusal when no endpoint satisfies `provider.zdr`. */
 const OPENROUTER_REFUSAL = 'No endpoints found matching your data policy (Zero data retention). Visit https://openrouter.ai/settings/privacy'
-/** `ZDR_MODEL_REFUSED_MESSAGE` in packages/agent/src/agent/common/canned_replies.py, verbatim. */
 const CANNED_REFUSAL =
-  'Diese Frage konnte nicht beantwortet werden, weil das eingestellte Modell keinen Anbieter ohne Datenspeicherung hat und Ihre Organisation Zero Data Retention verlangt. Eine Administratorin oder ein Administrator muss unter Organisation → Modelle ein Modell mit Zero-Data-Retention-Anbieter wählen.'
+  'Diese Frage konnte nicht beantwortet werden, weil das eingestellte Modell keinen Anbieter ohne Datenspeicherung hat und Ihre Organisation Zero Data Retention verlangt. Eine Administratorin oder ein Administrator muss unter Organisation → Künstliche Intelligenz ein Modell mit Zero-Data-Retention-Anbieter wählen.'
 
 describe('isZdrPolicyRefusal', () => {
   it.each([
@@ -21,8 +19,6 @@ describe('isZdrPolicyRefusal', () => {
     expect(isZdrPolicyRefusal(text)).toBe(true)
   })
 
-  // Internal faults that merely MENTION ZDR are bugs to retry and report, not
-  // "an admin must choose a model".
   it.each([
     'ZdrRoutingError: cannot pin provider for request',
     'ZDR policy lookup failed: HTTP 500',
@@ -41,14 +37,15 @@ describe('runErrorCard', () => {
   it('maps a data-policy refusal to its own non-retryable code, keeping the raw text as details', () => {
     const card = runErrorCard({ code: 'workflow_error', message: OPENROUTER_REFUSAL })
     expect(card).toEqual({ code: 'agent.zdr_refused', details: OPENROUTER_REFUSAL })
-    // No `message`: the banner renders the localized registry copy instead.
     expect(card.message).toBeUndefined()
     expect(getErrorMeta(card.code).retryable).toBe(false)
     expect(getErrorMeta(card.code).messageKey).toBe('errorRegistry.zdrRefused.message')
   })
 
-  it('maps the backend’s canned ZDR answer the same way', () => {
-    expect(runErrorCard({ code: 'workflow_error', message: CANNED_REFUSAL }).code).toBe('agent.zdr_refused')
+  it('says in the reader’s language that access is gone, without a retry that cannot work', () => {
+    const card = runErrorCard({ code: 'access_lost', message: 'You no longer have access to this conversation.' })
+    expect(card).toEqual({ code: 'auth.access_lost' })
+    expect(getErrorMeta(card.code)).toMatchObject({ retryable: false, messageKey: 'errorRegistry.accessLost.message' })
   })
 
   it('keeps every other failure on its wire code, with its message', () => {
@@ -56,13 +53,26 @@ describe('runErrorCard', () => {
       code: 'agent.workflow_error',
       message: 'boom',
     })
-    expect(runErrorCard({ code: 'auth_error', message: 'expired' }).code).toBe('auth.session_expired')
-    expect(runErrorCard({ code: 'interaction_expired', message: 'late' }).code).toBe('agent.response_interrupted')
+    expect(getErrorMeta('agent.workflow_error').retryable).not.toBe(false)
+    expect(runErrorCard({ code: null, message: 'late' }).code).toBe('agent.response_failed')
     expect(runErrorCard({ code: 'something_new', message: 'x' }).code).toBe('agent.response_failed')
     expect(runErrorCard(undefined)).toEqual({ code: 'agent.response_failed' })
   })
 
-  it('leaves other errors retryable', () => {
-    expect(getErrorMeta('agent.workflow_error').retryable).not.toBe(false)
+  it('leaves the words to the interface where the server has only a code or a general sentence', () => {
+    expect(runErrorCard({ code: 'auth_error', message: 'token_expired' })).toEqual({
+      code: 'auth.session_expired',
+      details: 'token_expired',
+    })
+    const general = 'The assistant hit an unexpected error while handling your request. Please try again.'
+    expect(runErrorCard({ code: 'workflow_error', message: general })).toEqual({ code: 'agent.workflow_error' })
+  })
+
+  it.each([
+    ['The answer took too long and was stopped. Please ask again, perhaps more narrowly.', 'agent.answer_timed_out'],
+    ['The AI provider is temporarily at capacity, so no answer could be produced. Please ask again in a minute.', 'agent.provider_busy'],
+    ['The turn ended without a result.', 'agent.response_interrupted'],
+  ])('says %s from the dictionary', (message, code) => {
+    expect(runErrorCard({ code: 'workflow_error', message })).toEqual({ code })
   })
 })

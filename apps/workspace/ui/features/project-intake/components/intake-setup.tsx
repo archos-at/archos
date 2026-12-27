@@ -7,44 +7,19 @@ import { ClipboardList } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { FolderUploadDialog } from '@/features/documents/components/folder-upload-dialog'
+import { NameConflictDialog } from '@/features/documents'
 import { UploadTray } from '@/features/documents/components/upload-tray'
+import { uploadPhase } from '@/features/documents/upload-phase'
 import { useFilingSuggestions } from '@/features/documents/hooks/use-filing-suggestions'
 import { useTranslations } from '@/i18n'
 import { projectIntakeCopy } from '@/i18n/namespaces/project-intake'
-import type { ProjectIntakeClient } from '@/lib/project-intake/client'
-import type { IntakeView } from '@/lib/project-intake/types'
-import { useIntake } from '../hooks/use-intake'
+import type { UseIntake } from '../hooks/use-intake'
 import { useIntakeUpload } from '../hooks/use-intake-upload'
 import { IntakeSetupView } from './intake-setup-view'
+import type { SetupStepId } from './steps/types'
+import { arrivalOf, withArrivedFiles } from '../lib/arrived-files'
 
-export interface IntakeSetupProps {
-  projectId: string
-  /** The project's name, for the page head. */
-  projectName?: string
-  /** The project's RAG collection, which uploads go to. */
-  collectionName: string
-  /** The review as the server read it; null when the project has no intake (set up by hand). */
-  initial: IntakeView | null
-  /** A closed project takes no documents (ADR-0090). */
-  projectClosed: boolean
-  /** The key the create dialog held a dropped folder under, from the redirect; null when none. */
-  dropKey?: string | null
-  /** The typed client; the real one unless a spec brings its own. */
-  client?: ProjectIntakeClient
-}
-
-/**
- * The setup page, connected: the review kept current (`useIntake`), documents
- * filed through the project's own upload (`useIntakeUpload`), and every
- * decision sent as one call. A project created for the wizard has no intake, and
- * says so with the way to its briefing.
- */
-export function IntakeSetup({ initial, ...rest }: IntakeSetupProps): JSX.Element {
-  if (initial === null) return <NoIntake projectId={rest.projectId} />
-  return <ConnectedSetup initial={initial} {...rest} />
-}
-
-function NoIntake({ projectId }: { projectId: string }): JSX.Element {
+export function NoIntakeSetup({ projectId }: { projectId: string }): JSX.Element {
   const t = useTranslations(projectIntakeCopy)
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 md:px-8" data-testid="intake-none">
@@ -53,7 +28,7 @@ function NoIntake({ projectId }: { projectId: string }): JSX.Element {
         title={t('empty.title')}
         description={t('empty.description')}
         action={
-          <Button asChild variant="outline">
+          <Button asChild variant="secondary">
             <Link href={`/app/projects/${projectId}/intake`}>{t('empty.action')}</Link>
           </Button>
         }
@@ -62,18 +37,33 @@ function NoIntake({ projectId }: { projectId: string }): JSX.Element {
   )
 }
 
-function ConnectedSetup({
+export interface IntakeSetupSessionProps {
+  intake: UseIntake
+  projectId: string
+  projectName?: string
+  collectionName: string
+  projectClosed: boolean
+  dropKey?: string | null
+  onStepShown?: (step: SetupStepId) => void
+  heldStep?: SetupStepId
+  onLeave?: () => void
+  onAsk?: (question: string) => void
+}
+
+export function IntakeSetupSession({
+  intake,
   projectId,
   projectName,
   collectionName,
-  initial,
   projectClosed,
   dropKey = null,
-  client,
-}: Omit<IntakeSetupProps, 'initial'> & { initial: IntakeView }): JSX.Element {
-  const intake = useIntake({ projectId, initial, client })
+  onStepShown,
+  heldStep,
+  onLeave,
+  onAsk,
+}: IntakeSetupSessionProps): JSX.Element {
   const { view, watch, refresh } = intake
-  const { send, shelfUpload, upload } = useIntakeUpload({
+  const { send, shelfUpload, upload, droppedFolder } = useIntakeUpload({
     projectId,
     collectionName,
     dropKey: projectClosed ? null : dropKey,
@@ -82,10 +72,6 @@ function ConnectedSetup({
       void refresh()
     },
   })
-  // Piloti's open filing suggestions for the project, read when the page is
-  // shown and again after a document lands or a suggestion is decided; asked
-  // every few seconds while documents are arriving or being read, because the
-  // judgement from their names follows the upload.
   const filingQuery = useMemo(() => ({ projectId }), [projectId])
   const filing = useFilingSuggestions({
     query: filingQuery,
@@ -99,29 +85,42 @@ function ConnectedSetup({
 
   return (
     <IntakeSetupView
-      view={view}
+      view={withArrivedFiles(view, files)}
       projectId={projectId}
       projectName={projectName}
       busy={intake.busy}
       stale={intake.stale}
       canUpload={!projectClosed}
       uploading={upload.isUploading}
+      uploadsFailed={files.some((file) => file.status === 'failed')}
+      processing={view.counts.documentsRead + view.counts.unreadDocuments === 0 && files.some((file) => uploadPhase(file) === 'processing')}
       onFiles={send}
+      droppedFolder={droppedFolder}
       onDecide={intake.decide}
+      onChangeBuilding={intake.changeBuilding}
       onReread={() => void intake.reread()}
       onComplete={intake.complete}
       onRetry={() => void intake.refresh()}
+      onRefresh={intake.refresh}
       filing={{ entries: filing.byFolder, onSettled: filing.reload }}
+      onStepShown={onStepShown}
+      heldStep={heldStep}
+      onLeave={onLeave}
+      onAsk={onAsk}
+      tray={
+        files.length > 0 && (
+          <UploadTray
+            files={files}
+            onRetry={(id) => void upload.retryFile(id)}
+            onCancel={upload.cancelFile}
+            onCancelAll={upload.cancelUpload}
+            onDismiss={upload.dismissFiles}
+            className="border-border rounded-[12px] border"
+          />
+        )
+      }
+      arrival={arrivalOf(files)}
     >
-      {files.length > 0 && (
-        <UploadTray
-          files={files}
-          onRetry={(id) => void upload.retryFile(id)}
-          onCancel={upload.cancelFile}
-          onCancelAll={upload.cancelUpload}
-          onDismiss={upload.dismissFiles}
-        />
-      )}
       <FolderUploadDialog
         open={shelfUpload.decision.open}
         onOpenChange={shelfUpload.decision.setOpen}
@@ -132,7 +131,9 @@ function ConnectedSetup({
         kind={shelfUpload.decision.kind}
         onReleaseChange={shelfUpload.onReleaseChange}
         onRevisionChange={shelfUpload.onRevisionChange}
+        onConflictChange={shelfUpload.onConflictChange}
       />
+      <NameConflictDialog prompt={shelfUpload.conflictPrompt} />
     </IntakeSetupView>
   )
 }

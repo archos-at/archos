@@ -1,0 +1,10 @@
+---
+# area: agents
+# date: 2026-12-17
+fixes:
+  - >
+    A project whose name has more than 48 characters can be created again, and so can limited access to a
+    folder with such a name. Before, both ended in an error.
+  - >
+    An agent of your own can archive a document, mark many places in a text file at once and change an issue
+    with the input it is told to send. A wrong project name now stops a deletion before you are asked.

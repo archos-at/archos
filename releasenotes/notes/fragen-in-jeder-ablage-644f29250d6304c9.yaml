@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-15
+fixes:
+  - >
+    A file in the Bürobibliothek, the Grundlagen or Meine Ablage now opens in the same view as a project file, with „{productName} fragen“ in its head.
+    Asking starts a personal chat about that file, with the file beside it.

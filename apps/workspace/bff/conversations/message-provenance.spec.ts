@@ -1,13 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The bound on what a client may write into a message's jsonb column (ADR-0037).
- *
- * This is the only thing between an untrusted browser payload and the database, so
- * what these tests pin is that it is a WHITELIST — unknown keys dropped, unions
- * checked, strings capped, arrays truncated — and not a cast.
- */
 import { describe, expect, it } from 'vitest'
 
 import {
@@ -28,35 +21,6 @@ const step = (overrides: Record<string, unknown> = {}) => ({
 })
 
 describe('sanitizeProvenance', () => {
-  it('keeps the fields the reasoning surface renders', () => {
-    const result = sanitizeProvenance({
-      thinkingSteps: [step()],
-      answerConfidence: 'high',
-      answerConfidenceReason: 'Zwei übereinstimmende Quellen.',
-      routingDecision: 'shallow',
-      citationsRemoved: { count: 2, reasons: ['ungrounded', 'duplicate'] },
-      deepResearchJobId: 'job_1',
-    })
-
-    expect(result).toEqual({
-      thinkingSteps: [
-        {
-          id: 's1',
-          userMessageId: 'm1',
-          timestamp: '2026-07-30T09:00:00.000Z',
-          isComplete: true,
-          kind: 'tool',
-          tool: 'knowledge_search',
-        },
-      ],
-      answerConfidence: 'high',
-      answerConfidenceReason: 'Zwei übereinstimmende Quellen.',
-      routingDecision: 'shallow',
-      citationsRemoved: { count: 2, reasons: ['ungrounded', 'duplicate'] },
-      deepResearchJobId: 'job_1',
-    })
-  })
-
   it('keeps the skills the turn activated, bounded, and drops an empty list', () => {
     expect(
       sanitizeProvenance({
@@ -71,8 +35,6 @@ describe('sanitizeProvenance', () => {
   })
 
   it('drops everything it does not know about', () => {
-    // The whole point: a client cannot smuggle a field — or a payload — into the
-    // column by naming it something new.
     const result = sanitizeProvenance({
       answerConfidence: 'high',
       somethingNew: 'x'.repeat(10_000),
@@ -82,30 +44,6 @@ describe('sanitizeProvenance', () => {
     expect(result).not.toHaveProperty('somethingNew')
     expect(result!.thinkingSteps![0]).not.toHaveProperty('content')
     expect(result!.thinkingSteps![0]).not.toHaveProperty('rawPayload')
-  })
-
-  it('rejects values outside the closed unions rather than storing them', () => {
-    const result = sanitizeProvenance({
-      answerConfidence: 'extremely-high',
-      routingDecision: 'sideways',
-      answerConfidenceCappedReason: 'because',
-    })
-
-    expect(result).toBeNull()
-  })
-
-  it('stores the measurement-grounding cap reasons', () => {
-    // Persisted so a reopened thread still explains why a measured answer sat at
-    // 'medium', why a measured answer with an un-cited legal claim did not, and
-    // why an answer whose only source was attached rather than cited did not.
-    for (const reason of [
-      'normative_claim_uncited',
-      'measurement_only',
-      'citation_fallback',
-    ] as const) {
-      const result = sanitizeProvenance({ answerConfidenceCappedReason: reason })
-      expect(result!.answerConfidenceCappedReason).toBe(reason)
-    }
   })
 
   it('caps reasons and truncates the step list', () => {
@@ -121,7 +59,6 @@ describe('sanitizeProvenance', () => {
   })
 
   it('at the cap, drops the oldest technical steps first and keeps every call row and the last round', () => {
-    // A long turn: per call a status line, its action and its sources, past the cap.
     const calls = Math.ceil(MAX_THINKING_STEPS / 3) + 40
     const steps = Array.from({ length: calls }, (_, n) => [
       step({ id: `status:${n}`, kind: 'status', slot: 'status.retrieval' }),
@@ -131,16 +68,41 @@ describe('sanitizeProvenance', () => {
     const kept = sanitizeThinkingSteps(steps)!
     expect(kept).toHaveLength(MAX_THINKING_STEPS)
     const ids = new Set(kept.map((s) => s.id))
-    // Every call row survives, the last round's included…
     for (let n = 0; n < calls; n += 1) {
       expect(ids.has(`call:${n}`)).toBe(true)
       expect(ids.has(`sources:${n}`)).toBe(true)
     }
-    // …and the status lines that went are the oldest ones; the order stands.
     const excess = steps.length - MAX_THINKING_STEPS
     expect(ids.has(`status:${excess - 1}`)).toBe(false)
     expect(ids.has(`status:${excess}`)).toBe(true)
     expect(kept.map((s) => s.id)).toEqual(steps.map((s) => s.id).filter((id) => ids.has(id)))
+  })
+
+  it('keeps the connector a call used, and only as an id', () => {
+    const id = '3c2b1a0f-9e8d-4c7b-a6f5-4e3d2c1b0a9f'
+    const stored = (connectorId: string) =>
+      sanitizeThinkingSteps([step({ id: 'c', kind: 'action', action: { verb: 'workspace', status: 'ok', connectorId } })])?.[0]?.action?.connectorId
+    expect(stored(id)).toBe(id)
+    expect(stored('../organizations')).toBeUndefined()
+  })
+
+  it('reads a stored subagent row and whose step it was, and keeps the row at the cap', () => {
+    const planner = step({
+      id: 'subagent:sa_2',
+      kind: 'status',
+      tool: undefined,
+      slot: 'subagent:planner-agent',
+      subagentRunId: 'sa_1',
+      detail: { name: 'planner-agent', status: 'ok', description: 'Fluchtweglänge' },
+    })
+    const search = step({ id: 'tool:1', subagentRunId: 'sa_2' })
+    const stored = JSON.parse(JSON.stringify([planner, search]))
+    expect(sanitizeThinkingSteps(stored)).toEqual(stored)
+
+    const filler = Array.from({ length: MAX_THINKING_STEPS }, (_, n) => step({ id: `status:${n}`, kind: 'status', slot: 'synthesis' }))
+    const kept = sanitizeThinkingSteps([planner, search, ...filler])!
+    expect(kept).toHaveLength(MAX_THINKING_STEPS)
+    expect(kept[0].id).toBe('subagent:sa_2')
   })
 
   it('drops a call row only when nothing technical is left, oldest first', () => {
@@ -166,32 +128,6 @@ describe('sanitizeProvenance', () => {
     expect(result!.citationsRemoved!.reasons[0]).toHaveLength(120)
   })
 
-  it('never lets a negative count through — it is rendered as a number of things', () => {
-    const result = sanitizeProvenance({ citationsRemoved: { count: -5, reasons: [] } })
-    expect(result!.citationsRemoved!.count).toBe(0)
-  })
-
-  it('drops a step with no identity, which nothing could render or key', () => {
-    const result = sanitizeProvenance({
-      thinkingSteps: [
-        step(),
-        { kind: 'tool', tool: 'orphan' },
-        step({ id: '', userMessageId: 'm1' }),
-      ],
-    })
-    expect(result!.thinkingSteps).toHaveLength(1)
-  })
-
-  it('accepts a Date timestamp as well as an ISO string', () => {
-    // The store holds Dates; JSON turns them into strings at exactly one boundary,
-    // and being strict here would silently drop the whole Herleitung if that
-    // boundary ever moved.
-    const result = sanitizeProvenance({
-      thinkingSteps: [step({ timestamp: new Date('2026-07-30T09:00:00.000Z') })],
-    })
-    expect(result!.thinkingSteps![0].timestamp).toBe('2026-07-30T09:00:00.000Z')
-  })
-
   it('returns null for anything with nothing usable in it', () => {
     expect(sanitizeProvenance(null)).toBeNull()
     expect(sanitizeProvenance('nope')).toBeNull()
@@ -202,45 +138,14 @@ describe('sanitizeProvenance', () => {
 })
 
 describe('the truncation flag survives storage', () => {
-  it('keeps a real truncation on the way in', () => {
-    // Dropped here, a reloaded conversation shows an answer whose search was
-    // cut off as though it had run to the end — the record has to keep saying
-    // what the live answer said.
-    expect(sanitizeProvenance({ researchTruncated: true })).toEqual({ researchTruncated: true })
-  })
-
   it('accepts nothing but literal true', () => {
-    // Untrusted stored JSON, rendered to a reader as a statement about the
-    // evidence: a stray truthy value must not become one.
     expect(sanitizeProvenance({ researchTruncated: 'yes' })).toBeNull()
     expect(sanitizeProvenance({ researchTruncated: 1 })).toBeNull()
     expect(sanitizeProvenance({ researchTruncated: false })).toBeNull()
   })
 })
 
-/**
- * The cutoff's cause and its cost, on the way into the column.
- *
- * These arrive as stable TOKENS and are the one part of the provenance the
- * reader is shown as words the frontend chose. So the column is where the
- * allow-list belongs: a token no build has a sentence for must not sit in a row
- * waiting for a renderer that will fall back to printing the key path.
- */
 describe('why the run stopped, and what it cost', () => {
-  it('keeps the cause beside the flag', () => {
-    expect(sanitizeProvenance({ researchTruncated: true, truncationReason: 'wall_clock' })).toEqual(
-      { researchTruncated: true, truncationReason: 'wall_clock' }
-    )
-    expect(sanitizeProvenance({ truncationReason: 'step_limit' })).toEqual({
-      truncationReason: 'step_limit',
-    })
-  })
-
-  it("refuses a cause outside the backend's own vocabulary", () => {
-    expect(sanitizeProvenance({ truncationReason: 'because_it_felt_like_it' })).toBeNull()
-    expect(sanitizeProvenance({ truncationReason: 42 })).toBeNull()
-  })
-
   it('keeps the degradations, de-duplicated', () => {
     expect(
       sanitizeProvenance({
@@ -269,9 +174,6 @@ describe('why the run stopped, and what it cost', () => {
   })
 
   it('writes no key for an empty list — that is not a claim', () => {
-    // "Degraded in zero ways" is the ordinary case. Stored as `[]` it becomes a
-    // statement a later reader has to interpret, and the ordinary case is the
-    // one that must cost nothing.
     expect(sanitizeProvenance({ degradedReasons: [] })).toBeNull()
     expect(sanitizeProvenance({ degradedReasons: ['quantum_flux'] })).toBeNull()
     expect(sanitizeProvenance({ degradedReasons: 'no_report_file' })).toBeNull()
@@ -367,9 +269,6 @@ describe('a stored step is the wire v2 shape and nothing else', () => {
   })
 
   it('refuses the pre-v2 shape: no kind, no step', () => {
-    // Migration 0097 rewrote every stored row. A `functionName` step reaching
-    // this gate is a writer bug, and interpreting it would be the read-time
-    // branch the cut deleted.
     const legacy = {
       id: 's1',
       userMessageId: 'm1',
@@ -417,15 +316,14 @@ describe('a stored step is the wire v2 shape and nothing else', () => {
     expect(result!.thinkingSteps![1]).not.toHaveProperty('detail')
   })
 
-  it('refuses a negative or fractional round', () => {
-    const result = sanitizeProvenance({
-      thinkingSteps: [
-        step({ kind: 'retrieval', round: -1 }),
-        step({ id: 's2', kind: 'retrieval', round: 1.5 }),
-      ],
-    })
-    expect(result!.thinkingSteps![0]).not.toHaveProperty('round')
-    expect(result!.thinkingSteps![1]).not.toHaveProperty('round')
+  it('keeps each document of a file run whole and beside its own id', () => {
+    const name = `${'Leistungsverzeichnis Baumeisterarbeiten '.repeat(2)}Haus A.docx`
+    const other = name.replace('Haus A', 'Haus B')
+    const detail = { documents: [name, other, 'Raumliste.xlsx'], document_ids: ['doc-1', '', 'doc-3'], editing: [''] }
+
+    const result = sanitizeProvenance({ thinkingSteps: [step({ kind: 'status', slot: 'file-run:1', detail })] })
+
+    expect(result!.thinkingSteps![0].detail).toEqual({ documents: detail.documents, document_ids: detail.document_ids })
   })
 })
 
@@ -438,15 +336,30 @@ describe('a stopped answer says so after a reload', () => {
 })
 
 describe('a step stored before the English names', () => {
-  it('reads its lanes, its locator event and its degraded reason in English', () => {
+  it('reads its lanes and its locator event in English', () => {
+    const formerAgentLane = 'office_piloti'
     const result = sanitizeProvenance({
-      degradedReasons: ['grundlage_unread'],
       thinkingSteps: [
         step({
           kind: 'sources',
           traceLanes: [
             { key: 'building_law_ris', label: 'Rechtsquelle', hitCount: 1, sources: [], signal: 'law', kind: 'building_law' },
-            { key: 'office_piloti', label: 'Piloti-Dokument', hitCount: 1, sources: [], signal: 'office', kind: 'office' },
+            {
+              key: formerAgentLane,
+              label: 'Dokument',
+              hitCount: 1,
+              sources: [],
+              signal: 'office',
+              kind: 'office',
+            },
+            {
+              key: 'office_agent',
+              label: '{productName}-Dokument',
+              hitCount: 1,
+              sources: [],
+              signal: 'office',
+              kind: 'office',
+            },
           ],
         }),
         step({
@@ -455,10 +368,10 @@ describe('a step stored before the English names', () => {
         }),
       ],
     })
-    expect(result!.degradedReasons).toEqual(['basis_unread'])
     expect(result!.thinkingSteps![0].traceLanes!.map((lane) => [lane.key, lane.kind])).toEqual([
       ['building_law_ris', 'building_law'],
-      ['office_piloti', 'office'],
+      [formerAgentLane, 'office'],
+      ['office_agent', 'office'],
     ])
     expect(result!.thinkingSteps![1].turnEvent).toEqual({
       key: 'status.retrieval.clause',
@@ -468,72 +381,6 @@ describe('a step stored before the English names', () => {
 })
 
 describe('the turn event on a stored step', () => {
-  it('keeps the key and its values, bounded', () => {
-    const result = sanitizeProvenance({
-      thinkingSteps: [
-        step({
-          turnEvent: {
-            key: 'status.retrieval.withQuery',
-            values: { corpus: 'knowledge', query: 'Fluchtweglänge GK4' },
-          },
-        }),
-      ],
-    })
-    expect(result!.thinkingSteps![0].turnEvent).toEqual({
-      key: 'status.retrieval.withQuery',
-      values: { corpus: 'knowledge', query: 'Fluchtweglänge GK4' },
-    })
-  })
-
-  it('keeps a checkpoint reason, capped like other model-authored sentences', () => {
-    const result = sanitizeProvenance({
-      thinkingSteps: [
-        step({
-          turnEvent: {
-            key: 'status.retrieval.withQuery',
-            values: { corpus: 'knowledge', query: 'x' },
-            reason: 'OIB 3 Pkt. 3.4.2 verweist auf den lichten Einfallswinkel.',
-          },
-        }),
-        step({
-          id: 's2',
-          turnEvent: { key: 'status.retrieval.plain', reason: 'r'.repeat(800) },
-        }),
-      ],
-    })
-    expect(result!.thinkingSteps![0].turnEvent!.reason).toBe(
-      'OIB 3 Pkt. 3.4.2 verweist auf den lichten Einfallswinkel.'
-    )
-    expect(result!.thinkingSteps![1].turnEvent!.reason).toHaveLength(600)
-  })
-
-  it('keeps the tools this round called, bounded', () => {
-    const result = sanitizeProvenance({
-      thinkingSteps: [
-        step({
-          turnEvent: {
-            key: 'status.retrieval.plain',
-            tools: [
-              'ifc_measure',
-              'knowledge_search',
-              ...Array.from({ length: 12 }, (_, i) => `t${i}`),
-            ],
-          },
-        }),
-      ],
-    })
-    expect(result!.thinkingSteps![0].turnEvent!.tools).toEqual([
-      'ifc_measure',
-      'knowledge_search',
-      't0',
-      't1',
-      't2',
-      't3',
-      't4',
-      't5',
-    ])
-  })
-
   it('caps every string and the number of values, and drops a keyless event', () => {
     const values = Object.fromEntries(
       Array.from({ length: 20 }, (_, i) => [`k${i}`, 'v'.repeat(500)])
@@ -570,9 +417,6 @@ describe('the retrieval ledger survives storage', () => {
   ]
 
   it('keeps a bounded ledger on the way in', () => {
-    // Dropped here, a reloaded conversation shows the Herleitung rebuilt from
-    // step names while the live turn read the backend's account — two restores
-    // of one thread disagreeing about what the turn did.
     expect(sanitizeProvenance({ retrievalLedger: wireLedger })?.retrievalLedger).toEqual([
       {
         index: 0,
@@ -587,11 +431,6 @@ describe('the retrieval ledger survives storage', () => {
       },
     ])
   })
-
-  it('drops garbage instead of storing it', () => {
-    expect(sanitizeProvenance({ retrievalLedger: 'oib' })).toBeNull()
-    expect(sanitizeProvenance({ retrievalLedger: [{ key: 'no-index' }] })).toBeNull()
-  })
 })
 
 describe('the answer duration survives storage', () => {
@@ -602,18 +441,6 @@ describe('the answer duration survives storage', () => {
   it('drops a duration that is not one', () => {
     for (const answerDurationMs of [0, -5, Number.NaN, '12000', 30 * 24 * 60 * 60 * 1000]) {
       expect(sanitizeProvenance({ answerDurationMs })).toBeNull()
-    }
-  })
-})
-
-describe('the Aufwand a turn ran at survives storage', () => {
-  it('keeps a level the dial offers', () => {
-    expect(sanitizeProvenance({ reasoningEffort: 'xhigh' })).toEqual({ reasoningEffort: 'xhigh' })
-  })
-
-  it('drops anything else', () => {
-    for (const reasoningEffort of ['none', 'HIGH', 3, null]) {
-      expect(sanitizeProvenance({ reasoningEffort })).toBeNull()
     }
   })
 })

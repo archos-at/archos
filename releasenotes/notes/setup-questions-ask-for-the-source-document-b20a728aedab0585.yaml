@@ -1,0 +1,9 @@
+---
+# area: projects
+# date: 2026-12-08
+features:
+  - >
+    When a deciding value is missing, the setup questions ask for the document
+    it is usually in and say what the value decides. A file of that kind that
+    could not be read, or only in part, is named, so a readable copy can be
+    uploaded right there or the value typed in.

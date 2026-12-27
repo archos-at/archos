@@ -1,10 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * Deleting a custom role: the route hands the slug to the service and answers
- * its refusal as it is. The rule itself is `custom-roles.spec.ts`.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -12,7 +8,6 @@ const requireAuthorizedSession = vi.fn()
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: () => requireAuthorizedSession(),
 }))
-vi.mock('server-only', () => ({}))
 
 const roles = vi.hoisted(() => ({
   deleteCustomRole: vi.fn(),

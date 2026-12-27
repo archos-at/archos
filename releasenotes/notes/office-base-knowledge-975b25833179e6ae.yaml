@@ -1,5 +1,6 @@
 ---
 # area: office-knowledge
+# date: 2026-11-10
 features:
   - >
     Your office can record the standards, commentaries and authority directives
@@ -9,4 +10,6 @@ features:
 operators:
   - >
     Office base knowledge is off until an organization gets the
-    office-base-knowledge flag; migration 0202 adds its tables.
+    office-standards flag (an entitlement; the earlier office-base-knowledge
+    slug is retired); migration 0202 adds its tables. A licensed copy's text
+    is used only once the office states its licence covers AI processing.

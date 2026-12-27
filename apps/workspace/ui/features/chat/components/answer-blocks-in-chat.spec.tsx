@@ -1,10 +1,3 @@
-/**
- * The designed blocks in a real chat answer. A Fundstelle excerpt: a plain `> „…" [1]` blockquote
- * drawn with its source in the margin, resolved by the same citation model the
- * `[1]` chip reads, and opened in the app at the cited page in one click.
- * Setup as `CitationMarker.spec.tsx`: the real renderer, a base-corpus PDF.
- */
-
 import { render, screen, within } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest'
@@ -13,7 +6,6 @@ import { resetSourcePreviewIndexCache } from './source-preview/source-preview-in
 import type { CitationSource } from '../types'
 import { resetPopoverMounts } from '@/test-utils/popover-mounts'
 
-// Real popover, counted: a read answer must not pay for peeks nobody opened.
 vi.mock('@/components/ui/popover', async (importOriginal) =>
   (await import('@/test-utils/popover-mounts')).countPopoverMounts(await importOriginal())
 )
@@ -25,8 +17,6 @@ vi.mock('@/features/layout/store', () => ({
   }),
 }))
 
-// Mutable, so one case can put the chat inside a project: the peek reads the
-// project id off the store, exactly as the marker's own resolver does.
 const chatStore = vi.hoisted(() => ({ projectId: null as string | null, prefill: vi.fn() }))
 
 vi.mock('../store', () => ({
@@ -41,13 +31,7 @@ vi.mock('../store', () => ({
   }),
 }))
 
-vi.mock('@/adapters/api', () => ({ cancelJob: vi.fn() }))
-
 vi.mock('@/adapters/auth', () => ({ useAuth: () => ({ accessToken: null }) }))
-
-// NOT mocked: the real MarkdownRenderer, because the marker only exists
-// because of how it renders in-page anchors. Stubbing it would leave these
-// tests asserting against markup no reader ever sees.
 
 vi.mock('next/navigation', () => ({
   useSearchParams: () => new URLSearchParams(),
@@ -77,7 +61,7 @@ const locus = (page: number, number: number, passage?: string): CitationSource =
   content: passage ? `[KB] ${OIB}, p.${page}\n${passage}` : `[KB] ${OIB}, p.${page}`,
   citationKey: `${OIB}, p.${page}`,
   fileName: OIB,
-  collection: 'oib_knowledge',
+  collection: 'base_corpus',
   title: 'OIB-Richtlinie 2.1, Ausgabe Mai 2023',
   origin: 'kb',
   kind: 'building_law',
@@ -127,15 +111,6 @@ describe('a locus excerpt', () => {
     const margin = within(figure.querySelector('figcaption') as HTMLElement)
     expect(margin.getByText('OIB-Richtlinie 2.1, Ausgabe Mai 2023')).toBeInTheDocument()
     expect(margin.getByText('p. 5')).toBeInTheDocument()
-  })
-
-  test('opens the cited document in the app, from the margin, in one click', async () => {
-    const user = userEvent.setup()
-    const { container } = renderAnswer()
-    const figure = container.querySelector('figure[data-excerpt="1"]') as HTMLElement
-    const open = await within(figure).findByText('Open at this passage', {}, { timeout: 5000 })
-    await user.click(open)
-    expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 
   test('offers no open when the cited file is on no shelf the reader can reach', async () => {

@@ -1,0 +1,11 @@
+---
+# area: tasks
+# date: 2026-12-21
+fixes:
+  - >
+    A task that has never run now offers „Jetzt ausführen“ instead of „Erneut
+    ausführen“, and the runs of a task name the action that repeats one the
+    same way everywhere.
+  - >
+    Template names under Empfohlen stay whole in a narrow window, and the hint
+    under „Von eurem Büro“ names the menu to save a task as a template from.

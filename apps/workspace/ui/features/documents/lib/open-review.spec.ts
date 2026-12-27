@@ -1,13 +1,4 @@
-/**
- * Into a document's Prüfansicht at one mark, over the chat, and nowhere else.
- *
- * What is held here: the chat's link carries `review` and `mark` and nothing
- * the chat page reads as something else (`doc` starts an ask there); every
- * other param and the hash survive, so the thread on screen stays; the
- * document is in the peek BEFORE the link lands, because the pane takes the
- * link for the document it shows; and a surface with no pane goes to Dateien
- * rather than doing nothing.
- */
+// @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/store'
 import type { FileItem } from '../components/project-file-workspace'
@@ -16,12 +7,14 @@ import { resetFilePeekBinding } from './open-file-peek'
 import {
   clearReviewParams,
   hrefWithParams,
+  isPersonalChatPath,
   isProjectChatPath,
   readDocumentBack,
   readReviewParams,
   openReviewAt,
   reviewFilesHref,
   reviewHrefAt,
+  setReviewParams,
   showDocumentBeside,
   withBack,
   withReviewBack,
@@ -34,7 +27,7 @@ const ROW = {
   id: DOC,
   filename: 'Grundriss EG.pdf',
   displayName: null,
-  status: 'ready',
+  status: 'completed',
   contentType: 'application/pdf',
   fileSize: 2048,
   createdAt: '2026-10-01T00:00:00.000Z',
@@ -61,10 +54,6 @@ describe('the review link', () => {
     )
   })
 
-  it('never carries doc on the chat, where doc is an ask', () => {
-    expect(reviewHrefAt(CHAT, { documentId: DOC, annotationId: 'ann-7' })).not.toContain('doc=')
-  })
-
   it('opens the review at its start when no mark is named, dropping a stale one', () => {
     const href = reviewHrefAt({ ...CHAT, search: '?session=s1&mark=old' }, { documentId: DOC })
     expect(href).toBe('/app/projects/p1/chat?session=s1&review=1#message-m1')
@@ -80,6 +69,8 @@ describe('the review link', () => {
     expect(isProjectChatPath('/app/projects/p1/chat')).toBe(true)
     expect(isProjectChatPath('/app/projects/p1/files')).toBe(false)
     expect(isProjectChatPath('/app/platform/cards')).toBe(false)
+    expect(isPersonalChatPath('/app/personal/chat')).toBe(true)
+    expect(isPersonalChatPath('/app/personal/memory')).toBe(false)
   })
 })
 
@@ -90,8 +81,25 @@ describe('the review in the url', () => {
       open: true,
       annotationId: 'ann-7',
       tool: 'point',
+      spot: null,
       back: null,
+      changes: false,
     })
+  })
+
+  it('reads the change list a new Fassung’s inbox row asks for, and drops it once the review takes a mark', () => {
+    expect(readReviewParams(new URLSearchParams(`doc=${DOC}&review=1&changes=1`)).changes).toBe(true)
+    expect(readReviewParams(new URLSearchParams(`doc=${DOC}&changes=1`)).changes).toBe(false)
+    const params = setReviewParams(new URLSearchParams(`doc=${DOC}&review=1&changes=1`), { documentId: DOC, annotationId: 'ann-2' }, { withDocument: false })
+    expect(params.toString()).toBe(`doc=${DOC}&review=1&mark=ann-2`)
+    expect(clearReviewParams(new URLSearchParams(`doc=${DOC}&review=1&changes=1`)).toString()).toBe(`doc=${DOC}`)
+  })
+
+  it('reads a spot on a page, and nothing from one off the page', () => {
+    expect(readReviewParams(new URLSearchParams(`doc=${DOC}&review=1&spot=2:0.2500:0.7500`)).spot).toEqual({ page: 2, x: 0.25, y: 0.75 })
+    expect(readReviewParams(new URLSearchParams(`doc=${DOC}&review=1&spot=2:1.4:0.5`)).spot).toBeNull()
+    expect(readReviewParams(new URLSearchParams(`doc=${DOC}&review=1&spot=0:0.5:0.5`)).spot).toBeNull()
+    expect(readReviewParams(new URLSearchParams(`doc=${DOC}&spot=2:0.5:0.5`)).spot).toBeNull()
   })
 
   it('opens nothing from a mark or a tool without review, and arms no tool it does not know', () => {
@@ -123,7 +131,7 @@ describe('the review in the url', () => {
 })
 
 describe('back to the page the link came from', () => {
-  const OPEN_POINTS = '/app/projects/p1/files/open-points?assignee=me&due=overdue'
+  const OPEN_POINTS = '/app/projects/p1/open-points?assignee=me&due=overdue'
 
   it('carries the page it came from, with its filters, on the Dateien link', () => {
     const href = reviewFilesHref('p1', { documentId: DOC, annotationId: 'ann-7' }, { back: OPEN_POINTS })
@@ -157,7 +165,6 @@ describe('opening it', () => {
   it('puts the document in the peek first, then replaces the url', async () => {
     answerWith(ROW)
     const navigate = vi.fn((_href: string, _how: 'replace' | 'push') => {
-      // The pane takes the link for the file it shows: by now it must be ours.
       expect(useFilePreviewStore.getState().file?.id).toBe(DOC)
     })
 
@@ -168,13 +175,12 @@ describe('opening it', () => {
     expect(navigate).toHaveBeenCalledWith('/app/projects/p1/chat?session=s1&review=1&mark=ann-7#message-m1', 'replace')
     const state = useFilePreviewStore.getState()
     expect(state.mode).toBe('peek')
-    // Looking at a mark is not asking about the document.
     expect(useChatStore.getState().composerSubject).toBeNull()
   })
 
   it('reuses the open document without reading it again, and brings a hidden peek back', async () => {
     answerWith(ROW)
-    useFilePreviewStore.setState({ file: { id: DOC } as FileItem, mode: 'peek', hidden: true })
+    useFilePreviewStore.setState({ file: { id: DOC, filename: 'Bescheid.pdf' } as FileItem, mode: 'peek', hidden: true })
 
     await expect(showDocumentBeside(DOC, { projectId: 'p1' })).resolves.toBe(true)
 
@@ -188,6 +194,36 @@ describe('opening it', () => {
 
     await expect(
       openReviewAt({ documentId: DOC, annotationId: 'ann-7' }, { projectId: 'p1', navigate, location: CHAT })
+    ).resolves.toBe('unavailable')
+
+    expect(navigate).not.toHaveBeenCalled()
+  })
+
+  it('opens a mark beside the personal chat, which has no project of its own', async () => {
+    answerWith(ROW)
+    const navigate = vi.fn()
+    const personal = { pathname: '/app/personal/chat', search: '?session=s1', hash: '' }
+
+    await expect(
+      openReviewAt(
+        { documentId: DOC, annotationId: 'ann-7' },
+        { projectId: null, source: 'session', navigate, location: personal }
+      )
+    ).resolves.toBe('beside')
+
+    expect(navigate).toHaveBeenCalledWith('/app/personal/chat?session=s1&review=1&mark=ann-7', 'replace')
+    expect(useFilePreviewStore.getState().file?.id).toBe(DOC)
+  })
+
+  it('is unavailable away from a chat when the document has no project to go to', async () => {
+    answerWith(ROW)
+    const navigate = vi.fn()
+
+    await expect(
+      openReviewAt(
+        { documentId: DOC, annotationId: 'ann-7' },
+        { projectId: null, source: 'session', navigate, location: { pathname: '/app/platform/cards', search: '', hash: '' } }
+      )
     ).resolves.toBe('unavailable')
 
     expect(navigate).not.toHaveBeenCalled()

@@ -1,26 +1,14 @@
-"""Every Bun this repo installs is the one `.github/actions/setup-bun` pins.
-
-CI installs Bun through that action; the images copy the binary out of an
-`oven/bun:<version>-slim` image; a cloud session installs it in its start hook.
-Three places, and nothing tied them together: CI and both images sat on 1.3.11
-while sessions ran 1.4.2, under a Dockerfile comment asking for lockstep.
-
-Since `task workspace:types` is `bun check`, the Bun version IS the type checker's
-version, so a drift here is a gate that passes in one place and fails in
-another. These tests read the real files and fail on the first one that names
-another version.
-"""
-
+import json
 import re
-import subprocess
 from pathlib import Path
 
 import pytest
+import yaml
+from repo_files import repo_files
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 SETUP_BUN = REPO_ROOT / ".github" / "actions" / "setup-bun" / "action.yml"
 
-# `COPY --from=oven/bun:1.4.3-slim ...` and `FROM oven/bun:1.4.3-slim`.
 _IMAGE_TAG = re.compile(r"oven/bun:(\d+\.\d+\.\d+)")
 
 
@@ -31,20 +19,10 @@ def _pinned() -> str:
 
 
 def _dockerfiles() -> list[Path]:
-    """The Dockerfiles git tracks: what the repo ships, not whatever lies on disk.
-
-    A walk of the directory also found the Dockerfiles inside agent worktrees
-    under `.claude/worktrees/` (another checkout, often of an older commit) and
-    failed the gate on files this tree does not contain.
-    """
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", "*Dockerfile*"], cwd=REPO_ROOT, capture_output=True, check=True
-    ).stdout.decode("utf-8")
-    return sorted(REPO_ROOT / name for name in listed.split("\0") if name and (REPO_ROOT / name).is_file())
+    return [REPO_ROOT / name for name in repo_files(REPO_ROOT, "*Dockerfile*")]
 
 
 def test_the_images_copy_bun_from_somewhere() -> None:
-    """A renamed image or a dropped COPY must fail loudly, not pass on zero matches."""
     tagged = [path for path in _dockerfiles() if _IMAGE_TAG.search(path.read_text(encoding="utf-8"))]
     assert tagged, "no Dockerfile copies Bun from an oven/bun image; this test would assert nothing"
 
@@ -63,3 +41,40 @@ def test_the_session_hook_reads_the_pin_rather_than_naming_one() -> None:
     hook = (REPO_ROOT / ".claude" / "hooks" / "session-start.sh").read_text(encoding="utf-8")
     assert ".github/actions/setup-bun/action.yml" in hook, "the session hook no longer installs the pinned Bun"
     assert not re.search(r"bun@\d", hook), "the session hook names a Bun version instead of reading setup-bun's"
+
+
+WORKSPACE_PACKAGE = REPO_ROOT / "apps" / "workspace" / "package.json"
+
+
+def _workspace_package() -> dict:
+    return json.loads(WORKSPACE_PACKAGE.read_text(encoding="utf-8"))
+
+
+def test_the_specs_run_on_the_pinned_bun() -> None:
+    runner = _workspace_package()["scripts"]["test:specs"]
+    assert re.search(r"(^|&& )([A-Z_]+=\S+ )*bun test ", runner), (
+        f"`test:specs` is `{runner}`: run the specs with `bun test`, on the Bun setup-bun pins, "
+        "not on one bunx fetches."
+    )
+
+
+def test_the_vitest_types_are_the_pinned_bun() -> None:
+    """`bun-types` types the specs' `vitest` imports, so it moves with the Bun that runs them."""
+    bun_types = _workspace_package()["devDependencies"]["bun-types"]
+    assert bun_types == _pinned(), (
+        f"bun-types is {bun_types}, but setup-bun pins Bun {_pinned()}: "
+        f"set bun-types in apps/workspace/package.json to {_pinned()} and run `bun install` there."
+    )
+
+
+DEPENDABOT = REPO_ROOT / ".github" / "dependabot.yml"
+
+
+def test_dependabot_never_bumps_bun_types() -> None:
+    config = yaml.safe_load(DEPENDABOT.read_text(encoding="utf-8"))
+    workspace = next(update for update in config["updates"] if update["directory"] == "/apps/workspace")
+    rules = [rule for rule in workspace.get("ignore", []) if rule["dependency-name"] == "bun-types"]
+    assert rules == [{"dependency-name": "bun-types"}], (
+        f"dependabot.yml ignores bun-types for /apps/workspace as {rules}: ignore every version "
+        '(`- dependency-name: "bun-types"` alone), so it moves only with the setup-bun pin.'
+    )

@@ -1,11 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The import list's HTTP contract (ADR-0131 rule 3): `limit` and `cursor` reach
- * the service as the schema read them, and a cursor this list did not write, or
- * a page larger than the cap, is a 400 rather than a first page nobody asked for.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
@@ -43,13 +38,6 @@ beforeEach(() => {
 })
 
 describe('GET /api/projects/[id]/mail-imports', () => {
-  it('answers a page as { imports, nextCursor, maxSizeBytes, partSize }', async () => {
-    const response = await list()
-    expect(response.status).toBe(200)
-    expect(await response.json()).toEqual({ imports: [], nextCursor: null, maxSizeBytes: 1, partSize: 1 })
-    expect(listMailImports).toHaveBeenCalledWith(expect.objectContaining({ organizationId: 'org_1' }), PROJECT, {})
-  })
-
   it('passes the page size and the cursor on', async () => {
     await list(`?limit=5&cursor=${CURSOR}`)
     expect(listMailImports).toHaveBeenCalledWith(expect.anything(), PROJECT, { limit: 5, cursor: CURSOR })

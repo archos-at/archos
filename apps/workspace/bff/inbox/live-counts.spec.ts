@@ -1,13 +1,7 @@
-/**
- * A project's „wartet auf Ablage“ row says what waits now, not what arrived
- * since it was read (dev, 2026-11-06: „Eine E-Mail … wartet“ beside two), and
- * only to a reader who may still reach the project.
- */
-
+// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest'
 import type { InboxItemView } from './types'
 
-vi.mock('server-only', () => ({}))
 const waitingMailCounts = vi.fn(async (ids: readonly string[]) => new Map(ids.filter((id) => id === 'p1').map((id) => [id, 2])))
 vi.mock('@/lib/inbound-mail/notice-repository', () => ({ waitingMailCounts: (ids: readonly string[]) => waitingMailCounts(ids) }))
 

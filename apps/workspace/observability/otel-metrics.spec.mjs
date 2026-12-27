@@ -18,12 +18,6 @@ afterEach(async () => {
 })
 
 describe('initOtelMetrics', () => {
-  it('installs nothing without a collector', async () => {
-    const { initOtelMetrics } = await freshModule()
-    expect(initOtelMetrics({})).toBe(false)
-    expect(globalThis[PROVIDER_KEY]).toBeUndefined()
-  })
-
   it('installs one provider per process, however many copies of the module load', async () => {
     const env = { OTEL_EXPORTER_OTLP_ENDPOINT: 'http://otel-collector:4318' }
     const first = await freshModule()

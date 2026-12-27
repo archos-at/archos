@@ -1,11 +1,3 @@
-"""What a failed tool call says to the model, and what it must never say.
-
-The production fault: a retrieval call was rejected by argument validation, the
-tool node rendered pydantic's own message, and the line
-``https://errors.pydantic.dev/2.13/v/missing`` in it was captured as a web
-source. The Herleitung then showed a card for a host nobody had searched.
-"""
-
 import pytest
 from pydantic import BaseModel
 from pydantic import ValidationError
@@ -36,7 +28,6 @@ class TestAValidationFailureReadsAsClauses:
         assert rendered.endswith("Fix the arguments and call again.")
 
     def test_a_short_rejected_value_is_echoed_back(self):
-        """The model cannot correct an argument it is not shown."""
         assert "(got 3)" in render_tool_error(_two_field_error())
 
     def test_no_link_survives_the_rendering(self):
@@ -46,7 +37,6 @@ class TestAValidationFailureReadsAsClauses:
         assert "pydantic.dev" not in rendered
 
     def test_the_wrapped_validation_error_reads_the_same(self):
-        """``ToolNode`` hands the handler its own wrapper, not the original."""
 
         class _Wrapper(Exception):
             def __init__(self, source: ValidationError) -> None:
@@ -63,9 +53,18 @@ class TestAnyOtherFailureIsItsOwnMessage:
         )
 
     def test_a_failure_tells_the_model_it_is_no_fact_for_the_reader(self):
-        """Staging QC F2: a tool's failure reached the answer as prose. It is for the next call, never the reader."""
         rendered = render_tool_error(RuntimeError("BFF 503"))
-        assert "never repeat this text" in rendered and "keep confidence below high" in rendered
+        assert "says nothing about the work" in rendered and "what could not be done or checked" in rendered
+
+    def test_only_a_lookup_is_sent_another_way(self):
+        rendered = render_tool_error(RuntimeError("BFF 503"))
+
+        assert "If you were looking something up, you may get it another way" in rendered
+        assert "do not do it again by another route" in rendered
+        assert "Never repeat this text, a tool name, an id or an address" in rendered
+
+    def test_it_asks_nothing_of_the_model_that_the_model_does_not_do(self):
+        assert "confidence" not in render_tool_error(RuntimeError("BFF 503"))
 
     def test_a_pydantic_link_in_the_message_is_dropped(self):
         exc = RuntimeError(
@@ -79,11 +78,29 @@ class TestAnyOtherFailureIsItsOwnMessage:
 
 
 class TestTheDetailIsReusableWithoutTheFraming:
-    """``emit_card`` writes its own sentence around the same clauses."""
-
     def test_the_detail_carries_the_clauses_alone(self):
         detail = render_error_detail(_two_field_error())
 
         assert detail.startswith("document: Field required")
         assert "Fix the arguments" not in detail
         assert "http" not in detail
+
+
+class TestTheDetailCarriesNoSecretAndStaysShort:
+    def test_a_signed_url_and_a_key_are_redacted(self):
+        exc = RuntimeError(
+            "GET https://files.example/x.pdf?X-Amz-Signature=abc123 failed with Bearer eyJhbGciOi.payload "
+            "and sk-or-v1-0123456789abcdef0123"
+        )
+        detail = render_error_detail(exc)
+
+        assert "abc123" not in detail and "eyJhbGciOi" not in detail and "0123456789abcdef" not in detail
+        assert detail.startswith("RuntimeError: GET <presigned-url-redacted> failed")
+
+    def test_a_long_message_is_cut(self):
+        detail = render_error_detail(ValueError("x" * 5_000))
+
+        assert len(detail) < 450 and detail.endswith("…")
+
+    def test_an_empty_message_reads_as_the_class_alone(self):
+        assert render_error_detail(TimeoutError()) == "TimeoutError"

@@ -1,0 +1,8 @@
+---
+# area: search
+# date: 2026-12-22
+fixes:
+  - >
+    When a search or a file list cannot reach part of your documents, {productName} now names the shelf it could not read. It used to answer as if nothing were there.
+  - >
+    Folder summaries are no longer removed when the document list is briefly unavailable.

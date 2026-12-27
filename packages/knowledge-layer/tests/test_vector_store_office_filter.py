@@ -1,17 +1,3 @@
-"""Every search over an office's scopes carries the office it reads as (``scope.ScopeRead``).
-
-The scope list is the boundary the BFF signs; the office condition is the
-second one, under it: a scope name that reached the list by mistake (another
-office's ``proj_``, or one project scope two offices' points share) still
-returns nothing of the other office. Each leak test runs twice, once with the
-condition dropped, to prove the leak it guards against is real and that the
-condition, not the fixture, is what stops it.
-
-The filter's semantics are checked on Qdrant's local mode, which needs no
-server; the search paths themselves (ranked, grouped, similar, literal) on the
-real server behind ``qdrant_store``, which skips without ``QDRANT_TEST_URL``.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -23,7 +9,6 @@ from knowledge_layer.vector_store import OFFICE_FIELD
 from knowledge_layer.vector_store import PassageSource
 from knowledge_layer.vector_store import ScopeRead
 from knowledge_layer.vector_store import candidate_counts
-from knowledge_layer.vector_store import enrichment
 from knowledge_layer.vector_store import find_similar
 from knowledge_layer.vector_store import find_text
 from knowledge_layer.vector_store import grouped_search
@@ -42,19 +27,15 @@ OFFICE_A = "org_a"
 OFFICE_B = "org_b"
 PROJECT = "proj_shared"
 OTHER_PROJECT = "proj_of_b"
-CORPUS = "oib_knowledge"
+CORPUS = "base_corpus"
 TEXT = "Fluchtweg Breite Stiegenhaus"
 
-#: The office condition in place, and dropped: the second run must leak, or the first proves nothing.
 WITH_AND_WITHOUT = pytest.mark.parametrize("dropped", [False, True], ids=["office-filtered", "condition-dropped"])
 
 
 def _drop_condition(monkeypatch, dropped: bool) -> None:
     if dropped:
         monkeypatch.setattr(ScopeRead, "office", lambda read: [])
-
-
-# ---------------------------------------------------------------- building a read
 
 
 class TestBuildingARead:
@@ -84,12 +65,8 @@ class TestBuildingARead:
         assert no_office.is_empty.key == OFFICE_FIELD
 
 
-# ---------------------------------------------------------------- the filter's semantics (local mode)
-
-
 @pytest.fixture
 def local():
-    """Qdrant's local mode with one point per case: office A's, office B's, a legacy point, a corpus point."""
     client = QdrantClient(":memory:")
     client.create_collection(
         "t", vectors_config={"dense": models.VectorParams(size=2, distance=models.Distance.COSINE)}
@@ -99,7 +76,6 @@ def local():
         2: {"scope": PROJECT, "office_id": OFFICE_B},
         3: {"scope": PROJECT},
         4: {"scope": PROJECT, "office_id": None},
-        # The corpus carries the platform organization's office: never office A's, and still read.
         5: {"scope": CORPUS, "office_id": "org_platform"},
         6: {"scope": OTHER_PROJECT, "office_id": OFFICE_B},
     }
@@ -139,14 +115,10 @@ def test_a_corpus_read_with_no_office_reads_the_corpus(local):
     assert _found(local, ScopeRead((CORPUS,), None)) == {5}
 
 
-# ---------------------------------------------------------------- the search paths (a real Qdrant)
-
-
 @pytest.fixture
 def two_offices(qdrant_store):
-    """One project scope holding a file of office A, one of office B and one written before ``office_id`` existed."""
-    write(PROJECT, [record(TEXT, "A.pdf")], {"organization_id": OFFICE_A})
-    write(PROJECT, [record(TEXT, "B.pdf")], {"organization_id": OFFICE_B})
+    write(PROJECT, [record(TEXT, "A.pdf")], {OFFICE_FIELD: OFFICE_A})
+    write(PROJECT, [record(TEXT, "B.pdf")], {OFFICE_FIELD: OFFICE_B})
     write(PROJECT, [record(TEXT, "Legacy.pdf")])
     return qdrant_store
 
@@ -222,14 +194,11 @@ def test_every_search_refuses_a_tenant_read_without_an_office(two_offices):
 
 
 def test_a_corpus_search_with_no_office_works(qdrant_store):
-    write(CORPUS, [record(TEXT, "OIB.pdf")], {"organization_id": "org_platform"})
+    write(CORPUS, [record(TEXT, "OIB.pdf")], {OFFICE_FIELD: "org_platform"})
 
     hits = hybrid_search(qdrant_store, [CORPUS], office_id=None, vector=vector(TEXT), lexical_text=TEXT, limit=3)
 
     assert _files(hits) == {"OIB.pdf"}
-
-
-# ---------------------------------------------------------------- the office the retriever reads as
 
 
 class TestTheRetrieversOffice:
@@ -244,52 +213,17 @@ class TestTheRetrieversOffice:
             assert office_for([PROJECT]) == OFFICE_A
         assert office_for([PROJECT]) == OFFICE_B
 
-    def test_an_office_shelf_names_its_own_office(self):
-        assert office_for(["office_shelf_org_a", "archiv_org_a"]) == OFFICE_A
-
-    def test_nothing_names_the_office_of_a_project(self):
+    def test_naming_an_office_shelf_grants_no_office(self):
+        assert office_for(["office_shelf_org_a", "archiv_org_a"]) is None
         assert office_for([PROJECT]) is None
         assert office_for(["office_shelf_org_a", PROJECT]) is None
-        assert office_for(["office_shelf_org_a", "office_shelf_org_b"]) is None
-
-
-# ---------------------------------------------------------------- the licence mark
 
 
 class TestTheLicenceMark:
-    def test_an_ingest_job_naming_the_mark_writes_it(self):
-        config = {"organization_id": OFFICE_A, "licence_class": "licensed", "knowledge_edition_id": "ed-2026"}
-
-        base = enrichment(PROJECT, config)
-
-        assert base[LICENCE_CLASS_FIELD] == "licensed"
-        assert base[KNOWLEDGE_EDITION_FIELD] == "ed-2026"
-
-    def test_the_seams_attestation_and_quote_cap_ride_along(self):
-        config = {"licence_class": "licensed", "ai_processing_attested": False, "quote_max_chars": 400}
-
-        base = enrichment(PROJECT, config)
-
-        assert base["ai_processing_attested"] is False and base["quote_max_chars"] == 400
-
-    def test_a_cap_that_is_no_positive_count_is_left_out(self):
-        for cap in (0, -5, "400", True):
-            assert "quote_max_chars" not in enrichment(PROJECT, {"quote_max_chars": cap})
-
-    def test_a_job_naming_no_mark_writes_none(self):
-        base = enrichment(PROJECT, {"organization_id": OFFICE_A})
-
-        assert LICENCE_CLASS_FIELD not in base and KNOWLEDGE_EDITION_FIELD not in base
-
-    def test_an_unknown_licence_class_is_left_out(self):
-        assert LICENCE_CLASS_FIELD not in enrichment(PROJECT, {"licence_class": "free_for_all"})
-
     def test_a_marked_file_is_found_by_its_mark(self, qdrant_store):
-        write(PROJECT, [record(TEXT, "A.pdf"), record("Andere Seite", "Other.pdf")], {"organization_id": OFFICE_A})
-
-        qdrant_store.set_file_payloads(
-            PROJECT, {"A.pdf": {LICENCE_CLASS_FIELD: "public_open", KNOWLEDGE_EDITION_FIELD: "ed-1"}}
-        )
+        marked = {OFFICE_FIELD: OFFICE_A, LICENCE_CLASS_FIELD: "public_open", KNOWLEDGE_EDITION_FIELD: "ed-1"}
+        write(PROJECT, [record(TEXT, "A.pdf")], marked)
+        write(PROJECT, [record("Andere Seite", "Other.pdf")], {OFFICE_FIELD: OFFICE_A})
 
         assert qdrant_store.count(PROJECT, {LICENCE_CLASS_FIELD: "public_open"}) == 1
         assert qdrant_store.count(PROJECT, {KNOWLEDGE_EDITION_FIELD: "ed-1"}) == 1

@@ -1,10 +1,13 @@
-import { type FC } from 'react'
-import { usePathname } from 'next/navigation'
+import { type CSSProperties, type FC, type ReactNode, useSyncExternalStore } from 'react'
+import { OFFICE_TIME_ZONE } from '@/lib/format'
+import { useChatArrival } from '../../hooks/use-thread-phase'
+import { deviceTimeZone, greetingIn, type GreetingKey } from '../../lib/greeting'
 import { ShimmerText } from '@/components/ui/shimmer-text'
-import { Lock } from 'lucide-react'
+import { HatGlasses, Lock } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useChatStore } from '@/features/chat/store'
+import { useTemporarySwitch } from '@/features/chat/conversation-privacy'
 import { useElapsedSeconds, formatElapsed } from '@/features/chat'
 import { cn } from '@/lib/utils'
 import { THREAD_COLUMN, THREAD_GUTTER } from '@/components/ui/thread-column'
@@ -12,27 +15,14 @@ import { useAuth } from '@/adapters/auth'
 import { SectionLabel } from '@/components/ui/section-label'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
-import { filesCopy } from '@/i18n/namespaces/files'
+import { presenceCopy } from '@/i18n/namespaces/presence'
+import { useSignInLink } from '@/shared/hooks/use-sign-in-link'
 import { researchCopy } from '@/i18n/namespaces/research'
-import { projectIdFromPathname } from '@/components/shell'
-import { useInboundMailWaitingShown } from '@/hooks/use-inbound-mail-waiting'
-import { inboundMailPaths } from '@/lib/inbound-mail/paths'
-import { InboundMailWaitingLine } from '@/features/documents'
-import { WELCOME_OFFSET_FALLBACK } from '../../hooks/use-composer-metrics'
+import { WELCOME_FLOOR, WELCOME_REST } from '../../hooks/use-composer-metrics'
 import { TOOLBAR_CLEAR_PADDING } from '../../lib/toolbar-clearance'
+import { SetupResumeCard } from '@/components/shell/setup-entries'
+import { LIST_END } from './chat-area-helpers'
 
-/**
- * "New" separator marking where the reader left off in a shared thread (spec
- * CC-19). A rule with a centred label rather than a coloured band: it has to be
- * findable when scrolling a long thread without competing with the messages, and
- * it must not read as an error state.
- *
- * Deliberately the house eyebrow (hairline border + muted label), not
- * full-strength ink: this is a *reading-position* marker, and at ink weight it was
- * the loudest thing in the column — out-shouting the agent's answer, which is the
- * one element that must stay dominant. The two full-width rules are what make it
- * findable; the label does not have to shout to be one.
- */
 export const UnreadDivider: FC<{ label: string }> = ({ label }) => (
   <div
     className="flex items-center gap-3"
@@ -46,29 +36,9 @@ export const UnreadDivider: FC<{ label: string }> = ({ label }) => (
   </div>
 )
 
-/**
- * "Piloti is answering <name>'s question" — the observer's view of a turn that is
- * not theirs (spec CC-13).
- *
- * This is now the FALLBACK rather than the whole story: with the frame relay in
- * place (ADR-0039) an observer watches the answer being written, and `SpectatedTurn`
- * renders it. The banner is what remains when the frames cannot reach them — no
- * shared cache tier, a dropped stream, or simply the first moments before the first
- * token. It is not a lesser version of the feature: what matters most is that the
- * wait is explained, because without it a second participant sees a thread where
- * nothing is happening and a composer that will not take their question, which reads
- * as a broken product rather than a busy one.
- *
- * It says *the assistant is working*, not *somebody is typing*: the Piloti glyph
- * plus the shimmering label — this app's own vocabulary for a turn in progress
- * (`TypingIndicator`, the Herleitung spine) — rather than the three bouncing dots
- * of a messenger, which describe a human at a keyboard and would frame Piloti as
- * one more participant in a group chat. A status strip at the house radius, not a
- * chat bubble.
- */
 export const TurnInFlightBanner: FC<{ label: string }> = ({ label }) => (
   <div
-    className="bg-card flex min-h-9 w-fit items-center gap-2 rounded-surface border px-3.5 py-2  shadow-xs"
+    className="bg-card flex min-h-9 w-fit items-center gap-2 rounded-surface px-3.5 py-2 shadow-xs"
     role="status"
     data-testid="turn-in-flight"
   >
@@ -76,19 +46,16 @@ export const TurnInFlightBanner: FC<{ label: string }> = ({ label }) => (
   </div>
 )
 
-/**
- * Latency-gap typing indicator (three pulsing dots) shown under an answered
- * HITL prompt until the turn resumes. Left-aligned to match assistant bubbles.
- */
-export const TypingIndicator: FC = () => {
+export const TypingIndicator: FC<{ arrives?: boolean }> = ({ arrives = true }) => {
   const t = useTranslations(researchCopy)
   const label = t('chatArea.status.thinking')
-  // Mounted when the reader answers the prompt, so counting from mount is the
-  // true time since that answer.
   const elapsed = useElapsedSeconds(true)
   return (
     <div
-      className="animate-in fade-in-0 bg-muted duration-base flex min-h-9 w-fit items-center gap-2 rounded-bubble px-3.5 py-2.5 ease-out motion-reduce:animate-none"
+      className={cn(
+        'bg-muted flex min-h-9 w-fit items-center gap-2 rounded-bubble px-3.5 py-2.5',
+        arrives && 'animate-in fade-in-0 duration-base ease-out motion-reduce:animate-none'
+      )}
       role="status"
       aria-label={label}
     >
@@ -119,11 +86,6 @@ export const TypingIndicator: FC = () => {
   )
 }
 
-/**
- * Hydration skeleton (C5): a few grey bubbles sized to the message area, shown
- * only while the persisted chat store rehydrates so a returning user never sees
- * a WelcomeState flash before their thread loads in.
- */
 export const MessageListSkeleton: FC = () => {
   const t = useTranslations(researchCopy)
   return (
@@ -134,7 +96,7 @@ export const MessageListSkeleton: FC = () => {
         'flex flex-col gap-4',
         TOOLBAR_CLEAR_PADDING
       )}
-      style={{ paddingBottom: 'calc(var(--composer-h, 11rem) + 1.5rem)' }}
+      style={{ paddingBottom: LIST_END }}
       role="status"
       aria-label={t('chatArea.loading')}
       aria-busy="true"
@@ -160,138 +122,111 @@ export const MessageListSkeleton: FC = () => {
   )
 }
 
-/**
- * Welcome state shown when no messages exist.
- *
- * Signed in: a time-of-day greeting (with the user's first name when known),
- * hero-sized per the click dummy, and nothing else unless the thread is about a
- * named file. It used to carry a subtitle and a row of example questions too;
- * both were addressed to a first-timer and were paid for by every user on every
- * new thread forever. What replaces them is the composer itself, lifted off the
- * floor to sit with the greeting as one group in the middle of the screen (see
- * `useComposerMetrics`) — an empty canvas that offers the one thing there is to
- * do, rather than explaining it.
- *
- * Signed out: a compact sign-in prompt. Bottom padding in both keeps the
- * centered content clear of the floating composer, and is what the lift is
- * calculated against — do not change one without the other.
- */
 interface WelcomeStateProps {
   isAuthenticated?: boolean
   onSignIn?: () => void
-  /**
-   * The canvas belongs to a project, so the one sentence about what Piloti can
-   * do with it is true here. Outside a project there is nowhere for a draft to
-   * be filed, and the sentence would be an offer the surface cannot keep.
-   */
-  inProject?: boolean
 }
 
-/** Time-of-day bucket for the greeting (morning / afternoon / evening). */
-const greetingKeyForHour = (hour: number): 'morning' | 'afternoon' | 'evening' => {
-  if (hour < 12) return 'morning'
-  if (hour < 17) return 'afternoon'
-  return 'evening'
-}
+const neverChanges = (): (() => void) => () => undefined
+
+export const useGreeting = (firstPaintTimeZone: string = OFFICE_TIME_ZONE): GreetingKey =>
+  useSyncExternalStore(neverChanges, () => greetingIn(deviceTimeZone()), () => greetingIn(firstPaintTimeZone))
 
 export const WelcomeState: FC<WelcomeStateProps> = ({
   isAuthenticated = false,
   onSignIn,
-  inProject = false,
 }) => {
   const t = useTranslations(researchCopy)
   const tChat = useTranslations(chatCopy)
-  const { user } = useAuth()
-  const composerSubject = useChatStore((s) => s.composerSubject)
-  const tFiles = useTranslations(filesCopy)
-  const projectId = projectIdFromPathname(usePathname() ?? '')
-  const waitingMail = useInboundMailWaitingShown(inProject ? projectId : null)
+  const tPresence = useTranslations(presenceCopy)
+  const { user, isLoading, absence } = useAuth()
+  const conversationId = useChatStore((s) => s.currentConversation?.id)
+  const projectId = useChatStore((s) => s.projectId)
+  const temporary = useTemporarySwitch(conversationId).pressed
+  const { greetingName, standing, officeTimeZone } = useChatArrival()
+  const greetingKey = useGreeting(officeTimeZone)
+  const { inside, ...signInLink } = useSignInLink()
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated && !isLoading) {
     return (
       <div
         className="flex flex-1 items-end justify-center px-4 pt-20 sm:pt-16"
-        style={{ paddingBottom: `var(--welcome-offset, ${WELCOME_OFFSET_FALLBACK})` }}
+        style={{ paddingBottom: WELCOME_REST }}
       >
         <div className="flex w-full max-w-md flex-col items-center gap-4 text-center">
           <div className="bg-muted text-brand flex size-12 items-center justify-center rounded-surface border">
             <Lock className="size-5" aria-hidden="true" />
           </div>
-          <h1 className="text-xl font-medium">{t('chatArea.loggedOutTitle')}</h1>
-          <p className="text-muted-foreground text-sm">{t('chatArea.loggedOutBody')}</p>
-          <Button onClick={onSignIn} aria-label={t('chatArea.signInSso')}>
-            {t('chatArea.signInSso')}
-          </Button>
+          {absence === 'without-organization' ? (
+            <>
+              <h1 className="text-xl font-medium">{t('chatArea.loggedOutTitle')}</h1>
+              <p className="text-muted-foreground text-sm">{t('chatArea.loggedOutBody')}</p>
+              <Button onClick={onSignIn} aria-label={t('chatArea.signInSso')}>
+                {t('chatArea.signInSso')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <h1 className="text-xl font-medium">{tPresence('signedOut.title')}</h1>
+              <p className="text-muted-foreground text-sm">{tPresence(inside ? 'signedOut.descriptionInside' : 'signedOut.description')}</p>
+              <Button asChild data-attr="signed-out-sign-in-open">
+                <a {...signInLink}>
+                  {tPresence('signedOut.signIn')}
+                </a>
+              </Button>
+            </>
+          )}
         </div>
       </div>
     )
   }
 
-  const greeting = tChat(`greeting.${greetingKeyForHour(new Date().getHours())}`)
-  const firstName = user?.name?.trim().split(/\s+/)[0]
+  const greeting = tChat(`greeting.${greetingKey}`)
+  const nameKnown = !isLoading || greetingName !== undefined
+  const firstName = (user?.name ?? greetingName)?.trim().split(/\s+/)[0]
   const heading = firstName ? tChat('greeting.withName', { greeting, name: firstName }) : greeting
 
   return (
     <div
-      // Bottom-aligned against the composer's ACTUAL top edge — its height plus
-      // however far it has been lifted off the floor, plus a gap, all published
-      // as one measured number (`--welcome-offset`). That leaves the greeting
-      // exactly one gap above the input by construction, whatever the lift
-      // turns out to be and whatever this column's own top padding is. Both of
-      // those defeated an earlier version that centred here and worked the
-      // clearance out arithmetically: it omitted the `pt-20`, and the composer
-      // landed on the greeting on a phone.
-      className="flex flex-1 flex-col items-center justify-end px-6 pt-20 sm:pt-16"
-      style={{ paddingBottom: `var(--welcome-offset, ${WELCOME_OFFSET_FALLBACK})` }}
+      className="flex flex-1 flex-col items-center justify-end px-6 pt-16 pb-(--welcome-floor) md:pb-(--welcome-rest)"
+      style={{ '--welcome-floor': WELCOME_FLOOR, '--welcome-rest': WELCOME_REST } as CSSProperties}
     >
-      {/* Hero greeting — the one larger moment in the app, and the only place
-          the ramp's 23px step is used (design language, "Type ramp"). The
-          project-grounded starters live in their own plan (categorized,
-          backend-driven) — until they land, the canvas stays quiet rather
-          than showing static examples. */}
-      <h1 className="text-foreground text-center text-[23px] font-medium">
-        {heading}
-      </h1>
+      <div className="relative grid w-full max-w-md items-end justify-items-center" data-temporary={temporary || undefined}>
+        <WelcomeFace shown={!temporary} testId="new-chat-greeting">
+          <h1 className={cn('text-foreground text-center text-[23px] font-medium', !nameKnown && 'invisible')}>{heading}</h1>
+          <p className="text-muted-foreground mt-2 flex items-center gap-1.5 text-center text-sm" data-testid="new-chat-only-you">
+            <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+            {tChat('privacy.newChat')}
+          </p>
+        </WelcomeFace>
+        <WelcomeFace shown={temporary} testId="new-chat-temporary">
+          <HatGlasses className="text-foreground mb-3 size-7" aria-hidden="true" />
+          <h1 className="text-foreground text-center text-[23px] font-medium">{tChat('temporary.welcomeTitle')}</h1>
+          <p className="text-muted-foreground mt-2 text-center text-sm text-balance">{tChat('temporary.welcomeBody')}</p>
+        </WelcomeFace>
+      </div>
 
-      {/* The chat is about one file: say which. A named file is the state of
-          THIS canvas, and it is not recoverable from anything else on
-          screen. */}
-      {composerSubject && (
-        <p className="text-muted-foreground mt-2 max-w-md text-center text-sm leading-relaxed">
-          {tFiles('assignment.welcomeAbout', {
-            name: composerSubject.title?.trim() || tFiles('assignment.thisFile'),
-          })}
-        </p>
-      )}
-
-      {/* One sentence, and only in a project: that Piloti WRITES. The canvas is
-          otherwise deliberately quiet (the starters were cut for costing every
-          user on every new thread), and this earns its place because it is the
-          product's least discoverable capability — today it is found only by
-          someone who happens to phrase a request as a commission (ledger 23).
-          Below the file line, because a named subject is the state of THIS
-          canvas and this is a standing fact about the project.
-
-          Not shown when the thread is about one file: that reader has already
-          been told what this canvas is for, and two grey sentences under a
-          greeting is a paragraph. */}
-      {inProject && !composerSubject && (
-        <p className="text-muted-foreground mt-3 max-w-md text-center text-sm leading-relaxed">
-          {tChat('greeting.projectWrites')}
-        </p>
-      )}
-
-      {/* What waits for this reader at the project's start (the UI revision's „what happened since your last
-          visit“, its first line): mail to file, the rail's own number, quiet, and only while something waits. */}
-      {inProject && projectId && (waitingMail.count ?? 0) > 0 && (
-        <div className="mt-4">
-          <InboundMailWaitingLine
-            href={inboundMailPaths(projectId).list({ status: 'waiting', outcome: null })}
-            count={waitingMail.count ?? 0}
-            more={waitingMail.more}
-          />
-        </div>
-      )}
+      {!inside && <SetupResumeCard projectId={projectId} />}
+      {standing && <div className="mt-6 min-h-11 w-full md:hidden [[data-keyboard=up]_&]:hidden">{standing}</div>}
+      <div
+        aria-hidden
+        className="min-h-0 w-full flex-1 md:hidden"
+        style={{ maxHeight: `calc(${WELCOME_REST} - ${WELCOME_FLOOR})` }}
+      />
     </div>
   )
 }
+
+const WelcomeFace: FC<{ shown: boolean; testId: string; children: ReactNode }> = ({ shown, testId, children }) => (
+  <div
+    data-testid={testId}
+    aria-hidden={shown ? undefined : true}
+    inert={!shown}
+    className={cn(
+      'col-start-1 row-start-1 flex w-full flex-col items-center transition-opacity duration-quick ease-out motion-reduce:transition-none',
+      shown ? 'opacity-100' : 'pointer-events-none absolute bottom-0 opacity-0'
+    )}
+  >
+    {children}
+  </div>
+)

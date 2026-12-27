@@ -1,161 +1,145 @@
-/**
- * useSessionUrl Hook
- *
- * Syncs the current session/conversation with the URL query parameter.
- * - On mount, reads ?session=xxx from URL and selects that conversation
- * - Provides updateSessionUrl to update URL when session changes
- * - Handles invalid/missing session IDs gracefully
- */
-
 'use client'
 
-import { useEffect, useCallback, useRef } from 'react'
+import { useEffect, useCallback, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { useSearchParams, useRouter, usePathname } from 'next/navigation'
+import { useSearchParams, usePathname } from 'next/navigation'
 import { useChatStore } from '@/features/chat/store'
-import { resumableSessionId } from '@/features/chat/lib/resume-session'
+import { chatToReopen } from '@/features/chat/lib/resume-session'
+import { linkedSession } from '@/features/chat/stores/server-sides'
+import { chatSideOf } from '@/components/shell/rail-mode'
+import { settleAddress } from '@/shared/utils/settle-address'
 
 interface UseSessionUrlOptions {
-  /** Whether the user is authenticated (sessions only work when authenticated) */
   isAuthenticated: boolean
 }
 
-interface UseSessionUrlReturn {
-  /** Update URL to reflect the given session ID */
-  updateSessionUrl: (sessionId: string | null) => void
-  /** Clear session from URL (navigate to root) */
-  clearSessionUrl: () => void
+const NEW_CHAT_PARAM = 'new'
+
+const replaceUrlWithoutServerRender = (pathname: string, params: URLSearchParams): void => {
+  params.delete(NEW_CHAT_PARAM)
+  const query = params.toString()
+  settleAddress(() => window.history.replaceState(null, '', query ? `${pathname}?${query}` : pathname))
 }
 
-/**
- * Hook to sync session state with URL query parameters.
- * Enables refreshing to the same session and shareable session URLs.
- */
+interface UseSessionUrlReturn {
+  updateSessionUrl: (sessionId: string | null) => void
+  clearSessionUrl: () => void
+  addressSettled: boolean
+}
+
+function toReopenOnThisSide(state: Parameters<typeof chatToReopen>[0] & { projectId?: string | null }): string | null {
+  return chatToReopen(state, state.projectId)
+}
+
 export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSessionUrlReturn {
-  const router = useRouter()
   const pathname = usePathname() ?? '/'
   const searchParams = useSearchParams()
 
-  const { currentConversationId, currentUserId, conversationIds, serverConversationsLoaded } =
+  const pageSide = chatSideOf(pathname)
+  const linkedId = searchParams?.get('session') ?? null
+  const { currentConversationId, currentUserId, conversationIds, linked } =
     useChatStore(
       useShallow((s) => ({
         currentConversationId: s.currentConversation?.id,
         currentUserId: s.currentUserId,
-        // Not read directly — it is the RETRY TRIGGER. A deep-linked id that this
-        // browser has never seen (an inbox notification for a conversation a
-        // colleague shared) only becomes resolvable once the server list lands,
-        // which is after this effect first runs. The ids, not the conversations:
-        // those are new objects on every streamed delta.
         conversationIds: s.conversations.map((c) => c.id).join('\n'),
-        serverConversationsLoaded: s.serverConversationsLoaded,
+        linked: linkedId ? linkedSession(s, pageSide, linkedId) : null,
       })),
     )
+  const scope = useChatStore((s) => s.projectId)
+  const scopeIsThePage = pageSide === undefined || (scope ?? null) === pageSide
   const selectConversation = useChatStore((s) => s.selectConversation)
+  const toReopen = useChatStore(toReopenOnThisSide)
   const getUserConversations = useChatStore((s) => s.getUserConversations)
 
-  // Track if we've done the initial URL sync to avoid duplicate effects
-  const initialSyncDone = useRef(false)
+  const [initialSyncDone, setInitialSyncDone] = useState(false)
+  const seenConversationId = useRef(currentConversationId)
+  const newChatRequested = searchParams?.has(NEW_CHAT_PARAM) ?? false
 
-  // Read session from URL on mount and select it
-  // Wait for both isAuthenticated AND currentUserId to be set (user ID is synced by chat hooks)
   useEffect(() => {
-    if (!isAuthenticated || !currentUserId || !searchParams || !pathname || initialSyncDone.current)
+    if (!isAuthenticated || !currentUserId || !searchParams || !pathname || initialSyncDone)
       return
+    if (newChatRequested) {
+      setInitialSyncDone(true)
+      return
+    }
+    if (!scopeIsThePage) return
 
     const sessionId = searchParams.get('session')
     if (!sessionId) {
-      // No session in the URL: resume the last one if continuing it is clearly
-      // what the user meant (see `resumableSessionId` for why the rule is
-      // narrow). Reloading a tab should not cost three clicks to get back.
-      const resumeId = resumableSessionId(getUserConversations())
-      if (resumeId) {
-        selectConversation(resumeId)
-        // Put it back in the URL so a further reload is a plain URL restore
-        // rather than a second round of inference.
+      if (toReopen) {
+        selectConversation(toReopen)
         const params = new URLSearchParams(searchParams.toString())
-        params.set('session', resumeId)
-        router.replace(`${pathname}?${params.toString()}`)
+        params.set('session', toReopen)
+        replaceUrlWithoutServerRender(pathname, params)
       }
-      initialSyncDone.current = true
+      setInitialSyncDone(true)
       return
     }
 
-    // Check if this session exists for the current user
     const userConversations = getUserConversations()
     const sessionExists = userConversations.some((c) => c.id === sessionId)
 
     if (sessionExists) {
-      // Select the session from URL
       selectConversation(sessionId)
-    } else if (!serverConversationsLoaded) {
-      // Not stale — just not fetched yet. Leaving `initialSyncDone` false means
-      // this effect runs again when the server list arrives (it depends on
-      // `conversationIds`), which is the only way a link into a conversation this
-      // browser has never seen can ever open. Stripping the id here instead —
-      // what this did before — silently broke every inbox notification: the
-      // recipient landed on whatever session was last active, and the row was
-      // marked read, consuming their one signal.
-      return
-    } else {
-      // Genuinely unknown after we have asked the server: a stale URL. Clear it.
+    } else if (currentConversationId !== sessionId) {
+      if (linked !== 'gone') return
       const newParams = new URLSearchParams(searchParams.toString())
       newParams.delete('session')
-      const newUrl = newParams.toString() ? `${pathname}?${newParams.toString()}` : pathname
-      router.replace(newUrl)
+      replaceUrlWithoutServerRender(pathname, newParams)
     }
 
-    initialSyncDone.current = true
+    setInitialSyncDone(true)
   }, [
+    initialSyncDone,
     isAuthenticated,
     currentUserId,
     searchParams,
     pathname,
-    router,
     selectConversation,
     getUserConversations,
     conversationIds,
-    serverConversationsLoaded,
+    currentConversationId,
+    linked,
+    scopeIsThePage,
+    newChatRequested,
   ])
 
-  // Update URL when current conversation changes (but not on initial load)
   useEffect(() => {
-    if (!isAuthenticated || !currentUserId || !searchParams || !pathname || !initialSyncDone.current)
+    if (!isAuthenticated || !currentUserId || !searchParams || !pathname || !initialSyncDone)
       return
+    if (newChatRequested || !scopeIsThePage) return
 
     const urlSessionId = searchParams.get('session')
     const currentSessionId = currentConversationId
+    const conversationChanged = seenConversationId.current !== currentSessionId
+    seenConversationId.current = currentSessionId
+    if (urlSessionId && !conversationChanged) return
 
-    // Only update if they're different
     if (currentSessionId && currentSessionId !== urlSessionId) {
       const newParams = new URLSearchParams(searchParams.toString())
       newParams.set('session', currentSessionId)
-      router.replace(`${pathname}?${newParams.toString()}`)
+      replaceUrlWithoutServerRender(pathname, newParams)
     } else if (!currentSessionId && urlSessionId) {
-      // No current session but URL has one - clear it
       const newParams = new URLSearchParams(searchParams.toString())
       newParams.delete('session')
-      const newUrl = newParams.toString() ? `${pathname}?${newParams.toString()}` : pathname
-      router.replace(newUrl)
+      replaceUrlWithoutServerRender(pathname, newParams)
     }
-  }, [isAuthenticated, currentUserId, currentConversationId, searchParams, pathname, router])
+  }, [isAuthenticated, currentUserId, currentConversationId, searchParams, pathname, scopeIsThePage, initialSyncDone, newChatRequested])
 
-  // Manual URL update function
   const updateSessionUrl = useCallback(
     (sessionId: string | null) => {
+      setInitialSyncDone(true)
       if (!pathname) return
-      const currentParams = searchParams?.toString() ?? ''
-      const newParams = new URLSearchParams(currentParams)
-
+      const newParams = new URLSearchParams(searchParams?.toString() ?? '')
       if (sessionId) {
         newParams.set('session', sessionId)
       } else {
         newParams.delete('session')
       }
-
-      const newUrl = newParams.toString() ? `${pathname}?${newParams.toString()}` : pathname
-      router.replace(newUrl)
+      replaceUrlWithoutServerRender(pathname, newParams)
     },
-    [searchParams, pathname, router]
+    [searchParams, pathname]
   )
 
   const clearSessionUrl = useCallback(() => {
@@ -165,5 +149,6 @@ export function useSessionUrl({ isAuthenticated }: UseSessionUrlOptions): UseSes
   return {
     updateSessionUrl,
     clearSessionUrl,
+    addressSettled: initialSyncDone,
   }
 }

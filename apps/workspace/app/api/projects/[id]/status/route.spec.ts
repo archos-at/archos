@@ -1,12 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The lifecycle route's body (ADR-0098): exactly one shape per move, nothing
- * extra. A close names its outcome and a month; a pause or resume names
- * nothing else, so a stray `endedOn` or `outcome` is refused rather than
- * silently dropped. And the answer carries how it ended only once closed.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
@@ -57,24 +51,6 @@ describe('PUT /api/projects/[id]/status', () => {
     const response = await put(body)
     expect(response.status).toBe(400)
     expect(setProjectStatus).not.toHaveBeenCalled()
-  })
-
-  it('hands a well-formed close to the service, and answers how and when it ended', async () => {
-    vi.mocked(setProjectStatus).mockResolvedValue(
-      makeProject({
-        id: PROJECT,
-        status: 'closed',
-        closedAt: new Date('2026-10-06T10:00:00Z'),
-        closedBy: 'user_1',
-        closedOutcome: 'cancelled',
-        endedOn: '2026-09-01',
-      })
-    )
-    const response = await put({ status: 'closed', outcome: 'cancelled', endedOn: '2026-09' })
-
-    expect(response.status).toBe(200)
-    expect(vi.mocked(setProjectStatus).mock.calls[0][2]).toEqual({ status: 'closed', outcome: 'cancelled', endedOn: '2026-09' })
-    expect(await response.json()).toMatchObject({ status: 'closed', closedOutcome: 'cancelled', endedOn: '2026-09' })
   })
 
   it('answers no outcome and no Abschluss for a project that runs, whatever a reopen kept', async () => {

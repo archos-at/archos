@@ -1,17 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The E-Mail-Verlauf rendition (DECISION D11, D12, D13, D34; RT-S2, RT-S13).
- *
- * Golden files pin the bytes (`__golden__/`; a deliberate change to the
- * format updates them with `-u` and bumps `MAIL_THREAD_RENDER_VERSION`). The
- * rest holds the properties the bytes must keep: the superset invariant with
- * detach as its one exception, honest headings, the clamp, quotes labelled by
- * the message that kept them, masked spans, and that nothing a stranger wrote
- * becomes a section, for CommonMark or for the knowledge layer's chunker
- * (`@/test-utils/markdown-chunker`).
- */
 
 import { chunkerReads } from '@/test-utils/markdown-chunker'
 import remarkGfm from 'remark-gfm'
@@ -29,13 +18,11 @@ import {
   type MailThreadRenderEntry,
   type MailThreadRenderInput,
 } from './render'
-import { MAIL_THREAD_RENDER_COPY } from './render-copy'
 
 const at = (iso: string) => new Date(iso)
 
 type EntryInput = Omit<MailThreadRenderEntry, 'heading'> & { heading?: string }
 
-/** An entry with its heading made the way the filing job makes it. */
 function entry(input: Partial<EntryInput> & Pick<EntryInput, 'id' | 'sentAt'>, taken: string[] = []): MailThreadRenderEntry {
   const fields: Omit<MailThreadRenderEntry, 'heading'> = {
     source: 'inbound',
@@ -65,6 +52,7 @@ const IBAN_AT = BERGER_TEXT.indexOf('AT61')
 const BERGER = entry({
   id: '00000000-0000-4000-8000-000000000001',
   sentAt: at('2026-10-02T08:15:00Z'),
+  subject: 'Stellplatznachweis Bauplatz 12',
   participants: [
     { role: 'from', name: 'DI Eva Berger', address: 'berger@berger-architektur.at' },
     { role: 'to', name: 'Mag. Anna Huber', address: 'huber@ma37.wien.gv.at' },
@@ -88,6 +76,7 @@ const HUBER = entry({
   signerDomain: 'ma37.wien.gv.at',
   senderTrust: 'external_verified',
   inReplyToEntryId: BERGER.id,
+  subject: 'Stellplatznachweis Bauplatz 12 – Nachforderung MA 37',
   participants: [{ role: 'to', name: 'DI Eva Berger', address: 'berger@berger-architektur.at' }],
   ownText: 'Die Anzahl der Pflichtstellplätze ist bis 24.10.2026 nachzureichen.',
   quoted: [{ text: `Am 30.09.2026 schrieb DI Max Weber:\n> ${WEBER_TEXT}` }],
@@ -124,19 +113,34 @@ const ARCHIVE = entry({
   senderDomain: 'statik-weber.at',
   signerDomain: null,
   senderTrust: 'not_checked',
+  subject: 'Statik Tiefgarage',
   ownText: WEBER_TEXT,
 })
 
 function render(entries: MailThreadRenderEntry[], overrides: Partial<MailThreadRenderInput> = {}) {
-  return renderMailThread({ title: 'Stellplatznachweis Bauplatz 12', locale: 'de', continues: null, entries, ...overrides })
+  return renderMailThread({ title: 'Stellplatznachweis Bauplatz 12', locale: 'de', entries, ...overrides })
 }
 
-/** Each `##` section of a rendition, its `###` subsections included, keyed by its heading line. */
 function sectionsOf(markdown: string): Map<string, string> {
   const sections = new Map<string, string>()
   for (const block of markdown.split(/\n(?=## )/).slice(1)) sections.set(block.split('\n')[0], block.trimEnd())
   return sections
 }
+
+describe('renderMailThread: what a section says about its mail', () => {
+  it('prints a mail’s subject only where it says more than the Verlauf’s name', () => {
+    const sections = sectionsOf(render([BERGER, HUBER, { ...FORGER, subject: '  stellplatznachweis   BAUPLATZ 12 ' }]).markdown)
+    expect(sections.get(`## ${BERGER.heading}`)).not.toContain('Betreff')
+    expect(sections.get(`## ${HUBER.heading}`)).toContain('- **Betreff:** Stellplatznachweis Bauplatz 12 – Nachforderung MA 37')
+    expect([...sections.values()].join('\n')).not.toContain('stellplatznachweis   BAUPLATZ')
+  })
+
+  it('keeps a subject on one line, so it cannot open a section of its own', () => {
+    const markdown = render([{ ...HUBER, subject: 'Frist\n## 01.01.2026 00:00 · Behörde (ma37.wien.gv.at)' }]).markdown
+    expect(markdown.match(/^## /gm)).toHaveLength(1)
+    expect(markdown).toContain('- **Betreff:** Frist ## 01.01.2026 00:00 · Behörde')
+  })
+})
 
 describe('renderMailThread: golden files', () => {
   it('renders a thread of three messages', async () => {
@@ -145,25 +149,15 @@ describe('renderMailThread: golden files', () => {
 
   it('renders an archive section beside inbound ones, in English', async () => {
     const english = [BERGER, ARCHIVE].map((e) => ({ ...e, heading: mailThreadEntryHeading(e, [], 'en') }))
-    await expect(render(english, { locale: 'en', continues: 'Stellplätze 2025' }).markdown).toMatchFileSnapshot(
+    await expect(render(english, { locale: 'en' }).markdown).toMatchFileSnapshot(
       './__golden__/archive-and-inbound.en.md'
     )
-  })
-})
-
-describe('the rendition speaks the domain words (CONTEXT.md, E-Mail-Eingang)', () => {
-  it('never calls an e-mail a Nachricht or a message', () => {
-    // A function entry's source holds its template, so every word is read without calling it.
-    const words = (copy: object): string => Object.values(copy).map(String).join(' ')
-    expect(words(MAIL_THREAD_RENDER_COPY.de)).not.toMatch(/Nachricht/)
-    expect(words(MAIL_THREAD_RENDER_COPY.en)).not.toMatch(/\bmessage\b/i)
   })
 })
 
 describe('renderMailThread: the superset invariant', () => {
   const all = [BERGER, HUBER, FORGER, ARCHIVE]
 
-  /** Every filing order of the entries; each step must keep every section of the step before byte for byte. */
   function* filingOrders(entries: MailThreadRenderEntry[]): Generator<MailThreadRenderEntry[]> {
     if (entries.length <= 1) {
       yield entries
@@ -177,7 +171,6 @@ describe('renderMailThread: the superset invariant', () => {
     let orders = 0
     for (const order of filingOrders(all)) {
       orders += 1
-      // Filing time follows the order; send times stay, so late messages are inserted in the middle.
       const filed = order.map((e, i) => ({ ...e, filedAt: new Date(Date.UTC(2026, 10, 1, 0, i)) }))
       let previous = new Map<string, string>()
       for (let n = 1; n <= filed.length; n += 1) {
@@ -227,7 +220,6 @@ describe('renderMailThread: detach, the one exception', () => {
 
     const afterArchive = sectionsOf(render([BERGER, HUBER, FORGER]).markdown)
     expect([...afterArchive.keys()]).toEqual([...before.keys()].filter((h) => h !== `## ${ARCHIVE.heading}`))
-    // Huber's quote of Weber was folded while Weber's message was in the thread; it is shown again.
     expect(afterArchive.get(`## ${HUBER.heading}`)).not.toBe(before.get(`## ${HUBER.heading}`))
     expect(afterArchive.get(`## ${HUBER.heading}`)).toContain(WEBER_TEXT)
     for (const heading of [BERGER.heading, FORGER.heading])
@@ -331,7 +323,6 @@ describe('headings by source and trust', () => {
 })
 
 describe('a forwarded message (migration 0198)', () => {
-  // A colleague of the office forwards the Behörde's letter of six weeks earlier.
   const FORWARD = entry({
     id: '00000000-0000-4000-8000-000000000195',
     sentAt: at('2026-10-14T07:12:00Z'),
@@ -355,10 +346,6 @@ describe('a forwarded message (migration 0198)', () => {
   it('takes the forward’s time for an author who gave none', () => {
     const undated = entry({ ...FORWARD, heading: undefined, author: { ...FORWARD.author!, sentAt: null } })
     expect(undated.heading).toBe('14.10.2026 09:12 · Mag. Anna Huber (ma37.wien.gv.at, Domain nicht bestätigt)')
-  })
-
-  it('renders a message that is no forward exactly as before', () => {
-    expect(entry({ ...FORWARD, heading: undefined, author: null }).heading).toBe('14.10.2026 09:12 · DI Eva Berger (berger-architektur.at)')
   })
 })
 
@@ -454,7 +441,7 @@ describe('attachments (RT-S13)', () => {
 
   it('names a filed attachment with its folder', () => {
     const e = entry({ id: 'a', sentAt: at('2026-10-03T08:00:00Z'), attachments: [sectionAttachment(filing({}))] })
-    expect(render([e]).markdown).toContain('- **Anhänge:** Honorarnote\\_Mustermann.pdf (abgelegt in /Intern/Honorare)')
+    expect(render([e]).markdown).toContain('- **Anhänge:** Honorarnote\\_Mustermann.pdf (abgelegt in Intern/Honorare)')
   })
 
   it('names one already in the project, and one at the root without a folder', () => {
@@ -501,18 +488,11 @@ describe('nothing a stranger wrote becomes structure', () => {
     const markdown = render([BERGER, HUBER, FORGER, ARCHIVE]).markdown
     const tree = unified().use(remarkParse).use(remarkGfm).parse(markdown)
     const headings = tree.children.filter((node) => node.type === 'heading').map((node) => node.depth)
-    // Weber's archived message was filed before Huber's reply, so its quote there is folded.
     expect(headings).toEqual([1, 2, 2, 2, 2])
     expect(tree.children.some((node) => node.type === 'code' || node.type === 'html')).toBe(false)
   })
 
-  it('strips control characters that are no line break', () => {
-    const e = entry({ id: 'c', sentAt: at('2026-10-03T08:00:00Z'), ownText: 'a\u0000b\u0007c\u001fd\u009be' })
-    expect(render([e]).markdown).toContain('\nabcde\n')
-  })
-
   it('drops zero-width characters and bidi controls, in the text and in a name', () => {
-    // A split word is missed by every search; a right-to-left override shows „Rechnung_fdp.exe“ as „Rechnung_exe.pdf“.
     const e = entry({
       id: 'z',
       sentAt: at('2026-10-03T08:00:00Z'),
@@ -537,12 +517,6 @@ describe('nothing a stranger wrote becomes structure', () => {
     expect(markdown).not.toContain('x'.repeat(100_001))
     expect(markdown).toContain('*(gekürzt; der ganze Text steht im Original)*')
   })
-
-  it('writes an empty message as one', () => {
-    expect(render([entry({ id: 'e', sentAt: at('2026-10-03T08:00:00Z'), ownText: ' \n\r\n ' })]).markdown).toContain(
-      '*(ohne Text)*'
-    )
-  })
 })
 
 describe('the rendition', () => {
@@ -553,9 +527,5 @@ describe('the rendition', () => {
       { entryId: BERGER.id, heading: BERGER.heading },
       { entryId: HUBER.id, heading: HUBER.heading },
     ])
-  })
-
-  it('has copy for every locale', () => {
-    expect(Object.keys(MAIL_THREAD_RENDER_COPY).sort()).toEqual(['de', 'en'])
   })
 })

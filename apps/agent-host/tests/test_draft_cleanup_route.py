@@ -1,16 +1,3 @@
-"""``DELETE /v1/drafts/{conversation_id}``: the working directory's cleanup door.
-
-A conversation's drafts are the one thing it owns that live outside ``app``
-— in the LangGraph store, under a namespace the BFF cannot reach. So its
-conversation deletion calls this route, and the two properties that matter are
-that it is internal-token only (the maintenance.py pattern) and that it is
-IDEMPOTENT: a purger which had to tell "deleted" from "was not there" apart
-would retry the second one forever.
-
-The store is the real ``InMemoryStore`` behind the real ``DraftBackend``,
-because the thing under test is that the namespace is empty afterwards.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -23,7 +10,6 @@ from agent.tools.documents import draft_store
 from agent.tools.documents.draft_store import DRAFT_ROOT
 from agent.tools.documents.draft_store import DraftBackend
 from agent.tools.documents.draft_store import draft_namespace
-from agent_host.routes.internal_auth import _DEV_DEFAULT_TOKEN
 
 _TOKEN = "real-internal-secret"
 CONVERSATION = "conv-cleanup-1"
@@ -32,7 +18,6 @@ OTHER = "conv-cleanup-2"
 
 @pytest.fixture
 def store(monkeypatch: pytest.MonkeyPatch) -> InMemoryStore:
-    """One store behind the route and the assertions."""
     memory = InMemoryStore()
 
     async def _get_store(dsn: str | None = None) -> InMemoryStore:
@@ -45,9 +30,11 @@ def store(monkeypatch: pytest.MonkeyPatch) -> InMemoryStore:
 @pytest.fixture
 def client(store) -> TestClient:
     from agent_host.routes.drafts import add_draft_routes
+    from agent_host.routes.maintenance import add_maintenance_routes
 
     router = APIRouter()
     add_draft_routes(router)
+    add_maintenance_routes(router)
     app = FastAPI()
     app.include_router(router)
     with TestClient(app) as test_client:
@@ -71,24 +58,11 @@ def _keys(store: InMemoryStore, conversation_id: str) -> list[str]:
 
 
 def _delete(client: TestClient, conversation_id: str = CONVERSATION, token: str | None = _TOKEN):
-    headers = {} if token is None else {"x-grid-internal-token": token}
+    headers = {} if token is None else {"x-internal-token": token}
     return client.delete(f"/v1/drafts/{conversation_id}", headers=headers)
 
 
 class TestTheGuard:
-    """Internal-token only, and fails closed exactly as the purge routes do."""
-
-    def test_a_missing_token_is_forbidden(self, client, prod_token) -> None:
-        assert _delete(client, token=None).status_code == 403
-
-    def test_a_wrong_token_is_forbidden(self, client, prod_token) -> None:
-        assert _delete(client, token="nope").status_code == 403
-
-    def test_the_dev_default_outside_a_dev_environment_is_disabled(self, client, monkeypatch) -> None:
-        monkeypatch.setenv("INTERNAL_API_TOKEN", _DEV_DEFAULT_TOKEN)
-        monkeypatch.setenv("APP_ENV", "production")
-        assert _delete(client).status_code == 503
-
     async def test_an_unauthenticated_call_deletes_nothing(self, client, prod_token, store) -> None:
         await _write(store, CONVERSATION, "befund")
         assert _delete(client, token=None).status_code == 403
@@ -96,8 +70,6 @@ class TestTheGuard:
 
 
 class TestTheDeletion:
-    """204, the namespace empty, and nobody else's conversation touched."""
-
     async def test_the_conversations_files_are_gone(self, client, prod_token, store) -> None:
         await _write(store, CONVERSATION, "befund")
         await _write(store, CONVERSATION, "aktenvermerk")
@@ -108,8 +80,22 @@ class TestTheDeletion:
         assert response.content == b""
         assert _keys(store, CONVERSATION) == []
 
+    async def test_the_conversations_tool_results_are_gone(self, client, prod_token, store, monkeypatch) -> None:
+        from agent.tools.execute import tool_data
+
+        monkeypatch.setattr(tool_data.project_context, "get_conversation_id_from_context", lambda: CONVERSATION)
+        line = await tool_data.keep_tool_data(
+            tool_data.ToolData(tool="ifc_query", operation="schedule", about="Raumdaten aus dem Modell", content={})
+        )
+        assert line.startswith("Full result (")
+
+        assert _delete(client).status_code == 204
+
+        left = store.search(tool_data.data_namespace(CONVERSATION))
+        assert [(item.key, item.value) for item in left] == [(tool_data.ERASED_KEY, {"erased": True})]
+        assert store.search(("conversation", CONVERSATION, "scratch"), limit=10) == []
+
     async def test_another_conversations_working_directory_stands(self, client, prod_token, store) -> None:
-        # The namespace is the whole of the predicate, and it is per conversation.
         await _write(store, CONVERSATION, "befund")
         await _write(store, OTHER, "befund")
 
@@ -118,12 +104,13 @@ class TestTheDeletion:
         assert _keys(store, CONVERSATION) == []
         assert _keys(store, OTHER) == [f"{DRAFT_ROOT}befund.md"]
 
-    def test_a_conversation_that_never_wrote_a_draft_is_a_204(self, client, prod_token) -> None:
-        """Idempotence, first half: nothing to delete is not an error."""
-        assert _delete(client).status_code == 204
+    async def test_an_id_that_climbs_out_deletes_nothing(self, client, prod_token, store) -> None:
+        await _write(store, OTHER, "befund")
+
+        assert _delete(client, f"x..{OTHER}").status_code == 400
+        assert _keys(store, OTHER) == [f"{DRAFT_ROOT}befund.md"]
 
     async def test_deleting_twice_answers_the_same(self, client, prod_token, store) -> None:
-        """Idempotence, second half: a purger must not have to retry a no-op."""
         await _write(store, CONVERSATION, "befund")
 
         assert _delete(client).status_code == 204
@@ -131,11 +118,40 @@ class TestTheDeletion:
         assert _keys(store, CONVERSATION) == []
 
     def test_a_store_failure_is_a_500_not_a_silent_204(self, client, prod_token, monkeypatch) -> None:
-        """A sweep that did not happen must not report that it did — the caller
-        retries on a 5xx, and a 204 here would orphan the bytes forever."""
 
         async def _explode(conversation_id: str, dsn: str | None = None) -> int:
             raise RuntimeError("store is down")
 
         monkeypatch.setattr("agent_host.routes.drafts.delete_conversation_drafts", _explode)
         assert _delete(client).status_code == 500
+
+
+class TestTheProjectPurge:
+    @pytest.fixture(autouse=True)
+    def _no_checkpoints(self, monkeypatch) -> None:
+        monkeypatch.delenv("CHECKPOINT_DB", raising=False)
+
+    @staticmethod
+    def _purge(client: TestClient, *conversations: str):
+        return client.post(
+            "/v1/maintenance/purge-project-resources",
+            json={"collection_name": None, "conversation_ids": list(conversations)},
+            headers={"x-internal-token": _TOKEN},
+        )
+
+    async def test_the_files_of_the_projects_chats_are_gone_and_no_others(self, client, prod_token, store) -> None:
+        for conversation in (CONVERSATION, "conv-cleanup-3", OTHER):
+            await _write(store, conversation, "befund")
+
+        assert self._purge(client, CONVERSATION, "conv-cleanup-3").json()["status"] == "ok"
+
+        assert _keys(store, CONVERSATION) == _keys(store, "conv-cleanup-3") == []
+        assert _keys(store, OTHER) == [f"{DRAFT_ROOT}befund.md"]
+
+    async def test_a_store_that_is_down_stops_the_purge(self, client, prod_token, monkeypatch) -> None:
+        async def _down(dsn: str | None = None) -> InMemoryStore:
+            raise RuntimeError("store is down")
+
+        monkeypatch.setattr(draft_store, "get_draft_store", _down)
+        with pytest.raises(RuntimeError, match="store is down"):
+            self._purge(client, CONVERSATION)

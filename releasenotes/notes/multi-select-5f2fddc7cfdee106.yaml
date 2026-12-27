@@ -1,0 +1,4 @@
+# area: bim
+# date: 2026-12-15
+features:
+  - Shift-click in the model viewer adds components to the selection, and the pill above the bar isolates or hides them all at once.

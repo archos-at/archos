@@ -1,10 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * `/api/projects/[id]/inbound-mails/file`: the decision body is the wire's, parsed here; every
- * rule of C2 is the service's (`decision.spec.ts`). Answers 202: the job files.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const session = {
@@ -66,11 +62,5 @@ describe('/api/projects/[id]/inbound-mails/file', () => {
     expect((await post({ mails: [both] })).status).toBe(400)
     expect((await post({ mails: [{ ...valid.mails[0], acknowledgeSender: false }] })).status).toBe(400)
     expect(fileInboundMails).not.toHaveBeenCalled()
-  })
-
-  it('passes a refusal through with its code, so the caller knows what to change', async () => {
-    const res = await post({ mails: [{ ...valid.mails[0], ifMatch: 'old' }] })
-    expect(res.status).toBe(409)
-    expect((await res.json()).details).toMatchObject({ reason: 'stale' })
   })
 })

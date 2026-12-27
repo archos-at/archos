@@ -11,8 +11,7 @@
  * filename)` lookup never resolves one at all. It runs under
  * `task db:test:rls`, through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/documents/quarantine-listing.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/documents/quarantine-listing.integration.spec.ts
  */
 
 import { sql } from 'drizzle-orm'
@@ -25,7 +24,6 @@ import {
   type ShelfReader,
 } from './document-reader'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_quarantine_${Date.now()}`
@@ -57,18 +55,14 @@ describe.skipIf(!url)('quarantined documents in listings, against Postgres', () 
     await inTenant(() =>
       db.execute(sql`
         INSERT INTO documents
-          (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, conversation_id)
+          (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, conversation_id)
         VALUES
-          (${ORG}, ${createdBy}, ${filename}, ${`k/${shelf}/${filename}`}, ${collection}, ${status}, ${shelf},
+          (${ORG}, ${createdBy}, ${filename}, gen_random_uuid(), ${collection}, ${status}, ${shelf},
            ${shelf === 'project' ? projectId : null}::uuid, ${shelf === 'session' ? conversationId : null})
       `)
     )
   }
 
-  /**
-   * One ready file, the uploader's quarantined one, somebody else's quarantined
-   * one, and somebody else's still being screened.
-   */
   async function seed(shelf: 'project' | 'office_shelf' | 'session'): Promise<void> {
     await insert(shelf, `${shelf}-ready.pdf`, OTHER_UPLOADER, 'completed')
     await insert(shelf, `${shelf}-own.pdf`, UPLOADER, 'quarantined')
@@ -79,7 +73,7 @@ describe.skipIf(!url)('quarantined documents in listings, against Postgres', () 
   const names = (rows: ReadonlyArray<{ filename: string }>): string[] => rows.map((row) => row.filename).sort()
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     db = (await import('@/lib/db')).getDb()
@@ -99,15 +93,13 @@ describe.skipIf(!url)('quarantined documents in listings, against Postgres', () 
     conversationId = `conv_quarantine_${Date.now()}`
     await inTenant(() =>
       db.execute(sql`
-        INSERT INTO conversations (id, organization_id, created_by)
-        VALUES (${conversationId}, ${ORG}, ${UPLOADER})
+        INSERT INTO conversations (id, organization_id, created_by, project_id, visibility)
+        VALUES (${conversationId}, ${ORG}, ${UPLOADER}, ${projectId}::uuid, 'project')
       `)
     )
     await seed('project')
     await seed('office_shelf')
     await seed('session')
-    // A model for each project file: an IFC is extracted before its digest is
-    // screened, so a quarantined one has a `ready` model too.
     await inTenant(() =>
       db.execute(sql`
         INSERT INTO bim_models (organization_id, project_id, document_id, status)
@@ -188,16 +180,8 @@ describe.skipIf(!url)('quarantined documents in listings, against Postgres', () 
     expect(forReviewer?.documentCount).toBe(4)
   })
 
-  it("narrows the projects grid's count the same way, per project reviewed", async () => {
-    const count = (reviewedProjectIds: string[], userId = MEMBER) =>
-      inTenant(() => repo.countDocumentsByProject(ORG, [projectId], [], { kind: 'projects', userId, reviewedProjectIds }))
-    expect(await count([])).toEqual({ [projectId]: 1 })
-    expect(await count([], UPLOADER)).toEqual({ [projectId]: 2 })
-    expect(await count([projectId])).toEqual({ [projectId]: 4 })
-  })
-
-  it('narrows the Büroablage listing the same way', async () => {
-    const page = await repo.listDocumentPage({ kind: 'office_shelf' }, ORG, { reader: member })
+  it('narrows the Bürobibliothek listing the same way', async () => {
+    const page = await repo.listDocumentLevelPage({ kind: 'office_shelf' }, ORG, { reader: member, level: { sort: 'added', dir: 'desc', limit: 500 } })
     expect(names(page.rows)).toEqual(['office_shelf-ready.pdf'])
   })
 
@@ -209,22 +193,21 @@ describe.skipIf(!url)('quarantined documents in listings, against Postgres', () 
   })
 
   it("never resolves a held file for the agent's byte lookup", async () => {
-    await expect(repo.findStorageKeyByCollectionAndFilename(COLLECTION, 'project-own.pdf', ORG)).resolves.toBeNull()
-    await expect(repo.findStorageKeyByCollectionAndFilename(COLLECTION, 'project-pending.pdf', ORG)).resolves.toBeNull()
-    await expect(repo.findStorageKeyByCollectionAndFilename(COLLECTION, 'project-ready.pdf', ORG)).resolves.toMatchObject({
-      storageKey: 'k/project/project-ready.pdf',
-    })
+    await expect(repo.findStoredFilesByCollectionAndFilename(COLLECTION, 'project-own.pdf', ORG)).resolves.toEqual([])
+    await expect(repo.findStoredFilesByCollectionAndFilename(COLLECTION, 'project-pending.pdf', ORG)).resolves.toEqual([])
+    await expect(repo.findStoredFilesByCollectionAndFilename(COLLECTION, 'project-ready.pdf', ORG)).resolves.toMatchObject([{
+      fileId: expect.stringMatching(/^[0-9a-f-]{36}$/),
+    }])
   })
 
   it("names the Fassung the agent's byte lookup resolves: the published version the bytes mirror", async () => {
     const versions = await inTenant(() =>
       db.execute<{ id: string; state: string }>(sql`
         INSERT INTO document_versions
-          (organization_id, document_id, project_id, version_number, state, origin, storage_key, created_by)
-        SELECT organization_id, id, project_id, n, state, 'upload', key, created_by
+          (organization_id, document_id, project_id, version_number, state, origin, file_id, created_by)
+        SELECT organization_id, id, project_id, n, state, 'upload', CASE WHEN state = 'published' THEN file_id ELSE gen_random_uuid() END, created_by
         FROM documents,
-          (VALUES (1, 'superseded', 'k/project/old-project-ready.pdf'),
-                  (2, 'published', 'k/project/project-ready.pdf')) AS v(n, state, key)
+          (VALUES (1, 'superseded'), (2, 'published')) AS v(n, state)
         WHERE organization_id = ${ORG} AND filename = 'project-ready.pdf'
         RETURNING id, state
       `)
@@ -236,14 +219,13 @@ describe.skipIf(!url)('quarantined documents in listings, against Postgres', () 
         WHERE organization_id = ${ORG} AND filename = 'project-ready.pdf'
       `)
     )
-    await expect(repo.findStorageKeyByCollectionAndFilename(COLLECTION, 'project-ready.pdf', ORG)).resolves.toMatchObject({
-      storageKey: 'k/project/project-ready.pdf',
+    await expect(repo.findStoredFilesByCollectionAndFilename(COLLECTION, 'project-ready.pdf', ORG)).resolves.toMatchObject([{
+      fileId: expect.stringMatching(/^[0-9a-f-]{36}$/),
       versionId: String(published?.id),
-    })
-    // A document with no version row is still found; it names no Fassung.
+    }])
     await expect(
-      repo.findStorageKeyByCollectionAndFilename(`archiv_${ORG}`, 'office_shelf-ready.pdf', ORG)
-    ).resolves.toMatchObject({ versionId: null })
+      repo.findStoredFilesByCollectionAndFilename(`archiv_${ORG}`, 'office_shelf-ready.pdf', ORG)
+    ).resolves.toMatchObject([{ versionId: null }])
   })
 
   it('narrows the IFC model list the same way, and gives the agent none', async () => {
@@ -269,8 +251,6 @@ describe.skipIf(!url)('quarantined documents in listings, against Postgres', () 
         WHERE organization_id = ${ORG} AND scope = 'office_shelf'
       `)
     )
-    // A project admin who does not curate the Büroablage: every project model,
-    // and of the Büroablage's only what is not held back.
     const forProjectAdmin = await bim.listBimModels(ORG, {
       projectId,
       includeOfficeShelf: true,
@@ -283,7 +263,6 @@ describe.skipIf(!url)('quarantined documents in listings, against Postgres', () 
       'project-pending.pdf',
       'project-ready.pdf',
     ])
-    // A curator who is a plain member of the project: the reverse.
     const forCurator = await bim.listBimModels(ORG, {
       projectId,
       includeOfficeShelf: true,

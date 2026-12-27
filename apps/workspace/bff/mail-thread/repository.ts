@@ -1,31 +1,21 @@
 import 'server-only'
-/**
- * SQL for reading the E-Mail-Verläufe of a project (ADR-0137): the thread
- * list, one thread with its entries, follows and attachments. No
- * authorization here (`./service.ts` decides who may ask; row-level security
- * is the backstop), and every list is bounded.
- *
- * A thread is only as visible as its document: every read joins the thread's
- * document under `documentVisibleTo(SCREENED_ONLY)` (a thread whose document
- * has not passed its screening is nobody's to list, D9) and leaves out a
- * document in the bin or in a folder the reader may not open (`hiddenFolders`,
- * the caller's `getHiddenFolderIds`).
- */
 
 import { and, desc, eq, inArray, isNull, notInArray, or, sql } from 'drizzle-orm'
 import { getDb } from '@/lib/db'
 import { documentVersions } from '@/lib/db/schema/document-versions'
 import { documents } from '@/lib/db/schema/documents'
-import { inboundMailParts, inboundMails } from '@/lib/db/schema/inbound-mail'
-import { mailThreadEntries, mailThreadEntryAttachments, mailThreadFollows, mailThreads, type MailThreadEntryRow, type MailThreadFollowRow } from '@/lib/db/schema/mail-thread'
+import { inboundMailParts, inboundMails, type InboundMailRow } from '@/lib/db/schema/inbound-mail'
+import { mailThreadEntries, mailThreadEntryAttachments, mailThreadFollows, mailThreadMessageIds, mailThreads, type MailThreadEntryRow, type MailThreadFollowRow } from '@/lib/db/schema/mail-thread'
 import { projectFolders } from '@/lib/db/schema/project-folders'
 import { documentDisplayName } from '@/lib/documents/display-name'
 import { CURSOR_TIMESTAMP_FORMAT } from '@/lib/documents/list-cursor'
 import { documentVisibleTo, SCREENED_ONLY } from '@/lib/documents/visibility'
+import type { ThreadMatch } from './mail-threading'
+import type { MailThreadLocale } from './mail-thread-vocabulary'
+import { VERIFIED_SENDER_TRUSTS } from '@/lib/inbound-mail/inbound-mail-vocabulary'
 import type { MailThreadAttachmentDisposition, MailThreadAttachmentNotFiledReason } from './mail-thread-wire'
-import { MAIL_THREAD_MAX_ENTRIES } from './mail-thread-vocabulary'
+import { MAIL_THREAD_MAX_ENTRIES, MAIL_THREAD_WAITING_REASONS, type MailThreadWaitingReason } from './mail-thread-vocabulary'
 
-/** A thread as a list shows it, with its document's name and where it sits. */
 export interface ThreadRow {
   id: string
   documentId: string
@@ -34,19 +24,16 @@ export interface ThreadRow {
   entryCount: number
   lastEntryAt: Date | null
   participantDomains: string[]
-  continuesThreadId: string | null
-  /** `created_at` as `to_char(… 'US')` wrote it: the list's keyset position. */
+  locale: MailThreadLocale
   createdAtText: string
 }
 
-/** A position in the thread list's `created_at DESC, id ASC` order. */
 export interface ThreadListPosition {
   createdAt: string
   id: string
 }
 
-/** The threads of the project whose live, screened document sits outside `hiddenFolders`. */
-function visibleThreads(projectId: string, hiddenFolders: readonly string[]) {
+export function visibleThreads(projectId: string, hiddenFolders: readonly string[]) {
   return and(
     eq(mailThreads.projectId, projectId),
     documentVisibleTo(SCREENED_ONLY),
@@ -64,7 +51,7 @@ const threadColumns = {
   entryCount: mailThreads.entryCount,
   lastEntryAt: mailThreads.lastEntryAt,
   participantDomains: mailThreads.participantDomains,
-  continuesThreadId: mailThreads.continuesThreadId,
+  locale: mailThreads.locale,
   createdAtText: sql<string>`to_char(${mailThreads.createdAt} AT TIME ZONE 'UTC', ${CURSOR_TIMESTAMP_FORMAT})`,
 }
 
@@ -77,7 +64,7 @@ type ThreadColumns = {
   entryCount: number
   lastEntryAt: Date | string | null
   participantDomains: string[]
-  continuesThreadId: string | null
+  locale: MailThreadLocale
   createdAtText: string
 }
 
@@ -89,15 +76,10 @@ const toThreadRow = (row: ThreadColumns): ThreadRow => ({
   entryCount: row.entryCount,
   lastEntryAt: row.lastEntryAt ? new Date(row.lastEntryAt) : null,
   participantDomains: row.participantDomains,
-  continuesThreadId: row.continuesThreadId,
+  locale: row.locale,
   createdAtText: String(row.createdAtText),
 })
 
-/**
- * One page of the project's threads the reader may see, newest first; one row
- * more than `limit`, so the caller knows a page follows. `documentId` narrows
- * it to the thread of one document (the „E-Mails“ tab of a preview).
- */
 export async function listVisibleThreads(
   projectId: string,
   hiddenFolders: readonly string[],
@@ -125,7 +107,6 @@ export async function listVisibleThreads(
   return rows.map(toThreadRow)
 }
 
-/** One thread of the project, if the reader may see its document; null otherwise (and for a thread with no document yet). */
 export async function findVisibleThread(projectId: string, threadId: string, hiddenFolders: readonly string[]): Promise<ThreadRow | null> {
   const [row] = await getDb()
     .select(threadColumns)
@@ -137,17 +118,11 @@ export async function findVisibleThread(projectId: string, threadId: string, hid
   return row ? toThreadRow(row) : null
 }
 
-/** A filed message, and the number of the Fassung it first appeared in. */
 export interface EntryRow {
   entry: MailThreadEntryRow
   firstVersion: { id: string; number: number } | null
 }
 
-/**
- * A thread's entries in the order its document renders them (sent time),
- * at most {@link MAIL_THREAD_MAX_ENTRIES}, each with its first Fassung's number,
- * read through the thread document, which the caller already let through.
- */
 export async function findThreadEntries(threadId: string): Promise<EntryRow[]> {
   const rows = await getDb()
     .select({ entry: mailThreadEntries, versionId: documentVersions.id, versionNumber: documentVersions.versionNumber })
@@ -167,7 +142,6 @@ export async function findThreadEntries(threadId: string): Promise<EntryRow[]> {
   }))
 }
 
-/** One attachment of an entry, before the reader's folder rule is applied (D36). */
 export interface EntryAttachment {
   entryId: string
   position: number
@@ -176,17 +150,9 @@ export interface EntryAttachment {
   notFiledReason: MailThreadAttachmentNotFiledReason | null
   documentId: string | null
   documentVersionId: string | null
-  /** Where the document is filed now, when it is screened and live; null when it is not (or there is none). */
-  document: { folderId: string | null } | null
+  document: { folderId: string | null; folderPath: string } | null
 }
 
-/**
- * Every attachment of these entries, by entry and position, with where each
- * filed document is now: the one door to an entry's attachments
- * (`mail_thread_entry_attachments`, D36), so the thread view asks nothing else.
- * A document that is held, binned or gone answers `document: null`, which the
- * view shows as not visible.
- */
 export async function entryAttachments(entries: readonly MailThreadEntryRow[]): Promise<EntryAttachment[]> {
   if (entries.length === 0) return []
   const rows = await getDb()
@@ -200,6 +166,7 @@ export async function entryAttachments(entries: readonly MailThreadEntryRow[]): 
       documentVersionId: mailThreadEntryAttachments.documentVersionId,
       liveDocumentId: documents.id,
       folderId: documents.folderId,
+      folderPath: projectFolders.path,
     })
     .from(mailThreadEntryAttachments)
     .leftJoin(
@@ -211,9 +178,9 @@ export async function entryAttachments(entries: readonly MailThreadEntryRow[]): 
               SELECT 1 FROM ${projectFolders} f WHERE f.id = ${documents.folderId} AND f.deleted_at IS NOT NULL))`,
       ),
     )
+    .leftJoin(projectFolders, eq(projectFolders.id, documents.folderId))
     .where(inArray(mailThreadEntryAttachments.entryId, entries.map((entry) => entry.id)))
     .orderBy(mailThreadEntryAttachments.entryId, mailThreadEntryAttachments.position)
-    // An entry carries at most as many attachments as its mail had parts (100) and unstaged files (100).
     .limit(entries.length * 200)
   return rows.map((row) => ({
     entryId: row.entryId,
@@ -223,11 +190,10 @@ export async function entryAttachments(entries: readonly MailThreadEntryRow[]): 
     notFiledReason: row.notFiledReason,
     documentId: row.documentId,
     documentVersionId: row.documentVersionId,
-    document: row.liveDocumentId ? { folderId: row.folderId } : null,
+    document: row.liveDocumentId ? { folderId: row.folderId, folderPath: row.folderPath ?? '' } : null,
   }))
 }
 
-/** One mail that brought (a Fassung of) a document, through a thread the reader may read (D36). */
 export interface MailOriginRow {
   documentVersionId: string | null
   threadId: string
@@ -235,22 +201,14 @@ export interface MailOriginRow {
   sentAt: Date
   receivedAt: Date
   senderName: string | null
-  /** A forwarded message's original author (migration 0198); both null when it was not forwarded. */
   authorName: string | null
   authorAddress: string | null
   signerDomain: string | null
   senderTrust: MailThreadEntryRow['senderTrust']
 }
 
-/** The most mails one document names as its origins: far beyond any real Fassung history. */
 export const MAIL_ORIGINS_LIMIT = 100
 
-/**
- * The mails that brought this document, one row per filed or already present
- * attachment, oldest first: only through a thread whose document the reader
- * may read (screened, live, outside `hiddenFolders`), so a restricted Verlauf
- * names nothing. The caller already let the reader through to the document.
- */
 export async function findMailOrigins(
   projectId: string,
   documentId: string,
@@ -287,10 +245,6 @@ export async function findMailOrigins(
   return rows.map((row) => ({ ...row, sentAt: new Date(row.sentAt), receivedAt: new Date(row.receivedAt) }))
 }
 
-/**
- * The running follows of a thread (D31), oldest first: not ended, and not run
- * out either, though sweep 12 may not have ended one that did yet.
- */
 export async function findActiveFollows(threadIds: readonly string[]): Promise<MailThreadFollowRow[]> {
   if (threadIds.length === 0) return []
   return getDb()
@@ -307,10 +261,15 @@ export async function findActiveFollows(threadIds: readonly string[]): Promise<M
     .limit(threadIds.length * 50)
 }
 
-/** How many mails waiting in the E-Mail-Eingang matched this thread (`thread_match`), for a writer's „3 neue E-Mails“. */
-export async function countWaitingForThread(projectId: string, threadId: string): Promise<number> {
-  const [row] = await getDb()
-    .select({ count: sql<string>`count(*)` })
+export async function findWaitingForThread(projectId: string, threadId: string): Promise<{ count: number; reasons: MailThreadWaitingReason[] }> {
+  const verified = sql.join(VERIFIED_SENDER_TRUSTS.map((trust) => sql`${trust}`), sql`, `)
+  const reason = sql<MailThreadWaitingReason>`CASE
+    WHEN ${inboundMails.senderTrust} IS NULL OR ${inboundMails.senderTrust} NOT IN (${verified}) THEN 'sender_not_verified'
+    WHEN EXISTS (SELECT 1 FROM ${inboundMailParts} p WHERE p.mail_id = inbound_mails.id AND p.kind = 'message' AND p.state = 'filed') THEN 'attachment_left'
+    WHEN inbound_mails.received_at < (SELECT min(f.created_at) FROM ${mailThreadFollows} f WHERE f.thread_id = ${threadId}::uuid AND f.ended_at IS NULL) THEN 'before_follow'
+    ELSE 'needs_check' END`
+  const rows = await getDb()
+    .select({ reason, count: sql<string>`count(*)` })
     .from(inboundMails)
     .where(
       and(
@@ -320,5 +279,49 @@ export async function countWaitingForThread(projectId: string, threadId: string)
         sql`EXISTS (SELECT 1 FROM ${inboundMailParts} p WHERE p.mail_id = ${inboundMails.id} AND p.state = 'waiting')`,
       ),
     )
-  return Number(row?.count ?? 0)
+    .groupBy(sql`1`)
+  return {
+    count: rows.reduce((sum, row) => sum + Number(row.count), 0),
+    reasons: MAIL_THREAD_WAITING_REASONS.filter((known) => rows.some((row) => row.reason === known)),
+  }
+}
+
+const MAX_REMATCHED_MAILS = 50
+
+export interface ThreadKeysOf {
+  id: string
+  baseSubject: string
+  threadIndexGuid: string | null
+}
+
+export async function findWaitingMailsNearThread(projectId: string, thread: ThreadKeysOf): Promise<InboundMailRow[]> {
+  const threadIds = sql`ARRAY(SELECT m.message_id FROM ${mailThreadMessageIds} m WHERE m.thread_id = ${thread.id}::uuid)`
+  return getDb()
+    .select()
+    .from(inboundMails)
+    .where(
+      and(
+        eq(inboundMails.projectId, projectId),
+        eq(inboundMails.status, 'waiting'),
+        sql`EXISTS (SELECT 1 FROM ${inboundMailParts} p WHERE p.mail_id = ${inboundMails.id} AND p.kind = 'message' AND p.state IN ('waiting', 'dismissed', 'expired'))`,
+        or(
+          thread.baseSubject ? eq(inboundMails.baseSubject, thread.baseSubject) : undefined,
+          thread.threadIndexGuid ? eq(inboundMails.threadIndexGuid, thread.threadIndexGuid) : undefined,
+          sql`${inboundMails.inReplyTo} && ${threadIds}`,
+          sql`${inboundMails.referenceIds} && ${threadIds}`,
+          sql`${inboundMails.threadMatch} @> ${JSON.stringify([{ threadId: thread.id }])}::jsonb`,
+        ),
+      ),
+    )
+    .orderBy(desc(inboundMails.receivedAt))
+    .limit(MAX_REMATCHED_MAILS)
+}
+
+export async function recordThreadMatch(mailId: string, matches: readonly ThreadMatch[]): Promise<boolean> {
+  const updated = await getDb()
+    .update(inboundMails)
+    .set({ threadMatch: [...matches], updatedAt: new Date() })
+    .where(and(eq(inboundMails.id, mailId), eq(inboundMails.status, 'waiting')))
+    .returning({ id: inboundMails.id })
+  return updated.length === 1
 }

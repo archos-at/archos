@@ -1,31 +1,13 @@
 import { describe, it, expect, beforeAll } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { load } from "js-yaml";
 import * as k8s from "@pulumi/kubernetes";
 import * as pulumi from "@pulumi/pulumi";
 import { baseStackConfig } from "../test-support/stack-config";
 import { WORKFLOW } from "./agent-worker";
 import { hatchetBacklogQuery } from "./keda-scaling";
 import { TRANSFER_HPA_OWNERSHIP } from "./keda-scaling";
-
-// src/app -> src -> deploy/pulumi -> deploy -> repo root
-const repoRoot = join(__dirname, "..", "..", "..", "..");
-const read = (...parts: string[]) => readFileSync(join(repoRoot, ...parts), "utf8");
-
-/**
- * The research worker tier (ADR-0021, ADR-0079).
- *
- * It crosses two boundaries this program cannot see into, and each plans and
- * applies clean when it drifts:
- *   - KEDA counts the research queue's table. A table or status that moves
- *     leaves the tier at its floor with jobs waiting, or up forever for dead
- *     rows;
- *   - the Python worker reads its env. A renamed knob leaves it on its defaults,
- *     and the drain budget is the one that decides whether a deploy repeats work.
- *
- * The tier used to scale on CPU, which a job that waits on a model provider does
- * not move, so a queue could stand while the HPA saw an idle pod.
- */
 
 const RESOURCES: Array<{ type: string; name: string; inputs: Record<string, any> }> = [];
 
@@ -55,9 +37,15 @@ function resolve<T>(value: pulumi.Input<T>): Promise<T> {
   return new Promise((done) => pulumi.output(value).apply((v) => done(v as T)));
 }
 
+function stackConfigValue(stack: string, key: string): unknown {
+  const doc = load(readFileSync(join(__dirname, "..", "..", `Pulumi.${stack}.yaml`), "utf8")) as {
+    config?: Record<string, unknown>;
+  };
+  return doc.config?.[`grid-oib:${key}`];
+}
+
 const DEPLOYMENT = "kubernetes:apps/v1:Deployment";
 const SCALED_OBJECT = "kubernetes:keda.sh/v1alpha1:ScaledObject";
-const HPA = "kubernetes:autoscaling/v2:HorizontalPodAutoscaler";
 
 describe("the agent-worker tier", () => {
   let env: k8s.types.input.core.v1.EnvVar[] = [];
@@ -99,12 +87,6 @@ describe("the agent-worker tier", () => {
     await new Promise((done) => tier.scaledObject.id.apply(done));
   });
 
-  it("scales on a KEDA ScaledObject and no longer has a CPU HPA", () => {
-    expect(RESOURCES.filter((r) => r.type === HPA && r.name === "agent-worker")).toEqual([]);
-    expect(find(SCALED_OBJECT, "agent-worker")).toBeDefined();
-    expect(read("deploy", "pulumi", "src", "app", "agent-worker.ts")).not.toMatch(/HorizontalPodAutoscaler\(/);
-  });
-
   it("asks KEDA for one replica per `concurrency` open `research-run` runs, within the configured bounds", async () => {
     const spec = await resolve(find(SCALED_OBJECT, "agent-worker").inputs.spec);
 
@@ -116,7 +98,6 @@ describe("the agent-worker tier", () => {
       activationTargetQueryValue: "0",
     });
     expect(spec.maxReplicaCount).toBeGreaterThanOrEqual(spec.minReplicaCount);
-    // In slowly and a pod at a time: each one drains for up to its budget.
     expect(spec.advanced.horizontalPodAutoscalerConfig.behavior.scaleDown.policies[0]).toMatchObject({
       type: "Pods",
       value: 1,
@@ -125,9 +106,6 @@ describe("the agent-worker tier", () => {
   });
 
   it("takes over the plain HPA a stack from before KEDA still holds, instead of being refused", async () => {
-    // Pulumi creates the ScaledObject before it deletes the dropped HPA, and
-    // KEDA's webhook refuses a second scaler on one workload: without this the
-    // update fails at the ScaledObject on every deploy (seen on dev).
     const scaled = find(SCALED_OBJECT, "agent-worker");
     const metadata = await resolve(scaled.inputs.metadata);
     const spec = await resolve(scaled.inputs.spec);
@@ -145,31 +123,15 @@ describe("the agent-worker tier", () => {
   it("gives a pod its drain budget plus time to give back what it did not finish", async () => {
     const spec = await resolve(find(DEPLOYMENT, "agent-worker").inputs.spec);
 
-    // The worker waits `drainSeconds`, then requeues what still runs: SIGKILL
-    // before that is done would cost the job its claim until the stale window.
     expect(spec.template.spec.terminationGracePeriodSeconds).toBe(drainSeconds + 30);
     expect(spec.strategy.rollingUpdate.maxUnavailable).toBe(0);
   });
 
-  it("emits no drain variable the Hatchet worker does not read; its drain is the grace period", () => {
-    // The Hatchet SDK waits for held runs on SIGTERM until the kubelet's kill,
-    // so the budget reaches the worker only as terminationGracePeriodSeconds.
-    const hatchetLayer = read("apps", "agent-host", "src", "agent_host", "jobs", "research_workflow.py");
-    expect(hatchetLayer).not.toContain("RESEARCH_WORKER_DRAIN_SECONDS");
-    expect(env.find((e) => e.name === "RESEARCH_WORKER_DRAIN_SECONDS")).toBeUndefined();
-    expect(drainSeconds).toBeGreaterThan(0);
-  });
-
   it("emits the per-organization caps the Hatchet concurrency and the admission read", () => {
     const names = new Set([...env, ...backendEnvVars].map((e) => e.name));
-    const jobs = ["research_workflow.py", "orchestrator_runs.py"]
-      .map((file) => read("apps", "agent-host", "src", "agent_host", "jobs", file))
-      .join("\n");
 
-    for (const name of ["MAX_ACTIVE_JOBS_PER_ORG", "MAX_QUEUED_JOBS_PER_ORG"]) {
-      expect(names.has(name), name).toBe(true);
-      expect(jobs).toContain(`"${name}"`);
-    }
+    expect(names.has("MAX_ACTIVE_JOBS_PER_ORG")).toBe(true);
+    expect(names.has("MAX_QUEUED_JOBS_PER_ORG")).toBe(true);
   });
 
   it("names no variable twice", () => {
@@ -178,11 +140,9 @@ describe("the agent-worker tier", () => {
     expect(names.filter((name, i) => names.indexOf(name) !== i)).toEqual([]);
   });
 
-  it("sets its floor per stack: zero in dev, one warm worker in prod", () => {
-    const prod = read("deploy", "pulumi", "Pulumi.prod.yaml");
-    const dev = read("deploy", "pulumi", "Pulumi.dev.yaml");
-
-    expect(prod).toMatch(/grid-oib:agentWorkerMinReplicas: "1"/);
-    expect(dev).toMatch(/grid-oib:agentWorkerMinReplicas: "0"/);
+  it("keeps one research worker up on every stack, or no run is ever queued for KEDA to see", () => {
+    for (const stack of ["dev", "prod"]) {
+      expect(Number(stackConfigValue(stack, "agentWorkerMinReplicas")), `${stack} lets the research tier reach zero`).toBeGreaterThanOrEqual(1);
+    }
   });
 });

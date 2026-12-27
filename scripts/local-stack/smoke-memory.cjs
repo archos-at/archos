@@ -1,32 +1,4 @@
-// The local stack's browser check (`local-stack.sh smoke`): anna opens
-// /app/memory, adds a note and sees it after a reload; bert, in the same office,
-// opens the same page and has no notes. Proves a session, the BFF, row-level
-// security and the database end to end.
-//
-// Playwright: PLAYWRIGHT_MODULE, else `playwright` from NODE_PATH (a cloud
-// session has it under /opt/node-tools), else the UI's `playwright-core`.
-// Chromium: AGENT_BROWSER_EXECUTABLE_PATH when set (a cloud session's
-// /opt/pw-browsers/chromium), else Playwright's own.
 'use strict'
-
-const path = require('node:path')
-
-function loadPlaywright() {
-  const candidates = [
-    process.env.PLAYWRIGHT_MODULE,
-    'playwright',
-    '/opt/node-tools/node_modules/playwright',
-    path.join(__dirname, '../../apps/workspace/node_modules/playwright-core'),
-  ].filter(Boolean)
-  for (const candidate of candidates) {
-    try {
-      return require(candidate)
-    } catch {
-      // next candidate
-    }
-  }
-  throw new Error(`no Playwright found (tried ${candidates.join(', ')}); set PLAYWRIGHT_MODULE`)
-}
 
 const base = process.env.LOCAL_STACK_UI_ORIGIN
 const cookies = { anna: process.env.LOCAL_STACK_COOKIE_ANNA, bert: process.env.LOCAL_STACK_COOKIE_BERT }
@@ -41,7 +13,6 @@ async function openAs(browser, who) {
   ])
   const page = await context.newPage()
   page.on('pageerror', (error) => console.log(`[${who}] page error: ${String(error).slice(0, 200)}`))
-  // The page keeps reconnecting to /api/stream, so `networkidle` never comes: wait for the DOM, then the control.
   await page.goto(`${base}/app/memory`, { waitUntil: 'domcontentloaded', timeout: 180_000 })
   return { context, page }
 }
@@ -61,7 +32,7 @@ const count = (result) => {
 }
 
 async function main() {
-  const { chromium } = loadPlaywright()
+  const { chromium } = require('./playwright.cjs')
   const browser = await chromium.launch({ executablePath: process.env.AGENT_BROWSER_EXECUTABLE_PATH || undefined })
   const text = `Lokale Probe ${new Date().toISOString()}: Maße bitte in Zentimetern.`
   try {

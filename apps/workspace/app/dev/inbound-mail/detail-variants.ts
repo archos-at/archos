@@ -1,16 +1,11 @@
-/** The detail variants of the E-Mail-Eingang preview, one per state DECISION §9 names (`./fixtures.ts`). */
-
 import type { InboundMailTextView, InboundMailView } from '@/lib/inbound-mail/inbound-mail-wire'
-import { daysAhead, fixtureId, minutesAgo } from './fixture-base'
+import { daysAhead, fixtureId, FIXTURE_NOW, minutesAgo } from './fixture-base'
 import { mail, messagePart, part, permitDecision, statik, suggestion, text, thread } from './fixture-builders'
-
-// ------------------------------------------------------------ detail variants
 
 export interface DetailFixture {
   view: InboundMailView
   text: InboundMailTextView
   decidedByOther?: boolean
-  /** Keep the mail loading (the skeleton), or fail its read. */
   load?: 'loading' | 'error'
 }
 
@@ -28,11 +23,9 @@ const memberVerified = mail({
   },
   parts: [messagePart({ id: fixtureId('message:member') }), permitDecision()],
   threadCandidates: [thread()],
-  // Miriam may only read this project: her signed mail waits for its writers (`office_member`), who see it.
-  reading: { writes: false, viewer: 'colleague' },
+  reading: { writes: false },
 })
 
-/** Miriam's own address, as the office's directory knows it: every member fixture is from her. */
 const miriam = (overrides: Partial<NonNullable<InboundMailView['sender']>> = {}): NonNullable<InboundMailView['sender']> => ({
   name: 'Miriam Huber',
   address: 'm.huber@huber-architektur.at',
@@ -44,99 +37,137 @@ const miriam = (overrides: Partial<NonNullable<InboundMailView['sender']>> = {})
   ...overrides,
 })
 
+/** The reader of every preview: her own mail is the „own“ case, Miriam's is a colleague's. */
+const anna = (overrides: Partial<NonNullable<InboundMailView['sender']>> = {}): NonNullable<InboundMailView['sender']> =>
+  miriam({ name: 'Anna Berger', address: 'a.berger@huber-architektur.at', ...overrides })
+
 const unsigned = miriam({ signerDomain: null, trust: 'member_unverified', reason: 'dkim_none' })
 const rejected = miriam({ signerDomain: null, trust: 'member_unverified', reason: 'dkim_fail' })
+const ownUnsigned = anna({ signerDomain: null, trust: 'member_unverified', reason: 'dkim_none' })
+const ownRejected = anna({ signerDomain: null, trust: 'member_unverified', reason: 'dkim_fail' })
+
+const hearingAt = (utcHour: number): string => {
+  const day = new Date(FIXTURE_NOW + 12 * 86_400_000)
+  day.setUTCHours(utcHour, 0, 0, 0)
+  return day.toISOString()
+}
 
 const longName =
   'Einreichplanung_Stellplatznachweis_Tiefgarage_Ebene_-2_Brandabschnitte_und_Fluchtwege_überarbeitet_nach_Verhandlung_vom_14_10_2026_Index_F_final_final2.pdf'
 
 export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
-  // Miriam forwards the MA 37's Bescheid from her own, signed domain, but may only read the project: a writer files it.
   'member-verified': {
     view: memberVerified,
-    text: text({ ownText: 'Zur Ablage: der Bescheid zum Stellplatznachweis ist gestern gekommen.\n\nlg Miriam', quoted: [] }),
+    text: text({ ownText: 'Zur Ablage: der Bescheid der MA 37 zum Stellplatznachweis, eingescannt.\n\nlg Miriam', quoted: [] }),
   },
   'external-unverified': {
     view: mail({
       key: 'external-unverified',
       subject: 'Angebot Fassadenreinigung',
       sender: { name: 'Clean & Shine GmbH', address: 'office@clean-shine.example', domain: 'clean-shine.example', signerDomain: null, trust: 'external_unverified', reason: 'dkim_none', flags: [] },
+      senderParty: null,
       parts: [messagePart({ id: fixtureId('message:ext') }), part({ name: 'Angebot_2026.pdf' })],
       threadCandidates: [],
     }),
     text: text({ ownText: 'Sehr geehrte Damen und Herren,\n\nanbei unser Angebot für die Fassadenreinigung.\n\nMfG' , quoted: [] }),
   },
-  // Miriam's own address, rejected by her own domain, as Miriam reads it: her question, in her own voice, „Verwerfen“ first.
+  'party-unknown': {
+    view: mail({
+      key: 'party-unknown',
+      subject: 'AW: Träger DG – Lastannahme',
+      sender: { name: 'Sabine Braun', address: 's.braun@ib-keller.example', domain: 'ib-keller.example', signerDomain: 'ib-keller.example', trust: 'external_verified', reason: 'dkim_pass', flags: [] },
+      senderParty: { kind: 'unknown', address: 's.braun@ib-keller.example', ruleDomain: 'ib-keller.example' },
+      threadCandidates: [],
+    }),
+    text: text(),
+  },
+  'party-known': {
+    view: mail({
+      key: 'party-known',
+      subject: 'AW: Träger DG – Lastannahme',
+      sender: { name: 'Thomas Keller', address: 't.keller@ib-keller.example', domain: 'ib-keller.example', signerDomain: 'ib-keller.example', trust: 'external_verified', reason: 'dkim_pass', flags: [] },
+      senderParty: { kind: 'party', party: { id: fixtureId('party:statik'), name: 'IB Keller', role: { key: 'structural' } }, via: 'address' },
+      threadCandidates: [],
+    }),
+    text: text(),
+  },
+  'unknown-plan-set': {
+    view: mail({
+      key: 'unknown-plan-set',
+      subject: 'Pläne Fassade Ost, Index B',
+      sender: { name: 'Martin Gruber', address: 'm.gruber@fassadenplan.example', domain: 'fassadenplan.example', signerDomain: null, trust: 'external_unverified', reason: 'dkim_none', flags: [] },
+      parts: [
+        messagePart({ id: fixtureId('message:plan-set') }),
+        part({ name: 'FA-201_Ansicht_Ost_B.pdf', sizeBytes: 3_200_000 }),
+        part({ name: 'FA-202_Schnitt_B.pdf', sizeBytes: 2_700_000 }),
+        part({ name: 'FA-210_Details_B.pdf', sizeBytes: 1_900_000 }),
+      ],
+      threadCandidates: [],
+    }),
+    text: text({ ownText: 'Sehr geehrte Frau Huber,\n\nanbei die Pläne der Fassade Ost in Index B, wie in der Besprechung vereinbart.\n\nMit freundlichen Grüßen\nMartin Gruber', quoted: [] }),
+  },
   impersonation: {
     view: mail({
       key: 'impersonation',
       subject: 'Dringend: Kontoänderung Honorarnote',
-      sender: rejected,
+      sender: ownRejected,
       parts: [messagePart({ id: fixtureId('message:imp') }), part({ name: 'Honorarnote_neu.pdf', riskFlags: ['name_stop'], nameStopTerms: ['Honorar'] })],
       threadCandidates: [],
     }),
     text: text({ ownText: 'Bitte überweisen Sie die offene Honorarnote ab sofort auf das neue Konto.', quoted: [] }),
   },
-  // The same forgery as a colleague reads it: the warning, and „Verwerfen …“ as the only press (only Miriam may file it).
   'impersonation-colleague': {
     view: mail({
       key: 'impersonation-colleague',
       subject: 'Dringend: Kontoänderung Honorarnote',
       sender: rejected,
-      reading: { viewer: 'colleague' },
       parts: [messagePart({ id: fixtureId('message:imp-col') }), part({ name: 'Honorarnote_neu.pdf', riskFlags: ['name_stop'], nameStopTerms: ['Honorar'] })],
       threadCandidates: [],
     }),
     text: text({ ownText: 'Bitte überweisen Sie die offene Honorarnote ab sofort auf das neue Konto.', quoted: [] }),
   },
-  // Miriam's own mail her domain did not sign (a misconfigured server, mostly): „Ja, ich habe diese E-Mail gesendet. Ablegen“.
   'own-unverified': {
     view: mail({
       key: 'own-unverified',
       subject: 'Plan Tiefgarage Index G',
-      sender: unsigned,
+      sender: ownUnsigned,
       parts: [messagePart({ id: fixtureId('message:own-unv') }), part({ name: 'TG_Index_G.pdf', suggestion: suggestion('Einreichung', 'Grundriss', 'Index G der Tiefgarage.') })],
       threadCandidates: [],
     }),
     text: text({ ownText: 'Anbei Index G der Tiefgarage.', quoted: [] }),
   },
-  // Signed by her domain, but sent automatically (a scanner, a rule): asked of Miriam.
   'automatic-own': {
     view: mail({
       key: 'automatic-own',
       subject: 'Scan vom Kopierer 3. OG',
-      sender: miriam(),
+      sender: anna(),
       automatic: true,
       parts: [messagePart({ id: fixtureId('message:auto') }), part({ name: 'Scan_2026-11-03_0912.pdf' })],
       threadCandidates: [],
     }),
     text: text({ ownText: 'Gescannt am Kopierer 3. OG.', quoted: [] }),
   },
-  // Direct filing was switched off when it arrived: Miriam's signed mail waits for any of the project's writers.
   paused: {
     view: mail({
       key: 'paused',
       subject: 'Protokoll Jour fixe 12',
       sender: miriam(),
-      reading: { directFiling: false, viewer: 'colleague' },
+      reading: { directFiling: false },
       parts: [messagePart({ id: fixtureId('message:paused') }), part({ name: 'Protokoll_JF_12.pdf', suggestion: suggestion('Protokolle', 'Sonstiges', 'Protokolle liegen in Protokolle.') })],
       threadCandidates: [],
     }),
     text: text({ ownText: 'Anbei das Protokoll vom Jour fixe.', quoted: [] }),
   },
-  // Direct filing was on and filed nothing of it: one attachment had no folder to go to. Any writer files it.
   'not-filed': {
     view: mail({
       key: 'not-filed',
       subject: 'Fotos Baustelle KW 45',
       sender: miriam(),
-      reading: { viewer: 'colleague' },
       parts: [messagePart({ id: fixtureId('message:not-filed') }), part({ name: 'Baustelle_KW45.pdf', suggestion: null })],
       threadCandidates: [thread()],
     }),
     text: text({ ownText: 'Die Fotos von der Begehung.', quoted: [] }),
   },
-  // Who the sender is in the office could not be asked at receipt: neither an outsider nor read-only, but unchecked.
   'sender-unchecked': {
     view: mail({
       key: 'sender-unchecked',
@@ -147,7 +178,6 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
     }),
     text: text({ ownText: 'Passt für mich, bis Dienstag.', quoted: [] }),
   },
-  // An outsider whose display name is a member's: the address is not theirs (D8b `claims_member_name`).
   'member-name': {
     view: mail({
       key: 'member-name',
@@ -158,27 +188,24 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
     }),
     text: text({ ownText: 'Liebe Kolleginnen und Kollegen,\n\nbitte ab sofort die Honorarnoten auf das neue Konto im Anhang überweisen. Ich bin heute nicht erreichbar.\n\nMiriam', quoted: [] }),
   },
-  // A mail with a colleague's address and a signature that failed, as another writer sees it: only Miriam can file it.
   'claimed-by-colleague': {
     view: mail({
       key: 'claimed-by-colleague',
       subject: 'Plan Tiefgarage Index G',
       sender: unsigned,
-      reading: { viewer: 'colleague' },
       parts: [messagePart({ id: fixtureId('message:claimed') }), part({ name: 'TG_Index_G.pdf' })],
       threadCandidates: [],
     }),
     text: text({ ownText: 'Anbei Index G der Tiefgarage.', quoted: [] }),
   },
-  // Miriam's own Bcc copy: signed, but no direct filing's evidence (anyone she wrote to could re-send it): asked of her.
   'bcc-own': {
     view: mail({
       key: 'bcc-own',
       subject: 'AW: Stellplatznachweis',
-      sender: { name: 'Miriam Huber', address: 'm.huber@huber-architektur.at', domain: 'huber-architektur.at', signerDomain: 'huber-architektur.at', trust: 'member_verified', reason: 'dkim_pass', flags: ['not_addressed_to_project', 'bcc_own'] },
+      sender: anna({ flags: ['not_addressed_to_project', 'bcc_own'] }),
       parts: [messagePart({ id: fixtureId('message:bcc') })],
     }),
-    text: text({ ownText: 'Liebe Frau Weber,\n\ndanke, das passt so. Wir reichen am Montag ein.\n\nlg Miriam', quoted: [] }),
+    text: text({ ownText: 'Liebe Frau Weber,\n\ndanke, das passt so. Wir reichen am Montag ein.\n\nlg Anna Berger', quoted: [] }),
   },
   'not-addressed': {
     view: mail({
@@ -194,8 +221,7 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
       key: 'forwarded',
       subject: 'WG: Verhandlungsschrift Bauverhandlung 04.11.',
       sender: miriam(),
-      // She may only read the project, so her forward waits for its writers.
-      reading: { writes: false, viewer: 'colleague' },
+      reading: { writes: false },
       parts: [messagePart({ id: fixtureId('message:fwd') }), permitDecision({ filename: 'Verhandlungsschrift_2026-11-04.pdf' })],
       threadCandidates: [],
     }),
@@ -207,7 +233,6 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
           text: 'Von: MA 37 – Baupolizei <post@ma37.wien.gv.at>\nGesendet: Montag, 20. Oktober 2026 14:02\nAn: Huber Architektur\nBetreff: Verhandlungsschrift Bauverhandlung 04.11.\n\nSehr geehrte Damen und Herren,\n\nanbei die Verhandlungsschrift.',
         },
       ],
-      // What the route reads from the quote above (`lib/inbound-mail/forwarded.ts`).
       forwardedFrom: { name: 'MA 37 – Baupolizei', address: 'post@ma37.wien.gv.at' },
     }),
   },
@@ -217,11 +242,11 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
       parts: [
         messagePart({ id: fixtureId('message:mixed') }),
         statik(),
-        part({ name: 'Grundriss_EG.dwg', contentType: 'application/acad', sizeBytes: 5_800_000, suggestion: suggestion('Tragwerk', 'Grundriss', 'DWG mit Bezeichnung EG.') }),
-        part({ name: 'Foto_Baustelle.jpg', contentType: 'image/jpeg', sizeBytes: 3_100_000, suggestion: suggestion('Fotos', 'Foto', 'Foto vom Bauplatz.', { newFolder: true }) }),
+        part({ name: 'Grundriss_EG.dwg', contentType: 'application/acad', sizeBytes: 5_800_000, suggestion: suggestion('Tragwerk', 'Grundriss', 'Grundriss EG aus der Statik; Pläne der Statik liegen in Tragwerk.') }),
+        part({ name: 'Foto_Baustelle.jpg', contentType: 'image/jpeg', sizeBytes: 3_100_000, suggestion: suggestion('Fotos', 'Foto', 'Foto vom Bauplatz; das Projekt hat noch keinen Ordner für Fotos.', { newFolder: true }) }),
         part({ name: 'Bescheid_alt.pdf', duplicateOf: { documentId: fixtureId('doc:bescheid'), name: 'Bescheid_alt.pdf', folderPath: 'Behörde/Bescheide' } }),
-        part({ name: 'Statik_verschluesselt.pdf', riskFlags: ['encrypted'], suggestion: suggestion('Tragwerk', null, 'Nur nach dem Namen.') }),
-        part({ filename: null, contentType: 'image/png', sizeBytes: 182_000 }),
+        part({ name: 'Statik_verschluesselt.pdf', riskFlags: ['encrypted'], suggestion: suggestion('Tragwerk', null, 'Der Inhalt ist verschlüsselt; nur das Wort „Statik“ im Dateinamen spricht für Tragwerk.') }),
+        part({ filename: null, position: 6, contentType: 'image/png', sizeBytes: 182_000 }),
       ],
       notStaged: [
         { filename: 'winmail.dat', reason: 'tnef' },
@@ -233,7 +258,7 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
       ],
     }),
     text: text({
-      calendar: [{ summary: 'Bauverhandlung Bauplatz 12', start: '2026-11-04T08:00:00.000Z', end: '2026-11-04T10:00:00.000Z', allDay: false, location: 'MA 37, Dresdner Straße 73–75, 1200 Wien', status: 'CONFIRMED' }],
+      calendar: [{ summary: 'Bauverhandlung Bauplatz 12', start: hearingAt(7), end: hearingAt(9), allDay: false, location: 'MA 37, Dresdner Straße 73–75, 1200 Wien', status: 'CONFIRMED' }],
     }),
   },
   'type-not-accepted': {
@@ -265,7 +290,6 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
     }),
     text: text(),
   },
-  // Three days left: „Wartet nur noch bis …“ comes forward from „Details“ into the header.
   'expires-soon': {
     view: mail({ key: 'expires-soon', expiresAt: daysAhead(3), parts: [messagePart({ id: fixtureId('message:es') }), permitDecision()] }),
     text: text(),
@@ -285,24 +309,60 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
   'content-finding': {
     view: mail({
       key: 'content-finding',
-      subject: 'AW: Honorarvereinbarung – Kontodaten',
+      subject: 'AW: Honorarvereinbarung Statik – Kontodaten',
       parts: [messagePart({ id: fixtureId('message:cf'), contentFindings: ['iban', 'term'] })],
+      threadCandidates: [thread({ threadId: fixtureId('thread:honorar'), documentId: fixtureId('doc:honorar'), name: 'Honorarvereinbarung Statik', nextVersion: 3 })],
     }),
-    text: text({ ownText: 'Liebe Frau Huber,\n\nbitte überweisen Sie auf AT•• •••• •••• •••• ••••.\n\nlg Petra Weber', masked: true, quoted: [] }),
+    text: text({ ownText: 'Liebe Frau Huber,\n\nwie besprochen unsere Kontodaten für die Teilrechnung zur Statik: AT•• •••• •••• •••• ••••.\n\nlg Petra Weber', masked: true, quoted: [] }),
   },
   'thread-append': { view: mail({ key: 'thread-append', parts: [messagePart({ id: fixtureId('message:ta') })] }), text: text() },
   'unverified-thread': {
     view: mail({
       key: 'unverified-thread',
+      subject: 'AW: Tiefgarage Lüftung',
       sender: { name: 'Ing. Karl Bauer', address: 'k.bauer@bauer-bau.at', domain: 'bauer-bau.at', signerDomain: 'bauer-bau.at', trust: 'external_verified', reason: 'dkim_pass', flags: [] },
-      parts: [messagePart({ id: fixtureId('message:ut') }), statik({ riskFlags: ['unverified_thread'] })],
+      participants: [
+        { role: 'from', name: 'Ing. Karl Bauer', address: 'k.bauer@bauer-bau.at' },
+        { role: 'to', name: 'Miriam Huber', address: 'm.huber@huber-architektur.at' },
+      ],
+      parts: [
+        messagePart({ id: fixtureId('message:ut') }),
+        part({
+          name: 'TG-L01_C.pdf',
+          sizeBytes: 1_960_000,
+          riskFlags: ['unverified_thread'],
+          revisionCandidate: { documentId: fixtureId('doc:tgl01'), name: 'TG-L01_B.pdf', folderPath: 'Pläne', nextVersion: 3 },
+          suggestion: suggestion('Pläne', null, 'Gleiche Plannummer wie TG-L01_B.pdf in Pläne.'),
+        }),
+      ],
+      threadCandidates: [
+        thread({ threadId: fixtureId('thread:tg'), documentId: fixtureId('doc:tg'), name: 'Tiefgarage Lüftung', nextVersion: 2, strength: 'subject', preselected: false, blocks: ['weak_match'] }),
+      ],
+    }),
+    text: text({
+      ownText:
+        'Sehr geehrte Frau Huber,\n\nanbei unser Plan der Lüftungsöffnungen in der Tiefgarage in Index C, angepasst an die Statik S-101 in Index D. Bitte bestätigen Sie uns, dass wir danach bauen können.\n\nMit freundlichen Grüßen\nKarl Bauer\nBauer Bau GmbH',
+      quoted: [
+        {
+          header: 'Am 12.11.2026 um 16:40 schrieb Miriam Huber <m.huber@huber-architektur.at>:',
+          text: 'Lieber Herr Bauer,\n\nfür die Lüftung der Tiefgarage gilt die Statik in Index D. Bitte passen Sie Ihren Plan daran an.\n\nlg Miriam Huber',
+        },
+      ],
+    }),
+  },
+  'unconfirmed-reference': {
+    view: mail({
+      key: 'unconfirmed-reference',
+      subject: 'AW: Stellplatznachweis – Statik S-101 Index D',
+      sender: { name: 'Ing. Karl Bauer', address: 'k.bauer@bauer-bau.at', domain: 'bauer-bau.at', signerDomain: 'bauer-bau.at', trust: 'external_verified', reason: 'dkim_pass', flags: [] },
+      parts: [messagePart({ id: fixtureId('message:ur') }), statik({ filename: 'S-101_Bewehrung.pdf', riskFlags: ['unverified_thread'] })],
       threadCandidates: [
         thread({ preselected: false, blocks: ['header_not_signed'] }),
         thread({ threadId: fixtureId('thread:tg'), documentId: fixtureId('doc:tg'), name: 'Tiefgarage Lüftung', nextVersion: 2, strength: 'subject', preselected: false, blocks: ['weak_match'] }),
       ],
       hiddenThreadCandidates: 1,
     }),
-    text: text(),
+    text: text({ ownText: 'Sehr geehrte Frau Huber,\n\nanbei die Bewehrung zur Statik S-101.\n\nMit freundlichen Grüßen\nKarl Bauer', quoted: [] }),
   },
   'new-thread': {
     view: mail({ key: 'new-thread', subject: 'Baustellenbegehung 28.10.', parts: [messagePart({ id: fixtureId('message:nt') })], threadCandidates: [] }),
@@ -313,15 +373,14 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
     text: text(),
   },
   revision: {
-    view: mail({ key: 'revision', subject: 'AW: Stellplatznachweis – Statik S-101 Index C', parts: [messagePart({ id: fixtureId('message:rev') }), statik()] }),
+    view: mail({ key: 'revision', subject: 'AW: Stellplatznachweis – Statik S-101 Index D', parts: [messagePart({ id: fixtureId('message:rev') }), statik()] }),
     text: text(),
   },
-  // The MA 37 writes from its own signed domain into the project's Verlauf with the authority: complete, so „Bereit“.
   'authority-statement': {
     view: mail({
       key: 'authority-statement',
       subject: 'Stellungnahme Brandschutz – Bauplatz 12',
-      sender: { name: 'Mag. Karin Huber', address: 'k.huber@ma37.wien.gv.at', domain: 'ma37.wien.gv.at', signerDomain: 'wien.gv.at', trust: 'external_verified', reason: 'dkim_pass', flags: [] },
+      sender: { name: 'Mag. Karin Schober', address: 'k.schober@ma37.wien.gv.at', domain: 'ma37.wien.gv.at', signerDomain: 'wien.gv.at', trust: 'external_verified', reason: 'dkim_pass', flags: [] },
       receivedAt: minutesAgo(45),
       parts: [
         messagePart({ id: fixtureId('message:authority') }),
@@ -336,7 +395,7 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
       ],
     }),
     text: text({
-      ownText: 'Sehr geehrte Frau Huber,\n\nanbei die Stellungnahme zum Brandschutzkonzept. Die Fluchtwege der Tiefgarage sind so genehmigungsfähig.\n\nMit freundlichen Grüßen\nKarin Huber\nMA 37 – Baupolizei',
+      ownText: 'Sehr geehrte Frau Huber,\n\nanbei die Stellungnahme zum Brandschutzkonzept. Die Fluchtwege der Tiefgarage sind so genehmigungsfähig.\n\nMit freundlichen Grüßen\nKarin Schober\nMA 37 – Baupolizei',
       quoted: [],
     }),
   },
@@ -345,7 +404,7 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
       key: 'duplicate',
       parts: [
         messagePart({ id: fixtureId('message:dup') }),
-        part({ name: 'S-101_B.pdf', duplicateOf: { documentId: fixtureId('doc:s101'), name: 'S-101_B.pdf', folderPath: 'Tragwerk' } }),
+        part({ name: 'S-101_C.pdf', duplicateOf: { documentId: fixtureId('doc:s101'), name: 'S-101_C.pdf', folderPath: 'Tragwerk' } }),
         part({ name: 'Detail_Attika.pdf', revisionCandidateHidden: true, suggestion: suggestion('Tragwerk', 'Detail', 'Detail zur Statik.') }),
       ],
     }),
@@ -395,7 +454,7 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
     view: mail({
       key: 'filed-outcome',
       status: 'handled',
-      sender: { name: 'Mag. Huber', address: 'k.huber@ma37.wien.gv.at', domain: 'ma37.wien.gv.at', signerDomain: 'wien.gv.at', trust: 'external_verified', reason: 'dkim_pass', flags: [] },
+      sender: { name: 'Mag. Schober', address: 'k.schober@ma37.wien.gv.at', domain: 'ma37.wien.gv.at', signerDomain: 'wien.gv.at', trust: 'external_verified', reason: 'dkim_pass', flags: [] },
       originalHeld: false,
       parts: [
         messagePart({
@@ -432,6 +491,19 @@ export const DETAIL_VARIANTS: Record<string, DetailFixture> = {
     text: text(),
   },
   closed: { view: mail({ key: 'closed', projectClosed: true, parts: [messagePart({ id: fixtureId('message:cl') }), permitDecision()] }), text: text() },
+  'stacked-notices': {
+    view: mail({
+      key: 'stacked-notices',
+      projectClosed: true,
+      parts: [
+        messagePart({ id: fixtureId('message:sn'), state: 'filed', documentId: fixtureId('doc:stellplatz') }),
+        statik({ state: 'filed', documentId: fixtureId('doc:s101') }),
+        permitDecision({ lastFailure: 'name_taken' }),
+      ],
+    }),
+    text: text(),
+    decidedByOther: true,
+  },
   expired: {
     view: mail({ key: 'expired', status: 'handled', parts: [messagePart({ id: fixtureId('message:exp'), state: 'expired', restorableUntil: daysAhead(5) }), permitDecision({ state: 'expired', restorableUntil: daysAhead(5) })] }),
     text: text(),

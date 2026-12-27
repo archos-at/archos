@@ -1,4 +1,2 @@
-export { AnswerCards } from './components/AnswerCards'
-export { useCardOwnerMessageId } from './hooks/use-card-owner'
-export { findCardOwnerMessageId } from './card-owner'
-export type { AnswerCard } from './types'
+export { AnswerCardItem, AnswerCards } from './components/AnswerCards'
+export { proposedChangeOf } from './lib/cad-proposal'

@@ -1,43 +1,54 @@
 import type { en } from '../en'
 
-/**
- * Zusammenarbeit: Teilen, @-Erwähnungen mit Übergabe an einen Menschen, Postfach
- * (ADR-0032…0035).
- *
- * Deutsch ist die primäre Produktsprache — diese Datei ist die Fassung, die die
- * meisten Nutzer sehen. Durchgängig Sie-Form, wie im übrigen Produkt.
- */
+const RESPONSES = {
+  no_comments: { body: 'Ohne Anmerkungen einverstanden.' },
+  comments_proceed: { body: 'Einverstanden, mit Anmerkungen.' },
+  comments_revise: { body: 'Bitte überarbeiten.' },
+}
+
+const ROLE_IN_PROJECT = {
+  viewer: { body: 'Sie können dort alles lesen, aber {productName} nicht fragen. Dafür brauchen Sie die Rolle Mitwirkender.' },
+  contributor: { body: 'Sie können dort lesen und {productName} fragen.' },
+  editor: { body: 'Sie können dort {productName} fragen und Dokumente bearbeiten.' },
+  admin: { body: 'Sie können dort alles, auch Mitglieder und Einstellungen verwalten.' },
+}
+
 export const collaboration: typeof en.collaboration = {
   rightsLost: {
     neutralTitle: 'Geteilter Chat',
     title: 'Ihnen fehlen inzwischen die Rechte, um diesen Chat zu sehen',
     description:
       'Der Zugriff auf einen Ordner, aus dem dieser Chat stammt, hat sich seit dem Teilen geändert. Fragen Sie eine Person, die diese Ordner lesen darf, oder Ihre Administration.',
+    withheldFrom: 'Ab hier stützt sich der Chat auf eine Quelle, die Sie nicht öffnen dürfen.',
   },
   sharing: {
     title: 'Teilen',
     action: 'Teilen',
     close: 'Schließen',
-    /** Der Link zum Chat: er öffnet nur für Personen, die ohnehin Zugriff haben. */
     link: {
       heading: 'Link',
       share: 'Link teilen',
       copy: 'Link kopieren',
       copied: 'Link kopiert',
       failed: 'Der Link konnte nicht kopiert werden.',
-      hint: 'Der Link öffnet den Chat nur für Personen, die Zugriff haben. Wer noch keinen hat, wird oben eingeladen.',
+      hint: 'Der Link öffnet den Chat nur für Personen, die Zugriff haben. Alle anderen müssen zuerst eingeladen werden.',
       shareTitle: 'Chat in {productName}',
     },
     visibilityHeading: 'Wer diesen Chat sehen kann',
     loading: 'Einstellungen zum Teilen werden geladen…',
     audienceHeading: 'Wer mitliest',
     visibility: {
-      private: 'Nur ich',
+      private: 'Nur Sie',
       privateHint: 'Nur Sie und Personen, die Sie namentlich einladen.',
       project: 'Alle im Projekt',
       projectHint: 'Alle Projektmitglieder können mitlesen und mitschreiben.',
       organization: 'Alle in der Organisation',
       organizationHint: 'Alle Mitglieder Ihrer Organisation können mitlesen und mitschreiben.',
+      saved: {
+        private: 'Gespeichert · nur für Sie und Eingeladene sichtbar',
+        project: 'Gespeichert · für alle im Projekt sichtbar',
+        organization: 'Gespeichert · für alle in der Organisation sichtbar',
+      },
       narrowLoss: {
         project: 'Alle im Projekt verlieren dadurch den Zugriff auf diesen Chat.',
         organization: 'Alle in der Organisation verlieren dadurch den Zugriff auf diesen Chat.',
@@ -70,6 +81,8 @@ export const collaboration: typeof en.collaboration = {
       empty: 'Es gibt niemanden mehr, den Sie einladen könnten.',
       noResults: 'Keine Treffer für „{query}“',
       submit: 'Einladen',
+      done: 'Eingeladen',
+      announced: '{name} ist eingeladen.',
       needsProjectAccess: 'Noch nicht im Projekt',
       needsProjectAccessHint:
         'Fügen Sie die Person zuerst dem Projekt hinzu. Das Teilen eines Chats gewährt niemals Zugriff auf das Projekt selbst.',
@@ -108,6 +121,19 @@ export const collaboration: typeof en.collaboration = {
         'Diese Person darf nicht jeden Ordner mit eingeschränktem Zugriff lesen, auf den sich dieser Chat stützt. Deshalb kann er nicht mit ihr geteilt werden.',
       restrictedContentSelf:
         'Sie dürfen nicht jeden Ordner mit eingeschränktem Zugriff lesen, auf den sich dieser Chat stützt, und können ihn deshalb nicht übernehmen.',
+      personalShelfContent:
+        'Dieser Chat hat aus „Meine Ablage“ gelesen. Wer ihn sieht, sieht seine Antworten, nie die Dateien. Danach liest er nicht mehr aus Ihrer Ablage.',
+      personalShelfContentNotOwner:
+        'Dieser Chat hat aus der persönlichen Ablage der Person gelesen, die ihn begonnen hat. Nur sie kann ihn weiter teilen.',
+      connectorContent:
+        'Dieser Chat hat aus einem Konnektor gelesen, mit Ihrem Konto dort. Wer ihn sieht, sieht seine Antworten und was darin aus diesem Dienst stammt. Danach verwendet er keine Konnektoren mehr.',
+      connectorContentNotOwner:
+        'Dieser Chat hat mit dem Konto der Person, die ihn begonnen hat, aus einem Konnektor gelesen. Nur sie kann ihn weiter teilen.',
+      personalShelfAndConnectorContent:
+        'Dieser Chat hat aus „Meine Ablage“ und mit Ihrem Konto aus einem Konnektor gelesen. Wer ihn sieht, sieht seine Antworten, nie die Dateien. Danach liest er nicht mehr aus Ihrer Ablage und verwendet keine Konnektoren mehr.',
+      personalShelfAndConnectorContentNotOwner:
+        'Dieser Chat hat aus „Meine Ablage“ und aus einem Konnektor der Person gelesen, die ihn begonnen hat. Nur sie kann ihn weiter teilen.',
+      personalShelfConfirm: 'Trotzdem teilen',
       restrictedContentProject:
         'Dieser Chat stützt sich auf einen Ordner mit eingeschränktem Zugriff und kann deshalb nicht für das ganze Projekt sichtbar gemacht werden. Teilen Sie ihn mit einzelnen Personen, die den Ordner lesen dürfen.',
       crossProjectContent:
@@ -141,7 +167,6 @@ export const collaboration: typeof en.collaboration = {
         'Alle in Ihrer Organisation können ebenfalls mitlesen und mitschreiben.',
       viaVisibilityPrivate: 'Nur die hier aufgeführten Personen.',
       namedHeading: 'Namentlich eingeladen',
-      derivedMore: 'und {count, plural, one {eine weitere} other {# weitere}}',
     },
   },
 
@@ -222,74 +247,180 @@ export const collaboration: typeof en.collaboration = {
   },
 
   inbox: {
-    title: 'Postfach',
-    // Das Postfach neben der Seite: schließen, und der Weg zu allen Einträgen.
-    dock: {
-      close: 'Postfach schließen',
-      all: 'Alle Einträge, auch archivierte',
+    head: {
+      nobody: 'Niemand wartet auf Sie',
+      one: '{name} wartet auf Sie',
+      many: '{count} warten auf Sie',
+      oneWithMatters: '{name} wartet mit {matters} Anfragen auf Sie',
+      manyWithMatters: '{count} warten mit {matters} Anfragen auf Sie',
+      numbers: { 2: 'Zwei', 3: 'Drei', 4: 'Vier', 5: 'Fünf', 6: 'Sechs', 7: 'Sieben', 8: 'Acht', 9: 'Neun', 10: 'Zehn', 11: 'Elf', 12: 'Zwölf' },
     },
+    askers: {
+      nobody: 'Wenn jemand ohne Sie nicht weiterkommt, steht es hier.',
+      yourself: 'Sie selbst',
+    },
+    arriving: {
+      sending: '{count, plural, one {# Datei wird hochgeladen} other {# Dateien werden hochgeladen}}',
+      reading: '{count, plural, one {# Datei wird gelesen} other {# Dateien werden gelesen}}',
+      of: '{read} von {expected}',
+      failed: '{count} nicht lesbar',
+      read: '{read} von {documents} gelesen',
+      findings: '{count, plural, one {# Hinweis} other {# Hinweise}}',
+      place: { project: 'Projekt', office_shelf: 'Bürobibliothek', session: 'Chat', personal: 'Persönlich' },
+    },
+    passOn: {
+      label: 'Weitergeben',
+      done: '{name} hat es jetzt.',
+      nobody: 'Hier kann sonst niemand antworten.',
+      failed: 'Die Personen konnten nicht geladen werden.',
+    },
+    shelf: {
+      label: 'Weggelegtes',
+      later: 'Später',
+      done: 'Erledigt',
+    },
+    showArrived: '{count, plural, one {# neuen Eintrag zeigen} other {# neue Einträge zeigen}}',
+    news: {
+      title: 'Neu für Sie',
+      empty: 'Nichts Neues.',
+      count: '{count, plural, one {# Neuigkeit} other {# Neuigkeiten}}',
+      seenAll: 'Alles gesehen',
+      more: '{count, plural, one {# weitere Änderung} other {# weitere Änderungen}}',
+    },
+    waitingOn: {
+      title: 'Sie warten auf',
+      empty: 'Wenn Sie jemanden um eine Antwort, eine Aufgabe oder eine Freigabe bitten, sehen Sie hier, was noch offen ist.',
+      failed: 'Das konnte nicht geladen werden.',
+      for: {
+        answer: 'Antwort',
+        task: 'Aufgabe',
+        approval: 'Freigabe',
+        review: 'Prüfung',
+      },
+      promised: 'meldet sich bis {day}',
+      lateSince: 'überfällig seit {day}',
+      remind: 'Erinnern',
+      remindLabel: '{who} erinnern',
+      reminded: '{who} erinnert.',
+      remindedToday: 'Heute erinnert',
+      remindFailed: 'Die Erinnerung ist nicht angekommen.',
+      guest: 'Gast',
+    },
+    proposal: {
+      apply: 'Übernehmen',
+      dismiss: 'Verwerfen',
+      applied: 'Übernommen.',
+      dismissed: 'Verworfen.',
+      stale: 'Darüber ist schon entschieden.',
+      failed: 'Das hat nicht geklappt. Öffnen Sie den Vorschlag, um zu sehen, warum.',
+    },
+    steps: {
+      position: '{at} von {of}',
+      previous: 'Vorige',
+      next: 'Nächste',
+    },
+    entryMore: '+ {count} weitere',
+    bell: {
+      late: '{count} überfällig',
+      news: '{count, plural, one {# ungelesene Neuigkeit} other {# ungelesene Neuigkeiten}}',
+      open: 'Postfach öffnen',
+    },
+    page: {
+      nothingOpen: 'Alles gesehen. Was als Nächstes hereinkommt, öffnet sich hier.',
+      changes: 'Änderungen',
+      moreChanges: '{count, plural, one {und # weitere} other {und # weitere}}',
+      happened: 'Was dazu passiert ist',
+      review: 'Im Dokument öffnen',
+      personal: 'Persönlich',
+      back: 'Zurück',
+      opened: 'Geöffneter Eintrag',
+      go: 'Öffnen',
+      sheet: 'Seite {page}',
+      openPlace: '{sheet}, Anmerkung {number} im Dokument öffnen',
+      onRevision: 'Diese Anmerkung steht auf Fassung {revision}, nicht auf der aktuellen.',
+      earlierRevision: 'Diese Anmerkung steht auf einer früheren Fassung.',
+      thread: 'Verlauf der Anmerkung',
+      markFailed: 'Die Anmerkung konnte nicht geladen werden. Öffnen Sie sie im Dokument.',
+      nextHere: '{count, plural, one {Noch # in diesem Dokument} other {Noch # in diesem Dokument}}',
+    },
+    title: 'Postfach',
     navLabel: 'Postfach',
-    badgeAria:
-      '{count, plural, one {# Eintrag braucht} other {# Einträge brauchen}} Ihre Aufmerksamkeit',
-    badgeAriaOne: '1 Eintrag braucht Ihre Aufmerksamkeit',
-    subtitle: 'Anfragen und Neuigkeiten aus Ihrem Team.',
-    // „Für mich“ ist, was auf Sie wartet (eine offene Anfrage); „Ungelesen“,
-    // was Sie noch nicht geöffnet haben. Zwei Fragen, zwei Filter.
+    badgeAria: '{count, plural, one {# Person wartet} other {# Personen warten}} auf Sie',
+    badgeAriaOne: 'Eine Person wartet auf Sie',
     filters: {
-      needsMe: 'Für mich',
-      all: 'Alle',
-      archived: 'Archiviert',
       ariaLabel: 'Postfach filtern',
     },
-    markAllRead: 'Alle als gelesen markieren',
-    archive: 'Archivieren',
     undo: 'Rückgängig',
-    /** Die kurze Form für ein Telefon, wo die lange die Zeile sprengt. */
-    markAllReadShort: 'Alle gelesen',
-    archived: 'Archiviert',
-    unarchive: 'Wiederherstellen',
-    unarchived: 'Wiederhergestellt',
-    markRead: 'Als gelesen markieren',
-    markUnread: 'Als ungelesen markieren',
-    moreActions: 'Weitere Aktionen',
     loadMore: 'Ältere Einträge laden',
     loadingMore: 'Ältere Einträge werden geladen …',
     loadMoreFailed: 'Ältere Einträge konnten nicht geladen werden.',
-    // Die Zeile zu einer Anmerkung: dorthin, und für eine Anfrage gleich hier
-    // antworten oder erledigen, wie im Verlauf der Anmerkung.
-    // Bis wann, auf der Zeile einer Anfrage mit Frist, wo der Titel es nicht schon sagt.
     due: {
       overdue: 'Überfällig',
       soon: 'Bald fällig',
       on: 'Frist {due}',
     },
-    // Die Abschnitte der Liste, nach dem Zeitpunkt der letzten Änderung.
-    groups: {
+    sections: {
       today: 'Heute',
       yesterday: 'Gestern',
       week: 'Diese Woche',
       older: 'Früher',
+      tomorrow: 'Morgen',
+      nextWeek: 'In den nächsten Tagen',
+      further: 'Danach',
     },
-    // Der Hinweis unter der Liste, nur mit Maus und Tastatur: die Tasten, mit denen sich das Postfach abarbeiten lässt.
+    move: {
+      done: 'Erledigt',
+      sayWhen: 'Sagen, bis wann',
+      later: 'Später',
+      back: 'Zurückholen',
+    },
+    moved: {
+      done: 'Erledigt.',
+      closed: 'Anmerkung erledigt.',
+      staysOpen: 'Die Anfrage selbst bleibt offen, bis sie beantwortet ist.',
+      later: 'Kommt wieder: {when}.',
+      backToDo: 'Steht wieder unter „Zu erledigen“.',
+      backToNews: 'Steht wieder unter „Neuigkeiten“.',
+      allNews: 'Alle Neuigkeiten erledigt.',
+    },
+    later: {
+      toldTo: '{name} sieht den Tag, den Sie wählen.',
+      hours: 'In 3 Stunden',
+      tomorrow: 'Morgen früh',
+      monday: 'Nächsten Montag',
+      month: 'In einem Monat',
+      day: 'Datum wählen …',
+      dayTitle: 'Wann soll es wiederkommen?',
+      dayHint: 'Um 8 Uhr an diesem Tag steht es wieder oben, als wäre es neu.',
+      confirm: 'Später',
+    },
+    outcome: {
+      back: 'Wieder da {when}',
+      settled: 'Geklärt',
+      stillOpen: 'Noch offen',
+    },
+    why: {
+      answer: 'Bleibt hier, bis Sie geantwortet haben.',
+      completion: 'Bleibt hier, bis die Aufgabe erledigt ist.',
+      decision: 'Bleibt hier, bis jemand entschieden hat.',
+      remedy: 'Bleibt hier, bis es behoben ist.',
+      finish: 'Bleibt hier, bis Sie „Erledigt“ wählen.',
+      news: 'Nur zur Information, niemand wartet auf Sie.',
+      change: 'Ändern, was hier landet',
+    },
+    finishNews: 'Alle erledigen',
     keys: {
       move: 'auswählen',
-      open: 'öffnen',
-      archive: 'archivieren',
-      read: 'gelesen/ungelesen',
+      done: 'erledigt',
+      later: 'später',
     },
-    // Was eine neue Fassung zu prüfen lässt, als Angabe in der Zeile unter dem Titel.
-    openMarks: '{count, plural, one {# offene Anmerkung} other {# offene Anmerkungen}}',
-    // Das Postfach als Warteschlange: was auf Sie wartet, nach Dokument oder Chat gesammelt, dann die Neuigkeiten.
     queue: {
-      waiting: 'Wartet auf Sie',
+      waiting: 'Zu erledigen',
       news: 'Neuigkeiten',
-      late: '{count} überfällig',
-      // Unter der Überschrift „Wartet auf Sie“, wenn nichts wartet: sagt nicht noch einmal „wartet auf Sie“.
-      nothingWaiting: 'Keine offenen Anfragen.',
-      newsRead: 'Als gelesen markieren',
-      chat: 'Chat',
+      later: 'Später',
+      done: 'Erledigt',
+      unread: 'ungelesen',
     },
-    // Warum ein wartender Eintrag Ihrer ist, kurz: das Dokument steht schon darüber.
     reason: {
       assigned: 'Von {actor} zugewiesen',
       assignedNoActor: 'Ihnen zugewiesen',
@@ -298,50 +429,64 @@ export const collaboration: typeof en.collaboration = {
       asks: '{productName} fragt Sie',
       input: '{actor} bittet um Ihre Einschätzung',
       inputNoActor: 'Um Ihre Einschätzung gebeten',
+      confirmation: '{actor} bittet um Ihre Bestätigung',
+      confirmationNoActor: 'Wartet auf Ihre Antwort',
       approval: '{actor} bittet um Ihre Freigabe',
+      review: '{actor} bittet um Ihre Prüfung',
+      reviewNoActor: 'Um Ihre Prüfung gebeten',
       approvalNoActor: 'Wartet auf Ihre Freigabe',
       mark: 'Anmerkung {number}',
     },
     mark: {
-      // Eine Rückfrage von Piloti, solange Ereignisse Piloti nicht wecken: Erst die Prüfansicht fragt Piloti mit der Antwort.
-      answerInReview: 'In der Prüfansicht beantworten',
-      reply: 'Antworten',
+      answerInReview: 'Im Dokument beantworten',
+      replyTo: '{name} antworten',
       replyLabel: 'Ihre Antwort auf Anmerkung {related}',
-      replyLabelNoNumber: 'Ihre Antwort auf die Anmerkung',
       send: 'Senden',
       cancel: 'Abbrechen',
       sent: 'Antwort gesendet.',
-      sentAgentNotAsked: 'Antwort gesendet. {productName} liest sie erst, wenn Sie es in der Prüfansicht mit @{productName} fragen.',
-      resolve: 'Erledigen',
-      resolved: 'Als erledigt markiert.',
-      conflict: 'Jemand hat die Anmerkung zuerst geändert. Öffnen Sie sie, um den aktuellen Stand zu sehen.',
+      sentAgentNotAsked: 'Antwort gesendet. {productName} liest sie erst, wenn Sie es im Dokument mit @{productName} fragen.',
       failed: 'Das hat nicht geklappt. Es hat sich nichts geändert.',
     },
-    resolved: 'Beantwortet',
     inert: 'Nicht mehr verfügbar',
-    // Für jedes Ziel, auf das eine Zeile zeigt (Chat, Dokument, Anmerkung), nicht nur für Chats.
     bodyUnavailable: 'Das ist für Sie nicht mehr verfügbar.',
-    // Die nächste Handlung bei einer neuen Fassung unter anderem Namen: die
-    // beiden nebeneinander sehen. Öffnet die Vorschau mit dem Vergleich.
-    compareRevisions: 'Fassungen vergleichen',
-    compareRevisionsLabel: 'Neue und ältere Fassung von „{subject}“ vergleichen',
     empty: {
-      needsMeTitle: 'Alles erledigt',
-      needsMeDescription:
-        'Neues erscheint hier, sobald es da ist.',
-      allTitle: 'Ihr Postfach ist leer',
-      allDescription: 'Neuigkeiten aus Ihrem Team und von {productName} erscheinen hier.',
-      archivedTitle: 'Nichts archiviert',
-      archivedDescription: 'Was Sie archivieren, finden Sie hier wieder.',
+      waitingTitle: 'Nichts zu erledigen',
+      waitingDescription: 'Hier steht, wofür jemand Sie braucht: Fragen, Aufgaben und Freigaben. Es bleibt, bis es geklärt ist.',
+      newsTitle: 'Keine Neuigkeiten',
+      newsDescription: 'Hier steht, was Sie wissen sollten, ohne dass jemand auf Sie wartet: Ergebnisse, Antworten, geteilte Chats.',
+      laterTitle: 'Nichts auf später gelegt',
+      laterDescription: 'Was gerade nicht passt, legen Sie auf später. Zum gewählten Zeitpunkt steht es wieder oben.',
+      doneTitle: 'Noch nichts erledigt',
+      doneDescription: 'Hier steht, was Sie erledigt haben, was sich geklärt hat und was Sie nicht im Postfach haben wollen.',
+      showNews: '{count, plural, one {# Neuigkeit zeigen} other {# Neuigkeiten zeigen}}',
     },
     errors: {
       loadFailed: 'Ihr Postfach konnte nicht geladen werden.',
       actionFailed: 'Die Aktion konnte nicht ausgeführt werden. Ihr Postfach ist unverändert.',
     },
     types: {
-      // `titleResolved`, sobald die Frage beantwortet ist: dann ist die Zeile
-      // Geschichte, und der Titel sagt das, statt weiter zu bitten. „Die Frage
-      // von {actor}“ statt eines Genitivs, der bei „Hans“ oder „Markus“ bricht.
+      drawingReviewRequested: {
+        title: '{actor} bittet Sie, {subject} zu prüfen',
+        titleNoActor: 'Sie sind gebeten, {subject} zu prüfen',
+        body: 'Öffnen Sie das Dokument und geben Sie Ihre Rückmeldung ab.',
+      },
+      drawingReviewResponded: {
+        title: '{actor} hat {subject} geprüft',
+        titleNoActor: '{subject} wurde geprüft',
+        variants: RESPONSES,
+      },
+      drawingReviewMinutesSent: {
+        title: '{actor} hat Ihnen das Protokoll zu {subject} geschickt',
+        titleNoActor: 'Das Protokoll zu {subject} liegt für Sie bereit',
+      },
+      documentReviewDecided: {
+        title: '{actor} hat über {subject} entschieden',
+        variants: {
+          approved: { title: '{actor} hat {subject} freigegeben' },
+          changes_requested: { title: '{actor} möchte Änderungen an {subject}' },
+          rejected: { title: '{actor} hat {subject} abgelehnt' },
+        },
+      },
       mentionRequested: {
         title: '{actor} hat um Ihre Einschätzung gebeten',
         titleResolved: 'Die Frage von {actor} ist beantwortet',
@@ -357,9 +502,6 @@ export const collaboration: typeof en.collaboration = {
         title: '{actor} hat einen Chat mit Ihnen geteilt',
         body: '{subject}',
       },
-      // Wer geschrieben hat, steht im Titel; der Chat auch, daher keine
-      // zweite Zeile. `…NoActor`, wenn niemand Bestimmtes es war;
-      // `titleRedacted`, wenn der Chat für Sie nicht mehr verfügbar ist.
       conversationActivity: {
         titleOne: '{actor} hat in „{subject}“ geschrieben',
         titleOneNoActor: 'Neue Nachricht in „{subject}“',
@@ -368,14 +510,10 @@ export const collaboration: typeof en.collaboration = {
         titleNone: 'Nachrichten in „{subject}“',
         titleRedacted: 'Nachrichten in einem Chat',
       },
-      // Platform tier: a member sent product feedback. {subject} is the
-      // organization it came from; the excerpt below the title is the message.
       feedbackSubmitted: {
         title: '{actor} hat Feedback gesendet',
         body: 'aus {subject} – zum Sichten öffnen.',
       },
-      // Das Team hat in PostHog auf eine eigene Meldung geantwortet. {subject} ist
-      // der Anfang der Meldung, {related} wer zuletzt geantwortet hat.
       feedbackReplied: {
         title: 'Das {productName}-Team hat auf Ihr Feedback geantwortet',
         titleMany: '{count} neue Antworten auf Ihr Feedback',
@@ -383,6 +521,21 @@ export const collaboration: typeof en.collaboration = {
         titleRelatedMany: '{count} neue Antworten auf Ihr Feedback, zuletzt von {related}',
         body: 'Zu „{subject}“ – in „Mein Feedback“ lesen und antworten.',
         bodyNoSubject: 'In „Mein Feedback“ lesen und antworten.',
+      },
+      baseKnowledgeNewEdition: {
+        title: '{subject} ist nicht mehr die verbindliche Ausgabe',
+        body: 'Verbindlich ist die Ausgabe {related}. Betrifft: {excerpt}',
+        bodyNoExcerpt: 'Verbindlich ist die Ausgabe {related}.',
+        variants: {
+          via: {
+            body: 'Verbindlich ist die Ausgabe {related}, laut {via}. Betrifft: {excerpt}',
+            bodyNoExcerpt: 'Verbindlich ist die Ausgabe {related}, laut {via}.',
+          },
+        },
+      },
+      cadComputerOutdated: {
+        title: 'Ein Rechner hat noch die alte Version von {productName} in Archicad: {subject}',
+        body: 'Dort läuft eine ältere Version. Neu ist Version {related}. Was zu tun ist, steht in der Liste beim Rechner. Wartet die Version auf die Freigabe des Büros, gibt sie frei, wer die Einstellungen des Büros verwaltet. Installiert Ihre IT sie, schicken Sie ihr den fertigen Text noch einmal: Er hat immer den Link zur neuesten Datei. Diese Nachricht kommt einmal je Rechner und Version.',
       },
       storageQuotaWarning: {
         title: 'Der Speicherplatz Ihrer Organisation wird knapp',
@@ -392,27 +545,25 @@ export const collaboration: typeof en.collaboration = {
         title: '{actor} hat Ihnen {subject} zugewiesen',
         body: 'Sie sind für diese Datei zuständig.',
       },
-      // Ein Projekt-Administrator hat die Eigentümerschaft übernommen (ADR-0032,
-      // Entscheidung 5). {subject} ist der Chat oder die Datei.
+      projectMemberAdded: {
+        title: '{actor} hat Sie zum Projekt „{subject}“ hinzugefügt',
+        titleRedacted: '{actor} hat Sie zu einem Projekt hinzugefügt',
+        variants: ROLE_IN_PROJECT,
+      },
+      projectRoleChanged: {
+        title: '{actor} hat Ihre Rolle im Projekt „{subject}“ geändert',
+        titleRedacted: '{actor} hat Ihre Rolle in einem Projekt geändert',
+        variants: ROLE_IN_PROJECT,
+      },
       ownershipTaken: {
         title: '{actor} hat die Eigentümerschaft von „{subject}“ übernommen',
         body: 'Als Projekt-Administrator. Sie bleiben Eigentümer; die Übernahme steht im Audit-Protokoll.',
       },
-      // Ein Lauf ist zu Ende. {subject} ist der Name der Aufgabe.
-      // Kein {actor}: die Arbeit hat Piloti getan, nicht eine Person.
-      // ADR-0086: alles, was ein Upload gebracht hat, ist gelesen. {subject}
-      // ist der Projektname; ein Upload in die Büroablage oder einen Chat hat
-      // keinen und liest bodyNoSubject.
       uploadCompleted: {
         title: 'Ihr Upload ist gelesen',
         body: '{subject}: Öffnen Sie die Übersicht, um zu sehen, was angekommen ist.',
         bodyNoSubject: 'Öffnen Sie die Übersicht, um zu sehen, was angekommen ist.',
       },
-      // ADR-0086: die Inhaltsprüfung hat Dateien zurückgehalten. {subject} ist
-      // die neueste davon; die Variante sagt, wofür sie zurückgehalten wurde
-      // (nie den gefundenen Wert). `transcript`: gefunden im Text gescannter
-      // Seiten, die ein Bildmodell gelesen hat – dort darf kein „kein Modell“
-      // stehen. bodyNoSubject liest eine Zeile von vor dieser Fassung.
       documentQuarantined: {
         titleOne: '1 Datei wartet in der Quarantäne',
         titleMany: '{count} Dateien warten in der Quarantäne',
@@ -451,12 +602,9 @@ export const collaboration: typeof en.collaboration = {
           },
         },
       },
-      // ADR-0086: wer eine Datei hochgeladen hat, die in der Quarantäne liegt,
-      // bittet darum, sie zu prüfen. {subject} ist der Dateiname.
       documentReleaseRequested: {
         title: '{actor} bittet Sie, „{subject}“ zu prüfen',
         body: 'Die Datei liegt in der Quarantäne. Sehen Sie sie an und lassen Sie sie zu oder löschen Sie sie.',
-        // Wofür die Datei zurückgehalten wurde, wie bei documentQuarantined.
         variants: {
           term: { body: 'Sie enthält einen Begriff aus der Liste sensibler Daten. Sehen Sie sie an und lassen Sie sie zu oder löschen Sie sie.' },
           iban: { body: 'Sie enthält eine IBAN. Sehen Sie sie an und lassen Sie sie zu oder löschen Sie sie.' },
@@ -467,20 +615,20 @@ export const collaboration: typeof en.collaboration = {
           transcript: { body: 'Gefunden im Text gescannter Seiten, die ein Bildmodell gelesen hat. Sehen Sie sie an und lassen Sie sie zu oder löschen Sie sie.' },
         },
       },
-      // Die Zeile führt zum Lauf selbst (seinem Block im Verlauf, sonst der
-      // Aufgabe): dort stehen Ergebnis und Grund, nicht in einer „Laufhistorie“.
       taskRunCompleted: {
         title: '{productName} hat „{subject}“ erledigt',
         body: 'Öffnen Sie den Eintrag, um das Ergebnis zu sehen.',
+        variants: {
+          not_filed: { body: 'Das Ergebnis konnte nicht als Dokument abgelegt werden. Sie finden es im Verlauf der Aufgabe.' },
+        },
       },
-      // Ein Outlook-Archiv ist importiert. {subject} ist der Dateiname des Archivs.
       mailImportCompleted: {
         title: '„{subject}“ ist importiert',
         body: '{productName} hat die Anhänge unter E-Mail-Import und die E-Mails in den E-Mail-Verläufen des Projekts abgelegt.',
       },
       mailImportFailed: {
         title: 'Der Import von „{subject}“ wurde abgebrochen',
-        body: 'Was bis dahin importiert war, bleibt im Projekt. Die Importliste unter Dateien nennt den Grund.',
+        body: 'Was bis dahin importiert war, bleibt im Projekt. Die Importliste in der Ablage nennt den Grund.',
       },
       taskRunFailed: {
         title: '{productName} konnte „{subject}“ nicht abschließen',
@@ -489,43 +637,38 @@ export const collaboration: typeof en.collaboration = {
       taskRunWaiting: {
         title: '{productName} hat eine Rückfrage zu „{subject}“',
         body: 'Antworten Sie im Verlauf, dann arbeitet {productName} weiter.',
+        variants: {
+          approval: { title: '„{subject}“ wartet auf Ihre Freigabe', body: 'Das Ergebnis liegt im Verlauf. Geben Sie es frei, dann legt {productName} es ab.' },
+        },
       },
-      // Eine Fassung eines Dokuments wartet auf eine Entscheidung (ADR-0054).
-      // {subject} ist das Dokument, {actor} wer sie eingereicht hat.
       documentReviewRequested: {
         title: '{actor} bittet Sie um die Freigabe von {subject}',
         body: 'Eine neue Fassung wartet auf Ihre Freigabe.',
       },
-      // Eine neuere Fassung eines Dokuments, dem Sie folgen: ein Satz über die
-      // Person, die sie hochgeladen hat. {actor} ist diese Person, {subject} das
-      // Dokument, dem Sie folgen (ohne Dateiendung). Was sich geändert hat,
-      // steht als Auszug darunter; nur ohne Auszug sagt `bodyNoExcerpt`, wo
-      // man es findet. `titleNoActor`, wenn niemand Bestimmtes es war.
       documentNewRevision: {
         title: '{actor} hat eine neue Fassung von „{subject}“ hochgeladen',
         titleNoActor: 'Neue Fassung von „{subject}“',
         bodyNoExcerpt: 'Öffnen Sie die Fassung, um die Änderungen zu sehen.',
-        // Offene Anmerkungen, die die neue Fassung zurücklässt: {marks} wie
-        // viele, {revision} auf welcher Fassung desselben Dokuments; `…_earlier`,
-        // wenn es mehrere Fassungen sind oder ein anderes Dokument ersetzt wurde.
         variants: {
           mark: { body: '1 offene Anmerkung aus Fassung {revision} prüfen' },
           marks: { body: '{marks} offene Anmerkungen aus Fassung {revision} prüfen' },
           mark_earlier: { body: '1 offene Anmerkung aus der vorigen Fassung prüfen' },
           marks_earlier: { body: '{marks} offene Anmerkungen aus der vorigen Fassung prüfen' },
+          compared: { body: '{changes, plural, one {1 Änderung} other {# Änderungen}}' },
+          compared_guarded: { body: '{changes, plural, one {1 Änderung} other {# Änderungen}}, {guarded} Brandschutz' },
+          compared_none: { body: 'Verglichen: nichts geändert' },
+          not_compared: { body: 'Noch nicht verglichen: Öffnen Sie die Fassung, um die Änderungen zu sehen.' },
         },
       },
-      // Was Piloti an einer Anmerkung getan hat, für die Person, deren Handlung
-      // es geweckt hat: wer die Anmerkung delegiert, Piloti darin erwähnt oder
-      // auf seine Rückfrage geantwortet hat (ADR-0106). {related} ist die
-      // laufende Nummer der Anmerkung, {subject} das Dokument; der Auszug
-      // darunter ist, was die Anmerkung sagt. Kein {actor}: das war Piloti.
-      // `titleRelatedNoSubject`, wenn das Dokument nicht zu benennen war.
-      // Dieselben Wörter wie in der Prüfansicht: Anmerkung, Verlauf, delegieren.
-      // Piloti hat eine neue Fassung von sich aus mit der vorigen verglichen
-      // (ADR-0130) und Vorschläge markiert. {subject} die neue Fassung,
-      // {related} die verglichene, {marks} wie viele Vorschläge. Kein {actor}:
-      // das war Piloti. Der Auszug ist die erste Stelle.
+      documentFireRatingChanged: {
+        title: '„{subject}“: {guarded, plural, one {1 Änderung an einer Brandschutzklasse} other {# Änderungen an Brandschutzklassen}}',
+        titleNoActor: '„{subject}“: {guarded, plural, one {1 Änderung an einer Brandschutzklasse} other {# Änderungen an Brandschutzklassen}}',
+        body: 'Öffnen Sie die Fassung, um die Änderung zu sehen.',
+      },
+      annotationLooksDone: {
+        title: 'Ihre Anmerkung {related} „{excerpt}“ sieht in „{subject}“ erledigt aus',
+        body: 'Öffnen Sie sie zum Prüfen und setzen Sie sie auf erledigt, wenn es stimmt.',
+      },
       agentRevisionChecked: {
         title: '{productName} hat die neue Fassung „{subject}“ verglichen',
         titleRelated: '{productName} hat „{subject}“ mit „{related}“ verglichen',
@@ -533,13 +676,12 @@ export const collaboration: typeof en.collaboration = {
         variants: {
           one: { body: '1 Stelle als Vorschlag markiert, noch nicht übernommen.' },
           many: { body: '{marks} Stellen als Vorschlag markiert, noch nicht übernommen.' },
-          // Der Abgleich eines neuen Dokuments mit den übrigen Unterlagen, kein Vergleich mit einer früheren Fassung.
           check_one: {
-            title: '{productName} hat das neue Dokument „{subject}“ mit Ihren übrigen Unterlagen abgeglichen',
+            title: '{productName} hat das neue Dokument „{subject}“ mit Ihren übrigen Unterlagen verglichen',
             body: '1 Stelle als Vorschlag markiert, noch nicht übernommen.',
           },
           check_many: {
-            title: '{productName} hat das neue Dokument „{subject}“ mit Ihren übrigen Unterlagen abgeglichen',
+            title: '{productName} hat das neue Dokument „{subject}“ mit Ihren übrigen Unterlagen verglichen',
             body: '{marks} Stellen als Vorschlag markiert, noch nicht übernommen.',
           },
         },
@@ -549,14 +691,10 @@ export const collaboration: typeof en.collaboration = {
         titleRelated: '{productName} hat Anmerkung {related} in „{subject}“ für Sie bearbeitet',
         titleRelatedNoSubject: '{productName} hat Anmerkung {related} für Sie bearbeitet',
         body: 'Lesen Sie die Antwort im Verlauf der Anmerkung.',
-        // Die Delegation ist zu Ende: Piloti hat die Anmerkung zurückgegeben.
         variants: {
           assigned: { body: 'Die Anmerkung liegt wieder bei Ihnen.' },
         },
       },
-      // Piloti konnte es nicht. `variants` sagen warum, nach der Klasse des
-      // gespeicherten Grundes (`lib/annotations/wake-end-reason.ts`), und was
-      // die Person tun kann; `body` gilt für einen Eintrag von davor.
       agentWorkFailed: {
         title: '{productName} konnte eine Anmerkung nicht bearbeiten',
         titleRelated: '{productName} konnte Anmerkung {related} in „{subject}“ nicht bearbeiten',
@@ -577,31 +715,18 @@ export const collaboration: typeof en.collaboration = {
           },
         },
       },
-      // Piloti hat eine Rückfrage gestellt und wartet auf eine Person: die
-      // Zuständige der Anmerkung, sonst die, für die es gearbeitet hat. Die
-      // Frage steht als Auszug darunter.
       agentAsksYou: {
         title: '{productName} hat eine Rückfrage an Sie',
         titleRelated: '{productName} hat eine Rückfrage an Sie zu Anmerkung {related} in „{subject}“',
         titleRelatedNoSubject: '{productName} hat eine Rückfrage an Sie zu Anmerkung {related}',
         body: '{productName} wartet auf Ihre Antwort. Antworten Sie im Verlauf der Anmerkung.',
-        // `answerIn: 'review'`: Piloti wird nicht von selbst geweckt, erst die
-        // Prüfansicht fragt es mit der Antwort. Also wartet hier niemand.
-        bodyInReview: 'Antworten Sie in der Prüfansicht. Von dort erreicht Ihre Antwort {productName}.',
+        bodyInReview: 'Antworten Sie im Dokument. Von dort erreicht Ihre Antwort {productName}.',
       },
-      // Ein Vorschlag, den der Server hält (ADR-0105), für die Person, für die
-      // Piloti ihn gemacht hat. `variants` nennen, was er ändert (eine
-      // Dateiänderung nach ihrem Verb, sonst nach Art:
-      // `PROPOSAL_NOTICE_VARIANTS`); der Auszug darunter nennt die Dateien, die
-      // Notiz oder die Änderung. Wörter wie auf der Karte.
       agentProposalWaiting: {
         title: '{productName} hat einen Vorschlag für Sie',
-        // Wo der Vorschlag steht, nach dem, worauf die Zeile zeigt: der Chat,
-        // in dem er entstand, sonst die Datei unter Dateien (`bodyProject`)
-        // oder in der Büroablage (`bodyOrganization`).
         body: 'Der Vorschlag steht im Chat. Übernehmen oder verwerfen Sie ihn dort; bis dahin ändert sich nichts.',
-        bodyProject: 'Der Vorschlag steht bei der Datei unter Dateien. Übernehmen oder verwerfen Sie ihn dort; bis dahin ändert sich nichts.',
-        bodyOrganization: 'Der Vorschlag steht bei der Datei in der Büroablage. Übernehmen oder verwerfen Sie ihn dort; bis dahin ändert sich nichts.',
+        bodyProject: 'Der Vorschlag steht bei der Datei in der Ablage. Übernehmen oder verwerfen Sie ihn dort; bis dahin ändert sich nichts.',
+        bodyOrganization: 'Der Vorschlag steht bei der Datei in der Bürobibliothek. Übernehmen oder verwerfen Sie ihn dort; bis dahin ändert sich nichts.',
         variants: {
           move: { title: '{productName} schlägt einen neuen Ablageort vor' },
           rename: { title: '{productName} schlägt eine Umbenennung vor' },
@@ -609,20 +734,17 @@ export const collaboration: typeof en.collaboration = {
           assign: { title: '{productName} schlägt eine Zuweisung vor' },
           memory: { title: '{productName} möchte sich eine Notiz merken' },
           project_profile: { title: '{productName} schlägt eine Änderung am Projektkontext vor' },
-          operation: { title: '{productName} schlägt eine Aktion vor' },
+          operation: {
+            title: '{productName} schlägt eine Aktion vor',
+            body: 'Sie entscheiden, ob sie ausgeführt wird. Bis dahin ändert sich nichts.',
+          },
+          office_shelf_norm: { title: '{productName} schlägt eine Norm für die Bürobibliothek vor' },
         },
       },
-      // Piloti hat die Dokumente eines Projekts gelesen und Werte für das
-      // Projektprofil vorgeschlagen (ADR-0111). {subject} ist der Projektname,
-      // {related} die Zahl der Rückfragen, die die Gebäudeklasse entscheiden;
-      // ohne Rückfragen fehlt sie, dann gilt `title`. Was Piloti zusammengefasst
-      // hat, steht als Auszug darunter.
       agentIntakeReady: {
         title: '{productName} hat die Dokumente von „{subject}“ gelesen',
         titleRelated: '{productName} hat die Dokumente von „{subject}“ gelesen – Rückfragen: {related}',
         body: 'Prüfen Sie die Vorschläge und bestätigen Sie, was stimmt.',
-        // Das Lesen ist nicht fertig geworden (abgebrochen, nicht gestartet,
-        // zu lange ohne Antwort). Wer gegangen ist, erfährt es hier.
         variants: {
           failed: {
             title: '{productName} konnte die Dokumente von „{subject}“ nicht fertig lesen',
@@ -630,20 +752,15 @@ export const collaboration: typeof en.collaboration = {
           },
         },
       },
-      // Eine Kollegin hat Sie für eine Anmerkung zuständig gemacht, oder Piloti
-      // hat es für sie getan (`variants.piloti`, dann ist {actor} die Person,
-      // für die Piloti gearbeitet hat). {related} ist die Nummer der
-      // Anmerkung, {subject} das Dokument; der Auszug ist, was sie sagt.
       annotationAssigned: {
-        // Eine Benachrichtigung für viele Zeilen auf einmal (die Erinnerungen
-        // des Morgens, eine Übergabe in einem Zug): die Zahl im Titel, darunter
-        // wie viele wovon, das Dringendste zuerst.
         pushFold: {
           title: '{count, plural, one {# Anmerkung} other {# Anmerkungen}} für Sie',
           parts: {
             overdue: '{count} überfällig',
             due_soon: '{count} heute oder morgen fällig',
             assigned: '{count} zugewiesen',
+            nudged: '{count, plural, one {# Erinnerung} other {# Erinnerungen}}',
+            done: '{count} erledigt, zu bestätigen',
             redated: '{count, plural, one {# mit neuer Frist} other {# mit neuen Fristen}}',
             other: '{count} weitere',
           },
@@ -652,12 +769,36 @@ export const collaboration: typeof en.collaboration = {
         titleRelated: '{actor} hat Ihnen Anmerkung {related} in „{subject}“ zugewiesen',
         titleRelatedNoSubject: '{actor} hat Ihnen Anmerkung {related} zugewiesen',
         body: 'Sie sind dafür zuständig. Antworten Sie im Verlauf oder erledigen Sie die Anmerkung.',
-        // Mit Frist: {due} ist das Datum der Anmerkung.
         bodyDue: 'Sie sind dafür zuständig, bis {due}. Antworten Sie im Verlauf oder erledigen Sie die Anmerkung.',
-        // `due…`: jemand hat die Frist gesetzt, verschoben oder entfernt
-        // (`…_piloti`: Piloti für {actor}). `due_soon` / `overdue`: die tägliche
-        // Erinnerung, ohne {actor}, in derselben Zeile der Anmerkung.
         variants: {
+          issue: {
+            title: '{actor} hat Ihnen einen offenen Punkt übergeben',
+            body: 'Sie sind dafür zuständig. Die Antwort aus dem Chat ist dabei.',
+            bodyDue: 'Sie sind dafür zuständig, bis {due}. Die Antwort aus dem Chat ist dabei.',
+          },
+          issue_agent: {
+            title: '{productName} hat Ihnen für {actor} einen offenen Punkt übergeben',
+            body: 'Sie sind dafür zuständig. Die Antwort aus dem Chat ist dabei.',
+            bodyDue: 'Sie sind dafür zuständig, bis {due}. Die Antwort aus dem Chat ist dabei.',
+          },
+          issue_redated: {
+            title: '{actor} hat die Frist eines offenen Punkts geändert',
+            body: 'Er hat keine Frist mehr.',
+            bodyDue: 'Er ist jetzt am {due} fällig.',
+          },
+          issue_redated_agent: {
+            title: '{productName} hat für {actor} die Frist eines offenen Punkts geändert',
+            body: 'Er hat keine Frist mehr.',
+            bodyDue: 'Er ist jetzt am {due} fällig.',
+          },
+          issue_due_soon: {
+            title: 'Ein offener Punkt ist am {due} fällig',
+            bodyDue: 'Sie sind dafür zuständig, bis {due}.',
+          },
+          issue_overdue: {
+            title: 'Ein offener Punkt war am {due} fällig',
+            bodyDue: 'Sie sind dafür zuständig, und die Frist ist abgelaufen. Erledigen Sie ihn oder vereinbaren Sie eine neue Frist.',
+          },
           piloti: {
             title: '{productName} hat Ihnen für {actor} eine Anmerkung zugewiesen',
             titleRelated: '{productName} hat Ihnen für {actor} Anmerkung {related} in „{subject}“ zugewiesen',
@@ -694,17 +835,20 @@ export const collaboration: typeof en.collaboration = {
             titleRelatedNoSubject: 'Anmerkung {related} war am {due} fällig',
             bodyDue: 'Sie sind dafür zuständig, und die Frist ist abgelaufen. Antworten Sie im Verlauf, erledigen Sie die Anmerkung oder vereinbaren Sie eine neue Frist.',
           },
+          nudged: {
+            title: '{actor} erinnert Sie an eine Anmerkung',
+            titleRelated: '{actor} erinnert Sie an Anmerkung {related} in „{subject}“',
+            titleRelatedNoSubject: '{actor} erinnert Sie an Anmerkung {related}',
+          },
+          done: {
+            title: '{actor} hat eine Anmerkung erledigt',
+            titleRelated: '{actor} hat Anmerkung {related} in „{subject}“ erledigt',
+            titleRelatedNoSubject: '{actor} hat Anmerkung {related} erledigt',
+            body: 'Sie haben sie erhoben: Bestätigen Sie die Änderung oder geben Sie sie zurück.',
+          },
         },
       },
-      // Neues an einer Anmerkung, an der Sie beteiligt sind: eine Zeile je
-      // Anmerkung, die mitzählt. Der Auszug ist die neueste Antwort.
-      // `variants` für Ihre Anmerkung, die jemand anderes erledigt, verworfen
-      // oder wieder geöffnet hat; dann ist der Auszug, was sie sagt.
-      // Wer geantwortet hat, steht im Titel; `…NoActor`, wenn es Piloti war
-      // oder niemand Bestimmtes.
       annotationActivity: {
-        // Eine Benachrichtigung für viele Zeilen auf einmal (jemand erledigt 15 Ihrer
-        // Anmerkungen): gezählt je Zeile, also je Anmerkung, neue Anmerkungen je Dokument.
         pushFold: {
           title: '{count, plural, one {# Neuigkeit} other {# Neuigkeiten}} zu Anmerkungen',
           parts: {
@@ -729,6 +873,21 @@ export const collaboration: typeof en.collaboration = {
         titleRelatedNoSubjectManyNoActor: '{count} neue Antworten zu Anmerkung {related}',
         titleRelatedNoSubjectNone: 'Antworten zu Anmerkung {related}',
         variants: {
+          issue_reply: {
+            title: '{actor} hat zu einem offenen Punkt geantwortet',
+          },
+          issue_reply_agent: {
+            title: '{productName} hat für {actor} zu einem offenen Punkt geantwortet',
+          },
+          issue_closed: {
+            title: '{actor} hat einen offenen Punkt geschlossen, den Sie übergeben haben',
+          },
+          issue_resolved: {
+            title: '{actor} hat einen offenen Punkt erledigt, den Sie übergeben haben',
+          },
+          issue_dismissed: {
+            title: '{actor} hat einen offenen Punkt verworfen, den Sie übergeben haben',
+          },
           resolved: {
             title: '{actor} hat eine Anmerkung erledigt',
             titleRelated: '{actor} hat Anmerkung {related} in „{subject}“ erledigt',
@@ -744,12 +903,6 @@ export const collaboration: typeof en.collaboration = {
             titleRelated: '{actor} hat Anmerkung {related} in „{subject}“ wieder geöffnet',
             titleRelatedNoSubject: '{actor} hat Anmerkung {related} wieder geöffnet',
           },
-          // Neue Anmerkungen an einem Dokument, für das Sie verantwortlich
-          // sind oder das Sie hochgeladen haben: eine Zeile je Dokument und je
-          // Person, die mitzählt. {related} ist die neueste, der Auszug, was
-          // sie sagt. Ohne {related} und Auszug: die neueste wurde gelöscht,
-          // die Zeile zählt die übrigen. „NoActor“: die Person ist nicht mehr
-          // im Verzeichnis.
           created: {
             title: '{actor} hat eine Anmerkung gesetzt',
             titleNoActor: 'Eine Anmerkung wurde gesetzt',
@@ -774,9 +927,6 @@ export const collaboration: typeof en.collaboration = {
             bodyMany: 'Die neueste ist Anmerkung {related}.',
             bodyNoExcerpt: 'Eine der Anmerkungen wurde inzwischen gelöscht.',
           },
-          // Piloti hat sie für {actor} gesetzt: {actor} hat darum gebeten,
-          // oder hat Pilotis Vorschlag übernommen. Ein Vorschlag, den niemand
-          // übernommen hat, meldet sich nicht.
           created_piloti: {
             title: '{productName} hat für {actor} eine Anmerkung gesetzt',
             titleNoActor: '{productName} hat eine Anmerkung gesetzt',
@@ -803,20 +953,69 @@ export const collaboration: typeof en.collaboration = {
           },
         },
       },
-      // Eine Kollegin hat Sie in einer Anmerkung oder ihrem Verlauf mit „@“
-      // erwähnt, wie im Chat. {actor} ist sie, {related} die Nummer der
-      // Anmerkung, {subject} das Dokument; der Auszug ist der Text, in dem
-      // sie Sie erwähnt.
       annotationMentioned: {
         title: '{actor} hat Sie in einer Anmerkung erwähnt',
         titleRelated: '{actor} hat Sie in Anmerkung {related} in „{subject}“ erwähnt',
         titleRelatedNoSubject: '{actor} hat Sie in Anmerkung {related} erwähnt',
         body: 'Antworten Sie im Verlauf der Anmerkung.',
       },
-      // Eine Sortierung der Wurzel eines Ablageorts (ADR-0121) hat vorgeschlagen,
-      // wohin ihre Dateien sollen. {subject} ist das Projekt; die Büroablage
-      // nennt keinen Ort, ihre Variante sagt es. {count} sind die Dateien, die
-      // verschoben werden sollen.
+      documentMentioned: {
+        title: '{actor} hat Sie auf der Seite „{subject}“ erwähnt',
+        titleNoActor: 'Sie wurden auf der Seite „{subject}“ erwähnt',
+        body: '{excerpt}',
+        bodyNoExcerpt: 'Öffnen Sie die Seite, um die Stelle zu lesen.',
+      },
+      decisionConfirmRequested: {
+        title: 'In „{subject}“ warten Entscheidungen auf Ihre Antwort',
+        titleRedacted: 'In einem Projekt warteten Entscheidungen auf Ihre Antwort',
+        titleResolved: 'In „{subject}“ wartet keine Entscheidung mehr auf Ihre Antwort',
+        body: '{excerpt}',
+        bodyNoExcerpt: 'Solange Sie nicht antworten, gelten sie nicht.',
+        variants: {
+          reminder: {
+            title: '{actor} erinnert Sie an eine Entscheidung in „{subject}“',
+            titleNoActor: 'Erinnerung: In „{subject}“ wartet eine Entscheidung auf Ihre Antwort',
+            bodyNoExcerpt: 'Solange Sie nicht antworten, gilt sie nicht.',
+          },
+          said_over: {
+            title: '{actor} meint, eine Entscheidung in „{subject}“ gilt nicht mehr',
+            titleNoActor: 'Eine Entscheidung in „{subject}“ gilt vielleicht nicht mehr',
+            bodyNoExcerpt: 'Bis Sie antworten, gilt sie weiter.',
+          },
+          whether_over: {
+            title: 'Sie werden gefragt, ob eine Entscheidung in „{subject}“ noch gilt',
+            bodyNoExcerpt: 'Bis Sie antworten, gilt sie weiter.',
+          },
+          returned: {
+            title: '{actor} weiß nichts von einer Entscheidung, die Sie in „{subject}“ festgehalten haben',
+            titleNoActor: 'Von einer Entscheidung, die Sie in „{subject}“ festgehalten haben, weiß die gefragte Person nichts',
+            bodyNoExcerpt: 'Solange niemand sie bestätigt, gilt sie nicht.',
+          },
+          one: {
+            title: 'In „{subject}“ wartet eine Entscheidung auf Ihre Antwort',
+            bodyNoExcerpt: 'Solange Sie nicht antworten, gilt sie nicht.',
+          },
+          many: { title: 'In „{subject}“ warten {waiting} Entscheidungen auf Ihre Antwort' },
+        },
+      },
+      decisionAnswered: {
+        title: '{actor} hat auf Ihre Entscheidung geantwortet',
+        titleNoActor: 'Auf Ihre Entscheidung wurde geantwortet',
+        body: '{excerpt}',
+        variants: {
+          confirmed: { title: '{actor} hat bestätigt, was Sie festgehalten haben', titleNoActor: 'Bestätigt, was Sie festgehalten haben' },
+          passed_on: {
+            title: '{actor} sagt, jemand anderer hat das entschieden',
+            titleNoActor: 'Jemand anderer hat das entschieden',
+          },
+          denied: { title: '{actor} sagt, das wurde nicht entschieden', titleNoActor: 'Das wurde nicht entschieden' },
+          outdated: { title: '{actor} sagt, das gilt nicht mehr', titleNoActor: 'Das gilt nicht mehr' },
+          taken_back: { title: '{actor} hat die Bestätigung zurückgenommen', titleNoActor: 'Die Bestätigung wurde zurückgenommen' },
+          held_again: { title: '{actor} sagt, das gilt doch noch', titleNoActor: 'Das gilt doch noch' },
+          still_holds: { title: '{actor} sagt, das gilt weiter', titleNoActor: 'Das gilt weiter' },
+          replaces_another: { title: '{actor} sagt, Ihre Entscheidung ersetzt eine frühere', titleNoActor: 'Ihre Entscheidung ersetzt eine frühere' },
+        },
+      },
       rootSortReady: {
         titleOne: 'Die Sortierung von „{subject}“ ist bereit zur Durchsicht: 1 Datei',
         titleMany: 'Die Sortierung von „{subject}“ ist bereit zur Durchsicht: {count} Dateien',
@@ -825,43 +1024,38 @@ export const collaboration: typeof en.collaboration = {
         body: 'Prüfen Sie, wohin jede Datei soll. Verschoben wird erst, was Sie übernehmen.',
         variants: {
           office: {
-            titleOne: 'Die Sortierung der Büroablage ist bereit zur Durchsicht: 1 Datei',
-            titleMany: 'Die Sortierung der Büroablage ist bereit zur Durchsicht: {count} Dateien',
-            titleNone: 'Die Sortierung der Büroablage ist bereit zur Durchsicht',
-            title: 'Die Sortierung der Büroablage ist bereit zur Durchsicht',
+            titleOne: 'Die Sortierung der Bürobibliothek ist bereit zur Durchsicht: 1 Datei',
+            titleMany: 'Die Sortierung der Bürobibliothek ist bereit zur Durchsicht: {count} Dateien',
+            titleNone: 'Die Sortierung der Bürobibliothek ist bereit zur Durchsicht',
+            title: 'Die Sortierung der Bürobibliothek ist bereit zur Durchsicht',
           },
         },
       },
       inboundMailWaiting: {
         titleOne: 'Eine E-Mail an „{subject}“ wartet auf Ablage',
         titleMany: '{count} E-Mails an „{subject}“ warten auf Ablage',
-        // Die Zeile zählt, was jetzt wartet (`lib/inbox/live-counts.ts`): keine, bis sie erledigt ist.
         titleNone: 'Keine E-Mail an „{subject}“ wartet mehr auf Ablage',
-        // Ohne Zugriff auf das Projekt: kein Name und keine Zahl, die die Zeile nicht mehr kennt.
         titleRedacted: 'E-Mails warteten in einem Projekt auf Ablage',
         title: 'E-Mails an „{subject}“ warten auf Ablage',
         body: 'Nichts davon ist im Projekt, bis jemand es ablegt.',
         variants: {
-          // Domain nicht bestätigt, oder automatisch versandt (Newsletter, Liste).
           unconfirmed: {
             body: 'Darunter E-Mails, deren Domain nicht bestätigt ist oder die automatisch versandt wurden.',
           },
         },
       },
-      // Tag 25 von 30: was niemand ablegt, läuft ab (wiederherstellbar sieben Tage).
       inboundMailExpiring: {
         titleOne: 'Eine E-Mail an „{subject}“ läuft in {noticeDays} Tagen ab',
         titleMany: '{count} E-Mails an „{subject}“ laufen in {noticeDays} Tagen ab',
         title: 'E-Mails an „{subject}“ laufen in {noticeDays} Tagen ab',
         titleResolved: 'Keine E-Mail an „{subject}“ läuft mehr ab',
-        body: 'Was bis dahin niemand ablegt, läuft ab. Die E-Mail eines Mitglieds lässt sich danach noch {restoreDays} Tage wiederherstellen, eine von außerhalb des Büros nicht.',
+        body: 'Was bis dahin niemand ablegt, läuft ab und lässt sich danach noch {restoreDays} Tage wiederherstellen.',
         variants: {
           unconfirmed: {
             body: 'Darunter E-Mails, deren Domain nicht bestätigt ist oder die automatisch versandt wurden. Was niemand ablegt, läuft ab.',
           },
         },
       },
-      // An das Mitglied, dessen eigene E-Mail entschieden wurde. Der Ordner nur, wenn es ihn sehen darf.
       inboundMailDecided: {
         title: 'Ihre E-Mail an „{subject}“ wurde abgelegt',
         titleRelated: 'Ihre E-Mail an „{subject}“ wurde in „{related}“ abgelegt',
@@ -872,7 +1066,6 @@ export const collaboration: typeof en.collaboration = {
             titleRelated: 'Ihre E-Mail an „{subject}“ wurde verworfen',
             body: 'Verworfen von {actor}. Sie kann {restoreDays} Tage lang wiederhergestellt werden.',
           },
-          // In Ihrem Namen abgelegt, ohne dass jemand sie angesehen hat: Ihre Domain hat sie bestätigt, und Sie dürfen im Projekt ablegen.
           direct: {
             title: 'Ihre E-Mail an „{subject}“ wurde direkt abgelegt',
             titleRelated: 'Ihre E-Mail an „{subject}“ wurde direkt in „{related}“ abgelegt',
@@ -880,8 +1073,6 @@ export const collaboration: typeof en.collaboration = {
           },
         },
       },
-      // Die E-Mail trägt die Adresse des Mitglieds, seine Domain hat sie nicht bestätigt: nur es selbst kann sie ablegen.
-      // Auch ein Fälscher löst diese Zeile aus, deshalb nennt der Titel beide Antworten. Kein Betreff: fremde Worte erreichen keine Zeile (RT-X1).
       inboundMailHeld: {
         title: 'Haben Sie eine E-Mail an das Projekt „{subject}“ gesendet? Sonst verwerfen',
         titleResolved: 'Die E-Mail mit Ihrer Adresse an „{subject}“ ist erledigt',
@@ -891,7 +1082,6 @@ export const collaboration: typeof en.collaboration = {
         title: 'Ihre E-Mail an „{subject}“ wartet auf Ablage',
         body: 'Sie dürfen in diesem Projekt nicht ablegen, deshalb entscheidet jemand, der es darf.',
         variants: {
-          // WorkOS hat nicht beantwortet, ob das Mitglied hier ablegen darf (`sender_unchecked`): nie „Sie dürfen nicht“.
           unchecked: {
             body: 'Beim Eingang war nicht zu prüfen, ob Sie in diesem Projekt ablegen dürfen, deshalb entscheidet jemand, der es darf.',
           },
@@ -900,6 +1090,19 @@ export const collaboration: typeof en.collaboration = {
       inboundMailRejected: {
         title: 'Ihre E-Mail an „{subject}“ wurde verworfen',
         body: 'Verworfen von {actor}. Sie kann {restoreDays} Tage lang wiederhergestellt werden.',
+        variants: {
+          reported: {
+            titleRelated: 'Jemand hat sich in „{subject}“ als Sie ausgegeben: {related}',
+            title: 'Jemand hat sich in „{subject}“ als Sie ausgegeben',
+            body: '{actor} hat die gefälschte E-Mail gemeldet und verworfen. Wer so eine E-Mail in Ihrem Namen bekommt, sollte wissen: Sie kam nicht von Ihnen.',
+          },
+        },
+      },
+      inboundMailFraudReported: {
+        titleRedacted: 'In einem Projekt wurde eine gefälschte E-Mail gemeldet',
+        titleRelated: 'Gefälschte E-Mail als {related} in „{subject}“: nicht zahlen, nicht antworten',
+        title: 'Gefälschte E-Mail in „{subject}“: nicht zahlen, nicht antworten',
+        body: '{actor} hat sie gemeldet und im E-Mail-Eingang verworfen. Bitte nicht zahlen und nicht antworten. Prüfen Sie Ihr Mailprogramm auf dieselbe E-Mail.',
       },
       inboundMailExpired: {
         title: 'Ihre E-Mail an „{subject}“ wurde nicht rechtzeitig abgelegt',
@@ -910,7 +1113,6 @@ export const collaboration: typeof en.collaboration = {
         titleResolved: 'Die E-Mail an „{subject}“ ist erledigt',
         body: 'Was nicht abgelegt wurde, wartet wieder im E-Mail-Eingang. Öffnen Sie die E-Mail, um den Grund zu sehen.',
       },
-      // 80 % oder 100 % der Bytes, die eine Adresse oder das Büro zwischenspeichern darf.
       inboundMailCapReached: {
         title: 'Die E-Mail-Adresse des Projekts „{subject}“ ist fast voll',
         titleResolved: 'Die E-Mail-Adresse des Projekts „{subject}“ hat wieder Platz',
@@ -922,24 +1124,68 @@ export const collaboration: typeof en.collaboration = {
           },
         },
       },
-      // Verlauf folgen: der Text einer Antwort wurde in Ihrem Namen angefügt, die Anhänge warten.
       inboundMailAppended: {
-        titleOne: 'Eine Antwort wurde einem E-Mail-Verlauf in „{subject}“ angefügt',
-        titleMany: '{count} Antworten wurden einem E-Mail-Verlauf in „{subject}“ angefügt',
-        title: 'Antworten wurden einem E-Mail-Verlauf in „{subject}“ angefügt',
-        body: 'In Ihrem Namen, weil Sie dem E-Mail-Verlauf folgen. Anhänge warten im E-Mail-Eingang.',
+        titleOne: 'Eine Antwort wurde ohne Klick einem E-Mail-Verlauf in „{subject}“ angefügt',
+        titleMany: '{count} Antworten wurden ohne Klick einem E-Mail-Verlauf in „{subject}“ angefügt',
+        title: 'Antworten wurden ohne Klick einem E-Mail-Verlauf in „{subject}“ angefügt',
+        body: 'Abgelegt, als hätten Sie es selbst getan, weil Sie Antworten in diesem E-Mail-Verlauf ohne Klick ablegen lassen. Anhänge ohne bestehenden Ordner warten im E-Mail-Eingang.',
+        variants: {
+          with_attachments: {
+            titleOne: 'Eine Antwort samt Anhängen wurde in „{subject}“ ohne Klick abgelegt',
+            titleMany: '{count} Antworten samt Anhängen wurden in „{subject}“ ohne Klick abgelegt',
+            title: 'Antworten samt Anhängen wurden in „{subject}“ ohne Klick abgelegt',
+            body: 'Abgelegt, als hätten Sie es selbst getan, weil Sie Antworten in diesem E-Mail-Verlauf ohne Klick ablegen lassen: der Text in den E-Mail-Verlauf, die Anhänge in die Ordner, die {productName} vorgeschlagen hat. Was keinen bestehenden Ordner hat, wartet im E-Mail-Eingang.',
+          },
+        },
       },
       mailThreadFollowExpiring: {
-        title: 'Sie folgen einem E-Mail-Verlauf in „{subject}“ noch {followNoticeDays} Tage',
-        titleResolved: 'Ihr Folgen eines E-Mail-Verlaufs in „{subject}“ ist verlängert oder beendet',
-        body: 'Verlängern Sie, damit spätere Antworten weiter angefügt werden.',
+        title: 'Antworten in einem E-Mail-Verlauf in „{subject}“ werden nur noch {followNoticeDays} Tage ohne Klick abgelegt',
+        titleResolved: 'Das Ablegen ohne Klick in einem E-Mail-Verlauf in „{subject}“ ist verlängert oder beendet',
+        body: 'Verlängern Sie es im E-Mail-Verlauf unter „E-Mails“, damit spätere Antworten weiter ohne Klick angefügt werden.',
+      },
+      mailThreadFollowEnded: {
+        title: 'Antworten in einem E-Mail-Verlauf in „{subject}“ werden nicht mehr ohne Klick abgelegt',
+        body: 'Spätere Antworten warten im E-Mail-Eingang, bis jemand sie ablegt.',
+        variants: {
+          access_lost: {
+            title: 'Antworten in einem E-Mail-Verlauf in „{subject}“ werden nicht mehr ohne Klick abgelegt, weil Ihr Zugriff auf ihn weggefallen ist',
+          },
+          document_gone: {
+            title: 'Antworten in einem E-Mail-Verlauf in „{subject}“ werden nicht mehr ohne Klick abgelegt, weil er gelöscht wurde',
+          },
+          project_closed: {
+            title: 'Antworten in einem E-Mail-Verlauf in „{subject}“ werden nicht mehr ohne Klick abgelegt, weil das Projekt abgeschlossen wurde',
+          },
+          detached: {
+            title: 'Antworten in einem E-Mail-Verlauf in „{subject}“ werden nicht mehr ohne Klick abgelegt, weil eine E-Mail aus ihm herausgelöst wurde',
+            body: 'Schalten Sie es im E-Mail-Verlauf unter „E-Mails“ wieder ein, damit spätere Antworten wieder ohne Klick angefügt werden.',
+          },
+          revoked_by_manager: {
+            title: '{actor} hat das Ablegen ohne Klick für Sie in einem E-Mail-Verlauf in „{subject}“ beendet',
+            titleNoActor: 'Die Projektverwaltung hat das Ablegen ohne Klick für Sie in einem E-Mail-Verlauf in „{subject}“ beendet',
+          },
+          address_rotated: {
+            title: 'Antworten in einem E-Mail-Verlauf in „{subject}“ werden nicht mehr ohne Klick abgelegt, weil die E-Mail-Adresse des Projekts ersetzt wurde',
+            body: 'Antworten an die alte Adresse kommen nicht mehr an. Schalten Sie es im E-Mail-Verlauf wieder ein, sobald die neue Adresse verwendet wird.',
+          },
+          thread_full: {
+            title: 'Antworten in einem E-Mail-Verlauf in „{subject}“ werden nicht mehr ohne Klick abgelegt, weil er voll ist',
+            body: 'Spätere Antworten warten im E-Mail-Eingang. Legen Sie sie als neuen E-Mail-Verlauf ab, der diesen fortsetzt.',
+          },
+        },
       },
       rootSortFailed: {
         title: 'Die Sortierung von „{subject}“ wurde abgebrochen',
         body: 'Was bis dahin verschoben wurde, bleibt. Öffnen Sie die Dateien, um den Grund zu sehen.',
         variants: {
-          office: { title: 'Die Sortierung der Büroablage wurde abgebrochen' },
+          office: { title: 'Die Sortierung der Bürobibliothek wurde abgebrochen' },
         },
+      },
+      officeShelfNormSuggested: {
+        title: '{actor} schlägt eine Norm für die Bürobibliothek vor',
+        titleNoActor: 'Eine Norm wird für die Bürobibliothek vorgeschlagen',
+        titleResolved: 'Der Vorschlag für die Bürobibliothek ist entschieden',
+        body: 'Aus „{subject}“. In der Bürobibliothek finden alle Projekte sie.',
       },
       unknown: {
         title: 'Es gab Aktivität',
@@ -948,11 +1194,6 @@ export const collaboration: typeof en.collaboration = {
     },
     unknownActor: 'Jemand',
     untitledConversation: 'Chat ohne Titel',
-    // Triage einer Fassung, die auf eine Entscheidung wartet, direkt in der
-    // Zeile: die drei Entscheidungen ohne Umweg über die Dateien. Die Freigabe
-    // trägt dieselbe Mindestzeremonie wie an der Datei (ausdrückliche
-    // Bestätigung, nie ein Klick); die beiden Verweigerungen tragen ihre
-    // Begründung, wie die Übergangstabelle sie verlangt.
     review: {
       approve: 'Freigeben',
       requestChanges: 'Änderungen anfordern',
@@ -960,11 +1201,6 @@ export const collaboration: typeof en.collaboration = {
       changesLabel: 'Was geändert werden soll',
       reasonLabel: 'Grund der Ablehnung',
       approveConfirm: 'Ich gebe diese Fassung frei',
-      // Die Unterschrift wie an der Datei: welche Fassung freigegeben wird (das
-      // Dokument, die Fassungsnummer und wann die Runde eröffnet wurde — die
-      // Nummer ist Pflicht, ohne sie wird nicht freigegeben) und wer wann
-      // handelt. Der Name der handelnden Person ist hier unbekannt, daher
-      // immer die Form ohne Namen; wer gebeten hat, nennt bereits der Titel.
       approveSummary: '{subject} · Fassung {number} · Stand vom {date}',
       approveActing: 'Handelnd: {date}',
       revisionUnreadable:
@@ -977,6 +1213,25 @@ export const collaboration: typeof en.collaboration = {
       failed: 'Das hat nicht geklappt. Es hat sich nichts geändert.',
       stale: 'Jemand hat zuerst entschieden – die aktuelle Fassung liegt in der Datei.',
       reload: 'Aktuelle Fassung öffnen',
+    },
+    normNotice: {
+      uploadEdition: 'Neue Ausgabe hochladen',
+      viewEdition: 'Ansehen',
+      viewEditionLabel: '{subject} in Normen & Richtlinien ansehen',
+    },
+    normSuggestion: {
+      accept: 'In die Bürobibliothek übernehmen',
+      decline: 'Ablehnen',
+      visibility: 'Danach ist sie für alle im Büro sichtbar.',
+      accepted: 'Bestätigt und in der Bürobibliothek. Das Projekt behält einen Verweis.',
+      unconfirmed: 'Liegt in der Bürobibliothek, wartet aber unter Normen & Richtlinien auf Bestätigung: {reason}',
+      declined: 'Abgelehnt. Die Norm bleibt im Projekt.',
+      failed: 'Das hat nicht geklappt: {reason}',
+      stale: 'Jemand hat schon entschieden.',
+      confirmBody:
+        'Prüfen Sie Art, Bezeichnung und Ausgabe. Bestätigt kommt die Norm unter Normen & Richtlinien, für alle im Büro sichtbar, und das Projekt behält einen Verweis.',
+      later: 'Der Vorschlag wartet weiter im Postfach.',
+      editionNeeded: 'Tragen Sie die Ausgabe ein. Ohne Ausgabe lässt sich die Norm nicht bestätigen.',
     },
   },
 
@@ -994,9 +1249,12 @@ export const collaboration: typeof en.collaboration = {
     typingNameSeparator: ', ',
     typingNamePair: '{first} und {second}',
     spectatorPrompt: '{productName} hat eine Rückfrage gestellt und wartet auf eine Antwort: „{question}“',
+    spectatorApproval: '{productName} wartet auf die Erlaubnis für „{call}“.',
     spectatorFailed: 'Diese Antwort endete mit einem Fehler.',
     composerBusy:
       '{productName} beantwortet gerade die Frage von {name} – Sie können senden, sobald das erledigt ist.',
+    composerBusyUnnamed:
+      '{productName} beantwortet gerade die Frage einer anderen Person – Sie können senden, sobald das erledigt ist.',
     accessLost:
       'Dieser Chat ist für Sie nicht mehr verfügbar. Was Sie hier sehen, ist eine lokale Kopie und wird nicht mehr aktualisiert.',
     viewerNotice:

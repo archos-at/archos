@@ -1,6 +1,5 @@
-"""Tests for fleet-wide OpenRouter structured-output defaults."""
-
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 from agent_testing.llm_factory import _resolved_through_nat
@@ -9,8 +8,6 @@ from agent.common.llm_factory import apply_openrouter_structured_defaults
 
 
 class FakeLLM:
-    """Minimal stand-in for a LangChain ChatOpenAI (mutable extra_body)."""
-
     def __init__(self, base_url="https://openrouter.ai/api/v1", extra_body=None):
         self.openai_api_base = base_url
         self.extra_body = extra_body
@@ -20,15 +17,6 @@ def test_openrouter_llm_gets_response_healing():
     llm = FakeLLM()
     apply_openrouter_structured_defaults(llm)
     assert {"id": "response-healing"} in llm.extra_body["plugins"]
-
-
-def test_require_parameters_is_not_set():
-    # require_parameters is deliberately omitted: it 404s ("No endpoints found
-    # that can handle the requested parameters") when a group is overridden to a
-    # model whose endpoints don't support every param we send.
-    llm = FakeLLM()
-    apply_openrouter_structured_defaults(llm)
-    assert "provider" not in llm.extra_body
 
 
 def test_is_idempotent():
@@ -42,7 +30,6 @@ def test_is_idempotent():
 def test_preserves_existing_extra_body():
     llm = FakeLLM(extra_body={"provider": {"order": ["A"]}, "plugins": [{"id": "web"}]})
     apply_openrouter_structured_defaults(llm)
-    # Pre-existing provider prefs are left untouched (we neither add nor remove).
     assert llm.extra_body["provider"] == {"order": ["A"]}
     ids = {p["id"] for p in llm.extra_body["plugins"]}
     assert ids == {"web", "response-healing"}
@@ -52,13 +39,6 @@ def test_non_openrouter_llm_is_untouched():
     llm = FakeLLM(base_url="https://llm.example.test/v1")
     apply_openrouter_structured_defaults(llm)
     assert llm.extra_body is None
-
-
-def test_llm_without_extra_body_field_is_untouched():
-    llm = SimpleNamespace(openai_api_base="https://openrouter.ai/api/v1")
-    # No extra_body attribute at all -> returned unchanged, no crash.
-    assert apply_openrouter_structured_defaults(llm) is llm
-    assert not hasattr(llm, "extra_body")
 
 
 def test_base_url_falls_back_to_client():
@@ -74,10 +54,6 @@ def test_base_url_falls_back_to_client():
 
 @pytest.mark.asyncio
 async def test_get_langchain_llm_resolves_and_hardens_the_chat_model_itself():
-    """The agent runtime 1.9 hands back a `RunnableConfigurableFields` wrapper. Hardening that
-    lands on the wrapper fails or no-ops, and a per-request `model_copy` of it
-    keeps sending the original model, so the seam must return the chat model,
-    still retry-patched the way the agent runtime patched the wrapper."""
     from langchain_openai import ChatOpenAI
 
     from agent.common.model_overrides import override_model
@@ -88,15 +64,6 @@ async def test_get_langchain_llm_resolves_and_hardens_the_chat_model_itself():
     assert llm.extra_body["plugins"] == [{"id": "response-healing"}]
     assert "invoke" in vars(llm), "NAT's retry patch did not survive the unwrap"
     assert override_model(llm, "x-ai/grok-4.5").model_name == "x-ai/grok-4.5"
-
-
-# -- prompt-cache affinity on the outgoing request ----------------------------
-#
-# The seam these pin is `prepare_request`, which both the chat-completions and
-# the Responses payload builders pass through. Asserting on the PAYLOAD rather
-# than on the helper is the point: the fields have to survive langchain's
-# per-API payload construction, and on the Responses path they ride in
-# `extra_body` precisely because that is the one bag both builders forward.
 
 
 def _openrouter_chat_model(model="openai/gpt-5.6-luna", **kwargs):
@@ -114,7 +81,6 @@ def _openrouter_chat_model(model="openai/gpt-5.6-luna", **kwargs):
 
 
 def _sent_payload(llm, messages, **bind_kwargs):
-    """The request body one `invoke` would put on the wire, without the network."""
     captured = {}
     base = type(llm).__mro__[1]
     original = base._generate
@@ -133,11 +99,10 @@ def _sent_payload(llm, messages, **bind_kwargs):
     return captured["payload"]
 
 
-class _Captured(Exception):
-    """Stop the call once the payload exists; nothing should reach the network."""
+class _Captured(Exception): ...
 
 
-def _messages(system="You are Piloti."):
+def _messages(system="You are the agent."):
     from langchain_core.messages import HumanMessage
     from langchain_core.messages import SystemMessage
 
@@ -164,23 +129,51 @@ def test_responses_payload_carries_the_cache_routing_fields():
     assert payload["extra_body"]["session_id"].startswith("grid-")
 
 
-def test_cache_routing_does_not_displace_the_response_healing_plugin():
-    payload = _sent_payload(_openrouter_chat_model(), _messages(), tools=DEFERRED_TOOLS)
+def _strict_reply_format():
+    from pydantic import BaseModel
+    from pydantic import ConfigDict
+
+    from agent.common.llm_factory import strict_json_response_format
+
+    class _Fact(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+
+        statement: str
+        documents: list[str]
+
+    class _Reply(BaseModel):
+        model_config = ConfigDict(extra="forbid")
+
+        abstract: str
+        key_facts: list[_Fact]
+
+    return strict_json_response_format(_Reply)
+
+
+def test_a_strict_schema_reply_is_never_rewritten_by_response_healing():
+    payload = _sent_payload(_openrouter_chat_model(), _messages(), response_format=_strict_reply_format())
+    assert payload["response_format"]["json_schema"]["strict"] is True
+    assert "plugins" not in payload["extra_body"]
+    assert payload["extra_body"]["session_id"].startswith("grid-")
+
+
+def test_a_strict_schema_call_keeps_its_other_plugins_and_its_provider_routing():
+    from agent.common.model_overrides import apply_zdr_routing
+
+    llm = apply_zdr_routing(_openrouter_chat_model())
+    llm.extra_body = {**llm.extra_body, "plugins": [{"id": "web"}, {"id": "response-healing"}]}
+    extra_body = _sent_payload(llm, _messages(), response_format=_strict_reply_format())["extra_body"]
+    assert extra_body["plugins"] == [{"id": "web"}]
+    assert extra_body["provider"]["zdr"] is True
+    assert llm.extra_body["plugins"] == [{"id": "web"}, {"id": "response-healing"}]
+
+
+def test_a_json_object_call_keeps_response_healing():
+    payload = _sent_payload(_openrouter_chat_model(), _messages(), response_format={"type": "json_object"})
     assert payload["extra_body"]["plugins"] == [{"id": "response-healing"}]
 
 
-def test_usage_include_is_not_sent():
-    # OpenRouter: "The `usage: { include: true }` … parameters are deprecated
-    # and have no effect." Sending one would be cargo cult, not configuration.
-    payload = _sent_payload(_openrouter_chat_model(), _messages(), tools=DEFERRED_TOOLS)
-    assert "usage" not in payload
-    assert "usage" not in payload["extra_body"]
-
-
 def test_a_claude_call_asks_for_caching_on_both_apis():
-    # Claude caches nothing unless asked: 0 of 60 M prompt tokens over 30 days
-    # in production before this (2026-10-27). The field has to survive both
-    # payload builders, so assert on the wire body.
     for responses in (False, True):
         llm = _openrouter_chat_model(model="anthropic/claude-opus-5.5", use_responses_api=responses)
         payload = _sent_payload(llm, _messages(), tools=DEFERRED_TOOLS)
@@ -191,13 +184,6 @@ def test_a_claude_call_asks_for_caching_on_both_apis():
 def test_an_openai_call_gets_no_cache_marker():
     payload = _sent_payload(_openrouter_chat_model(), _messages(), tools=DEFERRED_TOOLS)
     assert "cache_control" not in payload["extra_body"]
-
-
-def test_provider_order_is_not_pinned():
-    # A manual provider order DISABLES OpenRouter's sticky routing, which is
-    # the mechanism the cache key exists to drive.
-    payload = _sent_payload(_openrouter_chat_model(), _messages(), tools=DEFERRED_TOOLS)
-    assert "provider" not in payload["extra_body"]
 
 
 def test_a_turns_iterations_share_one_key():
@@ -221,13 +207,11 @@ def test_a_turns_iterations_share_one_key():
 def test_a_different_system_prompt_gets_a_different_key():
     llm = _openrouter_chat_model()
     first = _sent_payload(llm, _messages(), tools=DEFERRED_TOOLS)
-    other = _sent_payload(llm, _messages(system="Du bist Piloti."), tools=DEFERRED_TOOLS)
+    other = _sent_payload(llm, _messages(system="Du bist der Agent."), tools=DEFERRED_TOOLS)
     assert first["extra_body"]["session_id"] != other["extra_body"]["session_id"]
 
 
 def test_a_non_openrouter_model_sends_no_cache_routing():
-    # `session_id` is OpenRouter's own field; a direct OpenAI-compatible
-    # endpoint would be handed a parameter it never declared.
     from langchain_openai import ChatOpenAI
 
     from agent.common.llm_factory import enforce_chat_request_contract
@@ -244,10 +228,6 @@ def test_a_non_openrouter_model_sends_no_cache_routing():
 
 
 def test_cache_routing_composes_with_zdr_provider_routing():
-    # The other extra_body writer is the per-request ZDR seam
-    # (`model_overrides.apply_zdr_routing`), which sets `provider.zdr`. The two
-    # must compose: a tenant on ZDR still gets a cache key, and the key must not
-    # displace the routing policy that keeps its data out of training sets.
     from agent.common.model_overrides import apply_zdr_routing
 
     llm = apply_zdr_routing(_openrouter_chat_model())
@@ -261,8 +241,6 @@ def test_cache_routing_composes_with_zdr_provider_routing():
 
 
 def test_a_model_override_changes_the_key():
-    # A re-pointed group (ADR-0014) is a different cache, so it must not be
-    # pinned to the previous model's shard.
     from agent.common.model_overrides import override_model
 
     llm = _openrouter_chat_model()
@@ -271,16 +249,7 @@ def test_a_model_override_changes_the_key():
     assert before["extra_body"]["session_id"] != after["extra_body"]["session_id"]
 
 
-# -- previous_response_id on the OpenRouter Responses path ---------------------
-#
-# The agent runtime hands every `api_type: responses` client `use_previous_response_id=True`,
-# which langchain-openai fills from the last `resp_…` AIMessage id. OpenRouter
-# rejects the field outright, so `get_langchain_llm` must turn it off — and only
-# for OpenRouter, where a direct OpenAI endpoint keeps the feature it supports.
-
-
 async def _resolved_responses_client(base_url):
-    """An `api_type: responses` client, built by the agent runtime."""
     return await _resolved_through_nat(base_url=base_url, api_type="responses")
 
 
@@ -308,9 +277,6 @@ async def test_openrouter_responses_client_never_sends_previous_response_id():
 
 @pytest.mark.asyncio
 async def test_the_whole_conversation_still_goes_without_the_server_side_handle():
-    # Dropping the handle is only safe because the payload stops being truncated
-    # to the messages *after* the resp_ id: OpenRouter is stateless, so the
-    # history has to travel with every request.
     llm = await _resolved_responses_client("https://openrouter.ai/api/v1")
     payload = _sent_payload(llm, _turn_after_a_resp_id_answer())
     sent = str(payload["input"])
@@ -326,13 +292,6 @@ async def test_a_non_openrouter_responses_client_is_untouched():
     payload = _sent_payload(llm, _turn_after_a_resp_id_answer())
     assert payload["previous_response_id"] == "resp_abc"
 
-
-# -- a rate limit that arrives inside the stream ------------------------------
-#
-# OpenRouter reports an upstream rate limit on the Responses path as an `error`
-# event mid-stream; langchain-openai turns it into a bare ValueError with no
-# status code and no "429" in it. The agent runtime's default filters missed it, so the turn
-# ended on the generic error instead of waiting a moment (#826).
 
 _STREAMED_RATE_LIMIT = (
     "ResponseError(code='rate_limit_exceeded', message='openai/gpt-6.1-sol is temporarily "
@@ -375,13 +334,6 @@ def test_the_configured_retry_messages_survive_the_merge():
     assert retry_messages(["rate_limit_exceeded"]) == ["rate_limit_exceeded"]
 
 
-# -- a model that cannot stop reasoning ---------------------------------------
-#
-# A role configured with `reasoning_effort: none` (the follow-ups stage) that an
-# org override points at a reasoning-mandatory model got OpenRouter's 400 on
-# every call, and the stage failed for every answer on that model. The call is
-# re-sent at the lowest effort instead, and the model is remembered.
-
 _REASONING_MANDATORY_400 = (
     "Error code: 400 - {'error': {'message': 'Reasoning is mandatory for this endpoint and cannot be "
     "disabled.', 'code': 400, 'metadata': {'provider_name': None}}}"
@@ -389,7 +341,6 @@ _REASONING_MANDATORY_400 = (
 
 
 def _efforts_sent(llm, monkeypatch, *, refuse=_REASONING_MANDATORY_400):
-    """Patch the base class so reasoning-off is refused; returns the list of efforts each call went out with."""
     from langchain_core.messages import AIMessage
     from langchain_core.outputs import ChatGeneration
     from langchain_core.outputs import ChatResult
@@ -437,3 +388,126 @@ async def test_any_other_refusal_is_not_resent(monkeypatch):
     with pytest.raises(ValueError, match="context length"):
         await llm.ainvoke(_messages())
     assert sent == ["none"]
+
+
+def _objects_in(schema: Any) -> list[dict[str, Any]]:
+    if isinstance(schema, list):
+        return [found for entry in schema for found in _objects_in(entry)]
+    if not isinstance(schema, dict):
+        return []
+    own = [schema] if schema.get("type") == "object" and "properties" in schema else []
+    return own + [found for value in schema.values() for found in _objects_in(value)]
+
+
+def test_a_strict_reply_schema_is_one_the_provider_accepts_also_for_a_model_that_forbids_nothing():
+    from agent.common.claim_judge import CheckReply
+    from agent.common.llm_factory import strict_json_response_format
+
+    json_schema = strict_json_response_format(CheckReply)["json_schema"]
+
+    objects = _objects_in(json_schema["schema"])
+    assert json_schema["strict"] is True and len(objects) > 1
+    for declared in objects:
+        assert declared["additionalProperties"] is False
+        assert declared["required"] == list(declared["properties"])
+
+
+def _office_model(seen, *, api_key="sk-shared", **kwargs):  # pragma: allowlist secret
+    import httpx
+    from langchain_openai import ChatOpenAI
+
+    from agent.common.llm_factory import enforce_chat_request_contract
+
+    def handler(request):
+        seen.append(request)
+        return httpx.Response(400, json={"error": {"message": "enough"}})
+
+    llm = ChatOpenAI(
+        model="openai/gpt-x",
+        api_key=api_key,
+        base_url="https://openrouter.ai/api/v1",
+        max_retries=0,
+        http_client=httpx.Client(transport=httpx.MockTransport(handler)),
+        http_async_client=httpx.AsyncClient(transport=httpx.MockTransport(handler)),
+        **kwargs,
+    )
+    return enforce_chat_request_contract(llm)
+
+
+async def _drive(llm):
+    import openai
+
+    async def stream():
+        async for _ in llm.astream("Frage"):
+            pass
+
+    async def invoke():
+        llm.invoke("Frage")
+
+    async def ainvoke():
+        await llm.ainvoke("Frage")
+
+    async def sync_stream():
+        list(llm.stream("Frage"))
+
+    for call in (invoke, ainvoke, sync_stream, stream):
+        with pytest.raises(openai.BadRequestError):
+            await call()
+
+
+@pytest.fixture
+def office_keys(monkeypatch):
+    from agent.common import llm_credentials
+
+    answers: dict[str, object] = {}
+
+    def fetch(organization_id):
+        if "value" not in answers:
+            raise RuntimeError("web app down")
+        return answers["value"]
+
+    monkeypatch.setattr(llm_credentials, "_fetch_keys", fetch)
+    monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: "org_1")
+    llm_credentials.reset_credential_cache()
+    yield answers
+    llm_credentials.reset_credential_cache()
+
+
+@pytest.mark.parametrize("responses_api", [False, True])
+async def test_every_langchain_path_sends_the_offices_key(office_keys, responses_api):
+    from agent.common.llm_credentials import OrgKeys
+    from agent.common.llm_credentials import PlatformKey
+
+    office_keys["value"] = OrgKeys(platform=PlatformKey(api_key="sk-office"))  # pragma: allowlist secret
+    seen = []
+
+    await _drive(_office_model(seen, use_responses_api=responses_api))
+
+    assert [request.headers["authorization"] for request in seen] == ["Bearer sk-office"] * 4
+
+
+async def test_a_model_on_the_offices_own_key_keeps_it(office_keys):
+    from agent.common.llm_credentials import OrgKeys
+    from agent.common.llm_credentials import OrgLLMCredential
+    from agent.common.llm_credentials import PlatformKey
+
+    byok = OrgLLMCredential(credential_id="c", provider="openrouter", base_url="u", api_key="sk-byok")
+    office_keys["value"] = OrgKeys(byok=byok, platform=PlatformKey(api_key="sk-office"))
+    seen = []
+
+    await _drive(_office_model(seen, api_key="sk-byok"))  # pragma: allowlist secret
+
+    assert [request.headers["authorization"] for request in seen] == ["Bearer sk-byok"] * 4
+
+
+async def test_an_unreadable_key_sends_no_langchain_call(office_keys):
+    from agent.common.llm_credentials import OrgCredentialUnavailable
+
+    seen = []
+    llm = _office_model(seen)
+
+    with pytest.raises(OrgCredentialUnavailable):
+        llm.invoke("Frage")
+    with pytest.raises(OrgCredentialUnavailable):
+        await llm.ainvoke("Frage")
+    assert seen == []

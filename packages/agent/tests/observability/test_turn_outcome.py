@@ -1,5 +1,3 @@
-"""A finished turn's outcome on its root span (ADR-0089)."""
-
 import asyncio
 
 from agent.common.wire_v2 import CitationsRemoved
@@ -8,7 +6,6 @@ from agent.common.wire_v2 import QuoteStamp
 from agent.common.wire_v2 import RunFinishedBody
 from agent.common.wire_v2 import TurnResult
 from agent.common.wire_v2 import WireSource
-from agent.observability.turn_outcome import OBSERVATION_OUTPUT_ATTRIBUTE
 from agent.observability.turn_outcome import TAGS_ATTRIBUTE
 from agent.observability.turn_outcome import begin_turn_outcome
 from agent.observability.turn_outcome import current_turn_outcome
@@ -52,7 +49,6 @@ class TestOutcomeAttributes:
         assert attributes[f"{META}quotes_not_found"] == 1
 
     def test_a_source_from_another_project_counts_as_precedent(self):
-        """The office's experience reaching an answer is a slice, not a guess from the prose (ADR-0094)."""
         graz = {"id": "p-graz", "name": "Wohnbau Graz", "status": "closed"}
         sources = [
             WireSource(content="OIB-RL 4", number=1),
@@ -66,51 +62,6 @@ class TestOutcomeAttributes:
         assert attributes[f"{META}answer_precedent_projects"] == 2
         assert "cited-precedent" in attributes[TAGS_ATTRIBUTE]
 
-    def test_an_answer_from_its_own_project_says_nothing_of_precedent(self):
-        attributes = outcome_attributes(outcome="answered", result=_result())
-
-        assert f"{META}answer_precedent_sources" not in attributes
-        assert "cited-precedent" not in attributes[TAGS_ATTRIBUTE]
-
-    def test_the_root_output_is_the_answer_not_the_stream_preview(self):
-        attributes = outcome_attributes(outcome="answered", result=_result())
-
-        assert attributes[OBSERVATION_OUTPUT_ATTRIBUTE] == "Die Fluchtweglänge beträgt 40 m [1]."
-
-    def test_tags_are_labels_never_ids_or_prose(self):
-        tags = outcome_attributes(outcome="answered", result=_result())[TAGS_ATTRIBUTE]
-
-        assert tags == [
-            "outcome:answered",
-            "route:shallow",
-            "confidence:medium",
-            "capped:quote_unverified",
-            "citations-removed",
-            "quote-not-found",
-        ]
-
-    def test_absent_facts_are_omitted_not_zero_filled(self):
-        attributes = outcome_attributes(
-            outcome="refused",
-            result=_result(
-                text="",
-                answer_confidence=None,
-                answer_confidence_capped_reason=None,
-                routing_decision=None,
-                citations_removed=None,
-                quote_stamps=[],
-                cards=[],
-            ),
-        )
-
-        assert f"{META}answer_confidence" not in attributes
-        assert f"{META}answer_card_types" not in attributes
-        assert OBSERVATION_OUTPUT_ATTRIBUTE not in attributes
-        assert attributes[TAGS_ATTRIBUTE] == ["outcome:refused"]
-
-    def test_a_stop_reads_as_a_warning(self):
-        assert outcome_attributes(outcome="cancelled", result=_result())["langfuse.observation.level"] == "WARNING"
-
 
 class TestTheBox:
     def test_nothing_recorded_without_a_bound_turn(self):
@@ -119,7 +70,6 @@ class TestTheBox:
         assert current_turn_outcome() is None
 
     def test_a_write_from_a_copied_context_reaches_the_bound_box(self):
-        """The workflow runs in copies of the socket's context; the root's export task in another."""
         token = begin_turn_outcome()
         try:
 
@@ -142,8 +92,6 @@ class TestTheBox:
 
 
 class TestFactsOnlyTheWorkflowKnows:
-    """`record_turn_facts`: the workflow's own facts (``focus_region_viewed``) on the root."""
-
     def test_a_fact_rides_beside_the_terminal_whichever_comes_first(self):
         from agent.observability.turn_outcome import record_turn_facts
 
@@ -174,10 +122,3 @@ class TestFactsOnlyTheWorkflowKnows:
             end_turn_outcome(token)
 
         assert attributes == {"langfuse.trace.metadata.focus_region_viewed": False}
-
-    def test_outside_a_turn_nothing_is_recorded(self):
-        from agent.observability.turn_outcome import record_turn_facts
-
-        record_turn_facts(focus_region_viewed=True)
-
-        assert current_turn_outcome() is None

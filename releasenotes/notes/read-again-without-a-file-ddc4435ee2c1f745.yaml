@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-09
+fixes:
+  - >
+    "Erneut lesen" on a document whose file was lost before the move to the
+    new file storage no longer answers that reading is busy. The document is
+    marked as missing its file, so you can upload it once more.

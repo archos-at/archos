@@ -1,54 +1,56 @@
 'use client'
 
-/**
- * Dev preview for the project Settings tier: the section nav and every section,
- * rendered through the REAL section organisms with a module-scope fetch shim
- * for what they load in the browser (roster, memory, uploads, summary).
- *
- *   /dev/settings            Overview (the bento dashboard)
- *   /dev/settings/members    Members
- *   /dev/settings/memory     Memory
- *   /dev/settings/usage      Usage & budget (`?blocked=project` shows the exhausted state)
- *   /dev/settings/documents  Documents & index
- *   /dev/settings/references Similar projects
- *
- * `?as=viewer` renders what a project viewer gets: no project menu, a read-only
- * memory, no reindex, and no Members or Usage section or tile at all.
- *
- * Not linked from anywhere; `app/dev/layout.tsx` 404s it outside development.
- */
-
 import type { JSX } from 'react'
 import { use } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
+import { ProjectSectionFrame, ProjectSectionTabs } from '@/components/shell/project-section-frame'
 import { SectionNav } from '@/components/shell/section-nav'
-import { Brain, FileStack, Gauge, GitCompareArrows, LayoutDashboard, Users } from 'lucide-react'
+import {
+  Brain,
+  FileStack,
+  Gauge,
+  GitCompareArrows,
+  LayoutDashboard,
+  Palette,
+  Sparkles,
+  Users,
+} from 'lucide-react'
 import { DocumentsSettings } from '@/features/projects/components/settings/documents-settings'
 import { ProjectOverview } from '@/features/projects/components/overview/project-overview'
-import { InboundMailAddressTile } from '@/features/inbound-mail/components/inbound-mail-address'
+import { InboundMailAddressRow } from '@/features/inbound-mail/components/inbound-mail-address'
+import type { InboundMailAddressView } from '@/lib/inbound-mail/inbound-mail-wire'
 import { MembersSettings } from '@/features/projects/components/settings/members-settings'
 import { MemorySettings } from '@/features/projects/components/settings/memory-settings'
-import {
-  UsageSettings,
-  type ProjectUsageView,
-} from '@/features/projects/components/settings/usage-settings'
+import { UsageSettings } from '@/features/projects/components/settings/usage-settings'
 import {
   visibleSettingsSections,
   type ProjectSettingsSectionKey,
 } from '@/features/projects/lib/settings-sections'
 import type { ProjectProfile } from '@/lib/project-profile/types'
+import type { ProjectUsage } from '@/lib/budgets/project-usage'
 import { FIXTURE_PROJECT_ID, FIXTURE_USER_ID, HISTORY } from '../../_fixtures/upload-batches'
 import { SIMILAR_PAGE } from '../../_fixtures/similar-projects'
 import { SimilarProjects } from '@/features/references/components/similar-projects'
-import { SimilarProjectsTile } from '@/features/projects/components/overview/similar-projects-tile'
+import { SimilarProjectsRow } from '@/features/projects/components/overview/section-rows'
 import { answerProjectRecord, useDevProjectRecord } from '../../_fixtures/project-record'
-import { ADDRESS_VARIANTS, fixtureAddressClient } from '../../inbound-mail/fixtures'
+import { answerDesignSystem } from '../../_fixtures/design-system'
+import { DesignSystemEditor } from '@/features/design-systems'
 
-const ADDRESS_CLIENT = fixtureAddressClient(ADDRESS_VARIANTS.manager)
+const MAIL_ADDRESS = 'project+wohnbau-mariahilf.k3x7q2m5p4ab@inbox.example.org'
+const MAIL_ADDRESS_VIEW: InboundMailAddressView = {
+  state: 'active',
+  address: MAIL_ADDRESS,
+  canManage: true,
+  lastReceivedAt: '2026-05-02T10:00:00Z',
+  receivedCount: 12,
+  droppedLast30Days: 0,
+  ownDomainVerifiedShare: null,
+  forwardedFrom: [],
+}
 
 const PROJECT_ID = FIXTURE_PROJECT_ID
 
-const fact = (value: string | number) => ({
+const fact = (value: string | number | string[]) => ({
   value,
   confidence: 'confirmed' as const,
   source: 'onboarding' as const,
@@ -57,10 +59,10 @@ const fact = (value: string | number) => ({
 
 const PROFILE: ProjectProfile = {
   facts: {
-    hauptnutzung: fact('residential'),
-    gebaeudeklasse: fact('GK4'),
-    escape_level: fact('<=11m'),
-    storeys_below_ground: fact(1),
+    'uses@bldg1': fact(['residential']),
+    'building_class@bldg1': fact(4),
+    'escape_level_m@bldg1': fact(9.5),
+    'storeys_below_ground@bldg1': fact(1),
   },
   goals: {},
   unknowns: ['Stellplatznachweis'],
@@ -86,7 +88,7 @@ const PROFILE_DATA = {
   },
 }
 
-const usage = (blocked: string | null): ProjectUsageView => ({
+const usage = (blocked: string | null): ProjectUsage => ({
   unit: 'credit',
   day: { amount: blocked ? 40 : 12.4, events: 18 },
   month: { amount: 286.5, events: 412 },
@@ -95,18 +97,19 @@ const usage = (blocked: string | null): ProjectUsageView => ({
     { model: 'openai/text-embedding-3-large', month: { amount: 51.8, events: 96 } },
     { model: 'anthropic/claude-haiku-5-5', month: { amount: 20.5, events: 36 } },
   ],
-  projectLimit: { dailyLimit: 40, monthlyLimit: 600 },
-  orgLimit: { dailyLimit: 200, monthlyLimit: 4000 },
+  projectLimit: { unit: 'credit', dailyLimit: 40, monthlyLimit: 600 },
+  orgLimit: { unit: 'credit', dailyLimit: 200, monthlyLimit: 4000 },
   blockedScope:
     blocked === 'project' ? 'project' : blocked === 'organization' ? 'organization' : null,
 })
+
+const MEMORY = { count: 1, toReview: 0, shown: [{ id: 'mem1', content: 'Bauherr bevorzugt Sichtbeton an der Nordfassade.', pinned: true }] }
 
 const ACTIVITY = {
   questionsThisMonth: 84,
   peopleThisMonth: 5,
   daily: Array.from({ length: 30 }, (_, i) => ({
     day: new Date(Date.UTC(2026, 8, 10 + i)).toISOString().slice(0, 10),
-    // Weekdays busy, weekends near silent, a submission crunch in the middle.
     questions:
       (i + 3) % 7 < 5 ? 2 + ((i * 5) % 6) + (i > 12 && i < 20 ? 5 : 0) : i % 3 === 0 ? 1 : 0,
   })),
@@ -136,7 +139,7 @@ const OVERVIEW_DATA = {
       filename: 'Einreichplan_GR_EG.pdf',
       fileSize: 2_100_000,
       contentType: 'application/pdf',
-      status: 'ready',
+      status: 'completed',
       createdAt: new Date('2026-10-08T14:00:00Z'),
     },
     {
@@ -144,7 +147,7 @@ const OVERVIEW_DATA = {
       filename: 'Bebauungsplan_7B.pdf',
       fileSize: 890_000,
       contentType: 'application/pdf',
-      status: 'ready',
+      status: 'completed',
       createdAt: new Date('2026-10-07T12:00:00Z'),
     },
     {
@@ -152,7 +155,7 @@ const OVERVIEW_DATA = {
       filename: 'Statik_Vorbemessung.xlsx',
       fileSize: 120_000,
       contentType: 'application/vnd.ms-excel',
-      status: 'ready',
+      status: 'completed',
       createdAt: new Date('2026-10-03T09:00:00Z'),
     },
   ],
@@ -166,15 +169,15 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url =
         typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-      // Reads of this fixture project only: a write, or another project's read,
-      // reaches the real route, so the shim never swallows work it does not own.
       const read = (init?.method ?? (input instanceof Request ? input.method : 'GET')) === 'GET'
-      // The Steckbrief's reads and writes both: the fixture keeps the edits.
       const projectRecord = await answerProjectRecord(PROJECT_ID, url, init)
       if (projectRecord) return projectRecord
+      const designSystem = await answerDesignSystem(PROJECT_ID, url, init)
+      if (designSystem) return designSystem
       if (read && url === `/api/projects/${PROJECT_ID}/uploads`)
         return Response.json({ uploads: HISTORY })
-      if (read && url === `/api/projects/${PROJECT_ID}/members`) {
+      if (read && url.endsWith('/inbound-mail-address')) return Response.json(MAIL_ADDRESS_VIEW)
+      if (read && url.startsWith(`/api/projects/${PROJECT_ID}/members`)) {
         return Response.json({
           members: [
             {
@@ -215,7 +218,6 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
           ],
         })
       }
-      // Summary auto-generate / profile patches — no-op for the preview.
       if (/\/(generate-summary|profile\/patches)$/.test(url)) return Response.json({})
       return real(input, init)
     }
@@ -226,8 +228,10 @@ const ICONS = {
   overview: LayoutDashboard,
   members: Users,
   memory: Brain,
+  skills: Sparkles,
   usage: Gauge,
   documents: FileStack,
+  design: Palette,
   references: GitCompareArrows,
 } as const
 
@@ -235,8 +239,10 @@ const LABELS: Record<ProjectSettingsSectionKey, string> = {
   overview: 'Overview',
   members: 'Members',
   memory: 'Memory',
+  skills: 'Skills',
   usage: 'Usage & budget',
   documents: 'Documents & index',
+  design: 'Appearance',
   references: 'Similar projects',
 }
 
@@ -264,24 +270,27 @@ export default function SettingsDevPage({
   }))
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 py-8 md:px-8" data-testid="settings-preview">
-      <h1 className="mb-6 text-xl font-medium">Overview</h1>
-      <div className="flex flex-col gap-6">
-        <div>
+    <main className="bg-background h-dvh" data-testid="settings-preview">
+      <ProjectSectionFrame projectId={PROJECT_ID} projectName="Wohnbau Mariahilf" pathname={`/app/projects/${PROJECT_ID}/settings`}>
+      <div className="listing-container flex flex-col gap-6 px-4 py-6 md:px-8 md:py-8">
+        <ProjectSectionTabs>
           <SectionNav
             label="Project settings"
             items={items}
             rootHref="/dev/settings"
             pillId="dev-settings-pill"
             orientation="tabs"
+            track
+            wordsOnPhone
           />
-        </div>
+        </ProjectSectionTabs>
         <div className="min-w-0">
           {current === 'overview' && (
             <ProjectOverview
               data={OVERVIEW_DATA}
               activity={ACTIVITY}
               usage={admin ? usage(search.get('blocked')) : null}
+              memory={MEMORY}
               access={{
                 manage: admin,
                 changeStatus: admin,
@@ -290,12 +299,11 @@ export default function SettingsDevPage({
                 manageMembers: admin,
               }}
               projectRecord={{ ...projectRecord, canEdit: admin, canErase: admin }}
-              // The project's mail address, as a reader who may decide its mail sees it (here: whoever administers).
               inboundMailAddress={
-                admin ? <InboundMailAddressTile projectId={OVERVIEW_DATA.id} projectName="Wohnbau Mariahilf" client={ADDRESS_CLIENT} /> : undefined
+                admin ? <InboundMailAddressRow projectId={OVERVIEW_DATA.id} projectName="Wohnbau Mariahilf" address={MAIL_ADDRESS} /> : undefined
               }
               similar={
-                <SimilarProjectsTile
+                <SimilarProjectsRow
                   page={SIMILAR_PAGE}
                   href={`/dev/settings/references${suffix}`}
                 />
@@ -310,9 +318,11 @@ export default function SettingsDevPage({
             <UsageSettings
               projectId={PROJECT_ID}
               usage={usage(search.get('blocked'))}
+              activity={ACTIVITY}
               canEditLimit={admin}
             />
           )}
+          {current === 'design' && <DesignSystemEditor projectId={PROJECT_ID} canManage={admin} designsInChat />}
           {current === 'references' && <SimilarProjects projectId={PROJECT_ID} page={SIMILAR_PAGE} />}
           {current === 'documents' && (
             <DocumentsSettings
@@ -324,6 +334,7 @@ export default function SettingsDevPage({
           )}
         </div>
       </div>
+      </ProjectSectionFrame>
     </main>
   )
 }

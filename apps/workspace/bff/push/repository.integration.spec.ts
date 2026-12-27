@@ -4,8 +4,7 @@
  * Push subscriptions against a REAL Postgres (migration 0147, ADR-0112), through
  * the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/push/repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/push/repository.integration.spec.ts
  *
  * The unit specs use an in-memory table; these prove the SQL the privacy claims
  * rest on: another organization cannot read, remove or refresh a device; an
@@ -17,7 +16,6 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const ORG = `org_push_${Date.now()}`
@@ -45,7 +43,7 @@ describe.skipIf(!url)('push subscriptions against Postgres', () => {
   })
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
@@ -97,12 +95,10 @@ describe.skipIf(!url)('push subscriptions against Postgres', () => {
 
   it('moves a browser to whoever registered it last, across people and organizations', async () => {
     await as(ORG, () => repo.upsertSubscription(values(ORG, CAROL, 'shared')))
-    // Bert, in another office, turns notifications on in the same browser.
     expect(await as(OTHER_ORG, () => repo.claimEndpoint(OTHER_ORG, BERT, values(ORG, CAROL, 'shared').endpoint))).toBe(1)
     await as(OTHER_ORG, () => repo.upsertSubscription(values(OTHER_ORG, BERT, 'shared')))
     expect(await as(ORG, () => repo.userIdsWithSubscription(ORG, [CAROL]))).toEqual(new Set())
     expect(await as(OTHER_ORG, () => repo.userIdsWithSubscription(OTHER_ORG, [BERT]))).toEqual(new Set([BERT]))
-    // Claiming one's own endpoint takes nothing.
     expect(await as(OTHER_ORG, () => repo.claimEndpoint(OTHER_ORG, BERT, values(OTHER_ORG, BERT, 'shared').endpoint))).toBe(0)
   })
 
@@ -132,7 +128,6 @@ describe.skipIf(!url)('push subscriptions against Postgres', () => {
     await expect(
       as(ORG, () => repo.upsertSubscription({ ...values(ORG, ANNA, 'http'), endpoint: 'http://fcm.googleapis.com/x' }))
     ).rejects.toThrow()
-    // A host the sender's url.parse reads as 169.254.169.254, whatever wrote it.
     for (const char of [';', '{', '`', '"', "'", '@', ':8443']) {
       await expect(
         as(ORG, () =>

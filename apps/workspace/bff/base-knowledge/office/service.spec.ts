@@ -1,71 +1,98 @@
-/**
- * The office's base-knowledge service (ADR-0163) over mocked repositories: who
- * may do what, that a proposal merges the reading with what a caller read, that
- * a licensed copy needs the attestation, that confirming checks it, that removal
- * runs the office shelf's own delete, and that the flag gates the turn.
- */
-
+// @vitest-environment node
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/project-intake/setup-records', async () => ({
-  // The records an operator publishes for Austria, as `readSetupRecords` hands them over (the database read is its own spec).
   readSetupRecords: async () => (await import('@/lib/project-intake/at-setup.fixtures')).AT_SETUP_RECORDS,
 }))
 vi.mock('../store/repository', () => ({
+  deleteDocumentEntry: vi.fn(),
   documentHasEntry: vi.fn(async () => false),
   insertCopyCheck: vi.fn(),
   insertProposedEntry: vi.fn(async () => ({ workId: 'work_1', editionId: 'edition_1', copyId: 'manifestation_1' })),
   readOfficeEntries: vi.fn(async () => []),
+  relistDocumentEntry: vi.fn(async () => true),
+  unlistDocumentEntry: vi.fn(),
   writeConfirmedValues: vi.fn(),
+  writeProposedValues: vi.fn(),
+}))
+const licenceStep = vi.hoisted(() => ({ ask: false }))
+vi.mock('@/lib/base-knowledge/wire/licence-step', () => ({
+  get ASK_FOR_LICENCE() {
+    return licenceStep.ask
+  },
 }))
 vi.mock('./repository', () => ({
-  readShelfDocument: vi.fn(),
-  shelfNameHasEntry: vi.fn(async () => false),
   visibleOfficeDocuments: vi.fn(),
 }))
-vi.mock('./mark', () => ({ markCopyPoints: vi.fn(async () => true) }))
-vi.mock('../http/idempotency', () => ({ forgetKeysFor: vi.fn(async () => true) }))
-vi.mock('./text-effects', () => ({ withholdText: vi.fn(async () => true), releaseText: vi.fn() }))
+vi.mock('./folder-norms-repository', () => ({ keepAsOrdinaryFiles: vi.fn(), forgetOrdinaryKeeps: vi.fn() }))
+vi.mock('@/lib/sharing/directory', () => ({ loadOrganizationDirectory: vi.fn(async () => new Map([['user-1', { name: 'Anna Berger' }]])) }))
+vi.mock('./territory-choices', () => ({ territoryChoices: vi.fn(async () => [{ id: 'AT', label: null }, { id: 'AT-9', label: 'Wien' }]) }))
+vi.mock('./folders', () => ({
+  isStandardsFolder: vi.fn(async (_session: unknown, folderId: string) => folderId === 'folder-brandschutz'),
+  standardsFolderRows: vi.fn(async () => ({
+    root: { id: 'folder-root', parentId: null, name: 'Grundlagen des Büros', path: 'Grundlagen des Büros' },
+    folders: [{ id: 'folder-brandschutz', parentId: 'folder-root', name: 'Brandschutz', path: 'Grundlagen des Büros/Brandschutz' }],
+  })),
+  standardsRoot: vi.fn(async () => ({ id: 'folder-root' })),
+}))
+vi.mock('../platform/office-read', () => ({ PLATFORM_RECORDS_KNOWLEDGE: { listedNotHeld: vi.fn(), directivesFor: vi.fn() } }))
+vi.mock('./text-effects', () => ({ withholdText: vi.fn(async () => true), declareTextUse: vi.fn(async () => true) }))
+vi.mock('@/lib/documents/move-to-folder', () => ({ moveDocumentToFolder: vi.fn(async () => ({ ok: true, document: { id: 'doc-1', folderId: null } })) }))
+vi.mock('../store/office-editions', () => ({ insertEditionOfWork: vi.fn(), deleteWorkIfUnused: vi.fn(async () => true) }))
 vi.mock('@/lib/office-shelf/service', () => ({ deleteOfficeShelfDocument: vi.fn(), uploadOfficeShelfDocument: vi.fn() }))
 vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({ shelfReaderFor: vi.fn(async () => ({ kind: 'member', userId: 'user-1' })) }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn(async () => true) }))
 vi.mock('@/lib/projects/repository', () => ({ findProjectProfileInOrg: vi.fn(async () => null) }))
+vi.mock('../context/service', () => ({ knowledgeContextForTurn: vi.fn(async () => ({ uses: [], date: '2026-11-19' })) }))
 vi.mock('@/lib/authz/feature-flags', async (original) => ({
   ...(await original<typeof import('@/lib/authz/feature-flags')>()),
   isFeatureEnabled: vi.fn((session: { featureFlags: string[] | null }, flag: string) => session.featureFlags?.includes(flag) ?? false),
 }))
 
-import { ConflictError, ForbiddenError, UnprocessableError } from '@/lib/api/errors'
+import { ConflictError, ForbiddenError, NotFoundError, UnprocessableError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { ORG_PERMISSIONS } from '@/lib/authz/permissions'
 import { deleteOfficeShelfDocument, uploadOfficeShelfDocument } from '@/lib/office-shelf/service'
 import { findProjectProfileInOrg } from '@/lib/projects/repository'
+import { knowledgeContextForTurn } from '../context/service'
+import type { KnowledgeContext } from '../context/wire'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
+import { moveDocumentToFolder } from '@/lib/documents/move-to-folder'
+import { deleteWorkIfUnused, insertEditionOfWork } from '../store/office-editions'
 import {
+  deleteDocumentEntry,
   documentHasEntry,
   insertProposedEntry,
   readOfficeEntries,
+  relistDocumentEntry,
+  unlistDocumentEntry,
   writeConfirmedValues,
+  writeProposedValues,
   type StoredEntry,
 } from '../store/repository'
-import { markCopyPoints } from './mark'
-import { readShelfDocument, shelfNameHasEntry, visibleOfficeDocuments } from './repository'
-import { STUB_PLATFORM_KNOWLEDGE, usePlatformKnowledge } from '../platform'
-import { releaseText, withholdText } from './text-effects'
-import { forgetKeysFor } from '../http/idempotency'
+import { forgetOrdinaryKeeps, keepAsOrdinaryFiles } from './folder-norms-repository'
+import { visibleOfficeDocuments } from './repository'
+import { PLATFORM_RECORDS_KNOWLEDGE } from '../platform/office-read'
+import { declareTextUse, withholdText } from './text-effects'
 import {
   baseKnowledgeForTurn,
   confirmBaseKnowledge,
+  heldWorksOf,
+  getBaseKnowledgeEntry,
   listBaseKnowledge,
-  proposeBaseKnowledge,
+  recordProposal,
   removeBaseKnowledge,
+  relistBaseKnowledge,
+  reviseProposal,
   setBaseKnowledgeLicence,
+  unlistBaseKnowledge,
   updateBaseKnowledge,
   uploadBaseKnowledge,
 } from './service'
 import { updateEntryBodySchema } from '../wire'
 import { baseKnowledgeOperations } from '@/lib/agent-api/catalog/base-knowledge'
+import { rowOfferedTo } from '@/lib/agent-api/exposure'
 import { BASE_KNOWLEDGE_EXPOSURE } from '@/lib/agent-api/exposure-base-knowledge'
 
 const MANAGER: AuthorizedSession = {
@@ -81,11 +108,27 @@ const MANAGER: AuthorizedSession = {
 }
 const MEMBER: AuthorizedSession = { ...MANAGER, permissions: [] }
 
-const DOCUMENT = { id: 'doc-1', fileName: 'ÖNORM B 1600.pdf', collectionName: 'archiv_org-1', storedName: 'ÖNORM B 1600.pdf' }
+const VIA = { workId: 'work:oib-rl-4', designation: 'OIB-RL 4', editionLabel: '2023', provision: null }
+const bindsOn = (date: string, ...norms: [string, string][]) =>
+  ({
+    date,
+    uses: norms.map(([designation, editionLabel]) => ({
+      role: 'binding',
+      via: 'relation',
+      workId: `work:${designation}`,
+      editionId: `edition:${designation}:${editionLabel}`,
+      designation,
+      editionLabel,
+      route: VIA,
+    })),
+  }) as unknown as KnowledgeContext
+
+const DOCUMENT = { id: 'doc-1', fileName: 'ÖNORM B 1600.pdf', folderId: null }
 
 function stored(overrides: Partial<StoredEntry> = {}): StoredEntry {
   return {
     workId: 'work_1',
+    workStandsAlone: false,
     editionId: 'edition_1',
     copyId: 'manifestation_1',
     documentId: 'doc-1',
@@ -100,6 +143,8 @@ function stored(overrides: Partial<StoredEntry> = {}): StoredEntry {
       designation: 'ÖNORM B 1600:2017',
       editionLabel: '2017-04-01',
       issuedOn: '2017-04-01',
+      inForceFrom: null,
+      inForceTo: null,
       territoryIds: [],
       issuer: 'Austrian Standards',
       addressees: [],
@@ -111,19 +156,21 @@ function stored(overrides: Partial<StoredEntry> = {}): StoredEntry {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  licenceStep.ask = false
   vi.mocked(visibleOfficeDocuments).mockResolvedValue(new Map([['doc-1', DOCUMENT]]))
   vi.mocked(readOfficeEntries).mockResolvedValue([stored()])
   vi.mocked(documentHasEntry).mockResolvedValue(false)
   vi.mocked(isOrgFeatureEnabled).mockResolvedValue(true)
-  // The platform's records are their own spec's (`platform/*.integration.spec.ts`); here the platform answers nothing.
-  usePlatformKnowledge(STUB_PLATFORM_KNOWLEDGE)
+  vi.mocked(PLATFORM_RECORDS_KNOWLEDGE.listedNotHeld).mockResolvedValue([])
+  vi.mocked(PLATFORM_RECORDS_KNOWLEDGE.directivesFor).mockResolvedValue([])
+  vi.mocked(knowledgeContextForTurn).mockResolvedValue(bindsOn('2026-11-19'))
 })
 
 describe('who may do what', () => {
   it('lets any member read and only a shelf manager write', async () => {
     const list = await listBaseKnowledge(MEMBER)
     expect(list.canManage).toBe(false)
-    expect(list.entries.map((entry) => entry.id)).toEqual(['work_1'])
+    expect(list.entries.map((entry) => entry.id)).toEqual(['edition_1'])
     await expect(confirmBaseKnowledge(MEMBER, 'work_1', {})).rejects.toBeInstanceOf(ForbiddenError)
   })
 
@@ -135,8 +182,7 @@ describe('who may do what', () => {
 
 describe('proposing', () => {
   it('takes what the caller read over what the reading guessed, and says whose values they are', async () => {
-    vi.mocked(readShelfDocument).mockResolvedValue({ ...DOCUMENT, fileName: 'scan.pdf' })
-    await proposeBaseKnowledge(MANAGER, { documentId: 'doc-1', designation: 'ÖNORM B 1600:2017', editionLabel: '2017-04-01' }, 'agent')
+    await recordProposal(MANAGER, { documentId: 'doc-1', designation: 'ÖNORM B 1600:2017', editionLabel: '2017-04-01' }, 'scan.pdf', 'agent')
     expect(insertProposedEntry).toHaveBeenCalledWith(
       'doc-1',
       expect.objectContaining({ designation: 'ÖNORM B 1600:2017', editionLabel: '2017-04-01', title: 'scan' }),
@@ -144,27 +190,9 @@ describe('proposing', () => {
     )
   })
 
-  it('takes a licensed copy’s passages out of the index at once: metadata-only until the AI statement', async () => {
-    vi.mocked(readShelfDocument).mockResolvedValue({ ...DOCUMENT, fileName: 'ÖNORM B 1600.pdf' })
-    await proposeBaseKnowledge(MANAGER, { documentId: 'doc-1', licenceClass: 'licensed' })
-    expect(withholdText).toHaveBeenCalledWith(MANAGER, 'doc-1')
-  })
-
-  it('holds even a public copy’s text until a person confirms it, and proposes from the file name alone', async () => {
-    vi.mocked(readShelfDocument).mockResolvedValue({ ...DOCUMENT, fileName: 'MA37_Weisung.pdf' })
-    await proposeBaseKnowledge(MANAGER, { documentId: 'doc-1' })
-    expect(withholdText).toHaveBeenCalledWith(MANAGER, 'doc-1')
-    expect(insertProposedEntry).toHaveBeenCalledWith(
-      'doc-1',
-      expect.objectContaining({ designation: null, kind: 'authority_directive' }),
-      expect.anything(),
-    )
-  })
-
   it('refuses a second entry for one document', async () => {
-    vi.mocked(readShelfDocument).mockResolvedValue({ ...DOCUMENT, fileName: 'scan.pdf' })
     vi.mocked(documentHasEntry).mockResolvedValue(true)
-    await expect(proposeBaseKnowledge(MANAGER, { documentId: 'doc-1' })).rejects.toBeInstanceOf(ConflictError)
+    await expect(recordProposal(MANAGER, { documentId: 'doc-1' }, 'scan.pdf', 'reading')).rejects.toBeInstanceOf(ConflictError)
   })
 })
 
@@ -178,7 +206,7 @@ describe('uploading as base knowledge', () => {
     vi.mocked(uploadOfficeShelfDocument).mockImplementation(async (_session, _file, _request, input) => {
       await input?.beforeDispatch?.('doc-1')
       order.push('dispatch')
-      return { documentId: 'doc-1', jobId: null, status: 'stored', filename: 'ÖNORM B 1600.pdf' }
+      return { documentId: 'doc-1', status: 'stored', filename: 'ÖNORM B 1600.pdf' }
     })
     const file = new File(['%PDF'], 'ÖNORM B 1600.pdf', { type: 'application/pdf' })
     await uploadBaseKnowledge(MANAGER, file, new Request('http://localhost/api/base-knowledge/upload'))
@@ -186,33 +214,174 @@ describe('uploading as base knowledge', () => {
     expect(insertProposedEntry).toHaveBeenCalledWith(
       'doc-1',
       expect.objectContaining({ designation: 'ÖNORM B 1600', kind: 'technical_standard' }),
-      expect.objectContaining({ provenance: { proposedBy: 'reading' } }),
+      expect.objectContaining({ provenance: { proposedBy: 'reading', filedFrom: { folderId: null, upload: true } } }),
     )
   })
 
-  it('refuses a name a recorded copy already holds before writing any bytes', async () => {
-    vi.mocked(shelfNameHasEntry).mockResolvedValueOnce(true)
-    const upload = uploadBaseKnowledge(MANAGER, new File(['%PDF'], 'ÖNORM B 1600.pdf'), new Request('http://localhost/x'))
-    await expect(upload).rejects.toBeInstanceOf(ConflictError)
-    expect(uploadOfficeShelfDocument).not.toHaveBeenCalled()
+  it('keeps on the proposal what the cover page said, its values over the file name’s', async () => {
+    vi.mocked(insertProposedEntry).mockResolvedValue({ workId: 'work_1', editionId: 'edition_1', copyId: 'manifestation_1' })
+    const cover = {
+      read: { designation: 'cover', editionLabel: 'cover', title: 'cover' },
+      overrode: [{ field: 'editionLabel', fileName: '2017-04-01' }],
+      replaces: [{ designation: 'ÖNORM B 1600', editionLabel: '2017-04-01' }],
+    } as const
+    await recordProposal(
+      MANAGER,
+      { documentId: 'doc-1', designation: 'ÖNORM B 1600', editionLabel: '2023-02-01', issuedOn: '2023-02-01', title: 'Barrierefreies Bauen' },
+      'OENORM_B_1600_2017-04-01.pdf',
+      'reading',
+      undefined,
+      { filedFrom: { folderId: null }, cover: { ...cover, overrode: [...cover.overrode], replaces: [...cover.replaces] } },
+    )
+    expect(insertProposedEntry).toHaveBeenCalledWith(
+      'doc-1',
+      expect.objectContaining({ editionLabel: '2023-02-01', issuedOn: '2023-02-01', title: 'Barrierefreies Bauen' }),
+      expect.objectContaining({ provenance: { proposedBy: 'reading', filedFrom: { folderId: null }, cover } }),
+    )
   })
 
-  it('proposes the stored document when the shelf already held these bytes', async () => {
-    vi.mocked(uploadOfficeShelfDocument).mockResolvedValue({
-      documentId: 'doc-1',
-      jobId: null,
-      status: 'uploaded',
-      filename: 'ÖNORM B 1600.pdf',
-      unchanged: true,
+})
+
+describe('a new edition of a held work', () => {
+  it('starts from its own file and none of the earlier edition’s dates', async () => {
+    const earlier = stored({ confirmed: true, values: { ...stored().values, inForceFrom: '2017-04-01', inForceTo: '2030-01-01' } })
+    vi.mocked(insertEditionOfWork).mockResolvedValue({ workId: 'work_1', editionId: 'edition_2', copyId: 'manifestation_2' })
+    vi.mocked(uploadOfficeShelfDocument).mockImplementation(async (_session, _file, _request, input) => {
+      await input?.beforeDispatch?.('doc-2')
+      return { documentId: 'doc-2', status: 'stored', filename: 'OENORM_B_1600_2023-02-01.pdf' }
     })
-    vi.mocked(readShelfDocument).mockResolvedValue({ ...DOCUMENT, fileName: 'ÖNORM B 1600.pdf' })
-    await uploadBaseKnowledge(MANAGER, new File(['%PDF'], 'ÖNORM B 1600.pdf'), new Request('http://localhost/x'))
-    expect(insertProposedEntry).toHaveBeenCalled()
-    expect(withholdText).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    vi.mocked(readOfficeEntries).mockResolvedValue([earlier, stored({ editionId: 'edition_2' })])
+    await uploadBaseKnowledge(MANAGER, new File(['%PDF'], 'OENORM_B_1600_2023-02-01.pdf'), new Request('http://localhost/x'), { editionOf: earlier })
+
+    expect(insertEditionOfWork).toHaveBeenCalledWith(
+      'doc-2',
+      earlier,
+      expect.objectContaining({ editionLabel: '2023-02-01', issuedOn: '2023-02-01', inForceFrom: null, inForceTo: null }),
+      expect.anything(),
+    )
+  })
+})
+
+describe('where an upload lands', () => {
+  it('files into the base-knowledge root when no folder is given', async () => {
+    vi.mocked(uploadOfficeShelfDocument).mockImplementation(async (_session, _file, _request, input) => {
+      await input?.beforeDispatch?.('doc-1')
+      return { documentId: 'doc-1', status: 'stored', filename: 'a.pdf' }
+    })
+    await uploadBaseKnowledge(MANAGER, new File(['%PDF'], 'a.pdf'), new Request('http://localhost/x'))
+    expect(uploadOfficeShelfDocument).toHaveBeenCalledWith(MANAGER, expect.anything(), expect.anything(), expect.objectContaining({ folderId: 'folder-root' }))
+  })
+
+  it('refuses a folder outside the base knowledge before writing any bytes', async () => {
+    const upload = uploadBaseKnowledge(MANAGER, new File(['%PDF'], 'a.pdf'), new Request('http://localhost/x'), { folderId: 'folder-letters' })
+    await expect(upload).rejects.toBeInstanceOf(UnprocessableError)
+    expect(uploadOfficeShelfDocument).not.toHaveBeenCalled()
+  })
+})
+
+describe('listing', () => {
+  const confirmed = (id: string, documentId: string, lastCheck: StoredEntry['lastCheck']) =>
+    stored({ workId: id, editionId: id, documentId, confirmed: true, provenance: { proposedBy: 'person', confirmedBy: 'user-1' }, lastCheck })
+
+  beforeEach(() => {
+    const fresh = { checkedAt: new Date().toISOString(), checkedBy: 'user-1', result: 'current' as const, note: null }
+    vi.mocked(readOfficeEntries).mockResolvedValue([
+      confirmed('work_fresh', 'doc-fresh', fresh),
+      stored({ workId: 'work_proposed', editionId: 'work_proposed', documentId: 'doc-proposed' }),
+      confirmed('work_due', 'doc-due', null),
+    ])
+    vi.mocked(visibleOfficeDocuments).mockResolvedValue(
+      new Map([
+        ['doc-fresh', { ...DOCUMENT, id: 'doc-fresh', folderId: 'folder-brandschutz' }],
+        ['doc-proposed', { ...DOCUMENT, id: 'doc-proposed', folderId: 'folder-root' }],
+        ['doc-due', { ...DOCUMENT, id: 'doc-due', folderId: null }],
+      ]),
+    )
+  })
+
+  it('puts what needs a person first and counts what needs what', async () => {
+    const list = await listBaseKnowledge(MEMBER)
+    expect(list.entries.map((entry) => entry.id)).toEqual(['work_proposed', 'work_due', 'work_fresh'])
+    expect(list.counts).toEqual({ all: 3, proposed: 1, newerEdition: 0, checkDue: 1, metadataOnly: 0 })
+    expect(list.entries[2]).toMatchObject({ folderId: 'folder-brandschutz', confirmedByName: 'Anna Berger' })
+  })
+
+  it('narrows to a folder with its subfolders, counting only there', async () => {
+    const list = await listBaseKnowledge(MEMBER, { folderId: 'folder-root' })
+    expect(list.entries.map((entry) => entry.id)).toEqual(['work_proposed', 'work_fresh'])
+    expect(list.counts.all).toBe(2)
+  })
+
+  it('narrows by attention without changing the counts', async () => {
+    const list = await listBaseKnowledge(MEMBER, { attention: 'check_due' })
+    expect(list.entries.map((entry) => entry.id)).toEqual(['work_due'])
+    expect(list.counts.all).toBe(3)
+  })
+
+  it('takes the Stand of a work from the edition the resolver names as binding at the office’s home, and asks no check for it', async () => {
+    vi.mocked(knowledgeContextForTurn).mockResolvedValue(bindsOn('2026-11-19', ['ÖNORM B 1600', '2023-02-01'], ['ÖNORM B 3806', '2023-03-01']))
+    const listed = (id: string, designation: string, editionLabel: string) =>
+      stored({
+        workId: id,
+        editionId: id,
+        documentId: `doc-${id}`,
+        confirmed: true,
+        provenance: { proposedBy: 'person', confirmedBy: 'user-1' },
+        values: { ...stored().values, designation, editionLabel, issuedOn: editionLabel },
+      })
+    vi.mocked(readOfficeEntries).mockResolvedValue([
+      listed('b1600', 'ÖNORM B 1600:2017', '2017-04-01'),
+      listed('b3806', 'ÖNORM B 3806:2023', '2023-03-01'),
+      listed('rvs', 'RVS Garagen', '2023-01-01'),
+    ])
+    vi.mocked(visibleOfficeDocuments).mockResolvedValue(
+      new Map(['b1600', 'b3806', 'rvs'].map((id) => [`doc-${id}`, { ...DOCUMENT, id: `doc-${id}` }])),
+    )
+    const list = await listBaseKnowledge(MEMBER)
+    expect(knowledgeContextForTurn).toHaveBeenCalledWith('org-1', null, undefined, null, 'operation')
+    const via = { designation: 'OIB-RL 4', editionLabel: '2023' }
+    expect(Object.fromEntries(list.entries.map((entry) => [entry.id, entry.binding]))).toEqual({
+      b1600: { editionLabel: '2023-02-01', startsOn: '2023-02-01', via, held: false, newer: true },
+      b3806: { editionLabel: '2023-03-01', startsOn: '2023-03-01', via, held: true, newer: false },
+      rvs: null,
+    })
+    expect(list.entries.map((entry) => entry.id)).toEqual(['b1600', 'rvs', 'b3806'])
+    expect(list.counts).toMatchObject({ newerEdition: 1, checkDue: 1 })
+    expect((await listBaseKnowledge(MEMBER, { attention: 'newer_edition' })).entries.map((entry) => entry.id)).toEqual(['b1600'])
+  })
+
+  it('shows no binding information, and changes nothing, where the resolver names none', async () => {
+    vi.mocked(readOfficeEntries).mockResolvedValue([stored({ confirmed: true })])
+    vi.mocked(visibleOfficeDocuments).mockResolvedValue(new Map([['doc-1', DOCUMENT]]))
+    const list = await listBaseKnowledge(MEMBER)
+    expect(list.entries.map((entry) => entry.binding)).toEqual([null])
+    expect(list.counts).toMatchObject({ newerEdition: 0, checkDue: 1 })
+  })
+
+  it('reads no knowledge context for an office without a confirmed norm', async () => {
+    vi.mocked(readOfficeEntries).mockResolvedValue([stored()])
+    await listBaseKnowledge(MEMBER)
+    expect(knowledgeContextForTurn).not.toHaveBeenCalled()
+  })
+})
+
+describe('the works an office holds, for the Postfach', () => {
+  it('groups the confirmed editions it may read by work, and leaves out a proposal and a norm without a designation', async () => {
+    vi.mocked(readOfficeEntries).mockResolvedValue([
+      stored({ editionId: 'edition_2023', confirmed: true, values: { ...stored().values, editionLabel: '2023-02-01', issuedOn: '2023-02-01' } }),
+      stored({ editionId: 'edition_2015', confirmed: true, values: { ...stored().values, editionLabel: '2015-01-01', issuedOn: '2015-01-01' } }),
+      stored({ workId: 'work_proposed', editionId: 'edition_proposed' }),
+      stored({ workId: 'work_plain', editionId: 'edition_plain', confirmed: true, values: { ...stored().values, designation: null } }),
+    ])
+    expect((await heldWorksOf('org-1')).map((editions) => editions.map((entry) => entry.editionId))).toEqual([['edition_2023', 'edition_2015']])
   })
 })
 
 describe('confirming', () => {
+  beforeEach(() => {
+    licenceStep.ask = true
+  })
+
   it('needs the licence attestation for a licensed copy', async () => {
     await expect(confirmBaseKnowledge(MANAGER, 'work_1', {})).rejects.toBeInstanceOf(UnprocessableError)
     expect(writeConfirmedValues).not.toHaveBeenCalled()
@@ -238,12 +407,6 @@ describe('confirming', () => {
     expect(entry).toMatchObject({ proposedBy: 'agent', confirmedBy: 'user-1' })
   })
 
-  it('names nobody as confirming a proposal', async () => {
-    vi.mocked(readOfficeEntries).mockResolvedValue([stored()])
-    const { entries } = await listBaseKnowledge(MANAGER, {})
-    expect(entries[0]).toMatchObject({ proposedBy: 'reading', confirmedBy: null })
-  })
-
   it('keeps a licensed copy metadata-only when only office-wide use is stated', async () => {
     await confirmBaseKnowledge(MANAGER, 'work_1', { licenceAttested: true })
     expect(writeConfirmedValues).toHaveBeenCalledWith(
@@ -252,7 +415,7 @@ describe('confirming', () => {
       expect.objectContaining({ terms: expect.objectContaining({ attestedBy: 'user-1' }) }),
     )
     expect(withholdText).toHaveBeenCalledWith(MANAGER, 'doc-1')
-    expect(releaseText).not.toHaveBeenCalled()
+    expect(declareTextUse).not.toHaveBeenCalled()
   })
 
   it('reads the text again once the office states its licence covers AI processing, and says who and when', async () => {
@@ -264,15 +427,26 @@ describe('confirming', () => {
         terms: expect.objectContaining({ aiProcessingAttestedBy: 'user-1', aiProcessingAttestedAt: expect.any(String) }),
       }),
     )
-    expect(releaseText).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
     expect(withholdText).not.toHaveBeenCalled()
-    expect(markCopyPoints).not.toHaveBeenCalled()
   })
 
   it('releases a public copy’s text once a person confirms it', async () => {
     vi.mocked(readOfficeEntries).mockResolvedValue([stored({ values: { ...stored().values, licenceClass: 'public_open' } })])
     await confirmBaseKnowledge(MANAGER, 'work_1', {})
-    expect(releaseText).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(withholdText).not.toHaveBeenCalled()
+  })
+
+  it('confirms a licensed copy without the statement while the product asks for none, and uses its text', async () => {
+    licenceStep.ask = false
+    await confirmBaseKnowledge(MANAGER, 'work_1', {})
+    expect(writeConfirmedValues).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ licenceClass: 'licensed' }),
+      expect.objectContaining({ terms: {} }),
+    )
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
     expect(withholdText).not.toHaveBeenCalled()
   })
 
@@ -282,7 +456,89 @@ describe('confirming', () => {
   })
 })
 
+describe('revising a proposal that stays a proposal', () => {
+  it('keeps the person’s values on the proposal and says they are the person’s', async () => {
+    await reviseProposal(MANAGER, 'edition_1', { kind: 'guideline', designation: 'ÖNORM B 1601' })
+    expect(writeProposedValues).toHaveBeenCalledWith(
+      expect.objectContaining({ editionId: 'edition_1', workId: 'work_1' }),
+      expect.objectContaining({ kind: 'guideline', designation: 'ÖNORM B 1601', editionLabel: '2017-04-01', licenceClass: 'licensed' }),
+      expect.objectContaining({ provenance: { proposedBy: 'person' }, terms: {} }),
+    )
+    expect(writeConfirmedValues).not.toHaveBeenCalled()
+  })
+
+  it('keeps the Ordner folder the file came from, so “Keine Norm” after “Später” still takes it back there', async () => {
+    vi.mocked(readOfficeEntries).mockResolvedValue([stored({ provenance: { proposedBy: 'reading', filedFrom: { folderId: 'folder-plans' } } })])
+    await reviseProposal(MANAGER, 'edition_1', { kind: 'guideline' })
+    expect(vi.mocked(writeProposedValues).mock.calls[0][2].provenance).toEqual({ proposedBy: 'person', filedFrom: { folderId: 'folder-plans' } })
+  })
+
+  it('writes nothing when nothing changed', async () => {
+    await reviseProposal(MANAGER, 'edition_1', { kind: 'technical_standard' })
+    expect(writeProposedValues).not.toHaveBeenCalled()
+  })
+
+  it('leaves a confirmed entry to the edit, and a member out', async () => {
+    await expect(reviseProposal(MEMBER, 'edition_1', { kind: 'guideline' })).rejects.toBeInstanceOf(ForbiddenError)
+    vi.mocked(readOfficeEntries).mockResolvedValue([stored({ confirmed: true })])
+    await expect(reviseProposal(MANAGER, 'edition_1', { kind: 'guideline' })).rejects.toBeInstanceOf(ConflictError)
+    expect(writeProposedValues).not.toHaveBeenCalled()
+  })
+})
+
+describe('the licence while the office is not asked about it (ASK_FOR_LICENCE off)', () => {
+  it('confirms a licensed copy without any statement and reads its text', async () => {
+    await confirmBaseKnowledge(MANAGER, 'work_1', {})
+    expect(writeConfirmedValues).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ licenceClass: 'licensed' }),
+      expect.objectContaining({ terms: {} }),
+    )
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(withholdText).not.toHaveBeenCalled()
+  })
+
+  it('reads again the text a confirmed licensed copy had withheld, once the entry is opened', async () => {
+    vi.mocked(readOfficeEntries).mockResolvedValue([stored({ confirmed: true })])
+    vi.mocked(visibleOfficeDocuments).mockResolvedValue(new Map([['doc-1', { ...DOCUMENT, textWithheld: true }]]))
+    await getBaseKnowledgeEntry(MEMBER, 'edition_1')
+    expect(declareTextUse).toHaveBeenCalledWith(MEMBER, 'doc-1')
+  })
+
+  it('reads nothing again when the text is in the index, or for a proposal', async () => {
+    vi.mocked(readOfficeEntries).mockResolvedValue([stored({ confirmed: true })])
+    await getBaseKnowledgeEntry(MEMBER, 'edition_1')
+    vi.mocked(readOfficeEntries).mockResolvedValue([stored()])
+    vi.mocked(visibleOfficeDocuments).mockResolvedValue(new Map([['doc-1', { ...DOCUMENT, textWithheld: true }]]))
+    await getBaseKnowledgeEntry(MEMBER, 'edition_1')
+    expect(declareTextUse).not.toHaveBeenCalled()
+  })
+
+  it('reads the withheld text again when a confirmed licensed copy is saved', async () => {
+    vi.mocked(readOfficeEntries).mockResolvedValue([stored({ confirmed: true })])
+    vi.mocked(visibleOfficeDocuments).mockResolvedValue(new Map([['doc-1', { ...DOCUMENT, textWithheld: true }]]))
+    await updateBaseKnowledge(MANAGER, 'edition_1', { editionLabel: '2017-05-01' })
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
+  })
+
+  it('carries a confirmed licensed copy into the turn with no word of a licence, and no proposal', async () => {
+    vi.mocked(readOfficeEntries).mockResolvedValue([
+      stored({ confirmed: true }),
+      stored({ workId: 'work_2', editionId: 'edition_2', confirmed: false }),
+    ])
+    const turn = await baseKnowledgeForTurn('org-1', null)
+    const lines = turn?.block?.split('\n') ?? []
+    expect(lines).toHaveLength(3)
+    expect(lines[2]).toContain('ÖNORM B 1600:2017')
+    expect(turn?.block).not.toMatch(/licen[cs]e|LISTED ONLY|attest/i)
+  })
+})
+
 describe('the licence, the person’s call alone', () => {
+  beforeEach(() => {
+    licenceStep.ask = true
+  })
+
   it('takes no licence and no statement through an edit', () => {
     expect(updateEntryBodySchema.safeParse({ aiProcessingAttested: true }).success).toBe(false)
     expect(updateEntryBodySchema.safeParse({ licenceClass: 'public_open' }).success).toBe(false)
@@ -297,7 +553,7 @@ describe('the licence, the person’s call alone', () => {
       expect.objectContaining({ editionLabel: '2017-05-01', licenceClass: 'licensed' }),
       expect.objectContaining({ terms: {} }),
     )
-    expect(releaseText).not.toHaveBeenCalled()
+    expect(declareTextUse).not.toHaveBeenCalled()
   })
 
   it('releases the text only through the licence, and says who stated it', async () => {
@@ -308,13 +564,16 @@ describe('the licence, the person’s call alone', () => {
       expect.anything(),
       expect.objectContaining({ terms: expect.objectContaining({ aiProcessingAttestedBy: 'user-1' }) }),
     )
-    expect(releaseText).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
   })
 
-  it('is a decision only the person makes through the door', () => {
-    for (const name of ['base-knowledge-licence-set', 'base-knowledge-confirm'] as const) {
+  it('is a decision only the person makes, offered to every agent, which asks the person first', () => {
+    for (const [name, row] of [
+      ['base-knowledge-licence-set', 'base-knowledge-decide#licence'],
+      ['base-knowledge-confirm', 'base-knowledge-decide#confirm'],
+    ] as const) {
       expect(baseKnowledgeOperations.find((op) => op.name === name)).toMatchObject({ personDecides: true })
-      expect(BASE_KNOWLEDGE_EXPOSURE[name]).toMatchObject({ external: true, agent: false })
+      expect([rowOfferedTo('person', BASE_KNOWLEDGE_EXPOSURE[row]), rowOfferedTo('turn', BASE_KNOWLEDGE_EXPOSURE[row])]).toEqual([true, true])
     }
   })
 })
@@ -322,32 +581,97 @@ describe('the licence, the person’s call alone', () => {
 describe('removing', () => {
   const request = new Request('http://localhost/api/base-knowledge/work_1', { method: 'DELETE' })
 
-  it('runs the office shelf’s own delete, which takes the records with it, and forgets the kept answers', async () => {
-    vi.mocked(deleteOfficeShelfDocument).mockResolvedValue({ database: 'removed', search: 'removed', objects: 'removed' })
+  it('runs the office shelf’s own delete, which takes the records with it', async () => {
+    vi.mocked(deleteOfficeShelfDocument).mockResolvedValue({ database: 'removed', search: 'queued', objects: 'queued' })
     expect(await removeBaseKnowledge(MANAGER, 'work_1', request)).toEqual({
       removed: true,
-      stores: { database: 'removed', search: 'removed', objects: 'removed', records: 'removed', caches: 'removed' },
+      stores: { database: 'removed', search: 'queued', objects: 'queued', records: 'removed' },
     })
     expect(deleteOfficeShelfDocument).toHaveBeenCalledWith(MANAGER, 'doc-1', request)
-    expect(forgetKeysFor).toHaveBeenCalledWith('org-1', ['work_1', 'doc-1'])
+  })
+})
+
+describe('taking a document off the norms', () => {
+  it('keeps the file and the records: moves it to the top of the office shelf, parks its records and reads its text again', async () => {
+    vi.mocked(readOfficeEntries).mockResolvedValue([stored({ confirmed: true, workStandsAlone: true })])
+    vi.mocked(visibleOfficeDocuments).mockResolvedValue(new Map([['doc-1', { ...DOCUMENT, folderId: 'folder-brandschutz' }]]))
+    expect(await unlistBaseKnowledge(MANAGER, 'edition_1')).toEqual({
+      documentId: 'doc-1',
+      folderId: null,
+      entryId: 'edition_1',
+      formerFolderId: 'folder-brandschutz',
+    })
+    expect(moveDocumentToFolder).toHaveBeenCalledWith({ documentId: 'doc-1', folderId: null, onConflict: 'keep_both' }, MANAGER)
+    expect(unlistDocumentEntry).toHaveBeenCalledWith('org-1', 'doc-1')
+    expect(deleteDocumentEntry).not.toHaveBeenCalled()
+    expect(deleteWorkIfUnused).not.toHaveBeenCalled()
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(deleteOfficeShelfDocument).not.toHaveBeenCalled()
   })
 
-  it('does not say removed when the kept answers could not be dropped', async () => {
-    vi.mocked(deleteOfficeShelfDocument).mockResolvedValue({ database: 'removed', search: 'removed', objects: 'removed' })
-    vi.mocked(forgetKeysFor).mockResolvedValueOnce(false)
-    const receipt = await removeBaseKnowledge(MANAGER, 'work_1', request)
-    expect(receipt).toMatchObject({ removed: false, stores: { caches: 'failed' } })
+  it('remembers the file as an ordinary one, so the folder notice does not offer it again', async () => {
+    vi.mocked(readOfficeEntries).mockResolvedValue([stored({ confirmed: true })])
+    await unlistBaseKnowledge(MANAGER, 'edition_1')
+    expect(keepAsOrdinaryFiles).toHaveBeenCalledWith('org-1', ['doc-1'], 'user-1')
   })
 
-  it('does not say removed when the search purge was not confirmed', async () => {
-    vi.mocked(deleteOfficeShelfDocument).mockResolvedValue({ database: 'removed', search: 'failed', objects: 'removed' })
-    const receipt = await removeBaseKnowledge(MANAGER, 'work_1', request)
-    expect(receipt.removed).toBe(false)
-    expect(receipt.stores.search).toBe('failed')
+  it('keeps the records when the file could not be moved, so the norm stays in view', async () => {
+    vi.mocked(moveDocumentToFolder).mockResolvedValueOnce({ ok: false, error: 'Folder not found in the office shelf.' })
+    await expect(unlistBaseKnowledge(MANAGER, 'edition_1')).rejects.toBeInstanceOf(UnprocessableError)
+    expect(unlistDocumentEntry).not.toHaveBeenCalled()
+    expect(keepAsOrdinaryFiles).not.toHaveBeenCalled()
+  })
+
+  it('is only for a shelf manager', async () => {
+    await expect(unlistBaseKnowledge(MEMBER, 'edition_1')).rejects.toBeInstanceOf(ForbiddenError)
+    expect(moveDocumentToFolder).not.toHaveBeenCalled()
+    await expect(relistBaseKnowledge(MEMBER, 'edition_1', {})).rejects.toBeInstanceOf(ForbiddenError)
+  })
+})
+
+describe('bringing it back (Rückgängig)', () => {
+  const parked = () => stored({ confirmed: true, workStandsAlone: true })
+
+  beforeEach(() => {
+    vi.mocked(readOfficeEntries).mockResolvedValue([parked()])
+  })
+
+  it('moves the file back to its topic and moves the parked heads back, so it is confirmed with its values again', async () => {
+    const entry = await relistBaseKnowledge(MANAGER, 'edition_1', { folderId: 'folder-brandschutz' })
+    expect(readOfficeEntries).toHaveBeenCalledWith('org-1', undefined, { unlisted: true })
+    expect(moveDocumentToFolder).toHaveBeenCalledWith({ documentId: 'doc-1', folderId: 'folder-brandschutz', onConflict: 'keep_both' }, MANAGER)
+    expect(relistDocumentEntry).toHaveBeenCalledWith('org-1', 'doc-1')
+    expect(entry).toMatchObject({ status: 'confirmed', values: parked().values })
+    expect(declareTextUse).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(insertProposedEntry).not.toHaveBeenCalled()
+    expect(forgetOrdinaryKeeps).toHaveBeenCalledWith('org-1', ['doc-1'])
+  })
+
+  it('lands in the base-knowledge root when its topic is gone', async () => {
+    await relistBaseKnowledge(MANAGER, 'edition_1', { folderId: '00000000-0000-4000-8000-000000000000' })
+    expect(moveDocumentToFolder).toHaveBeenCalledWith({ documentId: 'doc-1', folderId: 'folder-root', onConflict: 'keep_both' }, MANAGER)
+  })
+
+  it('withholds the text again of an entry that was a proposal', async () => {
+    vi.mocked(readOfficeEntries).mockResolvedValue([stored()])
+    await relistBaseKnowledge(MANAGER, 'edition_1', {})
+    expect(withholdText).toHaveBeenCalledWith(MANAGER, 'doc-1')
+    expect(declareTextUse).not.toHaveBeenCalled()
+  })
+
+  it('finds nothing to bring back once the file was proposed again or removed', async () => {
+    vi.mocked(readOfficeEntries).mockResolvedValue([])
+    await expect(relistBaseKnowledge(MANAGER, 'edition_1', {})).rejects.toBeInstanceOf(NotFoundError)
+    expect(moveDocumentToFolder).not.toHaveBeenCalled()
+    expect(forgetOrdinaryKeeps).not.toHaveBeenCalled()
   })
 })
 
 describe('the turn', () => {
+  beforeEach(() => {
+    licenceStep.ask = true
+  })
+
   it('reads the office’s entries for every organization, with no switch to ask (ADR-0175)', async () => {
     vi.mocked(isOrgFeatureEnabled).mockResolvedValue(false)
     await baseKnowledgeForTurn('org-1', 'proj-1')
@@ -364,62 +688,91 @@ describe('the turn', () => {
       profile: { facts: { federal_state: { value: 'vienna' } } },
     } as unknown as Awaited<ReturnType<typeof findProjectProfileInOrg>>)
     const turn = await baseKnowledgeForTurn('org-1', 'proj-1')
-    expect(turn?.block?.split('\n')).toHaveLength(3)
-    expect(turn?.block?.split('\n')[2]).toContain('licensed copy, not yet confirmed; LISTED ONLY, NOT READ')
+    expect(turn?.block?.split('\n')).toHaveLength(4)
+    expect(turn?.block?.split('\n')[1]).toMatch(/^Editions are those in force today, \d{4}-\d{2}-\d{2}, because the project records no reference day/)
+    expect(turn?.block?.split('\n')[3]).toContain('licensed copy, not yet confirmed; LISTED ONLY, NOT READ')
     expect(turn?.labels).toEqual([
       expect.objectContaining({ documentId: 'doc-1', holder: 'office', role: 'requirement_source', editionLabel: '2017-04-01' }),
     ])
   })
 
-  it('names what the platform lists and the office does not hold, through the one platform interface', async () => {
-    const previous = usePlatformKnowledge({
-      ...STUB_PLATFORM_KNOWLEDGE,
-      listedNotHeld: async (_organizationId, held) =>
-        held.includes('ÖNORM B 5371:2021')
-          ? []
-          : [{ designation: 'ÖNORM B 5371:2021', title: 'Treppen', editionLabel: '2021-01-15', hasText: false }],
-    })
-    try {
-      vi.mocked(readOfficeEntries).mockResolvedValue([])
-      const turn = await baseKnowledgeForTurn('org-2', null)
-      expect(turn?.block).toContain('ÖNORM B 5371:2021 „Treppen“: listed by the platform')
-      expect(turn?.block).toContain('gelistet, kein Text')
-      expect(turn?.labels).toEqual([])
-    } finally {
-      usePlatformKnowledge(previous)
-    }
+  it('carries, of a standard’s editions, the one in force on the project’s filing day: the platform’s rule', async () => {
+    const edition = (editionId: string, editionLabel: string, documentId: string) =>
+      stored({ workId: 'work_1', editionId, documentId, confirmed: true, workStandsAlone: true, values: { ...stored().values, editionLabel, issuedOn: editionLabel } })
+    vi.mocked(readOfficeEntries).mockResolvedValue([edition('e2017', '2017-04-01', 'doc-1'), edition('e2023', '2023-02-01', 'doc-2')])
+    vi.mocked(visibleOfficeDocuments).mockImplementation(async (_org, ids) => new Map(ids.map((id) => [id, { ...DOCUMENT, id }])))
+    const filed = (day: string | null) =>
+      vi.mocked(findProjectProfileInOrg).mockResolvedValue({
+        profile: { facts: day ? { 'filed_on@p1': { value: day } } : {} },
+      } as unknown as Awaited<ReturnType<typeof findProjectProfileInOrg>>)
+
+    filed('2020-06-01')
+    expect((await baseKnowledgeForTurn('org-1', 'proj-1'))?.labels.map((label) => label.editionLabel)).toEqual(['2017-04-01'])
+    filed(null)
+    expect((await baseKnowledgeForTurn('org-1', 'proj-1'))?.labels.map((label) => label.editionLabel)).toEqual(['2023-02-01'])
+  })
+
+  it('answers from the office’s copy and names the edition the resolver binds on the project’s day', async () => {
+    const filed = (day: string) =>
+      vi.mocked(findProjectProfileInOrg).mockResolvedValue({
+        profile: { facts: { 'filed_on@p1': { value: day } } },
+      } as unknown as Awaited<ReturnType<typeof findProjectProfileInOrg>>)
+    vi.mocked(readOfficeEntries).mockResolvedValue([stored({ confirmed: true })])
+
+    filed('2024-03-01')
+    const other = await baseKnowledgeForTurn('org-1', 'proj-1', Promise.resolve(bindsOn('2024-03-01', ['ÖNORM B 1600', '2023-02-01'])))
+    expect(other?.block).toContain("Editions are those in force on 2024-03-01, the project's reference day")
+    expect(other?.block).toContain(
+      '- ÖNORM B 1600:2017: technical standard, edition 2017-04-01; OTHER EDITION BINDING on 2024-03-01: edition 2023-02-01, made binding by OIB-RL 4 2023;'
+    )
+    expect(other?.labels.map((label) => label.editionLabel)).toEqual(['2017-04-01'])
+
+    const held = await baseKnowledgeForTurn('org-1', 'proj-1', Promise.resolve(bindsOn('2024-03-01', ['ÖNORM B 1600', '2017-04-01'])))
+    expect(held?.block).not.toContain('OTHER EDITION BINDING')
+    expect(held?.block).toContain('the edition binding on 2024-03-01')
+
+    const none = await baseKnowledgeForTurn('org-1', 'proj-1', Promise.resolve(bindsOn('2024-03-01')))
+    expect(none?.block).not.toContain('OTHER EDITION BINDING')
+    expect(none?.block).not.toContain('the edition binding on')
+  })
+
+  it('takes today, and says so, for a turn without a project', async () => {
+    vi.mocked(readOfficeEntries).mockResolvedValue([stored({ confirmed: true })])
+    const turn = await baseKnowledgeForTurn('org-1', null)
+    expect(turn?.block?.split('\n')[1]).toMatch(/^Editions are those in force today, \d{4}-\d{2}-\d{2}, because this conversation belongs to no project/)
+  })
+
+  it('names what the platform lists and the office does not hold, from the platform’s records', async () => {
+    vi.mocked(PLATFORM_RECORDS_KNOWLEDGE.listedNotHeld).mockResolvedValue([
+      { designation: 'ÖNORM B 5371:2021', title: 'Treppen', editionLabel: '2021-01-15' },
+    ])
+    vi.mocked(readOfficeEntries).mockResolvedValue([stored({ confirmed: true })])
+    const turn = await baseKnowledgeForTurn('org-2', null)
+    expect(PLATFORM_RECORDS_KNOWLEDGE.listedNotHeld).toHaveBeenCalledWith('org-2', ['ÖNORM B 1600:2017'])
+    expect(turn?.block).toContain('ÖNORM B 5371:2021 „Treppen“: listed by the platform')
+    expect(turn?.block).toContain('the platform holds its text')
+    expect(turn?.labels.map((label) => label.designation)).toEqual(['ÖNORM B 1600:2017'])
   })
 })
 
 describe('the platform directives in a turn', () => {
   it('carries a platform directive that applies, and none that is excluded for the project', async () => {
-    const seen: (string | null)[] = []
-    const previous = usePlatformKnowledge({
-      ...STUB_PLATFORM_KNOWLEDGE,
-      directivesFor: async (_organizationId, territoryId) => {
-        seen.push(territoryId)
-        return [
-          {
-            title: 'Stellplatzregulativ',
-            designation: null,
-            editionLabel: '2024',
-            authorities: ['Bau- und Anlagenbehörde Graz'],
-            verdict: { verdict: 'applies', authority: 'Bau- und Anlagenbehörde Graz', territoryId: 'AT-6' },
-          },
-        ]
+    vi.mocked(PLATFORM_RECORDS_KNOWLEDGE.directivesFor).mockResolvedValue([
+      {
+        title: 'Stellplatzregulativ',
+        designation: null,
+        editionLabel: '2024',
+        authorities: ['Bau- und Anlagenbehörde Graz'],
+        verdict: { verdict: 'applies', authority: 'Bau- und Anlagenbehörde Graz', territoryId: 'AT-6' },
       },
-    })
-    try {
-      vi.mocked(readOfficeEntries).mockResolvedValue([])
-      vi.mocked(findProjectProfileInOrg).mockResolvedValue({
-        profile: { facts: { federal_state: { value: 'styria' } } },
-      } as unknown as Awaited<ReturnType<typeof findProjectProfileInOrg>>)
-      const turn = await baseKnowledgeForTurn('org-2', 'project-graz')
-      expect(seen).toEqual(['AT-6'])
-      expect(turn?.block).toContain('„Stellplatzregulativ“: authority practice of Bau- und Anlagenbehörde Graz, published by the platform')
-      expect(turn?.block).toContain('applies to this project')
-    } finally {
-      usePlatformKnowledge(previous)
-    }
+    ])
+    vi.mocked(readOfficeEntries).mockResolvedValue([])
+    vi.mocked(findProjectProfileInOrg).mockResolvedValue({
+      profile: { facts: { federal_state: { value: 'styria' } } },
+    } as unknown as Awaited<ReturnType<typeof findProjectProfileInOrg>>)
+    const turn = await baseKnowledgeForTurn('org-2', 'project-graz')
+    expect(PLATFORM_RECORDS_KNOWLEDGE.directivesFor).toHaveBeenCalledWith('org-2', 'AT-6')
+    expect(turn?.block).toContain('„Stellplatzregulativ“: authority practice of Bau- und Anlagenbehörde Graz, published by the platform')
+    expect(turn?.block).toContain('applies to this project')
   })
 })

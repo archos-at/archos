@@ -1,0 +1,20 @@
+---
+# area: documents
+# date: 2026-12-22
+improvements:
+  - >
+    The list in the files shows each plan's revision, its approval and who is
+    responsible, so the state of a set of plans can be read without opening one.
+  - >
+    In an open document, ← and → go to the previous and next file of the list
+    it was opened from. A document of several pages turns its pages first.
+  - >
+    On a phone, files stand in a compact list, so more of them fit on the
+    screen. A folder of photos keeps its tiles.
+fixes:
+  - >
+    With the keyboard, Tab leaves a folder after two presses, whatever its
+    length. It used to stop at the menu of every single file.
+  - >
+    A screen reader no longer hears that only the open document can be used
+    while the side navigation still works beside it.

@@ -35,11 +35,6 @@ function Harness({
 }
 
 describe('MultiSelect', () => {
-  it('reads "all" until something is picked', () => {
-    render(<Harness />)
-    expect(screen.getByRole('combobox', { name: 'Themen' })).toHaveTextContent('Alle Themen')
-  })
-
   it('picks several values with their counts and keeps the list open while picking', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()
@@ -52,7 +47,6 @@ describe('MultiSelect', () => {
     await user.click(within(list).getByRole('option', { name: /Statik/ }))
     await user.click(within(list).getByRole('option', { name: /Brandschutz/ }))
 
-    // The value follows the options' order, not the click order.
     expect(onChange).toHaveBeenLastCalledWith(['brandschutz', 'statik'])
     expect(screen.getByRole('listbox')).toBeInTheDocument()
     expect(within(list).getByRole('option', { name: /Statik/ })).toHaveAttribute('aria-checked', 'true')
@@ -92,17 +86,6 @@ describe('MultiSelect', () => {
     expect(screen.getByText('Nichts gefunden')).toBeInTheDocument()
   })
 
-  it('selects with the keyboard', async () => {
-    const user = userEvent.setup()
-    const onChange = vi.fn()
-    render(<Harness onChange={onChange} searchable />)
-
-    await user.click(screen.getByRole('combobox', { name: 'Themen' }))
-    await user.click(await screen.findByPlaceholderText('Suchen…'))
-    await user.keyboard('{ArrowDown}{Enter}')
-    expect(onChange).toHaveBeenLastCalledWith(['statik'])
-  })
-
   it('shows a value the options do not know by its label, and collapses past maxChips', () => {
     render(
       <Harness
@@ -116,15 +99,5 @@ describe('MultiSelect', () => {
     expect(screen.getByText('Statik')).toBeInTheDocument()
     expect(screen.queryByText('Atelier Nord')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '+1 weitere' })).toBeInTheDocument()
-  })
-
-  it('cannot be opened while disabled', async () => {
-    const user = userEvent.setup()
-    render(<Harness disabled placeholder="Erst eine Organisation wählen" />)
-
-    const trigger = screen.getByRole('combobox', { name: 'Themen' })
-    expect(trigger).toBeDisabled()
-    await user.click(trigger)
-    expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
   })
 })

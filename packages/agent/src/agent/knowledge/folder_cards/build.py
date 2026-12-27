@@ -1,19 +1,3 @@
-"""Write one folder card: a short German abstract and up to eight cited key facts (ADR-0127, tier 1).
-
-One model call per folder, on the summary model ingestion already resolved
-(``summary_model`` in the knowledge layer's config, pinned to zero data retention
-by ``openrouter.pin_chat_model`` at registration): the same machinery that writes
-each document's one-sentence summary, so a card is written by the model that wrote
-its children's summaries. The call is a Langfuse generation named ``folder-card``
-(``observed_generation``), with the collection, the depth and the prompt version as
-metadata, because it runs in the ingest worker and no agent-runtime workflow sees it.
-
-The prompt is English and the output German, which is domain data. :func:`validate`
-is the guard that matters: a key fact survives only when every document it names
-is directly in the folder, so a card can point at its children and at nothing else.
-A card is an index; an answer cites the document, never the card.
-"""
-
 from __future__ import annotations
 
 import hashlib
@@ -23,8 +7,10 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from openai import LengthFinishReasonError
 from pydantic import BaseModel
 from pydantic import ConfigDict
+from pydantic import ValidationError
 
 from agent.knowledge.folder_cards.inputs import MAX_LISTED_DOCUMENTS
 from agent.knowledge.folder_cards.inputs import PROMPT_VERSION
@@ -34,17 +20,14 @@ logger = logging.getLogger(__name__)
 
 GENERATION_NAME = "folder-card"
 
-#: The wire contract's bounds (``apps/workspace/bff/folder-cards/types.ts``).
 MAX_ABSTRACT_CHARS = 600
 MAX_ABSTRACT_SENTENCES = 3
 MAX_KEY_FACTS = 8
 MAX_STATEMENT_CHARS = 300
 MAX_FACT_DOCUMENTS = 8
 MAX_PAGES_CHARS = 40
-#: Output budget of one card. The card runs on the summary model, whose own cap
-#: (``summary_llm.max_tokens``, 100) is one sentence: an abstract with eight key
-#: facts was cut off mid-object and failed the schema.
 MAX_OUTPUT_TOKENS = 2000
+OUTPUT_TOKEN_STEPS = (MAX_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS * 2)
 
 SYSTEM_PROMPT = (
     "You write the card of one folder in an Austrian architecture office's document store. The card "
@@ -83,9 +66,12 @@ class _KeyFactReply(BaseModel):
 
 
 class CardReply(BaseModel):
-    """What the model returns. Strict: every property required, optionals nullable."""
-
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(
+        extra="forbid",
+        json_schema_extra={
+            "description": "What the model returns. Strict: every property required, optionals nullable."
+        },
+    )
 
     abstract: str
     key_facts: list[_KeyFactReply]
@@ -109,13 +95,9 @@ class FolderCardDraft:
     abstract: str
     key_facts: tuple[KeyFact, ...]
     abstract_hash: str
-    #: Facts the validator dropped for citing something that is not a child.
-    dropped_facts: int = 0
 
 
 class GenerationRejected(ValueError):
-    """The provider answered (and charged) but the reply is no card; ``tokens`` is what the call cost."""
-
     def __init__(self, message: str, *, tokens: int) -> None:
         super().__init__(message)
         self.tokens = tokens
@@ -127,11 +109,6 @@ class Generation:
     model: str
     tokens: int
     trace_id: str | None
-
-
-# ---------------------------------------------------------------------------
-# The prompt
-# ---------------------------------------------------------------------------
 
 
 def _document_line(document: Any) -> str:
@@ -150,7 +127,6 @@ def _document_line(document: Any) -> str:
 
 
 def user_prompt(inputs: FolderInputs) -> str:
-    """The folder as the model reads it. Bounded: :data:`MAX_LISTED_DOCUMENTS` documents in full. Pure."""
     lines = ["## Folder", inputs.folder_path]
     if inputs.description:
         lines += ["", "## Description a person wrote (authoritative)", inputs.description]
@@ -189,7 +165,6 @@ def _named(label: str, entries: list[str]) -> list[str]:
 
 
 def incremental_prompt(inputs: FolderInputs, change: Any, abstract: str, key_facts: list[Mapping[str, Any]]) -> str:
-    """The current card and the diff alone: full detail for what entered or changed, names for what left. Pure."""
     documents = {document.file_name: document for document in inputs.documents}
     folders = {folder.name: folder for folder in inputs.folders}
     lines = ["## Folder", inputs.folder_path]
@@ -207,13 +182,7 @@ def incremental_prompt(inputs: FolderInputs, change: Any, abstract: str, key_fac
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# The call
-# ---------------------------------------------------------------------------
-
-
 def _usage(response: Any) -> dict[str, int]:
-    """Prompt and completion tokens off a LangChain message, in the provider's key names."""
     metadata = getattr(response, "response_metadata", None) or {}
     usage = metadata.get("token_usage") if isinstance(metadata, Mapping) else None
     if isinstance(usage, Mapping) and usage:
@@ -225,7 +194,6 @@ def _usage(response: Any) -> dict[str, int]:
 
 
 def _completion_body(response: Any, text: str) -> dict[str, Any]:
-    """The reply in the chat-completion shape ``GenerationRecorder.finish`` reads."""
     metadata = getattr(response, "response_metadata", None) or {}
     body: dict[str, Any] = {
         "choices": [{"message": {"content": text}, "finish_reason": metadata.get("finish_reason")}],
@@ -237,10 +205,105 @@ def _completion_body(response: Any, text: str) -> dict[str, Any]:
 
 
 def _tokens(response: Any, prompt: str, text: str) -> int:
-    """What the budget is charged: the provider's count, else about four characters a token."""
     usage = _usage(response)
     total = usage["total_tokens"] or usage["prompt_tokens"] + usage["completion_tokens"]
     return total or (len(SYSTEM_PROMPT) + len(prompt) + len(text)) // 4
+
+
+def _cut_off_body(cut_off: LengthFinishReasonError) -> dict[str, Any]:
+    completion = getattr(cut_off, "completion", None)
+    usage = getattr(completion, "usage", None)
+    choices = getattr(completion, "choices", None) or [None]
+    text = getattr(getattr(choices[0], "message", None), "content", None)
+    return {
+        "choices": [{"message": {"content": text if isinstance(text, str) else ""}, "finish_reason": "length"}],
+        "usage": {
+            key: value
+            for key in ("prompt_tokens", "completion_tokens", "total_tokens")
+            if isinstance(value := getattr(usage, key, None), int)
+        },
+    }
+
+
+def _cut_off_tokens(body: Mapping[str, Any], prompt: str, cap: int) -> int:
+    return body["usage"].get("total_tokens") or (len(SYSTEM_PROMPT) + len(prompt)) // 4 + cap
+
+
+@dataclass(frozen=True)
+class _Call:
+    llm: Any
+    model: str
+    system: str
+    prompt: str
+    metadata: Mapping[str, Any]
+
+
+@dataclass(frozen=True)
+class _CutOff:
+    tokens: int
+    error: LengthFinishReasonError
+
+
+async def _ask(call: _Call, cap: int, spent: int) -> Any:
+    from langchain_core.messages import HumanMessage
+    from langchain_core.messages import SystemMessage
+
+    from agent.common.llm_factory import strict_json_response_format
+
+    structured = call.llm.bind(max_tokens=cap, response_format=strict_json_response_format(CardReply))
+    try:
+        return await structured.ainvoke([SystemMessage(content=call.system), HumanMessage(content=call.prompt)])
+    except LengthFinishReasonError:
+        raise
+    except Exception as exc:
+        if not spent:
+            raise
+        raise GenerationRejected(f"{type(exc).__name__} after a cut-off reply", tokens=spent) from exc
+
+
+def _readable_key_facts(raw: Any) -> Any:
+    if not isinstance(raw, list):
+        return raw
+    kept: list[_KeyFactReply] = []
+    for item in raw:
+        try:
+            is_text = isinstance(item, str)
+            kept.append(_KeyFactReply.model_validate_json(item) if is_text else _KeyFactReply.model_validate(item))
+        except ValidationError as exc:
+            logger.warning("folder card: left out a key fact in another shape (%d errors)", exc.error_count())
+    return kept
+
+
+def _reply_of(text: str, tokens: int) -> CardReply:
+    from agent.common.json_utils import extract_json
+
+    try:
+        parsed = extract_json(text)
+        if not isinstance(parsed, dict):
+            raise ValueError("the folder card reply is not a JSON object")
+        return CardReply.model_validate({**parsed, "key_facts": _readable_key_facts(parsed.get("key_facts"))})
+    except Exception as exc:  # noqa: BLE001 — the call was made and billed; the worker books it
+        raise GenerationRejected(str(exc), tokens=tokens) from exc
+
+
+async def _attempt(call: _Call, cap: int, spent: int) -> Generation | _CutOff:
+    from agent.common.message_utils import content_to_text
+    from agent.observability.direct_trace import observed_generation
+
+    messages = [{"role": "system", "content": call.system}, {"role": "user", "content": call.prompt}]
+    metadata = {**call.metadata, "max_output_tokens": cap}
+    async with observed_generation(GENERATION_NAME, model=call.model, messages=messages, metadata=metadata) as traced:
+        try:
+            response = await _ask(call, cap, spent)
+        except LengthFinishReasonError as error:
+            body = _cut_off_body(error)
+            traced.finish(body)
+            return _CutOff(_cut_off_tokens(body, call.prompt, cap), error)
+        text = content_to_text(getattr(response, "content", response))
+        tokens = spent + _tokens(response, call.prompt, text)
+        traced.finish(_completion_body(response, text))
+        reply = _reply_of(text, tokens)
+        return Generation(reply=reply, model=call.model, tokens=tokens, trace_id=traced.trace_id)
 
 
 async def generate(
@@ -251,24 +314,8 @@ async def generate(
     mode: str = "full",
     diff_counts: Mapping[str, int] | None = None,
 ) -> Generation:
-    """One model call; raises when it fails or its reply does not parse (the worker retries).
-
-    ``prompt`` is :func:`incremental_prompt`'s text in the incremental mode; the full
-    mode writes :func:`user_prompt`. Either way the same schema, validator and trace.
-    """
-    from langchain_core.messages import HumanMessage
-    from langchain_core.messages import SystemMessage
-
-    from agent.common.json_utils import extract_json
-    from agent.common.llm_factory import strict_json_response_format
-    from agent.common.message_utils import content_to_text
     from agent.knowledge.permit_extraction import llm_model_name
-    from agent.observability.direct_trace import observed_generation
 
-    system = SYSTEM_PROMPT + (INCREMENTAL_NOTE if mode == "incremental" else "")
-    prompt = prompt if prompt is not None else user_prompt(inputs)
-    model = llm_model_name(llm)
-    structured = llm.bind(max_tokens=MAX_OUTPUT_TOKENS, response_format=strict_json_response_format(CardReply))
     metadata = {
         "collection": inputs.collection,
         "depth": inputs.depth,
@@ -278,36 +325,33 @@ async def generate(
         "mode": mode,
         **(diff_counts or {}),
     }
-    messages = [{"role": "system", "content": system}, {"role": "user", "content": prompt}]
-    async with observed_generation(GENERATION_NAME, model=model, messages=messages, metadata=metadata) as generation:
-        response = await structured.ainvoke([SystemMessage(content=system), HumanMessage(content=prompt)])
-        text = content_to_text(getattr(response, "content", response))
-        generation.finish(_completion_body(response, text))
-        try:
-            parsed = extract_json(text)
-            if not isinstance(parsed, dict):
-                raise ValueError("the folder card reply is not a JSON object")
-            reply = CardReply.model_validate(parsed)
-        except Exception as exc:  # noqa: BLE001 — the call was made and billed; the worker books it
-            raise GenerationRejected(str(exc), tokens=_tokens(response, prompt, text)) from exc
-    return Generation(reply=reply, model=model, tokens=_tokens(response, prompt, text), trace_id=generation.trace_id)
+    system = SYSTEM_PROMPT + (INCREMENTAL_NOTE if mode == "incremental" else "")
+    call = _Call(llm, llm_model_name(llm), system, prompt if prompt is not None else user_prompt(inputs), metadata)
+    spent = 0
+    for cap in OUTPUT_TOKEN_STEPS:
+        outcome = await _attempt(call, cap, spent)
+        if isinstance(outcome, Generation):
+            return outcome
+        spent += outcome.tokens
+    raise GenerationRejected(
+        f"the folder card reply was cut off at {cap} output tokens", tokens=spent
+    ) from outcome.error
 
 
-# ---------------------------------------------------------------------------
-# The guard
-# ---------------------------------------------------------------------------
-
-#: German abbreviations a full stop does not end a sentence after.
 _ABBREVIATIONS = re.compile(
-    r"\b(z\. ?B|u\. ?a|d\. ?h|bzw|ca|inkl|vgl|gem|lt|Nr|Abs|Art|Pkt|Hr|Fr|Dipl|Ing|Mag|Dr|bspw|ggf|evtl)\.",
+    r"\b(z\. ?B|u\. ?a|d\. ?h|bzw|ca|inkl|vgl|gem|lt|Nr|Abs|Art|Pkt|Hr|Fr|Fa|St|Str|Dipl|Ing|Mag|Dr|"
+    r"bspw|insb|sog|max|min|ggf|evtl)\.",
     re.IGNORECASE,
 )
+_ORDINAL = re.compile(r"\b\d{1,2}\.(?=\s)")
 _SENTENCE_END = re.compile(r"(?<=[.!?])\s+")
 _PLACEHOLDER = "\u0000"
 
 
 def _sentences(text: str) -> list[str]:
-    protected = _ABBREVIATIONS.sub(lambda match: match.group(0).replace(".", _PLACEHOLDER), text)
+    protected = text
+    for inner_stop in (_ABBREVIATIONS, _ORDINAL):
+        protected = inner_stop.sub(lambda match: match.group(0).replace(".", _PLACEHOLDER), protected)
     return [part.replace(_PLACEHOLDER, ".") for part in _SENTENCE_END.split(protected) if part.strip()]
 
 
@@ -319,18 +363,15 @@ def _clip(text: str, limit: int) -> str:
 
 
 def clean_abstract(text: str) -> str:
-    """One paragraph, at most three sentences and 600 characters. Pure."""
     flat = " ".join((text or "").split())
     return _clip(" ".join(_sentences(flat)[:MAX_ABSTRACT_SENTENCES]), MAX_ABSTRACT_CHARS)
 
 
 def abstract_hash(abstract: str) -> str:
-    """What a parent's input hash reads of this card: the abstract, whitespace-insensitive. Pure."""
     return hashlib.sha256(" ".join(abstract.split()).encode("utf-8")).hexdigest()
 
 
 def _fact(raw: _KeyFactReply, children: Mapping[str, str]) -> KeyFact | None:
-    """The fact, or ``None`` when it cites nothing or anything that is not a direct child."""
     statement = _clip(" ".join(raw.statement.split()), MAX_STATEMENT_CHARS)
     if not statement or not raw.documents:
         return None
@@ -346,10 +387,6 @@ def _fact(raw: _KeyFactReply, children: Mapping[str, str]) -> KeyFact | None:
 
 
 def validate(reply: CardReply, inputs: FolderInputs) -> FolderCardDraft:
-    """Bound the reply to the contract and drop every fact that cites a non-child. Pure.
-
-    Raises ``ValueError`` when no abstract is left: a card without one says nothing.
-    """
     abstract = clean_abstract(reply.abstract)
     if not abstract:
         raise ValueError("the folder card reply has no abstract")
@@ -364,4 +401,4 @@ def validate(reply: CardReply, inputs: FolderInputs) -> FolderCardDraft:
             facts.append(fact)
     if dropped:
         logger.info("folder card %s: dropped %d key fact(s) citing no child", inputs.folder_path, dropped)
-    return FolderCardDraft(abstract, tuple(facts), abstract_hash(abstract), dropped)
+    return FolderCardDraft(abstract, tuple(facts), abstract_hash(abstract))

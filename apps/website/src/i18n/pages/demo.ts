@@ -1,9 +1,3 @@
-/**
- * Copy of the demo page, both locales. `{name}` is the brand name, filled by
- * `withName`. Text, labels and option values only: the form's field names, the
- * mailto target and the page's structure live in `src/views/DemoView.astro`.
- * The option values are what the sales inbox reads, so they follow the locale.
- */
 const de = {
   title: 'Demo anfragen',
   description: 'Sehen Sie, wie Planungsbüros mit {name} arbeiten.',
@@ -29,6 +23,10 @@ const de = {
     submit: 'Demo anfragen',
     subject: 'Demo-Anfrage: {office}',
     newsletterMail: { label: 'Newsletter', yes: 'ja', no: 'nein' },
+    delivered: {
+      title: 'Danke, Ihre Anfrage ist bei uns angekommen.',
+      text: 'Wir melden uns in der Regel innerhalb eines Werktags an die angegebene E-Mail-Adresse, um einen Termin zu vereinbaren.',
+    },
     sent: {
       title: 'Ihre Anfrage liegt in Ihrem E-Mail-Programm bereit.',
       text: 'Wir haben Ihre Angaben in eine E-Mail an uns übernommen. Senden Sie sie dort ab, dann melden wir uns für einen Termin.',
@@ -37,7 +35,7 @@ const de = {
     },
   },
   privacyNote: {
-    before: 'Beim Absenden öffnet sich Ihr E-Mail-Programm mit einer vorbereiteten Nachricht an uns. Wie wir Ihre Angaben verarbeiten, steht in der ',
+    before: 'Wie wir Ihre Angaben verarbeiten, steht in der ',
     link: 'Datenschutzerklärung',
     after: '.',
   },
@@ -69,6 +67,10 @@ const en: typeof de = {
     submit: 'Request a demo',
     subject: 'Demo request: {office}',
     newsletterMail: { label: 'Newsletter', yes: 'yes', no: 'no' },
+    delivered: {
+      title: 'Thank you, your request has reached us.',
+      text: 'We usually get back to you within one working day, at the email address you gave, to arrange a date.',
+    },
     sent: {
       title: 'Your request is ready in your email program.',
       text: 'We have put your details into an email to us. Send it from there, and we will get back to you to arrange a date.',
@@ -77,7 +79,7 @@ const en: typeof de = {
     },
   },
   privacyNote: {
-    before: 'Sending opens your email program with a prepared message to us. How we process your details is set out in our ',
+    before: 'How we process your details is set out in our ',
     link: 'privacy policy',
     after: '.',
   },

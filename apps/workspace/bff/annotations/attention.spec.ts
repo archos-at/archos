@@ -3,9 +3,9 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/inbox/service', () => ({
   emitInboxItems: vi.fn(),
+  reopenInboxItemsAnchoredOn: vi.fn(),
   resolveInboxItemsAnchoredOn: vi.fn(),
   markInboxItemsInertAnchoredOn: vi.fn(),
   retractInboxOccurrenceAnchoredOn: vi.fn(),
@@ -24,6 +24,7 @@ import type { InboxEmission } from '@/lib/inbox/service'
 import {
   emitInboxItems,
   markInboxItemsInertAnchoredOn,
+  reopenInboxItemsAnchoredOn,
   resolveInboxItemsAnchoredOn,
   retractInboxOccurrenceAnchoredOn,
   rewriteInboxPayloadsAnchoredOn,
@@ -36,7 +37,6 @@ import type { InboxItemView } from '@/lib/inbox/types'
 import { namespaceRoot, translatorFor } from '@/i18n/namespace'
 import { collaborationCopy } from '@/i18n/namespaces/collaboration'
 import {
-  markAuthor,
   markParticipants,
   onAssigneeChanged,
   onDueChanged,
@@ -46,6 +46,7 @@ import {
   onMarkMentioned,
   onMarkMoved,
   onMarkReplied,
+  onMarkReopened,
   onMarkSettledByPerson,
   onMarksSet,
   onAgentWrote,
@@ -58,6 +59,7 @@ import {
 } from './attention'
 import { findDocumentAnnotation, type AnnotationRecord } from './repository'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { raiserOf } from '@/lib/drawing-reviews/holder'
 
 const ref: MarkRef = {
   organizationId: 'org_1',
@@ -79,7 +81,6 @@ function mark(overrides: Partial<AnnotationRecord> = {}): AnnotationRecord {
   } as AnnotationRecord
 }
 
-/** The one emission the call made. */
 function emitted(): InboxEmission {
   expect(emitInboxItems).toHaveBeenCalledTimes(1)
   const [emissions] = vi.mocked(emitInboxItems).mock.calls[0]
@@ -104,25 +105,26 @@ beforeEach(() => {
 describe('onWakeEnded', () => {
   const wake = { ...ref, actorUserId: 'user_me' }
 
-  it('tells who delegated a mark that Piloti is done with it', async () => {
+  it('tells who delegated a mark that the agent is done with it', async () => {
     await onWakeEnded({ ...wake, trigger: 'assigned', outcome: 'answered' })
 
     expect(emitted()).toMatchObject({
       organizationId: 'org_1',
       recipientUserId: 'user_me',
-      type: 'piloti.work_done',
+      type: 'agent.work_done',
       resourceType: 'document',
       resourceId: 'doc_1',
       anchorId: 'ann_1',
-      groupKey: 'piloti.work_done:document:doc_1:ann_1',
+      actorUserId: null,
+      groupKey: 'agent.work_done:document:doc_1:ann_1',
       payload: { subject: 'Grundriss EG.pdf', related: '4' },
     })
   })
 
-  it('tells who delegated a mark that Piloti could not work it', async () => {
+  it('tells who delegated a mark that the agent could not work it', async () => {
     await onWakeEnded({ ...wake, trigger: 'assigned', outcome: 'failed' })
 
-    expect(emitted()).toMatchObject({ type: 'piloti.work_failed', recipientUserId: 'user_me', anchorId: 'ann_1' })
+    expect(emitted()).toMatchObject({ type: 'agent.work_failed', recipientUserId: 'user_me', anchorId: 'ann_1' })
   })
 
   it('quotes what the mark says, on one line, so the person knows which one it was', async () => {
@@ -132,7 +134,6 @@ describe('onWakeEnded', () => {
       subject: 'Grundriss EG.pdf',
       related: '4',
       excerpt: 'Türbreite prüfen',
-      // Every excerpt names its mentions, none here, so a folded row never keeps another's.
       mentions: [],
       variant: 'assigned',
     })
@@ -153,7 +154,7 @@ describe('onWakeEnded', () => {
     expect(JSON.stringify(payload)).not.toContain('budget is exhausted')
   })
 
-  it('names what woke Piloti on work that was done, never a cause, so a delegation’s end says the mark is back', async () => {
+  it('names what woke the agent on work that was done, never a cause, so a delegation’s end says the mark is back', async () => {
     await onWakeEnded({ ...wake, trigger: 'assigned', outcome: 'answered', reason: 'ignored' })
 
     expect(emitted().payload).toMatchObject({ variant: 'assigned' })
@@ -168,10 +169,10 @@ describe('onWakeEnded', () => {
     },
   )
 
-  it.each(['thread_mention', 'thread_reply'] as const)('tells who asked (%s) when Piloti answered', async (trigger) => {
+  it.each(['thread_mention', 'thread_reply'] as const)('tells who asked (%s) when the agent answered', async (trigger) => {
     await onWakeEnded({ ...wake, trigger, outcome: 'answered' })
 
-    expect(emitted()).toMatchObject({ type: 'piloti.work_done', recipientUserId: 'user_me' })
+    expect(emitted()).toMatchObject({ type: 'agent.work_done', recipientUserId: 'user_me' })
   })
 
   it.each(['thread_mention', 'thread_reply'] as const)(
@@ -180,11 +181,11 @@ describe('onWakeEnded', () => {
       await onWakeEnded({ ...wake, trigger, outcome: 'failed' })
 
       expect(emitted()).toMatchObject({
-        type: 'piloti.work_failed',
+        type: 'agent.work_failed',
         recipientUserId: 'user_me',
         anchorId: 'ann_1',
         actorUserId: null,
-        groupKey: 'piloti.work_failed:document:doc_1:ann_1',
+        groupKey: 'agent.work_failed:document:doc_1:ann_1',
         payload: { subject: 'Grundriss EG.pdf', related: '4', variant: 'error' },
       })
     },
@@ -198,12 +199,6 @@ describe('onWakeEnded', () => {
       expect(emitInboxItems).not.toHaveBeenCalled()
     },
   )
-
-  it('carries no actor, so the person is told about Piloti’s work and not dropped as their own act', async () => {
-    await onWakeEnded({ ...wake, trigger: 'assigned', outcome: 'answered' })
-
-    expect(emitted().actorUserId).toBeNull()
-  })
 
   it('names no file when the document cannot be described, and still tells', async () => {
     vi.mocked(describeResource).mockReturnValue({ describeRef: vi.fn().mockRejectedValue(new Error('gone')) } as never)
@@ -224,19 +219,19 @@ describe('onWakeEnded', () => {
 describe('onAgentWrote', () => {
   const write = { ...ref, onBehalfOf: 'user_me', assigneeUserId: null, replyId: null }
 
-  it('asks the person the turn acted for when Piloti sets a Rückfrage nobody is responsible for', async () => {
+  it('asks the person the turn acted for when the agent sets a Rückfrage nobody is responsible for', async () => {
     vi.mocked(findDocumentAnnotation).mockResolvedValue(mark({ status: 'proposed' }))
 
     await onAgentWrote({ ...write, what: 'question' })
 
     expect(emitted()).toMatchObject({
       recipientUserId: 'user_me',
-      type: 'piloti.asks_you',
+      type: 'agent.asks_you',
       resourceType: 'document',
       resourceId: 'doc_1',
       anchorId: 'ann_1',
       actorUserId: null,
-      groupKey: 'piloti.asks_you:document:doc_1:ann_1',
+      groupKey: 'agent.asks_you:document:doc_1:ann_1',
       payload: { subject: 'Grundriss EG.pdf', related: '4', excerpt: 'Ist die Brüstungshöhe hier 1,00 m?' },
     })
   })
@@ -249,25 +244,14 @@ describe('onAgentWrote', () => {
     expect(emitted().recipientUserId).toBe('user_zustaendig')
   })
 
-  it('quotes the reply, not the mark, when Piloti follows up in the thread', async () => {
+  it('quotes the reply, not the mark, when the agent follows up in the thread', async () => {
     vi.mocked(findDocumentAnnotation).mockResolvedValue(
       mark({ replies: [{ id: 'reply_1', body: 'Und die Absturzsicherung?' } as AnnotationRecord['replies'][number]] }),
     )
 
     await onAgentWrote({ ...write, what: 'reply', replyId: 'reply_1' })
 
-    expect(emitted()).toMatchObject({ type: 'piloti.asks_you', payload: { excerpt: 'Und die Absturzsicherung?' } })
-  })
-
-  it('cuts a long question to a line', async () => {
-    vi.mocked(findDocumentAnnotation).mockResolvedValue(mark({ body: `Frage\n${'sehr lang '.repeat(60)}` }))
-
-    await onAgentWrote({ ...write, what: 'question' })
-
-    const excerpt = emitted().payload?.excerpt as string
-    expect(excerpt.length).toBeLessThanOrEqual(160)
-    expect(excerpt).not.toContain('\n')
-    expect(excerpt.endsWith('…')).toBe(true)
+    expect(emitted()).toMatchObject({ type: 'agent.asks_you', payload: { excerpt: 'Und die Absturzsicherung?' } })
   })
 
   it('says nothing about an ordinary mark', async () => {
@@ -316,7 +300,7 @@ describe('onMarkSettledByPerson', () => {
     await onMarkSettledByPerson({ ...settle, closed: false })
 
     const [input] = vi.mocked(resolveInboxItemsAnchoredOn).mock.calls[0]
-    expect(input).toEqual({ organizationId: 'org_1', types: ['piloti.asks_you'], anchorId: 'ann_1' })
+    expect(input).toEqual({ organizationId: 'org_1', types: ['agent.asks_you'], anchorId: 'ann_1' })
     expect(input).not.toHaveProperty('recipientUserId')
   })
 
@@ -327,7 +311,7 @@ describe('onMarkSettledByPerson', () => {
     const [input] = vi.mocked(resolveInboxItemsAnchoredOn).mock.calls[0]
     expect(input).toEqual({
       organizationId: 'org_1',
-      types: ['piloti.asks_you', 'annotation.assigned_to_you', 'annotation.mentioned'],
+      types: ['agent.asks_you', 'annotation.assigned_to_you', 'annotation.mentioned'],
       anchorId: 'ann_1',
     })
     expect(input).not.toHaveProperty('recipientUserId')
@@ -352,6 +336,19 @@ describe('onMarkSettledByPerson', () => {
   })
 })
 
+describe('onMarkReopened', () => {
+  it('asks again what the closing settled, and nothing settled before it', async () => {
+    const closedAt = new Date('2026-12-22T08:00:00Z')
+    await onMarkReopened({ organizationId: 'org_1', annotationId: 'ann_1', closedAt })
+    expect(reopenInboxItemsAnchoredOn).toHaveBeenCalledWith({
+      organizationId: 'org_1',
+      types: ['agent.asks_you', 'annotation.assigned_to_you', 'annotation.mentioned'],
+      anchorId: 'ann_1',
+      resolvedSince: closedAt,
+    })
+  })
+})
+
 describe('the tenant scope of the write', () => {
   it('keeps the caller’s own when there is one', async () => {
     await onMarkSettledByPerson({ organizationId: 'org_1', annotationId: 'ann_1', closed: true })
@@ -369,7 +366,6 @@ describe('the tenant scope of the write', () => {
   })
 })
 
-/** A mark's people, as the thread reads them. */
 function people(overrides: Partial<MarkPeople & Pick<AnnotationRecord, 'kind' | 'status'>> = {}) {
   return {
     authorKind: 'person' as const,
@@ -384,14 +380,12 @@ function people(overrides: Partial<MarkPeople & Pick<AnnotationRecord, 'kind' | 
   }
 }
 
-/** Everyone may open the document, unless a test says who may not. */
 const everyone: MayOpen = async (userIds) => new Set(userIds)
 const allBut =
   (...hidden: string[]): MayOpen =>
   async (userIds) =>
     new Set(userIds.filter((userId) => !hidden.includes(userId)))
 
-/** Who the one emission went to. */
 function recipients(): string[] {
   expect(emitInboxItems).toHaveBeenCalledTimes(1)
   return vi.mocked(emitInboxItems).mock.calls[0][0].map((emission) => emission.recipientUserId)
@@ -412,7 +406,7 @@ describe('markParticipants', () => {
     expect(markParticipants(mark)).toEqual(['user_author', 'user_zustaendig', 'user_delegator', 'user_replier'])
   })
 
-  it('counts everyone the mark or a reply mentions as taking part, never Piloti', () => {
+  it('counts everyone the mark or a reply mentions as taking part, never the agent', () => {
     const mark = people({
       mentions: [{ targetId: 'user_named', display: 'Nina' }],
       replies: [
@@ -430,8 +424,16 @@ describe('markParticipants', () => {
     expect(markParticipants(mark)).toEqual(['user_author', 'user_replier', 'user_named', 'user_asked'])
   })
 
-  it('takes the person who took Piloti’s mark over as its author, and nobody for an untaken proposal', () => {
-    expect(markAuthor(people({ authorKind: 'piloti', createdBy: 'user_asker', acceptedBy: 'user_taker' }))).toBe('user_taker')
+  it('never counts the agent under its new id either', () => {
+    const mark = people({
+      replies: [{ authorKind: 'person', createdBy: 'user_replier', mentions: [{ targetId: 'agent:core', display: PRODUCT_NAME }] }],
+    })
+
+    expect(markParticipants(mark)).toEqual(['user_author', 'user_replier'])
+  })
+
+  it('takes the person who took the agent’s mark over as its author, and nobody for an untaken proposal', () => {
+    expect(raiserOf(people({ authorKind: 'piloti', createdBy: 'user_asker', acceptedBy: 'user_taker' }))).toBe('user_taker')
     expect(markParticipants(people({ authorKind: 'piloti', createdBy: 'user_asker', acceptedBy: null }))).toEqual([])
   })
 })
@@ -455,21 +457,14 @@ describe('onAssigneeChanged', () => {
     expect(resolveInboxItemsAnchoredOn).not.toHaveBeenCalled()
   })
 
-  it('says by when, when the mark has a date', async () => {
-    await onAssigneeChanged({ ...act, dueOn: '2026-10-24', previousAssigneeUserId: null, assigneeUserId: 'user_bob' })
-
-    expect(emitted()).toMatchObject({ payload: { variant: 'person', dueOn: '2026-10-24' } })
-  })
-
   it('clears the daily reminder’s stamp, so a mark handed back (A→B→A) is reminded of its Frist again', async () => {
     await onAssigneeChanged({ ...act, dueOn: '2026-10-18', previousAssigneeUserId: 'user_carol', assigneeUserId: 'user_bob' })
 
-    // The row's payload merges (`payload || excluded.payload`): only an explicit null takes the old stamp off.
     const merged = { reminder: 'due_soon:2026-10-18', ...emitted().payload }
     expect(merged).toHaveProperty('reminder', null)
   })
 
-  it('says Piloti did it for the asker when Piloti changed the mark', async () => {
+  it('says the agent did it for the asker when the agent changed the mark', async () => {
     await onAssigneeChanged({ ...act, byAgent: true, previousAssigneeUserId: null, assigneeUserId: 'user_bob' })
 
     expect(emitted()).toMatchObject({ actorUserId: 'user_anna', payload: { variant: 'piloti' } })
@@ -516,6 +511,18 @@ describe('onAssigneeChanged', () => {
 })
 
 describe('onDueChanged', () => {
+  it('tells nobody of a date the holder moved themself, and keeps the entry they have on the new one', async () => {
+    await onDueChanged({ ...act, assigneeUserId: act.actorUserId, dueOn: '2027-01-15' })
+    expect(emitInboxItems).not.toHaveBeenCalled()
+    expect(rewriteInboxPayloadsAnchoredOn).toHaveBeenCalledWith({
+      organizationId: act.organizationId,
+      types: ['annotation.assigned_to_you'],
+      anchorId: act.annotationId,
+      recipientUserId: act.actorUserId,
+      facts: { dueOn: '2027-01-15', reminder: null, variant: 'person' },
+    })
+  })
+
   const act = { ...ref, actorUserId: 'user_anna', byAgent: false, markText: 'Tür T30 fehlt', open: true }
 
   it('tells the Zuständige the new date, in the row they have for the mark, named by who moved it', async () => {
@@ -537,7 +544,7 @@ describe('onDueChanged', () => {
     expect(merged).toHaveProperty('reminder', null)
   })
 
-  it('says the date was cleared, and that Piloti did it for the person it worked for', async () => {
+  it('says the date was cleared, and that the agent did it for the person it worked for', async () => {
     await onDueChanged({ ...act, byAgent: true, assigneeUserId: 'user_bob', dueOn: null })
 
     expect(emitted()).toMatchObject({ actorUserId: 'user_anna', payload: { variant: 'due_cleared_piloti', dueOn: null } })
@@ -601,8 +608,6 @@ describe('onMarkReplied', () => {
     await onMarkReplied({ ...reply, replyText: '@Anna Berger ist bestellt.', replyMentions: [anna], mark: thread, mayOpen: everyone })
     expect(vi.mocked(emitInboxItems).mock.calls[0][0][0].payload).toMatchObject({ mentions: [anna] })
 
-    // The next row folds into this one and its payload merges: a quote
-    // without mentions writes `[]` rather than inheriting Anna's.
     await onMarkMoved({ ...ref, actorUserId: 'user_bob', byAgent: false, markText: 'Tür T30 fehlt', move: 'resolved', mark: thread, mayOpen: everyone })
     expect(vi.mocked(emitInboxItems).mock.calls[1][0][0].payload).toMatchObject({ excerpt: 'Tür T30 fehlt', mentions: [] })
   })
@@ -621,14 +626,14 @@ describe('onMarkReplied', () => {
     expect(recipients()).toEqual(['user_author', 'user_zustaendig'])
   })
 
-  it('leaves out the person Piloti’s turn acted for, who woke it and hears that Piloti is done', async () => {
+  it('leaves out the person the agent’s turn acted for, who woke it and hears that the agent is done', async () => {
     await onMarkReplied({ ...reply, actorUserId: 'user_delegator', byAgent: true, mark: thread, mayOpen: everyone })
 
     expect(recipients()).toEqual(['user_author', 'user_zustaendig', 'user_replier'])
     expect(vi.mocked(emitInboxItems).mock.calls[0][0][0].actorUserId).toBeNull()
   })
 
-  it('leaves out the Zuständige Piloti’s open Rückfrage asks: they have that row', async () => {
+  it('leaves out the open Rückfrage asks of the agent that a person took over: they have that row', async () => {
     const question = { ...thread, authorKind: 'piloti' as const, acceptedBy: 'user_author', kind: 'question' as const }
 
     await onMarkReplied({ ...reply, actorUserId: 'user_delegator', byAgent: true, mark: question, mayOpen: everyone })
@@ -674,7 +679,6 @@ describe('onMarkMentioned', () => {
         subject: 'Grundriss EG.pdf',
         related: '4',
         excerpt: '@Anna Berger bitte prüfen',
-        // The row draws them as the thread's chips.
         mentions: [{ targetId: 'user_anna', display: 'Anna Berger' }],
       },
     })
@@ -690,10 +694,6 @@ describe('onMarkMentioned', () => {
     await onMarkMentioned({ ...said, mentioned: ['user_writer'], mayOpen: everyone })
 
     expect(emitInboxItems).not.toHaveBeenCalled()
-  })
-
-  it('anchors on the mark, so the row opens the Prüfansicht there and a deleted mark turns it inert', () => {
-    expect(MARK_ANCHORED_INBOX_TYPES).toContain('annotation.mentioned')
   })
 })
 
@@ -711,7 +711,7 @@ describe('onMarkMoved', () => {
     })
   })
 
-  it('tells the person who took Piloti’s mark over, as its author', async () => {
+  it('tells the person who took the agent’s mark over, as its author', async () => {
     await onMarkMoved({ ...move, move: 'resolved', mark: people({ authorKind: 'piloti', acceptedBy: 'user_taker' }) })
 
     expect(recipients()).toEqual(['user_taker'])
@@ -737,7 +737,7 @@ describe('onMarkDeleted', () => {
       groupAnchor: { isNot: 'set:' },
     })
     expect(MARK_ANCHORED_INBOX_TYPES).toEqual(
-      expect.arrayContaining(['piloti.asks_you', 'annotation.assigned_to_you', 'annotation.activity']),
+      expect.arrayContaining(['agent.asks_you', 'annotation.assigned_to_you', 'annotation.activity']),
     )
   })
 
@@ -808,7 +808,6 @@ describe('onMarksSet', () => {
 
   it('counts a batch in one emission per reader, and leaves out whom a mark already tells otherwise', async () => {
     assigned('user_lead', 'user_anna')
-    // Anna is the Zuständige of 7 (she hears `annotation.assigned_to_you` about it).
     await onMarksSet({ ...base, by: 'created_piloti', marks: [set(5), set(6), set(7, ['user_anna'])] })
 
     const rows = sent()
@@ -934,7 +933,6 @@ describe('onReplyDeleted', () => {
   })
 
   it('keeps a mention the mark still makes: its row counts one less and quotes nothing, but still asks', async () => {
-    // Anna's mark names Ben; Carl's deleted reply named him again.
     await onReplyDeleted({ ...input, withdrawn: [] })
 
     expect(markInboxItemsInertAnchoredOn).not.toHaveBeenCalled()

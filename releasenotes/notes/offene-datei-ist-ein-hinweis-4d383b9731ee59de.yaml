@@ -1,0 +1,10 @@
+---
+# area: answers
+# date: 2026-12-01
+fixes:
+  - >
+    A file you have open in the chat is now a hint, not a limit: {productName} reads
+    it first, and your question still reaches the project's other documents,
+    the office library, the building law and the web. Before, an open file kept
+    the answer to that one document, so "compare this with the fire safety
+    concept" could not work.

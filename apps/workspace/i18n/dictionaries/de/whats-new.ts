@@ -1,6 +1,5 @@
 import type { en } from '../en'
 
-/** Neuerungen: jede Änderung, für angemeldete Mitglieder (`/app/whats-new`, ADR-0156). */
 export const whatsNew: typeof en.whatsNew = {
   title: 'Neuerungen',
   subtitle: 'Jede Änderung an {productName}, Woche für Woche. Die öffentliche Website zeigt nur die Zusammenfassung jeder Woche.',
@@ -10,28 +9,21 @@ export const whatsNew: typeof en.whatsNew = {
   filterLabel: 'Änderungen anzeigen in',
   allAreas: 'Alle Bereiche',
   weekOf: 'Woche vom {range}',
-  unreleased: 'In Kürze',
   noteCount: '{count, plural, one {# Änderung} other {# Änderungen}}',
   fixesSummary: '{count, plural, one {# Fehlerbehebung} other {# Fehlerbehebungen}}',
   newer: 'Neueste Wochen',
   older: 'Ältere Wochen',
   pageLabel: 'Seiten mit Wochen',
-  notice: {
-    title: 'Neu diese Woche',
-    open: 'Alle Neuerungen ansehen',
-    close: 'Schließen',
-    stop: 'Nicht mehr anzeigen',
-  },
   settings: {
     title: 'Neuerungen',
-    description: 'Einmal pro Woche ein kurzer Hinweis, was sich in {productName} geändert hat.',
-    label: 'Wöchentliche Neuerungen als Hinweis anzeigen',
-    hint: 'Zeigt die Zusammenfassung jeder neuen Woche einmal. Alle Neuerungen finden Sie jederzeit im Benutzermenü unter Neuerungen.',
+    description: 'Was sich in {productName} geändert hat, steht im Benutzermenü unter Neuerungen.',
+    label: 'Neue Wochen im Benutzermenü markieren',
+    hint: 'Neben Neuerungen steht „Neu“, bis Sie die Seite öffnen.',
     failed: 'Die Einstellung konnte nicht gespeichert werden. Bitte erneut versuchen.',
   },
   areas: {
     projects: 'Projekte & Einrichtung',
-    documents: 'Dateien & Büroablage',
+    documents: 'Ablage & Bürobibliothek',
     answers: 'Fragen & Antworten',
     search: 'Suche',
     'building-law': 'Baurecht & Normen',

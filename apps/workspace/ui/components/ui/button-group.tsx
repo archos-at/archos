@@ -13,7 +13,7 @@ function ButtonGroup({
       role="group"
       data-orientation={orientation}
       className={cn(
-        'inline-flex items-center rounded-control border border-border bg-card p-0.5 shadow-2xs',
+        'inline-flex items-center rounded-surface border border-border bg-card p-[3px]',
         orientation === 'vertical' && 'flex-col',
         className,
       )}
@@ -22,19 +22,4 @@ function ButtonGroup({
   )
 }
 
-function ButtonGroupSeparator({
-  className,
-  ...props
-}: React.ComponentProps<'div'>): React.JSX.Element {
-  return (
-    <div
-      data-slot="button-group-separator"
-      role="separator"
-      aria-orientation="vertical"
-      className={cn('mx-0.5 h-5 w-px shrink-0 bg-border', className)}
-      {...props}
-    />
-  )
-}
-
-export { ButtonGroup, ButtonGroupSeparator }
+export { ButtonGroup }

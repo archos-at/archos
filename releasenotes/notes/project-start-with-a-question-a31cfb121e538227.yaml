@@ -1,0 +1,11 @@
+---
+# area: projects
+# date: 2026-12-22
+improvements:
+  - >
+    Once the files of a new project are read, you ask your first question right
+    away, with up to three suggestions from your files. Nothing has to be
+    confirmed first.
+  - >
+    The project details stay open to changes on any day: contradictions stand
+    first, at most three, and what is not known yet is a short list below.

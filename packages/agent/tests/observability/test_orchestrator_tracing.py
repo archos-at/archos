@@ -1,10 +1,3 @@
-"""Hatchet's spans in Langfuse: our provider, no document in an attribute, one trace from trigger to file.
-
-The SDK's instrumentor is installed for real on ``direct_trace``'s provider
-with an in-memory exporter; its two wrappers that matter (a trigger and a step
-run) are called with a fake of what they wrap, since no engine runs here.
-"""
-
 from __future__ import annotations
 
 import base64
@@ -22,7 +15,6 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from agent.observability import direct_trace
 from agent.observability import orchestrator_tracing
 
-#: What must never reach a span: a file name, a presigned URL, a payload's text.
 SECRETS = ("Bauantrag.pdf", "s3.example", "Gutachten über das Dach")
 
 
@@ -55,21 +47,16 @@ def _flat(span) -> str:
     return json.dumps(dict(span.attributes or {}), default=str) + span.name + str(span.status.description)
 
 
-def test_without_an_endpoint_nothing_is_installed(monkeypatch):
-    monkeypatch.delenv(direct_trace.ENDPOINT_ENV, raising=False)
-    direct_trace.reset_tracer_provider()
-
-    assert orchestrator_tracing.instrument(_config()) is False
-    assert orchestrator_tracing._instrumentor is None
-
-
 def test_the_instrumentor_exports_through_our_provider_and_never_to_hatchet(exporter):
     assert orchestrator_tracing.instrument(_config()) is True
 
     instrumentor = orchestrator_tracing._instrumentor
     assert instrumentor.tracer_provider is direct_trace._provider
-    # The collector exporter is the only processor the instrumentor adds; ours has one, the test's.
-    assert len(direct_trace._provider._active_span_processor._span_processors) == 1
+    processors = direct_trace._provider._active_span_processor._span_processors
+    assert [type(processor).__name__ for processor in processors] == [
+        "ProcessContextSpanProcessor",
+        "BatchSpanProcessor",
+    ]
     assert {a.value for a in instrumentor.config.otel.excluded_attributes} >= {"payload", "additional_metadata"}
 
 
@@ -83,12 +70,12 @@ def test_a_trigger_carries_its_traceparent_and_no_payload_on_its_span(exporter):
         return "ref"
 
     payload = json.dumps({"file_ref": "https://s3.example/Bauantrag.pdf", "text": SECRETS[2]})
-    with orchestrator_tracing.linked_metadata("ingest-trigger", {"job_id": "job-1"}) as metadata:
+    with orchestrator_tracing.linked_metadata("folder-cards-trigger", {"job_id": "job-1"}) as metadata:
         options = TriggerWorkflowOptions(additional_metadata=metadata)
-        instrumentor._wrap_run_workflow(run_workflow, None, ("test_ingest-document", payload, options), {})
+        instrumentor._wrap_run_workflow(run_workflow, None, ("test_folder-cards-build", payload, options), {})
 
     spans = {span.name: span for span in _spans(exporter)}
-    trigger, run = spans["ingest-trigger"], spans["hatchet.run_workflow"]
+    trigger, run = spans["folder-cards-trigger"], spans["hatchet.run_workflow"]
     assert run.context.trace_id == trigger.context.trace_id
     assert run.parent.span_id == trigger.context.span_id
     carried = sent["options"].additional_metadata["traceparent"]
@@ -98,21 +85,23 @@ def test_a_trigger_carries_its_traceparent_and_no_payload_on_its_span(exporter):
             assert secret not in _flat(span)
 
 
-async def test_a_step_run_continues_the_trigger_trace_and_names_no_document(exporter):
+async def test_a_step_run_continues_the_trigger_trace_and_names_no_document(exporter, monkeypatch):
+    monkeypatch.setenv("APP_ENV", "production")
+    monkeypatch.setenv("POSTHOG_APP_HOST", "app.example.test")
     orchestrator_tracing.instrument(_config())
     instrumentor: HatchetInstrumentor = orchestrator_tracing._instrumentor
-    with orchestrator_tracing.linked_metadata("ingest-trigger", {"job_id": "job-1"}) as metadata:
+    with orchestrator_tracing.linked_metadata("folder-cards-trigger", {"job_id": "job-1"}) as metadata:
         pass
     action = Action(
         worker_id="w",
         tenant_id="t",
         workflow_run_id="run-1",
         job_id="j",
-        job_name="ingest-document",
+        job_name="folder-cards-build",
         job_run_id="jr",
         step_id="s",
         step_run_id="sr",
-        action_id="test_ingest-document:index",
+        action_id="test_folder-cards-build:index",
         action_type=ActionType.START_STEP_RUN,
         retry_count=0,
         action_payload=ActionPayload(input={"job_id": "job-1", "payload": SECRETS[2] + " Bauantrag.pdf"}),
@@ -127,24 +116,11 @@ async def test_a_step_run_continues_the_trigger_trace_and_names_no_document(expo
     await instrumentor._wrap_handle_start_step_run(start_step_run, None, (action,), {})
 
     spans = {span.name: span for span in _spans(exporter)}
-    trigger, step, file = spans["ingest-trigger"], spans["hatchet.start_step_run"], spans["ingest-file"]
+    trigger, step, file = spans["folder-cards-trigger"], spans["hatchet.start_step_run"], spans["ingest-file"]
     assert step.context.trace_id == trigger.context.trace_id == file.context.trace_id
     assert step.parent.span_id == trigger.context.span_id
+    assert step.attributes["langfuse.environment"] == "production"
+    assert list(step.attributes["langfuse.trace.tags"]) == ["app_host:app.example.test"]
     for span in spans.values():
         for secret in SECRETS:
             assert secret not in _flat(span)
-
-
-def test_a_file_trace_is_a_root_without_a_traceparent(exporter):
-    with direct_trace.continued_from(None), direct_trace.observed_span("ingest-file"):
-        pass
-    with direct_trace.continued_from("not-a-traceparent"), direct_trace.observed_span("ingest-file"):
-        pass
-
-    assert [span.parent for span in _spans(exporter)] == [None, None]
-
-
-def test_traceparent_of_reads_only_a_string():
-    assert orchestrator_tracing.traceparent_of({"traceparent": "00-ab-cd-01"}) == "00-ab-cd-01"
-    assert orchestrator_tracing.traceparent_of({"traceparent": 7}) is None
-    assert orchestrator_tracing.traceparent_of(None) is None

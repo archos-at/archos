@@ -4,6 +4,7 @@
 # as the CMS's `cms`; ci/image_inputs.py sets it from the image's own name).
 #
 # Usage: find-published-tag.sh <owner> <service> <tag> [<tag>...]
+# With WITH_DIGEST=1 it prints `<tag> <digest>`, the digest GHCR serves for the tag.
 # Needs GITHUB_ACTOR and GH_TOKEN (a token with `packages: read`).
 #
 # Exit status is the contract, and it has three values on purpose:
@@ -37,8 +38,10 @@ pull_token="$(curl -sSL -u "${GITHUB_ACTOR}:${GH_TOKEN}" \
   exit 2
 }
 
+headers="$(mktemp)"
+trap 'rm -f "$headers"' EXIT
 for tag in "$@"; do
-  status="$(curl -sSL -o /dev/null -w '%{http_code}' --head \
+  status="$(curl -sSL -o /dev/null -D "$headers" -w '%{http_code}' --head \
     -H "Authorization: Bearer ${pull_token}" \
     -H 'Accept: application/vnd.oci.image.index.v1+json' \
     -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
@@ -46,7 +49,16 @@ for tag in "$@"; do
     -H 'Accept: application/vnd.docker.distribution.manifest.v2+json' \
     "https://ghcr.io/v2/${image_path}/manifests/${tag}" || echo 000)"
   case "$status" in
-    200) printf '%s\n' "$tag"; exit 0 ;;
+    200)
+      if [ -z "${WITH_DIGEST:-}" ]; then printf '%s\n' "$tag"; exit 0; fi
+      digest="$(tr -d '\r' <"$headers" | awk 'tolower($1) == "docker-content-digest:" { d = $2 } END { print d }')"
+      [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || {
+        echo "::error::GHCR named no digest for ${image_path}:${tag}." >&2
+        exit 2
+      }
+      printf '%s %s\n' "$tag" "$digest"
+      exit 0
+      ;;
     404) ;;
     *)
       echo "::error::GHCR answered HTTP ${status} for ${image_path}:${tag}; cannot tell whether it is published." >&2

@@ -67,7 +67,7 @@ describe('Ausmisten by rule', () => {
     expect(proposed([doc('Schnitt Index A.pdf'), doc('Schnitt Index B.pdf')])).toEqual({ 'Schnitt Index A.pdf': 'older-version' })
   })
 
-  it('proposes a Piloti draft nobody published, and no person\'s draft', () => {
+  it('proposes a draft the agent wrote that nobody published, and no person\'s draft', () => {
     expect(
       proposed([doc('Aktenvermerk.md', { authoredBy: 'agent', versionState: 'draft' }), doc('Notiz.md', { versionState: 'draft' })])
     ).toEqual({ 'Aktenvermerk.md': 'unpublished-draft' })
@@ -77,5 +77,12 @@ describe('Ausmisten by rule', () => {
     expect(versionOf('Plan_v12.pdf')).toEqual({ base: 'plan', version: 12 })
     expect(versionOf('Rev 3 Plan.pdf')).toBeNull()
     expect(versionOf('Bescheid.pdf')).toBeNull()
+  })
+
+  it('takes the last letters of a numbered word for no version marker', () => {
+    const numbered = ['Fenster 1.pdf', 'Fenster 2.pdf', 'Zimmer 11.pdf', 'Zimmer 12.pdf', 'Protokoll Nr 1.pdf', 'Protokoll Nr 2.pdf', 'Bestand 1.pdf', 'Bestand 2.pdf']
+    expect(proposed(numbered.map((name) => doc(name)))).toEqual({})
+    expect(versionOf('Rev 2.pdf')).toBeNull()
+    expect(versionOf('Protokoll Nr 1 Rev 2.pdf')).toEqual({ base: 'protokoll nr 1', version: 2 })
   })
 })

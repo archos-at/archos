@@ -1,7 +1,7 @@
 'use client'
 
-import type { JSX } from 'react'
-import { MessageSquareText, RotateCcw, ScanEye } from 'lucide-react'
+import type { JSX, ReactNode } from 'react'
+import { MessageSquareText, RotateCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CommentPin } from '@/components/ui/comment-pin'
 import { CountPill } from '@/components/ui/count-pill'
@@ -9,51 +9,34 @@ import { InspectorGroup, InspectorSection } from '@/components/ui/inspector-grou
 import { Skeleton } from '@/components/ui/skeleton'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
-import { isLive } from '@/lib/annotations/types'
-import { cn } from '@/lib/utils'
+import { isLive, isMeasurement } from '@/lib/annotations/types'
 import type { DocumentReview } from '../../hooks/use-document-review'
-import { useRoomSelector } from '../../hooks/use-document-room'
+import { foundByAgent, waitsOn } from '../../lib/review-balls'
 import { MarkBody } from './mark-body'
 import { markInk } from './review-page-layer'
 import { hasLiveMarks, openMarksShortLabel } from '../open-marks-chip'
 
-/** Live marks the rail shows before it sends the reader into the review for the rest. */
-const PREVIEWED = 3
-
-/**
- * „Anmerkungen" in the opened document's rail: how much is open, the first few
- * marks, and the door into the focused review, which is where marks are set,
- * discussed and closed. The rail only tells; the review is where the work
- * happens, so the rail never grows a form.
- *
- * The section stands while the list loads and when it could not be read, the
- * way the review's own list does: a rail section that appears a second late,
- * or never when the read failed, says nothing about whether the document has
- * marks at all.
- */
 export function AnnotationsSummary({
   review,
-  onOpenReview,
+  onShowMark,
+  earlier = null,
+  protocol = null,
   className,
 }: {
   review: DocumentReview
-  /** Open the review, at one mark when given. */
-  onOpenReview: (annotationId?: string) => void
+  onShowMark: (annotationId: string) => void
+  earlier?: ReactNode
+  protocol?: ReactNode
   className?: string
 }): JSX.Element {
   const t = useTranslations(filesCopy)
-  const live = review.annotations.filter(isLive)
-  const others = useRoomSelector(
-    review.room,
-    (peers) => new Set(peers.filter((state) => state.peer.kind !== 'piloti').map((state) => state.peer.userId)).size
-  )
+  const live = review.annotations.filter((annotation) => isLive(annotation) && !isMeasurement(annotation))
   const ready = review.load === 'ready'
   return (
     <InspectorSection
       label={t('annotations.section')}
       icon={MessageSquareText}
       action={
-        // „2 offen · 12 Vorschläge": Piloti's untaken proposals are not counted as open, as in Dateien.
         ready && hasLiveMarks(review.counts) ? <CountPill>{openMarksShortLabel(t, review.counts)}</CountPill> : undefined
       }
       className={className}
@@ -81,25 +64,28 @@ export function AnnotationsSummary({
           </p>
         )}
         {ready &&
-          live.slice(0, PREVIEWED).map((annotation) => (
+          live.map((annotation) => (
             <button data-attr="annotations-summary-row"
               key={annotation.id}
               type="button"
               data-testid="annotations-summary-row"
-              onClick={() => onOpenReview(annotation.id)}
-              className="hover:bg-accent border-border/60 flex w-full items-start gap-2.5 border-t px-3 py-2.5 text-left first:border-t-0"
+              onClick={() => onShowMark(annotation.id)}
+              onPointerEnter={() => review.hover(annotation.id)}
+              onPointerLeave={() => review.hover(null)}
+              className="hover:bg-hover border-border/60 flex w-full items-start gap-2.5 border-t px-3 py-2.5 text-left first:border-t-0"
             >
               <CommentPin
                 as="span"
                 number={annotation.number}
                 color={markInk(annotation)}
                 proposed={annotation.status === 'proposed'}
+                found={foundByAgent(annotation)}
+                forYou={waitsOn(annotation, { me: review.me, canDecide: review.canAnnotate })}
               />
               <span className="min-w-0 flex-1">
                 <span className="text-foreground line-clamp-2 text-xs leading-5">
                   <MarkBody text={annotation.body} mentions={annotation.mentions} viewerId={review.me} clamped />
                 </span>
-                {/* Not drawn on this Fassung's pages, so the row says where it was set, as the review's list does. */}
                 {!annotation.onCurrentRevision && (
                   <span
                     className="text-muted-foreground mt-0.5 block text-[11px] italic"
@@ -114,37 +100,9 @@ export function AnnotationsSummary({
               </span>
             </button>
           ))}
-        {review.load !== 'error' && (
-          <div className={cn('p-2', ready && live.length > 0 && 'border-border/60 border-t')}>
-            <Button
-              type="button"
-              variant={live.length > 0 ? 'ghost' : 'secondary'}
-              size="sm"
-              className="h-8 w-full justify-center gap-1.5"
-              data-testid="open-review"
-              onClick={() => onOpenReview()}
-            >
-              <ScanEye className="size-3.5" aria-hidden />
-              {live.length > PREVIEWED ? t('annotations.workOnAll', { count: live.length }) : t('annotations.workOn')}
-            </Button>
-            {others > 0 && (
-              <p className="text-muted-foreground mt-1.5 flex flex-wrap items-center justify-center gap-x-1 text-center text-[11px]">
-                {t('review.othersHere', { count: others })}
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  className="h-auto p-0 text-[11px]"
-                  data-testid="annotations-summary-join"
-                  onClick={() => onOpenReview()}
-                >
-                  {t('annotations.joinIn')}
-                </Button>
-              </p>
-            )}
-          </div>
-        )}
       </InspectorGroup>
+      {ready && earlier}
+      {ready && protocol && <div className="mt-2 flex justify-end">{protocol}</div>}
     </InspectorSection>
   )
 }

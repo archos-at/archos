@@ -1,21 +1,5 @@
 'use client'
 
-/**
- * A project's uploads, newest first (ticket „Verlauf/Protokoll", ADR-0086):
- * when, how many files, and how they ended, as pills. Every member who can
- * open the project reads it; only the uploader's own rows link to the summary,
- * because the summary is the uploader's (the endpoint answers 404 to anyone
- * else, and a link that 404s is worse than none).
- *
- * The reader's own rows say „Sie"; the others carry the uploader's name, which
- * the history endpoint resolves from the organization directory (most readers
- * may not read the project roster). Someone who has left the organization has
- * no name there, and their row carries none rather than an id.
- *
- * The list is read a page at a time; „Ältere Uploads laden" reads the next,
- * so every upload of the project can be reached.
- */
-
 import type { JSX } from 'react'
 import Link from 'next/link'
 import { ArrowUpRight, History, Loader2 } from 'lucide-react'
@@ -31,7 +15,7 @@ import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { uploadBatchesCopy } from '@/i18n/namespaces/upload-batches'
 import { formatAbsoluteTime } from '@/lib/format'
-import { useProjectUploads } from '../hooks/use-project-uploads'
+import { useProjectUploads, type FirstUploads } from '../hooks/use-project-uploads'
 import { tallyHistoryEntry, visibleTally } from '../lib/upload-summary'
 import { TallyPill, useTallyLabel } from './upload-atoms'
 
@@ -85,7 +69,6 @@ function UploadHistoryRow({ entry, own }: { entry: UploadHistoryEntry; own: bool
   )
 }
 
-/** The list for uploads already loaded: the preview route and the specs render this. */
 export function UploadHistoryList({
   uploads,
   currentUserId,
@@ -98,6 +81,7 @@ export function UploadHistoryList({
     return (
       <EmptyState
         icon={History}
+        variant="bare"
         size="sm"
         title={t('history.empty.title')}
         description={t('history.empty.description')}
@@ -114,17 +98,18 @@ export function UploadHistoryList({
   )
 }
 
-/** The project's upload history, loaded. */
 export function UploadHistory({
   projectId,
   currentUserId,
+  first,
 }: {
   projectId: string
   currentUserId: string | null
+  first?: FirstUploads
 }): JSX.Element {
   const t = useTranslations(uploadBatchesCopy)
   const tCommon = useTranslations(commonCopy)
-  const { state, retry, loadMore } = useProjectUploads(projectId)
+  const { state, retry, loadMore } = useProjectUploads(projectId, first)
 
   if (state.status === 'loading') {
     return (
@@ -140,7 +125,7 @@ export function UploadHistory({
       <Alert variant="destructive" data-testid="upload-history-error">
         <AlertDescription className="flex flex-col items-start gap-3">
           {t('history.error')}
-          <Button variant="outline" size="sm" onClick={retry}>
+          <Button variant="secondary" size="sm" onClick={retry}>
             {tCommon('actions.retry')}
           </Button>
         </AlertDescription>
@@ -162,7 +147,7 @@ export function UploadHistory({
             </p>
           )}
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={loadMore}
             disabled={state.more === 'loading'}

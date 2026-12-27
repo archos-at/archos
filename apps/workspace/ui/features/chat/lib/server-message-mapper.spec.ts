@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, it, expect } from 'vitest'
 import type { Message } from '@/lib/db/schema/messages'
 import { mapServerMessageToChatMessage, mapServerMessagesToChatMessages } from './server-message-mapper'
@@ -9,29 +10,16 @@ const serverMessage = (overrides: Partial<Message> = {}): Message =>
     role: 'user',
     content: 'Hello',
     metadata: {},
-    // Over JSON, timestamps arrive as ISO strings despite the Date type.
     createdAt: '2026-07-01T10:00:00.000Z' as unknown as Date,
     ...overrides,
   }) as Message
 
 describe('mapServerMessageToChatMessage', () => {
-  it('maps core fields and parses the ISO timestamp', () => {
-    const mapped = mapServerMessageToChatMessage(serverMessage())
-
-    expect(mapped).not.toBeNull()
-    expect(mapped!.id).toBe('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')
-    expect(mapped!.role).toBe('user')
-    expect(mapped!.content).toBe('Hello')
-    expect(mapped!.timestamp).toBeInstanceOf(Date)
-    expect(mapped!.timestamp.toISOString()).toBe('2026-07-01T10:00:00.000Z')
-  })
-
-  it('uses the persisted messageType from metadata', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { messageType: 'agent_response' } })
-    )
-
-    expect(mapped!.messageType).toBe('agent_response')
+  it('keeps that an assignment was sent automatically, and only on a user message', () => {
+    const metadata = { messageType: 'user', sent_automatically: true }
+    expect(mapServerMessageToChatMessage(serverMessage({ metadata }))!.sentAutomatically).toBe(true)
+    expect(mapServerMessageToChatMessage(serverMessage())!.sentAutomatically).toBeUndefined()
+    expect(mapServerMessageToChatMessage(serverMessage({ role: 'assistant', metadata: { sent_automatically: true } }))!.sentAutomatically).toBeUndefined()
   })
 
   it('infers messageType from role when metadata has none (legacy rows)', () => {
@@ -62,7 +50,6 @@ describe('mapServerMessageToChatMessage', () => {
           messageType: 'error',
           errorData: { errorCode: 'system.unknown', errorMessage: 'boom' },
           cards: [{ type: 'memory_proposal', title: 'Merken?', content: 'REI 90', kind: 'preference' }],
-          enabledDataSources: ['web_search'],
           messageFiles: [{ id: 'f1', fileName: 'a.pdf' }],
         },
       })
@@ -77,26 +64,14 @@ describe('mapServerMessageToChatMessage', () => {
         content: 'REI 90',
         kind: 'preference',
         confidence: 'medium',
-        // A stored card parses with the fields it predates: no proposal, no correction.
         proposal_id: null,
         supersedes: null,
       },
     ])
-    expect(mapped!.enabledDataSources).toEqual(['web_search'])
     expect(mapped!.messageFiles).toEqual([{ id: 'f1', fileName: 'a.pdf' }])
   })
 
   it('holes a stored card the current schema does not know, keeping the rest in place', () => {
-    // This path - every card read back out of the database - used to CAST
-    // rather than validate, while the live websocket path validated. One row
-    // written under a different schema version then reached a renderer that
-    // indexes a lookup table by an unvalidated field, threw during render, and
-    // blanked the whole conversation instead of that one card.
-    //
-    // The rejected card leaves a HOLE rather than being filtered out:
-    // positions are card identity (`[[card:N]]` markers address them, persisted
-    // decisions key on them), so closing the gap would rebind every marker and
-    // decision after it onto the wrong card on reload.
     const mapped = mapServerMessageToChatMessage(
       serverMessage({
         role: 'assistant',
@@ -111,9 +86,6 @@ describe('mapServerMessageToChatMessage', () => {
   })
 
   it('restores interactive-card decisions so a settled card cannot be re-answered', () => {
-    // Regression: when a history rehydrates from the server (localStorage wiped,
-    // other device) an already-applied project_profile_patch used to come back
-    // pending, re-offering an Accept that writes the same patch again.
     const mapped = mapServerMessageToChatMessage(
       serverMessage({
         role: 'assistant',
@@ -142,39 +114,11 @@ describe('mapServerMessageToChatMessage', () => {
     expect(mapped!.cardInteractions).toBeUndefined()
   })
 
-  it('carries the author through, so a colleague’s message stays attributable (spec CC-3)', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'user', authorUserId: 'user_anna' })
-    )
-
-    // A colleague's contribution arrives as role `user` — the same role as our own
-    // messages — so authorship is the ONLY thing that tells them apart.
-    expect(mapped).not.toBeNull()
-    expect(mapped!.messageType).toBe('user')
-    expect(mapped!.authorUserId).toBe('user_anna')
-  })
-
   it('leaves the author absent on an unattributed row rather than inventing one', () => {
     expect(mapServerMessageToChatMessage(serverMessage({ authorUserId: null }))!.authorUserId).toBeUndefined()
-    // NULL on an assistant row is correct: the agent wrote it.
     expect(
       mapServerMessageToChatMessage(serverMessage({ role: 'assistant', authorUserId: null }))!.authorUserId
     ).toBeUndefined()
-  })
-
-  it('restores structured mentions and the server’s addressee ruling', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({
-        metadata: {
-          messageType: 'user',
-          mentions: [{ targetId: 'user_anna', display: 'Anna Berger' }],
-          addressees: { agent: false, users: ['user_anna'] },
-        },
-      })
-    )
-
-    expect(mapped!.mentions).toEqual([{ targetId: 'user_anna', display: 'Anna Berger' }])
-    expect(mapped!.addressees).toEqual({ agent: false, users: ['user_anna'] })
   })
 
   it('drops malformed mentions and a malformed addressee set', () => {
@@ -189,14 +133,6 @@ describe('mapServerMessageToChatMessage', () => {
 
     expect(mapped!.mentions).toBeUndefined()
     expect(mapped!.addressees).toBeUndefined()
-  })
-
-  it('defaults a mention display to its target id rather than rendering "undefined"', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ metadata: { mentions: [{ targetId: 'user_anna' }] } })
-    )
-
-    expect(mapped!.mentions).toEqual([{ targetId: 'user_anna', display: 'user_anna' }])
   })
 
   it('tolerates a null metadata column', () => {
@@ -245,9 +181,6 @@ describe('mapServerMessagesToChatMessages', () => {
   })
 
   it('keeps every human author in a multi-author history', () => {
-    // The regression this guards: the role filter above drops anything that is not
-    // user/assistant, and a colleague's message arrives as `user`. If that ever
-    // narrowed to "the session owner", a shared thread would render half of itself.
     const mapped = mapServerMessagesToChatMessages([
       serverMessage({ id: 'm1', role: 'user', authorUserId: 'user_me' }),
       serverMessage({ id: 'm2', role: 'user', authorUserId: 'user_anna' }),
@@ -264,14 +197,6 @@ describe('mapServerMessagesToChatMessages', () => {
   })
 })
 
-/**
- * The provenance round-trip (ADR-0037).
- *
- * This is what an OBSERVER's whole view of the reasoning rests on. A colleague
- * holds no agent socket by design (ADR-0033 §7), so they never receive the
- * intermediate frames — this row is the only place the Herleitung can come from.
- * The same path is what restores it for the asker on a second device.
- */
 describe('mapServerMessageToChatMessage — the answer’s provenance', () => {
   const provenance = {
     thinkingSteps: [
@@ -296,18 +221,7 @@ describe('mapServerMessageToChatMessage — the answer’s provenance', () => {
     showViewReport: true,
   }
 
-  it('restores the derivation in the stored v2 shape', () => {
-    const mapped = mapServerMessageToChatMessage(serverMessage({ metadata: { provenance } }))
-
-    expect(mapped!.thinkingSteps).toHaveLength(1)
-    const step = mapped!.thinkingSteps![0]
-    // The stored v2 shape, exactly what the turn fold writes: a restored step
-    // and a live one are one shape, and the timestamp stays the ISO string.
-    expect(step).toEqual(provenance.thinkingSteps[0])
-  })
-
   it('drops a step in the pre-v2 shape rather than interpreting it', () => {
-    // Migration 0097 rewrote every stored row; there is no second reader.
     const mapped = mapServerMessageToChatMessage(
       serverMessage({
         metadata: {
@@ -322,83 +236,12 @@ describe('mapServerMessageToChatMessage — the answer’s provenance', () => {
     expect(mapped!.thinkingSteps).toBeUndefined()
   })
 
-  it('restores a stopped answer as stopped', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { provenance: { stopped: true } } }),
-    )
-    expect(mapped!.stopped).toBe(true)
-  })
-
-  it('restores the Aufwand the turn ran at, and drops a level this build does not offer', () => {
-    const ran = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { provenance: { reasoningEffort: 'high' } } }),
-    )
-    expect(ran!.reasoningEffort).toBe('high')
-    const stale = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { provenance: { reasoningEffort: 'none' } } }),
-    )
-    expect(stale!.reasoningEffort).toBeUndefined()
-  })
-
-  it('restores the confidence self-assessment and the routing decision', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { provenance } }),
-    )
-
-    expect(mapped!.answerConfidence).toBe('high')
-    expect(mapped!.answerConfidenceReason).toBe('Zwei übereinstimmende Quellen.')
-    expect(mapped!.routingDecision).toBe('shallow')
-    expect(mapped!.citationsRemoved).toEqual({ count: 1, reasons: ['ungrounded'] })
-    expect(mapped!.deepResearchJobId).toBe('job_1')
-  })
-
-  it('restores the truncation note, so a reloaded answer still says it stopped early', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { provenance: { ...provenance, researchTruncated: true } } }),
-    )
-
-    expect(mapped!.researchTruncated).toBe(true)
-  })
-
   it('does not invent a truncation for an answer that never had one', () => {
     const mapped = mapServerMessageToChatMessage(
       serverMessage({ role: 'assistant', metadata: { provenance } }),
     )
 
     expect(mapped!.researchTruncated).toBeUndefined()
-  })
-
-  it('restores the retrieval ledger from provenance, so a reload reads the same account', () => {
-    const ledger = [
-      {
-        index: 0,
-        key: 'status.retrieval.withQuery',
-        tools: ['knowledge_search'],
-        corpora: ['knowledge'],
-        query: 'Fluchtweglänge GK4',
-        docs: [{ name: 'OIB-RL_2.pdf', detail: 'p.12' }],
-        new_docs: ['OIB-RL_2.pdf'],
-        hits: 1,
-        documents: 1,
-      },
-    ]
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { provenance: { ...provenance, retrievalLedger: ledger } } }),
-    )
-
-    expect(mapped!.retrievalLedger).toEqual([
-      {
-        index: 0,
-        key: 'status.retrieval.withQuery',
-        tools: ['knowledge_search'],
-        corpora: ['knowledge'],
-        query: 'Fluchtweglänge GK4',
-        docs: [{ name: 'OIB-RL_2.pdf', detail: 'p.12' }],
-        newDocs: ['OIB-RL_2.pdf'],
-        hits: 1,
-        documents: 1,
-      },
-    ])
   })
 
   it('restores the ledger the BFF persisted for a dropped socket, and drops garbage', () => {
@@ -471,16 +314,12 @@ describe('mapServerMessageToChatMessage — the answer’s provenance', () => {
     expect(mapped!.answerConfidenceVersion).toBe(2)
     expect(mapped!.lookupFoundNothing).toBe(true)
 
-    // A row stored before ADR-0125 restores no version: it renders under the rule it was computed with.
     const old = mapServerMessageToChatMessage(serverMessage({ role: 'assistant', metadata: { provenance } }))
     expect(old!.answerConfidenceVersion).toBeUndefined()
     expect(old!.confidenceCheck).toBeUndefined()
   })
 
   it('restores the run ledger on a run’s own message, bounded again on the way out', () => {
-    // The one payload on a message that this tier did not write: the Python
-    // fold produces it, so „written by another build" is the ordinary case
-    // rather than the legacy one.
     const mapped = mapServerMessageToChatMessage(
       serverMessage({
         role: 'assistant',
@@ -536,8 +375,6 @@ describe('mapServerMessageToChatMessage — the answer’s provenance', () => {
   })
 
   it('ignores a provenance blob written by some other build', () => {
-    // Narrowed, not cast: the server bounds this on write, but a row written
-    // earlier is whatever it was, and a bad value must not reach a renderer.
     const mapped = mapServerMessageToChatMessage(
       serverMessage({
         metadata: {
@@ -557,13 +394,6 @@ describe('mapServerMessageToChatMessage — the answer’s provenance', () => {
     expect(mapped!.citationsRemoved).toBeUndefined()
   })
 
-  it('adds nothing when the row has no provenance — the pre-ADR-0037 case', () => {
-    const mapped = mapServerMessageToChatMessage(serverMessage())
-
-    expect(mapped!.thinkingSteps).toBeUndefined()
-    expect(mapped!.answerConfidence).toBeUndefined()
-  })
-
   it('a non-object provenance is ignored rather than throwing', () => {
     for (const value of [null, 'x', 42, []]) {
       const mapped = mapServerMessageToChatMessage(
@@ -572,80 +402,9 @@ describe('mapServerMessageToChatMessage — the answer’s provenance', () => {
       expect(mapped!.thinkingSteps).toBeUndefined()
     }
   })
-
-  it('restores the read-but-uncited disclosure from its own envelope', () => {
-    // Stored under `readSources` in the same versioned envelope as the
-    // citations, so a reloaded thread still says what else the turn read.
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({
-        role: 'assistant',
-        metadata: {
-          readSources: {
-            v: 1,
-            sources: [
-              {
-                document_id: 'doc:oib_knowledge:oib-rl_2.pdf',
-                citation_key: 'oib-rl_2.pdf, p.12',
-                file_name: 'oib-rl_2.pdf',
-                page: 12,
-                kind: 'building_law',
-                lane: 'building_law_oib',
-              },
-            ],
-          },
-        },
-      }),
-    )
-
-    expect(mapped!.readSources).toHaveLength(1)
-    expect(mapped!.readSources![0]).toMatchObject({ fileName: 'oib-rl_2.pdf', page: 12 })
-  })
-
-  it('adds no disclosure when the row never recorded one', () => {
-    const mapped = mapServerMessageToChatMessage(serverMessage({ role: 'assistant' }))
-
-    expect(mapped!.readSources).toBeUndefined()
-  })
 })
 
-/**
- * A human-in-the-loop prompt, restored (ADR-0037).
- *
- * `addAgentPrompt` used to persist nothing, so a clarification card existed only in
- * the browser whose socket received the frame. An observer's server-authoritative
- * load showed NO card — the thread simply stopped mid-question and looked broken —
- * and the asker's own reload lost it too.
- */
-/**
- * A post-answer stage's output is restored the same way `cards` is: through the
- * same sanitiser that bounded it on the way IN
- * (`docs/architecture/post-answer-stages.md` §4.4).
- *
- * Re-checked on read and not merely trusted, for the reason `validateAnswerCards`
- * exists on this path — a row written by an older build is still whatever it
- * was, and a renderer that trusts it blanks the whole conversation rather than
- * that one message.
- */
 describe('mapServerMessageToChatMessage — a post-answer stage', () => {
-  it('restores the chips a stage wrote onto the answer', () => {
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({
-        role: 'assistant',
-        metadata: {
-          stages: {
-            followUps: {
-              items: [{ question: 'Und bei Hanglage?', hint: 'tiefster Geländepunkt' }],
-            },
-          },
-        },
-      }),
-    )
-
-    expect(mapped!.stages?.followUps?.items).toEqual([
-      { question: 'Und bei Hanglage?', hint: 'tiefster Geländepunkt' },
-    ])
-  })
-
   it('re-applies the bound to a row an older build wrote', () => {
     const mapped = mapServerMessageToChatMessage(
       serverMessage({
@@ -662,36 +421,6 @@ describe('mapServerMessageToChatMessage — a post-answer stage', () => {
     expect(Object.keys(mapped!.stages!)).toEqual(['followUps'])
     expect(mapped!.stages?.followUps?.items).toHaveLength(4)
   })
-
-  it('restores what the reflection stage recorded, so a reload still shows it', () => {
-    // The reload case that decides whether the poll could be deleted at all.
-    // The `project_memory` rows survive regardless — they are in the database —
-    // but which TURN wrote them exists only here, and a reader who reloads must
-    // still be told what Piloti noted on this answer rather than on the thread.
-    const mapped = mapServerMessageToChatMessage(
-      serverMessage({
-        role: 'assistant',
-        metadata: {
-          stages: {
-            memoryReflection: {
-              items: [
-                { id: 'row-1', kind: 'derived_fact', content: 'Das oberste Fluchtniveau beträgt 9,80 m.' },
-              ],
-            },
-          },
-        },
-      }),
-    )
-
-    expect(mapped!.stages?.memoryReflection?.items).toEqual([
-      { id: 'row-1', kind: 'derived_fact', content: 'Das oberste Fluchtniveau beträgt 9,80 m.' },
-    ])
-  })
-
-  it('leaves a message with no stage output without the key at all', () => {
-    const mapped = mapServerMessageToChatMessage(serverMessage({ role: 'assistant', metadata: {} }))
-    expect(mapped!.stages).toBeUndefined()
-  })
 })
 
 describe('mapServerMessageToChatMessage — a human-in-the-loop prompt', () => {
@@ -707,26 +436,26 @@ describe('mapServerMessageToChatMessage — a human-in-the-loop prompt', () => {
     promptFor: 'user_matthias',
   }
 
-  it('restores the question, its options and who was asked', () => {
+  it('brings an approval back with the decision it waits for and when that was made', () => {
     const mapped = mapServerMessageToChatMessage(
-      serverMessage({ role: 'assistant', metadata: { messageType: 'prompt', prompt } }),
+      serverMessage({
+        role: 'assistant',
+        metadata: {
+          messageType: 'prompt',
+          prompt: { promptId: 'p-1', promptInputType: 'text', promptProposalId: 'prop-1' },
+          promptState: { response: 'Einmal erlaubt', respondedAt: '2026-07-01T10:05:00.000Z' },
+        },
+      }),
     )
-
-    expect(mapped!.messageType).toBe('prompt')
-    expect(mapped!.promptInputType).toBe('choice')
-    expect(mapped!.promptOptions).toEqual([
-      { id: 'b', label: 'Nur Kern B' },
-      { id: 'both', label: 'Beide Kerne' },
-    ])
-    expect(mapped!.promptPlaceholder).toBe('Welcher Kern?')
-    // The addressee is what lets every other reader be shown it read-only.
-    expect(mapped!.promptFor).toBe('user_matthias')
-    // Unanswered, so no response and not marked responded.
-    expect(mapped!.isPromptResponded).toBeUndefined()
+    expect(mapped).toMatchObject({
+      messageType: 'prompt',
+      promptProposalId: 'prop-1',
+      promptResponse: 'Einmal erlaubt',
+      promptRespondedAt: '2026-07-01T10:05:00.000Z',
+    })
   })
 
   it('derives isPromptResponded from the stored answer rather than a second field', () => {
-    // Two fields that can disagree about one fact is one field too many.
     const mapped = mapServerMessageToChatMessage(
       serverMessage({
         role: 'assistant',

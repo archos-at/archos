@@ -1,0 +1,6 @@
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    The elevations of an IFC model mark each storey as a level line with its height and name.
+    Grid axes the elevation looks along stand as tagged vertical lines.

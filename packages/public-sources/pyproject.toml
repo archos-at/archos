@@ -2,10 +2,8 @@
 build-backend = "setuptools.build_meta"
 requires = ["setuptools>=84.2.1", "setuptools-scm>=10.3.4"]
 
-[tool.setuptools]
-# Subpackages are named too: an explicit `packages` list does not recurse.
-packages = ["public_sources", "public_sources.access", "public_sources.engines"]
-package-dir = {"public_sources" = "src"}
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [project]
 name = "public-sources"
@@ -21,14 +19,7 @@ dependencies = [
     "pyyaml>=6.0",
     "lxml>=6.1.0",
     "beautifulsoup4>=4.12.0",
-    # A PDF's text is ingestion's text pass (knowledge_layer.ingest.pdf_text): one PDF pipeline.
-    # Its two readers are an extra there, so they are named here with the same pins.
-    "knowledge-layer",
-    "pdfplumber>=0.11.10",
     "pypdfium2>=5.12.1",
     "starlette>=0.40.0",
     "uvicorn>=0.30.0",
 ]
-
-[tool.uv.sources]
-knowledge-layer = { workspace = true }

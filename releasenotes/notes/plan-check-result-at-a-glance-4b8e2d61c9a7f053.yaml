@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-03
+improvements:
+  - >
+    A finished plan check opens with its result at a glance, and each finding shows a small picture of the plan at
+    its mark.
+  - >
+    You confirm a finding or dismiss it with a reason, and once all are decided the cover sheet is one click away.

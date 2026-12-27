@@ -1,0 +1,5 @@
+# area: projects
+# date: 2026-12-22
+fixes:
+  - >
+    With English as your language, the project setup now asks its questions in English. A new project starts with your office’s country, and you can continue the setup without documents in one click.

@@ -1,5 +1,3 @@
-"""A registry and a streamed source list for the citation-settling suites."""
-
 from __future__ import annotations
 
 from agent.citations.entries import SourceEntry
@@ -13,7 +11,7 @@ def _registry() -> SourceRegistry:
             SourceEntry(
                 citation_key=f"oib-rl_2_ausgabe_mai_2023.pdf, p.{page}",
                 source_type="knowledge_layer",
-                collection="oib_knowledge",
+                collection="base_corpus",
                 tool_name="knowledge_search",
             )
         )

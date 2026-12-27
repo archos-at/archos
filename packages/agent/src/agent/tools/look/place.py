@@ -1,28 +1,3 @@
-"""A look at a project or office document registers a citable PLACE (ADR-0125, amendment of 2026-10-22).
-
-A value Piloti reads off a drawing has no passage to cite. Before this module a
-``[N]`` on such a sentence either laundered through an unrelated caption chunk
-of the same page (classed ``cited``, able to reach "high"), was dropped
-(``cited_dropped``, "low"), or was absent (``observed``, "medium"). Now the
-look's result carries a grounding block with ONE hit: the file, the page, the
-region box and the reading lines as the passage. The same grammar every
-evidence tool answers in, so:
-
-* a live turn reads the record by the hash of the text (``render_grounding_block``
-  files it), a replayed turn reads the text (``register_source_parser`` in
-  ``citations/text_parsers.py``), and both produce the same source entry;
-* the source chip and the citation peek draw the ``Region:`` as the place they
-  already draw for a cited sheet (``regions`` on the wire).
-
-The entry is the document's OWN kind (project, office) and never building law.
-It holds the reading in ``SourceEntry.read``, not in ``chunk_text``: it is a
-perception, so no quote is checked against it, and the answer check reads it as
-a reading off a drawing, not a passage. It is not ``citation_grounded`` either
-(``agents/piloti/answer_pipeline._ground``): a place never grounds a claim about
-the law, the laundering path ``common/source_kinds.py`` describes for a
-measurement. A look at the base corpus (Basiswissen, the law) registers nothing.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -34,29 +9,27 @@ from agent.common.grounding_block import SourceRegion
 from agent.common.grounding_block import render_grounding_block
 from agent.common.source_kinds import Shelf
 from agent.common.source_kinds import legacy_shelf_for_collection_name
+from agent.common.source_records import SourceVersion
+from agent.knowledge.inventory import names_shared_in_turn
+
+from ..canvas.target import row_with_id
 
 TOOL = "look"
 
 
 @dataclass(frozen=True)
 class PlaceFacts:
-    """Where a look read: enough to build the hit."""
-
     file_name: str
     collection: str
     shelf: Shelf
     page: int
-    #: ``(x0, y0, x1, y1)`` shares of the page for a region crop of a page; None for an overview or an embedded image.
     box: tuple[float, float, float, float] | None = None
+    document_id: str | None = None
+    folder: str = ""
+    version: SourceVersion | None = None
 
 
-def place_facts(resolved: Any, page: int, region: Any, image_index: int | None) -> PlaceFacts | None:
-    """The place a look at ``resolved`` registers; None for the base corpus or a collection of no known shelf.
-
-    ``region`` is the rendered ``(x, y, w, h)`` or None. An embedded image's box
-    is relative to the raster, whose place on the page is not stored, so it
-    gets none (``SourceRegion``'s own rule): that look is not a region crop.
-    """
+def place_facts(resolved: Any, page: int, region: Any, version: SourceVersion | None = None) -> PlaceFacts | None:
     from .cards import clamp_region
 
     collection = (getattr(resolved, "collection", "") or "").strip()
@@ -65,28 +38,28 @@ def place_facts(resolved: Any, page: int, region: Any, image_index: int | None) 
     shelf = legacy_shelf_for_collection_name(collection)
     if shelf is None or shelf == Shelf.BASE:
         return None
-    box = clamp_region(region) if image_index is None else None
+    box = clamp_region(region)
     corners = (box[0], box[1], round(box[0] + box[2], 4), round(box[1] + box[3], 4)) if box is not None else None
-    return PlaceFacts(resolved.file_name, collection, shelf, max(1, int(page or 1)), corners)
+    document_id = getattr(resolved, "document_id", None)
+    listed = row_with_id(document_id) if document_id else None
+    folder = listed.folder_path if listed is not None else ""
+    page_number = max(1, int(page or 1))
+    return PlaceFacts(resolved.file_name, collection, shelf, page_number, corners, document_id, folder, version)
 
 
 def citation_key(facts: PlaceFacts) -> str:
-    return f"{facts.file_name}, p.{facts.page}"
+    shared = (facts.collection, facts.file_name.casefold()) in names_shared_in_turn()
+    name = f"{facts.folder}/{facts.file_name}" if shared and facts.folder else facts.file_name
+    return f"{name}, p.{facts.page}"
 
 
-def document_licence(collection: str, file_name: str, unindexed: Any = None) -> Any:
-    """The licence a document's points carry, through the licence port (``knowledge.licences``); fails closed."""
+def document_licence(collection: str, file_name: str, unindexed: Any = None, *, document_id: str | None = None) -> Any:
     from agent.knowledge.licences import document_licence as read
 
-    return read(collection, file_name, unindexed=unindexed)
+    return read(collection, file_name, unindexed=unindexed, document_id=document_id)
 
 
 def render_place(facts: PlaceFacts, preamble: str, reading_rows: str, licence: Any = None) -> str:
-    """The look's text block as a grounding block: ``preamble`` for the model, one hit holding the reading.
-
-    The whole text IS the rendering, so a live turn finds the record under its
-    hash. The result of ``look`` is this text plus the image block.
-    """
     hit = GroundingHit(
         citation_key=citation_key(facts),
         file_name=facts.file_name,
@@ -104,8 +77,9 @@ def render_place(facts: PlaceFacts, preamble: str, reading_rows: str, licence: A
         status_note=None,
         body=reading_rows,
         regions=(SourceRegion(box=facts.box),) if facts.box is not None else (),
-        # A licensed page's reading is its text: a reference in the transcript, the text only inside the call.
         licence=licence,
+        document_id=facts.document_id,
+        version=facts.version,
     )
     block = GroundingBlock(preamble=preamble, degraded_banner="", hits=(hit,), lanes=(), tool=TOOL)
     return render_grounding_block(block)

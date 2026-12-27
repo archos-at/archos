@@ -1653,6 +1653,1259 @@
       "when": 1795000000000,
       "tag": "0235_territory_zone",
       "breakpoints": true
+    },
+    {
+      "idx": 236,
+      "version": "7",
+      "when": 1795100000000,
+      "tag": "0236_reached_records_once",
+      "breakpoints": true
+    },
+    {
+      "idx": 237,
+      "version": "7",
+      "when": 1795200000000,
+      "tag": "0237_open_agent_asks_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 238,
+      "version": "7",
+      "when": 1795300000000,
+      "tag": "0238_memory_topics",
+      "breakpoints": true
+    },
+    {
+      "idx": 239,
+      "version": "7",
+      "when": 1795400000000,
+      "tag": "0239_knowledge_carried_releases",
+      "breakpoints": true
+    },
+    {
+      "idx": 240,
+      "version": "7",
+      "when": 1795500000000,
+      "tag": "0240_knowledge_index_run_handed",
+      "breakpoints": true
+    },
+    {
+      "idx": 241,
+      "version": "7",
+      "when": 1795500100000,
+      "tag": "0241_app_session_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 242,
+      "version": "7",
+      "when": 1795500200000,
+      "tag": "0242_agent_actor_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 243,
+      "version": "7",
+      "when": 1795500300000,
+      "tag": "0243_documents_generated_namespace",
+      "breakpoints": true
+    },
+    {
+      "idx": 244,
+      "version": "7",
+      "when": 1795600300000,
+      "tag": "0244_usage_events_model_once",
+      "breakpoints": true
+    },
+    {
+      "idx": 245,
+      "version": "7",
+      "when": 1795600400000,
+      "tag": "0245_app_session_settings_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 246,
+      "version": "7",
+      "when": 1795600500000,
+      "tag": "0246_documents_live_name_by_producer",
+      "breakpoints": true
+    },
+    {
+      "idx": 247,
+      "version": "7",
+      "when": 1795600600000,
+      "tag": "0247_usage_rollups_ingest",
+      "breakpoints": true
+    },
+    {
+      "idx": 248,
+      "version": "7",
+      "when": 1795600700000,
+      "tag": "0248_document_version_change_note",
+      "breakpoints": true
+    },
+    {
+      "idx": 249,
+      "version": "7",
+      "when": 1795600800000,
+      "tag": "0249_document_version_filing_origin",
+      "breakpoints": true
+    },
+    {
+      "idx": 250,
+      "version": "7",
+      "when": 1795600900000,
+      "tag": "0250_inbound_mail_release_and_forwards",
+      "breakpoints": true
+    },
+    {
+      "idx": 251,
+      "version": "7",
+      "when": 1795601000000,
+      "tag": "0251_mail_thread_reply_keeping",
+      "breakpoints": true
+    },
+    {
+      "idx": 252,
+      "version": "7",
+      "when": 1795601100000,
+      "tag": "0252_follow_files_attachments",
+      "breakpoints": true
+    },
+    {
+      "idx": 253,
+      "version": "7",
+      "when": 1795601200000,
+      "tag": "0253_mail_thread_entries_sender_idx",
+      "breakpoints": true
+    },
+    {
+      "idx": 254,
+      "version": "7",
+      "when": 1795601300000,
+      "tag": "0254_follow_runs_while_active",
+      "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1795601400000,
+      "tag": "0255_external_expiry_restorable",
+      "breakpoints": true
+    },
+    {
+      "idx": 256,
+      "version": "7",
+      "when": 1795601500000,
+      "tag": "0256_norms_to_office_shelf",
+      "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1795601600000,
+      "tag": "0257_unlisted_norms",
+      "breakpoints": true
+    },
+    {
+      "idx": 258,
+      "version": "7",
+      "when": 1795601700000,
+      "tag": "0258_drawing_calibrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 259,
+      "version": "7",
+      "when": 1795601800000,
+      "tag": "0259_annotation_measure_shapes",
+      "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1795601900000,
+      "tag": "0260_drawing_calibration_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 261,
+      "version": "7",
+      "when": 1795602000000,
+      "tag": "0261_conversation_audience_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 262,
+      "version": "7",
+      "when": 1795602100000,
+      "tag": "0262_answer_contexts",
+      "breakpoints": true
+    },
+    {
+      "idx": 263,
+      "version": "7",
+      "when": 1795602200000,
+      "tag": "0263_personal_shelf",
+      "breakpoints": true
+    },
+    {
+      "idx": 264,
+      "version": "7",
+      "when": 1795602300000,
+      "tag": "0264_office_shelf_bin",
+      "breakpoints": true
+    },
+    {
+      "idx": 265,
+      "version": "7",
+      "when": 1795602400000,
+      "tag": "0265_conversation_personal_shelf_use",
+      "breakpoints": true
+    },
+    {
+      "idx": 266,
+      "version": "7",
+      "when": 1795602500000,
+      "tag": "0266_message_received_seq",
+      "breakpoints": true
+    },
+    {
+      "idx": 267,
+      "version": "7",
+      "when": 1795602600000,
+      "tag": "0267_conversation_started_in_personal",
+      "breakpoints": true
+    },
+    {
+      "idx": 268,
+      "version": "7",
+      "when": 1795602660000,
+      "tag": "0268_conversation_side_is_fixed",
+      "breakpoints": true
+    },
+    {
+      "idx": 269,
+      "version": "7",
+      "when": 1795602800000,
+      "tag": "0269_personal_chat_owner_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 270,
+      "version": "7",
+      "when": 1795602900000,
+      "tag": "0270_base_corpus_collection",
+      "breakpoints": true
+    },
+    {
+      "idx": 271,
+      "version": "7",
+      "when": 1795603000000,
+      "tag": "0271_documents_unique_name_per_folder",
+      "breakpoints": true
+    },
+    {
+      "idx": 272,
+      "version": "7",
+      "when": 1795603100000,
+      "tag": "0272_golden_case_follow_ups",
+      "breakpoints": true
+    },
+    {
+      "idx": 273,
+      "version": "7",
+      "when": 1795603200000,
+      "tag": "0273_drop_project_folder_grants",
+      "breakpoints": true
+    },
+    {
+      "idx": 274,
+      "version": "7",
+      "when": 1795603300000,
+      "tag": "0274_skill_scopes",
+      "breakpoints": true
+    },
+    {
+      "idx": 275,
+      "version": "7",
+      "when": 1795603400000,
+      "tag": "0275_product_feedback_images",
+      "breakpoints": true
+    },
+    {
+      "idx": 276,
+      "version": "7",
+      "when": 1795603500000,
+      "tag": "0276_model_slots",
+      "breakpoints": true
+    },
+    {
+      "idx": 277,
+      "version": "7",
+      "when": 1795603600000,
+      "tag": "0277_skill_folders",
+      "breakpoints": true
+    },
+    {
+      "idx": 278,
+      "version": "7",
+      "when": 1795603700000,
+      "tag": "0278_seed_platform_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 279,
+      "version": "7",
+      "when": 1795603800000,
+      "tag": "0279_document_bin_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 280,
+      "version": "7",
+      "when": 1795603900000,
+      "tag": "0280_document_move_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 281,
+      "version": "7",
+      "when": 1795604000000,
+      "tag": "0281_document_bin_run_folders",
+      "breakpoints": true
+    },
+    {
+      "idx": 282,
+      "version": "7",
+      "when": 1795604100000,
+      "tag": "0282_document_copy_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 283,
+      "version": "7",
+      "when": 1795604200000,
+      "tag": "0283_personal_shelf_bin",
+      "breakpoints": true
+    },
+    {
+      "idx": 284,
+      "version": "7",
+      "when": 1795604300000,
+      "tag": "0284_natural_name_collation",
+      "breakpoints": true
+    },
+    {
+      "idx": 285,
+      "version": "7",
+      "when": 1795604400000,
+      "tag": "0285_document_copy_run_target",
+      "breakpoints": true
+    },
+    {
+      "idx": 286,
+      "version": "7",
+      "when": 1795604500000,
+      "tag": "0286_annotation_findings",
+      "breakpoints": true
+    },
+    {
+      "idx": 287,
+      "version": "7",
+      "when": 1795604600000,
+      "tag": "0287_plan_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 288,
+      "version": "7",
+      "when": 1795604700000,
+      "tag": "0288_document_page_map",
+      "breakpoints": true
+    },
+    {
+      "idx": 289,
+      "version": "7",
+      "when": 1795604800000,
+      "tag": "0289_mark_site_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 290,
+      "version": "7",
+      "when": 1795604900000,
+      "tag": "0290_page_map_storey_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 291,
+      "version": "7",
+      "when": 1795605000000,
+      "tag": "0291_seed_plan_checks_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 292,
+      "version": "7",
+      "when": 1795605100000,
+      "tag": "0292_finding_set_aside",
+      "breakpoints": true
+    },
+    {
+      "idx": 293,
+      "version": "7",
+      "when": 1795605200000,
+      "tag": "0293_plan_checks_skill_set_aside",
+      "breakpoints": true
+    },
+    {
+      "idx": 294,
+      "version": "7",
+      "when": 1795605300000,
+      "tag": "0294_plan_checks_skill_count",
+      "breakpoints": true
+    },
+    {
+      "idx": 295,
+      "version": "7",
+      "when": 1795605400000,
+      "tag": "0295_site_photo_proposal_dismissed",
+      "breakpoints": true
+    },
+    {
+      "idx": 296,
+      "version": "7",
+      "when": 1795605500000,
+      "tag": "0296_drawing_symbol_sorting",
+      "breakpoints": true
+    },
+    {
+      "idx": 297,
+      "version": "7",
+      "when": 1795605600000,
+      "tag": "0297_drawing_review_rounds",
+      "breakpoints": true
+    },
+    {
+      "idx": 298,
+      "version": "7",
+      "when": 1795605700000,
+      "tag": "0298_person_inks",
+      "breakpoints": true
+    },
+    {
+      "idx": 299,
+      "version": "7",
+      "when": 1795605800000,
+      "tag": "0299_review_guest_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 300,
+      "version": "7",
+      "when": 1795605900000,
+      "tag": "0300_review_meetings",
+      "breakpoints": true
+    },
+    {
+      "idx": 301,
+      "version": "7",
+      "when": 1795606000000,
+      "tag": "0301_revision_change_items",
+      "breakpoints": true
+    },
+    {
+      "idx": 302,
+      "version": "7",
+      "when": 1795606100000,
+      "tag": "0302_revision_title_blocks",
+      "breakpoints": true
+    },
+    {
+      "idx": 303,
+      "version": "7",
+      "when": 1795606200000,
+      "tag": "0303_annotation_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 304,
+      "version": "7",
+      "when": 1795606300000,
+      "tag": "0304_annotation_viewpoints",
+      "breakpoints": true
+    },
+    {
+      "idx": 305,
+      "version": "7",
+      "when": 1795606400000,
+      "tag": "0305_viewpoint_framed_on_elements",
+      "breakpoints": true
+    },
+    {
+      "idx": 306,
+      "version": "7",
+      "when": 1795606500000,
+      "tag": "0306_ifc_spatial_skill_clear_height",
+      "breakpoints": true
+    },
+    {
+      "idx": 307,
+      "version": "7",
+      "when": 1795606600000,
+      "tag": "0307_bim_element_bounds",
+      "breakpoints": true
+    },
+    {
+      "idx": 308,
+      "version": "7",
+      "when": 1796700000000,
+      "tag": "0308_documents_name_a_file",
+      "breakpoints": true
+    },
+    {
+      "idx": 309,
+      "version": "7",
+      "when": 1796700100000,
+      "tag": "0309_blobs_name_a_file",
+      "breakpoints": true
+    },
+    {
+      "idx": 310,
+      "version": "7",
+      "when": 1796700200000,
+      "tag": "0310_usage_events_once_per_generation",
+      "breakpoints": true
+    },
+    {
+      "idx": 311,
+      "version": "7",
+      "when": 1796700300000,
+      "tag": "0311_documents_counted_by_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 312,
+      "version": "7",
+      "when": 1796700400000,
+      "tag": "0312_documents_without_a_file_failed",
+      "breakpoints": true
+    },
+    {
+      "idx": 313,
+      "version": "7",
+      "when": 1796700500000,
+      "tag": "0313_documents_without_a_file_not_retryable",
+      "breakpoints": true
+    },
+    {
+      "idx": 314,
+      "version": "7",
+      "when": 1796700600000,
+      "tag": "0314_mail_imports_without_an_archive_failed",
+      "breakpoints": true
+    },
+    {
+      "idx": 315,
+      "version": "7",
+      "when": 1796700700000,
+      "tag": "0315_retire_plan_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 316,
+      "version": "7",
+      "when": 1796700800000,
+      "tag": "0316_document_rooms",
+      "breakpoints": true
+    },
+    {
+      "idx": 317,
+      "version": "7",
+      "when": 1796700900000,
+      "tag": "0317_revision_changes",
+      "breakpoints": true
+    },
+    {
+      "idx": 318,
+      "version": "7",
+      "when": 1796787200000,
+      "tag": "0318_annotation_number_floors",
+      "breakpoints": true
+    },
+    {
+      "idx": 319,
+      "version": "7",
+      "when": 1796873600000,
+      "tag": "0319_annotation_carry_on_arrival",
+      "breakpoints": true
+    },
+    {
+      "idx": 320,
+      "version": "7",
+      "when": 1796960000000,
+      "tag": "0320_document_room_retry_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 321,
+      "version": "7",
+      "when": 1797046400000,
+      "tag": "0321_annotation_answer_message",
+      "breakpoints": true
+    },
+    {
+      "idx": 322,
+      "version": "7",
+      "when": 1797046500000,
+      "tag": "0322_private_project_chat_owner_only",
+      "breakpoints": true
+    },
+    {
+      "idx": 323,
+      "version": "7",
+      "when": 1797046600000,
+      "tag": "0323_intake_setup_step",
+      "breakpoints": true
+    },
+    {
+      "idx": 324,
+      "version": "7",
+      "when": 1797046700000,
+      "tag": "0324_address_register_streets",
+      "breakpoints": true
+    },
+    {
+      "idx": 325,
+      "version": "7",
+      "when": 1797046800000,
+      "tag": "0325_chat_moves_up_on_message",
+      "breakpoints": true
+    },
+    {
+      "idx": 326,
+      "version": "7",
+      "when": 1797046900000,
+      "tag": "0326_format_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 327,
+      "version": "7",
+      "when": 1797047000000,
+      "tag": "0327_design_systems",
+      "breakpoints": true
+    },
+    {
+      "idx": 328,
+      "version": "7",
+      "when": 1797133400000,
+      "tag": "0328_annotation_passages",
+      "breakpoints": true
+    },
+    {
+      "idx": 329,
+      "version": "7",
+      "when": 1797219800000,
+      "tag": "0329_pptx_composes_decks",
+      "breakpoints": true
+    },
+    {
+      "idx": 330,
+      "version": "7",
+      "when": 1797306200000,
+      "tag": "0330_pptx_embeds_faces",
+      "breakpoints": true
+    },
+    {
+      "idx": 331,
+      "version": "7",
+      "when": 1797392600000,
+      "tag": "0331_agent_tool_renames_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 332,
+      "version": "7",
+      "when": 1797393000000,
+      "tag": "0332_pptx_measures_text",
+      "breakpoints": true
+    },
+    {
+      "idx": 333,
+      "version": "7",
+      "when": 1797479000000,
+      "tag": "0333_agent_tool_merges_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 334,
+      "version": "7",
+      "when": 1797480000000,
+      "tag": "0334_pptx_distilled",
+      "breakpoints": true
+    },
+    {
+      "idx": 335,
+      "version": "7",
+      "when": 1797481000000,
+      "tag": "0335_pptx_checks_in_code",
+      "breakpoints": true
+    },
+    {
+      "idx": 336,
+      "version": "7",
+      "when": 1797566400000,
+      "tag": "0336_document_version_lifecycle_expand",
+      "breakpoints": true
+    },
+    {
+      "idx": 337,
+      "version": "7",
+      "when": 1797567400000,
+      "tag": "0337_agent_tool_names_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 338,
+      "version": "7",
+      "when": 1797568400000,
+      "tag": "0338_skills_share_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 339,
+      "version": "7",
+      "when": 1797569400000,
+      "tag": "0339_docx_charts_are_pictures",
+      "breakpoints": true
+    },
+    {
+      "idx": 340,
+      "version": "7",
+      "when": 1797570400000,
+      "tag": "0340_docx_chart_images",
+      "breakpoints": true
+    },
+    {
+      "idx": 341,
+      "version": "7",
+      "when": 1797571400000,
+      "tag": "0341_agent_bytes_cleared_as_written",
+      "breakpoints": true
+    },
+    {
+      "idx": 342,
+      "version": "7",
+      "when": 1797572400000,
+      "tag": "0342_retired_names_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 343,
+      "version": "7",
+      "when": 1797573400000,
+      "tag": "0343_upload_link_stagings",
+      "breakpoints": true
+    },
+    {
+      "idx": 344,
+      "version": "7",
+      "when": 1797574400000,
+      "tag": "0344_proposal_own_shelf",
+      "breakpoints": true
+    },
+    {
+      "idx": 345,
+      "version": "7",
+      "when": 1797575400000,
+      "tag": "0345_door_names_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 346,
+      "version": "7",
+      "when": 1797575460000,
+      "tag": "0346_look_at_run_files",
+      "breakpoints": true
+    },
+    {
+      "idx": 347,
+      "version": "7",
+      "when": 1797575520000,
+      "tag": "0347_flat_input_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 348,
+      "version": "7",
+      "when": 1797575580000,
+      "tag": "0348_edition_scope_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 349,
+      "version": "7",
+      "when": 1797575640000,
+      "tag": "0349_relation_transition",
+      "breakpoints": true
+    },
+    {
+      "idx": 350,
+      "version": "7",
+      "when": 1797575700000,
+      "tag": "0350_intake_proposed_buildings",
+      "breakpoints": true
+    },
+    {
+      "idx": 351,
+      "version": "7",
+      "when": 1797575760000,
+      "tag": "0351_listen_abgleich_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 352,
+      "version": "7",
+      "when": 1797575820000,
+      "tag": "0352_task_grounding_pins_templates",
+      "breakpoints": true
+    },
+    {
+      "idx": 353,
+      "version": "7",
+      "when": 1797575880000,
+      "tag": "0353_project_issues",
+      "breakpoints": true
+    },
+    {
+      "idx": 354,
+      "version": "7",
+      "when": 1797575940000,
+      "tag": "0354_bim_model_shape",
+      "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
+      "when": 1797576000000,
+      "tag": "0355_conversation_started_by_agent",
+      "breakpoints": true
+    },
+    {
+      "idx": 356,
+      "version": "7",
+      "when": 1797576060000,
+      "tag": "0356_project_issue_replies",
+      "breakpoints": true
+    },
+    {
+      "idx": 357,
+      "version": "7",
+      "when": 1797576120000,
+      "tag": "0357_code_mode_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 358,
+      "version": "7",
+      "when": 1797576180000,
+      "tag": "0358_inbox_places",
+      "breakpoints": true
+    },
+    {
+      "idx": 359,
+      "version": "7",
+      "when": 1797576240000,
+      "tag": "0359_office_look_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 360,
+      "version": "7",
+      "when": 1797576300000,
+      "tag": "0360_office_design_language",
+      "breakpoints": true
+    },
+    {
+      "idx": 361,
+      "version": "7",
+      "when": 1797576360000,
+      "tag": "0361_bim_model_picture",
+      "breakpoints": true
+    },
+    {
+      "idx": 362,
+      "version": "7",
+      "when": 1797576420000,
+      "tag": "0362_pages",
+      "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1797940800000,
+      "tag": "0363_connectors",
+      "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1797944400000,
+      "tag": "0364_connector_directory",
+      "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1797948000000,
+      "tag": "0365_page_icons",
+      "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1797951600000,
+      "tag": "0366_connector_instructions",
+      "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1797955200000,
+      "tag": "0367_connector_directory_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1797958800000,
+      "tag": "0368_drop_plan_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1797962400000,
+      "tag": "0369_drop_unread_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1797966000000,
+      "tag": "0370_drop_unread_restrictions",
+      "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1797969600000,
+      "tag": "0371_upload_activity_and_told_reviewers",
+      "breakpoints": true
+    },
+    {
+      "idx": 372,
+      "version": "7",
+      "when": 1797973200000,
+      "tag": "0372_code_mode_names_the_call_tools",
+      "breakpoints": true
+    },
+    {
+      "idx": 373,
+      "version": "7",
+      "when": 1797976800000,
+      "tag": "0373_door_width_measures_in_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 374,
+      "version": "7",
+      "when": 1797980400000,
+      "tag": "0374_annotations_are_issues",
+      "breakpoints": true
+    },
+    {
+      "idx": 375,
+      "version": "7",
+      "when": 1797984000000,
+      "tag": "0375_project_parties",
+      "breakpoints": true
+    },
+    {
+      "idx": 376,
+      "version": "7",
+      "when": 1797987600000,
+      "tag": "0376_project_topics",
+      "breakpoints": true
+    },
+    {
+      "idx": 377,
+      "version": "7",
+      "when": 1797991200000,
+      "tag": "0377_topic_agreements",
+      "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1797994800000,
+      "tag": "0378_project_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 379,
+      "version": "7",
+      "when": 1797994860000,
+      "tag": "0379_cad_connection",
+      "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1797994920000,
+      "tag": "0380_cad_showings",
+      "breakpoints": true
+    },
+    {
+      "idx": 381,
+      "version": "7",
+      "when": 1797994980000,
+      "tag": "0381_cad_change_decisions",
+      "breakpoints": true
+    },
+    {
+      "idx": 382,
+      "version": "7",
+      "when": 1797995040000,
+      "tag": "0382_cad_instance_waiting",
+      "breakpoints": true
+    },
+    {
+      "idx": 383,
+      "version": "7",
+      "when": 1797995100000,
+      "tag": "0383_open_model_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 384,
+      "version": "7",
+      "when": 1797995160000,
+      "tag": "0384_bim_newer_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 385,
+      "version": "7",
+      "when": 1797995220000,
+      "tag": "0385_cad_model_states",
+      "breakpoints": true
+    },
+    {
+      "idx": 386,
+      "version": "7",
+      "when": 1797995280000,
+      "tag": "0386_cad_link_shares",
+      "breakpoints": true
+    },
+    {
+      "idx": 387,
+      "version": "7",
+      "when": 1797995340000,
+      "tag": "0387_cad_office_computers",
+      "breakpoints": true
+    },
+    {
+      "idx": 388,
+      "version": "7",
+      "when": 1797995400000,
+      "tag": "0388_open_model_skill_unscripted",
+      "breakpoints": true
+    },
+    {
+      "idx": 389,
+      "version": "7",
+      "when": 1797995460000,
+      "tag": "0389_cad_showings_painted_nothing",
+      "breakpoints": true
+    },
+    {
+      "idx": 390,
+      "version": "7",
+      "when": 1797995520000,
+      "tag": "0390_open_model_skill_zoom",
+      "breakpoints": true
+    },
+    {
+      "idx": 391,
+      "version": "7",
+      "when": 1797995580000,
+      "tag": "0391_cad_models_sent",
+      "breakpoints": true
+    },
+    {
+      "idx": 392,
+      "version": "7",
+      "when": 1797995640000,
+      "tag": "0392_open_model_skill_answer",
+      "breakpoints": true
+    },
+    {
+      "idx": 393,
+      "version": "7",
+      "when": 1797995700000,
+      "tag": "0393_open_model_skill_sized_by_question",
+      "breakpoints": true
+    },
+    {
+      "idx": 394,
+      "version": "7",
+      "when": 1797995760000,
+      "tag": "0394_cad_device_telemetry",
+      "breakpoints": true
+    },
+    {
+      "idx": 395,
+      "version": "7",
+      "when": 1797995820000,
+      "tag": "0395_cad_updates",
+      "breakpoints": true
+    },
+    {
+      "idx": 396,
+      "version": "7",
+      "when": 1797995880000,
+      "tag": "0396_cad_office_computer_addon",
+      "breakpoints": true
+    },
+    {
+      "idx": 397,
+      "version": "7",
+      "when": 1797995940000,
+      "tag": "0397_cad_office_computer_programs",
+      "breakpoints": true
+    },
+    {
+      "idx": 398,
+      "version": "7",
+      "when": 1797998400000,
+      "tag": "0398_project_decision_beside",
+      "breakpoints": true
+    },
+    {
+      "idx": 399,
+      "version": "7",
+      "when": 1798000860000,
+      "tag": "0399_model_check_without_diff_in_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 400,
+      "version": "7",
+      "when": 1798000920000,
+      "tag": "0400_model_lists_and_office_rooms_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 401,
+      "version": "7",
+      "when": 1798000980000,
+      "tag": "0401_model_lists_refresh_keeps_everything",
+      "breakpoints": true
+    },
+    {
+      "idx": 402,
+      "version": "7",
+      "when": 1798288800000,
+      "tag": "0402_task_brief_and_waiting_run",
+      "breakpoints": true
+    },
+    {
+      "idx": 403,
+      "version": "7",
+      "when": 1798288860000,
+      "tag": "0403_model_stamps_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 404,
+      "version": "7",
+      "when": 1798288920000,
+      "tag": "0404_build_up_catalogue_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 405,
+      "version": "7",
+      "when": 1798288980000,
+      "tag": "0405_plan_revision_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 406,
+      "version": "7",
+      "when": 1798289040000,
+      "tag": "0406_project_history_and_mail_filing_skills",
+      "breakpoints": true
+    },
+    {
+      "idx": 407,
+      "version": "7",
+      "when": 1798289100000,
+      "tag": "0407_detail_review_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 408,
+      "version": "7",
+      "when": 1798289160000,
+      "tag": "0408_detail_returns_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 409,
+      "version": "7",
+      "when": 1798289220000,
+      "tag": "0409_detail_model_match_skill",
+      "breakpoints": true
+    },
+    {
+      "idx": 410,
+      "version": "7",
+      "when": 1798289280000,
+      "tag": "0410_detail_skills_read_the_real_archicad",
+      "breakpoints": true
+    },
+    {
+      "idx": 411,
+      "version": "7",
+      "when": 1798289340000,
+      "tag": "0411_skills_say_what_the_door_does",
+      "breakpoints": true
+    },
+    {
+      "idx": 412,
+      "version": "7",
+      "when": 1798377300000,
+      "tag": "0412_skills_work_as_they_say",
+      "breakpoints": true
+    },
+    {
+      "idx": 413,
+      "version": "7",
+      "when": 1798377900000,
+      "tag": "0413_skills_after_the_audit",
+      "breakpoints": true
+    },
+    {
+      "idx": 414,
+      "version": "7",
+      "when": 1798378200000,
+      "tag": "0414_platform_handovers",
+      "breakpoints": true
     }
   ]
 }

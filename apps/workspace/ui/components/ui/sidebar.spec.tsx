@@ -1,15 +1,8 @@
-/**
- * The rail edge is a resize handle, not a toggle wearing a resize cursor.
- *
- * Every case here fails against the vendored shadcn rail this replaces: that
- * one had exactly one behaviour (click → toggle) behind a `w-resize` cursor, so
- * a drag moved nothing and the width was a constant nobody could reach.
- */
-
-import { useEffect } from 'react'
-import { render, screen, fireEvent } from '@/test-utils'
+import { render, screen, fireEvent, waitFor } from '@/test-utils'
 import { describe, test, expect, beforeEach, vi } from 'vitest'
-import { Sidebar, SidebarProvider, SidebarRail, useSidebar } from './sidebar'
+import { Sidebar, SidebarProvider, SidebarRail } from './sidebar'
+import { SIDEBAR_FOLD_MS } from './sidebar-fold'
+import { SIDEBAR_BOOT_SCRIPT, SIDEBAR_WIDTH_MAX } from './sidebar-memory'
 
 const mobile = vi.hoisted(() => ({ value: false }))
 vi.mock('@/hooks/use-is-mobile', () => ({ useIsMobile: () => mobile.value }))
@@ -20,19 +13,17 @@ const COLLAPSED_KEY = 'sidebar.collapsed'
 function Fixture(): React.JSX.Element {
   return (
     <SidebarProvider>
-      <Sidebar collapsible="icon">
+      <Sidebar>
         <SidebarRail />
       </Sidebar>
     </SidebarProvider>
   )
 }
 
-/** The `<button>` the reader grabs. */
 function rail(): HTMLElement {
   return screen.getByRole('separator', { name: 'Resize sidebar' })
 }
 
-/** The element the provider publishes `--sidebar-width` on. */
 function wrapper(): HTMLElement {
   return document.querySelector('[data-slot="sidebar-wrapper"]') as HTMLElement
 }
@@ -45,7 +36,6 @@ function sidebarState(): string | null {
   return document.querySelector('[data-slot="sidebar"]')!.getAttribute('data-state')
 }
 
-/** One press-drag-release, in page coordinates. */
 function drag(from: number, to: number): void {
   fireEvent.pointerDown(rail(), { button: 0, clientX: from })
   fireEvent.pointerMove(window, { clientX: to })
@@ -87,8 +77,6 @@ describe('SidebarRail - pointer', () => {
 
     render(<Fixture />)
 
-    // Not `NaNpx`, which resolves to nothing and leaves the gap and the rail
-    // disagreeing about where the page begins.
     expect(publishedWidth()).toBe('272px')
   })
 
@@ -130,8 +118,6 @@ describe('SidebarRail - pointer', () => {
 
     expect(sidebarState()).toBe('collapsed')
 
-    // Back out over the threshold in the same gesture: the rail returns to the
-    // width the drag is asking for, not to the default.
     fireEvent.pointerMove(window, { clientX: 260 })
     fireEvent.pointerUp(window, { clientX: 260 })
 
@@ -176,13 +162,20 @@ describe('SidebarRail - pointer', () => {
     expect(publishedWidth()).toBe('352px')
   })
 
-  test('ignores a non-primary button', () => {
+  test('takes the next press after a drag that ended off the rail', () => {
     render(<Fixture />)
+    drag(272, 120)
+    expect(sidebarState()).toBe('collapsed')
 
-    fireEvent.pointerDown(rail(), { button: 2, clientX: 272 })
-    fireEvent.pointerMove(window, { clientX: 352 })
+    fireEvent.pointerDown(rail(), { button: 0, clientX: 64 })
+    fireEvent.pointerUp(window, { clientX: 64 })
+    fireEvent.click(rail())
+    expect(sidebarState()).toBe('expanded')
 
-    expect(publishedWidth()).toBe('272px')
+    drag(272, 900)
+    fireEvent.keyDown(rail(), { key: 'Enter' })
+    fireEvent.click(rail())
+    expect(sidebarState()).toBe('collapsed')
   })
 
   test('releases the cursor and the selection lock it takes for the drag', () => {
@@ -206,8 +199,6 @@ describe('SidebarRail - keyboard', () => {
 
     fireEvent.click(rail())
 
-    // From the icon column there is no width to change yet, only a rail to
-    // bring back — offering "resize" there is the same broken promise as before.
     expect(sidebarState()).toBe('collapsed')
     expect(rail()).toHaveAttribute('title', 'Drag or click to expand the sidebar')
   })
@@ -257,27 +248,7 @@ describe('SidebarRail - keyboard', () => {
 
     fireEvent.keyDown(rail(), { key: 'ArrowRight' })
     expect(sidebarState()).toBe('expanded')
-    // The width it had before the collapse, not the default.
     expect(publishedWidth()).toBe('200px')
-  })
-
-  test('mirrors the directions on a right-hand rail', () => {
-    render(
-      <SidebarProvider>
-        <Sidebar side="right" collapsible="icon">
-          <SidebarRail />
-        </Sidebar>
-      </SidebarProvider>
-    )
-
-    fireEvent.keyDown(rail(), { key: 'ArrowLeft' })
-    expect(publishedWidth()).toBe('288px')
-
-    // And the drag: away from the edge is wider on both sides.
-    fireEvent.pointerDown(rail(), { button: 0, clientX: 1000 })
-    fireEvent.pointerMove(window, { clientX: 940 })
-    fireEvent.pointerUp(window, { clientX: 940 })
-    expect(publishedWidth()).toBe('348px')
   })
 
   test('leaves keys it does not own to the page', () => {
@@ -290,57 +261,96 @@ describe('SidebarRail - keyboard', () => {
   })
 })
 
-describe('useSidebar width', () => {
-  test('a controlled `open` still restores the dragged width', () => {
-    // The collapse restore returns early when `open` is a prop; the width the
-    // reader dragged is not the caller's to withhold.
-    window.localStorage.setItem(WIDTH_KEY, '408')
+describe('the rail folds and unfolds as one movement', () => {
+  const sidebar = () => document.querySelector('[data-slot="sidebar"]')!
+  const drawnAsStrip = () => sidebar().getAttribute('data-collapsible') === 'icon'
+  const glide = () => sidebar().getAttribute('data-glide')
 
-    render(
-      <SidebarProvider open={false} onOpenChange={() => {}}>
-        <Sidebar collapsible="icon">
-          <SidebarRail />
-        </Sidebar>
-      </SidebarProvider>
-    )
+  test('a folding rail keeps its wide drawing until it has closed, an unfolding one has it at once', async () => {
+    render(<Fixture />)
+    expect(glide()).toBeNull()
 
-    expect(publishedWidth()).toBe('408px')
+    fireEvent.click(rail())
+    expect(sidebarState()).toBe('collapsed')
+    expect(glide()).toBe('closing')
+    expect(drawnAsStrip()).toBe(false)
+    await waitFor(() => expect(drawnAsStrip()).toBe(true))
+    await waitFor(() => expect(glide()).toBeNull())
+
+    fireEvent.click(rail())
+    expect(glide()).toBe('opening')
+    expect(drawnAsStrip()).toBe(false)
+    await waitFor(() => expect(glide()).toBeNull())
   })
 
-  test('exposes the width to consumers', () => {
-    const seen: number[] = []
-    const Probe = (): null => {
-      const { width } = useSidebar()
-      useEffect(() => {
-        seen.push(width)
-      }, [width])
-      return null
-    }
+  test('a rail left folded stands folded at once', () => {
+    window.localStorage.setItem(COLLAPSED_KEY, 'true')
+    render(<Fixture />)
+    expect(drawnAsStrip()).toBe(true)
+    expect(glide()).toBeNull()
+  })
 
+  test('the page beside it takes its width in one step and glides over with the rail’s edge', () => {
+    const animate = vi.fn()
+    const lefts = [272, 64]
     render(
-      <SidebarProvider>
-        <Sidebar collapsible="icon">
-          <SidebarRail />
-        </Sidebar>
-        <Probe />
-      </SidebarProvider>
+      <div>
+        <Fixture />
+        <main />
+      </div>
     )
-    drag(272, 352)
+    const main = document.querySelector('main')!
+    main.animate = animate
+    document.elementFromPoint = () => null
+    vi.spyOn(main, 'getBoundingClientRect').mockImplementation(() => new DOMRect(lefts.shift(), 0, 800, 600))
 
-    expect(seen.at(-1)).toBe(352)
+    fireEvent.click(rail())
+
+    expect(animate).toHaveBeenCalledExactlyOnceWith([{ translate: '208px 0' }, { translate: '0 0' }], expect.objectContaining({ duration: SIDEBAR_FOLD_MS }))
   })
 })
 
-// The phone drawer had no door left in the product (nothing set it open), so
-// the primitive draws nothing below `md`: the phone's chrome is the top band
-// and the tab bar.
+describe('the boot script settles the rail before the first paint', () => {
+  const boot = () => new Function(SIDEBAR_BOOT_SCRIPT)()
+  const page = document.documentElement
+  beforeEach(() => {
+    page.removeAttribute('data-sidebar-folded')
+    page.style.removeProperty('--sidebar-width-kept')
+  })
+
+  test.each([
+    [{}, false, ''],
+    [{ [COLLAPSED_KEY]: 'true' }, true, ''],
+    [{ [WIDTH_KEY]: '310' }, false, '310px'],
+    [{ [WIDTH_KEY]: '9000' }, false, `${SIDEBAR_WIDTH_MAX}px`],
+    [{ [WIDTH_KEY]: 'wide' }, false, ''],
+  ])('%o', (kept, folded, width) => {
+    for (const [key, value] of Object.entries(kept)) window.localStorage.setItem(key, value)
+    boot()
+    expect(page.hasAttribute('data-sidebar-folded')).toBe(folded)
+    expect(page.style.getPropertyValue('--sidebar-width-kept')).toBe(width)
+  })
+})
+
+describe('useSidebar width', () => {
+  test('a rail left collapsed still restores the dragged width', () => {
+    window.localStorage.setItem(WIDTH_KEY, '408')
+    window.localStorage.setItem(COLLAPSED_KEY, 'true')
+
+    render(<Fixture />)
+
+    expect(sidebarState()).toBe('collapsed')
+    expect(publishedWidth()).toBe('408px')
+  })
+})
+
 describe('Sidebar - on a phone', () => {
   test('renders nothing, so no unreachable drawer stays in the tree', () => {
     mobile.value = true
     try {
       const { container } = render(
         <SidebarProvider>
-          <Sidebar collapsible="icon">
+          <Sidebar>
             <nav>Chat</nav>
           </Sidebar>
         </SidebarProvider>

@@ -1,11 +1,7 @@
-/**
- * What the E-Mail-Eingang says about a sender. What it asks before filing is
- * the server's (`lib/inbound-mail/sender-risk.spec.ts` holds the C2 table).
- */
-
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { InboundMailSenderView } from '@/lib/inbound-mail/inbound-mail-wire'
-import { followOffered, senderDisplayName, senderFlagLines, senderTone, senderTrustLine } from './sender'
+import { filingConfirmsUnverifiedSender, followOffered, senderFlagLines, senderTone, senderTrustLine, trustTechnical } from './sender'
 
 const sender = (overrides: Partial<InboundMailSenderView> = {}): InboundMailSenderView => ({
   name: 'DI Petra Weber',
@@ -33,17 +29,31 @@ describe('senderTrustLine', () => {
       name: 'DI Petra Weber',
       basis: 'rejected_signature',
     })
-    // A member's name on an outsider's address outranks the outsider's own confirmed domain.
     expect(senderTrustLine(sender({ flags: ['claims_member_name'] }), 'member_name').kind).toBe('impersonation')
     expect(senderTrustLine(sender({ trust: 'member_unverified', reason: 'dkim_none', signerDomain: null }), null).kind).toBe('member_unverified')
     expect(senderTrustLine(sender({ trust: 'external_unverified', reason: 'dkim_none', signerDomain: null }), null).kind).toBe('unverified')
   })
 
-  it('draws only the two cases a person must not miss as warnings', () => {
+  it('keeps the danger colour for a forgery: an address nobody can vouch for is the normal case', () => {
     expect(senderTone({ kind: 'verified', domain: 'x' })).toBe('confirmed')
     expect(senderTone({ kind: 'unverified' })).toBe('neutral')
-    expect(senderTone({ kind: 'member_unverified' })).toBe('warning')
-    expect(senderTone({ kind: 'impersonation', name: 'x', basis: 'member_name' })).toBe('warning')
+    expect(senderTone({ kind: 'member_unverified', name: 'x', own: false })).toBe('neutral')
+    expect(senderTone({ kind: 'impersonation', name: 'x', basis: 'member_name' })).toBe('danger')
+    expect(senderTone({ kind: 'own_rejected' })).toBe('danger')
+  })
+
+  it('names the member an unverified address belongs to, and the reader when it is theirs', () => {
+    const unsigned = sender({ name: 'Miriam Huber', trust: 'member_unverified', reason: 'dkim_none', signerDomain: null })
+    expect(senderTrustLine(unsigned, null)).toEqual({ kind: 'member_unverified', name: 'Miriam Huber', own: false })
+    expect(senderTrustLine(unsigned, null, 'own')).toEqual({ kind: 'member_unverified', name: 'Miriam Huber', own: true })
+  })
+
+  it('puts the domain and its signature behind „Details“', () => {
+    expect(trustTechnical(sender(), senderTrustLine(sender(), null))).toEqual({ kind: 'signed', domain: 'statik-weber.at' })
+    const unsigned = sender({ trust: 'external_unverified', reason: 'dkim_none', signerDomain: null })
+    expect(trustTechnical(unsigned, senderTrustLine(unsigned, null))).toEqual({ kind: 'unsigned', domain: 'statik-weber.at' })
+    const broken = sender({ trust: 'external_unverified', reason: 'dkim_unaligned', signerDomain: null })
+    expect(trustTechnical(broken, senderTrustLine(broken, null)).kind).toBe('invalid')
   })
 })
 
@@ -72,9 +82,15 @@ describe('followOffered (D31 conditions 2 and 4)', () => {
   })
 })
 
-describe('senderDisplayName', () => {
-  it('falls back to the local part of the address', () => {
-    expect(senderDisplayName({ name: '  ', address: 'office@clean-shine.example' })).toBe('office')
-    expect(senderDisplayName({ name: 'Jo', address: 'jo@example.com' })).toBe('Jo')
+describe('filingConfirmsUnverifiedSender', () => {
+  it('asks it for a sender nobody can vouch for, an outsider or an unsigned colleague', () => {
+    expect(filingConfirmsUnverifiedSender({ sender: sender({ trust: 'external_unverified', reason: 'dkim_none', signerDomain: null }), impersonation: null }, null)).toBe(true)
+    expect(filingConfirmsUnverifiedSender({ sender: sender({ trust: 'member_unverified', reason: 'dkim_none', signerDomain: null }), impersonation: null }, 'own')).toBe(true)
+  })
+
+  it('asks it neither for a confirmed domain nor for a forgery, which asks with its own verb, nor without a sender', () => {
+    expect(filingConfirmsUnverifiedSender({ sender: sender(), impersonation: null }, null)).toBe(false)
+    expect(filingConfirmsUnverifiedSender({ sender: sender({ flags: ['claims_member_name'] }), impersonation: 'member_name' }, null)).toBe(false)
+    expect(filingConfirmsUnverifiedSender({ sender: null, impersonation: null }, null)).toBe(false)
   })
 })

@@ -1,0 +1,15 @@
+---
+# area: documents
+# date: 2026-12-11
+improvements:
+  - >
+    The bar under a plan carries only „Messen“ and „Anmerkung“, with „Fragen“ on a touch screen: page turning appears only on a document of several pages, and the zoom appears once you zoom, fitting the page again when pressed. Beside a narrow conversation the bar now fits without scrolling sideways, and „Im Dokument suchen“ is in ⋯.
+fixes:
+  - >
+    „Fragen“ on a touch screen asks about the frame you already drew, rather than laying it down.
+  - >
+    A document you may only read no longer shows an empty dot under the plan, and the zoom reads „125 %“ in German.
+  - >
+    „Im Dokument suchen“ from ⋯ keeps the cursor in the search field, and a search you closed no longer reopens when you come back to the document.
+  - >
+    Your conversation about a document you renamed carries the name you gave it.

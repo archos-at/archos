@@ -1,0 +1,12 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    Asked which edition of an OIB guideline applies in a federal state,
+    ARCHOS now gives the same answer everywhere: in the legal lookup, in the
+    edition-by-date question and in the project's legal basis. It comes from
+    the editions the law makes binding per state, not from a search.
+  - >
+    The legal lookup no longer promises a version date on every source and
+    describes the full shape of its answer.

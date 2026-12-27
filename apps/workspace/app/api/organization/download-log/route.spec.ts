@@ -1,15 +1,8 @@
 /**
  * @vitest-environment node
  */
-/**
- * The download log's two routes: the admin read, gated by `org:downloads:view`
- * and mapped onto the service's query, and the retention write, which is the
- * ONLY way to set `downloadLogRetentionDays` (the generic settings save refuses
- * the key) and takes 30 to 365 days, nothing else.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const session = {
   userId: 'user-1',
@@ -31,7 +24,8 @@ vi.mock('@/lib/sharing/directory', () => ({ resolvePeople: vi.fn(async () => new
 
 const stored: { settings: Record<string, unknown> } = { settings: {} }
 const upsertOrganization = vi.fn(async (row: { settings: Record<string, unknown> }) => {
-  stored.settings = row.settings
+  stored.settings = { ...stored.settings, ...row.settings }
+  return stored
 })
 vi.mock('@/lib/organizations/repository', () => ({
   findOrganization: vi.fn(async () => ({
@@ -39,6 +33,7 @@ vi.mock('@/lib/organizations/repository', () => ({
     displayName: null,
     defaultLocale: 'de',
     settings: stored.settings,
+    timeZone: 'America/New_York',
   })),
   upsertOrganization: (row: { settings: Record<string, unknown> }) => upsertOrganization(row),
 }))
@@ -51,7 +46,6 @@ vi.mock('@/lib/workos/client', () => ({ getWorkOS: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn(), WEB_SEARCH_FLAG: 'web-search' }))
 vi.mock('@/lib/authz/folder-access', () => ({
   loadCustomFolderTree: vi.fn(async () => null),
-  // An organization admin: a name filter narrows to nothing they may not read.
   clearanceOf: vi.fn(async () => ({ levels: {}, seesEverything: true })),
   readableFoldersOfRestrictedProjects: vi.fn(async () => []),
   seesEveryFolder: vi.fn(async () => true),
@@ -115,7 +109,7 @@ describe('GET /api/organization/download-log', () => {
     }
   )
 
-  it('hands the filters to the query, with `to` as the end of that day', async () => {
+  it('hands the filters to the query, with both days in the time zone of the office', async () => {
     await get('?userId=user_9&document=Werkvertrag&kind=download&from=2026-09-01&to=2026-09-30&limit=20')
 
     const [filter, cursor, limit] = listAccessLog.mock.calls[0]
@@ -124,8 +118,8 @@ describe('GET /api/organization/download-log', () => {
       userId: 'user_9',
       documentName: 'Werkvertrag',
       kind: 'download',
-      from: new Date('2026-09-01T00:00:00.000Z'),
-      to: new Date('2026-10-01T00:00:00.000Z'),
+      from: { day: '2026-09-01', timeZone: 'America/New_York' },
+      to: { day: '2026-09-30', timeZone: 'America/New_York' },
     })
     expect(cursor).toBeNull()
     expect(limit).toBe(21)

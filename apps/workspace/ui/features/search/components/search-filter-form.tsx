@@ -3,9 +3,10 @@
 import type { JSX, KeyboardEvent } from 'react'
 import { useId, useState } from 'react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { DateInput } from '@/components/ui/date-input'
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SuggestInput, type SuggestOption } from '@/components/ui/suggest-input'
@@ -15,6 +16,7 @@ import { searchCopy } from '@/i18n/namespaces/search'
 import { DOSSIER_FACT_KEYS, type DossierFactKey } from '@/lib/documents/dossier'
 import { DOCUMENT_REFERENCE_KINDS } from '@/lib/documents/dossier'
 import type { DocumentFilters, FacetCount, SuggestDimension } from '@/lib/search/search-wire'
+import { formatDecimalInput, parseDecimalInput, type DecimalInput } from '@/lib/text/parse-decimal'
 import { useFilterSuggestions, type SuggestQuestion } from '../hooks/use-filter-suggestions'
 import { useSearchLabels } from '../hooks/use-search-labels'
 import { splitList } from '../lib/active-filters'
@@ -25,24 +27,18 @@ import { FieldPair, FieldStack, KeyFieldRow, RailBody, RailSection } from './sea
 export interface SearchFilterFormProps {
   state: SearchUrlState
   onChange: (next: SearchUrlState) => void
-  /** Offers „Von mir hochgeladen“ when known. */
   currentUserId?: string
-  /** Open from the start (the preview, a phone that asked for filters). */
   defaultOpen?: boolean
 }
 
-function numberOrUndefined(value: string): number | undefined {
-  const trimmed = value.trim().replace(',', '.')
-  if (trimmed === '') return undefined
-  const number = Number(trimmed)
-  return Number.isFinite(number) ? number : undefined
+type NumberProblem = Extract<DecimalInput, { status: 'invalid' }>['reason']
+
+function readBound(text: string, locale: string): { value?: number; problem: NumberProblem | null } {
+  const parsed = parseDecimalInput(text, locale)
+  if (parsed.status === 'invalid') return { problem: parsed.reason }
+  return { ...(parsed.status === 'valid' ? { value: parsed.value } : {}), problem: null }
 }
 
-/**
- * The three filters a drawing is found by in the Jour fixe: Plannummer, Index
- * and „Nur aktuelle Fassung“. The rail's first group, always open, because
- * they are typed rather than counted and are what an office reaches for first.
- */
 export function SearchKeyFilters({ state, onChange }: Pick<SearchFilterFormProps, 'state' | 'onChange'>): JSX.Element {
   const t = useTranslations(searchCopy, 'filters')
   const f = state.filters
@@ -80,17 +76,6 @@ export function SearchKeyFilters({ state, onChange }: Pick<SearchFilterFormProps
   )
 }
 
-/**
- * The rest of the structured filters of `DocumentFilters` that are typed
- * rather than counted: Planstand, Maßstab, Ort, Angaben, Hochgeladen, Seiten.
- * What the rail counts (Beteiligte, Verweist auf, Dateityp) is chosen in its
- * facet group and nowhere else, so no filter has two controls; a party's name,
- * which no count lists, is typed inside the Beteiligte group
- * (`PartyNameFilter`). Folded under „Weitere Filter“: they are
- * reached for less, and a rail that shows them all buries the counts. A typed
- * field takes effect on Enter or when it loses focus, so the search does not
- * run on every keystroke of a number.
- */
 export function SearchFilterForm({ state, onChange, currentUserId, defaultOpen = false }: SearchFilterFormProps): JSX.Element {
   const t = useTranslations(searchCopy, 'filters')
   const f = state.filters
@@ -154,35 +139,23 @@ export function SearchFilterForm({ state, onChange, currentUserId, defaultOpen =
   )
 }
 
-/** The props of {@link CommitText}. */
 interface CommitTextProps {
   label: string
-  hint?: string
   placeholder?: string
   title?: string
   value: string
   onCommit: (value: string) => void
   clearOnCommit?: boolean
-  /** Offer the values the documents hold for this filter (`useFilterSuggestions`). */
-  suggest?: Omit<SuggestQuestion, 'prefix'>
-  /** A comma-separated list: the completions are for the entry being typed, and a taken one is appended. */
+  suggest: Omit<SuggestQuestion, 'prefix'>
   list?: boolean
   testId?: string
 }
 
-/**
- * A text field that takes effect on Enter or blur, keyed to its committed
- * value so the URL resets it. With `suggest` it completes from what the
- * office's documents hold, each value with its count, so a person picks
- * „Atelier Lindner ZT GmbH“ instead of guessing its spelling; taking one
- * applies it at once.
- */
 function CommitText(props: CommitTextProps): JSX.Element {
   return <CommitTextField key={props.value} {...props} />
 }
 
-/** The words a completion shows: the documents' own spelling, and for a reference its kind. */
-function useSuggestOptions(dimension: SuggestDimension | undefined): (values: readonly FacetCount[]) => SuggestOption[] {
+function useSuggestOptions(dimension: SuggestDimension): (values: readonly FacetCount[]) => SuggestOption[] {
   const t = useTranslations(searchCopy, 'filters')
   return (values) =>
     values.map((facet) => {
@@ -198,7 +171,6 @@ function useSuggestOptions(dimension: SuggestDimension | undefined): (values: re
 
 function CommitTextField({
   label,
-  hint,
   placeholder,
   title,
   value,
@@ -213,8 +185,8 @@ function CommitTextField({
   const [draft, setDraft] = useState(value)
   const [focused, setFocused] = useState(false)
   const typing = list ? (draft.split(',').at(-1) ?? '') : draft
-  const values = useFilterSuggestions(suggest ?? null, typing, focused)
-  const toOptions = useSuggestOptions(suggest?.dimension)
+  const values = useFilterSuggestions(suggest, typing, focused)
+  const toOptions = useSuggestOptions(suggest.dimension)
   const taken = new Set(list ? splitList(draft).map((entry) => entry.toLocaleLowerCase()) : [])
   const options = toOptions(values.filter((facet) => !taken.has(facet.value.toLocaleLowerCase())))
   const commit = (text: string = draft): void => {
@@ -223,14 +195,8 @@ function CommitTextField({
     onCommit(next)
     if (clearOnCommit) setDraft('')
   }
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key === 'Enter') {
-      event.preventDefault()
-      commit()
-    }
-  }
   const pick = (option: SuggestOption, index: number): void => {
-    if (suggest) captureSuggestionPicked(suggest.dimension, index + 1, typing)
+    captureSuggestionPicked(suggest.dimension, index + 1, typing)
     const text = list ? [...splitList(draft.slice(0, Math.max(0, draft.lastIndexOf(',')))), option.value].join(', ') : option.value
     setDraft(text)
     commit(text)
@@ -238,33 +204,19 @@ function CommitTextField({
   return (
     <Field>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
-      {suggest ? (
-        <SuggestInput
-          id={id}
-          value={draft}
-          onValueChange={setDraft}
-          options={options}
-          onPick={pick}
-          onCommit={() => commit()}
-          onFocusChange={setFocused}
-          listLabel={t('suggestions')}
-          placeholder={placeholder}
-          title={title}
-          data-testid={testId}
-        />
-      ) : (
-        <Input
-          id={id}
-          value={draft}
-          placeholder={placeholder}
-          title={title}
-          onChange={(event) => setDraft(event.target.value)}
-          onBlur={() => commit()}
-          onKeyDown={onKeyDown}
-          data-testid={testId}
-        />
-      )}
-      {hint ? <FieldDescription>{hint}</FieldDescription> : null}
+      <SuggestInput
+        id={id}
+        value={draft}
+        onValueChange={setDraft}
+        options={options}
+        onPick={pick}
+        onCommit={() => commit()}
+        onFocusChange={setFocused}
+        listLabel={t('suggestions')}
+        placeholder={placeholder}
+        title={title}
+        data-testid={testId}
+      />
     </Field>
   )
 }
@@ -281,9 +233,7 @@ function DateRange({
   testId?: string
 }): JSX.Element {
   const t = useTranslations(searchCopy, 'filters')
-  const { locale } = useLocale()
   const id = useId()
-  const tokens = { day: t('dateTokens.day'), month: t('dateTokens.month'), year: t('dateTokens.year') }
   const change = (patch: { from?: string; to?: string }): void => {
     const next = { ...value, ...patch }
     const from = next.from || undefined
@@ -296,8 +246,6 @@ function DateRange({
       <FieldStack>
         <DateInput
           id={`${id}-from`}
-          locale={locale}
-          tokens={tokens}
           placeholderPrefix={t('from')}
           aria-label={`${label} ${t('from')}`}
           value={value?.from ?? ''}
@@ -306,8 +254,6 @@ function DateRange({
           data-testid={testId ? `${testId}-from` : undefined}
         />
         <DateInput
-          locale={locale}
-          tokens={tokens}
           placeholderPrefix={t('to')}
           aria-label={`${label} ${t('to')}`}
           value={value?.to ?? ''}
@@ -333,15 +279,24 @@ function NumberRange({
 }): JSX.Element {
   const t = useTranslations(searchCopy, 'filters')
   const id = useId()
-  const [draftMin, setDraftMin] = useState(min === undefined ? '' : String(min))
-  const [draftMax, setDraftMax] = useState(max === undefined ? '' : String(max))
-  const nextMin = numberOrUndefined(draftMin)
-  const nextMax = numberOrUndefined(draftMax)
-  // A range that ends before it starts finds nothing: it is marked, not sent.
-  const invalid = nextMin !== undefined && nextMax !== undefined && nextMin > nextMax
+  const { locale } = useLocale()
+  const [draftMin, setDraftMin] = useState(formatDecimalInput(min ?? null, locale))
+  const [draftMax, setDraftMax] = useState(formatDecimalInput(max ?? null, locale))
+  const [shown, setShown] = useState({ min, max })
+  if (shown.min !== min || shown.max !== max) {
+    setShown({ min, max })
+    if (shown.min !== min) setDraftMin(formatDecimalInput(min ?? null, locale))
+    if (shown.max !== max) setDraftMax(formatDecimalInput(max ?? null, locale))
+  }
+  const [left, setLeft] = useState(false)
+  const lower = readBound(draftMin, locale)
+  const upper = readBound(draftMax, locale)
+  const problem = lower.problem ?? upper.problem
+  const invalid = lower.value !== undefined && upper.value !== undefined && lower.value > upper.value
   const commit = (): void => {
-    if (invalid) return
-    if (nextMin !== min || nextMax !== max) onChange(nextMin, nextMax)
+    setLeft(true)
+    if (invalid || problem) return
+    if (lower.value !== min || upper.value !== max) onChange(lower.value, upper.value)
   }
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     if (event.key === 'Enter') commit()
@@ -350,10 +305,12 @@ function NumberRange({
     <Field>
       <FieldLabel htmlFor={`${id}-min`}>{label}</FieldLabel>
       <FieldPair>
-        <Input id={`${id}-min`} inputMode="decimal" placeholder={t('min')} aria-label={`${label} ${t('min')}`} value={draftMin} onChange={(event) => setDraftMin(event.target.value)} onBlur={commit} onKeyDown={onKeyDown} />
-        <Input inputMode="decimal" placeholder={t('max')} aria-label={`${label} ${t('max')}`} aria-invalid={invalid || undefined} value={draftMax} onChange={(event) => setDraftMax(event.target.value)} onBlur={commit} onKeyDown={onKeyDown} />
+        <Input id={`${id}-min`} inputMode="decimal" placeholder={t('min')} aria-label={`${label} ${t('min')}`} aria-invalid={(left && lower.problem !== null) || undefined} value={draftMin} onChange={(event) => setDraftMin(event.target.value)} onBlur={commit} onKeyDown={onKeyDown} />
+        <Input inputMode="decimal" placeholder={t('max')} aria-label={`${label} ${t('max')}`} aria-invalid={invalid || (left && upper.problem !== null) || undefined} value={draftMax} onChange={(event) => setDraftMax(event.target.value)} onBlur={commit} onKeyDown={onKeyDown} />
       </FieldPair>
-      {invalid ? <FieldError>{t('rangeInvalid')}</FieldError> : null}
+      <Arrival>
+        {invalid ? <FieldError>{t('rangeInvalid')}</FieldError> : left && problem ? <FieldError>{t(`numberProblems.${problem}`)}</FieldError> : null}
+      </Arrival>
     </Field>
   )
 }
@@ -368,10 +325,6 @@ function Flag({ label, checked, onChange, testId }: { label: string; checked: bo
   )
 }
 
-/**
- * A party by name, inside the Beteiligte group: the roles are counted there,
- * a name is typed. Enter adds it as a chip and empties the field for the next.
- */
 export function PartyNameFilter({ state, onChange }: Pick<SearchFilterFormProps, 'state' | 'onChange'>): JSX.Element {
   const t = useTranslations(searchCopy, 'filters')
   const f = state.filters
@@ -392,12 +345,6 @@ export function PartyNameFilter({ state, onChange }: Pick<SearchFilterFormProps,
   )
 }
 
-/**
- * A reference beyond the ones the Verweist auf group counts, inside that
- * group: the counts list the thirty most cited, a norm cited twice is found by
- * typing. Taking a completion adds its token; Enter on typed words adds them
- * as they are, which the filter matches in any reference's number or label.
- */
 export function CitesFilter({ state, onChange }: Pick<SearchFilterFormProps, 'state' | 'onChange'>): JSX.Element {
   const t = useTranslations(searchCopy, 'filters')
   const f = state.filters
@@ -428,13 +375,14 @@ function FactAdder({ onAdd }: { onAdd: (fact: { key: DossierFactKey; equals?: st
   const [max, setMax] = useState('')
   const [focused, setFocused] = useState(false)
   const numeric = NUMERIC_FACT_KEYS.has(key)
-  const lower = numberOrUndefined(min)
-  const upper = numberOrUndefined(max)
-  const inverted = lower !== undefined && upper !== undefined && lower > upper
-  const ready = numeric ? !inverted && (lower !== undefined || upper !== undefined) : equals.trim() !== ''
-  // Never greyed out (a disabled button cannot say why): a press with nothing to add says so under the fields.
+  const { locale } = useLocale()
+  const lower = readBound(min, locale)
+  const upper = readBound(max, locale)
+  const problem = numeric ? (lower.problem ?? upper.problem) : null
+  const inverted = lower.value !== undefined && upper.value !== undefined && lower.value > upper.value
+  const ready = numeric ? !problem && !inverted && (lower.value !== undefined || upper.value !== undefined) : equals.trim() !== ''
   const [tried, setTried] = useState(false)
-  const missing = tried && !ready && !inverted
+  const missing = tried && !ready && !inverted && !problem
   const factValues = useFilterSuggestions(numeric ? null : { dimension: 'fact', factKey: key }, equals, focused)
   const toOptions = useSuggestOptions('fact')
   const add = (picked?: string): void => {
@@ -444,7 +392,7 @@ function FactAdder({ onAdd }: { onAdd: (fact: { key: DossierFactKey; equals?: st
     }
     setTried(false)
     const value = (picked ?? equals).trim()
-    onAdd(numeric ? { key, ...(lower !== undefined ? { min: lower } : {}), ...(upper !== undefined ? { max: upper } : {}) } : { key, equals: value.slice(0, 120) })
+    onAdd(numeric ? { key, ...(lower.value !== undefined ? { min: lower.value } : {}), ...(upper.value !== undefined ? { max: upper.value } : {}) } : { key, equals: value.slice(0, 120) })
     setEquals('')
     setMin('')
     setMax('')
@@ -469,11 +417,10 @@ function FactAdder({ onAdd }: { onAdd: (fact: { key: DossierFactKey; equals?: st
       </Select>
       {numeric ? (
         <FieldPair>
-          <Input inputMode="decimal" placeholder={t('min')} aria-label={t('min')} value={min} onChange={(event) => setMin(event.target.value)} onKeyDown={onKeyDown} data-testid="filter-fact-min" />
-          <Input inputMode="decimal" placeholder={t('max')} aria-label={t('max')} value={max} onChange={(event) => setMax(event.target.value)} onKeyDown={onKeyDown} data-testid="filter-fact-max" />
+          <Input inputMode="decimal" placeholder={t('min')} aria-label={t('min')} aria-invalid={(tried && lower.problem !== null) || undefined} value={min} onChange={(event) => setMin(event.target.value)} onKeyDown={onKeyDown} data-testid="filter-fact-min" />
+          <Input inputMode="decimal" placeholder={t('max')} aria-label={t('max')} aria-invalid={(tried && upper.problem !== null) || undefined} value={max} onChange={(event) => setMax(event.target.value)} onKeyDown={onKeyDown} data-testid="filter-fact-max" />
         </FieldPair>
       ) : (
-        // The values the documents state for this Angabe, „GK 4“ as they write it; taking one adds it.
         <SuggestInput
           placeholder={t('factValue')}
           aria-label={t('factValue')}
@@ -491,8 +438,16 @@ function FactAdder({ onAdd }: { onAdd: (fact: { key: DossierFactKey; equals?: st
           data-testid="filter-fact-value"
         />
       )}
-      {inverted ? <FieldError>{t('rangeInvalid')}</FieldError> : null}
-      {missing ? <FieldError>{numeric ? t('factBoundMissing') : t('factValueMissing')}</FieldError> : null}
+      <Arrival>
+        {inverted ? <FieldError>{t('rangeInvalid')}</FieldError> : null}
+      </Arrival>
+      <Arrival>
+        {tried && problem ? (
+          <FieldError>{t(`numberProblems.${problem}`)}</FieldError>
+        ) : missing ? (
+          <FieldError>{numeric ? t('factBoundMissing') : t('factValueMissing')}</FieldError>
+        ) : null}
+      </Arrival>
       <Button type="button" variant="secondary" size="sm" className="self-start" onClick={() => add()} data-testid="filter-fact-add">
         {t('add')}
       </Button>

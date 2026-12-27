@@ -1,24 +1,5 @@
-/**
- * The platform's base knowledge on the platform door (ADR-0165, design §4.5):
- * how an operator's agent brings a country's knowledge in as a reviewed data
- * release. Every route is a `platformApiRoute`, so only a platform operator's
- * call passes; reads need `platform:settings:view`, drafting
- * `platform:knowledge:write`, review and release `platform:knowledge:review`,
- * entitlements `platform:organizations:manage`.
- *
- * The flow (ADR-0170 makes it agent-grade): read the onboarding guide and
- * schema-get; change-request-create; citation-capture for each page; then
- * records-propose (dryRun first), text-import or text-upload for each
- * manifestation's text, and validate; submit; a reviewer's
- * change-request-review per claim; change-request-decide (the person's yes,
- * never by the author); publish to preview, then stable (the person's yes);
- * rollback (the person's yes). `personDecides` makes the door ask the person,
- * and a client that cannot ask gets `decideAt`, the page where they decide it;
- * the route refuses without that yes whatever path the call took. Every write
- * takes the door's `idempotencyKey`, and every refusal is an RFC 9457 problem.
- */
-
 import { z } from 'zod'
+import { corpusQuerySchema } from '@/lib/knowledge/corpus-query'
 import {
   approvalBodySchema,
   captureBodySchema,
@@ -42,13 +23,11 @@ import { addDocumentBodySchema, listWorksQuerySchema, uploadDocumentFields } fro
 import type { AgentOperation, PersonConfirmation } from '../operation'
 import { MAX_UPLOAD_BYTES, uploadBodySchemaWith } from '../upload-wire'
 
-/** Whether a review's verdicts vouch for a source (`sourceChecked`): the one verdict the person must give themselves. */
 function checksASource(body: unknown): boolean {
   const decisions = (body as { decisions?: unknown } | null)?.decisions
   return Array.isArray(decisions) && decisions.some((decision) => (decision as { sourceChecked?: unknown } | null)?.sourceChecked === true)
 }
 
-/** Where the person approves, publishes, rolls back or entitles in the app: the platform's countries view. */
 const IN_COUNTRIES_VIEW: PersonConfirmation = { decideAt: () => '/app/platform/countries' }
 
 const requestParams = z.object({
@@ -76,7 +55,7 @@ export const platformKnowledgeOperations = [
     summary: 'Read the platform’s base knowledge by country, and the review queue',
     description:
       'Per country: released records by type (territory, authority, work, edition, manifestation), open change requests, ' +
-      'entitled offices and editions past their check target; and the queue: the submitted change requests awaiting review, ' +
+      'entitled offices, editions past their check target and how its last golden run went; and the queue: the submitted change requests awaiting review, ' +
       'and every request approved alone (`approval: single`) whose second review is still due.',
     method: 'GET',
     path: '/api/platform/knowledge',
@@ -111,8 +90,9 @@ export const platformKnowledgeOperations = [
     summary: 'Read a change request with its claims, verdicts, approvals and releases',
     description:
       'Each record’s newest revision in the request, every claim (a body field) with the newest verdict on it, the ' +
-      'approvals (with the reason of one given alone), and the release moves. `approval` is four_eyes, or single when its ' +
-      'author approved it alone; then `secondReview` says whether another person’s review is due, confirmed or disputed.',
+      'approvals (with the reason of one given alone; `awaiting` names the roles a submitted one still needs), and the release moves. `approval` is four_eyes, or single when its ' +
+      'author approved it alone; then `secondReview` says whether another person’s review is due, confirmed or disputed. ' +
+      '`warnings` names what the request would release that nothing refuses: read each to the person before they approve or publish.',
     method: 'GET',
     path: '/api/platform/knowledge/change-requests/[changeRequestId]',
     params: requestParams,
@@ -208,9 +188,11 @@ export const platformKnowledgeOperations = [
     summary: 'See the whole base corpus, released or not',
     description:
       'The whole base corpus store with each document’s indexing state: `{ collectionName, summary, files: [{ fileName, state, chunkCount, docClass, displayTitle, ... }] }`. ' +
-      'It includes documents no release marked and documents a rollback withdrew, which no organization reads. Which country reads a document is in platform-knowledge-text-list.',
+      'It includes documents no release marked and documents a rollback withdrew, which no organization reads. Which country reads a document is in platform-knowledge-text-list. ' +
+      'The whole store with summaries is longer than one result: narrow it with `nameContains` and `countryId` (or `none`), leave out the summaries with `brief: true`, and page with `limit` and `cursor` (`matched`, `nextCursor`).',
     method: 'GET',
     path: '/api/platform/knowledge/documents',
+    query: corpusQuerySchema,
     load: () => import('@/app/api/platform/knowledge/documents/route'),
   },
   {
@@ -371,6 +353,7 @@ export const platformKnowledgeOperations = [
     method: 'GET',
     path: '/api/platform/knowledge/releases/[countryId]',
     params: releaseExportParamsSchema,
+    binaryResponse: ['application/gzip'],
     load: () => import('@/app/api/platform/knowledge/releases/[countryId]/route'),
   },
   {
@@ -442,7 +425,6 @@ export const platformKnowledgeOperations = [
     params: requestParams,
     body: reviewBodySchema,
     idempotent: false,
-    // `sourceChecked` vouches for a page nobody fetched: the person's own, asked of them (ADR-0170).
     personDecidesWhen: (input) => checksASource(input.body),
     load: () => import('@/app/api/platform/knowledge/change-requests/[changeRequestId]/review/route'),
   },
@@ -487,6 +469,7 @@ export const platformKnowledgeOperations = [
     destructive: true,
     personDecides: true,
     requiresPersonConfirmation: IN_COUNTRIES_VIEW,
+    handedOverAs: 'knowledge_publish',
     load: () => import('@/app/api/platform/knowledge/change-requests/[changeRequestId]/publish/route'),
   },
   {
@@ -524,11 +507,15 @@ export const platformKnowledgeOperations = [
     description:
       'Starts a run of the country’s golden cases (golden_case records): the released ones, or with `changeRequestId` ' +
       'those of a change request published to preview. Each case is asked as you, in the platform organization, as ' +
-      'agent-ask-create asks, at the site and with the facts the case states, on the law released for that country; ' +
+      'an outside agent asks, at the site and with the facts the case states, on the law released for that country; ' +
       'the platform organization must be entitled to it. Each answer is scored against its case: expected values ' +
       'present, the edition named, each citation resolving to a cited source and its locus, no must-not violated, ' +
       'with its seconds and its cost from the usage ledger. An expectation with grounding `unconfirmed` is scored and ' +
-      'never decides the case. Asks four cases at once and returns the run; then call ' +
+      'never decides the case. A case with `followUps` is one conversation: each later question is asked in the same ' +
+      'conversation once the answer before it settled, each turn is scored against its own expectations and the ' +
+      'case’s must-nots, and the case passes when every turn does. A case with `context.projectName` is asked in the ' +
+      'project of that name in the platform organization, and settles unanswered without one. ' +
+      'Asks four cases at once and returns the run; then call ' +
       'platform-knowledge-golden-run-advance until `finishedAt` is set. Uses the platform organization’s model ' +
       'budget. Scores are on each answer’s Langfuse trace, under the dataset run `datasetRun`.',
     method: 'POST',
@@ -543,10 +530,11 @@ export const platformKnowledgeOperations = [
     domain: 'platform',
     summary: 'Step a golden run: score the cases that were answered and ask the next',
     description:
-      'Waits up to `waitSeconds` for the running cases, scores those whose answer arrived, asks the next pending ' +
-      'cases (four at once) and returns the run as platform-knowledge-golden-run-get does. Repeat until `finishedAt` ' +
-      'is set. Only the person who started the run steps it. A case that could not be answered is settled with ' +
-      '`failure` and no verdict.',
+      'Waits up to `waitSeconds` for the running cases, scores those whose answer arrived, asks the next turn of a ' +
+      'conversation whose turn settled and then the next pending cases (four asks at once), and returns the run as ' +
+      'platform-knowledge-golden-run-get does. Repeat until `finishedAt` is set. Only the person who started the run ' +
+      'steps it. A case that could not be answered is settled with `failure` and no verdict; in a conversation the ' +
+      'failure names the turn, and the turns before it stay in `turns`.',
     method: 'POST',
     path: '/api/platform/knowledge/golden-runs/[runId]/advance',
     params: goldenRunParamsSchema,
@@ -563,7 +551,9 @@ export const platformKnowledgeOperations = [
       'confirmed), `medianSeconds`, `medianCostUsd`, the stable `releaseSeq` it was answered on, and per case its ' +
       '`state`, `passed`, and `result`: each check (value, edition, citation, must_not) with `passed`, whether it ' +
       '`decides` and why it failed, the scores by name, the confidence the answer stated, its seconds, cost and ' +
-      'trace id. The answer itself is in the asker’s own conversation, by `askId` (agent-ask-get).',
+      'trace id. A conversation also has `turnCount` and `turns`: each settled turn with its own checks, verdict, ' +
+      'ask, trace id, seconds and cost; its checks carry their `turn`, and its seconds and cost are the turns’ sums. ' +
+      'The answer itself is in the asker’s own conversation, by `askId` (agent-ask-get).',
     method: 'GET',
     path: '/api/platform/knowledge/golden-runs/[runId]',
     params: goldenRunParamsSchema,

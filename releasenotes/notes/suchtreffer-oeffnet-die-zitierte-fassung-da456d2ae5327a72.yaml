@@ -1,0 +1,9 @@
+---
+# area: agents
+# date: 2026-12-15
+features:
+  - >
+    A passage the agent found by searching your files now opens in the version
+    it was found in, too. If a newer version was uploaded since, the source says
+    so ("Zitiert aus Fassung v2 – inzwischen gibt es eine neuere Fassung") and
+    offers the current one.

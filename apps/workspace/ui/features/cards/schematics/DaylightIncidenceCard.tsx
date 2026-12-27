@@ -1,18 +1,3 @@
-/**
- * DaylightIncidenceCard — OIB 3 Belichtung: the 45° free-light line in section.
- *
- * Draws a window wall in section (sill/head to scale), the 45° free-light
- * incidence line rising from the window's LOWER edge, and — if present — the
- * obstruction at its real distance/height. The renderer does the trigonometry:
- * at distance d the 45° line sits d metres above the sill, so an obstruction
- * pierces the light cone exactly when height > distance. The pierce verdict
- * colours the line + obstruction (pass green / grazing amber / fail red).
- * Below the drawing a LimitBar reads the Lichteintrittsfläche against the
- * ≥10 %-of-floor-area rule (required derived from the floor area when the
- * model left it null). Unknown sill/head fall back to neutral geometry, their
- * labels read "fehlende Angabe" — never a fabricated number.
- */
-
 import { type FC } from 'react'
 import { Sun } from 'lucide-react'
 import {
@@ -29,7 +14,7 @@ import {
   SvgLabel,
   worstStatus,
 } from './kit'
-import { sketchLine, sketchRect } from './rough'
+import { groundHatch, sketchLine, sketchRect } from './rough'
 import { useTranslations } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { DimensionCheckData, DimStatus, NormReferenceData, ObstructionData } from '@/shared/cards/schemas'
@@ -45,9 +30,16 @@ interface DaylightIncidenceCardProps {
   note?: string | null
 }
 
-/** Neutral drawing geometry when a value is unknown (labels stay "missing"). */
 const FALLBACK_SILL_M = 1.0
 const FALLBACK_HEAD_M = 2.4
+
+const glassAreaCheck = (glassArea: DimensionCheckData, label: string): DimensionCheckData => ({
+  ...glassArea,
+  label: glassArea.label || label,
+  unit: glassArea.unit ?? 'm²',
+  comparator: glassArea.comparator ?? '>=',
+  status: glassArea.required == null ? 'needs_input' : glassArea.status,
+})
 
 export const DaylightIncidenceCard: FC<DaylightIncidenceCardProps> = ({
   title,
@@ -63,9 +55,6 @@ export const DaylightIncidenceCard: FC<DaylightIncidenceCardProps> = ({
   const sill = window_sill_height_m ?? FALLBACK_SILL_M
   const head = Math.max(window_head_height_m ?? FALLBACK_HEAD_M, sill + 0.4)
 
-  // 45° free-light geometry — renderer-computed, never model-supplied:
-  // at horizontal distance x the line is x metres above the sill, so an
-  // obstruction pierces the cone exactly when height_m > distance_m.
   const obsD = obstruction?.distance_m ?? null
   const obsH = obstruction?.height_m ?? null
   const lightStatus: DimStatus | null =
@@ -80,8 +69,6 @@ export const DaylightIncidenceCard: FC<DaylightIncidenceCardProps> = ({
     ? statusColor(lightStatus)
     : 'var(--text-color-feedback-info)'
 
-  // Horizontal extent (m): far enough to include the obstruction, else a
-  // neutral 4 m stretch of open sky.
   const extentM = obsD != null ? obsD + Math.max(1, obsD * 0.2) : 4
   const obsTopM = obsH != null ? sill + obsH : 0
   const totalHm = Math.max(head, obsTopM, sill + Math.min(extentM, 2.6)) + 0.7
@@ -97,19 +84,15 @@ export const DaylightIncidenceCard: FC<DaylightIncidenceCardProps> = ({
   const X = (m: number): number => faceX + m * k
   const Y = (m: number): number => baseY - m * k
 
-  // 45° line clipped at the drawing top / right edge, whichever comes first.
   const lightEndM = Math.min(extentM, totalHm - sill - 0.15)
 
-  const glassCheck: DimensionCheckData = {
-    ...glass_area,
-    label: glass_area.label || t('cards.schematics.daylight.glassArea'),
-    unit: glass_area.unit ?? 'm²',
-    // ≥10 % of the floor area is arithmetic on provided data, not a guess —
-    // derive the required area when the model left it null.
-    required:
-      glass_area.required ?? (floorArea != null ? Math.round(floorArea * 10) / 100 : null),
-    comparator: glass_area.comparator ?? '>=',
-  }
+  const glassCheck = glassAreaCheck(glass_area, t('cards.schematics.daylight.glassArea'))
+  const requirement =
+    floorArea && glassCheck.required != null
+      ? glassCheck.unit === '%'
+        ? { floorArea, share: glassCheck.required, area: (floorArea * glassCheck.required) / 100 }
+        : { floorArea, share: (glassCheck.required / floorArea) * 100, area: glassCheck.required }
+      : null
 
   const checks: DimensionCheckData[] = [glassCheck]
   if (obstruction && lightStatus) {
@@ -139,21 +122,10 @@ export const DaylightIncidenceCard: FC<DaylightIncidenceCardProps> = ({
         {sketchLine(wallX - 22, baseY, X(extentM) + 18, baseY, 'daylight-ground', {
           strokeWidth: 1.6,
         })}
-        {Array.from({ length: 9 }, (_, i) => {
-          const gx = wallX - 16 + i * ((X(extentM) + 26 - wallX) / 9)
-          return (
-            <line
-              key={`hatch-${i}`}
-              x1={gx}
-              y1={baseY}
-              x2={gx - 5}
-              y2={baseY + 6}
-              stroke="var(--muted-foreground)"
-              strokeWidth={0.8}
-              opacity={0.55}
-            />
-          )
-        })}
+        {groundHatch(
+          Array.from({ length: 9 }, (_, i) => wallX - 16 + i * ((X(extentM) + 26 - wallX) / 9)),
+          baseY
+        )}
 
         {/* window wall in section: parapet below the sill, lintel above the head */}
         {sketchRect(wallX, Y(sill), wallW, sill * k, 'daylight-parapet', {
@@ -318,11 +290,12 @@ export const DaylightIncidenceCard: FC<DaylightIncidenceCardProps> = ({
 
       <LimitBar check={glassCheck} />
 
-      {floorArea != null && (
+      {requirement && (
         <p className="text-xs text-muted-foreground">
           {t('cards.schematics.daylight.requiredArea', {
-            floor: fmtNum(floorArea),
-            required: fmtNum(Math.round(floorArea * 10) / 100),
+            floor: fmtNum(requirement.floorArea),
+            required: fmtNum(requirement.area),
+            share: fmtNum(requirement.share),
           })}
         </p>
       )}

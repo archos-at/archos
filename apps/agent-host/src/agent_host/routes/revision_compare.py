@@ -1,69 +1,22 @@
-"""Marking what changed between two Fassungen on the page, and saying it in words.
-
-``POST /v1/collections/{collection}/revision-compare`` is the AI-native half of the
-compare view (CONTEXT.md, „Fassung"). The BFF
-(``apps/workspace/bff/documents/revision-compare-service.ts``) has already
-decided that the caller may read both documents and that neither is held; this
-route gets two file names of ONE collection and a page number.
-
-**One vision call for the pair.** Both pages are rendered from the stored
-originals (``knowledge_layer.page_image``: nothing is kept per page, so a page
-is rendered on demand, as ``look`` does it) and sent together,
-older first. The model returns boxes on the NEWER page in page-relative
-``0..1`` coordinates plus a few German sentences; ``revision_compare`` parses it
-defensively (at most 12 boxes, a malformed or off-page one dropped).
-
-**The drawing analysis's credential path.** The endpoint, key and data policy
-are the organization's vision credential (BYOK first, then ``VLM_*``), and
-the model is the organization's ``ingest_vlm`` choice when it made one: a
-comparison is the same eyes on the same drawings as the page's caption. The
-call queues as interactive, since a person waits on it (ADR-0081), and is traced
-as a ``revision-visual-compare`` generation with the pixels left out (ADR-0089).
-It is booked to the usage ledger (role ``revision_compare``) for the organization
-and person the BFF names in ``x-grid-organization-id`` / ``x-grid-user-id``.
-
-**A second click costs no model call.** The result is cached under the content
-hashes of the two rendered pages (``revision_compare.cache_key``), so the same
-pair is answered from the shared cache while a re-uploaded file is compared
-afresh. Only a result that was read is cached; a failed or unreadable call never
-is. A cache hit still fetches and renders the two pages: that is the price of
-keying on what was compared, not on what the files are called.
-
-**Asked by a person, or by a notice.** ``purpose`` says who waits: ``person`` (the
-compare view, the default) queues as interactive; ``notice`` (Piloti checking a
-new Fassung on its own, ADR-0130) queues as bulk, because nobody waits on it, and
-is filterable in Langfuse by its ``purpose`` metadata. The answer carries the
-generation's ``trace_id`` (``null`` on a cache hit, or with tracing off), so the
-notice can score what it left on the trace that produced it.
-
-``POST /v1/collections/{collection}/revision-pages`` is the cheap half a notice
-asks first: which pages of the newer Fassung changed, read from the chunks both
-Fassungen already have in the index (``revision_diff``), with no model call. A
-page the read content shows unchanged is never sent to the vision model.
-
-Answers: ``404`` when a page cannot be produced (the file is gone from the
-object store, the page is past the end, or the folder is a restricted one, whose
-files are never served without a turn), ``409`` when a document is not ingested
-in this collection, ``503`` when no vision model is configured, ``502`` when the
-model fails or does not answer in the requested form. End-user access is the
-BFF's, as for every documents route.
-"""
+from __future__ import annotations
 
 import asyncio
 import base64
 import logging
-from dataclasses import replace
+from dataclasses import dataclass
 from typing import Any
 from typing import Literal
+from uuid import UUID
 
 import httpx
 from fastapi import APIRouter
 from fastapi import Header
 from fastapi import HTTPException
-from fastapi import Request
+from knowledge_layer.vision_credentials import resolve_office_vlm_credential
 from pydantic import BaseModel
 from pydantic import ConfigDict
 from pydantic import Field
+from pydantic import model_validator
 
 from agent.common import provider_limiter
 from agent.common.cache import get_json
@@ -74,74 +27,169 @@ from agent.common.cost_tracking import record_completion_usage
 from agent.common.cost_tracking import track_llm_costs
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.licensed_text import licensed_document_scope
+from agent.common.llm_credentials import OrgCredentialUnavailable
 from agent.common.openrouter import limited_async_http_client
 from agent.knowledge import get_available_documents_async
 from agent.knowledge import revision_compare as compare
-from agent.knowledge import revision_diff
+from agent.knowledge import revision_geometry
+from agent.knowledge import revision_triage
+from agent.knowledge.schema import AvailableDocument
 from agent.observability.direct_trace import observed_generation
+from agent.observability.direct_trace import observed_surface
 
 from ._llm_json import extract_json_object
 from ._llm_json import message_content
 
 logger = logging.getLogger(__name__)
 
-#: The trace name of the vision call (``docs/observability/langfuse.md``).
 TRACE_NAME = "revision-visual-compare"
 
-#: Two page images and a JSON reply: a person is waiting, and a provider that has not
-#: answered in this long is not going to.
 _REQUEST_TIMEOUT_SECONDS = 90.0
+_GEOMETRY_TIMEOUT_SECONDS = 45.0
 
-#: Who waits decides the provider queue (ADR-0081): a person interactively, a notice in bulk.
-_LIMITER_CLASS = {"person": provider_limiter.INTERACTIVE, "notice": provider_limiter.BULK}
-
-#: A page number past any real drawing set; the page itself is checked when it is rendered.
 MAX_PAGE = 2000
 
 
-class RevisionCompareRequest(BaseModel):
+class RevisionPair(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    older: str = Field(..., min_length=1, max_length=512, description="File name of the older Fassung.")
-    newer: str = Field(..., min_length=1, max_length=512, description="File name of the newer Fassung.")
+    older: str | None = Field(None, min_length=1, max_length=512, description="File name of the older Fassung.")
+    newer: str | None = Field(None, min_length=1, max_length=512, description="File name of the newer Fassung.")
+    older_id: UUID | None = Field(None, description="Document id of the older Fassung; wins over `older`.")
+    newer_id: UUID | None = Field(None, description="Document id of the newer Fassung; wins over `newer`.")
+
+    @model_validator(mode="after")
+    def _names_each_side(self) -> RevisionPair:
+        if not (self.older or self.older_id) or not (self.newer or self.newer_id):
+            raise ValueError("name the older and the newer Fassung, by document id or by file name")
+        return self
+
+
+class RevisionCompareRequest(RevisionPair):
     page: int = Field(1, ge=1, le=MAX_PAGE, description="Page to compare, 1-based; the same page of both files.")
-    purpose: Literal["person", "notice"] = Field(
-        "person",
-        description="Who waits: a person in the compare view, or a notice Piloti runs on its own (ADR-0130).",
+
+
+@dataclass(frozen=True)
+class Revisions:
+    older: AvailableDocument
+    newer: AvailableDocument
+
+
+class CompareFigureModel(BaseModel):
+    kind: Literal["changed", "added", "removed"]
+    before: str | None
+    after: str | None
+
+
+class CompareChangeModel(BaseModel):
+    figures: list[CompareFigureModel]
+    more_figures: int = 0
+    lines: Literal["changed", "added", "removed"] | None = None
+    markup: str | None = Field(None, description="The kind of a markup drawn over the PDF (ink, stamp, ...)")
+    title_block: bool = Field(
+        False, description="The place is the title block: its index, date and change line, folded into one place."
     )
 
 
-class RevisionPagesRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    older: str = Field(..., min_length=1, max_length=512, description="File name of the older Fassung.")
-    newer: str = Field(..., min_length=1, max_length=512, description="File name of the newer Fassung.")
-
-
-class RevisionPagesResponse(BaseModel):
-    pages: list[int] = Field(..., description="1-based pages of the newer Fassung that changed or came new.")
-    newer_page_count: int
-    comparable: bool = Field(
-        ...,
-        description="False when neither Fassung has read text or a drawing reading: no page can be called unchanged.",
+class CompareTriageModel(BaseModel):
+    kind: revision_triage.Kind
+    sure: float = Field(..., ge=0, le=1, description="How sure the decision model is of the kind.")
+    matters: float = Field(
+        ..., ge=0, le=1, description="How likely an architect checking the revision needs to look here."
     )
 
 
 class CompareRegionModel(BaseModel):
-    """One change, boxed on the newer page (page-relative ``0..1``, ``0, 0`` at the top left)."""
-
     page: int
     x: float
     y: float
     w: float
     h: float
     label: str
+    change: CompareChangeModel | None = Field(None, description="With geometry: what changed there, as data.")
+    triage: CompareTriageModel | None = Field(
+        None, description="What the decision model saw in the two crops; absent when it did not answer."
+    )
+
+
+class CompareOpeningModel(BaseModel):
+    page: int
+    x: float
+    y: float
+    w: float
+    h: float
+    tag: str = Field(..., description="The opening's tag as its plan prints it beside the crossed box, e.g. WD 05.")
+    size: str | None = Field(None, description="The size printed with the tag (width/height in cm), when there is one.")
+    side: Literal["older", "newer"] = Field(..., description="Which of the two plans draws and tags the opening.")
+    counterpart: Literal["opening", "wall"] = Field(
+        ..., description="What the other plan draws at its place: an opening too, or the wall drawn through."
+    )
+
+
+class CompareBoxModel(BaseModel):
+    x: float
+    y: float
+    w: float
+    h: float
+
+
+class CompareShiftModel(BaseModel):
+    x: float = Field(..., description="To the right when positive.")
+    y: float = Field(..., description="Down the sheet when positive.")
+
+
+class CompareMoveModel(BaseModel):
+    page: int
+    before: CompareBoxModel = Field(..., description="Where the moved piece stood, on the newer page.")
+    after: CompareBoxModel = Field(..., description="Where it is drawn now, on the newer page.")
+    shift_mm: CompareShiftModel = Field(..., description="The measured shift in millimetres on the sheet.")
+    shift_m: CompareShiftModel | None = Field(
+        None, description="The same shift in metres of the building, where the sheet's scale holds at the place."
+    )
+    scale: int | None = Field(None, description="The scale the metres were read at, e.g. 100 for 1:100.")
+
+
+class CompareFactsModel(BaseModel):
+    places: int
+    unmarked: int
+    shifted: bool
+    anchors: int
+    markups: int
+
+
+class CompareAlignmentModel(BaseModel):
+    matrix: list[float] = Field(
+        ...,
+        description="[a, b, c, d, e, f]: a point (x, y) in shares of the older page lies at "
+        "(a·x + c·y + e, b·x + d·y + f) on the newer page.",
+    )
+    anchors: int = Field(..., description="Printed texts both pages carry once and that agree on the placement.")
 
 
 class RevisionCompareResponse(BaseModel):
     regions: list[CompareRegionModel]
     summary: list[str] = Field(
         ..., description="Short German sentences; „keine sichtbare Änderung“ when there is none."
+    )
+    method: Literal["geometry", "vision"] = Field(
+        "vision",
+        description="geometry: read from both files' linework and text, exact; "
+        "vision: a model compared the two pictures.",
+    )
+    facts: CompareFactsModel | None = Field(None, description="With geometry: the counts the summary words.")
+    alignment: CompareAlignmentModel | None = Field(
+        None, description="With geometry: how the older page lies on the newer one."
+    )
+    openings: list[CompareOpeningModel] = Field(
+        default_factory=list,
+        description="With geometry: each tagged opening (a crossed box with its tag, as on a consultant's opening "
+        "plan) of either plan, its box on the newer page, and whether the other plan has an opening there; "
+        "those without come first.",
+    )
+    moves: list[CompareMoveModel] = Field(
+        default_factory=list,
+        description="With geometry: linework taken away at one place and drawn again, the same, elsewhere (a door "
+        "moved along its wall), with its measured shift.",
     )
     model: str
     cached: bool = Field(..., description="True when the result came from the cache and no model was called.")
@@ -150,65 +198,39 @@ class RevisionCompareResponse(BaseModel):
     )
 
 
-def _vision_settings(organization_id: str | None) -> ResolvedCredential:
-    """The organization's vision endpoint, and its model: the ``ingest_vlm`` choice when it made one.
-
-    The same resolution the ingest job makes for a drawing's caption
-    (``adapter.resolve_vlm_credential`` plus the org's runtime model override).
-    The override read is fail-open: a BFF that cannot answer leaves the
-    deployment's model, as it does for ingestion.
-    """
-    from knowledge_layer.ingest import resolve_vlm_credential
-
-    cred = resolve_vlm_credential(organization_id)
-    if not organization_id:
-        return cred
-    try:
-        from agent.common.model_overrides import AgentGroup
-        from agent.common.model_overrides import resolve_org_model_overrides
-
-        override = resolve_org_model_overrides(organization_id).get(AgentGroup.INGEST_VLM.value)
-    except Exception:  # noqa: BLE001 - model selection must never take the comparison down
-        logger.warning("Vision model override could not be read for a Fassung comparison", exc_info=True)
-        override = None
-    return replace(cred, model=override) if override else cred
-
-
-async def _load_page(collection: str, file_name: str, page: int, organization_id: str | None):
-    """The page as JPEG bytes. Raises ``knowledge_layer.page_image.PageImageUnavailable``."""
+async def _load_page(
+    collection: str, file_name: str, page: int, organization_id: str | None, document_id: str | None = None
+):
     from knowledge_layer.page_image import load_page_jpeg
 
-    return await load_page_jpeg(collection, file_name, page, organization_id=organization_id)
+    return await load_page_jpeg(collection, file_name, page, organization_id=organization_id, document_id=document_id)
 
 
-async def _pages(
-    collection: str, older: str, newer: str, page: int, organization_id: str | None
-) -> tuple[bytes, bytes]:
-    """The same page of both files. A page that cannot be produced is a 404 that says which side."""
+async def _pages(collection: str, pair: Revisions, page: int, organization_id: str | None) -> tuple[bytes, bytes]:
     from knowledge_layer.page_image import PageImageUnavailable
 
-    async def one(side: str, file_name: str) -> bytes:
+    async def one(side: str, document: AvailableDocument) -> bytes:
         try:
-            return (await _load_page(collection, file_name, page, organization_id)).jpeg
+            return (await _load_page(collection, document.file_name, page, organization_id, document.document_id)).jpeg
         except PageImageUnavailable as exc:
             raise HTTPException(
                 status_code=404, detail=f"Page {page} of the {side} Fassung is not available ({exc.reason})"
             ) from None
 
-    older_jpeg, newer_jpeg = await asyncio.gather(one("older", older), one("newer", newer))
+    older_jpeg, newer_jpeg = await asyncio.gather(one("older", pair.older), one("newer", pair.newer))
     return older_jpeg, newer_jpeg
 
 
-def _licence_of(collection: str, older: str, newer: str):
-    """The licence the comparison runs under: either file's, the stricter one. Refuses an unattested licensed copy.
-
-    A page of the office's licensed copy reaches a model only when the office attested AI processing
-    (ADR-0164, design 4.7); a comparison of it otherwise answers 403 and reads nothing.
-    """
+def _licence_of(collection: str, older: Any, newer: Any):
     from agent.tools.look.place import document_licence
 
     terms = [
-        licence for licence in (document_licence(collection, older), document_licence(collection, newer)) if licence
+        licence
+        for licence in (
+            document_licence(collection, row.file_name, document_id=getattr(row, "document_id", None))
+            for row in (older, newer)
+        )
+        if licence
     ]
     licensed = [licence for licence in terms if licence.licensed]
     if any(not licence.ai_processing for licence in licensed):
@@ -224,12 +246,8 @@ def _data_url(jpeg: bytes) -> str:
 
 
 async def _ask_model(
-    cred: ResolvedCredential, older_jpeg: bytes, newer_jpeg: bytes, page: int, purpose: str = "person"
+    cred: ResolvedCredential, older_jpeg: bytes, newer_jpeg: bytes, page: int
 ) -> tuple[dict[str, Any], str | None]:
-    """One vision call with both pages: the parsed JSON object of its reply, and the generation's trace id.
-
-    Raises ``HTTPException`` 502. A notice queues as bulk, since nobody waits on it (ADR-0081).
-    """
     messages = compare.build_messages(_data_url(older_jpeg), _data_url(newer_jpeg))
     payload = cred.request_body(
         {"model": cred.model, "temperature": 0, "max_tokens": compare.MAX_COMPLETION_TOKENS, "messages": messages}
@@ -241,9 +259,9 @@ async def _ask_model(
                 TRACE_NAME,
                 model=cred.model,
                 messages=compare.traceable(messages),
-                metadata={"page": page, "prompt_version": compare.PROMPT_VERSION, "purpose": purpose},
+                metadata={"page": page, "prompt_version": compare.PROMPT_VERSION},
             ) as generation,
-            limited_async_http_client(cls=_LIMITER_CLASS[purpose], timeout=_REQUEST_TIMEOUT_SECONDS) as client,
+            limited_async_http_client(cls=provider_limiter.INTERACTIVE, timeout=_REQUEST_TIMEOUT_SECONDS) as client,
         ):
             response = await client.post(f"{cred.base_url}/chat/completions", json=payload, headers=headers)
             response.raise_for_status()
@@ -293,55 +311,100 @@ def _response(
     )
 
 
-def _stored_chunks(collection: str, file_name: str) -> list[revision_diff.RevisionChunk] | None:
-    """One Fassung as the index holds it, for the cheap compare. Blocking; raises when the store cannot be read."""
-    from agent.knowledge.collection_pages import read_chunks
+async def _ingested_or_409(collection_name: str, request: RevisionPair) -> Revisions:
+    from .document_revisions import pick_document
 
-    stored = read_chunks(collection, file_name)
-    if stored is None:
-        return None
-    return [chunk for text, meta in stored if (chunk := revision_diff.chunk_from_store(text, meta)) is not None]
-
-
-async def _ingested_or_409(collection_name: str, older: str, newer: str) -> None:
-    if older == newer:
+    documents = await get_available_documents_async(collection_name)
+    older = pick_document(documents, request.older, request.older_id)
+    newer = pick_document(documents, request.newer, request.newer_id)
+    if older is not None and older is newer:
         raise HTTPException(status_code=400, detail="A file is not compared with itself")
-    documents = {doc.file_name for doc in await get_available_documents_async(collection_name)}
-    missing = [name for name in (older, newer) if name not in documents]
-    if missing:
+    missing = [
+        str(document_id or name)
+        for found, name, document_id in (
+            (older, request.older, request.older_id),
+            (newer, request.newer, request.newer_id),
+        )
+        if found is None
+    ]
+    if missing or older is None or newer is None:
         raise HTTPException(status_code=409, detail=f"Not ingested in collection '{collection_name}': {missing!r}")
+    return Revisions(older, newer)
 
 
-async def _changed_pages(collection: str, request: RevisionPagesRequest, office: str | None) -> RevisionPagesResponse:
-    """The two Fassungen's stored chunks, read as ``office`` (ADR-0163; ``to_thread`` carries the context), diffed."""
-    from knowledge_layer.search import reading_as
+async def _load_pdf(collection: str, file_name: str, organization_id: str | None, document_id: str | None) -> bytes:
+    from knowledge_layer.page_image import load_stored_bytes
 
+    return await load_stored_bytes(collection, file_name, organization_id=organization_id, document_id=document_id)
+
+
+async def _geometric(
+    collection: str, pair: Revisions, page: int, organization_id: str | None
+) -> RevisionCompareResponse | None:
+    from knowledge_layer.page_image import PageImageUnavailable
+
+    if not all(row.file_name.lower().endswith(".pdf") for row in (pair.older, pair.newer)):
+        return None
     try:
-        with reading_as(office):
-            older_chunks, newer_chunks = await asyncio.gather(
-                asyncio.to_thread(_stored_chunks, collection, request.older),
-                asyncio.to_thread(_stored_chunks, collection, request.newer),
+        older_pdf, newer_pdf = await asyncio.gather(
+            *(
+                _load_pdf(collection, row.file_name, organization_id, row.document_id)
+                for row in (pair.older, pair.newer)
             )
-    except Exception:  # noqa: BLE001 - an outage is said as one, never as "nothing changed"
-        logger.warning("Changed pages of two Fassungen could not be read", exc_info=True)
-        raise HTTPException(status_code=503, detail="The index could not be read") from None
-    diff = revision_diff.diff_revisions(older_chunks or [], newer_chunks or [])
-    return RevisionPagesResponse(
-        pages=list(revision_diff.changed_pages(diff)),
-        newer_page_count=diff.newer_page_count,
-        comparable=diff.has_text or diff.has_drawing,
+        )
+    except PageImageUnavailable:
+        return None
+    try:
+        found = await asyncio.wait_for(
+            asyncio.to_thread(revision_geometry.compare_pages, older_pdf, newer_pdf, page), _GEOMETRY_TIMEOUT_SECONDS
+        )
+    except Exception:  # noqa: BLE001 - the picture comparison is the fallback for any reader fault
+        logger.info("Fassung comparison by geometry fell back to the picture", exc_info=True)
+        return None
+    if found is None:
+        return None
+    regions = await _triaged(collection, pair, older_pdf, newer_pdf, page, found, organization_id)
+    return RevisionCompareResponse(
+        regions=[CompareRegionModel(**region) for region in regions],
+        summary=list(found.summary),
+        method="geometry",
+        alignment=CompareAlignmentModel(matrix=found.matrix, anchors=found.anchors),
+        facts=CompareFactsModel(**found.facts),
+        openings=[CompareOpeningModel(**row) for row in found.openings],
+        moves=[CompareMoveModel(**revision_geometry.move_row(page, move)) for move in found.moves],
+        model="geometry",
+        cached=False,
     )
+
+
+async def _triaged(
+    collection: str,
+    pair: Revisions,
+    older_pdf: bytes,
+    newer_pdf: bytes,
+    page: int,
+    found: revision_geometry.GeometricChanges,
+    organization_id: str | None,
+) -> list[dict[str, Any]]:
+    regions = list(found.shown)
+    unasked = revision_triage.ranked(regions, [revision_triage.known(region) for region in regions])
+    try:
+        licence = await asyncio.to_thread(_licence_of, collection, pair.older, pair.newer)
+    except HTTPException:
+        return unasked
+    try:
+        with licensed_document_scope(licence):
+            verdicts = await revision_triage.triage(
+                older_pdf, newer_pdf, page, regions, found.matrix, organization_id=organization_id
+            )
+    except Exception:  # noqa: BLE001 - a change the model did not look at is still marked
+        logger.info("Revision triage did not run", exc_info=True)
+        return unasked
+    return revision_triage.ranked(regions, verdicts)
 
 
 def add_revision_compare_routes(router: APIRouter) -> None:
-    """Register the Fassung comparison endpoint."""
 
-    # The pre-rename path, kept for one release: the BFF and this API deploy separately. Remove after one release.
-    @router.post(
-        "/v1/collections/{collection_name}/fassung-compare",
-        response_model=RevisionCompareResponse,
-        include_in_schema=False,
-    )
     @router.post(
         "/v1/collections/{collection_name}/revision-compare",
         response_model=RevisionCompareResponse,
@@ -351,52 +414,32 @@ def add_revision_compare_routes(router: APIRouter) -> None:
     async def post_revision_compare(
         collection_name: str,
         request: RevisionCompareRequest,
-        x_grid_organization_id: str | None = Header(default=None),
-        x_grid_user_id: str | None = Header(default=None),
+        x_organization_id: str | None = Header(default=None),
+        x_user_id: str | None = Header(default=None),
     ) -> RevisionCompareResponse:
-        """Compare page ``page`` of ``older`` and ``newer`` (both files of this collection) with a vision model.
-
-        Returns ``{"regions": [{page, x, y, w, h, label}], "summary": [...], "model", "cached"}``:
-        boxes on the newer page in ``0..1`` page coordinates, at most twelve, and the changes in words.
-        """
-        await _ingested_or_409(collection_name, request.older, request.newer)
-        licence = await asyncio.to_thread(_licence_of, collection_name, request.older, request.newer)
-        cred = await asyncio.to_thread(_vision_settings, x_grid_organization_id)
+        office = x_organization_id
+        pair = await _ingested_or_409(collection_name, request)
+        with observed_surface("revision-compare", organization_id=office, metadata={"page": request.page}):
+            exact = await _geometric(collection_name, pair, request.page, office)
+        if exact is not None:
+            return exact
+        licence = await asyncio.to_thread(_licence_of, collection_name, pair.older, pair.newer)
+        try:
+            cred = await asyncio.to_thread(resolve_office_vlm_credential, office)
+        except OrgCredentialUnavailable:
+            raise HTTPException(status_code=503, detail="The organization's model key could not be read") from None
         if not cred.api_key:
             raise HTTPException(status_code=503, detail="No vision model is configured")
 
-        older_jpeg, newer_jpeg = await _pages(
-            collection_name, request.older, request.newer, request.page, x_grid_organization_id
-        )
+        older_jpeg, newer_jpeg = await _pages(collection_name, pair, request.page, x_organization_id)
         key = compare.cache_key(cred.model, collection_name, request.page, older_jpeg, newer_jpeg)
         hit = await asyncio.to_thread(_cached, key)
         if hit is not None:
             return _response(hit, cred.model, cached=True)
 
-        # Booked to the organization and the person (a notice: whoever uploaded the Fassung) the BFF names,
-        # so the ledger, the budget gate the notice checks, and the invoice see this call (ADR-0130).
-        identity = {"organization_id": x_grid_organization_id, "user_id": x_grid_user_id}
+        identity = {"organization_id": x_organization_id, "user_id": x_user_id}
         with track_llm_costs(identity=identity, budget=BudgetSnapshot()), licensed_document_scope(licence):
-            reply, trace_id = await _ask_model(cred, older_jpeg, newer_jpeg, request.page, request.purpose)
+            reply, trace_id = await _ask_model(cred, older_jpeg, newer_jpeg, request.page)
         result = compare.parse_compare(reply, request.page)
         await asyncio.to_thread(_remember, key, result)
         return _response(result, cred.model, cached=False, trace_id=trace_id)
-
-    @router.post(
-        "/v1/collections/{collection_name}/revision-pages",
-        response_model=RevisionPagesResponse,
-        tags=["documents"],
-        summary="Which pages of the newer Fassung changed, read from the index without a model call",
-    )
-    async def post_revision_pages(
-        collection_name: str, request: RevisionPagesRequest, http_request: Request
-    ) -> RevisionPagesResponse:
-        """The newer Fassung's changed and new pages, from the chunks both Fassungen have in the index.
-
-        ``409`` when either file is not ingested in this collection, ``503`` when the index cannot be read.
-        Read as the office the BFF names (``internal_office``, ADR-0163).
-        """
-        from .internal_auth import internal_office
-
-        await _ingested_or_409(collection_name, request.older, request.newer)
-        return await _changed_pages(collection_name, request, internal_office(http_request))

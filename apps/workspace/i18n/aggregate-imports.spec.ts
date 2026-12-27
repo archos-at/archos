@@ -1,48 +1,64 @@
+// @disk-inputs: app/**, bff/**, shared/**, tests/**, types/**, ui/**, utils/**
 /**
  * @vitest-environment node
  */
 
-/**
- * Nothing outside `i18n` imports the whole dictionary.
- *
- * A pull request runs the specs whose import graph reaches a changed file. When
- * every component reached the aggregate (`dictionaries/index.ts`, `en/index.ts`,
- * `de/index.ts`), a one-word copy change re-ran about 590 specs; with each
- * caller importing its namespace from `@/i18n/namespaces/`, a change to
- * `en/chat.ts` re-runs the specs that render chat copy
- * (docs/audit/blast-radius-2026-10.md §7.1). One value import of the aggregate
- * in a widely imported module undoes that for every namespace at once. A type
- * import is free: the transform drops it.
- */
-
-import { readFileSync, globSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
+import { dirname, join, normalize } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { importsOf, parseSource, parseSourceText } from '@/test-utils/source-ast'
 
-/** Files that read every namespace on purpose, and why. */
+const SCANNED_DIRS = ['app', 'bff', 'shared', 'tests', 'types', 'ui']
+const SCRIPT_EXTENSIONS = ['ts', 'tsx', 'mts', 'cts', 'js', 'jsx', 'mjs', 'cjs']
+const AGGREGATE_MODULES = new Set(['i18n/dictionaries', 'i18n/dictionaries/en', 'i18n/dictionaries/de'])
+
 const ALLOWED: Record<string, string> = {
-  'bff/navigation/describe-path.spec.ts':
-    'checks that every label the path describer can return resolves, across the namespaces it names',
+  'bff/navigation/describe-path': 'checks that every label the path describer can return resolves, across the namespaces it names',
+  'ui/components/shell/cad-places': 'checks that no string in any namespace borrows the name of a place of the CAD program',
 }
 
-const AGGREGATE = /^import\s+(?!type\b)[^']*?from\s+'(?:@\/i18n|\.{1,2}(?:\/\.\.)*)\/dictionaries(?:\/(?:en|de))?'/m
+function scriptFiles(): string[] {
+  return SCANNED_DIRS.flatMap((dir) =>
+    readdirSync(join(process.cwd(), dir), { recursive: true, encoding: 'utf8' })
+      .map((entry) => `${dir}/${entry}`)
+      .filter((file) => !file.split('/').includes('node_modules') && SCRIPT_EXTENSIONS.some((ext) => file.endsWith(`.${ext}`))),
+  )
+}
+
+function isAllowed(file: string): boolean {
+  return Object.keys(ALLOWED).some((stem) => file.startsWith(`${stem}.spec.`))
+}
+
+function importsAggregate(file: string, source: ReturnType<typeof parseSourceText>): boolean {
+  return importsOf(source).some((edge) => {
+    if (edge.typeOnly) return false
+    const target = edge.specifier.startsWith('.')
+      ? normalize(join(dirname(file), edge.specifier))
+      : edge.specifier.replace(/^@\//, '')
+    return AGGREGATE_MODULES.has(target)
+  })
+}
 
 describe('the aggregate dictionary', () => {
   it('is imported for its values only inside i18n', () => {
-    const offenders = globSync('{src,tests}/**/*.{ts,tsx}')
-      .filter((file) => !file.startsWith('i18n/') && !(file in ALLOWED))
-      .filter((file) => AGGREGATE.test(readFileSync(file, 'utf8')))
+    const offenders = scriptFiles()
+      .filter((file) => !file.startsWith('i18n/') && !isAllowed(file))
+      .filter((file) => readFileSync(join(process.cwd(), file), 'utf8').includes('i18n/dictionaries'))
+      .filter((file) => importsAggregate(file, parseSource(file)))
     expect(
       offenders,
       "Import the namespace instead: `import { chatCopy } from '@/i18n/namespaces/chat'`, then " +
         "`useTranslations(chatCopy)`, `translatorFor(chatCopy, locale)` or `chatCopy.messages[locale]`.",
     ).toEqual([])
-  })
+  }, 60_000)
 
   it('still catches a value import', () => {
-    expect(AGGREGATE.test("import { en } from '@/i18n/dictionaries/en'")).toBe(true)
-    expect(AGGREGATE.test("import { de, en } from '@/i18n/dictionaries'")).toBe(true)
-    expect(AGGREGATE.test("import type { Dictionary } from '@/i18n/dictionaries'")).toBe(false)
-    expect(AGGREGATE.test("import { chat } from '@/i18n/dictionaries/en/chat'")).toBe(false)
-    expect(AGGREGATE.test("import { a } from './a'\nimport type { Dictionary } from '@/i18n/dictionaries'")).toBe(false)
+    const catches = (text: string) => importsAggregate('bff/probe', parseSourceText(text, 'bff/probe'))
+    expect(catches("import { en } from '@/i18n/dictionaries/en'")).toBe(true)
+    expect(catches("import { de, en } from '@/i18n/dictionaries'")).toBe(true)
+    expect(catches("import { de } from '../i18n/dictionaries/de'")).toBe(true)
+    expect(catches("import type { Dictionary } from '@/i18n/dictionaries'")).toBe(false)
+    expect(catches("import { chat } from '@/i18n/dictionaries/en/chat'")).toBe(false)
+    expect(catches("import { a } from './a'\nimport type { Dictionary } from '@/i18n/dictionaries'")).toBe(false)
   })
 })

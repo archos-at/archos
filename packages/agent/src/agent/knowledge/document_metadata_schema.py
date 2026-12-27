@@ -1,25 +1,17 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from agent.common.db_utils import ensure_schema
 from agent.common.db_utils import lock_schema
 from agent.common.db_utils import present_columns
 from agent.common.db_utils import present_indexes
 from agent.common.db_utils import redact_db_url
-from agent.knowledge.document_classification import LEGACY_DOC_CLASSES
-
-if TYPE_CHECKING:
-    pass
-
-from agent.knowledge import document_metadata_store as facade
+from agent.common.source_kinds import BASE_CORPUS_COLLECTION
+from agent.common.source_kinds import LEGACY_BASE_CORPUS_COLLECTION
 from agent.knowledge.document_metadata_constants import _INDEX_NAME
-from agent.knowledge.document_metadata_constants import _LEGACY_INDEX_NAME
 from agent.knowledge.document_metadata_constants import _OPTIONAL_COLUMN_TYPES
 from agent.knowledge.document_metadata_constants import _OPTIONAL_COLUMNS
-from agent.knowledge.document_metadata_constants import _RETAINED_COLUMNS
-from agent.knowledge.document_metadata_constants import LEGACY_RETAINED_TABLE_NAME
-from agent.knowledge.document_metadata_constants import LEGACY_TABLE_NAME
+from agent.knowledge.document_metadata_constants import DOCUMENT_ID_INDEXES
+from agent.knowledge.document_metadata_constants import IDENTITY_COLUMNS
 from agent.knowledge.document_metadata_constants import RETAINED_TABLE_NAME
 from agent.knowledge.document_metadata_constants import TABLE_NAME
 from agent.knowledge.document_metadata_constants import logger
@@ -30,30 +22,23 @@ def _is_postgres(store) -> bool:
 
 
 def _ensure_table_sync(store):
-    """Create/migrate the ``document_metadata`` table if needed (sync)."""
-    with facade.DocumentMetadataStore._cache_lock:
-        if store.db_url in facade.DocumentMetadataStore._tables_initialized:
+    with store._cache_lock:
+        if store.db_url in store._tables_initialized:
             return
 
-        # Only mark the store initialized when the schema is actually ready.
-        # A failed migration must NOT be cached as initialized, so the next
-        # call retries it instead of writing against a missing column.
         try:
             ensure_schema(store._sync_engine, TABLE_NAME, store._run_schema)
         except Exception as e:
             logger.warning("Failed to ensure document_metadata schema (sync): %s", e)
             return
-        facade.DocumentMetadataStore._tables_initialized.add(store.db_url)
+        store._tables_initialized.add(store.db_url)
 
 
 async def _ensure_table_async(cls, db_url: str):
-    """Ensure the ``document_metadata`` table exists/migrated (async)."""
     if db_url in cls._tables_initialized:
         return
 
     engine = cls._get_or_create_async_engine(db_url)
-    # A detached instance carries db_url so the shared schema helpers can read
-    # `_is_postgres()`; they never touch the (async) engine.
     store = cls.__new__(cls)
     store.db_url = db_url
 
@@ -69,114 +54,135 @@ async def _ensure_table_async(cls, db_url: str):
 
 
 def _run_schema(store, conn) -> None:
-    """Create fresh, rename the legacy table, then backfill missing columns.
-
-    Runs over a live sync connection (the caller owns the transaction/commit,
-    and has taken the schema lock: the processes of a boot all reach this at once).
-    """
     from sqlalchemy import inspect
-    from sqlalchemy import text
 
-    inspector = inspect(conn)
-    has_current = inspector.has_table(TABLE_NAME)
-    has_legacy = inspector.has_table(LEGACY_TABLE_NAME)
-
-    if not has_current and has_legacy:
-        # Preserve every existing row: rename the table in place rather
-        # than recreating it. Postgres and SQLite both support this.
-        # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-        conn.execute(text(f"ALTER TABLE {LEGACY_TABLE_NAME} RENAME TO {TABLE_NAME}"))
-        logger.info("Migrated legacy '%s' table to '%s' (rows preserved)", LEGACY_TABLE_NAME, TABLE_NAME)
-    elif not has_current:
+    if not inspect(conn).has_table(TABLE_NAME):
         store._create_table(conn)
 
-    # Backfill any optional column that predates the current schema
-    # (covers a just-renamed legacy table and older document_metadata ones).
-    # Only the MISSING ones: ``ADD COLUMN IF NOT EXISTS`` locks the table
-    # exclusively before it checks, so running it for every column on every
-    # start blocked all readers, and behind one stuck reader it hung the API's
-    # start (see ``present_columns``). On a current table this issues no DDL.
     present = present_columns(conn, TABLE_NAME)
     for column in _OPTIONAL_COLUMNS:
         if column not in present:
             store._add_column_if_missing(conn, column, _OPTIONAL_COLUMN_TYPES.get(column, "TEXT"))
 
+    _key_by_document_id(store, conn, TABLE_NAME)
     store._ensure_index(conn)
     store._create_retained_table(conn)
-    store._rename_legacy_doc_classes(conn)
+    _rename_legacy_base_corpus(conn)
 
 
-def _rename_legacy_doc_classes(store, conn) -> None:
-    """Rewrite a ``doc_class`` still spelled the German way to the English key (idempotent).
-
-    The nine Dokumentart keys became English; a row written before, or by a pod that has not
-    rolled yet, still holds one. Reads map them anyway (:func:`canonical_doc_class`), so this
-    only keeps the stored values honest: it touches nothing once no row holds an old key.
-    Remove with ``LEGACY_DOC_CLASSES``, after one release.
-    """
+def _rename_legacy_base_corpus(conn) -> None:
     from sqlalchemy import text
 
-    names = list(LEGACY_DOC_CLASSES.items())
-    # The keys travel as bound parameters; only the table and the two fixed column names are
-    # spliced in, and both come from this module.
-    params = {f"old{i}": legacy for i, (legacy, _) in enumerate(names)}
-    params |= {f"new{i}": current for i, (_, current) in enumerate(names)}
-    old_keys = ", ".join(f":old{i}" for i in range(len(names)))
-    cases = " ".join(f"WHEN :old{i} THEN :new{i}" for i in range(len(names)))
-    for column in ("doc_class", "doc_class_suggestion"):
+    names = {"current": BASE_CORPUS_COLLECTION, "legacy": LEGACY_BASE_CORPUS_COLLECTION}
+    for table in (TABLE_NAME, RETAINED_TABLE_NAME):
         conn.execute(
             # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
             text(
-                f"UPDATE {TABLE_NAME} SET {column} = CASE {column} {cases} ELSE {column} END "
-                f"WHERE {column} IN ({old_keys})"
+                f"UPDATE {table} SET collection = :current WHERE collection = :legacy "
+                f"AND NOT EXISTS (SELECT 1 FROM {table} AS kept WHERE kept.collection = :current "
+                f"AND kept.filename = {table}.filename)"
             ),
-            params,
+            names,
         )
+        # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
+        conn.execute(text(f"DELETE FROM {table} WHERE collection = :legacy"), names)
 
 
 def _create_retained_table(store, conn) -> None:
-    """Make :data:`RETAINED_TABLE_NAME` exist: the Fassung facts a reversible purge keeps.
-
-    A table still under :data:`LEGACY_RETAINED_TABLE_NAME` is renamed in place, rows kept. A pod
-    that has not rolled yet creates the legacy table again beside the new one; its rows are moved
-    across (a name already retained under the new table wins) and the legacy table is emptied, not
-    dropped, so that pod keeps working until it is replaced.
-    """
     from sqlalchemy import inspect
     from sqlalchemy import text
 
-    inspector = inspect(conn)
-    has_legacy = inspector.has_table(LEGACY_RETAINED_TABLE_NAME)
-    if has_legacy and not inspector.has_table(RETAINED_TABLE_NAME):
-        # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-        conn.execute(text(f"ALTER TABLE {LEGACY_RETAINED_TABLE_NAME} RENAME TO {RETAINED_TABLE_NAME}"))
-        logger.info("Renamed '%s' to '%s' (rows preserved)", LEGACY_RETAINED_TABLE_NAME, RETAINED_TABLE_NAME)
-        return
-    if has_legacy:
-        columns = ", ".join(("collection", "filename", *_RETAINED_COLUMNS))
+    if not inspect(conn).has_table(RETAINED_TABLE_NAME):
         conn.execute(
             # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
             text(
-                f"INSERT INTO {RETAINED_TABLE_NAME} ({columns}) SELECT {columns} FROM {LEGACY_RETAINED_TABLE_NAME} "
-                "WHERE true ON CONFLICT (collection, filename) DO NOTHING"
+                f"CREATE TABLE {RETAINED_TABLE_NAME} ("
+                "collection VARCHAR(256) NOT NULL, "
+                "filename VARCHAR(512) NOT NULL, "
+                "document_id TEXT, "
+                "superseded_by TEXT, "
+                "superseded_by_id TEXT, "
+                "revision_suggestion TEXT, "
+                "change_summary TEXT, "
+                "change_basis TEXT)"
             )
         )
-        # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-        conn.execute(text(f"DELETE FROM {LEGACY_RETAINED_TABLE_NAME}"))
-        return
+    _key_by_document_id(store, conn, RETAINED_TABLE_NAME)
+
+
+def _key_by_document_id(store, conn, table: str) -> None:
+    from sqlalchemy import text
+
+    present = present_columns(conn, table)
+    for column in IDENTITY_COLUMNS:
+        if column not in present:
+            store._add_column_if_missing(conn, column, "TEXT", table=table)
+    if not store._is_postgres():
+        _rebuild_without_primary_key(conn, table)
+    by_id, by_name = DOCUMENT_ID_INDEXES[table]
     conn.execute(
         # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
         text(
-            f"CREATE TABLE IF NOT EXISTS {RETAINED_TABLE_NAME} ("
-            "collection VARCHAR(256) NOT NULL, "
-            "filename VARCHAR(512) NOT NULL, "
-            "superseded_by TEXT, "
-            "revision_suggestion TEXT, "
-            "change_summary TEXT, "
-            "change_basis TEXT, "
-            "PRIMARY KEY (collection, filename))"
+            f"CREATE UNIQUE INDEX IF NOT EXISTS {by_id} ON {table} (collection, document_id) "
+            "WHERE document_id IS NOT NULL"
         )
     )
+    conn.execute(
+        # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
+        text(f"CREATE UNIQUE INDEX IF NOT EXISTS {by_name} ON {table} (collection, filename) WHERE document_id IS NULL")
+    )
+
+
+def _rebuild_without_primary_key(conn, table: str) -> None:
+    from sqlalchemy import text
+
+    # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
+    columns = conn.execute(text(f"PRAGMA table_info({table})")).fetchall()
+    if not any(column[5] for column in columns):
+        return
+    definitions = ", ".join(
+        f"{name} {kind}{' NOT NULL' if not_null else ''}{f' DEFAULT {default}' if default is not None else ''}"
+        for _, name, kind, not_null, default, _ in columns
+    )
+    names = ", ".join(column[1] for column in columns)
+    rebuilt = f"{table}__by_document_id"
+    for statement in (
+        f"DROP TABLE IF EXISTS {rebuilt}",
+        f"CREATE TABLE {rebuilt} ({definitions})",
+        f"INSERT INTO {rebuilt} ({names}) SELECT {names} FROM {table}",
+        f"DROP TABLE {table}",
+        f"ALTER TABLE {rebuilt} RENAME TO {table}",
+    ):
+        # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
+        conn.execute(text(statement))
+    logger.info("Re-keyed '%s' by document id: the (collection, filename) primary key is gone", table)
+
+
+def name_primary_keys(conn) -> dict[str, str]:
+    from sqlalchemy import bindparam
+    from sqlalchemy import text
+
+    if conn.dialect.name != "postgresql":
+        return {}
+    rows = conn.execute(
+        text(
+            "SELECT rel.relname, con.conname FROM pg_constraint con JOIN pg_class rel ON rel.oid = con.conrelid "
+            "WHERE con.contype = 'p' AND rel.relname IN :tables AND pg_table_is_visible(rel.oid)"
+        ).bindparams(bindparam("tables", expanding=True)),
+        {"tables": [TABLE_NAME, RETAINED_TABLE_NAME]},
+    )
+    return {row[0]: row[1] for row in rows}
+
+
+def drop_name_primary_keys(conn) -> int:
+    from sqlalchemy import text
+
+    dropped = name_primary_keys(conn)
+    for table, constraint in dropped.items():
+        # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
+        conn.execute(text(f'ALTER TABLE {table} DROP CONSTRAINT "{constraint}"'))
+        logger.info("Dropped %s's (collection, filename) primary key %s", table, constraint)
+    return len(dropped)
 
 
 def _create_table(store, conn) -> None:
@@ -194,40 +200,31 @@ def _create_table(store, conn) -> None:
             "display_title TEXT, "
             "folder_path TEXT, "
             "provenance TEXT, "
-            "created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP, "
-            "PRIMARY KEY (collection, filename))"
+            "document_id TEXT, "
+            "superseded_by_id TEXT, "
+            "created_at TIMESTAMP WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP)"
         )
     )
     logger.info("Created document_metadata table in %s", redact_db_url(store.db_url))
 
 
-def _add_column_if_missing(store, conn, column: str, ddl_type: str = "TEXT") -> None:
-    """Add a nullable column to ``document_metadata`` if it is not present.
-
-    Postgres supports ``ADD COLUMN IF NOT EXISTS``; SQLite does not, so the
-    column is added only after a ``PRAGMA table_info`` existence check.
-    """
+def _add_column_if_missing(store, conn, column: str, ddl_type: str = "TEXT", *, table: str = TABLE_NAME) -> None:
     from sqlalchemy import text
 
     if store._is_postgres():
         # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-        conn.execute(text(f"ALTER TABLE {TABLE_NAME} ADD COLUMN IF NOT EXISTS {column} {ddl_type}"))
+        conn.execute(text(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS {column} {ddl_type}"))
         return
     # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-    existing = {row[1] for row in conn.execute(text(f"PRAGMA table_info({TABLE_NAME})")).fetchall()}
+    existing = {row[1] for row in conn.execute(text(f"PRAGMA table_info({table})")).fetchall()}
     if column not in existing:
         # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-        conn.execute(text(f"ALTER TABLE {TABLE_NAME} ADD COLUMN {column} {ddl_type}"))
+        conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {ddl_type}"))
 
 
 def _ensure_index(store, conn) -> None:
-    """Create the collection index under the new name; drop the legacy one."""
     from sqlalchemy import text
 
-    # Checked first: ``CREATE INDEX IF NOT EXISTS`` takes the table's SHARE lock
-    # before it looks at the name (see ``present_indexes``).
     if _INDEX_NAME not in present_indexes(conn, TABLE_NAME):
         # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
         conn.execute(text(f"CREATE INDEX IF NOT EXISTS {_INDEX_NAME} ON {TABLE_NAME} (collection)"))
-    # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
-    conn.execute(text(f"DROP INDEX IF EXISTS {_LEGACY_INDEX_NAME}"))

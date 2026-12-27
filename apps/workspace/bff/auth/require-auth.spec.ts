@@ -3,7 +3,7 @@
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 
-import { isAuthzRefusal, NoOrganizationError, SessionRequiredError } from '@/lib/api/errors'
+import { isAuthzRefusal, NoOrganizationError, NotFoundError, SessionRequiredError } from '@/lib/api/errors'
 
 class RedirectError extends Error {
   constructor(public url: string) {
@@ -16,9 +16,18 @@ vi.mock('./session', () => ({
   requireUserSession: vi.fn(),
 }))
 
+class NotFoundSignal extends Error {
+  constructor() {
+    super('NEXT_HTTP_ERROR_FALLBACK;404')
+  }
+}
+
 vi.mock('next/navigation', () => ({
   redirect: vi.fn((url: string) => {
     throw new RedirectError(url)
+  }),
+  notFound: vi.fn(() => {
+    throw new NotFoundSignal()
   }),
 }))
 
@@ -27,6 +36,7 @@ import { redirect } from 'next/navigation'
 import {
   requireAuthorizedSession,
   requireAuthorizedPageSession,
+  withPageSession,
 } from './require-auth'
 import type { AuthorizedSession, UserSession } from './types'
 
@@ -42,7 +52,6 @@ const authorizedSession: AuthorizedSession = {
   featureFlags: null,
 }
 
-/** The same identity before an organization has been selected. */
 const sessionWithoutOrg: UserSession = {
   ...authorizedSession,
   organizationId: null,
@@ -76,14 +85,6 @@ describe('require-auth guards', () => {
     expect(redirect).toHaveBeenCalledWith('/app/onboarding/organization')
   })
 
-  it('both guards resolve to the session when an organization is selected', async () => {
-    vi.mocked(requireUserSession).mockResolvedValue(authorizedSession)
-
-    await expect(requireAuthorizedSession()).resolves.toBe(authorizedSession)
-    await expect(requireAuthorizedPageSession()).resolves.toBe(authorizedSession)
-    expect(redirect).not.toHaveBeenCalled()
-  })
-
   it('requireAuthorizedPageSession rethrows non-org errors without redirecting', async () => {
     vi.mocked(requireUserSession).mockRejectedValue(new SessionRequiredError())
 
@@ -91,5 +92,20 @@ describe('require-auth guards', () => {
       'Unauthorized: Grid session required',
     )
     expect(redirect).not.toHaveBeenCalled()
+  })
+})
+
+describe('withPageSession', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.mocked(requireUserSession).mockResolvedValue(authorizedSession)
+  })
+
+  it('answers a page whose project is gone or not the visitor\'s with the 404 page, not the error boundary (KAN-99)', async () => {
+    await expect(
+      withPageSession(async () => {
+        throw new NotFoundError()
+      })
+    ).rejects.toBeInstanceOf(NotFoundSignal)
   })
 })

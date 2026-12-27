@@ -1,0 +1,11 @@
+---
+# area: answers
+# date: 2026-12-16
+improvements:
+  - >
+    The Herleitung under an answer now stays one quiet line until you open it,
+    and opened it reads as a single line of numbered steps from your question to
+    the basis, each step folded to a short summary.
+  - >
+    One tap on „Alle Schritte aufklappen“ opens every step of the Herleitung at
+    once, so you can read the whole derivation in one view.

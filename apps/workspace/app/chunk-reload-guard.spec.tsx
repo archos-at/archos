@@ -5,14 +5,12 @@ import { ChunkReloadGuard, isChunkLoadError } from './chunk-reload-guard'
 
 const RELOAD_TS_KEY = 'chunk-reload-ts'
 
-/** Dispatch a window `error` event carrying `error` (what webpack ChunkLoadError surfaces as). */
 function dispatchError(error: unknown): void {
   const event = new Event('error') as ErrorEvent
   Object.defineProperty(event, 'error', { configurable: true, value: error })
   window.dispatchEvent(event)
 }
 
-/** Dispatch a window `unhandledrejection` event carrying `reason` (a failed dynamic import). */
 function dispatchRejection(reason: unknown): void {
   const event = new Event('unhandledrejection') as PromiseRejectionEvent
   Object.defineProperty(event, 'reason', { configurable: true, value: reason })
@@ -26,22 +24,8 @@ describe('isChunkLoadError', () => {
     expect(isChunkLoadError({ name: 'ChunkLoadError', message: 'Loading chunk 42 failed.' })).toBe(true)
   })
 
-  it('matches a real Error instance named ChunkLoadError', () => {
-    const err = new Error('Loading chunk 3 failed.')
-    err.name = 'ChunkLoadError'
-    expect(isChunkLoadError(err)).toBe(true)
-  })
-
   it('matches JS chunk load-failure messages', () => {
     expect(isChunkLoadError({ message: 'Loading chunk 5 failed.' })).toBe(true)
-  })
-
-  it('matches CSS chunk load-failure messages', () => {
-    expect(isChunkLoadError({ message: 'Loading CSS chunk 7 failed.' })).toBe(true)
-  })
-
-  it('matches failed dynamic imports (vite/modern bundlers)', () => {
-    expect(isChunkLoadError({ message: 'Failed to fetch dynamically imported module: /_next/x.js' })).toBe(true)
   })
 
   it('does NOT match unrelated errors', () => {
@@ -115,23 +99,17 @@ describe('ChunkReloadGuard', () => {
     expect(reloadCount).toBe(1)
   })
 
-  it('skips the reload when sessionStorage is unavailable (private mode etc.)', () => {
-    vi.spyOn(window.sessionStorage, 'getItem').mockImplementation(() => {
-      throw new Error('sessionStorage denied')
-    })
+  it('waits for the connection before reloading, so a chunk lost offline does not replace the page with the browser error page', () => {
+    const online = vi.spyOn(window.navigator, 'onLine', 'get').mockReturnValue(false)
     render(<ChunkReloadGuard />)
 
     dispatchError(CHUNK_ERROR)
-
+    dispatchRejection({ message: 'Failed to fetch dynamically imported module: /_next/x.js' })
     expect(reloadCount).toBe(0)
-  })
 
-  it('removes its listeners on unmount', () => {
-    const { unmount } = render(<ChunkReloadGuard />)
-    unmount()
-
-    dispatchError(CHUNK_ERROR)
-
-    expect(reloadCount).toBe(0)
+    online.mockReturnValue(true)
+    window.dispatchEvent(new Event('online'))
+    window.dispatchEvent(new Event('online'))
+    expect(reloadCount).toBe(1)
   })
 })

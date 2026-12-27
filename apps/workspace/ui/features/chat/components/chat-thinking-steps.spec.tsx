@@ -1,0 +1,121 @@
+// @disk-inputs: ../../contracts/wire/v2/**, ../contracts/wire/v2, contracts/wire/v2
+import { render, screen } from '@/test-utils'
+import { vi, describe, test, expect, beforeEach } from 'vitest'
+import { ChatThinking } from './ChatThinking'
+import { useLayoutStore } from '@/features/layout/store'
+import { storedStep } from '@/test-utils/wire-v2-steps'
+import { createStep } from './chat-thinking.fixtures'
+
+const motionPref = vi.hoisted(() => ({ reduced: false }))
+vi.mock('@/hooks/use-reduced-motion', () => ({ useReducedMotion: () => motionPref.reduced }))
+
+describe('ChatThinking', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    useLayoutStore.setState({ showTechnicalReasoning: false })
+    motionPref.reduced = false
+  })
+
+  describe('only an executed search is reported as activity', () => {
+    test('a turn with no executed search renders no source-activity chip', () => {
+      const steps = [storedStep({ id: 'status:synthesis', kind: 'status', slot: 'synthesis', key: 'status.synthesis' })]
+
+      render(
+        <ChatThinking
+          steps={steps}
+          isThinking={false}
+          defaultOpen
+        />
+      )
+
+      expect(screen.queryByText('Ran:')).not.toBeInTheDocument()
+      expect(screen.queryByText('Web search')).not.toBeInTheDocument()
+      expect(screen.queryByText('Web Search')).not.toBeInTheDocument()
+      expect(screen.queryByText('RIS')).not.toBeInTheDocument()
+      expect(screen.queryByText('Knowledge')).not.toBeInTheDocument()
+      expect(screen.queryByText('OIB knowledge')).not.toBeInTheDocument()
+      expect(screen.queryByText('Selected Data Sources:')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('reasoning-flow')).not.toBeInTheDocument()
+    })
+
+    test('an executed web search IS reported', () => {
+      const steps = [
+        createStep({ tool: 'web_search', isComplete: true }),
+      ]
+
+      render(
+        <ChatThinking
+          steps={steps}
+          isThinking={false}
+          defaultOpen
+        />
+      )
+
+      expect(screen.getByText('Web search')).toBeVisible()
+    })
+
+    test('a turn without steps draws no derivation panel', () => {
+      const { container } = render(
+        <ChatThinking steps={[]} isThinking={false} />
+      )
+
+      expect(container).toBeEmptyDOMElement()
+    })
+  })
+
+  describe('skill activity', () => {
+    const skillStep = (name: string, payload: Record<string, unknown>) =>
+      storedStep({ id: `skill:${name}`, kind: 'skill', skill: name, ...payload })
+
+    test('each activated skill gets its own chip, named by its title', () => {
+      render(
+        <ChatThinking
+          isThinking
+          defaultOpen
+          steps={[
+            skillStep('oib-brandschutz', {
+              phase: 'activated',
+              title: 'Brandschutznachweis',
+            }),
+            skillStep('schallschutz', { phase: 'activated' }),
+          ]}
+        />
+      )
+
+      expect(screen.getByText('Skill: Brandschutznachweis')).toBeVisible()
+      const bare = screen.getByText('schallschutz')
+      expect(bare).toBeVisible()
+      expect(bare).toHaveClass('font-mono')
+      expect(screen.queryByText(/Use Skill/i)).not.toBeInTheDocument()
+    })
+
+    test('an offered-but-unused skill claims nothing', () => {
+      const { container } = render(
+        <ChatThinking
+          isThinking
+          defaultOpen
+          steps={[skillStep('a', { phase: 'offered', count: 1 })]}
+        />
+      )
+
+      expect(container.textContent).not.toContain('Skill')
+    })
+
+    test('the chips stand down once the answer lands — the disclosure owns the post-hoc claim', () => {
+      render(
+        <ChatThinking
+          isThinking={false}
+          defaultOpen
+          steps={[
+            skillStep('oib-brandschutz', {
+              phase: 'loaded',
+              title: 'Brandschutznachweis',
+            }),
+          ]}
+        />
+      )
+
+      expect(screen.queryByText('Skill: Brandschutznachweis')).not.toBeInTheDocument()
+    })
+  })
+})

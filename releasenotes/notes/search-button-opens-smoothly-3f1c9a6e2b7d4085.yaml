@@ -1,0 +1,7 @@
+---
+# area: search
+# date: 2026-11-24
+fixes:
+  - >
+    Clicking the search button now opens search with a short fade, instead of
+    the panel appearing all at once. Ctrl+K still opens it instantly.

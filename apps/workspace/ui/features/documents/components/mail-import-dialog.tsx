@@ -1,19 +1,10 @@
 'use client'
 
-/**
- * Import an Outlook archive into the project (ADR-0085): choose a .pst or .ost,
- * watch it go up, then follow the imports of this project as the background
- * job files them.
- *
- * The dialog is only the sending half's home. Closing it does not stop a send,
- * and the filing never needed it: the row says where things stand when it is
- * opened again, and the inbox says when an import ends.
- */
-
 import type { JSX } from 'react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import Link from 'next/link'
 import { AlertTriangle, CheckCircle2, FolderOpen, Loader2, Mail, Upload, XCircle } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -60,18 +51,23 @@ export interface MailImportDialogProps {
   onOpenChange: (open: boolean) => void
 }
 
+export interface HandedArchives {
+  files: readonly File[]
+  onTaken: () => void
+}
+
 export function MailImportDialog({ projectId, open, onOpenChange }: MailImportDialogProps): JSX.Element {
   const state = useMailImports(projectId, open)
   return <MailImportDialogView projectId={projectId} open={open} onOpenChange={onOpenChange} state={state} />
 }
 
-/** The dialog over a given state: what the `/dev/mail-import` preview renders with fixtures. */
 export function MailImportDialogView({
   projectId,
   open,
   onOpenChange,
   state,
-}: MailImportDialogProps & { state: UseMailImports }): JSX.Element {
+  handed = null,
+}: MailImportDialogProps & { state: UseMailImports; handed?: HandedArchives | null }): JSX.Element {
   const t = useTranslations(filesCopy)
   const { locale } = useLocale()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -83,7 +79,6 @@ export function MailImportDialogView({
   const isSending = state.sending !== null
   const sentFraction = state.sending ? state.sending.sentBytes / Math.max(1, state.sending.totalBytes) : 0
 
-  // The button that started the send is gone once it runs; keep focus in the dialog.
   useEffect(() => {
     if (isSending) sendingRef.current?.focus()
   }, [isSending])
@@ -95,16 +90,35 @@ export function MailImportDialogView({
     inputRef.current?.click()
   }
 
+  const send = (file: File, target: MailImportView | null): string | null => {
+    const refusal = pickRefusal(t, locale, file, maxSize, target)
+    if (refusal) return refusal
+    void (target ? state.resume(target, file) : state.start(file))
+    return null
+  }
+
   const onPicked = (file: File | undefined) => {
     if (inputRef.current) inputRef.current.value = ''
     if (!file) return
-    const refusal = pickRefusal(t, locale, file, maxSize, resumeTarget)
-    if (refusal) {
-      setPickError(refusal)
-      return
-    }
-    void (resumeTarget ? state.resume(resumeTarget, file) : state.start(file))
+    setPickError(send(file, resumeTarget))
   }
+
+  const takeHanded = useEffectEvent((files: readonly File[]) => {
+    const [file, ...more] = files
+    if (!file) return
+    setResumeTarget(null)
+    state.dismissErrors()
+    const refusal = send(file, resumableFor(state.list?.imports ?? [], file, state.sending?.importId ?? null))
+    setPickError(
+      refusal ?? (more.length > 0 ? t('mailImport.oneAtATime', { names: more.map((each) => each.name).join(', ') }) : null)
+    )
+  })
+  const listSettled = state.list !== null || state.loadError
+  useEffect(() => {
+    if (!open || !handed || !listSettled) return
+    handed.onTaken()
+    takeHanded(handed.files)
+  }, [open, handed, listSettled])
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -133,7 +147,7 @@ export function MailImportDialogView({
         </Alert>
 
         {state.sending ? (
-          <div ref={sendingRef} tabIndex={-1} className="space-y-2 outline-none" data-testid="mail-import-sending">
+          <div ref={sendingRef} tabIndex={-1} className="space-y-2" data-testid="mail-import-sending">
             <div className="flex items-baseline justify-between gap-3">
               <p className="min-w-0 text-sm font-medium">
                 <MiddleTruncate text={state.sending.filename} />
@@ -181,15 +195,17 @@ export function MailImportDialogView({
           </div>
         )}
 
-        {(pickError || state.sendError || state.cancelError) && (
-          <Alert variant="destructive" data-testid="mail-import-error">
-            <AlertTriangle aria-hidden />
-            <AlertDescription>
-              {pickError ??
-                (state.sendError ? t(`mailImport.sendErrors.${state.sendError}`) : t('mailImport.cancelError'))}
-            </AlertDescription>
-          </Alert>
-        )}
+        <Arrival>
+          {(pickError || state.sendError || state.cancelError) && (
+            <Alert variant="destructive" data-testid="mail-import-error">
+              <AlertTriangle aria-hidden />
+              <AlertDescription>
+                {pickError ??
+                  (state.sendError ? t(`mailImport.sendErrors.${state.sendError}`) : t('mailImport.cancelError'))}
+              </AlertDescription>
+            </Alert>
+          )}
+        </Arrival>
 
         <section className="space-y-2">
           <SectionLabel>{t('mailImport.history')}</SectionLabel>
@@ -197,6 +213,7 @@ export function MailImportDialogView({
             projectId={projectId}
             state={state}
             onResume={(row) => choose(row)}
+            onReimport={() => choose(null)}
             onCancel={setCancelTarget}
             t={t}
             locale={locale}
@@ -232,6 +249,7 @@ function ImportList({
   projectId,
   state,
   onResume,
+  onReimport,
   onCancel,
   t,
   locale,
@@ -239,6 +257,7 @@ function ImportList({
   projectId: string
   state: UseMailImports
   onResume: (row: MailImportView) => void
+  onReimport: () => void
   onCancel: (row: MailImportView) => void
   t: Translate
   locale: string
@@ -260,7 +279,9 @@ function ImportList({
           projectId={projectId}
           row={row}
           sendingThis={state.sending?.importId === row.id}
+          sending={state.sending !== null}
           onResume={() => onResume(row)}
+          onReimport={onReimport}
           onCancel={() => onCancel(row)}
           t={t}
           locale={locale}
@@ -274,7 +295,9 @@ function ImportRow({
   projectId,
   row,
   sendingThis,
+  sending,
   onResume,
+  onReimport,
   onCancel,
   t,
   locale,
@@ -282,18 +305,17 @@ function ImportRow({
   projectId: string
   row: MailImportView
   sendingThis: boolean
+  sending: boolean
   onResume: () => void
+  onReimport: () => void
   onCancel: () => void
   t: Translate
   locale: string
 }): JSX.Element {
   const resumable = row.status === 'uploading' && row.ownedByViewer && !sendingThis
+  const reimportable = row.errorCode === 'archive_missing' && row.ownedByViewer && !sending
   const total = row.totalItems
   return (
-    // `flex-wrap`: a phone has no room for the name AND two buttons on one
-    // line, and the name is the one that lost it (the running row rendered
-    // only a spinner and its buttons). The actions drop under the text,
-    // indented to its left edge, and share the line again from `sm`.
     <Item as="li" className="flex-wrap items-start sm:flex-nowrap sm:items-center" data-testid="mail-import-row" data-status={row.status}>
       <ItemMedia className="mt-0.5 sm:mt-0">
         <StatusIcon status={row.status} />
@@ -332,6 +354,18 @@ function ImportRow({
             {t(`mailImport.errors.${row.errorCode}`)}
             {row.errorCode === 'stopped' && row.error ? ` (${row.error})` : ''}
           </p>
+        )}
+        {reimportable && (
+          <Button
+            size="sm"
+            variant="secondary"
+            className="mt-2"
+            onClick={onReimport}
+            aria-label={t('mailImport.reimportNamed', { name: row.filename })}
+            data-testid="mail-import-reimport"
+          >
+            {t('mailImport.reimport')}
+          </Button>
         )}
         {resumable && <p className="mt-1 text-xs text-muted-foreground">{t('mailImport.resumeHint', { name: row.filename })}</p>}
         <SkippedSamples row={row} t={t} />
@@ -375,7 +409,6 @@ function ImportRow({
   )
 }
 
-/** 0.39 as „39 %" — whole numbers; a progress label has no use for a decimal. */
 function formatPercent(fraction: number, locale: string): string {
   return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 }).format(
     Math.min(1, Math.max(0, fraction))
@@ -408,7 +441,19 @@ function StatusIcon({ status }: { status: MailImportView['status'] }): JSX.Eleme
   return <Loader2 className="size-4 animate-spin text-info motion-reduce:animate-none" aria-hidden />
 }
 
-/** Why a picked file cannot be sent, or null. */
+function resumableFor(rows: readonly MailImportView[], file: File, sendingId: string | null): MailImportView | null {
+  return (
+    rows.find(
+      (row) =>
+        row.status === 'uploading' &&
+        row.ownedByViewer &&
+        row.id !== sendingId &&
+        row.filename === file.name &&
+        row.sizeBytes === file.size
+    ) ?? null
+  )
+}
+
 function pickRefusal(
   t: Translate,
   locale: string,

@@ -1,22 +1,12 @@
 /**
  * @vitest-environment node
  */
-/**
- * Which other projects a lookup may search: what EVERYONE who reads the
- * conversation may open (docs/design/cross-project-escalation.md). A solo chat
- * reaches what its asker may chat in, restricted folders included; a chat
- * shared with named people reaches the closed projects and the active ones
- * every one of them may open, no restricted folder; one visible to the project
- * reaches the closed projects alone; the reach carries the audience it was
- * computed for.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { ConversationAudienceRow } from '@/lib/conversations/restricted-use-repository'
 import type { Project } from '@/lib/db/schema/projects'
 
-vi.mock('server-only', () => ({}))
 
 const OWNER = 'user_owner'
 const INA = 'user_ina'
@@ -24,7 +14,6 @@ const INA = 'user_ina'
 const state = vi.hoisted(() => ({
   audience: null as unknown as ConversationAudienceRow,
   chat: [] as Project[],
-  /** Who may open which project: `${userId}:${projectId}`. */
   opens: new Set<string>(),
   checks: 0,
 }))
@@ -35,7 +24,6 @@ vi.mock('@/lib/conversations/restricted-use-repository', () => ({
 }))
 vi.mock('@/lib/projects/service', () => ({
   listChatProjects: vi.fn(async () => state.chat),
-  // The asker's chat projects among the named ones, as the workspace door asks.
   listChatProjectsAmong: vi.fn(async (_session: unknown, named: readonly string[]) =>
     state.chat.filter((found) => named.includes(found.id))
   ),
@@ -47,11 +35,10 @@ vi.mock('@/lib/authz/project-membership', () => ({
   }),
 }))
 
-import { audienceKey } from '@/lib/conversations/cross-project-use'
-import { audienceReach, audienceReachAmong, REACH_MAX_OTHER_READERS } from './audience-reach'
+import { audienceReach, audienceReachAmong, personReach, REACH_MAX_OTHER_READERS } from './audience-reach'
 
 const session = { userId: OWNER, organizationId: 'org_1' } as AuthorizedSession
-const solo: ConversationAudienceRow = { exists: true, projectId: 'own', createdBy: OWNER, visibility: 'private', grantees: [] }
+const solo: ConversationAudienceRow = { exists: true, projectId: 'own', createdBy: OWNER, visibility: 'private', grantees: [], version: 7 }
 const project = (id: string, status: 'active' | 'closed' = 'active') => ({ id, status }) as Project
 
 beforeEach(() => {
@@ -68,7 +55,7 @@ describe('audienceReach', () => {
     const reach = await audienceReach(session, 's_conv')
 
     expect(ids(reach.projects)).toEqual(['own', 'running', 'foreign', 'archive'])
-    expect(reach).toMatchObject({ restrictedFolders: true, key: audienceKey(solo) })
+    expect(reach).toMatchObject({ restrictedFolders: true, version: 7 })
     expect(state.checks).toBe(0)
   })
 
@@ -79,7 +66,7 @@ describe('audienceReach', () => {
     const reach = await audienceReach(session, 's_conv')
 
     expect(ids(reach.projects)).toEqual(['running', 'archive'])
-    expect(reach).toMatchObject({ restrictedFolders: false, key: audienceKey(state.audience) })
+    expect(reach).toMatchObject({ restrictedFolders: false, version: state.audience.version })
   })
 
   it('reaches only the closed projects from a chat the project reads, asking nobody', async () => {
@@ -112,12 +99,21 @@ describe('audienceReachAmong', () => {
     const shared = { ...solo, grantees: [INA] }
     state.opens = new Set([`${INA}:running`])
 
-    const reach = await audienceReachAmong(session, shared, ['running', 'foreign', 'archive', 'nowhere'])
+    const reach = await audienceReachAmong(session, 's_c', shared, ['running', 'foreign', 'archive', 'nowhere'])
 
     expect(ids(reach.projects)).toEqual(['running', 'archive'])
-    expect(reach).toMatchObject({ restrictedFolders: false, key: audienceKey(shared) })
-    // Only the named active projects the asker may chat in are asked about.
+    expect(reach).toMatchObject({ restrictedFolders: false, version: shared.version })
     expect(state.checks).toBe(2)
-    expect(ids((await audienceReachAmong(session, solo, ['foreign'])).projects)).toEqual(['foreign'])
+    expect(ids((await audienceReachAmong(session, 's_c', solo, ['foreign'])).projects)).toEqual(['foreign'])
+  })
+})
+
+describe('personReach', () => {
+  it('reaches what the person may chat in, restricted folders included, with no conversation to judge or record', async () => {
+    const reach = await personReach(session)
+
+    expect(ids(reach.projects)).toEqual(['own', 'running', 'foreign', 'archive'])
+    expect(reach).toEqual(expect.objectContaining({ restrictedFolders: true, version: null }))
+    expect(state.checks).toBe(0)
   })
 })

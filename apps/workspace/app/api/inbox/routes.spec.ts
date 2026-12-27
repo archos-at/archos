@@ -2,19 +2,10 @@
 /**
  * @vitest-environment node
  */
-/**
- * The inbox API (ADR-0035), driven through its TYPED CLIENT (ADR-0055): the
- * client and the routes cannot disagree about a path, a verb or a body. The
- * service is stubbed; what these cases hold is that every shape the client
- * sends reaches the one service function that owns it, and that a shape it
- * does not send is refused.
- */
 
-import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-vi.mock('server-only', () => ({}))
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const SESSION = vi.hoisted(() => ({
   userId: 'user_1',
@@ -30,38 +21,48 @@ const SESSION = vi.hoisted(() => ({
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn(async () => SESSION) }))
 
 const RESULT = { affected: 1, pending: 2 }
+vi.mock('@/lib/inbox/inbox-snooze', () => ({ snoozeItem: vi.fn(async () => RESULT) }))
 vi.mock('@/lib/inbox/service', () => ({
   INBOX_LIST_LIMIT: 50,
-  listInbox: vi.fn(async () => ({ items: [], pending: 2, counts: { requests: 1, unread: 2 }, hasMore: true, nextCursor: 'next' })),
+  listInbox: vi.fn(async () => ({ items: [], pending: 2, counts: { requests: 1, news: 0, unread: 2 }, hasMore: true, nextCursor: 'next' })),
   markRead: vi.fn(async () => RESULT),
   markAllRead: vi.fn(async () => RESULT),
+  markNewsRead: vi.fn(async () => RESULT),
+  unsnoozeItem: vi.fn(async () => RESULT),
   markAnchorItemsReadFor: vi.fn(async () => RESULT),
   markMarksSetReadFor: vi.fn(async () => RESULT),
+  markRevisionReadFor: vi.fn(async () => RESULT),
   unreadAnchorsFor: vi.fn(async () => ({ anchorIds: ['mark-4', 'mark-7'] })),
   markUnread: vi.fn(async () => RESULT),
   archiveItem: vi.fn(async () => RESULT),
   unarchiveItem: vi.fn(async () => RESULT),
+  archiveAll: vi.fn(async () => ({ ...RESULT, archivedAt: '2026-11-24T10:00:00.000Z' })),
+  unarchiveAll: vi.fn(async () => RESULT),
   getInboxSummary: vi.fn(async () => ({ pending: 2 })),
 }))
 
 import {
-  archiveItem,
-  listInbox,
+  archiveAll,
   markAllRead,
   markAnchorItemsReadFor,
   markMarksSetReadFor,
+  markNewsRead,
+  unsnoozeItem,
   markRead,
-  markUnread,
-  unarchiveItem,
+  markRevisionReadFor,
+  unarchiveAll,
   unreadAnchorsFor,
 } from '@/lib/inbox/service'
-import { createInboxClient, INBOX_READ_PATH, InboxRequestError } from '@/lib/inbox/client'
+import { snoozeItem } from '@/lib/inbox/inbox-snooze'
+import { INBOX_READ_PATH } from '@/lib/inbox/client'
 import { GET as list } from './route'
 import { POST as read } from './read/route'
 import { POST as unread } from './unread/route'
 import { GET as unreadAnchors } from './unread-anchors/route'
 import { GET as summary } from './summary/route'
 import { DELETE as unarchive, POST as archive } from './[id]/archive/route'
+import { DELETE as restoreAll, POST as emptyInbox } from './archive/route'
+import { DELETE as unsnooze, POST as snooze } from './[id]/snooze/route'
 
 type Handler = (request: Request, context?: { params?: Promise<Record<string, string>> }) => Promise<Response>
 const ROUTES: Array<{ pattern: RegExp; method: string; handler: Handler }> = [
@@ -70,8 +71,12 @@ const ROUTES: Array<{ pattern: RegExp; method: string; handler: Handler }> = [
   { pattern: /^\/api\/inbox\/read$/, method: 'POST', handler: read },
   { pattern: /^\/api\/inbox\/unread$/, method: 'POST', handler: unread },
   { pattern: /^\/api\/inbox\/unread-anchors$/, method: 'GET', handler: unreadAnchors },
+  { pattern: /^\/api\/inbox\/archive$/, method: 'POST', handler: emptyInbox },
+  { pattern: /^\/api\/inbox\/archive$/, method: 'DELETE', handler: restoreAll },
   { pattern: /^\/api\/inbox\/([^/]+)\/archive$/, method: 'POST', handler: archive },
   { pattern: /^\/api\/inbox\/([^/]+)\/archive$/, method: 'DELETE', handler: unarchive },
+  { pattern: /^\/api\/inbox\/([^/]+)\/snooze$/, method: 'POST', handler: snooze },
+  { pattern: /^\/api\/inbox\/([^/]+)\/snooze$/, method: 'DELETE', handler: unsnooze },
 ]
 
 async function serve(path: string, init?: RequestInit): Promise<Response> {
@@ -83,41 +88,15 @@ async function serve(path: string, init?: RequestInit): Promise<Response> {
   return route.handler(new Request(url, init), { params: Promise.resolve({ id: decodeURIComponent(matched[1] ?? '') }) })
 }
 
-const client = createInboxClient(serve)
+const worker = createRequire(import.meta.url)(join(process.cwd(), 'public', 'sw.js')) as {
+  register: (scope: object) => void
+}
 const ITEM = '00000000-0000-4000-8000-000000000001'
 
 beforeEach(() => vi.clearAllMocks())
-
-describe('GET /api/inbox', () => {
-  it('reads the slice and the page the client names, and hands back the next cursor', async () => {
-    const page = await client.list({ filter: 'requests', cursor: 'abc', type: undefined, projectId: undefined, limit: 50 })
-    expect(listInbox).toHaveBeenCalledWith(SESSION, { filter: 'requests', cursor: 'abc', type: undefined, projectId: undefined, limit: 50 })
-    expect(page).toMatchObject({ pending: 2, counts: { requests: 1, unread: 2 }, hasMore: true, nextCursor: 'next' })
-  })
-
-  it('reads everything unarchived by default', async () => {
-    await client.list()
-    expect(listInbox).toHaveBeenLastCalledWith(SESSION, { filter: 'all', cursor: undefined, type: undefined, projectId: undefined, limit: 50 })
-  })
-
-  it('refuses a slice it does not know', async () => {
-    expect((await serve('/api/inbox?filter=everything')).status).toBe(400)
-    expect(listInbox).not.toHaveBeenCalled()
-  })
-})
+afterEach(() => vi.unstubAllGlobals())
 
 describe('POST /api/inbox/read', () => {
-  it('reads items, everything, or the news about one mark', async () => {
-    await client.markRead([ITEM])
-    expect(markRead).toHaveBeenCalledWith(SESSION, [ITEM])
-    await client.markAllRead()
-    expect(markAllRead).toHaveBeenCalledWith(SESSION)
-    expect(await client.markMarkRead({ documentId: 'doc-1', annotationId: 'mark-4' })).toEqual(RESULT)
-    expect(markAnchorItemsReadFor).toHaveBeenCalledWith(SESSION, 'document', 'doc-1', 'mark-4')
-    expect(await client.markMarksSetRead('doc-1')).toEqual(RESULT)
-    expect(markMarksSetReadFor).toHaveBeenCalledWith(SESSION, 'document', 'doc-1')
-  })
-
   it('refuses an anchor on anything but a document, and a body that is two shapes at once', async () => {
     const send = (body: unknown) =>
       serve(INBOX_READ_PATH, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -125,23 +104,63 @@ describe('POST /api/inbox/read', () => {
     expect((await send({ all: true, itemIds: [ITEM] })).status).toBe(400)
     expect((await send({ resourceType: 'conversation', resourceId: 'c1', marksSet: true })).status).toBe(400)
     expect((await send({ resourceType: 'document', resourceId: 'd1', marksSet: false })).status).toBe(400)
+    expect((await send({ resourceType: 'document', resourceId: 'd1', marksSet: true, revisionOpened: true })).status).toBe(400)
     expect(markMarksSetReadFor).not.toHaveBeenCalled()
+    expect(markRevisionReadFor).not.toHaveBeenCalled()
     expect(markAnchorItemsReadFor).not.toHaveBeenCalled()
     expect(markAllRead).not.toHaveBeenCalled()
   })
 
-  it('is the path the service worker posts a tapped notification to', () => {
-    const worker = readFileSync(join(process.cwd(), 'public', 'sw.js'), 'utf8')
-    expect(worker).toContain(`var READ_PATH = '${INBOX_READ_PATH}'`)
+  it('reads all the news on its own word, and not together with everything', async () => {
+    const send = (body: unknown) =>
+      serve(INBOX_READ_PATH, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const upTo = '2026-12-22T08:00:00.123Z'
+    expect((await send({ news: true, upTo })).status).toBe(200)
+    expect(markNewsRead).toHaveBeenCalledExactlyOnceWith(expect.anything(), upTo)
+    expect((await send({ news: true })).status).toBe(400)
+    expect((await send({ news: true, upTo, all: true })).status).toBe(400)
+  })
+
+  it('reads a document’s rows about a new Fassung when that Fassung is opened', async () => {
+    const response = await serve(INBOX_READ_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ resourceType: 'document', resourceId: 'd1', revisionOpened: true }),
+    })
+    expect(response.status).toBe(200)
+    expect(markRevisionReadFor).toHaveBeenCalledWith(expect.objectContaining({ userId: SESSION.userId }), 'd1')
+    expect(markMarksSetReadFor).not.toHaveBeenCalled()
+  })
+
+  it('is where a tapped notification marks its item read, before the item opens', async () => {
+    const listeners: Record<string, (event: Record<string, unknown>) => void> = {}
+    const openWindow = vi.fn(async () => undefined)
+    const fetchCalls: string[] = []
+    vi.stubGlobal('fetch', (path: string, init?: RequestInit) => {
+      fetchCalls.push(path)
+      return serve(path, init)
+    })
+    worker.register({
+      location: { origin: 'https://grid.test' },
+      addEventListener: (type: string, listener: (event: Record<string, unknown>) => void) => {
+        listeners[type] = listener
+      },
+      clients: { matchAll: vi.fn(async () => []), openWindow },
+      registration: {},
+    })
+    let pending: Promise<unknown> = Promise.resolve()
+    listeners.notificationclick?.({
+      notification: { close: vi.fn(), data: { url: '/app/inbox', itemId: ITEM } },
+      waitUntil: (promise: Promise<unknown>) => (pending = promise),
+    })
+    await pending
+    expect(fetchCalls).toEqual([INBOX_READ_PATH])
+    expect(markRead).toHaveBeenCalledWith(SESSION, [ITEM])
+    expect(openWindow).toHaveBeenCalledWith('https://grid.test/app/inbox')
   })
 })
 
 describe('GET /api/inbox/unread-anchors', () => {
-  it('reads the marks of one document whose news the reader has not read', async () => {
-    expect(await client.unreadMarks('doc-1')).toEqual(['mark-4', 'mark-7'])
-    expect(unreadAnchorsFor).toHaveBeenCalledWith(SESSION, 'document', 'doc-1')
-  })
-
   it('refuses an anchored resource that is not a document, and a missing one', async () => {
     expect((await serve('/api/inbox/unread-anchors?resourceType=conversation&resourceId=c1')).status).toBe(400)
     expect((await serve('/api/inbox/unread-anchors?resourceType=document')).status).toBe(400)
@@ -149,23 +168,39 @@ describe('GET /api/inbox/unread-anchors', () => {
   })
 })
 
-describe('POST /api/inbox/unread', () => {
-  it('marks items unread again', async () => {
-    expect(await client.markUnread([ITEM])).toEqual(RESULT)
-    expect(markUnread).toHaveBeenCalledWith(SESSION, [ITEM])
-  })
-
-  it('refuses an id that is not an item id', async () => {
-    await expect(client.markUnread(['not-an-id'])).rejects.toBeInstanceOf(InboxRequestError)
-    expect(markUnread).not.toHaveBeenCalled()
+describe('/api/inbox/archive', () => {
+  it('refuses to empty without { all: true }, and to undo without a time', async () => {
+    const send = (method: string, body: unknown) =>
+      serve('/api/inbox/archive', { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    expect((await send('POST', {})).status).toBe(400)
+    expect((await send('DELETE', { archivedAt: 'yesterday' })).status).toBe(400)
+    expect(archiveAll).not.toHaveBeenCalled()
+    expect(unarchiveAll).not.toHaveBeenCalled()
   })
 })
 
-describe('/api/inbox/{id}/archive', () => {
-  it('archives with POST and restores with DELETE', async () => {
-    await client.archive(ITEM)
-    expect(archiveItem).toHaveBeenCalledWith(SESSION, ITEM)
-    await client.unarchive(ITEM)
-    expect(unarchiveItem).toHaveBeenCalledWith(SESSION, ITEM)
+describe('/api/inbox/[id]/snooze', () => {
+  const send = (method: string, body?: unknown) =>
+    serve(`/api/inbox/${ITEM}/snooze`, { method, headers: { 'content-type': 'application/json' }, ...(body ? { body: JSON.stringify(body) } : {}) })
+
+  it('takes a moment with its zone and nothing else, and brings the item back', async () => {
+    const until = '2026-12-23T07:00:00.000Z'
+    expect((await send('POST', { until })).status).toBe(200)
+    expect(snoozeItem).toHaveBeenCalledExactlyOnceWith(expect.anything(), ITEM, until)
+    expect((await send('POST', { until: 'tomorrow' })).status).toBe(400)
+    expect((await send('POST', {})).status).toBe(400)
+    expect((await send('DELETE')).status).toBe(200)
+    expect(unsnoozeItem).toHaveBeenCalledExactlyOnceWith(expect.anything(), ITEM)
+  })
+})
+
+describe('POST /api/inbox/archive', () => {
+  it('finishes the news up to what the person saw, and says which of the two it means', async () => {
+    const send = (body: unknown) => serve('/api/inbox/archive', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    const upTo = '2026-12-22T08:00:00.123Z'
+    expect((await send({ news: true, upTo })).status).toBe(200)
+    expect(archiveAll).toHaveBeenLastCalledWith(expect.anything(), { newsUpTo: upTo })
+    expect((await send({ news: true })).status).toBe(400)
+    expect((await send({ news: true, upTo, all: true })).status).toBe(400)
   })
 })

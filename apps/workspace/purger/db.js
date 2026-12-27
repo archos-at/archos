@@ -3,7 +3,7 @@
  * Queue access for the purger (ADR-0011).
  *
  * CommonJS because the purger runs as `node purger/index.js` with no build step
- * — see the note in `./storage.js`. Checked all the same: `// @ts-check` plus
+ * — see the note in `./types.d.ts`. Checked all the same: `// @ts-check` plus
  * the shapes in `./types.d.ts` put this file under the same compiler as the
  * rest of the repo, with nothing different at runtime.
  */
@@ -12,20 +12,8 @@
 /** @typedef {import('postgres').Sql} Sql */
 /** @typedef {Pick<QueueEntry, 'id' | 'claim_token'>} Claim  the row a holder claimed, and the claim it took */
 
-// Every statement below spans tenants (the queue covers all organizations),
-// so each runs under the platform step-up — see workers/platform-scope.js.
 const { withPlatformScope } = require('../workers/platform-scope')
 
-// The statuses and the attempt cap are declared in TypeScript
-// (`bff/db/schema/deletion-queue.ts`, `DELETION_LIFECYCLE`), which this process
-// cannot import: it runs unbuilt. `deletion-lifecycle.spec.mjs` holds every
-// status literal and every move in this file to that declaration.
-//
-// A `pending` row always has an attempt left: `markFailed` and the request
-// side's release leave a row at the cap `failed`, a hold's release refunds its
-// attempt, and the database refuses anything else
-// (`deletion_queue_pending_has_attempts`, migration 0227). So nothing here
-// looks for a `pending` row the claim below can never take.
 const MAX_ATTEMPTS = 10
 const STALE_CLAIM_MINUTES = 15
 
@@ -35,9 +23,7 @@ const STALE_CLAIM_MINUTES = 15
  *   predicate the BFF's immediate deletes and the delete triggers share. For a
  *   project that is a hold on the project, on anything in it (a document, a
  *   chat, a chat's attachment), on the user who created any of those, or on
- *   the organization. The predicate used to be written out here and saw only
- *   the project and the organization, so a held document inside a deleted
- *   project was purged with it.
+ *   the organization.
  * - stale 'purging' rows from a crashed purger are re-claimable after 15 min
  * - retry backoff: a previously-failed row (attempts > 0, claimed_at set by the
  *   failed claim) is only re-eligible after an exponential delay measured from
@@ -220,7 +206,7 @@ async function markFailedPermanent(sql, claim, message) {
  *
  * What it cannot tell stays `failed`, for a person: a folder whose removal
  * owes traces. A chat is not closed here either, but it is closed: its erasure
- * leaves its `conversations` row gone, and the scheduler's trace sweep
+ * leaves its `conversations` row gone, and the trace erasure sweep
  * (`findConversationsAwaitingTraceErasure`, `workers/maintenance-sql.js`) takes
  * a `failed` row whose chat is gone, erases the traces the purger could not,
  * stamps `payload.langfuseTracesErasedAt` and closes the row `purged`. A project's
@@ -302,4 +288,5 @@ module.exports = {
   reapStranded,
   releaseHeld,
   MAX_ATTEMPTS,
+  STALE_CLAIM_MINUTES,
 }

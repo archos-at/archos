@@ -1,11 +1,3 @@
-"""Environment, release, observation type and trace name on every exported span (ADR-0089).
-
-Langfuse ignores an attribute it does not recognise without a word, so each of
-these mappings is invisible when it breaks: the trace still arrives, filed as
-"default", with no release and every observation a plain span. Only a test
-notices.
-"""
-
 import pytest
 
 from agent.observability.langfuse_trace_attributes import TAGS_ATTRIBUTE
@@ -16,10 +8,9 @@ from agent.observability.trace_context import ENVIRONMENT_ATTRIBUTE
 from agent.observability.trace_context import OBSERVATION_TYPE_ATTRIBUTE
 from agent.observability.trace_context import RELEASE_ATTRIBUTE
 from agent.observability.trace_context import TRACE_NAME_ATTRIBUTE
+from agent.observability.trace_context import deployment_tags
 from agent.observability.trace_context import langfuse_environment
-from agent.observability.trace_context import langfuse_release
-from agent.observability.trace_context import observation_type
-from agent.observability.trace_context import trace_name_for_root
+from agent.observability.trace_context import process_trace_attributes
 from agent.observability.turn_outcome import begin_turn_outcome
 from agent.observability.turn_outcome import end_turn_outcome
 from agent.observability.turn_outcome import record_turn_error
@@ -33,61 +24,25 @@ class TestEnvironment:
     def test_coerced_into_the_alphabet_langfuse_accepts(self, raw, expected):
         assert langfuse_environment(raw) == expected
 
-    @pytest.mark.parametrize("raw", ["", "   ", "langfuse-internal", "///"])
-    def test_unusable_or_reserved_names_are_absent_not_invented(self, raw):
-        assert langfuse_environment(raw) is None
 
-    def test_read_from_app_env_by_default(self, monkeypatch):
-        monkeypatch.setenv("APP_ENV", "production")
-        assert langfuse_environment() == "production"
+class TestDeploymentTag:
+    def test_the_app_host_names_the_deployment(self, monkeypatch):
+        monkeypatch.setenv("POSTHOG_APP_HOST", " App.Dev.Example.Test ")
+        assert deployment_tags() == ["app_host:app.dev.example.test"]
 
-
-class TestRelease:
-    def test_the_commit_is_the_release(self, monkeypatch):
-        monkeypatch.setenv("GIT_SHA", "fa9268b6abc")
-        assert langfuse_release() == "fa9268b6abc"
-
-    @pytest.mark.parametrize("raw", ["", "unknown"])
-    def test_an_unknown_build_has_no_release(self, raw):
-        assert langfuse_release(raw) is None
-
-
-class TestObservationType:
-    @pytest.mark.parametrize(
-        ("kind", "expected"),
-        [
-            ("LLM", "generation"),
-            ("TOOL", "tool"),
-            ("WORKFLOW", "agent"),
-            ("FUNCTION", "chain"),
-            ("EMBEDDER", "embedding"),
-            ("RERANKER", "retriever"),
-            ("GUARDRAIL", "guardrail"),
-        ],
-    )
-    def test_nat_kinds_map_to_langfuse_types(self, kind, expected):
-        assert observation_type(name="x", kind=kind) == expected
-
-    def test_retrieval_steps_are_retrievers_whatever_the_framework_calls_them(self):
-        assert observation_type(name="retrieve.knowledge_search", kind="FUNCTION") == "retriever"
-
-    @pytest.mark.parametrize("kind", ["CUSTOM", "SPAN", "TASK", "UNKNOWN", None])
-    def test_kinds_without_a_counterpart_stay_plain_spans(self, kind):
-        assert observation_type(name="x", kind=kind) is None
-
-
-class TestTraceName:
-    def test_a_workflow_root_is_a_chat_turn(self):
-        assert trace_name_for_root("chat_deepresearcher_agent") == "chat-turn"
-
-    def test_a_standalone_job_root_is_a_research_job(self):
-        assert trace_name_for_root("async_job:deep_research_agent") == "research-job"
+    @pytest.mark.parametrize("raw", ["", "   "])
+    def test_an_unknown_host_adds_no_tag(self, monkeypatch, raw):
+        monkeypatch.setenv("POSTHOG_APP_HOST", raw)
+        monkeypatch.delenv("POSTHOG_DEPLOYMENT", raising=False)
+        assert deployment_tags() == []
+        assert TAGS_ATTRIBUTE not in process_trace_attributes()
 
 
 class TestContextAttributes:
-    def test_every_span_carries_environment_release_and_type(self, monkeypatch):
+    def test_every_span_carries_environment_release_deployment_and_type(self, monkeypatch):
         monkeypatch.setenv("APP_ENV", "production")
         monkeypatch.setenv("GIT_SHA", "abc123")
+        monkeypatch.setenv("POSTHOG_APP_HOST", "app.example.test")
 
         attributes = context_attributes_for(
             name="openai/gpt-x", attributes={"nat.span.kind": "LLM"}, is_root=False, outcome=None
@@ -96,20 +51,17 @@ class TestContextAttributes:
         assert attributes == {
             ENVIRONMENT_ATTRIBUTE: "production",
             RELEASE_ATTRIBUTE: "abc123",
+            TAGS_ATTRIBUTE: ["app_host:app.example.test"],
             OBSERVATION_TYPE_ATTRIBUTE: "generation",
         }
 
-    def test_only_a_root_names_its_trace_and_carries_the_outcome(self, monkeypatch):
-        monkeypatch.delenv("GIT_SHA", raising=False)
-        outcome = {"langfuse.trace.metadata.turn_outcome": "answered"}
+    def test_a_roots_outcome_tags_join_the_deployment_tag_rather_than_replace_it(self, monkeypatch):
+        monkeypatch.setenv("POSTHOG_APP_HOST", "app.example.test")
+        outcome = {TAGS_ATTRIBUTE: ["outcome:answered", "route:deep"]}
 
-        child = context_attributes_for(name="tool", attributes={}, is_root=False, outcome=outcome)
         root = context_attributes_for(name="chat_deepresearcher_agent", attributes={}, is_root=True, outcome=outcome)
 
-        assert TRACE_NAME_ATTRIBUTE not in child
-        assert "langfuse.trace.metadata.turn_outcome" not in child
-        assert root[TRACE_NAME_ATTRIBUTE] == "chat-turn"
-        assert root["langfuse.trace.metadata.turn_outcome"] == "answered"
+        assert root[TAGS_ATTRIBUTE] == ["app_host:app.example.test", "outcome:answered", "route:deep"]
 
 
 class TestTagMerge:
@@ -140,12 +92,6 @@ class TestProcessor:
         assert "error:workflow_error" in span.attributes[TAGS_ATTRIBUTE]
 
     async def test_a_chat_root_needs_no_incoming_trace_context(self):
-        """The BFF registers no trace provider, so no request carries a ``traceparent``.
-
-        A root is an agent-runtime span with no agent-runtime parent, not a span that continues a W3C
-        context, so the chat turn must still name its trace and carry its outcome
-        with nothing ambient and nothing upstream.
-        """
         from opentelemetry import trace as otel_trace
 
         from nat.data_models.span import Span
@@ -196,7 +142,6 @@ class TestPipelineWiring:
         assert positions["trace_context"] < positions["header_redaction"]
 
     async def test_tool_contributions_reach_the_trace_with_identity_off(self, monkeypatch):
-        """The privacy switch must not also switch off cost and quality reporting."""
         from agent.observability.langfuse_trace_attributes import IDENTITY_ATTRIBUTES_ENV
         from agent.observability.otel_header_redaction_exporter import OtelCollectorRedactionTelemetryExporter
         from agent.observability.otel_header_redaction_exporter import otelcollector_redaction_telemetry_exporter

@@ -1,0 +1,75 @@
+/**
+ * @vitest-environment node
+ */
+import { describe, expect, it, vi } from 'vitest'
+import { importJWK, jwtVerify } from 'jose'
+import { createForgetHome, homeNamed } from './files.js'
+import { homeOf } from '../bff/files/home'
+import { FILES_ROUTES } from '../bff/files/routes'
+import chatHomes from '../tests/fixtures/chat-homes.json'
+
+const SIGNER = 'MC4CAQAwBQYDK2VwBCIEIEhvwr5ggytrutlZNh+va/OOlMaooDinOXzjRjPNw2Xr'
+const VERIFYING_KEY = { crv: 'Ed25519', x: 'IUiFeuMQrCW3VIXOnxOMoqHo6sksi-0F04kCNLhAnwE', kty: 'OKP' }
+const env = { FILES_SIGNING_KEY: SIGNER }
+const IDS = ['11111111-2222-3333-4444-555555555555', 's_c1', 'weird id/with?marks', 'x'.repeat(300)]
+
+describe('homeNamed', () => {
+  it('names a project and a chat exactly as the web app does', () => {
+    for (const id of IDS) {
+      expect(homeNamed('project', id)).toBe(
+        homeOf({ scope: 'project', projectId: id, conversationId: null, ownerUserId: null }),
+      )
+      expect(homeNamed('chat', id)).toBe(
+        homeOf({ scope: 'session', projectId: null, conversationId: id, ownerUserId: null }),
+      )
+    }
+  })
+
+  it('names a chat as the agent does when it keeps a text there', () => {
+    for (const [conversationId, home] of Object.entries(chatHomes.homes)) {
+      expect(homeNamed('chat', conversationId)).toBe(home)
+    }
+  })
+})
+
+describe('createForgetHome', () => {
+  it('asks the file service to forget the home, as the organization, by a maintenance token it signs', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({ ok: true, status: 204 })
+    const forgetHome = createForgetHome({ filesUrl: 'http://files:8700', fetchImpl, env })
+
+    await forgetHome('org1', 'project.p1')
+
+    const [url, init] = fetchImpl.mock.calls[0]
+    const route = FILES_ROUTES.forget_home
+    expect(url).toBe(`http://files:8700${route.path.replace('{home}', 'project.p1')}`)
+    expect(init.method).toBe(route.method)
+    expect(Object.keys(init.headers)).toEqual(['authorization'])
+    const { payload } = await jwtVerify(init.headers.authorization.replace(/^Bearer /, ''), await importJWK(VERIFYING_KEY, 'EdDSA'), { audience: 'files' })
+    expect(payload).toMatchObject({ org: 'org1', actor: 'maintenance' })
+  })
+
+  it('asks nothing without the key it signs with, so the queue row retries', async () => {
+    const fetchImpl = vi.fn()
+
+    await expect(createForgetHome({ filesUrl: 'http://files:8700', fetchImpl, env: {} })('org1', 'project.p1')).rejects.toThrow(/FILES_SIGNING_KEY is not configured/)
+    expect(fetchImpl).not.toHaveBeenCalled()
+  })
+
+  it('sends no credential to a plain-HTTP public host, and keeps internal HTTP and HTTPS', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({ ok: true, status: 204 })
+    const forget = (filesUrl) => createForgetHome({ filesUrl, fetchImpl, env })('org1', 'project.p1')
+
+    await expect(forget('http://files.example.com')).rejects.toThrow(/plain HTTP to a non-internal host/)
+    expect(fetchImpl).not.toHaveBeenCalled()
+    await forget('http://files:8700')
+    await forget('https://files.example.com')
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
+  it('throws when the service does not confirm, so the queue row retries', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({ ok: false, status: 503 })
+    const forgetHome = createForgetHome({ filesUrl: 'http://files:8700', fetchImpl, env })
+
+    await expect(forgetHome('org1', 'chat.c1')).rejects.toThrow(/answered 503 when asked to forget chat\.c1/)
+  })
+})

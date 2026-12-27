@@ -1,22 +1,12 @@
-/**
- * The wire of the office's base knowledge (ADR-0163): the entry a person or an
- * agent reads, and the bodies that propose, confirm, edit and check one. Pure
- * zod, shared by the routes, the agent operations and the UI client.
- *
- * An entry is one held copy with its work and edition: what kind of source it
- * is, which Ausgabe, where it applies, which authority a directive binds, the
- * licence it is held under and when somebody last checked it was current.
- */
-
 import { z } from 'zod'
 import {
   KNOWLEDGE_CHECK_RESULTS,
   LICENCE_CLASSES,
   OFFICE_WORK_KINDS,
   type KnowledgeCheckResult,
+  type OfficeWorkKind,
 } from '@/lib/base-knowledge/wire/vocab'
 
-/** ISO 3166-1 alpha-2 or 3166-2 (`AT`, `AT-9`, `DE-BY`). */
 const territoryId = z
   .string()
   .trim()
@@ -25,7 +15,10 @@ const territoryId = z
 
 const isoDate = z.iso.date()
 
-/** A page of entries: the default and the most one call returns. */
+export { ASK_FOR_LICENCE } from './licence-step'
+
+export { UNKNOWN_EDITION } from './edition-key'
+
 export const ENTRY_PAGE = 50
 export const MAX_ENTRY_PAGE = 200
 
@@ -34,7 +27,6 @@ export const addresseeSchema = z.object({
   territoryId: territoryId.describe('Where it decides, e.g. AT-9.'),
 })
 
-/** The values a person confirms; every field optional on a proposal, where the reading fills the rest. */
 const entryFields = {
   kind: z
     .enum(OFFICE_WORK_KINDS)
@@ -49,6 +41,8 @@ const entryFields = {
     .describe('e.g. "ÖNORM B 1600:2017".'),
   editionLabel: z.string().trim().min(1).max(120).describe('The edition as the masthead prints it, e.g. "2017-04-01".'),
   issuedOn: isoDate.nullable(),
+  inForceFrom: isoDate.nullable().describe('When this edition took effect; null: from issuedOn.'),
+  inForceTo: isoDate.nullable().describe('When it stopped applying, if withdrawn; a later edition ends it by itself.'),
   territoryIds: z.array(territoryId).max(20).describe('Where it applies; empty for a standard.'),
   issuer: z.string().trim().min(1).max(200).nullable(),
   addressees: z.array(addresseeSchema).max(10).describe('A directive’s authorities; empty otherwise.'),
@@ -65,7 +59,6 @@ export type ProposeEntryBody = z.infer<typeof proposeEntryBodySchema>
 export type Addressee = z.infer<typeof addresseeSchema>
 export type EntryValues = z.infer<typeof entryValuesSchema>
 
-/** A confirmation may change any proposed value; a licensed copy needs the office's attestation. */
 export const confirmEntryBodySchema = entryValuesSchema
   .partial()
   .extend({
@@ -81,16 +74,9 @@ export const confirmEntryBodySchema = entryValuesSchema
   .strict()
 export type ConfirmEntryBody = z.infer<typeof confirmEntryBodySchema>
 
-/**
- * A change to a confirmed entry's descriptive values. The licence class and the
- * office's statements are not among them: they decide whether the text reaches
- * a model, so they change only through `licenceEntryBodySchema`, the person's
- * own call (ADR-0163).
- */
 export const updateEntryBodySchema = entryValuesSchema.omit({ licenceClass: true }).partial().strict()
 export type UpdateEntryBody = z.infer<typeof updateEntryBodySchema>
 
-/** A change to a confirmed copy's licence: its class, and the office's statements on it. */
 export const licenceEntryBodySchema = confirmEntryBodySchema
   .pick({ licenceClass: true, licenceAttested: true, aiProcessingAttested: true })
   .strict()
@@ -104,10 +90,23 @@ export const recordCheckBodySchema = z
   .strict()
 export type RecordCheckBody = z.infer<typeof recordCheckBodySchema>
 
+export const ENTRY_ATTENTION = ['proposed', 'newer_edition', 'check_due', 'metadata_only'] as const
+export type EntryAttention = (typeof ENTRY_ATTENTION)[number]
+
 export const listEntriesQuerySchema = z
   .object({
     status: z.enum(['proposed', 'confirmed']).optional(),
     designation: z.string().trim().min(1).max(120).optional().describe('Part of a designation or title.'),
+    q: z.string().trim().min(1).max(120).optional().describe('Part of a designation, title or file name.'),
+    kind: z.enum(OFFICE_WORK_KINDS).optional(),
+    attention: z
+      .enum(ENTRY_ATTENTION)
+      .optional()
+      .describe('proposed: to confirm; newer_edition: a newer one binds; check_due: unchecked, overdue or not current; metadata_only: text not used.'),
+    folderId: z
+      .guid()
+      .optional()
+      .describe('A folder from base-knowledge-get `view: folders`: its entries and those of its subfolders.'),
     limit: z.coerce.number().int().min(1).max(MAX_ENTRY_PAGE).default(ENTRY_PAGE).describe(`Default ${ENTRY_PAGE}, max ${MAX_ENTRY_PAGE}.`),
     cursor: z.string().regex(/^\d{1,4}$/).optional().describe('The previous page’s `nextCursor`.'),
   })
@@ -115,7 +114,7 @@ export const listEntriesQuerySchema = z
 export type ListEntriesQuery = z.infer<typeof listEntriesQuerySchema>
 
 export const entryParamsSchema = z.object({
-  entryId: z.string().min(1).max(120).describe('From base-knowledge-list.'),
+  entryId: z.string().min(1).max(120).describe('From base-knowledge-get `view: list`.'),
 })
 
 export interface EntryCheck {
@@ -125,15 +124,27 @@ export interface EntryCheck {
   note: string | null
 }
 
-/** How fresh the entry's last check is. */
 export interface Freshness {
-  /** Days between checks for this kind (365 standards, 180 directives). */
   intervalDays: number
   lastCheck: EntryCheck | null
-  /** When the next check is due; null before the first one. */
   dueAt: string | null
-  /** The last check is older than the interval, or none was ever made, or it found a problem. */
   overdue: boolean
+}
+
+export interface EntryEdition {
+  id: string
+  editionLabel: string
+  startsOn: string | null
+  status: 'proposed' | 'confirmed'
+  inForceToday: boolean
+}
+
+export interface BindingStanding {
+  editionLabel: string
+  startsOn: string | null
+  via: { designation: string | null; editionLabel: string | null } | null
+  held: boolean
+  newer: boolean
 }
 
 export interface BaseKnowledgeEntry {
@@ -142,28 +153,191 @@ export interface BaseKnowledgeEntry {
   copyId: string
   documentId: string
   fileName: string
-  /** `proposed` until a person confirms the values; only confirmed entries reach answers. */
   status: 'proposed' | 'confirmed'
   values: EntryValues
-  /**
-   * `metadata_only` for a licensed copy until the office states that its licence
-   * covers processing by the hosted AI services: its text is not indexed, read
-   * or quoted, and answers say the office holds it but its text is not used.
-   */
   textUse: 'used' | 'metadata_only'
-  /** When the office stated that, or null. */
   aiProcessingAttestedAt: string | null
-  /** Who suggested the entry: the masthead reading, an agent or a person. Confirming keeps it. */
   proposedBy: 'reading' | 'agent' | 'person'
-  /** The user who confirmed the values in force, or last changed them; null while proposed or for an entry confirmed before this was kept. */
   confirmedBy: string | null
   freshness: Freshness
+  binding: BindingStanding | null
+  workId: string
+  editions: EntryEdition[]
+  folderId: string | null
+  confirmedByName: string | null
   createdAt: string
+}
+
+export interface EntryCounts {
+  all: number
+  proposed: number
+  newerEdition: number
+  checkDue: number
+  metadataOnly: number
 }
 
 export interface BaseKnowledgeList {
   canManage: boolean
+  counts: EntryCounts
+  territories: { id: string; label: string | null }[]
+  folderCounts: Record<string, number>
   entries: BaseKnowledgeEntry[]
-  /** Where the next page starts, or null on the last page. */
   nextCursor: string | null
 }
+
+export interface BaseKnowledgeFolder {
+  id: string
+  parentId: string | null
+  name: string
+  path: string
+  description: string | null
+}
+
+export interface BaseKnowledgeFolders {
+  rootId: string | null
+  folders: BaseKnowledgeFolder[]
+  nextCursor: string | null
+}
+
+export const FOLDER_PAGE = 200
+
+export const listFoldersQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(FOLDER_PAGE).default(FOLDER_PAGE).describe(`Default and max ${FOLDER_PAGE}.`),
+    cursor: z.string().regex(/^\d{1,5}$/).optional().describe('The previous page’s `nextCursor`.'),
+  })
+  .strict()
+export type ListFoldersQuery = z.infer<typeof listFoldersQuerySchema>
+
+export const createFolderBodySchema = z
+  .object({
+    name: z.string().trim().min(1).max(255).describe('e.g. a trade, a topic or a standards body.'),
+    parentId: z.guid().optional().describe('A folder from base-knowledge-get `view: folders`; omit for the top level.'),
+    description: z.string().trim().max(500).optional().describe('What belongs in it, in the office’s words.'),
+  })
+  .strict()
+export type CreateFolderBody = z.infer<typeof createFolderBodySchema>
+
+export const MAX_BULK_ENTRIES = 50
+
+export const bulkEntriesBodySchema = z
+  .object({
+    entryIds: z.array(z.string().min(1).max(120)).min(1).max(MAX_BULK_ENTRIES).describe(`From base-knowledge-get \`view: list\`; at most ${MAX_BULK_ENTRIES}.`),
+    action: z.discriminatedUnion('type', [
+      z.object({ type: z.literal('check'), result: recordCheckBodySchema.shape.result, note: recordCheckBodySchema.shape.note }).strict(),
+      z.object({ type: z.literal('move'), folderId: z.guid().describe('From base-knowledge-get `view: folders`.') }).strict(),
+      z.object({ type: z.literal('remove') }).strict(),
+    ]),
+  })
+  .strict()
+export type BulkEntriesBody = z.infer<typeof bulkEntriesBodySchema>
+
+export interface BulkEntryResult {
+  entryId: string
+  ok: boolean
+  error: string | null
+}
+
+export interface BulkEntriesResult {
+  results: BulkEntryResult[]
+}
+
+export const MAX_RECOGNIZE_DOCUMENTS = 50
+
+export const recognizeBodySchema = z
+  .object({
+    documentIds: z
+      .array(z.guid())
+      .min(1)
+      .max(MAX_RECOGNIZE_DOCUMENTS)
+      .describe(`Office shelf documents, from document-list; at most ${MAX_RECOGNIZE_DOCUMENTS}.`),
+    asNorm: z.boolean().optional().describe('true: propose each document even when its reading finds no norm.'),
+  })
+  .strict()
+export type RecognizeBody = z.infer<typeof recognizeBodySchema>
+
+export interface NormProposal {
+  entryId: string
+  documentId: string
+  fileName: string
+  kind: OfficeWorkKind
+  designation: string | null
+  editionLabel: string | null
+  topicId: string | null
+  editionOf: { entryId: string; designation: string | null; editionLabel: string } | null
+  duplicate: boolean
+  heldEditions?: string[]
+  upload?: boolean
+  coverOverrode?: { field: 'designation' | 'editionLabel'; fileName: string }[]
+}
+
+export interface PlainUpload {
+  documentId: string
+  fileName: string
+  folderId: string | null
+  folderPath: string | null
+  platformHeld: boolean
+}
+
+export interface NormRecognition {
+  proposals: NormProposal[]
+  plain: PlainUpload[]
+  topics: BaseKnowledgeFolders
+}
+
+export const settleProposalsBodySchema = z
+  .object({
+    rows: z
+      .array(
+        z
+          .object({
+            entryId: z.string().min(1).max(120).describe('A proposal from norm-sort `act: recognize`.'),
+            notNorm: z.boolean().optional().describe('true: not a norm; the file returns to its folder, not offered again.'),
+            kind: entryFields.kind.optional(),
+            designation: entryFields.designation.optional(),
+            editionLabel: z
+              .string()
+              .trim()
+              .max(120)
+              .nullable()
+              .optional()
+              .describe('Empty or null: no edition, so it stays proposed; omit to keep the read one.'),
+            topicId: z
+              .guid()
+              .nullable()
+              .optional()
+              .describe('From base-knowledge-get `view: folders`; null: the root.'),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(MAX_RECOGNIZE_DOCUMENTS),
+  })
+  .strict()
+export type SettleProposalsBody = z.infer<typeof settleProposalsBodySchema>
+
+export type SettleOutcome = 'confirmed' | 'edition_added' | 'duplicate_removed' | 'duplicate_returned' | 'not_norm' | 'edition_missing' | 'failed'
+
+export interface SettledProposal {
+  entryId: string
+  outcome: SettleOutcome
+  error: string | null
+}
+
+export interface SettleProposalsResult {
+  results: SettledProposal[]
+}
+
+export interface BaseKnowledgeUnlisting {
+  documentId: string
+  folderId: null
+  entryId: string
+  formerFolderId: string | null
+}
+
+export const relistEntryBodySchema = z
+  .object({
+    folderId: z.guid().nullable().optional().describe('The topic folder it lay in; the base-knowledge root when absent or no longer one.'),
+  })
+  .strict()
+export type RelistEntryBody = z.infer<typeof relistEntryBodySchema>

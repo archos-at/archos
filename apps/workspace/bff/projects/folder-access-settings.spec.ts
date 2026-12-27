@@ -7,14 +7,12 @@
  * `custom` and the row back to `inherit` BEFORE the WorkOS resource goes, so
  * no moment between the old list and the new one is wider than either. All of
  * it inside one transaction that first takes a lock on the folder, so two
- * saves of one folder run one after the other; the folder's old role grants
- * go in the same transaction. Audited in the shape the role-based lists wrote, and refused before anything
+ * saves of one folder run one after the other. Audited in the shape the role-based lists wrote, and refused before anything
  * is written when it would put an IFC model in a folder not every member may
  * read.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-/** Every write, in the order it happened: what the ordering tests read. */
 const events = vi.hoisted(() => [] as string[])
 const state = vi.hoisted(() => ({
   folder: { name: 'Pläne', accessMode: 'inherit', everyoneReads: false } as {
@@ -24,9 +22,6 @@ const state = vi.hoisted(() => ({
   } | null,
   updatedRows: [{ id: 'plaene' }] as Array<{ id: string }>,
   updates: [] as Array<Record<string, unknown>>,
-  /** The params of each grants delete's condition. */
-  grantDeletes: [] as string[][],
-  grantsTable: null as unknown,
 }))
 
 vi.mock('@/lib/authz/folder-access', async () => (await import('@/test-utils/folder-access')).openFolderAccessModule())
@@ -50,7 +45,6 @@ vi.mock('@/lib/authz/folder-roles', () => ({
   }),
   listFolderRoleHolders: vi.fn(async () => []),
 }))
-/** The organization's members: `user-<x>` is membership `om-<x>`; `user-ghost` is nobody. */
 vi.mock('@/lib/authz/project-membership', () => ({
   resolveSubjectMembership: vi.fn(async (_org: string, userId: string) =>
     userId === 'user-ghost' ? null : { organizationMembershipId: userId.replace(/^user-/, 'om-'), role: 'member' }
@@ -58,7 +52,6 @@ vi.mock('@/lib/authz/project-membership', () => ({
 }))
 vi.mock('./ifc-folder-guard', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./ifc-folder-guard')>()
-  // The real guard, observed: it runs the decision's pure core over the would-be tree.
   return { ...actual, assertRestrictionKeepsIfcOpen: vi.fn(actual.assertRestrictionKeepsIfcOpen) }
 })
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn(async () => undefined) }))
@@ -76,11 +69,6 @@ vi.mock('@/lib/audit/service', () => ({
     events.push('audit')
   }),
 }))
-/**
- * The database: the folder read outside the transaction, and inside it the
- * advisory lock (a real mutex per key, held until the transaction ends), the
- * row update and the grants delete, each recorded in `events`.
- */
 vi.mock('@/lib/db', async () => {
   const { PgDialect } = await import('drizzle-orm/pg-core')
   const dialect = new PgDialect()
@@ -118,13 +106,9 @@ vi.mock('@/lib/db', async () => {
               }),
             }),
           }),
-          delete: (table: unknown) => ({
-            where: async (condition: unknown) => {
-              if (table !== state.grantsTable) throw new Error('unexpected delete')
-              events.push('grants:deleted')
-              state.grantDeletes.push(render(condition).params.map(String))
-            },
-          }),
+          delete: () => {
+            throw new Error('unexpected delete')
+          },
         }
         try {
           return await run(tx)
@@ -138,9 +122,6 @@ vi.mock('@/lib/db', async () => {
 })
 vi.mock('@/lib/db/tenant-context', () => ({
   withTenant: (_scope: unknown, run: () => unknown) => run(),
-}))
-vi.mock('@/lib/db/schema/project-folder-grants', () => ({
-  projectFolderGrants: { folderId: 'grants.folder_id' },
 }))
 vi.mock('@/lib/db/schema/project-folders', () => ({
   projectFolders: {
@@ -178,7 +159,6 @@ import {
   type FolderAccessSetting,
 } from './folder-access-settings'
 import { assertRestrictionKeepsIfcOpen } from './ifc-folder-guard'
-import { projectFolderGrants } from '@/lib/db/schema/project-folder-grants'
 
 const LOCK = 'lock:folder_access:org-1:plaene'
 
@@ -198,23 +178,18 @@ beforeEach(() => {
   state.folder = { name: 'Pläne', accessMode: 'inherit', everyoneReads: false }
   state.updatedRows = [{ id: 'plaene' }]
   state.updates = []
-  state.grantDeletes = []
-  state.grantsTable = projectFolderGrants
 })
 
-/** Nothing was written anywhere: not WorkOS, not the row, not the audit trail. */
 function writesNothing() {
   expect(events).toEqual([])
   expect(ensureFolderResource).not.toHaveBeenCalled()
   expect(replaceFolderRoleHolders).not.toHaveBeenCalled()
   expect(removeFolderResource).not.toHaveBeenCalled()
   expect(state.updates).toEqual([])
-  expect(state.grantDeletes).toEqual([])
   expect(recordAuditEvent).not.toHaveBeenCalled()
   expect(placeProjectDocuments).not.toHaveBeenCalled()
 }
 
-/** Plaene has a list of its own, on which the manager holds `level` (or nothing). */
 function asManager(level: FolderGrantLevel | null, seesEverything = false) {
   const tree: AccessFolder[] = [
     { id: 'plaene', parentId: null, accessMode: 'custom', everyoneReads: false },
@@ -321,7 +296,7 @@ describe('setFolderAccess: what a list may hold', () => {
 })
 
 describe('setFolderAccess: the order of the writes', () => {
-  it('gives a folder its own list: the lock, WorkOS, the row, the old grants, then placement and the audit', async () => {
+  it('gives a folder its own list: the lock, WorkOS, the row, then placement and the audit', async () => {
     const result = await setFolderAccess(
       SESSION,
       custom([
@@ -331,8 +306,7 @@ describe('setFolderAccess: the order of the writes', () => {
       request()
     )
 
-    expect(events).toEqual([LOCK, 'workos:ensure', 'workos:replace', 'row:custom', 'grants:deleted', 'tx:end', 'place', 'audit'])
-    expect(state.grantDeletes).toEqual([[expect.any(String), 'plaene']])
+    expect(events).toEqual([LOCK, 'workos:ensure', 'workos:replace', 'row:custom', 'tx:end', 'place', 'audit'])
     expect(ensureFolderResource).toHaveBeenCalledWith('org-1', 'proj-1', 'plaene', 'Pläne')
     expect(replaceFolderRoleHolders).toHaveBeenCalledWith('org-1', 'proj-1', 'plaene', [
       { userId: 'user-a', organizationMembershipId: 'om-a', level: 'write' },
@@ -363,8 +337,7 @@ describe('setFolderAccess: the order of the writes', () => {
     )
     expect(events).toEqual([LOCK, 'workos:ensure', 'tx:end'])
     expect(state.updates).toEqual([])
-    expect(state.grantDeletes).toEqual([])
-    expect(recordAuditEvent).not.toHaveBeenCalled()
+      expect(recordAuditEvent).not.toHaveBeenCalled()
   })
 
   it('registers the resource before it assigns a role on it', async () => {
@@ -380,17 +353,16 @@ describe('setFolderAccess: the order of the writes', () => {
 
     await setFolderAccess(SESSION, custom([{ userId: 'user-a', level: 'read' }]), request())
 
-    expect(events).toEqual([LOCK, 'workos:ensure', 'workos:replace', 'row:custom', 'grants:deleted', 'tx:end', 'place', 'audit'])
+    expect(events).toEqual([LOCK, 'workos:ensure', 'workos:replace', 'row:custom', 'tx:end', 'place', 'audit'])
     expect(state.updates[0]).toMatchObject({ everyoneReads: false })
   })
 
-  it('makes a folder inherit again: the lock, the row, the old grants, then the WorkOS resource goes', async () => {
+  it('makes a folder inherit again: the lock, the row, then the WorkOS resource goes', async () => {
     state.folder = { name: 'Pläne', accessMode: 'custom', everyoneReads: false }
 
     const result = await setFolderAccess(SESSION, inherit, request())
 
-    expect(events).toEqual([LOCK, 'row:inherit', 'grants:deleted', 'workos:remove', 'tx:end', 'place', 'audit'])
-    expect(state.grantDeletes).toEqual([[expect.any(String), 'plaene']])
+    expect(events).toEqual([LOCK, 'row:inherit', 'workos:remove', 'tx:end', 'place', 'audit'])
     expect(removeFolderResource).toHaveBeenCalledWith('org-1', 'proj-1', 'plaene')
     expect(ensureFolderResource).not.toHaveBeenCalled()
     expect(replaceFolderRoleHolders).not.toHaveBeenCalled()
@@ -406,7 +378,7 @@ describe('setFolderAccess: the order of the writes', () => {
     const result = await setFolderAccess(SESSION, inherit, request())
 
     expect(result.access).toEqual({ mode: 'inherit' })
-    expect(events).toEqual([LOCK, 'row:inherit', 'grants:deleted', 'tx:end', 'place', 'audit'])
+    expect(events).toEqual([LOCK, 'row:inherit', 'tx:end', 'place', 'audit'])
     expect(warn).toHaveBeenCalled()
     warn.mockRestore()
   })
@@ -414,7 +386,7 @@ describe('setFolderAccess: the order of the writes', () => {
   it('asks WorkOS nothing when a folder that already inherits is set to inherit', async () => {
     await setFolderAccess(SESSION, inherit, request())
 
-    expect(events).toEqual([LOCK, 'row:inherit', 'grants:deleted', 'tx:end', 'place', 'audit'])
+    expect(events).toEqual([LOCK, 'row:inherit', 'tx:end', 'place', 'audit'])
   })
 
   it('removes nothing in WorkOS when the row was not found to flip', async () => {
@@ -423,18 +395,10 @@ describe('setFolderAccess: the order of the writes', () => {
 
     await expect(setFolderAccess(SESSION, inherit, request())).rejects.toBeInstanceOf(NotFoundError)
     expect(removeFolderResource).not.toHaveBeenCalled()
-    expect(state.grantDeletes).toEqual([])
-  })
+    })
 })
 
 describe('setFolderAccess: one change of a folder’s list at a time', () => {
-  it('takes the lock on this folder, by organization and folder, before any WorkOS write', async () => {
-    await setFolderAccess(SESSION, custom([{ userId: 'user-a', level: 'read' }]), request())
-
-    expect(events[0]).toBe(LOCK)
-    expect(events.indexOf(LOCK)).toBeLessThan(events.indexOf('workos:ensure'))
-  })
-
   it('runs a second save of the same folder only after the first one’s transaction has ended', async () => {
     let release!: () => void
     const firstHeld = new Promise<void>((resolve) => (release = resolve))
@@ -451,26 +415,19 @@ describe('setFolderAccess: one change of a folder’s list at a time', () => {
 
     const first = setFolderAccess(SESSION, custom([{ userId: 'user-a', level: 'write' }]), request())
     const second = setFolderAccess(SESSION, custom([{ userId: 'user-b', level: 'read' }]), request())
-    await new Promise((resolve) => setTimeout(resolve, 10))
-    // The first holds the lock in its WorkOS write; the second waits for the lock, not in WorkOS.
+    await vi.waitFor(() => expect(trace).toHaveLength(1))
+    await new Promise((resolve) => setImmediate(resolve))
     expect(trace).toEqual(['replace:om-a:start'])
     release()
     await Promise.all([first, second])
 
     expect(trace).toEqual(['replace:om-a:start', 'replace:om-a:end', 'replace:om-b:start'])
-    // The second's lock comes after the first transaction ended.
     const firstEnd = events.indexOf('tx:end')
     expect(events.indexOf(LOCK, 1)).toBeGreaterThan(firstEnd)
   })
-
 })
 
 describe('setFolderAccess: the IFC guard', () => {
-  it('hands the guard whether everyone reads: false for a list that restricts reading', async () => {
-    await setFolderAccess(SESSION, custom([{ userId: 'user-a', level: 'read' }]), request())
-    expect(assertRestrictionKeepsIfcOpen).toHaveBeenCalledWith('org-1', 'proj-1', 'plaene', false)
-  })
-
   it('hands the guard true for a list everyone reads, and null for inherit', async () => {
     await setFolderAccess(SESSION, custom([{ userId: 'user-a', level: 'write' }], true), request())
     expect(assertRestrictionKeepsIfcOpen).toHaveBeenLastCalledWith('org-1', 'proj-1', 'plaene', true)
@@ -498,7 +455,6 @@ describe('setFolderAccess: the IFC guard', () => {
   })
 
   it('lets a folder with models narrow who WRITES while every member still reads', async () => {
-    // Three models in whatever folders the guard asks about; it asks about none.
     vi.mocked(countIfcDocumentsInFolders).mockImplementation(async (_org, _project, folderIds) =>
       folderIds.length > 0 ? 3 : 0
     )

@@ -1,10 +1,32 @@
 import type { en } from '../en'
 
-/** Shared strings used across many surfaces. */
 export const common: typeof en.common = {
-  /** The product's name, from `PRODUCT_NAME` (`lib/brand.ts`): every other string says `{productName}`. */
   productName: '{productName}',
   tagline: 'Arbeitsbereich für Planungsbüros',
+  htmlView: {
+    frameTitle: 'Ansicht: {title}',
+    fullscreen: 'Vollbild',
+    fullscreenName: '„{title}“ im Vollbild öffnen',
+    showAll: 'Ganze Ansicht zeigen',
+    loading: 'Ansicht wird geladen …',
+    loadFailed: 'Die Ansicht konnte nicht geladen werden.',
+    scriptError: 'Fehler in der Ansicht',
+    display: 'Darstellung',
+    view: 'Ansicht',
+    source: 'Quelltext',
+    zoomIn: 'Vergrößern',
+    zoomOut: 'Verkleinern',
+    zoomReset: 'Zoom zurücksetzen, derzeit {percent} %',
+    download: 'Herunterladen',
+    sourceLoading: 'Quelltext wird geladen …',
+    sourceFailed: 'Der Quelltext konnte nicht geladen werden.',
+    linkTitle: 'Externen Link öffnen?',
+    linkDescription: 'Die Ansicht möchte eine Seite auf {host} öffnen. Nur fortfahren, wenn Sie das erwartet haben.',
+    linkOpen: 'Link öffnen',
+    showSource: 'Quelltext anzeigen',
+    showView: 'Ansicht anzeigen',
+    writing: 'Ansicht wird geschrieben …',
+  },
   actions: {
     save: 'Speichern',
     cancel: 'Abbrechen',
@@ -21,30 +43,54 @@ export const common: typeof en.common = {
     done: 'Fertig',
     skipToContent: 'Zum Inhalt springen',
   },
+  dateInput: {
+    day: 'TT',
+    month: 'MM',
+    year: 'JJJJ',
+    noSuchDay: 'Den {typed} gibt es nicht. Bitte prüfen Sie Tag und Monat.',
+    noYear: 'Das Jahr fehlt. Schreiben Sie das Datum so: {shape}.',
+    notADate: '„{typed}“ ist kein Datum. Schreiben Sie es so: {shape}.',
+    tooEarly: 'Frühestens der {day} ist möglich.',
+    tooLate: 'Spätestens der {day} ist möglich.',
+  },
   states: {
     loading: 'Wird geladen…',
+    loadingName: 'Wird geladen',
     saving: 'Wird gespeichert…',
     saved: 'Gespeichert',
     error: 'Etwas ist schiefgelaufen',
     empty: 'Noch nichts vorhanden',
     copyFailed: 'Kopieren nicht möglich',
   },
-  /**
-   * Leaving an editor with unsaved changes (`components/ui/unsaved-edit-confirm.tsx`): Escape, the X and a
-   * scrim click ask first. Never „verwerfen“: in the E-Mail-Eingang that word says no to a whole mail.
-   */
   unsavedEdit: {
     title: 'Änderungen nicht übernehmen?',
     text: 'Was Sie hier geändert haben, ist noch nicht übernommen.',
     confirm: 'Nicht übernehmen',
     keep: 'Weiter bearbeiten',
   },
-  /** A value a press copies (`components/ui/copyable-value.tsx`): an IFC GlobalId, a project's mail address. */
   copyableValue: {
     copy: 'Kopieren: {value}',
     copied: 'Kopiert',
+    failed: 'Bitte von Hand kopieren',
   },
-  /** The shared „failed to load, retry" block (`components/ui/load-error.tsx`). */
+  richText: {
+    toolbar: 'Formatierung',
+    bold: 'Fett',
+    italic: 'Kursiv',
+    strike: 'Durchgestrichen',
+    code: 'Code im Text',
+    link: 'Link',
+    linkPlaceholder: 'https://…',
+    linkApply: 'Übernehmen',
+    linkRemove: 'Link entfernen',
+    linkRefused: 'Nur Web- und E-Mail-Adressen lassen sich verlinken.',
+    bulletList: 'Aufzählung',
+    orderedList: 'Nummerierte Liste',
+    quote: 'Zitat',
+    codeBlock: 'Codeblock',
+    image: 'Bild einfügen',
+    uploading: 'Bild wird hochgeladen …',
+  },
   loadError: {
     retry: 'Erneut versuchen',
     title: 'Konnte nicht geladen werden',
@@ -69,8 +115,6 @@ export const common: typeof en.common = {
     english: 'English',
     german: 'Deutsch',
   },
-  // GFM-Fußnoten: die Überschrift und den Rücksprung-Link schreibt der
-  // Markdown-Konverter, also müssen sie hier stehen, nicht auf Englisch.
   markdown: {
     footnotes: 'Fußnoten',
     backToReference: 'Zurück zu Verweis {n}',
@@ -95,6 +139,13 @@ export const common: typeof en.common = {
     recommended: 'empfohlen',
     excerptSource: 'Fundstelle',
     energyClass: 'Energieeffizienzklasse {rating}',
+    placeLetter: 'Stelle {letter}, auf der Seite eingezeichnet',
+    countedPlace: '{what} · {position} von {of}',
+    countedPlaceUnnamed: '{position} von {of}',
+    uncertainOne: 'Unsicher, ob {what}',
+    uncertainOneUnnamed: 'Unsicher',
+    uncertainPlace: 'Unsicher · {position} von {of}',
+    placeLetterOpen: 'Stelle {letter} im Dokument zeigen',
     details: 'Details',
     figureLimit: 'Grenzwert',
     caseNotApplies: 'trifft nicht zu',
@@ -156,10 +207,12 @@ export const common: typeof en.common = {
       open: 'Stelle öffnen',
     },
   },
-  /** Content drawn from a folder that has since been deleted (ADR-0088). */
   derivedSource: {
     deletedOn: 'Quelle gelöscht am {date}',
     deletedOnTitle: 'Der Ordner, aus dem das stammt, wurde am {date} endgültig gelöscht.',
     erased: 'Inhalt entfernt: Quelle gelöscht',
+  },
+  indexInName: {
+    says: 'Dateiname nennt Index {inName}, Plankopf Index {titleBlock}',
   },
 }

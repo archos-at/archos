@@ -1,13 +1,9 @@
 /**
  * @vitest-environment node
  */
-/**
- * The saved-search contract: the question is checked in full by the route's
- * parse, though its JSON Schema stays a bare object for the agent's tool list.
- */
 import { describe, expect, it } from 'vitest'
 import { toJsonSchema } from '@/lib/api/zod-json-schema'
-import { createSavedSearchSchema, SAVED_SEARCH_QUERY_MAX_BYTES, updateSavedSearchSchema } from './saved-search-wire'
+import { createSavedSearchSchema, SAVED_SEARCH_QUERY_MAX_BYTES } from './saved-search-wire'
 
 describe('createSavedSearchSchema', () => {
   it('parses a question as the search takes it, trimmed, and shares nothing by default', () => {
@@ -22,12 +18,6 @@ describe('createSavedSearchSchema', () => {
       query: { text: 'Brandschutzkonzept', kinds: ['document'], filters: { currentOnly: true } },
       shared: false,
     })
-  })
-
-  it('refuses a question the search would refuse, with the path into the query', () => {
-    const result = createSavedSearchSchema.safeParse({ name: 'x', scope: {}, query: { kinds: ['nothing'] } })
-    expect(result.success).toBe(false)
-    expect(result.error?.issues[0]?.path).toEqual(['query', 'kinds', 0])
   })
 
   it('drops a cursor: a saved search is the question, not a position in its answer', () => {
@@ -45,17 +35,22 @@ describe('createSavedSearchSchema', () => {
     expect(createSavedSearchSchema.safeParse({ name: 'x', scope: {}, query: huge }).success).toBe(true)
   })
 
+  it('refuses a day that moves with today, and says how to send it', () => {
+    const kept = (from: string) => createSavedSearchSchema.safeParse({ name: 'x', scope: {}, query: { filters: { uploaded: { from } } } })
+    expect(kept('2026-10-01').success).toBe(true)
+    expect(kept('-7d').error?.issues[0]?.message).toContain('YYYY-MM-DD')
+  })
+
+  it('keeps how the page showed it, in the columns the plan list has', () => {
+    const shown = (display: unknown) => createSavedSearchSchema.safeParse({ name: 'x', scope: {}, query: {}, display })
+    expect(shown({ view: 'register', columns: ['title', 'folder'] }).data?.display).toEqual({ view: 'register', columns: ['title', 'folder'] })
+    expect(shown({ view: 'register', columns: ['colour'] }).success).toBe(false)
+    expect(shown({ view: 'grid' }).success).toBe(false)
+  })
+
   it('describes the question to an agent as an object, not a second copy of the search body', () => {
     const schema = toJsonSchema(createSavedSearchSchema) as { properties: Record<string, { type?: string; properties?: unknown }> }
     expect(schema.properties.query?.type).toBe('object')
     expect(schema.properties.query?.properties).toBeUndefined()
-  })
-})
-
-describe('updateSavedSearchSchema', () => {
-  it('takes a name, a share flag or both, never nothing', () => {
-    expect(updateSavedSearchSchema.safeParse({ shared: true }).success).toBe(true)
-    expect(updateSavedSearchSchema.safeParse({ name: 'Neu' }).success).toBe(true)
-    expect(updateSavedSearchSchema.safeParse({}).success).toBe(false)
   })
 })

@@ -1,59 +1,66 @@
+// @vitest-environment node
 // @disk-inputs: app/**, bff/**, i18n/**, shared/**, types/**, ui/**, utils/**
-/**
- * A phone on its side is still a phone: `md:` and `useIsMobile()` agree, and
- * both say so.
- *
- * An iPhone in landscape is 852 x 393. Tailwind's `md` is "at least 768px
- * wide", so it took the desktop shell into 393px of height and every
- * `md:opacity-0` reveal hid its control from a finger. `globals.css` redefines
- * `md`/`max-md` and adds `phone`; `use-is-mobile.ts` exports the same queries
- * for JavaScript. These hold the three things that can drift apart silently:
- *
- *  1. the stylesheet's queries and the hook's (two copies of one string, because
- *     CSS cannot import TypeScript);
- *  2. Tailwind still honouring a `@custom-variant` that reuses a built-in name
- *     (it replaces the body and keeps the sort position today; an upgrade that
- *     changed that would put every `md:` back on the phone without a diff);
- *  3. nobody writing the old width by hand into a `matchMedia` again.
- */
 
 import { readFileSync } from 'node:fs'
 import { readdirSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createRequire } from 'node:module'
+import postcss, { type AtRule, type Root, type Rule } from 'postcss'
 import { describe, expect, it } from 'vitest'
 
 import { MOBILE_LAYOUT_QUERY, PHONE_ON_ITS_SIDE_QUERY, PHONE_QUERY } from '@/hooks/use-is-mobile'
+import { parseSource, ts, walk as visit } from '@/test-utils/source-ast'
 import { SOURCE_DIRS, srcKey, srcJoin } from '@/test-utils/source-tree'
 
 const UI_ROOT = process.cwd()
-const GLOBALS = readFileSync(srcJoin('app', 'globals.css'), 'utf8')
+const GLOBALS = postcss.parse(readFileSync(srcJoin('app', 'globals.css'), 'utf8'))
 
-/** The body of `@custom-variant <name> { … }`, braces balanced. */
-function customVariant(name: string): string {
-  const start = GLOBALS.indexOf(`@custom-variant ${name} {`)
-  expect(start, `@custom-variant ${name}`).toBeGreaterThanOrEqual(0)
-  let depth = 0
-  for (let i = GLOBALS.indexOf('{', start); i < GLOBALS.length; i += 1) {
-    if (GLOBALS[i] === '{') depth += 1
-    else if (GLOBALS[i] === '}' && --depth === 0) return GLOBALS.slice(start, i + 1)
+function customVariant(name: string): AtRule {
+  const found = GLOBALS.nodes.find(
+    (node): node is AtRule => node.type === 'atrule' && node.name === 'custom-variant' && node.params === name,
+  )
+  expect(found, `@custom-variant ${name}`).toBeDefined()
+  return found as AtRule
+}
+
+const mediaQueriesIn = (node: Root | AtRule): string[] => {
+  const queries: string[] = []
+  node.walkAtRules('media', (rule) => {
+    queries.push(rule.params)
+  })
+  return queries
+}
+
+const ancestorMediaQueries = (node: Rule): string[] => {
+  const queries: string[] = []
+  for (let parent = node.parent; parent && parent.type !== 'root'; parent = parent.parent) {
+    if (parent.type === 'atrule' && parent.name === 'media') queries.unshift(parent.params)
   }
-  throw new Error(`unbalanced @custom-variant ${name}`)
+  return queries
+}
+
+const ruleWithSelector = (css: Root, selector: string): Rule => {
+  const found: Rule[] = []
+  css.walkRules(selector, (rule) => {
+    found.push(rule)
+  })
+  expect(found, selector).not.toHaveLength(0)
+  return found[0]
 }
 
 describe('the stylesheet and the hook ask the same question', () => {
   it('md is "at least 768px wide, and not a phone on its side"', () => {
-    const md = customVariant('md')
-    expect(md).toContain('@media (width >= 48rem)')
-    expect(md).toContain(`@media not all and ${PHONE_ON_ITS_SIDE_QUERY}`)
+    const md = mediaQueriesIn(customVariant('md'))
+    expect(md).toContain('(width >= 48rem)')
+    expect(md).toContain(`not all and ${PHONE_ON_ITS_SIDE_QUERY}`)
   })
 
   it('max-md is exactly the phone shell useIsMobile() reports', () => {
-    expect(customVariant('max-md')).toContain(`@media ${MOBILE_LAYOUT_QUERY} {`)
+    expect(mediaQueriesIn(customVariant('max-md'))).toContain(MOBILE_LAYOUT_QUERY)
   })
 
   it('phone is below sm, or a phone on its side', () => {
-    expect(customVariant('phone')).toContain(`@media ${PHONE_QUERY} {`)
+    expect(mediaQueriesIn(customVariant('phone'))).toContain(PHONE_QUERY)
   })
 })
 
@@ -61,12 +68,14 @@ describe('Tailwind honours the override', () => {
   const require = createRequire(join(UI_ROOT, 'package.json'))
   const tailwindRoot = dirname(require.resolve('tailwindcss/package.json'))
 
-  async function build(candidates: string[]): Promise<string> {
+  const nodes = GLOBALS.nodes
+  const variants = nodes
+    .slice(nodes.indexOf(customVariant('md')), nodes.indexOf(customVariant('phone')) + 1)
+    .map((node) => node.toString())
+    .join('\n')
+
+  async function build(candidates: string[]): Promise<Root> {
     const { compile } = require('tailwindcss') as typeof import('tailwindcss')
-    const variants = GLOBALS.slice(
-      GLOBALS.indexOf('@custom-variant md {'),
-      GLOBALS.indexOf('@custom-variant phone {') + customVariant('phone').length
-    )
     const css = [
       '@layer theme, base, components, utilities;',
       "@import 'tailwindcss/theme.css' layer(theme);",
@@ -80,23 +89,31 @@ describe('Tailwind honours the override', () => {
         return { path, base: dirname(path), content: readFileSync(path, 'utf8') }
       },
     })
-    return compiler.build(candidates)
+    return postcss.parse(compiler.build(candidates))
   }
 
   it('wraps md: in the phone exclusion, and leaves lg: as Tailwind wrote it', async () => {
     const css = await build(['md:flex', 'lg:grid'])
-    const md = css.indexOf('.md\\:flex')
-    // The class sits inside the exclusion, which sits inside the width query.
-    const before = css.slice(0, md)
-    expect(before.lastIndexOf(`@media not all and ${PHONE_ON_ITS_SIDE_QUERY}`)).toBeGreaterThan(
-      before.lastIndexOf('@media (width >= 48rem)')
+    const queries = ancestorMediaQueries(ruleWithSelector(css, '.md\\:flex'))
+    expect(queries).toEqual(expect.arrayContaining(['(width >= 48rem)', `not all and ${PHONE_ON_ITS_SIDE_QUERY}`]))
+    expect(queries.lastIndexOf(`not all and ${PHONE_ON_ITS_SIDE_QUERY}`)).toBeGreaterThan(
+      queries.lastIndexOf('(width >= 48rem)')
     )
-    expect(css).toMatch(/@media \(width >= 64rem\) \{\s*\.lg\\:grid/)
+
+    const lgMedia: AtRule[] = []
+    css.walkAtRules('media', (rule) => {
+      if (rule.params === '(width >= 64rem)') lgMedia.push(rule)
+    })
+    expect(lgMedia.some((rule) => rule.first?.type === 'rule' && rule.first.selector === '.lg\\:grid')).toBe(true)
   })
 
   it('keeps md: in its place in the cascade, after sm: and before lg:', async () => {
     const css = await build(['lg:grid', 'md:flex', 'sm:block'])
-    const order = ['.sm\\:block', '.md\\:flex', '.lg\\:grid'].map((cls) => css.indexOf(cls))
+    const selectors: string[] = []
+    css.walkRules((rule) => {
+      selectors.push(rule.selector)
+    })
+    const order = ['.sm\\:block', '.md\\:flex', '.lg\\:grid'].map((cls) => selectors.indexOf(cls))
     expect(order).toEqual([...order].sort((a, b) => a - b))
   })
 })
@@ -111,18 +128,30 @@ describe('no breakpoint is written by hand into JavaScript', () => {
     return out
   }
 
+  const RAW_MD = /\((?:max|min)-width:\s*(?:767|768)(?:\.\d+)?px\)|\(width\s*[<>]=?\s*48rem\)/
+
+  const isSizesValue = (node: ts.Node): boolean => {
+    for (let owner = node.parent; owner; owner = owner.parent) {
+      if (ts.isJsxAttribute(owner) || ts.isPropertyAssignment(owner)) return owner.name.getText() === 'sizes'
+    }
+    return false
+  }
+
+  const rawMdLiterals = (file: string): string[] => {
+    const found: string[] = []
+    if (!RAW_MD.test(readFileSync(file, 'utf8'))) return found
+    visit(parseSource(file), (node) => {
+      const literal = ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node)
+      const text = literal ? node.text : undefined
+      if (text !== undefined && RAW_MD.test(text) && !isSizesValue(node)) found.push(text)
+    })
+    return found
+  }
+
   it('asks for the phone shell through use-is-mobile, never a raw md width', () => {
-    // A `(max-width: 767px)` in a matchMedia forgets the phone on its side, and
-    // disagrees with every `md:` class on the same screen.
-    const RAW_MD = /\((?:max|min)-width:\s*(?:767|768)(?:\.\d+)?px\)|\(width\s*[<>]=?\s*48rem\)/
     const offenders = SOURCE_DIRS.flatMap((dir) => walk(join(process.cwd(), dir)))
       .filter((file) => !file.endsWith(join('hooks', 'use-is-mobile.ts')))
-      // An `<img sizes>` names widths for the image picker, not a layout.
-      .filter((file) =>
-        readFileSync(file, 'utf8')
-          .split('\n')
-          .some((line) => RAW_MD.test(line) && !/\bsizes[=:]/.test(line))
-      )
+      .filter((file) => rawMdLiterals(file).length > 0)
       .map((file) => srcKey(file))
     expect(offenders).toEqual([])
   })

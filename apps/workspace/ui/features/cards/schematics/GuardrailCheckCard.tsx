@@ -1,17 +1,3 @@
-/**
- * GuardrailCheckCard — OIB 4 Absturzsicherung: a railing elevation to scale.
- *
- * Front elevation of the railing: two posts, a top rail, and explicit vertical
- * balusters spaced at the ACTUAL max opening, so a wide opening is visibly
- * wide and the opening arrow measures a real gap between two bars. Dimension
- * arrows read rail height, max opening and bottom gap, each coloured by its
- * check status. The ~15–60 cm no-climb band (Kletterschutzbereich) is shaded —
- * danger-tinted when the model reports climbable horizontals inside it. Below
- * the deck a dashed break + arrow surfaces the Absturzhöhe, because it decides
- * whether 100 cm or 110 cm applies; the applicable minimum is echoed next to
- * it. Unknown values render as "fehlende Angabe", never a guessed number.
- */
-
 import { type FC } from 'react'
 import { Fence } from 'lucide-react'
 import {
@@ -27,6 +13,7 @@ import {
   worstStatus,
 } from './kit'
 import { sketchLine, sketchRect } from './rough'
+import { toCentimetres } from '../lib/diagram-dimensions'
 import { useTranslations, type Translator } from '@/i18n'
 import { chatCopy } from '@/i18n/namespaces/chat'
 import type { DimensionCheckData, NormReferenceData } from '@/shared/cards/schemas'
@@ -58,7 +45,6 @@ const contextLabel = (context: GuardrailCheckCardProps['context'], t: Translator
   }
 }
 
-/** Neutral drawing geometry when a value is unknown (labels stay "missing"). */
 const FALLBACK_RAIL_CM = 100
 const FALLBACK_OPENING_CM = 10
 const FALLBACK_GAP_CM = 4
@@ -75,9 +61,9 @@ export const GuardrailCheckCard: FC<GuardrailCheckCardProps> = ({
   note,
 }) => {
   const t = useTranslations(chatCopy)
-  const railH = rail_height.value ?? FALLBACK_RAIL_CM
-  const opening = Math.max(max_opening.value ?? FALLBACK_OPENING_CM, 2)
-  const gap = bottom_gap ? (bottom_gap.value ?? FALLBACK_GAP_CM) : 0
+  const railH = toCentimetres(rail_height) ?? FALLBACK_RAIL_CM
+  const opening = Math.max(toCentimetres(max_opening) ?? FALLBACK_OPENING_CM, 2)
+  const gap = bottom_gap ? (toCentimetres(bottom_gap) ?? FALLBACK_GAP_CM) : 0
 
   const runW = 190 // cm of railing run drawn
   const dropCm = Math.max(railH * 0.42, 36) // symbolic drop below the deck
@@ -95,21 +81,18 @@ export const GuardrailCheckCard: FC<GuardrailCheckCardProps> = ({
   const postW = 3.2 * k
   const railT = 3 * k
 
-  // No-climb band 15–60 cm, clipped to the railing height.
   const bandLo = Math.min(15, railH)
   const bandHi = Math.min(60, railH)
   const bandColor = climbables
     ? 'var(--text-color-feedback-danger)'
     : 'var(--text-color-feedback-warning)'
 
-  // Explicit balusters: bars spaced so each clear gap IS the max opening.
   const infillX0 = x0 + postW
   const infillW = runW * k - 2 * postW
   const barW = 1.8 * k
   const openPx = opening * k
   const barCount = Math.max(Math.floor((infillW - openPx) / (openPx + barW)), 0)
   const barXs = Array.from({ length: barCount }, (_, i) => infillX0 + (i + 1) * openPx + i * barW)
-  // Opening arrow between two adjacent bars near the middle of the run.
   const openIdx = Math.max(Math.floor(barCount / 2) - 1, 0)
   const openX1 = barCount > 1 ? barXs[openIdx] + barW : infillX0
   const openX2 = barCount > 1 ? barXs[openIdx + 1] : infillX0 + openPx
@@ -150,7 +133,7 @@ export const GuardrailCheckCard: FC<GuardrailCheckCardProps> = ({
     <SchematicCard
       icon={Fence}
       title={title}
-      verdict={worstStatus(checks.map((c) => c.status))}
+      verdict={worstStatus([...checks.map((c) => c.status), ...(climbables ? (['fail'] as const) : [])])}
       note={note}
       reference={reference}
     >

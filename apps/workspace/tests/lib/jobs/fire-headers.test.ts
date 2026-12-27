@@ -1,4 +1,4 @@
-// @disk-inputs: bff/jobs/background-run.ts, bff/jobs/service.ts
+// @disk-inputs: bff/jobs/backend-client.ts, bff/jobs/background-run.ts, bff/jobs/run-context.ts, bff/jobs/service.ts, bff/request-context.ts
 /**
  * @vitest-environment node
  *
@@ -23,31 +23,81 @@
  * capturing the real request — rather than against a second list of header
  * names, which would just be a third thing that agrees with itself.
  */
-import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 
-// The one copy lives inside `apps/workspace`, because the frontend's
-// typecheck/test Docker context is scoped to it; the Python side reads it there.
 import fixture from '../../fixtures/job_fire_headers.json'
 
 import { submitJob, type JobSubmitPayload } from '@/lib/jobs/backend-client'
+import { submitBackgroundRun, type BackgroundRunSubmission } from '@/lib/jobs/background-run'
+import type { RunContext } from '@/lib/jobs/run-context'
+import { submitAgentRun } from '@/lib/jobs/service'
 import {
   buildRequestContextWireHeaders,
   type RequestContextInput,
 } from '@/lib/request-context'
 
+vi.mock('@/lib/jobs/backend-client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/jobs/backend-client')>()
+  return { ...actual, submitJob: vi.fn(actual.submitJob) }
+})
+
+vi.mock('@/lib/jobs/background-run', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/jobs/background-run')>()
+  return { ...actual, submitBackgroundRun: vi.fn(actual.submitBackgroundRun) }
+})
+
+vi.mock('@/lib/auth/pinned-session', () => ({
+  resolvePinnedRequesterSessionStrict: vi.fn(async (who: { userId: string; organizationId: string }) => ({ ...who })),
+}))
+
+vi.mock('@/lib/jobs/run-context', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/jobs/run-context')>()
+  return { ...actual, resolveRunContext: vi.fn(async () => runContext) }
+})
+
+vi.mock('@/lib/base-knowledge/context/service', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/base-knowledge/context/service')>()
+  return {
+    ...actual,
+    knowledgeContextForTurn: vi.fn(async () => ({
+      gate: { state: 'knowledge_unavailable', reason: null, leaves: [] },
+      packs: [],
+      chains: {},
+      date: '2026-11-10',
+      procedures: [],
+      uses: [],
+      text: null,
+      retrieval: { countries: [] },
+    })),
+  }
+})
+
+vi.mock('@/lib/conversations/temporary', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/conversations/temporary')>()
+  return { ...actual, isTemporaryConversation: vi.fn(async () => false) }
+})
+
 const INTERNAL_TOKEN = 'test-internal-token'
 
-/**
- * A fully-populated fire: every context lookup in `submitAgentRun` returned
- * something, so every optional header is present. The fixture's `sentByBff` is
- * the ceiling of what goes out, and this is the case that reaches it.
- */
+const { runContext } = vi.hoisted(() => ({
+  runContext: {
+    budget: { remainingOrgUsd: 42.5, remainingUserUsd: 10, remainingProjectUsd: 5.25 },
+    modelOverrides: { deep_research: 'openrouter/anthropic/claude-3.7-sonnet' },
+    collectionScope: ['base_corpus', 'proj_proj_789'],
+    projectContext: 'Projekt: Wohnbau Simmering',
+    projectMemory: '- Bevorzugt knappe Zitate',
+    orgInstructions: null,
+    federalState: 'vienna',
+    memoryReflectionEnabled: true,
+    requester: null,
+  },
+}))
+
 const CONTEXT_INPUT: RequestContextInput = {
   organizationId: 'org_123',
   userId: 'user_456',
   projectId: 'proj_789',
-  collectionScope: ['oib_knowledge', 'proj_proj_789'],
+  collectionScope: ['base_corpus', 'proj_proj_789'],
   projectContext: 'Projekt: Wohnbau Simmering',
   projectMemory: '- Bevorzugt knappe Zitate',
   modelOverrides: { deep_research: 'openrouter/anthropic/claude-3.7-sonnet' },
@@ -59,22 +109,16 @@ const CONTEXT_INPUT: RequestContextInput = {
 const PAYLOAD: JobSubmitPayload = {
   input: 'Prüfe den Einreichplan gegen OIB-Richtlinie 4.',
   skills: [],
-  output: 'deep-research',
+  output: 'chat',
   data_sources: ['knowledge_layer'],
-  // `RequestContextInput.collectionScope` is a readonly union that also
-  // admits the ADR-0047 object shape; the submit payload takes bare names, the
-  // same narrowing `computeCollectionScope` produces for this path.
-  collection_scope: ['oib_knowledge', 'proj_proj_789'],
   project_context: CONTEXT_INPUT.projectContext ?? null,
   project_memory: CONTEXT_INPUT.projectMemory ?? null,
-  memory_reflection_enabled: true,
   organization_id: 'org_123',
   user_id: 'user_456',
   project_id: 'proj_789',
   owner_email: 'ziviltechniker@example.at',
   budget_header: null,
   model_overrides: CONTEXT_INPUT.modelOverrides ?? null,
-  // Every run carries its project's knowledge context (ADR-0175); here, none was readable.
   knowledge_context: {
     gate: { state: 'knowledge_unavailable', reason: null, leaves: [] },
     packs: [],
@@ -87,35 +131,50 @@ const PAYLOAD: JobSubmitPayload = {
   },
 }
 
+const RUN: BackgroundRunSubmission = {
+  subject: { organizationId: 'org_123', projectId: 'proj_789', userId: 'user_456' },
+  ownerEmail: 'ziviltechniker@example.at',
+  prompt: PAYLOAD.input,
+  skills: [],
+  output: 'chat',
+  conversationId: null,
+  dataSources: ['knowledge_layer'],
+  priority: 'interactive',
+  context: runContext as unknown as RunContext,
+}
+
 const lower = (names: string[]): string[] => names.map((name) => name.toLowerCase())
 
-/** Fire once through the real client and return the headers that went out. */
-async function capturedFireHeaders(
-  input: RequestContextInput = CONTEXT_INPUT
-): Promise<Record<string, string>> {
-  let sent: Record<string, string> = {}
+function stubFetch() {
+  const captured: { headers: Record<string, string>; body: { input?: string } } = { headers: {}, body: {} }
   const fetchSpy = vi.fn(async (_url: unknown, init: RequestInit) => {
-    // `submitJob` passes a plain object; normalise through Headers so the
-    // assertion is on the wire form, case-folded, exactly as the worker reads it.
-    sent = Object.fromEntries(new Headers(init.headers as HeadersInit).entries())
+    captured.headers = Object.fromEntries(new Headers(init.headers as HeadersInit).entries())
+    captured.body = JSON.parse(String(init.body))
     return new Response(JSON.stringify({ jobId: 'job_abc' }), { status: 200 })
   })
   vi.stubGlobal('fetch', fetchSpy)
+  return { fetchSpy, captured }
+}
+
+async function capturedFireHeaders(
+  input: RequestContextInput = CONTEXT_INPUT
+): Promise<Record<string, string>> {
+  const { fetchSpy, captured } = stubFetch()
 
   const headers = buildRequestContextWireHeaders(input, process.env.INTERNAL_API_TOKEN)
   await submitJob(PAYLOAD, headers)
 
   expect(fetchSpy).toHaveBeenCalledTimes(1)
-  return sent
+  return captured.headers
 }
 
 describe('the headers the BFF puts on a job fire', () => {
   beforeEach(() => {
-    process.env.INTERNAL_API_TOKEN = INTERNAL_TOKEN
+    vi.stubEnv('INTERNAL_API_TOKEN', INTERNAL_TOKEN)
   })
   afterEach(() => {
     vi.unstubAllGlobals()
-    delete process.env.INTERNAL_API_TOKEN
+    vi.stubEnv('INTERNAL_API_TOKEN', undefined)
   })
 
   it('sends every header the shared fixture names', async () => {
@@ -130,18 +189,12 @@ describe('the headers the BFF puts on a job fire', () => {
     const accepted = lower(fixture.internalTokenAcceptedSpellings)
     const used = accepted.filter((name) => sent[name] === INTERNAL_TOKEN)
 
-    // This is the exact failure ADR-0046 records: a token sent under a name the
-    // guard does not read is a 403 on every unattended run, and it looks like
-    // nothing at all.
     expect(used.length, `no accepted internal-token header carried the token`).toBeGreaterThan(0)
   })
 
   it('sends the signed context envelope, exemption notwithstanding', async () => {
     const sent = await capturedFireHeaders()
 
-    // The envelope middleware exempts internal-token callers on this path, so
-    // nothing REFUSES a fire without it. That exemption is a bad thing to
-    // discover you were relying on, which is why the contract pins it here.
     for (const name of lower(fixture.contextEnvelope)) {
       expect(sent[name], `missing ${name}`).toBeTruthy()
     }
@@ -150,69 +203,90 @@ describe('the headers the BFF puts on a job fire', () => {
   it('spells the worker identity headers the way the worker synthesises them', async () => {
     const sent = await capturedFireHeaders()
 
-    // `jobs/runner.WORKER_IDENTITY_HEADERS`. A rename made on one side only is
-    // how `remember` answered "no project in scope" on every unattended run.
-    // The worker's names are the old `x-grid-*` ones its readers read; the BFF sends each as `x-*`,
-    // and the backend's legacy-header middleware copies it back until the contract step.
-    const onTheWire = (name: string) => name.replace(/^x-grid-/, 'x-')
-    expect(lower(fixture.workerIdentityHeaders).filter((name) => !(onTheWire(name) in sent))).toEqual([])
+    expect(lower(fixture.workerIdentityHeaders).filter((name) => !(name in sent))).toEqual([])
     expect(sent['x-organization-id']).toBe('org_123')
     expect(sent['x-project-id']).toBe('proj_789')
     expect(sent['x-user-id']).toBe('user_456')
   })
 
   it('still carries the floor when every optional context lookup came back empty', async () => {
-    // A brand-new org: no model overrides, no budget snapshot, no profile, no
-    // memory. Those headers are legitimately absent — `requiredOnEveryFire` is
-    // what may never be.
     const sent = await capturedFireHeaders({
       organizationId: 'org_new',
       userId: 'user_new',
       projectId: 'proj_new',
-      collectionScope: ['oib_knowledge'],
+      collectionScope: ['base_corpus'],
       memoryReflectionEnabled: false,
     })
 
     expect(lower(fixture.requiredOnEveryFire).filter((name) => !(name in sent))).toEqual([])
-    expect(sent['x-grid-model-overrides']).toBeUndefined()
-    expect(sent['x-grid-budget']).toBeUndefined()
+    expect(sent['x-model-overrides']).toBeUndefined()
+    expect(sent['x-budget']).toBeUndefined()
   })
 
   it('refuses to fire at all rather than sending an unauthenticated submit', async () => {
-    delete process.env.INTERNAL_API_TOKEN
+    vi.stubEnv('INTERNAL_API_TOKEN', undefined)
     const fetchSpy = vi.fn()
     vi.stubGlobal('fetch', fetchSpy)
 
-    // Without the token the request must not be made: an unauthenticated fire
-    // would 403 at the guard and be recorded as a backend failure, which points
-    // the next investigation at the backend rather than at the missing secret.
     await expect(submitJob(PAYLOAD, {})).rejects.toThrow(/INTERNAL_API_TOKEN/)
     expect(fetchSpy).not.toHaveBeenCalled()
   })
 })
 
 describe('the fire path in lib/jobs/background-run.ts', () => {
-  // `submitBackgroundRun` needs a database, WorkOS and the budget service to
-  // run, so what is pinned here is the WIRING: that it still builds the wire
-  // headers with the shared builder and hands them to `submitJob`, and that
-  // every background run (the chat's `submitAgentRun`, the intake) fires
-  // through it. A refactor that passes a hand-rolled object instead would keep
-  // every test above green while dropping the envelope from production.
-  const read = (path: string) => readFileSync(new URL(`../../../bff/jobs/${path}`, import.meta.url), 'utf8')
-  const fire = read('background-run.ts')
-
-  it('builds its headers with the shared wire builder', () => {
-    expect(fire).toContain('buildRequestContextWireHeaders(')
-    expect(fire).toContain('process.env.INTERNAL_API_TOKEN')
+  beforeEach(() => {
+    vi.stubEnv('INTERNAL_API_TOKEN', INTERNAL_TOKEN)
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.stubEnv('INTERNAL_API_TOKEN', undefined)
   })
 
-  it('hands those headers, and not a second object, to submitJob', () => {
-    expect(fire).toContain('return submitJob(payload, contextHeaders)')
+  it('builds its headers with the shared wire builder, and the fire carries them', async () => {
+    const { captured } = stubFetch()
+
+    await submitBackgroundRun(RUN)
+
+    expect(captured.headers['x-internal-token']).toBe(INTERNAL_TOKEN)
+    expect(captured.headers['x-organization-id']).toBe('org_123')
+    for (const name of lower(fixture.contextEnvelope)) {
+      expect(captured.headers[name], `missing ${name}`).toBeTruthy()
+    }
   })
 
-  it('is the one way submitAgentRun reaches submitJob', () => {
-    const service = read('service.ts')
-    expect(service).toContain('await submitBackgroundRun(')
-    expect(service).not.toMatch(/\bsubmitJob\(/)
+  it('hands those headers, and not a second object, to submitJob', async () => {
+    const { captured } = stubFetch()
+
+    await submitBackgroundRun(RUN)
+
+    const passed = vi.mocked(submitJob).mock.lastCall?.[1] ?? {}
+    expect(Object.keys(passed).length).toBeGreaterThan(0)
+    for (const [name, value] of Object.entries(passed)) {
+      expect(captured.headers[name.toLowerCase()], name).toBe(value)
+    }
+  })
+
+  it('is the one way submitAgentRun reaches submitJob', async () => {
+    const { fetchSpy, captured } = stubFetch()
+
+    await submitAgentRun({
+      organizationId: 'org_123',
+      projectId: 'proj_789',
+      userId: 'user_456',
+      ownerEmail: 'ziviltechniker@example.at',
+      title: null,
+      prompt: PAYLOAD.input,
+      skillSnapshot: null,
+      output: 'chat',
+      dataSources: ['knowledge_layer'],
+      runId: 'run_1',
+      conversationId: null,
+    })
+
+    expect(vi.mocked(submitBackgroundRun)).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(submitJob)).toHaveBeenCalledTimes(1)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(captured.body.input).toBe(PAYLOAD.input)
+    expect(captured.headers['x-internal-token']).toBe(INTERNAL_TOKEN)
   })
 })

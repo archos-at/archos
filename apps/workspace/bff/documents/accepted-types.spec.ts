@@ -1,12 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The organization's accepted types without a session equal the session's own
- * upload allow-list (`assertUploadTypeAllowed`) for the same flags, VLM
- * capability, deployment list and authentication mode, row by row: the mail a
- * project receives is offered exactly what an upload of that office accepts.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/workos/feature-flags', () => ({ enabledFlagsForOrganization: vi.fn() }))
@@ -32,7 +26,6 @@ const session = (featureFlags: string[]): AuthorizedSession => ({
   featureFlags,
 })
 
-/** What the session's allow-list accepts: the list its refusal of a type-less name carries. */
 async function sessionAccepted(featureFlags: string[]): Promise<readonly string[]> {
   const refusal = await assertUploadTypeAllowed(session(featureFlags), 'no-extension').catch((error: unknown) => error)
   if (!(refusal instanceof BadRequestError)) throw new Error('a name without an extension was not refused')
@@ -95,10 +88,47 @@ describe('acceptedTypesForOrganization', () => {
     expect(await acceptedTypesForOrganization('org_1')).not.toContain('.png')
   })
 
+  it('accepts a BCF file with the models flag, as a mail attachment is filed, and never without it', async () => {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    vi.stubEnv('FILE_UPLOAD_ACCEPTED_TYPES', '.pdf,.bcfzip')
+    vi.mocked(isVlmConfigured).mockResolvedValue(false)
+    vi.mocked(enabledFlagsForOrganization).mockResolvedValue([IFC])
+    const withModels = await acceptedTypesForOrganization('org_1')
+    expect(isAcceptedType('Koordination KW49.bcfzip', withModels)).toBe(true)
+    expect(isAcceptedType('clash.BCF', withModels)).toBe(true)
+    vi.mocked(enabledFlagsForOrganization).mockResolvedValue([])
+    expect(isAcceptedType('Koordination KW49.bcfzip', await acceptedTypesForOrganization('org_1'))).toBe(false)
+  })
+
+  it('lets a person upload a .bcfzip with the models flag', async () => {
+    vi.stubEnv('REQUIRE_AUTH', 'true')
+    vi.stubEnv('FILE_UPLOAD_ACCEPTED_TYPES', '')
+    vi.mocked(isVlmConfigured).mockResolvedValue(false)
+    await expect(assertUploadTypeAllowed(session([IFC]), 'Koordination KW49.bcfzip')).resolves.toBeUndefined()
+    await expect(assertUploadTypeAllowed(session([]), 'Koordination KW49.bcfzip')).rejects.toThrow('File type ".bcfzip" is not permitted')
+  })
+
   it('throws when WorkOS cannot be read, so the job retries instead of refusing every picture', async () => {
     vi.mocked(enabledFlagsForOrganization).mockRejectedValue(new Error('WorkOS unavailable'))
     vi.mocked(isVlmConfigured).mockResolvedValue(true)
     await expect(acceptedTypesForOrganization('org_1')).rejects.toThrow('WorkOS unavailable')
+  })
+})
+
+describe('an upload into a project', () => {
+  beforeEach(() => vi.stubEnv('REQUIRE_AUTH', 'true'))
+
+  it.each(['Schnitt.dwg', 'Anfrage.EML', 'Baubeschreibung.doc'])('takes %s, which no other upload takes', async (name) => {
+    vi.mocked(isVlmConfigured).mockResolvedValue(false)
+    const holding = session(['project-setup-window'])
+    await expect(assertUploadTypeAllowed(holding, name, 'project-1')).resolves.toBeUndefined()
+    await expect(assertUploadTypeAllowed(session([]), name, 'project-1')).rejects.toThrow('is not permitted')
+    await expect(assertUploadTypeAllowed(holding, name)).rejects.toThrow('is not permitted')
+  })
+
+  it('refuses a program all the same', async () => {
+    vi.mocked(isVlmConfigured).mockResolvedValue(false)
+    await expect(assertUploadTypeAllowed(session(['project-setup-window']), 'setup.exe', 'project-1')).rejects.toThrow('".exe" is not permitted')
   })
 })
 

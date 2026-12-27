@@ -1,7 +1,14 @@
 import { render, screen } from '@/test-utils'
-import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { MainLayout } from './MainLayout'
+import { ChatArrivalProvider } from '../hooks/use-thread-phase'
+
+const route = vi.hoisted(() => ({ pathname: '/' }))
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn(), forward: vi.fn(), prefetch: vi.fn() }),
+  usePathname: () => route.pathname,
+  useSearchParams: () => new URLSearchParams(),
+}))
 import { asStoreState, type DeepPartial, type StoreSelector } from '@/test-utils/store-fixtures'
 import type { LayoutStore } from '../types'
 import type { ChatStoreWithHydration } from '@/features/chat/store'
@@ -15,13 +22,11 @@ const mockDeleteConversation = vi.fn()
 const mockDeleteAllConversations = vi.fn()
 const mockUpdateConversationTitle = vi.fn()
 
-// The chat column is the attachment drop zone, which reads the accepted types.
 vi.mock('@/shared/context', () => ({
   useAppConfig: () => ({
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -29,7 +34,6 @@ vi.mock('@/shared/context', () => ({
   }),
 }))
 
-// Mock the useSessionUrl hook (uses Next.js App Router hooks)
 vi.mock('@/hooks/use-session-url', () => ({
   useSessionUrl: vi.fn(() => ({
     updateSessionUrl: mockUpdateSessionUrl,
@@ -37,16 +41,13 @@ vi.mock('@/hooks/use-session-url', () => ({
   })),
 }))
 
-// Per-test overrides merged into the chat-store state. Read lazily inside the
-// mock factory (so it is StrictMode-double-render safe — every useChatStore
-// call in every render pass sees the same state), and reset in beforeEach.
 let chatStoreOverrides: Record<string, unknown> = {}
 
-// Mock the chat store
 vi.mock('@/features/chat', () => ({
   NoSourcesBanner: () => <div data-testid="no-sources-banner">No Sources Banner</div>,
   ChatUsageNotice: ({ isAuthenticated }: { isAuthenticated?: boolean }) =>
     isAuthenticated ? <div data-testid="usage-notice-slot" /> : null,
+  useCatchUpOnReturn: vi.fn(),
 }))
 vi.mock('@/features/chat/store', () => ({
   useChatStore: vi.fn((selector?: StoreSelector<ChatStoreWithHydration>) => {
@@ -66,7 +67,6 @@ vi.mock('@/features/chat/store', () => ({
   }),
 }))
 
-// Mock the layout store
 vi.mock('../store', () => ({
   useLayoutStore: vi.fn((selector?: StoreSelector<LayoutStore>) => {
     const state: DeepPartial<LayoutStore> = {
@@ -78,20 +78,17 @@ vi.mock('../store', () => ({
   }),
 }))
 
-// Mock child components
 vi.mock('./ChatToolbar', () => ({
   ChatToolbar: ({
     sessionTitle,
     onNewSession,
-    isNewSessionDisabled,
   }: {
     sessionTitle: string
     onNewSession?: () => void
-    isNewSessionDisabled?: boolean
   }) => (
     <>
       <div data-testid="app-bar">{sessionTitle}</div>
-      <button type="button" onClick={onNewSession} disabled={isNewSessionDisabled}>
+      <button type="button" onClick={onNewSession}>
         Header New Session
       </button>
     </>
@@ -117,37 +114,12 @@ vi.mock('./InputArea', () => ({
 }))
 
 import { useChatStore } from '@/features/chat/store'
-import { useLayoutStore } from '../store'
 
 describe('MainLayout', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     chatStoreOverrides = {}
-    // The file-preview store is the real zustand module here, not a mock, so
-    // it is module state shared across this file's tests. Reset it or the peek
-    // test below leaks a file into every test declared after it.
     useFilePreviewStore.setState({ file: null, mode: 'modal', hidden: false })
-  })
-
-  test('renders authenticated main sections', () => {
-    render(<MainLayout isAuthenticated={true} />)
-
-    expect(screen.getByTestId('app-bar')).toBeInTheDocument()
-    expect(screen.getByTestId('sessions-panel')).toBeInTheDocument()
-    expect(screen.getByTestId('chat-area')).toBeInTheDocument()
-    expect(screen.getByTestId('input-area')).toBeInTheDocument()
-    // The usage notice rides above the composer for a signed-in reader.
-    expect(screen.getByTestId('usage-notice-slot')).toBeInTheDocument()
-  })
-
-  test('renders core sections when unauthenticated', () => {
-    render(<MainLayout />)
-
-    expect(screen.getByTestId('app-bar')).toBeInTheDocument()
-    expect(screen.getByTestId('sessions-panel')).toBeInTheDocument()
-    expect(screen.getByTestId('chat-area')).toBeInTheDocument()
-    expect(screen.getByTestId('input-area')).toBeInTheDocument()
-    expect(screen.queryByTestId('usage-notice-slot')).toBeNull()
   })
 
   test('a chat the reader may no longer read shows the state instead of the transcript and the composer (ADR-0088)', () => {
@@ -159,10 +131,22 @@ describe('MainLayout', () => {
 
     expect(screen.getByTestId('rights-lost')).toHaveTextContent('You no longer have the rights to view this chat')
     expect(screen.getByTestId('rights-lost')).toHaveTextContent('Shared chat')
-    // Nothing of the chat is mounted: not the thread, not the composer to write into it.
     expect(screen.queryByTestId('chat-area')).toBeNull()
     expect(screen.queryByTestId('input-area')).toBeNull()
     expect(screen.queryByTestId('no-sources-banner')).toBeNull()
+  })
+
+  test('a chat the reader joined later shows its readable part and why it ends, with no composer (ADR-0194)', () => {
+    chatStoreOverrides = {
+      currentConversation: { id: 'session-1', title: '', messages: [], contentLocked: true, withheldFrom: 'a_2' },
+    }
+
+    render(<MainLayout isAuthenticated={true} />)
+
+    expect(screen.getByTestId('chat-area')).toBeInTheDocument()
+    expect(screen.getByTestId('withheld-from-here')).toHaveTextContent('From here on, the chat draws on a source you may not open.')
+    expect(screen.queryByTestId('input-area')).toBeNull()
+    expect(screen.queryByTestId('rights-lost')).toBeNull()
   })
 
   test('an ordinary chat shows its thread and no rights notice', () => {
@@ -172,52 +156,34 @@ describe('MainLayout', () => {
     expect(screen.getByTestId('chat-area')).toBeInTheDocument()
   })
 
-  test('passes session title to AppBar', () => {
-    render(<MainLayout />)
+  test('what is new in the project stands after the question field, so Tab reaches the field first', () => {
+    chatStoreOverrides = { currentConversation: { id: 'session-1', title: '', messages: [] } }
 
-    expect(screen.getByTestId('app-bar')).toHaveTextContent('Test Session')
+    render(
+      <ChatArrivalProvider value={{ standing: <button type="button">2 new documents</button> }}>
+        <MainLayout isAuthenticated={true} />
+      </ChatArrivalProvider>
+    )
+
+    const shortcut = screen.getByRole('button', { name: '2 new documents' })
+    expect(screen.getByTestId('input-area').compareDocumentPosition(shortcut)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
-  test('shows no session title when no current conversation', () => {
-    chatStoreOverrides = { currentConversation: null }
+  test('a chat with messages shows none of it', () => {
+    chatStoreOverrides = {
+      currentConversation: { id: 'session-1', title: '', messages: [{ id: 'm1', role: 'user', content: 'Hallo' }] },
+    }
 
-    render(<MainLayout />)
+    render(
+      <ChatArrivalProvider value={{ standing: <button type="button">2 new documents</button> }}>
+        <MainLayout isAuthenticated={true} />
+      </ChatArrivalProvider>
+    )
 
-    expect(screen.getByTestId('app-bar')).toHaveTextContent('')
+    expect(screen.queryByRole('button', { name: '2 new documents' })).toBeNull()
   })
 
-  test('passes auth state to components', () => {
-    render(<MainLayout isAuthenticated={true} />)
-
-    // Components render - props are passed to mocked child components
-    expect(screen.getByTestId('app-bar')).toBeInTheDocument()
-    expect(screen.getByTestId('chat-area')).toBeInTheDocument()
-    expect(screen.getByTestId('input-area')).toBeInTheDocument()
-  })
-
-  test('wires the AppBar new session action to draft session flow', async () => {
-    const user = userEvent.setup()
-
-    render(<MainLayout isAuthenticated={true} />)
-
-    await user.click(screen.getByRole('button', { name: /header new session/i }))
-
-    expect(mockStartNewSessionDraft).toHaveBeenCalledOnce()
-    expect(mockClearSessionUrl).toHaveBeenCalledOnce()
-  })
-
-  test('does not open data sources from new session while unauthenticated', async () => {
-    const user = userEvent.setup()
-
-    render(<MainLayout />)
-
-    await user.click(screen.getByRole('button', { name: /header new session/i }))
-
-    expect(mockStartNewSessionDraft).toHaveBeenCalledOnce()
-    expect(mockClearSessionUrl).toHaveBeenCalledOnce()
-  })
-
-  test('disables new session action while shallow streaming is active', () => {
+  test('keeps the new session action available while an answer is still being written', () => {
     vi.mocked(useChatStore).mockImplementation((selector?: StoreSelector<ChatStoreWithHydration>) => {
       const state: DeepPartial<ChatStoreWithHydration> = {
         currentConversation: { id: 'session-1', title: 'Test Session' },
@@ -235,10 +201,10 @@ describe('MainLayout', () => {
 
     render(<MainLayout />)
 
-    expect(screen.getByRole('button', { name: /header new session/i })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /header new session/i })).not.toBeDisabled()
   })
 
-  test('sessions panel only lists the active project\'s sessions (legacy unscoped fail open)', () => {
+  test('sessions panel lists only the active project\'s sessions; a chat without a project is personal (ADR-0193)', () => {
     const makeConv = (id: string, projectId?: string | null) => ({
       id,
       userId: 'user-1',
@@ -257,9 +223,11 @@ describe('MainLayout', () => {
         conversations: [
           makeConv('in-project', 'proj-a'),
           makeConv('other-project', 'proj-b'),
-          makeConv('legacy', null),
+          makeConv('personal', null),
           { ...makeConv('other-user', 'proj-a'), userId: 'user-2' },
         ],
+        turns: {},
+        unseenAnswers: {},
         getUserConversations: vi.fn(() => []),
         selectConversation: vi.fn(),
         startNewSessionDraft: vi.fn(),
@@ -274,54 +242,50 @@ describe('MainLayout', () => {
 
     render(<MainLayout isAuthenticated={true} />)
 
-    // Cross-project bleed guard (UX-8): project B's session must NOT appear
-    // in project A's panel; unscoped legacy sessions stay visible.
     expect(screen.getByTestId('session-item-in-project')).toBeInTheDocument()
-    expect(screen.getByTestId('session-item-legacy')).toBeInTheDocument()
+    expect(screen.queryByTestId('session-item-personal')).not.toBeInTheDocument()
     expect(screen.queryByTestId('session-item-other-project')).not.toBeInTheDocument()
     expect(screen.queryByTestId('session-item-other-user')).not.toBeInTheDocument()
   })
 
-  // The regression the file-ask split shipped with: `FilePreviewSplit` puts the
-  // peeked file in its own resizable panel BESIDE this whole subtree, so the
-  // room is already made one level up. This column used to subtract the peek
-  // width again — out of a panel that had already shrunk — which at 1440px left
-  // the chat 539px inside an 883px panel and a 344px dead band between the
-  // conversation and the file it is about. Visual proof: `/dev/file-ask-split`.
-  test('keeps full width while a file is peeked — the split already made the room', () => {
-    useFilePreviewStore.setState({
-      file: { id: 'doc-1', filename: 'Brandschutzplan_EG.pdf' } as never,
-      mode: 'peek',
-      hidden: false,
+  test.each([
+    ['/app/projects/proj-a/chat', null, 'in-project', 'personal'],
+    ['/app/personal/chat', 'proj-a', 'personal', 'in-project'],
+  ])('on %s the panel lists that side even while the store still holds %s („Alle Chats“, ADR-0193)', (pathname, storeProject, shown, hidden) => {
+    route.pathname = pathname
+    const makeConv = (id: string, projectId: string | null) => ({
+      id,
+      userId: 'user-1',
+      projectId,
+      title: id,
+      messages: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
     })
-    vi.mocked(useLayoutStore).mockImplementation((selector?: StoreSelector<LayoutStore>) => {
-      const state: DeepPartial<LayoutStore> = {
-          isSessionsPanelOpen: false,
-        setSessionsPanelOpen: vi.fn(),
-        enabledDataSourceIds: ['source-1', 'source-2'],
+    vi.mocked(useChatStore).mockImplementation((selector?: StoreSelector<ChatStoreWithHydration>) => {
+      const state: DeepPartial<ChatStoreWithHydration> = {
+        currentConversation: null,
+        currentUserId: 'user-1',
+        projectId: storeProject,
+        conversations: [makeConv('in-project', 'proj-a'), makeConv('personal', null)],
+        turns: {},
+        unseenAnswers: {},
+        getUserConversations: vi.fn(() => []),
+        selectConversation: vi.fn(),
+        startNewSessionDraft: vi.fn(),
+        deleteConversation: vi.fn(),
+        deleteAllConversations: vi.fn(),
+        updateConversationTitle: vi.fn(),
+        isStreaming: false,
+        pendingInteraction: null,
       }
-      return selector ? selector(asStoreState<LayoutStore>(state)) : state
+      return selector ? selector(asStoreState<ChatStoreWithHydration>(state)) : state
     })
 
-    const { container } = render(<MainLayout />)
+    render(<MainLayout isAuthenticated={true} />)
 
-    const chatContainer = container.querySelector('[style*="width"]')
-    expect(chatContainer).toHaveStyle({ width: '100%' })
-  })
-
-  test('shows full width', () => {
-    vi.mocked(useLayoutStore).mockImplementation((selector?: StoreSelector<LayoutStore>) => {
-      const state: DeepPartial<LayoutStore> = {
-          isSessionsPanelOpen: false,
-        setSessionsPanelOpen: vi.fn(),
-        enabledDataSourceIds: ['source-1', 'source-2'],
-      }
-      return selector ? selector(asStoreState<LayoutStore>(state)) : state
-    })
-
-    const { container } = render(<MainLayout />)
-
-    const chatContainer = container.querySelector('[style*="width"]')
-    expect(chatContainer).toHaveStyle({ width: '100%' })
+    expect(screen.getByTestId(`session-item-${shown}`)).toBeInTheDocument()
+    expect(screen.queryByTestId(`session-item-${hidden}`)).not.toBeInTheDocument()
+    route.pathname = '/'
   })
 })

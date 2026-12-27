@@ -1,0 +1,8 @@
+---
+# area: documents
+# date: 2026-12-13
+fixes:
+  - >
+    When you upload an empty file to a project's documents, the problem is now
+    said once, in the "Upload problem" banner above the file list, and no longer
+    a second time in a pop-up.

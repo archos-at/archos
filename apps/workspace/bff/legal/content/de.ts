@@ -1,34 +1,18 @@
-/**
- * Rechtsdokumente — Deutsch (maßgebliche Sprachfassung für den
- * österreichischen Markt). Strukturelles Gegenstück zu `./en.ts`.
- *
- * Betreiberangaben kommen aus packages/brand/identity.json. Die Gesellschaft ist
- * in Gründung: Firmenbuchnummer, Firmenbuchgericht und UID gibt es noch nicht,
- * und der Text sagt das so wie das Impressum der Website
- * (apps/website/src/i18n/pages/imprint.ts). Kein Wert steht in eckigen Klammern;
- * was nicht belegt ist, ist ein TODO(owner) im Kommentar. Diese Texte entstanden im
- * Rahmen des Compliance-Reviews 2026-07 (docs/compliance/) und sind
- * Vorlagen, keine Rechtsberatung: vor Verwendung anwaltlich prüfen lassen.
- */
-
 import type { LegalContent } from '../types'
 import { PRODUCT_NAME, withProductName } from '@/lib/brand'
 import { SUBPROCESSOR_PAGE } from './subprocessors.generated'
 import identity from '@/shared/brand/identity.json'
 
-// Betreiber, Anschrift und Kontakt aus der einen Quelle der Marke (packages/brand/identity.json),
-// wie im Impressum der Website.
 const OPERATOR = identity.legalEntity
 const ADDRESS = `${identity.street}, ${identity.postalCode} ${identity.city}, Österreich`
 const EMAIL = identity.email
 
-// Tabellen und Listen der Seite „Subunternehmer“, erzeugt aus configs/subprocessors/ (scripts/generate_subprocessor_pages.py).
 const PAGE = withProductName(SUBPROCESSOR_PAGE.de)
 
 export const de: LegalContent = {
   imprint: {
     title: 'Impressum',
-    updated: '2026-10-29',
+    updated: '2026-12-25',
     intro:
       'Offenlegung gemäß §5 E-Commerce-Gesetz (ECG), §25 Mediengesetz und §63 Gewerbeordnung.',
     sections: [
@@ -37,7 +21,6 @@ export const de: LegalContent = {
         paragraphs: [
           `${OPERATOR}, ${ADDRESS}.`,
           `Kontakt: ${EMAIL}`,
-          // Wortlaut wie im Impressum der Website (apps/website/src/i18n/pages/imprint.ts).
           'Rechtsform: Flexible Kapitalgesellschaft (FlexCo), in Gründung. Firmenbuch: Noch nicht eingetragen. Firmenbuchnummer, Firmenbuchgericht und UID-Nummer ergänzen wir nach der Eintragung.',
           // TODO(owner): die Aufsichtsbehörde gemäß ECG nach Eintragung und Gewerbeanmeldung nennen.
           'Unternehmensgegenstand: Entwicklung und Betrieb von Software für Architektur- und Planungsbüros. Die Aufsichtsbehörde gemäß ECG ergänzen wir nach der Eintragung. Anwendbare gewerberechtliche Vorschriften: Gewerbeordnung 1994, abrufbar unter ris.bka.gv.at.',
@@ -51,12 +34,6 @@ export const de: LegalContent = {
         ],
       },
       {
-        heading: 'Online-Streitbeilegung',
-        paragraphs: [
-          'Verbraucher können Beschwerden an die Online-Streitbeilegungsplattform der EU richten: https://ec.europa.eu/odr. Beschwerden können auch an die oben genannte E-Mail-Adresse gerichtet werden.',
-        ],
-      },
-      {
         heading: 'Haftung für Inhalte',
         paragraphs: [
           'Die von diesem Dienst erzeugten Antworten werden von einem KI-System generiert und können fehlerhaft oder unvollständig sein. Sie ersetzen weder die Prüfung der anwendbaren Vorschriften noch fachliche Beratung. Maßgeblich sind in jedem Fall die zitierten Primärquellen (etwa Projektunterlagen, OIB-Richtlinien, RIS).',
@@ -67,7 +44,7 @@ export const de: LegalContent = {
 
   privacy: {
     title: 'Datenschutzerklärung',
-    updated: '2026-11-06',
+    updated: '2026-12-25',
     intro:
       'Diese Erklärung informiert gemäß Verordnung (EU) 2016/679 (DSGVO) darüber, wie personenbezogene Daten bei der Nutzung von ' + PRODUCT_NAME + ' (vormals Piloti) verarbeitet werden.',
     sections: [
@@ -104,11 +81,12 @@ export const de: LegalContent = {
         heading: '4. KI-Verarbeitung und Empfänger Ihrer Inhalte',
         paragraphs: [
           'Zur Erzeugung von Antworten werden Ihre Chat-Nachrichten, die Inhalte Ihrer hochgeladenen Dokumente, die eine Frage braucht (gefundene Passagen, bei Bedarf ganze Seiten oder Abschnitte), und abgerufene Vorschriften über das API-Gateway OpenRouter, Inc. (USA) an externe KI-Modellanbieter übermittelt. Beim Einlesen eines Dokuments läuft jede Seite einmal durch ein KI-Modell (Texterkennung und Suchindex), stets bei Anbietern ohne Datenspeicherung. Aus Ihren Fragen abgeleitete Web-Recherche-Anfragen gehen an den Suchdienst Tavily. Identität und Anmeldung werden von WorkOS, Inc. (USA) abgewickelt. Wenn Sie im Chat diktieren, geht die Audioaufnahme über OpenRouter an ein Transkriptionsmodell (ElevenLabs, USA). Ist die Adresssuche in Ihrer Installation eingeschaltet, geht die eingetippte Adresse an den öffentlichen Photon-Dienst der komoot GmbH (Deutschland).',
-          'Für Produktanalyse, Sitzungsaufzeichnung, Fehlererfassung, Umfragen und Support setzen wir PostHog ein (PostHog, Inc.; Datenspeicherung in der EU-Cloud, Frankfurt am Main). PostHog verarbeitet diese Daten in unserem Auftrag auf Grundlage eines Auftragsverarbeitungsvertrags (Art. 28 DSGVO). Zusätzlich übernimmt PostHog von unserem Tracing-System Langfuse Metadaten zu KI-Anfragen (Zeitpunkt, Modell, Dauer, Token-Zahlen, Kosten, Bezeichnung der Verarbeitungsschritte) und die Bewertungen, die Sie zu Antworten abgeben, einschließlich Ihres Kommentars. Chat-Nachrichten, Antworten und Dokumentinhalte gehören nicht dazu.',
+          'Modelle aus Archicad: Haben Sie das Modell eines Projekts in Archicad geöffnet und Ihren Rechner mit ' + PRODUCT_NAME + ' verbunden, erhält das KI-Modell auf demselben Weg mit jeder Chat-Nachricht in diesem Projekt den Namen und eine Übersicht des Modells (Geschoße, Aufbauten, Ebenen, Raumkategorien, Anzahl der ausgewählten Elemente) und dazu die Angaben, die eine Frage braucht: Bauteile, Räume und andere Inhalte des Modells mit ihren Eigenschaften und Maßen, bei Bedarf Bilder der aktuellen Ansicht. Die Archicad-Datei selbst wird nicht übermittelt. Gehört ein Modell zu einem Projekt und ist das Kopieren eingeschaltet, liegt eine 3D-Kopie davon (IFC) mit ihren Fassungen bei den Dateien des Projekts in unserer eigenen Infrastruktur.',
+          'Für Produktanalyse, Sitzungsaufzeichnung, Fehlererfassung, Umfragen und Support setzen wir PostHog ein (PostHog, Inc.; Datenspeicherung in der EU-Cloud, Frankfurt am Main). PostHog verarbeitet diese Daten in unserem Auftrag auf Grundlage eines Auftragsverarbeitungsvertrags (Art. 28 DSGVO). Zusätzlich übernimmt PostHog von unserem Tracing-System Langfuse Metadaten zu KI-Anfragen (Zeitpunkt, Modell, Dauer, Token-Zahlen, Kosten, Bezeichnung der Verarbeitungsschritte) und die Bewertungen, die Sie zu Antworten abgeben, einschließlich Ihres Kommentars. Chat-Nachrichten, Antworten und Dokumentinhalte gehören nicht dazu. Von Rechnern mit ' + PRODUCT_NAME + ' in Archicad erhält PostHog über ' + PRODUCT_NAME + ' das Betriebssystem, die Versionen von Connector, Add-on und Archicad, die Sprache von Archicad, wie eine Installation ausging, ob Aufrufe gelangen und wie lange sie dauerten, und technische Fehler mit der Stelle im Programm, an der sie auftraten, nie Inhalte, Namen oder Texte eines Modells. Was ein Rechner meldet, legt die IT Ihres Büros fest: alles davon, nur Fehler oder nichts. Die Palette in Archicad wird nie aufgezeichnet.',
           'E-Mails an Projektadressen: Solange eine E-Mail im E-Mail-Eingang wartet, liest kein KI-Modell ihren Text oder ihre Anhänge. Für einen Ablagevorschlag erhält das KI-Modell nur Dateinamen der Anhänge, die die Namensprüfung bestanden haben, den Betreff (maskiert durch die Inhaltsprüfung Ihrer Organisation) und die Absender-Domain, dazu die Ordner, die alle Projektmitglieder sehen, und die Ablagegewohnheiten Ihrer Organisation; für E-Mails von nicht bestätigten Domains und automatische E-Mails gibt es keinen Vorschlag. Erst abgelegte E-Mails werden wie andere Projektdokumente verarbeitet. Das Original (.eml) einer E-Mail erhält kein KI-Modell. E-Mails erreichen ' + PRODUCT_NAME + ' über Cloudflare, Inc. (USA, Weiterleitung); Anhänge und Originale werden in unserer eigenen Infrastruktur auf Schadsoftware geprüft (ClamAV).',
         ],
         notice:
-          'Wichtig: Welches KI-Modell — und damit welcher vorgelagerte Modellanbieter (z. B. DeepSeek, OpenAI, Anthropic, Google, Meta, Mistral und weitere im OpenRouter-Katalog gelistete Anbieter) — Ihre Anfragen verarbeitet, kann von den Administratorinnen und Administratoren Ihrer Organisation zur Laufzeit konfiguriert werden. Der gesamte KI-Verkehr läuft stets über OpenRouter und niemals über ein anderes Gateway; der tatsächliche nachgelagerte Anbieter — und damit der Ort dieser Verarbeitung (auch außerhalb der EU/des EWR möglich) — hängt jedoch vom Modell ab, das Ihre Organisation auswählt. Jede Modelländerung wird validiert, versioniert, der handelnden Administratorin bzw. dem Administrator zugeordnet und ist nachvollziehbar; das Modell, das eine Anfrage tatsächlich beantwortet hat, wird protokolliert. Die aktuelle Liste externer Dienste finden Sie auf der Seite „Subunternehmer".',
+          'Wichtig: Welches KI-Modell — und damit welcher vorgelagerte Modellanbieter (z. B. DeepSeek, OpenAI, Anthropic, Google, Meta, Mistral und weitere im OpenRouter-Katalog gelistete Anbieter) — Ihre Anfragen verarbeitet, kann von den Administratorinnen und Administratoren Ihrer Organisation zur Laufzeit konfiguriert werden. Der KI-Verkehr läuft über OpenRouter; nur wenn Ihre Organisation einen eigenen Schlüssel für OpenAI, Azure OpenAI oder einen eigenen KI-Endpunkt hinterlegt, gehen ihre KI-Anfragen stattdessen direkt dorthin. Der tatsächliche nachgelagerte Anbieter — und damit der Ort dieser Verarbeitung (auch außerhalb der EU/des EWR möglich) — hängt vom gewählten Modell und gegebenenfalls vom eigenen Endpunkt Ihrer Organisation ab. Jede Modelländerung wird validiert, versioniert, der handelnden Administratorin bzw. dem Administrator zugeordnet und ist nachvollziehbar; das Modell, das eine Anfrage tatsächlich beantwortet hat, wird protokolliert. Die aktuelle Liste externer Dienste finden Sie auf der Seite „Subunternehmer".',
       },
       {
         heading: '5. Drittlandübermittlungen (Art. 44 ff DSGVO)',
@@ -130,6 +108,7 @@ export const de: LegalContent = {
         heading: '7. Cookies',
         paragraphs: [
           PRODUCT_NAME + ' verwendet technisch notwendige Cookies: einen verschlüsselten Session-Cookie für die Anmeldung (WorkOS AuthKit), einen Cookie für Ihre Spracheinstellung und, solange Sie angemeldet sind, den Cookie ‚signed_in‘. Er enthält nur den Wert ‚1‘, keine Kennung, gilt für die ganze Domain und sagt unserer Website, dass sie statt „Login“ den Weg in die Anwendung anbieten soll; bei der Abmeldung oder wenn die Sitzung abläuft, wird er gelöscht.',
+          'Innerhalb der Anwendung (Pfad „/app“) merkt sich Ihr Browser außerdem zwei Dinge, damit die Anwendung beim Öffnen gleich richtig aussieht: im Cookie ‚last_place‘ den Bereich, in dem Sie zuletzt gearbeitet haben (Persönlich oder ein Projekt; er läuft nach einem Jahr ab), und je Bereich im Cookie ‚chat_resume.<Bereich>‘, ob dort beim Öffnen ein Chat fortgesetzt wird. Dieses enthält nur den Wert ‚1‘, keinen Chat und keine Kennung, und läuft ab, sobald kein Chat mehr fortgesetzt würde. Beide sind technisch notwendig für die Darstellung und werden nicht ausgewertet.',
           'Zusätzlich speichert unsere Produktanalyse (PostHog) eine pseudonyme Kennung, die Sitzungs-ID und einige Einstellungen in einem Cookie und im lokalen Speicher Ihres Browsers (Schlüssel „ph_…“, konkret „ph_<Projekt-Token>_posthog“; das Cookie läuft nach 365 Tagen ab und gilt auch für die öffentliche Website von ' + PRODUCT_NAME + ' auf derselben Domain). Wird Ihnen eine Umfrage angezeigt, legt PostHog dafür weitere Einträge im lokalen Speicher an (Schlüssel „seenSurvey_…“ und „lastSeenSurveyDate“). Ebenso merkt sich PostHog, welche Hinweise und Ankündigungen Sie schon gesehen, geschlossen oder abgeschlossen haben, damit sie nicht erneut erscheinen (Schlüssel „ph_product_tour_…“, „ph_last_seen_tour_date_…“ und „ph_active_product_tour“). Diese Speicherung ist nicht technisch notwendig; sie dient der Produktverbesserung. Werbe- oder seitenübergreifende Tracking-Cookies setzen wir nicht.',
           `Sie können die Produktanalyse in den Einstellungen Ihres Profils abschalten oder ihr jederzeit unter ${EMAIL} widersprechen; sie erfasst dann nichts mehr, und die genannten Einträge werden nicht mehr fortgeschrieben.`,
         ],
@@ -158,14 +137,14 @@ export const de: LegalContent = {
 
   terms: {
     title: 'Nutzungsbedingungen',
-    updated: '2026-10-29',
+    updated: '2026-12-25',
     intro:
-      'Diese Bedingungen regeln die Nutzung von ' + PRODUCT_NAME + ' (vormals Piloti). Vorlage — vor Produktivbetrieb anwaltlich prüfen und vervollständigen.',
+      'Diese Bedingungen regeln die Nutzung von ' + PRODUCT_NAME + ' (vormals Piloti).',
     sections: [
       {
         heading: '1. Leistungsumfang',
         paragraphs: [
-          // TODO(owner): Satz am 2026-10-29 neu gefasst (Positionierung: Workspace statt Recherchewerkzeug); die rechtliche Aussage ist unverändert. Zur anwaltlichen Prüfung.
+          // TODO(owner): Satz am 2026-10-29 neu gefasst (Positionierung: Workspace statt Recherchewerkzeug); die rechtliche Aussage ist unverändert. Zur anwaltlichen Prüfung, wie die ganze Vorlage vor dem Produktivbetrieb.
           PRODUCT_NAME + ' ist der Workspace für Architektur- und Planungsbüros, in dem eine Organisation ihre Projekte, Unterlagen und Modelle führt; ' + PRODUCT_NAME + ' unterstützt die Arbeit darin mit KI. Zum Leistungsumfang gehört die Recherche im österreichischen Baurecht (OIB-Richtlinien und RIS-Rechtsquellen). ' + PRODUCT_NAME + ' ruft Vorschrifteninhalte und von Ihrer Organisation bereitgestellte Projektdokumente ab, fasst sie zusammen und zitiert sie.',
         ],
       },
@@ -184,7 +163,7 @@ export const de: LegalContent = {
       {
         heading: '4. KI-Modellauswahl',
         paragraphs: [
-          'Organisations-Administratorinnen und -Administratoren können die von ihrer Organisation genutzten KI-Modelle zur Laufzeit aus dem validierten Katalog auswählen. Der Betreiber leitet den gesamten KI-Verkehr über sein konfiguriertes Gateway (OpenRouter); eine Modelländerung kann niemals das Gateway oder dessen Zugangsdaten ändern. Der gewählte vorgelagerte Modellanbieter verarbeitet jedoch Organisationsinhalte wie in der Datenschutzerklärung und im KI-Transparenzhinweis beschrieben. Die Organisation ist für ihre Modellauswahl einschließlich etwaiger Folgen für den Verarbeitungsort verantwortlich; jede Änderung wird protokolliert und ist umkehrbar.',
+          'Organisations-Administratorinnen und -Administratoren können die von ihrer Organisation genutzten KI-Modelle zur Laufzeit aus dem validierten Katalog auswählen. Der Betreiber leitet den KI-Verkehr über sein konfiguriertes Gateway (OpenRouter), außer die Organisation hinterlegt einen eigenen Schlüssel für OpenAI, Azure OpenAI oder einen eigenen KI-Endpunkt: Dann gehen ihre KI-Anfragen direkt dorthin. Eine Modelländerung kann niemals das Gateway oder dessen Zugangsdaten ändern. Der gewählte vorgelagerte Modellanbieter verarbeitet jedoch Organisationsinhalte wie in der Datenschutzerklärung und im KI-Transparenzhinweis beschrieben. Die Organisation ist für ihre Modellauswahl einschließlich etwaiger Folgen für den Verarbeitungsort verantwortlich; jede Änderung wird protokolliert und ist umkehrbar.',
         ],
       },
       {
@@ -228,7 +207,7 @@ export const de: LegalContent = {
 
   'ai-transparency': {
     title: 'KI-Transparenzhinweis',
-    updated: '2026-10-29',
+    updated: '2026-12-25',
     intro:
       'Information gemäß Art. 50 der Verordnung (EU) 2024/1689 (KI-Verordnung) über das KI-System, mit dem Sie bei der Nutzung von ' + PRODUCT_NAME + ' (vormals Piloti) interagieren.',
     sections: [
@@ -255,7 +234,7 @@ export const de: LegalContent = {
       {
         heading: 'Welche KI-Modelle eingesetzt werden',
         paragraphs: [
-          'Standardmäßig nutzt ' + PRODUCT_NAME + ' Modelle, die über das API-Gateway OpenRouter geleitet werden (Referenzmodell: OpenAI GPT-5.6 Luna). Verschiedene interne Funktionen (Rückfragen, Recherche, Tiefenrecherche, Memory-Reflexion) können unterschiedliche Modelle verwenden.',
+          'Standardmäßig nutzt ' + PRODUCT_NAME + ' Modelle, die über das API-Gateway OpenRouter geleitet werden (Referenzmodell: OpenAI GPT-6 Luna). Verschiedene interne Funktionen (Antworten im Chat, Hilfsaufgaben wie Zusammenfassungen und Memory-Reflexion, das Lesen von Plänen und Bildern) können unterschiedliche Modelle verwenden.',
         ],
         notice:
           'Die Modellwahl ist dynamisch: Administratorinnen und Administratoren Ihrer Organisation können jede Funktion jederzeit auf ein anderes KI-Modell aus dem OpenRouter-Katalog umstellen, ohne dass eine neue Version des Dienstes erscheint. Jede Änderung wird gegen den Katalog validiert, versioniert, der handelnden Person zugeordnet und ist umkehrbar; für jede einzelne KI-Anfrage wird im Nutzungsledger festgehalten, welches Modell die Antwort tatsächlich erzeugt hat. Das Gateway (OpenRouter) und dessen Zugangsdaten können durch eine Modellauswahl niemals geändert werden — nur, welches Modell hinter diesem Gateway Ihre Organisation bedient.',
@@ -277,16 +256,15 @@ export const de: LegalContent = {
 
   subprocessors: {
     title: 'Externe Dienste & Subunternehmer',
-    updated: '2026-11-06',
+    updated: '2026-12-25',
     intro:
       'Alle externen Dienste, die bei der Nutzung von ' + PRODUCT_NAME + ' (vormals Piloti) Daten verarbeiten können, sowie die vom Betreiber selbst betriebene Infrastruktur. Diese Seite setzt die in der Datenschutzerklärung genannte Transparenzzusage um.',
     sections: [
       {
         heading: 'Externe Auftragsverarbeiter',
-        // Zeilen aus dem Datenfluss-Register (configs/subprocessors/*.yaml), nicht hier bearbeiten.
         table: PAGE.processors,
         notice:
-          'Dynamische Modellanbieter: Da Organisations-Administratorinnen und -Administratoren das KI-Modell zur Laufzeit wechseln können (siehe KI-Transparenzhinweis), ist der tatsächliche vorgelagerte Modellanbieter nicht fest. Der gesamte KI-Verkehr läuft stets über OpenRouter; die Menge möglicher vorgelagerter Anbieter ist auf den OpenRouter-Katalog beschränkt; die für Ihre Organisation aktive Auswahl ist für Ihre Administratorinnen und Administratoren einsehbar, jede Änderung wird audit-protokolliert, und das antwortende Modell wird je Anfrage festgehalten.',
+          'Dynamische Modellanbieter: Da Organisations-Administratorinnen und -Administratoren das KI-Modell zur Laufzeit wechseln können (siehe KI-Transparenzhinweis), ist der tatsächliche vorgelagerte Modellanbieter nicht fest. Der KI-Verkehr läuft über OpenRouter, und die Menge möglicher vorgelagerter Anbieter ist auf den OpenRouter-Katalog beschränkt; nur mit einem eigenen Schlüssel Ihrer Organisation gehen ihre KI-Anfragen stattdessen an den oben genannten eigenen Endpunkt oder direkt an OpenAI; die für Ihre Organisation aktive Auswahl ist für Ihre Administratorinnen und Administratoren einsehbar, jede Änderung wird audit-protokolliert, und das antwortende Modell wird je Anfrage festgehalten.',
       },
       {
         heading: 'Selbst betriebene Infrastruktur (keine Drittverarbeitung)',

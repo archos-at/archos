@@ -1,11 +1,5 @@
 'use client'
 
-/**
- * Dev preview for "Agent verbinden" in the profile (ADR-0122): the section in
- * every state the server can decide, from fixtures. Not linked from anywhere;
- * 404s outside development. Pinned to German, the product's primary language.
- */
-
 import type { JSX, ReactNode } from 'react'
 import { notFound } from 'next/navigation'
 
@@ -28,7 +22,7 @@ export default function ConnectAgentDevPage(): JSX.Element {
   if (process.env.NODE_ENV !== 'development') notFound()
 
   return (
-    <I18nProvider initialLocale="de" fixedLocale>
+    <I18nProvider initialLocale="de">
       <main data-testid="connect-agent-preview" className="mx-auto flex max-w-3xl flex-col gap-10 p-4 text-foreground sm:p-8">
         <Section title="Eingeschaltet, Adresse und Schritte">
           <ConnectAgentCard state={CONNECT_AGENT_FIXTURES.ready} guideHref={CONNECT_AGENT_GUIDE_URL} />

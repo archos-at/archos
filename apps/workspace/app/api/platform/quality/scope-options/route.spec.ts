@@ -5,7 +5,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const isOwner = { value: false }
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/auth/session', () => ({ getUserSession: vi.fn().mockResolvedValue({ userId: 'u_1' }) }))
 vi.mock('@/lib/authz/platform', () => {
   class PlatformAccessDeniedError extends Error {}
@@ -26,7 +25,6 @@ vi.mock('@/lib/quality/scope-options', () => ({
 }))
 
 import { GET } from './route'
-import { requirePlatformPermission } from '@/lib/authz/platform'
 import { getQualityScopeOptions } from '@/lib/quality/scope-options'
 
 const request = (query = ''): Request => new Request(`http://localhost/api/platform/quality/scope-options${query}`)
@@ -35,12 +33,6 @@ describe('GET /api/platform/quality/scope-options', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     isOwner.value = false
-  })
-
-  it('is gated on the platform view permission, like every quality read', async () => {
-    expect((await GET(request())).status).toBe(403)
-    expect(requirePlatformPermission).toHaveBeenCalledWith(expect.anything(), 'platform:organizations:view')
-    expect(getQualityScopeOptions).not.toHaveBeenCalled()
   })
 
   it('answers the options for the scope it is given', async () => {

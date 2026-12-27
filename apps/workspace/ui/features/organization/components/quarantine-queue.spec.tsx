@@ -55,7 +55,7 @@ function stubApi(items: unknown[] = ITEMS, override: Responder = () => undefined
       if (custom) return custom
       if (url === '/api/quarantine') return Response.json({ items })
       if (url === '/api/projects') return Response.json([{ id: 'proj_1', name: 'Wohnbau Nord' }])
-      if (url.endsWith('/quarantine/release')) return Response.json({ id: 'doc-1', status: 'pending', jobId: 'j1' })
+      if (url.endsWith('/quarantine/release')) return Response.json({ id: 'doc-1', status: 'pending' })
       if (init?.method === 'DELETE') return new Response(null, { status: 204 })
       return new Response(null, { status: 404 })
     })
@@ -78,7 +78,6 @@ describe('QuarantineQueue', () => {
     expect(within(first).getByText('“Honorarvereinbarung” in the text · pages 1, 4')).toBeInTheDocument()
     const second = screen.getByTestId('quarantine-row-doc-2')
     expect(within(second).getByText(describeQuarantineReason(IBAN, tFiles))).toBeInTheDocument()
-    // A partly checked scan says so; a verdict that could not be read says that.
     expect(within(second).getByText(filesCopy.messages.en.screening.partial)).toBeInTheDocument()
     expect(within(screen.getByTestId('quarantine-row-doc-3')).getByText(organizationCopy.messages.en.quarantine.noReason)).toBeInTheDocument()
   })
@@ -89,9 +88,7 @@ describe('QuarantineQueue', () => {
     render(<QuarantineQueue />)
     const findings = await screen.findByTestId('quarantine-findings-doc-1')
     expect(within(findings).getByText('“Lohnzettel” in the text · pages 1, 2, …')).toBeInTheDocument()
-    // The pages are buttons only where the document is open beside them.
     expect(within(findings).queryByRole('button')).toBeNull()
-    // The queue does not explain holding back to the people who decide about it.
     expect(within(findings).queryByText(filesCopy.messages.en.ingestFailure.quarantined)).toBeNull()
   })
 
@@ -101,12 +98,11 @@ describe('QuarantineQueue', () => {
     await waitFor(() =>
       expect(within(screen.getByTestId('quarantine-row-doc-1')).getByText(/Project Wohnbau Nord/)).toBeInTheDocument()
     )
-    expect(within(screen.getByTestId('quarantine-row-doc-2')).getByText(/Office filing/)).toBeInTheDocument()
+    expect(within(screen.getByTestId('quarantine-row-doc-2')).getByText(/Office library/)).toBeInTheDocument()
     expect(within(screen.getByTestId('quarantine-row-doc-3')).getByText(/Chat attachment/)).toBeInTheDocument()
   })
 
-  // T4.2: the reviewer looks at the file from where they decide.
-  it('links a project file and a Büroablage file to where they are filed, opened on them', async () => {
+  it('links a project file and a Bürobibliothek file to where they are filed, opened on them', async () => {
     stubApi()
     render(<QuarantineQueue />)
     expect(await screen.findByTestId('quarantine-open-doc-1')).toHaveAttribute(
@@ -114,7 +110,6 @@ describe('QuarantineQueue', () => {
       '/app/projects/proj_1/files?doc=doc-1'
     )
     expect(screen.getByTestId('quarantine-open-doc-2')).toHaveAttribute('href', '/app/office-shelf?doc=doc-2')
-    // A chat attachment has no per-file view.
     expect(screen.queryByTestId('quarantine-open-doc-3')).not.toBeInTheDocument()
   })
 
@@ -172,6 +167,17 @@ describe('QuarantineQueue', () => {
     expect(await screen.findByTestId('quarantine-empty')).toHaveTextContent('Nothing is waiting for review')
   })
 
+  it('brings up the next held files once the listed ones are decided, instead of saying that nothing waits', async () => {
+    const pages = [{ items: [ITEMS[0]], more: true }, { items: [ITEMS[1]], more: false }]
+    stubApi(ITEMS, (url) => (url === '/api/quarantine' ? Response.json(pages.length > 1 ? pages.shift() : pages[0]) : undefined))
+    render(<QuarantineQueue />)
+    expect(await screen.findByTestId('quarantine-more')).toHaveTextContent('More files are held back')
+    fireEvent.click(screen.getByTestId('quarantine-release-doc-1'))
+    fireEvent.click(await screen.findByTestId('quarantine-release-confirm'))
+    expect(await screen.findByTestId('quarantine-row-doc-2')).toBeInTheDocument()
+    expect(screen.queryByTestId('quarantine-more')).toBeNull()
+  })
+
   describe('several at once', () => {
     const CARD: QuarantineReason = { kind: 'credit_card', sample: '•••• 4444', count: 1 }
     const cardRow = (id: string) => ({ ...ITEMS[0], id, filename: `${id}.pdf`, verdict: { reasons: [CARD], checked: 'full' } })
@@ -198,7 +204,6 @@ describe('QuarantineQueue', () => {
       await waitFor(() => expect(decisions()).toEqual([{ decision: 'allow', documentIds: ['card-a', 'card-b'] }]))
       await waitFor(() => expect(screen.queryByTestId('quarantine-row-card-a')).not.toBeInTheDocument())
       expect(toast.success).toHaveBeenCalled()
-      // The card filter is empty now, so the list falls back to everything left.
       expect(screen.getByTestId('quarantine-row-doc-1')).toBeInTheDocument()
     })
 

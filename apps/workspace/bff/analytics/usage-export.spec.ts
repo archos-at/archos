@@ -1,14 +1,7 @@
 /**
  * @vitest-environment node
  */
-/**
- * The PostHog usage export: which hours a run sends, what each event carries,
- * and that the cursor moves only after PostHog took the events, so an hour is
- * neither lost nor counted twice.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-vi.mock('server-only', () => ({}))
 
 const batch = vi.hoisted(() => ({
   capture: vi.fn(),
@@ -38,12 +31,17 @@ const budgets = vi.hoisted(() => ({
   listActivePolicies: vi.fn(async () => []),
 }))
 vi.mock('@/lib/budgets/service', () => budgets)
+const resolveIngestLimit = vi.hoisted(() =>
+  vi.fn(async () => ({ limit: 50000, defaultLimit: 3000, explicit: true })),
+)
+vi.mock('@/lib/budgets/ingest-allowance', () => ({ resolveIngestLimit }))
 vi.mock('@/lib/organizations/service', () => ({ getOrganizationDisplayName: vi.fn(async () => 'Büro Nord') }))
 vi.mock('@/lib/db/tenant-context', () => ({
   withTenant: async (_scope: unknown, run: () => unknown) => await run(),
   withPlatformAccess: async (_reason: string, run: () => unknown) => await run(),
 }))
 
+import { isUuid } from '@/lib/ids'
 import type { UsageHourRow, UsageOutcomeRow } from './usage-export-repository'
 import {
   BACKFILL_DAYS,
@@ -118,7 +116,6 @@ describe('exportWindow', () => {
   const now = new Date('2026-10-20T08:05:00Z')
 
   it('stops at the last hour that closed ten minutes ago', () => {
-    // 08:05 is inside 08:00's settle time, so 07:00–08:00 is not closed yet.
     expect(exportWindow(new Date('2026-10-20T05:00:00Z'), now)).toEqual({
       from: new Date('2026-10-20T05:00:00Z'),
       to: new Date('2026-10-20T07:00:00Z'),
@@ -173,43 +170,6 @@ describe('usageHourProperties', () => {
 })
 
 describe('usageOutcomeProperties', () => {
-  it('names an answer by its message, so PostHog joins it to answer_completed', () => {
-    expect(usageOutcomeProperties(outcomeRow())).toMatchObject({
-      hour: '2026-10-20T06:00:00.000Z',
-      outcome: 'answer',
-      message_id: 'msg_1',
-      conversation_id: 's_1',
-      model: 'openai/gpt-6.1-terra',
-      activity: 'chat',
-      purpose: 'agent',
-      calls: 4,
-      prompt_tokens: 150000,
-      cached_tokens: 105000,
-      cache_write_tokens: 31000,
-      cost_usd: 0.2025,
-    })
-    expect(usageOutcomeProperties(outcomeRow()).job_id).toBeUndefined()
-  })
-
-  it("names when the answer's agent calls ran, so the gap to the next answer can be read", () => {
-    expect(usageOutcomeProperties(outcomeRow())).toMatchObject({
-      first_agent_call_at: '2026-10-20T06:12:03.000Z',
-      last_agent_call_at: '2026-10-20T06:12:41.000Z',
-    })
-    const support = usageOutcomeProperties(outcomeRow({ firstAgentCallAt: null, lastAgentCallAt: null }))
-    expect(support.first_agent_call_at).toBeUndefined()
-  })
-
-  it("carries the first agent call's tokens only on the row that holds it, so the carry can be read per answer", () => {
-    expect(usageOutcomeProperties(outcomeRow())).toMatchObject({
-      first_call_prompt_tokens: 37000,
-      first_call_cached_tokens: 30000,
-    })
-    const later = usageOutcomeProperties(outcomeRow({ firstCallPromptTokens: 0, firstCallCachedTokens: 0 }))
-    expect(later.first_call_prompt_tokens).toBeUndefined()
-    expect(later.first_call_cached_tokens).toBeUndefined()
-  })
-
   it('names an ingest job apart from other jobs, and an answer before the job it ran in', () => {
     expect(outcomeKind({ messageId: null, jobId: 'job_1', activity: 'ingest' })).toBe('ingest')
     expect(outcomeKind({ messageId: null, jobId: 'job_1', activity: null })).toBe('job')
@@ -289,6 +249,36 @@ describe('exportUsageToPosthog', () => {
     expect(batch.close).toHaveBeenCalled()
   })
 
+  it('sends a window again under the same event ids, so PostHog counts each row once', async () => {
+    const eventIds = () => batch.capture.mock.calls.map((call) => call[0]?.uuid)
+    const sendAll = async (at: Date) => {
+      repo.claimCursor.mockResolvedValue(new Date('2026-10-20T06:00:00Z'))
+      batch.capture.mockClear()
+      await exportUsageToPosthog(at)
+      return eventIds()
+    }
+    repo.sumUsageByHour.mockImplementation(async () => [
+      row(),
+      row({ hour: new Date('2026-10-20T07:00:00Z') }),
+      row({ userId: 'user_2' }),
+      row({ userId: null, projectId: 'user_1' }),
+      row({ ownKey: true }),
+    ])
+    repo.sumUsageByOutcome.mockImplementation(async () => [outcomeRow(), outcomeRow({ messageId: null, jobId: 'msg_1' })])
+    repo.listSnapshotOrganizations.mockResolvedValue(['org_1'])
+    budgets.getOrgBudget.mockResolvedValue({ dailyLimit: null, monthlyLimit: null, explicit: false })
+    budgets.getSpendSummary.mockResolvedValue(window({ credits: 0, tokens: 0, events: 0, costUsd: 0, priceUsd: 0 }))
+    budgets.getBudgetStatus.mockResolvedValue({ blocked: false, blockedScope: null })
+
+    const first = await sendAll(now)
+    const second = await sendAll(new Date(now.getTime() + 5 * 60_000))
+
+    expect(first).toHaveLength(8)
+    expect(new Set(first).size).toBe(8)
+    expect(first.every((id) => isUuid(id))).toBe(true)
+    expect(second).toEqual(first)
+  })
+
   it('sends nothing for a stream another run holds', async () => {
     repo.claimCursor.mockResolvedValue(null)
 
@@ -327,6 +317,8 @@ describe('exportUsageToPosthog', () => {
         month_amount: 800,
         day_pct: 25,
         month_pct: 80,
+        ingest_monthly_limit: 50000,
+        ingest_limit_explicit: true,
         blocked: false,
       },
     })

@@ -1,30 +1,10 @@
 'use client'
 
-/**
- * Org-admin editor for runtime model configuration (ADR-0014).
- *
- * Per agent group: the effective model — this org's own choice, or the default
- * it inherits — with a searchable picker (Popover) that only lists models
- * passing the group's capability requirements, and a per-group reset back to
- * the inherited default. Saving creates a new immutable version; the history
- * panel offers one-click rollback.
- *
- * The inherited default is NOT static: it is whatever the platform owner has
- * pinned for that group (falling back to the workflow YAML where they have
- * pinned nothing), resolved server-side by `getGroupDefaults()`. So a group
- * showing "Default" here follows a platform-side model change on its own —
- * which is the point of not overriding it.
- *
- * Zero data retention (`ZdrPolicySection`) is on unless the org opted out; the
- * picker then lists only models with a ZDR endpoint, and a row whose effective
- * model has none says so (`ZdrGroupNotice`). Every refusal the server sends is
- * a reason code rendered in the reader's language, never raw server text.
- */
-
 import { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronDown, History, RotateCcw, ShieldAlert } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -40,11 +20,14 @@ import { SearchField } from '@/components/ui/search-field'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
+import { useModelSearch } from '@/hooks/use-model-search'
 import { useLocale, useTranslations, type Translator } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { formatCredits } from '@/lib/format'
+import { modelName, modelsNamed } from '@/lib/model-config/model-makers'
 import { describeRejections, isZdrListUnavailableResponse } from '@/lib/model-config/rejections'
+import { ModelMaker } from './model-maker'
 import { ZdrGroupNotice, ZdrPolicySection, type ZdrCoverage } from './zdr-policy-section'
 
 interface AgentGroupDto {
@@ -58,25 +41,10 @@ interface ModelDto {
   id: string
   name: string
   contextLength: number
-  /**
-   * The platform's reference request on this model, at the active price list
-   * (ADR-0053); null for an organization on its own key, which pays its
-   * provider and is shown no credits at all.
-   */
   creditsPerRequest: number | null
-  /** False: no zero-data-retention endpoint serves this task (only listed when ZDR is off). Null: unknown. */
   zdrSafe: boolean | null
 }
 
-/** Why a picker or save request failed, as far as the reader needs to know. */
-type FailureKind = 'zdr_list_unavailable' | 'other'
-
-/** A 503 whose `details.reason` names the ZDR list is its own failure; everything else is generic. */
-async function failureKind(res: Response): Promise<FailureKind> {
-  return (await isZdrListUnavailableResponse(res)) ? 'zdr_list_unavailable' : 'other'
-}
-
-/** A 422's per-group rejections as one localized sentence list, or '' when it carried none. */
 async function rejectionText(res: Response, t: Translator, labelOf: (groupId: string) => string): Promise<string> {
   try {
     const body = (await res.json()) as { details?: unknown }
@@ -95,65 +63,21 @@ interface VersionDto {
   createdAt: string
 }
 
+const sameModels = (a: Record<string, string>, b: Record<string, string>): boolean => JSON.stringify(a) === JSON.stringify(b)
+
 const formatContext = (tokens: number): string =>
   tokens >= 1024 ? `${Math.round(tokens / 1024)}k` : String(tokens)
 
 const ModelPicker: FC<{
   group: AgentGroupDto
-  /** Bumping this re-runs the search (e.g. after the ZDR filter changes). */
-  epoch: number
-  onPick: (modelId: string) => void
-}> = ({ group, epoch, onPick }) => {
+  onPick: (modelId: string, name: string) => void
+}> = ({ group, onPick }) => {
   const t = useTranslations(organizationCopy)
   const { locale } = useLocale()
-  const [query, setQuery] = useState('')
-  const [models, setModels] = useState<ModelDto[] | null>(null)
-  const [failure, setFailure] = useState<FailureKind | null>(null)
-  // Whether the server narrowed this list to ZDR models: decides what an
-  // empty list means.
-  const [zdrFiltered, setZdrFiltered] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const debounce = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  const search = useCallback(
-    (q: string) => {
-      setLoading(true)
-      fetch(`/api/organization/model-config/models?group=${encodeURIComponent(group.id)}&q=${encodeURIComponent(q)}`)
-        .then(async (res) => {
-          if (!res.ok) {
-            setModels(null)
-            setFailure(await failureKind(res))
-            return
-          }
-          const body = (await res.json()) as { models: ModelDto[]; catalogSource?: { zdrOnly?: boolean } }
-          setModels(body.models)
-          setZdrFiltered(body.catalogSource?.zdrOnly === true)
-          setFailure(null)
-        })
-        .catch(() => {
-          setModels(null)
-          setFailure('other')
-        })
-        .finally(() => setLoading(false))
-    },
-    [group.id],
+  const { query, onQueryChange, models, zdrFiltered, failure, loading, inputRef } = useModelSearch<ModelDto>(
+    '/api/organization/model-config/models',
+    group.id,
   )
-
-  useEffect(() => {
-    search('')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [group.id, epoch])
-
-  useEffect(() => {
-    inputRef.current?.focus()
-  }, [])
-
-  const onQueryChange = (value: string): void => {
-    setQuery(value)
-    if (debounce.current) clearTimeout(debounce.current)
-    debounce.current = setTimeout(() => search(value), 300)
-  }
 
   return (
     <div className="flex w-80 max-w-[calc(100vw-3rem)] flex-col">
@@ -184,16 +108,16 @@ const ModelPicker: FC<{
                   role="option"
                   aria-selected="false"
                   className="w-full flex-col items-start gap-0.5 px-2 py-1.5"
-                  onClick={() => onPick(model.id)}
+                  onClick={() => onPick(model.id, modelName(model.id, model.name))}
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
-                    <span className="truncate font-mono text-sm">{model.id}</span>
+                    <span className="truncate text-sm">{modelName(model.id, model.name)}</span>
                     {model.zdrSafe === false && (
                       <ShieldAlert className="size-3.5 shrink-0 text-warning" aria-hidden />
                     )}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {t('models.contextWindow')} {formatContext(model.contextLength)}
+                    <span className="font-mono">{model.id}</span> · {t('models.contextWindow')} {formatContext(model.contextLength)}
                     {model.creditsPerRequest !== null &&
                       ` · ${t('models.creditsPerRequest', { credits: formatCredits(model.creditsPerRequest, locale) })}`}
                     {model.zdrSafe === false && ` · ${t('models.noZdrMark')}`}
@@ -214,6 +138,7 @@ export const ModelConfigCard: FC = () => {
   const [groups, setGroups] = useState<AgentGroupDto[]>([])
   const [defaults, setDefaults] = useState<Record<string, string | null>>({})
   const [saved, setSaved] = useState<Record<string, string>>({})
+  const stored = useRef<Record<string, string>>({})
   const [draft, setDraft] = useState<Record<string, string>>({})
   const [pickerGroup, setPickerGroup] = useState<string | null>(null)
   const [loadFailed, setLoadFailed] = useState(false)
@@ -225,20 +150,14 @@ export const ModelConfigCard: FC = () => {
   const [activeVersionId, setActiveVersionId] = useState<string | null>(null)
   const [historyOpen, setHistoryOpen] = useState(false)
   const [catalogSource, setCatalogSource] = useState<{ source: string; provider: string | null } | null>(null)
-  // On until the server says otherwise: ZDR is the default, so a card that
-  // has not loaded yet must not suggest it is off.
   const [zdrOnly, setZdrOnly] = useState(true)
-  const [zdrApplicable, setZdrApplicable] = useState(true)
+  const [zdrApplicable, setZdrApplicable] = useState<boolean | null>(true)
   const [zdrCoverage, setZdrCoverage] = useState<ZdrCoverage | null>(null)
-  // Pending whole-org production swap awaiting confirmation: a specific version,
-  // or 'none' (reset to the workflow defaults).
   const [pendingActivate, setPendingActivate] = useState<VersionDto | 'none' | null>(null)
-  // Bumped whenever the catalog-shaping ZDR policy changes, so an open picker
-  // re-runs its search against the newly filtered catalog.
   const [catalogEpoch, setCatalogEpoch] = useState(0)
+  const [modelNames, setModelNames] = useState<Record<string, string>>({})
+  const nameOf = (value: string): string => modelNames[value] ?? modelsNamed(value)
 
-  // `quiet`: re-derive without the skeleton, so a ZDR toggle does not unmount
-  // the section (and its dialog) that asked for the reload.
   const load = useCallback(async (options?: { quiet?: boolean }) => {
     if (!options?.quiet) setLoading(true)
     try {
@@ -247,31 +166,31 @@ export const ModelConfigCard: FC = () => {
       const body = (await res.json()) as {
         agentGroups: AgentGroupDto[]
         defaults: Record<string, string | null>
+        modelNames?: Record<string, string>
         catalogSource: { source: string; provider: string | null } | null
         zdrOnly?: boolean
-        zdrApplicable?: boolean
+        zdrApplicable?: boolean | null
         zdrCoverage?: ZdrCoverage | null
         activeVersion: VersionDto | null
       }
-      setGroups(body.agentGroups)
+      setGroups(body.agentGroups.map((group) => ({ ...group, label: t(`models.groups.${group.id}.label`), description: t(`models.groups.${group.id}.description`) })))
       setDefaults(body.defaults ?? {})
+      setModelNames((known) => ({ ...known, ...body.modelNames }))
       setCatalogSource(body.catalogSource ?? null)
-      // Anything but an explicit false is ZDR, the same reading as the server.
       setZdrOnly(body.zdrOnly !== false)
-      setZdrApplicable(body.zdrApplicable !== false)
+      setZdrApplicable(body.zdrApplicable === undefined ? true : body.zdrApplicable)
       setZdrCoverage(body.zdrCoverage ?? null)
       const flat: Record<string, string> = {}
       for (const [groupId, value] of Object.entries(body.activeVersion?.overrides ?? {})) {
         if (value?.model) flat[groupId] = value.model
       }
+      const before = stored.current
+      stored.current = flat
       setSaved(flat)
-      setDraft(flat)
+      setDraft((edited) => (options?.quiet && !sameModels(edited, before) ? edited : flat))
       setActiveVersionId(body.activeVersion?.id ?? null)
       setLoadFailed(false)
     } catch {
-      // A first load that fails is a state of the card, said in place with a
-      // retry; a quiet re-read (after a ZDR toggle) leaves the card standing
-      // and only reports the transient failure.
       if (options?.quiet) toast.error(t('models.loadError'))
       else setLoadFailed(true)
     } finally {
@@ -292,23 +211,21 @@ export const ModelConfigCard: FC = () => {
       setActiveVersionId(body.activeVersionId)
       setVersionsFailed(false)
     } catch {
-      // Said in the history itself: a toast left the spinner turning there.
       setVersionsFailed(true)
     }
   }, [])
 
-  const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved])
+  const dirty = useMemo(() => !sameModels(draft, saved), [draft, saved])
 
   const labelOf = useCallback(
     (groupId: string) => groups.find((group) => group.id === groupId)?.label ?? groupId,
     [groups],
   )
 
-  /** A refused save or rollback, in the reader's language. */
   const refusalMessage = useCallback(
     async (res: Response, fallback: string): Promise<string> => {
       if (res.status === 422) return `${fallback} ${await rejectionText(res, t, labelOf)}`.trim()
-      if ((await failureKind(res)) === 'zdr_list_unavailable') return t('models.saveErrorZdrUnavailable')
+      if (await isZdrListUnavailableResponse(res)) return t('models.saveErrorZdrUnavailable')
       return fallback
     },
     [t, labelOf],
@@ -327,8 +244,6 @@ export const ModelConfigCard: FC = () => {
         toast.error(await refusalMessage(res, t('models.saveError')))
         return
       }
-      // Kept: saving folds the unsaved-changes panel away, so nothing on the
-      // card says the org-wide swap took except this.
       toast.success(t('models.saved'))
       setComment('')
       await load()
@@ -348,7 +263,6 @@ export const ModelConfigCard: FC = () => {
           toast.error(await refusalMessage(res, t('models.activateError')))
           return
         }
-        // The „Aktiv" badge moving to the chosen version is the receipt.
         await load()
         await loadVersions()
       } catch {
@@ -361,7 +275,6 @@ export const ModelConfigCard: FC = () => {
   const onZdrChanged = useCallback(async () => {
     setPickerGroup(null)
     await load({ quiet: true })
-    // The picker's catalog is shaped by ZDR: an open one re-runs its search.
     setCatalogEpoch((n) => n + 1)
   }, [load])
 
@@ -430,12 +343,14 @@ export const ModelConfigCard: FC = () => {
         {groups.map((group) => {
           const override = draft[group.id]
           const defaultModel = defaults[group.id]
+          const shownModel = override ?? defaultModel
           return (
             <li key={group.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-x-4">
               <div className="min-w-0 sm:flex-1">
                 <p className="text-sm font-medium">{group.label}</p>
                 <p className="mt-0.5 text-xs text-muted-foreground">{group.description}</p>
-                {zdrOnly && zdrApplicable && <ZdrGroupNotice groupId={group.id} coverage={zdrCoverage} />}
+                <ModelMaker modelId={shownModel} />
+                {zdrOnly && zdrApplicable !== false && <ZdrGroupNotice groupId={group.id} coverage={zdrCoverage} />}
               </div>
               <div className="flex w-full min-w-0 items-center gap-1.5 sm:w-auto sm:shrink-0">
                 {override ? (
@@ -447,12 +362,13 @@ export const ModelConfigCard: FC = () => {
                     {t('models.defaultBadge')}
                   </Badge>
                 )}
-                <code
+                <span
                   className="min-w-0 flex-1 truncate rounded bg-muted px-2 py-1 text-xs sm:max-w-56 sm:flex-none"
-                  title={override ?? defaultModel ?? undefined}
+                  title={shownModel ?? undefined}
+                  data-testid={`model-name-${group.id}`}
                 >
-                  {override ?? defaultModel ?? t('models.defaultModel')}
-                </code>
+                  {shownModel ? nameOf(shownModel) : t('models.defaultModel')}
+                </span>
                 {override && (
                   <Button
                     variant="ghost"
@@ -475,16 +391,17 @@ export const ModelConfigCard: FC = () => {
                   onOpenChange={(open) => setPickerGroup(open ? group.id : null)}
                 >
                   <PopoverTrigger asChild>
-                    <Button variant="outline" size="sm">
+                    <Button variant="secondary" size="sm">
                       {t('models.change')}
                       <ChevronDown className="ml-1 size-3.5" aria-hidden />
                     </Button>
                   </PopoverTrigger>
                   <PopoverContent align="end" className="w-auto p-3">
                     <ModelPicker
+                      key={catalogEpoch}
                       group={group}
-                      epoch={catalogEpoch}
-                      onPick={(modelId) => {
+                      onPick={(modelId, name) => {
+                        setModelNames((prev) => ({ ...prev, [modelId]: name }))
                         setDraft((prev) => ({ ...prev, [group.id]: modelId }))
                         setPickerGroup(null)
                       }}
@@ -497,29 +414,31 @@ export const ModelConfigCard: FC = () => {
         })}
       </ul>
 
-      {dirty && (
-        <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4">
-          <p className="text-sm text-muted-foreground">{t('models.unsavedChanges')}</p>
-          <Field>
-            <FieldLabel htmlFor="model-config-comment">{t('models.comment')}</FieldLabel>
-            <Input
-              id="model-config-comment"
-              value={comment}
-              onChange={(e) => setComment(e.target.value)}
-              placeholder={t('models.commentPlaceholder')}
-              maxLength={500}
-            />
-          </Field>
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Button className="w-full sm:w-auto" onClick={handleSave} disabled={saving}>
-              {saving ? t('models.saving') : t('models.save')}
-            </Button>
-            <Button className="w-full sm:w-auto" variant="ghost" onClick={() => setDraft(saved)} disabled={saving}>
-              {t('models.discard')}
-            </Button>
+      <Arrival>
+        {dirty && (
+          <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4">
+            <p className="text-sm text-muted-foreground">{t('models.unsavedChanges')}</p>
+            <Field>
+              <FieldLabel htmlFor="model-config-comment">{t('models.comment')}</FieldLabel>
+              <Input
+                id="model-config-comment"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                placeholder={t('models.commentPlaceholder')}
+                maxLength={500}
+              />
+            </Field>
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <Button className="w-full sm:w-auto" onClick={() => void handleSave()} disabled={saving}>
+                {saving ? t('models.saving') : t('models.save')}
+              </Button>
+              <Button className="w-full sm:w-auto" variant="ghost" onClick={() => setDraft(saved)} disabled={saving}>
+                {t('models.discard')}
+              </Button>
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Arrival>
 
       <Separator />
 
@@ -545,7 +464,7 @@ export const ModelConfigCard: FC = () => {
               <EmptyState variant="bare" title={t('models.historyEmpty')} />
             )}
             {versions !== null && versions.length > 0 && activeVersionId !== null && (
-              <Button variant="outline" size="sm" className="self-start" onClick={() => setPendingActivate('none')}>
+              <Button variant="secondary" size="sm" className="self-start" onClick={() => setPendingActivate('none')}>
                 <RotateCcw className="mr-1.5 size-3.5" aria-hidden />
                 {t('models.useDefaults')}
               </Button>
@@ -565,14 +484,14 @@ export const ModelConfigCard: FC = () => {
                 <ul className="mt-2 flex flex-wrap gap-1.5">
                   {Object.entries(version.overrides).map(([groupId, value]) => (
                     <li key={groupId}>
-                      <code className="rounded bg-muted px-1.5 py-0.5 text-xs">
-                        {groupId}: {value.model}
-                      </code>
+                      <span className="rounded bg-muted px-1.5 py-0.5 text-xs" title={value.model}>
+                        {labelOf(groupId)}: {nameOf(value.model)}
+                      </span>
                     </li>
                   ))}
                 </ul>
                 {version.id !== activeVersionId && (
-                  <Button variant="outline" size="sm" className="mt-2" onClick={() => setPendingActivate(version)}>
+                  <Button variant="secondary" size="sm" className="mt-2" onClick={() => setPendingActivate(version)}>
                     {t('models.activate')}
                   </Button>
                 )}

@@ -1,0 +1,213 @@
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+from agent_testing.deep_prompt import TOOL_NAMES
+from agent_testing.deep_prompt import turn_context
+from langchain_core.messages import HumanMessage
+
+from agent.common.message_utils import content_to_text
+from agent.common.prompt_caching import CACHE_CONTROL_FIELD
+from agent.core.deep import head as deep_head
+from agent.core.deep.head import BLOCKS_TAG
+from agent.core.deep.head import HEAD_TAG
+from agent.core.deep.head import head_messages
+from agent.core.deep.middleware import prompt as deep_prompt
+from agent.core.deep.middleware.prompt import OFFICE_KEY
+from agent.core.deep.middleware.prompt import render_turn_note
+from agent.core.deep.middleware.prompt import turn_messages
+from agent.core.deep.middleware.prompt import with_static_block
+
+DROPPED = {
+    "skills_block": "the catalog rides the conversation head (/skills/ section), once per conversation",
+    "card_shapes_block": "decide.turn is gone; the card index is in the static prompt",
+    "already_read_block": "the history is append-only and says what was read",
+    "drafting_enabled": "write_file is always bound and refuses without a conversation",
+    "deep_research_enabled": "the deep-research subagent's gate answers a disallowed call",
+    "available_documents": "ls and glob list the shelves; only the names attached to this chat stand in the note",
+}
+PROFILE = "PROJECT_CONTEXT v1\n\nconfirmed:\n- name=Wohnbau"
+STANDING = 'PROJECT_MEMORY v1\n- ["Tiefgarage" | decision | high | unverified] "Tiefgarage geplant"'
+
+
+class _Day:
+    day = 1
+
+    @classmethod
+    def today(cls) -> date:
+        return date(2026, 10, cls.day)
+
+
+@pytest.fixture(autouse=True)
+def _clock(monkeypatch):
+    monkeypatch.setattr(deep_prompt, "office_today", _Day.today)
+    monkeypatch.setattr(deep_head, "turn_personal_memory", lambda: "PERSONAL_MEMORY v1\n- mag kurze Antworten")
+
+
+def _context(recalled: list[str] | None = None, **turn):
+    defaults = dict(
+        project_context=PROFILE,
+        project_memory=STANDING,
+        office_memory='OFFICE_MEMORY v1\n- [org-wide | decision] "Schleuse zum Stiegenhaus"',
+        recalled_memory="RECALLED_MEMORY v1\n" + "\n".join(recalled) if recalled else None,
+        decision_log='DECISION_LOG v2\n- [No. 3 | holds | Fassade | 2026-10-12] "Fassade in Lärche"',
+        proposal_decisions='PROPOSAL_DECISIONS v1\n- [declined] "GK 5"',
+        review_decisions='REVIEW_DECISIONS v1\n- [Aktenvermerk.md | changes_requested] "Schallschutz"',
+        conversation_run="CONVERSATION_RUN v1\nassignment:\nWas ist neu?\n\nresult:\nDrei neue Pläne im Vorabzug.",
+        folder_descriptions='FOLDER_DESCRIPTIONS v1\n- [Projekt | Fotos] "Baustellenfotos"',
+        office_folder_descriptions='OFFICE_FOLDER_DESCRIPTIONS v1\n- [Bürobibliothek | Vorlagen] "Vorlagen"',
+        office_standards="- ÖNORM B 1600: technical standard, edition 2017-04-01",
+        org_instructions="Kurz antworten.",
+        platform_lessons="- Abstand immer mit Fundstelle.",
+        available_documents=[{"file_name": "Grundriss_EG.pdf", "shelf": "project"}],
+    )
+    return turn_context(**{**defaults, **turn})
+
+
+def _head(context):
+    (head,) = head_messages(context, [])
+    return head
+
+
+def test_each_value_reaches_the_model_once_and_a_dropped_one_never():
+    context = _context(
+        ['- ["Aufzug" | open_question] "Feuerwehraufzug?"'],
+        user_info={"name": "Anna Weber"},
+        focus_file_name="Grundriss_EG.pdf",
+        workspace_block="project: p-1",
+        in_flight_documents=["Schnitt_AA.pdf"],
+        still_reading_documents=["Ansicht_Nord.pdf"],
+    )
+    sent = "".join(content_to_text(m.content) for m in turn_messages(context, [], HumanMessage("Frage"), TOOL_NAMES))
+    for text in ("2026-10-01", "Anna Weber", "Grundriss_EG.pdf", "p-1", "Schnitt_AA.pdf", "Ansicht_Nord.pdf"):
+        assert text in sent, text
+    once = (
+        "name=Wohnbau",
+        "Tiefgarage geplant",
+        "Schleuse zum Stiegenhaus",
+        "Feuerwehraufzug?",
+        "Fassade in Lärche",
+        '"GK 5"',
+        "Schallschutz",
+        "Drei neue Pläne im Vorabzug.",
+        "Baustellenfotos",
+        '"Vorlagen"',
+        "ÖNORM B 1600",
+        "Abstand immer mit Fundstelle",
+        "mag kurze Antworten",
+    )
+    for text in once:
+        assert sent.count(text) == 1, text
+    blocks = with_static_block(None, "STATIC", context.extras[OFFICE_KEY]).content
+    system = content_to_text(blocks)
+    assert "Kurz antworten." not in sent and system.count("Kurz antworten.") == 1
+    assert blocks[0]["text"] == "STATIC" and blocks[1]["text"].startswith("<office_instructions>")
+    for text in ("restricted_conversation", "deep_research_off"):
+        assert text not in sent, text
+
+
+def test_the_head_is_the_same_bytes_for_another_question_asker_and_ranking():
+    one = _context(['- ["Aufzug" | open_question] "Feuerwehraufzug?"'], user_info={"name": "Anna Weber"})
+    two = _context(None, user_info={"name": "Ben Huber"}, focus_file_name="Schnitt.pdf")
+    assert content_to_text(_head(one).content) == content_to_text(_head(two).content)
+    for text in ("Feuerwehraufzug", "Anna Weber"):
+        assert text not in content_to_text(_head(one).content), text
+    note = render_turn_note(one, TOOL_NAMES)
+    assert "Feuerwehraufzug?" in note and "Tiefgarage geplant" not in note
+    assert "## Notes recalled for this question" not in render_turn_note(two, TOOL_NAMES)
+
+
+def test_the_breakpoint_follows_the_parts_that_hold_across_conversations_of_the_project():
+    head = _head(_context())
+    ids = head.additional_kwargs[BLOCKS_TAG]
+    marked = [ids[i] for i, block in enumerate(head.content) if CACHE_CONTROL_FIELD in block]
+    assert marked == ["project.folders"]
+    after = ids[ids.index("project.folders") + 1 : -1]
+    assert after == [
+        "platform.lessons",
+        "project.log",
+        "project.decisions",
+        "office.memory",
+        "project.memory",
+        "conversation.reviews",
+        "conversation.run",
+        "me.memory",
+    ]
+    assert ids[: ids.index("project.folders")] == [
+        "",
+        "office.folders",
+        "project.facts",
+        "project.law.office_norms",
+        "project.law.jurisdiction",
+    ]
+
+
+def test_a_chat_no_run_opened_gets_the_head_without_a_word_about_runs():
+    with_run, without = _head(_context()), _head(_context(conversation_run=None))
+    ids = with_run.additional_kwargs[BLOCKS_TAG]
+    kept = [block["text"] for part, block in zip(ids, with_run.content, strict=True) if part != "conversation.run"]
+    assert [block["text"] for block in without.content] == kept
+
+
+def test_a_part_that_failed_to_load_sends_nothing_and_one_that_emptied_says_so():
+    delivered = [_head(_context())]
+    failed = _context(folder_descriptions=None, context_unavailable=["folder_descriptions"])
+    assert head_messages(failed, delivered) == []
+    emptied = _context(folder_descriptions=None)
+    (update,) = head_messages(emptied, delivered)
+    assert update.additional_kwargs[BLOCKS_TAG] == ["", "project.folders", ""]
+    assert "(now empty)" in content_to_text(update.content)
+
+
+def test_a_part_unknown_at_the_start_arrives_once_it_loads():
+    first = _context(folder_descriptions=None, context_unavailable=["folder_descriptions"])
+    delivered = [_head(first)]
+    assert "project.folders" not in delivered[0].additional_kwargs[HEAD_TAG]
+    (update,) = head_messages(_context(), delivered)
+    assert "Baustellenfotos" in content_to_text(update.content)
+
+
+def test_the_head_and_the_note_are_stored_messages_before_the_question():
+    question = HumanMessage("Wie hoch darf ich bauen?")
+    head, note, asked = turn_messages(_context(), [], question, TOOL_NAMES)
+    assert HEAD_TAG in head.additional_kwargs
+    assert content_to_text(note.content).startswith("<turn_context>")
+    assert asked is question
+
+
+def test_an_office_without_instructions_gets_the_static_prompt_alone():
+    context = _context(org_instructions=None)
+    turn_messages(context, [], HumanMessage("Frage"), TOOL_NAMES)
+    system = with_static_block(None, "STATIC", context.extras[OFFICE_KEY])
+    assert content_to_text(system.content) == "STATIC" and len(system.content) == 1
+
+
+async def test_a_place_the_question_carries_is_shown_after_it_as_a_look_already_answered(monkeypatch):
+    from langchain_core.messages import AIMessage
+    from langchain_core.messages import ToolMessage
+
+    from agent.tools.look import place_look
+
+    call = {
+        "name": "call_operation",
+        "args": {"name": "document-look", "input": {"page": 1}},
+        "id": "call_place_1",
+        "type": "tool_call",
+    }
+    shown = [AIMessage(content="", tool_calls=[call]), ToolMessage(content="the place", tool_call_id="call_place_1")]
+
+    async def static(_messages):
+        return "STATIC"
+
+    async def place(_turn, tool_names, _model=None):
+        return shown if "call_operation" in tool_names else []
+
+    monkeypatch.setattr(deep_prompt, "stamp_static_prompt_for_turn", static)
+    monkeypatch.setattr(place_look, "place_look", place)
+    question = HumanMessage("Was ist hier?")
+
+    opening = await deep_prompt.prepare_turn(_context(), [], question, (*TOOL_NAMES, "call_operation"))
+
+    assert opening[-3:] == [question, *shown]
+    assert (await deep_prompt.prepare_turn(_context(), [], question, TOOL_NAMES))[-1] is question

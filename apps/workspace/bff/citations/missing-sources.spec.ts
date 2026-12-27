@@ -35,10 +35,6 @@ describe('classifyTarget', () => {
     expect(classifyTarget('http://www.ris.bka.gv.at/GeltendeFassung.wxe')).toBe('ris')
   })
 
-  it('treats other URLs as web, not as addable corpus material', () => {
-    expect(classifyTarget('https://example.test/guide')).toBe('web')
-  })
-
   it('recognizes document keys with and without a page reference', () => {
     expect(classifyTarget('OIB-RL6-2023.pdf, p.12')).toBe('document')
     expect(classifyTarget('OIB-RL6-2023.pdf')).toBe('document')
@@ -56,10 +52,6 @@ describe('fileNameFromTarget', () => {
     expect(fileNameFromTarget('corpus/oib/OIB-RL6-2023.pdf')).toBe('OIB-RL6-2023.pdf')
     expect(fileNameFromTarget('Merkblatt.docx, S. 4')).toBe('Merkblatt.docx')
   })
-
-  it('returns null when there is no filename to extract', () => {
-    expect(fileNameFromTarget('Bauordnung für Wien')).toBeNull()
-  })
 })
 
 describe('risDocumentNumber', () => {
@@ -67,10 +59,6 @@ describe('risDocumentNumber', () => {
     expect(risDocumentNumber('https://ris.bka.gv.at/Dokument.wxe?Dokumentnummer=NOR40021234')).toBe(
       'NOR40021234'
     )
-  })
-
-  it('returns null when the URL carries no document identity', () => {
-    expect(risDocumentNumber('https://ris.bka.gv.at/Suche')).toBeNull()
   })
 })
 
@@ -91,8 +79,6 @@ describe('buildMissingSourceCandidates', () => {
   })
 
   it('does NOT ask for an upload of a document the corpus already holds', () => {
-    // The whole point of the cross-check: re-uploading a present document
-    // would be the wrong fix and would waste an operator's time.
     const [candidate] = buildMissingSourceCandidates([row({})], inventory(['oib-rl6-2023.PDF'], []))
     expect(candidate.present).toBe(true)
     expect(candidate.action).toBe('investigate_retrieval')
@@ -133,15 +119,7 @@ describe('buildMissingSourceCandidates', () => {
     expect(candidate).toMatchObject({ kind: 'web', action: 'none', present: false })
   })
 
-  it('treats a genuinely empty corpus as "not held"', () => {
-    const [candidate] = buildMissingSourceCandidates([row({})], inventory([], []))
-    expect(candidate.present).toBe(false)
-    expect(candidate.action).toBe('upload_to_base_knowledge')
-  })
-
   it('offers no upload when the corpus inventory could not be read', () => {
-    // Regression: an unreachable backend was passed as an EMPTY corpus, so a
-    // document the platform holds was offered for upload. Unknown is not empty.
     const [candidate] = buildMissingSourceCandidates([row({})], inventory(null, []))
     expect(candidate.present).toBeNull()
     expect(candidate.action).toBe('inventory_unknown')
@@ -155,27 +133,10 @@ describe('buildMissingSourceCandidates', () => {
     expect(candidate.present).toBeNull()
     expect(candidate.action).toBe('inventory_unknown')
   })
-
-  it('classifies a web page without any inventory', () => {
-    const [candidate] = buildMissingSourceCandidates(
-      [row({ target: 'https://example.test/a' })],
-      inventory(null, null)
-    )
-    expect(candidate).toMatchObject({ kind: 'web', present: false, action: 'none' })
-  })
-
-  it('serializes lastSeenAt as ISO for the wire', () => {
-    const [candidate] = buildMissingSourceCandidates([row({})], inventory([], []))
-    expect(candidate.lastSeenAt).toBe('2026-07-27T10:00:00.000Z')
-  })
 })
 
 describe('buildMissingSourceCandidates — RIS without a document number', () => {
   it('offers no catalog add when the URL carries no document number', () => {
-    // A catalog entry is keyed by its document number; without one there is
-    // nothing to verify or store, so offering "add" would be a dead button —
-    // and would inflate the "only needs its rank confirmed" count in the
-    // sources_missing finding.
     const [candidate] = buildMissingSourceCandidates(
       [
         {

@@ -1,35 +1,40 @@
-// @disk-inputs: bff/api/api-error.ts, bff/api/errors.ts
 /**
  * @vitest-environment node
  */
 
-/**
- * `errors.ts` stays a leaf.
- *
- * Nearly every service throws its errors, so about 850 specs reach it, and
- * every module it imports for a value is re-run with all of them: the request
- * body limit was, for one constant (docs/audit/blast-radius-2026-10.md §7.3).
- * A type import costs nothing; the transform drops it.
- */
-
-import { readFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BYTES_PER_MB } from '@/shared/config/request-body-limit'
 import { formatMegabytes } from './errors'
 
-/** The modules a file in this directory imports for a value. */
-function valueImports(file: string): string[] {
-  const source = readFileSync(join(__dirname, file), 'utf8')
-  return [...new Set([...source.matchAll(/^(?:import|export)\s+(?!type\b)[^']*?from\s+'([^']+)'/gm)].map((match) => match[1]))]
+function ownModulesLoadedBy(file: string): string[] {
+  const script = String.raw`
+    const loaded = []
+    Bun.plugin({
+      name: 'record-loads',
+      setup(build) {
+        build.onLoad({ filter: /\.[cm]?[jt]sx?$/ }, async (args) => {
+          loaded.push(args.path)
+          return { contents: await Bun.file(args.path).text(), loader: args.path.endsWith('.ts') ? 'ts' : 'js' }
+        })
+      },
+    })
+    await import(${JSON.stringify(file)})
+    console.log(JSON.stringify(loaded))
+  `
+  const run = spawnSync('bun', ['-e', script], { encoding: 'utf8' })
+  expect(run.status, run.stderr).toBe(0)
+  return (JSON.parse(run.stdout) as string[]).sort()
 }
 
 describe('lib/api/errors.ts', () => {
-  it('imports nothing but types and its import-free base', () => {
-    expect(valueImports('errors.ts'), 'Move the code that needs the import out of errors.ts, or redeclare the constant').toEqual([
-      './api-error',
+  it('loads nothing but its import-free base', () => {
+    expect(ownModulesLoadedBy(join(__dirname, 'errors.ts')), 'Move the code that needs the import out of errors.ts, or redeclare the constant').toEqual([
+      join(__dirname, 'api-error.ts'),
+      join(__dirname, 'errors.ts'),
     ])
-    expect(valueImports('api-error.ts')).toEqual([])
+    expect(ownModulesLoadedBy(join(__dirname, 'api-error.ts'))).toEqual([join(__dirname, 'api-error.ts')])
   })
 
   it('counts a megabyte the way the request body limit does', () => {

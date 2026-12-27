@@ -1,10 +1,5 @@
 import type { en } from '../en'
 
-/**
- * Was Piloti beim Lesen über ein Dokument erfahren hat, und was die Dokumente
- * eines Projekts übereinander sagen. „Planstand“ und „Plannummer“ stehen hier
- * nur für Zeichnungen: ein Datum dieser Art trägt nur eine Zeichnung.
- */
 export const dossier: typeof en.dossier = {
   documentTypes: {
     submission_drawing: 'Einreichplan',
@@ -64,6 +59,7 @@ export const dossier: typeof en.dossier = {
     parking_spaces: 'Stellplätze',
     use: 'Nutzung',
     construction_method: 'Bauweise',
+    escape_level: 'Fluchtniveau',
     escape_route_length: 'Fluchtweglänge',
     room_height: 'Raumhöhe',
     energy_class: 'Energieklasse',
@@ -76,6 +72,7 @@ export const dossier: typeof en.dossier = {
     document: 'Dokumente',
   },
   coverageReasons: {
+    unreadable: 'Seite ließ sich nicht öffnen',
     render_cap: 'Seitenlimit',
     vision_failed: 'Bildanalyse fehlgeschlagen',
     transcription_failed: 'Texterkennung fehlgeschlagen',
@@ -113,6 +110,45 @@ export const dossier: typeof en.dossier = {
     profile: 'Steckbrief',
     federalState: 'Bundesland',
     buildingClassValue: 'GK {value}',
+  },
+  sheets: {
+    title: 'Planliste',
+    hint: 'Was {productName} auf jedem Blatt erkannt hat. Nummer, Index und Maßstab sind aus dem Plankopf gelesen; leer, wo dort nichts gedruckt ist.',
+    count: '{count, plural, one {1 Blatt} other {# Blätter}}',
+    page: 'S. {page}',
+    index: 'Index {index}',
+    laterIndex: 'Index {index} liegt in {name} vor',
+    more: 'Mehr Blätter als hier gezeigt. Fragen Sie {productName} nach der ganzen Planliste.',
+    noNumber: 'Ohne Plannummer',
+    views: {
+      floor_plan: 'Grundriss',
+      section: 'Schnitt',
+      elevation: 'Ansicht',
+      site_plan: 'Lageplan',
+      detail: 'Detail',
+    },
+    storeys: {
+      basement: 'Keller',
+      lower_ground: 'Untergeschoss',
+      lower: '{n}. Untergeschoss',
+      ground: 'Erdgeschoss',
+      upper: 'Obergeschoss',
+      upperNumbered: {
+        one: '{n}. Obergeschoss',
+        two: '{n}. Obergeschoss',
+        few: '{n}. Obergeschoss',
+        other: '{n}. Obergeschoss',
+      },
+      mezzanine: 'Zwischengeschoss',
+      attic: 'Dachgeschoss',
+    },
+    kinds: {
+      drawing: 'Zeichnung',
+      text: 'Text',
+      table: 'Tabelle',
+      photo: 'Foto',
+      form: 'Formular',
+    },
   },
   documentTypeCounts: {
     submission_drawing: '{count, plural, one {# Einreichplan} other {# Einreichpläne}}',

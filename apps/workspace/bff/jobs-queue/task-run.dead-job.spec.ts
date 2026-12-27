@@ -9,7 +9,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/db/tenant-context', () => ({
   runWithTenantSlot: <T,>(fn: () => Promise<T>) => fn(),
   withPlatformAccess: <T,>(_why: string, fn: () => Promise<T>) => fn(),
@@ -22,7 +21,7 @@ const queue = vi.hoisted(() => ({
   slice: vi.fn<() => Promise<unknown>>(),
 }))
 vi.mock('./repository', () => ({
-  takeJob: async (jobId: string, holder: string) => ({ jobId, claimedBy: holder, kind: 'office_rendition', lane: 'org-1', payload: {}, attempts: queue.attempts }),
+  takeJob: async (jobId: string, holder: string) => ({ jobId, claimedBy: holder, kind: 'bim_extract', lane: 'org-1', payload: {}, attempts: queue.attempts }),
   heartbeatJob: async () => true,
   failJob: queue.failJob,
   killJob: queue.killJob,
@@ -37,7 +36,7 @@ const { runBffJobTask } = await import('./task-run')
 const { UnknownJobKindError } = await import('./run')
 
 const ENV = { BFF_JOBS_MAX_ATTEMPTS: '2' }
-const input = { job_id: 'job-1', kind: 'office_rendition', organization_id: 'org-1', priority: 'interactive' as const, generation: 0 }
+const input = { job_id: 'job-1', kind: 'bim_extract', organization_id: 'org-1', priority: 'interactive' as const, generation: 0 }
 const run = () => runBffJobTask(input, { run: 'run-1', retryCount: 0, workerId: 'w-1' }, { trigger: vi.fn() }, ENV)
 
 beforeEach(() => {

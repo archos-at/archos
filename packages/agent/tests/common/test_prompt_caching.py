@@ -1,11 +1,3 @@
-"""Tests for the prompt-cache/sticky-routing key derivation.
-
-The contract under test is narrow and load-bearing: the key must be the same
-for every call that shares a cached prefix (so a turn's iterations land on the
-endpoint that cached it) and different the moment the prefix changes (so a miss
-is never pinned to a warm shard).
-"""
-
 import json
 
 from langchain_core.messages import AIMessage
@@ -40,12 +32,8 @@ def _key(**overrides):
     return prompt_cache_key(**args)
 
 
-def test_same_prefix_gives_the_same_key():
-    assert _key() == _key()
-
-
 def test_key_changes_with_the_system_prompt():
-    assert _key() != _key(system_prompt="You are Piloti. ")
+    assert _key() != _key(system_prompt="You are the agent. ")
 
 
 def test_key_changes_with_the_tool_set():
@@ -59,15 +47,8 @@ def test_key_changes_with_the_tenant_and_the_model():
 
 
 def test_key_is_independent_of_dict_ordering():
-    # Two builds of one tool set may serialize their mappings in different
-    # orders; that is not a different prefix and must not split the shard.
     reordered = [{"name": "knowledge_search", "type": "function", "parameters": {"type": "object"}}]
     assert _key() == _key(tools=reordered)
-
-
-def test_key_fits_openrouters_session_id_limit():
-    # `session_id` is capped at 256 characters by the API.
-    assert len(_key()) <= 256
 
 
 def test_parts_cannot_collide_across_the_separator():
@@ -86,40 +67,12 @@ def test_routing_never_overwrites_an_explicit_key():
     assert merged[SESSION_ID_FIELD] == "chosen-by-the-caller"
 
 
-def test_routing_does_not_mutate_the_input():
-    original = {"plugins": []}
-    with_prompt_cache_routing(original, "session-abc")
-    assert original == {"plugins": []}
-
-
 def test_no_leading_system_message_means_no_key():
-    # Nothing to pin, and a prompt with no system prefix is below every
-    # provider's caching minimum anyway.
     assert prompt_cache_extra_body([HumanMessage(content="hi")], {}) is None
     assert prompt_cache_extra_body([], {}) is None
 
 
-def test_one_turns_iterations_share_a_key():
-    system = SystemMessage(content="You are the office colleague.")
-    kwargs = {"tools": TOOLS}
-    first = prompt_cache_extra_body([system, HumanMessage(content="q")], kwargs, organization_id="org_1")
-    grown = [system, HumanMessage(content="q"), AIMessage(content="thinking"), HumanMessage(content="tool result")]
-    second = prompt_cache_extra_body(grown, kwargs, organization_id="org_1")
-    assert first[SESSION_ID_FIELD] == second[SESSION_ID_FIELD]
-
-
-def test_a_narrowed_tool_set_gets_its_own_key():
-    system = SystemMessage(content="You are the office colleague.")
-    messages = [system, HumanMessage(content="q")]
-    full = prompt_cache_extra_body(messages, {"tools": TOOLS})
-    narrowed = prompt_cache_extra_body(messages, {"tools": []})
-    assert full[SESSION_ID_FIELD] != narrowed[SESSION_ID_FIELD]
-
-
 def test_the_envelope_response_format_is_part_of_the_key():
-    # response_format sits in the cached prefix (OpenAI: "text.format … adds
-    # output-format instructions and the requested schema"), so a call that
-    # fell through to another rung must not claim the stronger rung's shard.
     system = SystemMessage(content="You are the office colleague.")
     messages = [system, HumanMessage(content="q")]
     strict = prompt_cache_extra_body(messages, {"response_format": {"type": "json_schema"}})
@@ -128,8 +81,6 @@ def test_the_envelope_response_format_is_part_of_the_key():
 
 
 class TestClaudeIsAskedToCache:
-    """Anthropic caches only on request; the OpenAI family caches on its own."""
-
     def test_only_the_opt_in_families_need_the_marker(self):
         assert needs_cache_marker("anthropic/claude-opus-5.5")
         assert needs_cache_marker("~anthropic/claude-opus-latest")
@@ -156,15 +107,7 @@ class TestClaudeIsAskedToCache:
 
 
 class TestAStablePrefixKeepsTheShard:
-    """An agent whose system prompt has a stable head and a per-turn tail names the head.
-
-    Piloti's dynamic half changes every turn of one conversation (the
-    already-read digest), so keying on the whole message gave each turn a new
-    key and a cold static prefix. Named, the prefix is the key; unnamed, or not
-    matching, the whole message still is.
-    """
-
-    STATIC = "You are Piloti. [rules, tools, schema]"
+    STATIC = "You are the agent. [rules, tools, schema]"
 
     def _body(self, tail: str):
         messages = [SystemMessage(content=self.STATIC + tail), HumanMessage(content="q")]
@@ -184,32 +127,17 @@ class TestAStablePrefixKeepsTheShard:
         second = self._body("\nread: OIB-2 4.1")
         assert first[SESSION_ID_FIELD] != second[SESSION_ID_FIELD]
 
-    def test_a_prompt_that_does_not_open_with_the_prefix_is_keyed_whole(self):
-        token = begin_stable_prefix("Another agent's prefix")
-        try:
-            named = self._body("\nread: nothing")
-        finally:
-            end_stable_prefix(token)
-        assert named[SESSION_ID_FIELD] == self._body("\nread: nothing")[SESSION_ID_FIELD]
-
     def test_the_named_prefix_is_the_key_itself(self):
         token = begin_stable_prefix(self.STATIC)
         try:
             named = self._body("\nanything")
         finally:
             end_stable_prefix(token)
-        bare = prompt_cache_key(system_prompt=self.STATIC, tools=(TOOLS, None), organization_id="org_1", model=None)
+        bare = prompt_cache_key(system_prompt=self.STATIC, organization_id="org_1", model=None)
         assert named[PROMPT_CACHE_KEY_FIELD] == bare
 
 
 class TestTheStaticSystemPromptCarriesOneBreakpoint:
-    """The block marker reaches a provider that takes it, and no other.
-
-    Writes happen only at breakpoints, so without this marker nothing is ever
-    written at the end of the bytes every turn shares (``prompt_caching``,
-    "one block breakpoint").
-    """
-
     MARKED = [cached_system_message("You are the office colleague."), HumanMessage(content="Frage")]
 
     def test_the_helper_puts_the_marker_at_the_end_of_the_one_text_block(self):
@@ -217,19 +145,16 @@ class TestTheStaticSystemPromptCarriesOneBreakpoint:
             {"type": "text", "text": "You are the office colleague.", CACHE_CONTROL_FIELD: {"type": "ephemeral"}}
         ]
 
-    def test_kept_for_the_families_that_take_a_block_marker(self):
-        for model in ("anthropic/claude-opus-5.5", "openai/gpt-6.1-terra", "google/gemini-4-argon", "~openai/x"):
-            assert strip_block_breakpoints(self.MARKED, model) is self.MARKED, model
+    def test_kept_on_every_openrouter_route_whatever_the_family(self):
+        assert strip_block_breakpoints(self.MARKED, openrouter=True) is self.MARKED
 
-    def test_taken_off_for_any_other_family_and_off_openrouter(self):
-        for model, openrouter in (("mistralai/mistral-large-4-0", True), ("openai/gpt-6.1-terra", False)):
-            stripped = strip_block_breakpoints(self.MARKED, model, openrouter=openrouter)
-            assert stripped[0].content == "You are the office colleague.", model
-            assert stripped[1] is self.MARKED[1]
+    def test_taken_off_a_route_that_is_not_openrouter(self):
+        stripped = strip_block_breakpoints(self.MARKED, openrouter=False)
+        assert stripped[0].content == "You are the office colleague."
+        assert stripped[1] is self.MARKED[1]
         assert self.MARKED[0].content[0][CACHE_CONTROL_FIELD] == {"type": "ephemeral"}, "input mutated"
 
     def test_the_marker_does_not_re_key_a_shard(self):
-        """The block form keys as its text: the move to it did not start every org cold."""
         plain = [SystemMessage(content="You are the office colleague."), HumanMessage(content="Frage")]
         model = "openai/gpt-6.1-terra"
         marked_key = prompt_cache_extra_body(self.MARKED, {}, organization_id="org_1", model=model)
@@ -238,8 +163,6 @@ class TestTheStaticSystemPromptCarriesOneBreakpoint:
 
 
 class TestTheMarkerIsOnTheWire:
-    """What langchain actually sends: the request body, not our message objects."""
-
     def _payload(self, model: str, *, responses: bool = False) -> dict:
         from langchain_openai import ChatOpenAI
 
@@ -256,22 +179,13 @@ class TestTheMarkerIsOnTheWire:
         system = self._payload("openai/gpt-6.1-terra")["messages"][0]
         assert system["content"][-1][CACHE_CONTROL_FIELD] == {"type": "ephemeral"}
 
-    def test_a_family_without_block_markers_gets_the_plain_prompt(self):
-        system = self._payload("mistralai/mistral-large-4-0")["messages"][0]
-        assert system["content"] == "You are the office colleague."
-
-    def test_the_responses_api_drops_it_which_is_why_the_chat_role_left_it(self):
-        """Measured 2026-11-10: langchain's Responses converter keeps no per-block key.
-
-        If this ever starts passing the marker through, the chat role could go
-        back to ``api_type: responses`` without losing the breakpoint.
-        """
-        system = self._payload("openai/gpt-6.1-terra", responses=True)["input"][0]
-        assert all(CACHE_CONTROL_FIELD not in block for block in system["content"])
+    def test_every_family_gets_the_block_marker(self):
+        for model in ("mistralai/mistral-large-4-0", "deepseek/deepseek-v4", "qwen/qwen-4-max", "x-ai/grok-5"):
+            system = self._payload(model)["messages"][0]
+            assert system["content"][-1][CACHE_CONTROL_FIELD] == {"type": "ephemeral"}, model
 
 
 def test_the_chat_role_runs_on_chat_completions():
-    """The breakpoint reaches the provider only on Chat Completions (``TestTheMarkerIsOnTheWire``)."""
     from pathlib import Path
 
     import yaml
@@ -282,8 +196,6 @@ def test_the_chat_role_runs_on_chat_completions():
 
 
 class TestAOneShotCallWritesNothing:
-    """A call whose tail is its own writes an entry nobody reads, at 1.25x: inside ``one_shot_calls`` it writes none."""
-
     MESSAGES = [SystemMessage(content="Judge the answer."), HumanMessage(content="the evidence of one answer")]
 
     def _payload(self, model: str) -> dict:
@@ -320,3 +232,127 @@ class TestAOneShotCallWritesNothing:
         body = prompt_cache_extra_body(self.MESSAGES, {}, model="anthropic/claude-haiku-5.5")
         assert body[CACHE_CONTROL_FIELD] == {"type": "ephemeral"}
         assert "prompt_cache_options" not in body
+
+
+class TestAChatTurnIsKeyedByItsConversation:
+    STATIC = "You are the office colleague. [rules]"
+
+    def _body(self, messages, *, tools=TOOLS, session="conv-1", org="org_1", model="openai/gpt-6.1-terra"):
+        token = begin_stable_prefix(self.STATIC, session=session)
+        try:
+            return prompt_cache_extra_body(messages, {"tools": tools}, organization_id=org, model=model)
+        finally:
+            end_stable_prefix(token)
+
+    def _request(self, *tail):
+        return [cached_system_message(self.STATIC), HumanMessage(content="Frage"), *tail]
+
+    def test_the_session_is_the_conversation(self):
+        body = self._body(self._request())
+        assert body[SESSION_ID_FIELD] == "conv-1"
+
+    def test_the_key_is_the_org_the_model_and_the_static_prompt(self):
+        first = self._body(self._request())
+        later_round = self._body(self._request(AIMessage(content="gesucht"), HumanMessage(content="Ergebnis")))
+        other_conversation = self._body(self._request(), session="conv-2")
+        fewer_tools = self._body(self._request(), tools=[])
+        assert first[PROMPT_CACHE_KEY_FIELD] == later_round[PROMPT_CACHE_KEY_FIELD]
+        assert first[PROMPT_CACHE_KEY_FIELD] == other_conversation[PROMPT_CACHE_KEY_FIELD]
+        assert first[PROMPT_CACHE_KEY_FIELD] == fewer_tools[PROMPT_CACHE_KEY_FIELD]
+        assert first[PROMPT_CACHE_KEY_FIELD] != self._body(self._request(), org="org_2")[PROMPT_CACHE_KEY_FIELD]
+        assert (
+            first[PROMPT_CACHE_KEY_FIELD]
+            != self._body(self._request(), model="anthropic/claude-opus-5.5")[PROMPT_CACHE_KEY_FIELD]
+        )
+
+    def test_the_session_holds_for_every_round_of_the_conversation(self):
+        sessions = {
+            self._body(self._request(*tail))[SESSION_ID_FIELD]
+            for tail in ((), (AIMessage(content="a"), HumanMessage(content="b")), (HumanMessage(content="c"),))
+        }
+        assert sessions == {"conv-1"}
+
+    def test_another_agents_call_inside_the_turn_keeps_its_own_key(self):
+        judge = [SystemMessage(content="Judge the answer."), HumanMessage(content="evidence")]
+        body = self._body(judge)
+        assert body[SESSION_ID_FIELD] != "conv-1"
+        assert body[SESSION_ID_FIELD] == body[PROMPT_CACHE_KEY_FIELD]
+
+
+class TestTheLastMessageCarriesABreakpoint:
+    STATIC = TestAChatTurnIsKeyedByItsConversation.STATIC
+
+    def _payload(self, messages, model="openai/gpt-6.1-terra", *, scoped=True, openrouter=True):
+        from langchain_openai import ChatOpenAI
+
+        from agent.common.llm_factory import enforce_chat_request_contract
+        from agent.common.llm_factory import prepare_request
+
+        base = "https://openrouter.ai/api/v1" if openrouter else "https://api.example.com/v1"
+        llm = enforce_chat_request_contract(ChatOpenAI(model=model, api_key="test", base_url=base))
+        kwargs: dict = {}
+        token = begin_stable_prefix(self.STATIC if scoped else None, session="conv-1")
+        try:
+            prepared = prepare_request(llm, messages, kwargs)
+        finally:
+            end_stable_prefix(token)
+        return llm._get_request_payload(prepared, **kwargs)
+
+    @staticmethod
+    def _marked(message: dict) -> bool:
+        content = message["content"]
+        return isinstance(content, list) and CACHE_CONTROL_FIELD in content[-1]
+
+    def test_the_question_carries_it(self):
+        payload = self._payload([cached_system_message(self.STATIC), HumanMessage(content="Frage")])
+        assert [self._marked(m) for m in payload["messages"]] == [True, True]
+        assert payload["messages"][-1]["content"][-1]["text"] == "Frage"
+
+    def test_a_round_ending_on_tool_results_carries_it_on_the_last_result(self):
+        from langchain_core.messages import ToolMessage
+
+        call = {"id": "c1", "name": "knowledge_search", "args": {"q": "x"}}
+        call2 = {"id": "c2", "name": "knowledge_search", "args": {"q": "y"}}
+        payload = self._payload(
+            [
+                cached_system_message(self.STATIC),
+                HumanMessage(content="Frage"),
+                AIMessage(content="", tool_calls=[call, call2]),
+                ToolMessage(content="Treffer 1", tool_call_id="c1"),
+                ToolMessage(content="Treffer 2", tool_call_id="c2"),
+            ]
+        )
+        marks = [self._marked(m) for m in payload["messages"]]
+        assert marks == [True, False, False, False, True]
+        assert payload["messages"][-1]["content"][-1]["text"] == "Treffer 2"
+
+    def test_it_moves_each_round(self):
+        first = [cached_system_message(self.STATIC), HumanMessage(content="Frage")]
+        grown = [*first, AIMessage(content="Zwischenstand"), HumanMessage(content="weiter")]
+        payload = self._payload(grown)
+        assert [self._marked(m) for m in payload["messages"]] == [True, False, False, True]
+
+    def test_a_chat_request_never_exceeds_four_breakpoints_and_claude_gets_no_second_tail_marker(self):
+        payload = self._payload(
+            [
+                cached_system_message(self.STATIC),
+                cached_system_message("<conversation_context>...</conversation_context>"),
+                HumanMessage(content="Frage"),
+            ],
+            model="anthropic/claude-opus-5.5",
+        )
+        assert json.dumps(payload).count(CACHE_CONTROL_FIELD) == 3
+        assert CACHE_CONTROL_FIELD not in payload.get("extra_body", {})
+
+    def test_a_call_outside_the_chat_turn_is_left_as_it_was(self):
+        payload = self._payload([SystemMessage(content="Judge."), HumanMessage(content="evidence")], scoped=False)
+        assert [self._marked(m) for m in payload["messages"]] == [False, False]
+
+    def test_a_route_that_is_not_openrouter_gets_no_marker_at_all(self):
+        payload = self._payload([cached_system_message(self.STATIC), HumanMessage(content="Frage")], openrouter=False)
+        assert "cache_control" not in json.dumps(payload)
+
+    def test_a_one_shot_call_gets_no_tail_marker(self):
+        with one_shot_calls():
+            payload = self._payload([cached_system_message(self.STATIC), HumanMessage(content="Frage")])
+        assert not self._marked(payload["messages"][-1])

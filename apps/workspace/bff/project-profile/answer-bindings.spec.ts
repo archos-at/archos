@@ -44,8 +44,4 @@ describe('bindProjectFact', () => {
     const resolve = projectFactResolver({ facts: { building_class: { value: 'GK4', confidence: 'confirmed', source: 'onboarding', updatedAt: at } } })
     expect(resolve('building_class')).toMatchObject({ text: 'GK 4', number: 4 })
   })
-
-  it('binds nothing from a profile that does not parse', () => {
-    expect(projectFactResolver('not a profile')('state').state).toBe('missing')
-  })
 })

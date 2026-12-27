@@ -4,9 +4,12 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { MAX_DICTATION_AUDIO_BYTES, dictationFormatOf } from './contract'
-import { transcribeDictation } from './service'
+import { dictationSecondsBucket, transcribeDictation } from './service'
 
 vi.mock('@/lib/backend-proxy', () => ({ getBackendUrl: () => 'http://backend:8000' }))
+
+const { captureServer } = vi.hoisted(() => ({ captureServer: vi.fn() }))
+vi.mock('@/lib/analytics/posthog-server', () => ({ captureServer }))
 
 const session = {
   userId: 'user_1',
@@ -25,6 +28,7 @@ function backendReply(body: object, status = 200): Response {
 
 beforeEach(() => {
   fetchMock.mockReset()
+  captureServer.mockClear()
   vi.stubGlobal('fetch', fetchMock)
   vi.stubEnv('INTERNAL_API_TOKEN', 'secret')
   vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -53,16 +57,34 @@ describe('transcribeDictation', () => {
   test('sends the recording, the member and the UI language, never a fixed transcription language', async () => {
     fetchMock.mockResolvedValue(backendReply({ text: 'Prüf das Stiegenhaus, the fire rating.' }))
 
-    const result = await transcribeDictation(session, { audio: webm(), durationMs: 4200, locale: 'de' })
+    const result = await transcribeDictation(session, {
+      audio: webm(),
+      durationMs: 4200,
+      locale: 'de',
+      context: 'Kurz vorweg:',
+      part: 1,
+      previous: 'erstens die Fenster',
+    })
 
-    expect(result).toEqual({ text: 'Prüf das Stiegenhaus, the fire rating.' })
+    expect(result).toEqual({
+      text: 'Prüf das Stiegenhaus, the fire rating.',
+      transcript: 'Prüf das Stiegenhaus, the fire rating.',
+      polished: false,
+    })
     const [url, init] = fetchMock.mock.calls[0]
     expect(url).toBe('http://backend:8000/v1/dictation')
     const headers = init?.headers as Record<string, string>
     expect(headers['x-organization-id']).toBe('org_1')
     expect(headers['x-user-id']).toBe('user_1')
     const body = JSON.parse(String(init?.body))
-    expect(body).toMatchObject({ format: 'webm', duration_ms: 4200, locale: 'de' })
+    expect(body).toMatchObject({
+      format: 'webm',
+      duration_ms: 4200,
+      locale: 'de',
+      context: 'Kurz vorweg:',
+      previous: 'erstens die Fenster',
+      polish: true,
+    })
     expect(body).not.toHaveProperty('language')
     expect(Buffer.from(body.audio_base64, 'base64')).toHaveLength(16)
   })
@@ -71,6 +93,8 @@ describe('transcribeDictation', () => {
     fetchMock.mockResolvedValue(backendReply({ text: '', error: null }))
     await expect(transcribeDictation(session, { audio: webm(), durationMs: 900, locale: null })).resolves.toEqual({
       text: '',
+      transcript: '',
+      polished: false,
     })
   })
 
@@ -111,5 +135,51 @@ describe('transcribeDictation', () => {
     await expect(transcribeDictation(session, { audio: webm(), durationMs: 1000, locale: 'en' })).rejects.toMatchObject(
       { status: 502 },
     )
+  })
+})
+
+describe('dictation_used', () => {
+  test.each([
+    [null, undefined],
+    [0, 'lt10'],
+    [9_999, 'lt10'],
+    [10_000, '10to60'],
+    [60_000, '10to60'],
+    [60_001, '60to300'],
+    [300_000, '60to300'],
+    [300_001, 'gt300'],
+  ])('a recording of %s ms is bucketed as %s', (durationMs, bucket) => {
+    expect(dictationSecondsBucket(durationMs)).toBe(bucket)
+  })
+
+  test('is sent once a recording was transcribed, with the bucket and never the words', async () => {
+    fetchMock.mockResolvedValue(backendReply({ text: 'Prüf das Stiegenhaus.', polished: true }))
+
+    await transcribeDictation(session, { audio: webm(), durationMs: 25_000, locale: 'de' })
+
+    expect(captureServer).toHaveBeenCalledTimes(1)
+    expect(captureServer).toHaveBeenCalledWith({
+      event: 'dictation_used',
+      distinctId: 'user_1',
+      organizationId: 'org_1',
+      properties: { seconds_bucket: '10to60', empty: false, polished: true, part: 0, last: true },
+    })
+    expect(JSON.stringify(captureServer.mock.calls)).not.toContain('Stiegenhaus')
+  })
+
+  test('is sent without a bucket when the client reported no duration', async () => {
+    fetchMock.mockResolvedValue(backendReply({ text: '' }))
+
+    await transcribeDictation(session, { audio: webm(), durationMs: null, locale: null })
+
+    expect(captureServer.mock.calls[0][0].properties).toEqual({ seconds_bucket: undefined, empty: true, polished: false, part: 0, last: true })
+  })
+
+  test('is not sent when the transcription failed', async () => {
+    fetchMock.mockResolvedValue(backendReply({ error: 'audio_invalid' }))
+
+    await expect(transcribeDictation(session, { audio: webm(), durationMs: 3_000, locale: null })).rejects.toBeDefined()
+
+    expect(captureServer).not.toHaveBeenCalled()
   })
 })

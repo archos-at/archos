@@ -1,61 +1,56 @@
 import * as React from 'react'
-import { Check, Plus } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 
-/**
- * Classes that put a {@link CommentPin}'s square corner on the point its
- * wrapper sits at (`left`/`top` in percent): the bubble rises up and to the
- * right of the point, so it never covers the detail it marks.
- */
 export const COMMENT_PIN_ON_POINT = '-translate-y-full'
 
+export type PinTip = 'bottom-left' | 'bottom-right' | 'top-left' | 'top-right'
+
+const TIP_CORNER: Record<PinTip, string> = {
+  'bottom-left': 'rounded-bl-none',
+  'bottom-right': 'rounded-br-none',
+  'top-left': 'rounded-tl-none',
+  'top-right': 'rounded-tr-none',
+}
+
 export interface CommentPinProps extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'children'> {
-  /** The mark's running number, the handle people say aloud („Nummer 4"). Absent for a mark not yet set. */
-  number?: number
-  /** Whose mark it is, as a colour (`identityInk`, or paper ink for Piloti). */
+  number?: number | string
   color?: string
-  /** A suggestion nobody has taken over yet: a dashed ring, never the office's solid one. */
   proposed?: boolean
-  /** Resolved or dismissed: quiet, with a tick instead of the number. */
+  /** The agent found it: a dashed edge, and the pressed grey rather than its ink while it waits on the viewer. A proposal is found too. */
+  found?: boolean
   done?: boolean
-  /** The one being read: filled in its colour. */
   active?: boolean
-  /** A mark being set right now, not yet saved: a „+" where its number will be. */
   pending?: boolean
-  /**
-   * A mark of an earlier Fassung, drawn where it stood on that sheet: hollow
-   * and dotted, so it never reads as a mark of the sheet under it.
-   */
   ghost?: boolean
-  /** Its thread has news the reader has not opened: a dot on its shoulder. */
   unread?: boolean
-  /** `span` where the pin only shows (inside a row that is itself the button). */
+  /** Waits on the viewer: a person's pin fills ochre inside its ink, an agent's proposal with the pressed grey. */
+  forYou?: boolean
+  /** Outside the work the list has open: a 6 px dot at half strength that keeps the pin's fill and edge. */
+  outside?: boolean
+  onPlan?: boolean
+  tipCorner?: PinTip
+  stack?: number
   as?: 'button' | 'span'
 }
 
-/**
- * CommentPin — a mark standing on a point of a page: a speech bubble whose one
- * square corner is the point, carrying the mark's NUMBER in mono, ringed in
- * the colour of whoever set it.
- *
- * Number first, because the number is what a room says out loud in a Jour fixe
- * and what a Protokoll lists. One signal per pin: the ring is who, the dash is
- * „not yet the office's", the fill is „this one", the tick is „done", the dots
- * and the hollow face „from an earlier Fassung", the dot on its shoulder
- * „news you have not read". Nothing else rides on twenty-four pixels sitting
- * over somebody's linework.
- */
 export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(function CommentPin(
   {
     number,
     color = 'var(--paper-ink)',
     proposed,
+    found,
     done,
     active,
     pending,
     ghost,
     unread,
+    forYou,
+    outside,
+    onPlan,
+    tipCorner = 'bottom-left',
+    stack,
     as = 'button',
     className,
     style,
@@ -64,35 +59,50 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
   },
   ref
 ) {
-  const filled = active && !proposed && !ghost
-  const classes = cn(
-    'relative inline-flex size-6 items-center justify-center rounded-full rounded-bl-none font-mono text-[11px] leading-none font-semibold tabular-nums',
-    'border-2 shadow-sm transition-[scale,background-color,color] duration-snap ease-out motion-reduce:transition-none',
-    proposed && 'border-dashed',
-    done && 'opacity-60',
-    // Hollow: the sheet shows through, the number in the ring's ink.
-    ghost && 'border-dotted bg-white/45 shadow-none',
-    ghost && active && 'bg-white',
-    filled ? 'text-white' : !ghost && 'bg-white text-neutral-900',
-    as === 'button' && 'hover:scale-110',
-    active && 'scale-110 shadow-md',
-    className
-  )
+  const dashed = proposed || found
+  const waiting = forYou && !done && !ghost
+  const filled = (active || waiting) && !dashed && !ghost && !pending
+  const pressedFill = waiting && dashed
+  const corner = TIP_CORNER[tipCorner]
+  const classes = outside
+    ? cn(
+        'relative inline-flex size-1.5 rounded-full opacity-50',
+        dashed ? 'border border-dashed' : 'border-[1.5px]',
+        pressedFill ? 'bg-paper-pressed' : !filled && 'bg-white',
+        className
+      )
+    : cn(
+        'relative inline-flex h-6 min-w-6 items-center justify-center rounded-full font-mono text-[11px] leading-none font-semibold tabular-nums',
+        corner,
+        'border-2 transition-[scale,background-color,color] duration-snap ease-out motion-reduce:transition-none',
+        (stack !== undefined || Number(number) >= 100) && 'px-1',
+        dashed && 'border-dashed',
+        ghost && 'border-dotted bg-white/45 shadow-none',
+        ghost && active && 'bg-white',
+        filled ? 'text-white' : pressedFill ? 'bg-paper-pressed text-neutral-900' : !ghost && 'bg-white text-neutral-900',
+        onPlan && !ghost && 'ring-paper-ink-foreground shadow-sm ring-1',
+        as === 'button' && 'hover:scale-110',
+        active && 'scale-110 shadow-md',
+        pending && 'shadow-md',
+        className
+      )
   const pinStyle: React.CSSProperties = {
     borderColor: color,
     ...(ghost && !filled ? { color } : {}),
-    ...(filled ? { backgroundColor: color } : {}),
+    ...(filled ? { backgroundColor: waiting ? 'var(--paper-turn)' : color } : {}),
     ...style,
   }
-  const face = done ? (
+  const face = outside ? null : stack !== undefined ? (
+    `${stack}×`
+  ) : done ? (
     <Check className="size-3" strokeWidth={3} aria-hidden />
-  ) : pending ? (
-    <Plus className="size-3" strokeWidth={3} aria-hidden />
-  ) : number === undefined ? null : (
+  ) : pending || number === undefined ? null : (
     number
   )
-  // Paper ink on a white rim: the pin sits on the white sheet, in either theme.
-  const dot = unread ? (
+  const behind = stack !== undefined && !outside ? (
+    <span aria-hidden className={cn('absolute -top-[5px] -right-[5px] -z-10 size-full rounded-full border-2 bg-white', corner)} style={{ borderColor: color }} />
+  ) : null
+  const dot = unread && !outside ? (
     <span
       data-slot="comment-pin-unread"
       aria-hidden
@@ -101,7 +111,8 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
   ) : null
   if (as === 'span') {
     return (
-      <span data-slot="comment-pin" aria-hidden className={cn(classes, 'pointer-events-none')} style={pinStyle}>
+      <span data-slot="comment-pin" data-pending={pending || undefined} aria-hidden className={cn(classes, 'pointer-events-none')} style={pinStyle}>
+        {behind}
         {face}
         {dot}
       </span>
@@ -113,13 +124,17 @@ export const CommentPin = React.forwardRef<HTMLButtonElement, CommentPinProps>(f
       type={type}
       data-slot="comment-pin"
       data-active={active || undefined}
+      data-pending={pending || undefined}
       data-proposed={proposed || undefined}
       data-ghost={ghost || undefined}
       data-unread={unread || undefined}
+      data-for-you={waiting || undefined}
+      data-outside={outside || undefined}
       className={cn(classes, FOCUS_RING)}
       style={pinStyle}
       {...props}
     >
+      {behind}
       {face}
       {dot}
     </button>

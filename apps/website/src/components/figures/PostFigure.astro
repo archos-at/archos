@@ -1,0 +1,29 @@
+---
+/**
+ * A figure in a post: a picture or a drawing on the page's own ground, and below it what it is
+ * called and what it shows. Rules: packages/brand/docs/components/PostFigure.md.
+ */
+import '../../styles/brand/blocks.css';
+
+interface Props {
+  /** What the figure is called: set in ink before the caption. */
+  title?: string;
+  caption?: string;
+  /** Reaches out of the reading column; off for a drawing that needs no more room than text. */
+  wide?: boolean;
+  /** What a drawing shows, for a screen reader; a picture carries its own alternative text. */
+  alt?: string;
+}
+const { title, caption, wide = true, alt } = Astro.props;
+---
+
+<figure class:list={['ui-block ui-figure', wide && 'ui-block-wide']} aria-label={alt}>
+  <slot />
+  {
+    (title || caption) && (
+      <figcaption class="ui-block-caption">
+        {title && <strong>{title.replace(/[.?!]?$/, (end) => end || '.')}</strong>} {caption}
+      </figcaption>
+    )
+  }
+</figure>

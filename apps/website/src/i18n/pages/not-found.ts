@@ -1,8 +1,3 @@
-/**
- * Copy of the page shown for an address that does not exist, both locales, and of
- * its variant for an old address removed on purpose (status 410, see redirects.mjs).
- * `{name}` is the brand name, filled by `withName`.
- */
 const de = {
   title: 'Seite nicht gefunden',
   description: 'Diese Seite gibt es nicht oder nicht mehr.',
@@ -15,6 +10,11 @@ const de = {
     code: 'Fehler 410',
     title: 'Diese Seite gibt es nicht mehr.',
     text: 'Wir haben sie bewusst entfernt, und keine andere Seite tritt an ihre Stelle. Von der Startseite aus finden Sie alles, was {name} heute anbietet.',
+  },
+  preview: {
+    code: 'Vorschau',
+    title: 'Dieser Vorschaulink ist abgelaufen.',
+    text: 'Öffnen Sie den Beitrag im CMS noch einmal, dann zeigt die Vorschau wieder den aktuellen Stand.',
   },
   home: 'Zur Startseite',
   blog: 'Blog lesen',
@@ -33,6 +33,11 @@ const en: typeof de = {
     code: 'Error 410',
     title: 'This page no longer exists.',
     text: 'We removed it on purpose, and no other page takes its place. The home page leads to everything {name} offers today.',
+  },
+  preview: {
+    code: 'Preview',
+    title: 'This preview link has expired.',
+    text: 'Open the post in the CMS again, and the preview shows the current draft.',
   },
   home: 'Go to the home page',
   blog: 'Read the blog',

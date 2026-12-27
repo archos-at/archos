@@ -2,11 +2,15 @@
  * @vitest-environment node
  */
 import { describe, test, expect } from 'vitest'
-import { oibDisplayTitle, documentDisplayName, documentEdition, documentShortName } from './document-names'
+import {
+  oibDisplayTitle,
+  documentDisplayName,
+  documentEdition,
+  documentShortName,
+  personShortName,
+} from './document-names'
 
 describe('oibDisplayTitle — mirror of norm_registry.guess_display_title', () => {
-  // Cases lifted from the backend docstring; both sides must agree or a card's
-  // name would change when a message is reloaded from storage.
   test.each([
     ['oib-rl_2_ausgabe_mai_2023.pdf', 'OIB-Richtlinie 2, Ausgabe Mai 2023'],
     ['oib-rl_2.3_ausgabe_mai_2023.pdf', 'OIB-Richtlinie 2.3, Ausgabe Mai 2023'],
@@ -14,7 +18,6 @@ describe('oibDisplayTitle — mirror of norm_registry.guess_display_title', () =
     ['oib-rl_2_leitfaden_ausgabe_mai_2023.pdf', 'OIB-Richtlinie 2 – Leitfaden, Ausgabe Mai 2023'],
     ['erlaeuterungen_oib-rl_2_ausgabe_mai_2023.pdf', 'Erläuterungen zu OIB-Richtlinie 2, Ausgabe Mai 2023'],
     ['aenderungen_oib-rl_5_ausgabe_mai_2023.pdf', 'Änderungen zu OIB-Richtlinie 5, Ausgabe Mai 2023'],
-    // OIB-RL 2.2 is the one part oib.or.at publishes under `oib-richtlinie_`.
     ['oib-richtlinie_2.2_ausgabe_mai_2023.pdf', 'OIB-Richtlinie 2.2, Ausgabe Mai 2023'],
     [
       'erlaeuterungen-zu-oib-richtlinie_2.2_ausgabe_mai_2023.pdf',
@@ -64,7 +67,6 @@ describe('documentDisplayName', () => {
   })
 
   test('leaves a name that has no known document extension intact', () => {
-    // A hostname from the URL-scan fallback must not lose its TLD.
     expect(documentDisplayName('ris.bka.gv.at', 'ris.bka.gv.at')).toBe('ris.bka.gv.at')
     expect(documentDisplayName('Konzept_v1.2')).toBe('Konzept v1.2')
   })
@@ -74,10 +76,6 @@ describe('documentDisplayName', () => {
     expect(documentDisplayName(human)).toBe(human)
     expect(documentDisplayName(documentDisplayName('oib-rl_2_ausgabe_mai_2023.pdf'))).toBe(human)
     expect(documentDisplayName('Bauordnung für Wien')).toBe('Bauordnung für Wien')
-  })
-
-  test('empty input stays empty', () => {
-    expect(documentDisplayName('')).toBe('')
   })
 })
 
@@ -99,6 +97,23 @@ describe('documentShortName', () => {
 
   test('never returns an empty name', () => {
     expect(documentShortName('Ausgabe Mai 2023')).toBe('Ausgabe Mai 2023')
+  })
+})
+
+describe('personShortName', () => {
+  test('a corpus document is named by its title, the storage key never shows', () => {
+    expect(personShortName('oib-rl-2-2019-text-4a5eab72c567', 'OIB-Richtlinie 2, Ausgabe April 2019')).toBe(
+      'OIB-Richtlinie 2'
+    )
+    expect(personShortName('oib-rl-2-2019-text-4a5eab72c567.md', 'oib-rl-2-2019-text-4a5eab72c567')).toBeNull()
+    expect(personShortName('oib-rl-2-1-2019-text-66f337515389')).toBeNull()
+    expect(personShortName('Plan-3f9a2c1b7e4d')).toBeNull()
+  })
+
+  test('a file a person named reads as before', () => {
+    expect(personShortName('oib-rl_2_ausgabe_mai_2023.pdf')).toBe('OIB-Richtlinie 2')
+    expect(personShortName('Brandschutzkonzept.pdf')).toBe('Brandschutzkonzept')
+    expect(personShortName('')).toBeNull()
   })
 })
 

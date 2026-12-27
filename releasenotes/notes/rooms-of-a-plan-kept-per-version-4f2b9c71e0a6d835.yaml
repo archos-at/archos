@@ -1,0 +1,14 @@
+---
+# area: documents
+# date: 2026-12-10
+features:
+  - |
+    The rooms of a plan page are read once per version and kept, so opening
+    the page again shows them at once instead of reading the plan anew. A
+    page is read again on its own when its scale was calibrated differently
+    or the last reading failed.
+  - |
+    A room outline you correct is kept beside the reading, measured again,
+    and can be undone. Two people correcting the same room cannot overwrite
+    each other unseen, and when the page is read again your correction is
+    applied to the same room.

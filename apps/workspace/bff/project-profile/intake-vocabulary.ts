@@ -1,18 +1,13 @@
-/**
- * The words of the profile: labels for keys, the vocabulary a patch is checked against, and formatting an answer for display.
- */
-
+import type { Locale } from '@/i18n/config'
+import { decodePointerSegment } from './json-pointer'
 import { normalizeProfilePatchOperation } from './legacy-names'
 import type { ProjectPrimitiveValue, ProjectProfilePatchOperation } from './types'
 import { flattenIntakeQuestions, isIntakeAnswerProvided } from './intake-conditions'
 import { projectIntakeDefinitionV1 } from './intake-definition'
 import { resolveWriteTarget } from './intake-profile'
 import type { ProjectIntakeDefinition, ProjectIntakeQuestion } from './intake-types'
+import { isProcedureDateValue, procedureDateOf, procedureDateQuestion } from './intake-stages/project-basis'
 
-/**
- * Title-case a raw snake_case/space-separated profile key as a last-resort human
- * label (e.g. `high_rise_details` -> "High Rise Details").
- */
 export function humanizeProfileKey(key: string): string {
   return key
     .split('@')[0]
@@ -22,30 +17,31 @@ export function humanizeProfileKey(key: string): string {
     .join(' ')
 }
 
-/**
- * Resolve a human label for a raw profile fact/goal key (e.g. `escape_level_m`,
- * or a scoped `escape_level_m@bldg1`) from the intake question that writes it.
- */
 export function labelForProfileKey(definition: ProjectIntakeDefinition, key: string): string {
-  const base = key.split('@')[0]
-  for (const question of flattenIntakeQuestions(definition)) {
-    const target = resolveWriteTarget(question.writesTo)
-    if (target?.key === base) return question.label
+  const procedureDate = procedureDateOf(key)
+  if (procedureDate) {
+    const question = procedureDateQuestion(procedureDate)
+    return (definition.procedureDates?.find((worded) => worded.id === question.id) ?? question).label
   }
-  return humanizeProfileKey(key)
+  return questionForProfileKey(definition, key)?.label ?? humanizeProfileKey(key)
 }
 
-/**
- * Server-side vocabulary validation (defense-in-depth for the profile-patch
- * flow): reject add/replace operations whose value violates the intake question
- * that owns the key. Scoped keys (`<base>@bldg1`) resolve to their base question.
- */
+export function questionForProfileKey(definition: ProjectIntakeDefinition, key: string): ProjectIntakeQuestion | undefined {
+  const base = key.split('@')[0]
+  return flattenIntakeQuestions(definition).find((question) => resolveWriteTarget(question.writesTo)?.key === base)
+}
+
 export function validateProfilePatchVocabulary(patch: ProjectProfilePatchOperation[]): void {
   for (const operation of patch.map(normalizeProfilePatchOperation)) {
     if (operation.op === 'remove') continue
     const key = extractVocabKey(operation.path)
     if (!key) continue
-    const question = questionForKey(key)
+    const procedureDate = procedureDateOf(key)
+    if (procedureDate) {
+      assertProcedureDate(procedureDate, unwrapPatchValue(operation.value))
+      continue
+    }
+    const question = questionForProfileKey(projectIntakeDefinitionV1, key)
     if (!question) continue
     assertVocabulary(question, unwrapPatchValue(operation.value))
   }
@@ -55,7 +51,7 @@ function extractVocabKey(path: string): string | null {
   const parts = path.split('/')
   const section = parts[1]
   if (section === 'facts' || section === 'assumptions' || section === 'goals') {
-    if (parts.length === 3 && parts[2] && parts[2] !== '-') return decodeVocabSegment(parts[2])
+    if (parts.length === 3 && parts[2] && parts[2] !== '-') return decodePointerSegment(parts[2])
     if (
       section !== 'goals' &&
       parts.length === 4 &&
@@ -63,17 +59,16 @@ function extractVocabKey(path: string): string | null {
       parts[2] &&
       parts[2] !== '-'
     ) {
-      return decodeVocabSegment(parts[2])
+      return decodePointerSegment(parts[2])
     }
   }
   return null
 }
 
-function questionForKey(key: string): ProjectIntakeQuestion | undefined {
-  const base = decodeVocabSegment(key).split('@')[0]
-  return flattenIntakeQuestions(projectIntakeDefinitionV1).find(
-    (question) => resolveWriteTarget(question.writesTo)?.key === base
-  )
+function assertProcedureDate(base: Parameters<typeof isProcedureDateValue>[0], value: unknown): void {
+  if (isProcedureDateValue(base, value)) return
+  const label = procedureDateQuestion(base).label
+  throw new Error(`Invalid value for "${label}": ${JSON.stringify(value)} is not a calendar day (YYYY-MM-DD).`)
 }
 
 function unwrapPatchValue(value: unknown): unknown {
@@ -134,21 +129,16 @@ function assertVocabulary(question: ProjectIntakeQuestion, value: unknown): void
   }
 }
 
-function decodeVocabSegment(segment: string): string {
-  return segment.replaceAll('~1', '/').replaceAll('~0', '~')
-}
-
-/** Human-readable rendering of a single answer, using option labels where available. */
 export function formatIntakeAnswer(
   question: ProjectIntakeQuestion,
   answer: ProjectPrimitiveValue | undefined
 ): string {
-  // yes_no_open facts persist as booleans; render them like a boolean here.
+  const locale = question.locale ?? 'de'
   if (
     question.type === 'boolean' ||
     (question.type === 'yes_no_open' && typeof answer === 'boolean')
   ) {
-    return answer ? 'Ja' : answer === false ? 'Nein' : '—'
+    return answer === undefined || answer === null ? '—' : YES_NO[locale][answer ? 'yes' : 'no']
   }
   if (!isIntakeAnswerProvided(answer)) return '—'
 
@@ -165,11 +155,18 @@ export function formatIntakeAnswer(
     return optionLabel(answer)
   }
   if (typeof answer === 'number') {
-    // German like the rest of this answer: „18,4 m“, „1.250 m²“.
-    const number = GERMAN_NUMBER.format(answer)
+    const number = NUMBER[locale].format(answer)
     return question.unit ? `${number} ${question.unit}` : number
   }
   return String(answer)
 }
 
-const GERMAN_NUMBER = new Intl.NumberFormat('de-AT', { maximumFractionDigits: 2 })
+const NUMBER: Readonly<Record<Locale, Intl.NumberFormat>> = {
+  de: new Intl.NumberFormat('de-AT', { maximumFractionDigits: 2 }),
+  en: new Intl.NumberFormat('en', { maximumFractionDigits: 2 }),
+}
+
+const YES_NO: Readonly<Record<Locale, { yes: string; no: string }>> = {
+  de: { yes: 'Ja', no: 'Nein' },
+  en: { yes: 'Yes', no: 'No' },
+}

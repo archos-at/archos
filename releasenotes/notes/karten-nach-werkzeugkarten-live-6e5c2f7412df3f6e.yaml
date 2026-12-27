@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-27
 fixes:
   - >
     When Piloti files a draft, creates a task, gathers documents or suggests

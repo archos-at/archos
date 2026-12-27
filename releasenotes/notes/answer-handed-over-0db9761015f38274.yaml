@@ -1,0 +1,13 @@
+---
+# area: collaboration
+# date: 2026-12-22
+features:
+  - >
+    An answer in a project's chat, or one finding in it, can be handed to a
+    colleague as an open point with a due date. They find it in their inbox,
+    among the open points and on the project's start, with the answer and its
+    sources.
+fixes:
+  - >
+    A shared chat no longer says that only you see it when the office has
+    collaboration switched off.

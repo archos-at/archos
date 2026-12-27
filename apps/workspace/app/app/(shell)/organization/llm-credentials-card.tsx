@@ -1,15 +1,5 @@
 'use client'
 
-/**
- * BYOK LLM credential management (ADR-0022, admin + `byok-llm` flag).
- *
- * Shows the active credential (metadata only — the key never returns from
- * the API), the rotation/revocation history, and a form to connect or
- * rotate a key. The key is verified live against the provider before
- * anything is stored; storage is WorkOS Vault (or the local encrypted store
- * on dev deployments).
- */
-
 import { type FC, useCallback, useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { KeyRound, ShieldCheck, Trash2 } from 'lucide-react'
@@ -34,33 +24,15 @@ import { useLocale, useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
 import { organizationCopy } from '@/i18n/namespaces/organization'
 import { REPLAY_BLOCK_CLASS } from '@/lib/analytics/posthog-config'
-
-interface CredentialView {
-  id: string
-  provider: string
-  label: string
-  baseUrl: string | null
-  secretBackend: string
-  keyHint: string
-  keyFingerprint: string
-  status: string
-  createdAt: string
-  lastVerifiedAt: string | null
-  lastUsedAt: string | null
-}
+import { LLM_CREDENTIAL_PROVIDERS, type LlmCredentialProvider } from '@/lib/llm-credentials/providers'
+import type { LlmCredentialView } from '@/lib/llm-credentials/service'
 
 interface ListResponse {
-  credentials: CredentialView[]
+  credentials: LlmCredentialView[]
   mode: 'byok' | 'platform'
   secretBackend: string
 }
 
-export const PROVIDERS = ['openrouter', 'openai', 'azure-openai', 'custom'] as const
-
-/** Whether `id` is a provider the dictionary has a display name for (`byok.providers.*`). */
-export function isKnownProvider(id: string | null): id is (typeof PROVIDERS)[number] {
-  return id !== null && (PROVIDERS as readonly string[]).includes(id)
-}
 const NEEDS_BASE_URL = new Set(['azure-openai', 'custom'])
 
 export const LlmCredentialsCard: FC = () => {
@@ -71,11 +43,11 @@ export const LlmCredentialsCard: FC = () => {
   const [revokeOpen, setRevokeOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
-  const [credentials, setCredentials] = useState<CredentialView[]>([])
+  const [credentials, setCredentials] = useState<LlmCredentialView[]>([])
   const [mode, setMode] = useState<'byok' | 'platform'>('byok')
   const [secretBackend, setSecretBackend] = useState<string>('')
 
-  const [provider, setProvider] = useState<(typeof PROVIDERS)[number]>('openrouter')
+  const [provider, setProvider] = useState<LlmCredentialProvider>('openrouter')
   const [label, setLabel] = useState('')
   const [baseUrl, setBaseUrl] = useState('')
   const [apiKey, setApiKey] = useState('')
@@ -120,8 +92,6 @@ export const LlmCredentialsCard: FC = () => {
       })
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: string } | null
-        // The sentence in the reader's language leads; the provider's own
-        // words (a refused key says why) are the secondary detail.
         toast.error(t('byok.saveError'), body?.error ? { description: body.error } : undefined)
         return
       }
@@ -232,14 +202,13 @@ export const LlmCredentialsCard: FC = () => {
           <Switch
             id="byok-mode"
             checked={mode === 'byok'}
-            onCheckedChange={handleModeChange}
+            onCheckedChange={(checked) => void handleModeChange(checked)}
             disabled={busy}
             aria-label={t('byok.modeTitle')}
           />
         </Field>
       )}
 
-      {/* Active credential */}
       {active ? (
         <div className="rounded-lg border p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -254,12 +223,12 @@ export const LlmCredentialsCard: FC = () => {
               )}
             </div>
             <div className="flex items-center gap-2">
-              <Button size="sm" variant="outline" onClick={handleVerify} disabled={busy}>
+              <Button size="sm" variant="secondary" onClick={() => void handleVerify()} disabled={busy}>
                 <ShieldCheck className="size-3.5" aria-hidden /> {t('byok.verify')}
               </Button>
               <Button
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 onClick={() => setRevokeOpen(true)}
                 disabled={busy}
               >
@@ -318,18 +287,17 @@ export const LlmCredentialsCard: FC = () => {
         />
       )}
 
-      {/* Connect / rotate form */}
       <div className="flex flex-col gap-4">
         <p className="text-sm font-medium">{active ? t('byok.rotateTitle') : t('byok.connectTitle')}</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field>
             <FieldLabel>{t('byok.provider')}</FieldLabel>
-            <Select value={provider} onValueChange={(v) => setProvider(v as (typeof PROVIDERS)[number])}>
+            <Select value={provider} onValueChange={(v) => setProvider(v as LlmCredentialProvider)}>
               <SelectTrigger aria-label={t('byok.provider')}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                {PROVIDERS.map((id) => (
+                {LLM_CREDENTIAL_PROVIDERS.map((id) => (
                   <SelectItem key={id} value={id}>
                     {t(`byok.providers.${id}`)}
                   </SelectItem>
@@ -379,7 +347,7 @@ export const LlmCredentialsCard: FC = () => {
           <FieldDescription>{t('byok.apiKeyHint')}</FieldDescription>
         </Field>
         <div>
-          <Button onClick={handleConnect} disabled={busy || apiKey.trim().length < 8}>
+          <Button onClick={() => void handleConnect()} disabled={busy || apiKey.trim().length < 8}>
             {busy ? (
               <>
                 <Spinner size="xs" /> {t('byok.saving')}
@@ -393,7 +361,6 @@ export const LlmCredentialsCard: FC = () => {
         </div>
       </div>
 
-      {/* History */}
       {history.length > 0 && (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium">{t('byok.history')}</p>
@@ -406,7 +373,7 @@ export const LlmCredentialsCard: FC = () => {
                 <span>·</span>
                 <span>
                   {t('byok.revokedOn', {
-                    date: new Date(credential.createdAt).toLocaleDateString(),
+                    date: new Date(credential.createdAt).toLocaleDateString(locale),
                   })}
                 </span>
               </li>

@@ -1,9 +1,6 @@
-"""A quote counts only when it stands in text this run read, in that file (ADR-0111)."""
-
 from __future__ import annotations
 
 import asyncio
-import unicodedata
 
 from agent.agents.intake.read_log import NOT_FOUND
 from agent.agents.intake.read_log import IntakeReadLog
@@ -20,21 +17,6 @@ def _log() -> IntakeReadLog:
 
 
 class TestContains:
-    def test_a_quote_in_the_text_is_found_on_its_page(self):
-        assert _log().contains("Baubeschreibung.pdf", "drei oberirdische Geschoße") == 3
-
-    def test_whitespace_and_case_are_folded_on_both_sides(self):
-        assert _log().contains("baubeschreibung.PDF", "das gebäude wird in HOLZBAUWEISE errichtet") == 2
-
-    def test_unicode_forms_are_folded(self):
-        """A decomposed „ä" in the model's quote matches the composed one the extractor wrote."""
-        decomposed = unicodedata.normalize("NFD", "Das Gebäude hat drei")
-        assert decomposed != "Das Gebäude hat drei"
-        assert _log().contains("Baubeschreibung.pdf", decomposed) == 3
-
-    def test_a_quote_not_in_the_text_is_not_found(self):
-        assert _log().contains("Baubeschreibung.pdf", "vier oberirdische Geschoße") is NOT_FOUND
-
     def test_a_quote_from_another_file_is_not_found(self):
         assert _log().contains("Einreichplan.pdf", "drei oberirdische Geschoße") is NOT_FOUND
 

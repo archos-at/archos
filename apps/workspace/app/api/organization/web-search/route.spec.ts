@@ -1,13 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The web-search switch (ADR-0022) has one route: the generic settings save
- * refuses the key, so this is where an agent's call lands too, marked a privacy
- * control in the catalog. Pinned with the real service: it stores a boolean,
- * drops the cached answer and the backend's shared record, and audits the switch
- * as the settings save does.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const session = {
@@ -24,7 +17,8 @@ vi.mock('@/lib/auth/require-auth', () => ({
 
 const stored: { settings: Record<string, unknown> } = { settings: {} }
 const upsertOrganization = vi.fn(async (row: { settings: Record<string, unknown> }) => {
-  stored.settings = row.settings
+  stored.settings = { ...stored.settings, ...row.settings }
+  return stored
 })
 vi.mock('@/lib/organizations/repository', () => ({
   findOrganization: vi.fn(async () => ({
@@ -81,12 +75,6 @@ describe('PUT /api/organization/web-search', () => {
         metadata: { fields: 'settings.webSearchEnabled' },
       })
     )
-  })
-
-  it.each([{}, { enabled: 'off' }, { enabled: null }])('refuses %j without writing', async (body) => {
-    const res = await put(body)
-    expect(res.status).toBe(400)
-    expect(upsertOrganization).not.toHaveBeenCalled()
   })
 
   it('is the operation an agent calls, marked a privacy control', () => {

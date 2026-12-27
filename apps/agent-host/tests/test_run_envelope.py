@@ -1,21 +1,9 @@
-"""A background run acts as the person who commissioned it, by echo (ADR-0108).
-
-The job API keeps the envelope the BFF signed for the submit, only when it
-verifies for the run's requester; it travels in the encrypted payload; the
-worker injects the same bytes at claim, renews them through the BFF once they
-are an hour old, and drops them on any refusal or failure. Python never signs.
-
-The envelopes below are signed by the TEST, standing in for the BFF. The code
-under test only ever verifies.
-"""
-
 from __future__ import annotations
 
 import ast
 import base64
 import hashlib
 import hmac
-import inspect
 import json
 import math
 import os
@@ -37,11 +25,12 @@ from agent.common import orchestrator_client
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_HEADER
 from agent.project_context import REQUEST_CONTEXT_ENVELOPE_SIG_HEADER
 from agent.project_context import RequestContext
+from agent.turn.context import user_info_for
 from agent_host.jobs import access as job_access
 from agent_host.jobs import research_workflow
 from agent_host.jobs import run_envelope
 from agent_host.jobs import worker as worker_mod
-from agent_host.jobs.agent_job import run_agent_job
+from agent_host.jobs.agent_job import JobRequest
 from agent_host.jobs.event_store import EventStore
 from agent_host.jobs.run_envelope import RUN_ENVELOPE_RENEW_AFTER_MS
 from agent_host.jobs.run_envelope import capture_request_envelope
@@ -50,15 +39,13 @@ from agent_host.jobs.run_envelope import parse_renewal
 from agent_host.jobs.run_envelope import refusal_reason
 from agent_host.jobs.runner import WORKER_ENVELOPE_HEADERS
 from agent_host.jobs.runner import _inject_worker_headers
-from agent_host.jobs.runner import _run_user_info
-
-from .test_job_submit_data_sources import submit_app  # noqa: F401 - the public submit route, built once
+from agent_host.jobs.runner import _signed_request
 
 SECRET = "internal-test-token"  # noqa: S105  # pragma: allowlist secret
 REPO = Path(__file__).resolve().parents[3]
 SCHEMA_PATH = REPO / "apps" / "workspace" / "tests" / "fixtures" / "run-envelope.schema.json"
 IDENTITY = {"organization_id": "org-1", "user_id": "user-1", "project_id": "proj-1"}
-SCOPE = [{"collection": "oib_knowledge", "shelf": "base"}, {"collection": "proj_1", "shelf": "project"}]
+SCOPE = [{"collection": "base_corpus", "shelf": "base"}, {"collection": "proj_1", "shelf": "project"}]
 HOUR_MS = 60 * 60 * 1000
 
 
@@ -76,7 +63,6 @@ def _sign(
     marker: str = "submit",
     requester: dict[str, str] | None = None,
 ) -> dict[str, str]:
-    """What the BFF puts on the wire (the test plays the BFF; nothing under test signs)."""
     payload: dict[str, Any] = {"organizationId": organization_id, "userId": user_id, "projectId": "proj-1"}
     if scope is not None:
         payload["collectionScope"] = scope
@@ -134,8 +120,6 @@ class _Response:
 
 
 class _BFF:
-    """A stand-in for ``httpx.AsyncClient`` answering the renewal route."""
-
     calls: list[dict[str, Any]] = []
     answers: list[tuple[int, Any]] = []
 
@@ -148,7 +132,7 @@ class _BFF:
     async def __aexit__(self, *exc) -> None:
         return None
 
-    async def post(self, url, *, json, headers):
+    async def request(self, _method, url, *, json, headers):
         type(self).calls.append({"url": url, "json": json, "headers": headers})
         status, body = type(self).answers.pop(0) if len(type(self).answers) > 1 else type(self).answers[0]
         return _Response(status, body)
@@ -158,7 +142,7 @@ class _BFF:
 def bff():
     _BFF.calls = []
     _BFF.answers = [(500, None)]
-    with mock.patch("agent_host.jobs.run_envelope.httpx.AsyncClient", _BFF):
+    with mock.patch("agent_host.internal_api.httpx.AsyncClient", _BFF):
         yield _BFF
 
 
@@ -166,9 +150,6 @@ def _renewal(*, user_id: str = "user-1", scope: list[dict[str, str]] | None = SC
     headers = _sign(user_id=user_id, scope=scope, marker="renewed")
     issued = json.loads(base64.urlsafe_b64decode(headers[REQUEST_CONTEXT_ENVELOPE_HEADER] + "=="))["issuedAt"]
     return {**_carried(headers), "issuedAt": issued}
-
-
-# --- carry: only an envelope that speaks for the run's requester is kept -----
 
 
 class TestCapture:
@@ -198,19 +179,15 @@ class TestCapture:
         assert capture_request_envelope(Headers(_sign()), user_id="user-1") is None
 
 
-# --- carry: submit route -> encrypted payload -> worker -> injected headers ----
-
-
 def _skill_body(**overrides: Any) -> dict[str, Any]:
     body = {
         "input": "Prüfe die Fluchtwege.",
-        "output": "deep-research",
+        "output": "chat",
         "organization_id": "org-1",
         "user_id": "user-1",
         "project_id": "proj-1",
         "run_id": "run-1",
         "owner_email": "requester@example.com",
-        "collection_scope": ["oib_knowledge", "proj_1"],
     }
     body.update(overrides)
     return body
@@ -248,15 +225,13 @@ def skills_client():
 
 @pytest.fixture
 def replayed(monkeypatch) -> list[dict[str, Any]]:
-    """``run_agent_job`` with its real signature, recording what the worker replays."""
     calls: list[dict[str, Any]] = []
-    signature = inspect.signature(run_agent_job)
 
-    async def _bind_like_the_real_one(**kwargs):
-        signature.bind(**kwargs)
-        calls.append(kwargs)
+    async def _read_like_the_real_one(configure_logging, log_level, **payload):
+        JobRequest(**payload)
+        calls.append(payload)
 
-    monkeypatch.setattr(worker_mod, "run_agent_job", _bind_like_the_real_one)
+    monkeypatch.setattr(worker_mod, "run_agent_job", _read_like_the_real_one)
     monkeypatch.setattr(worker_mod.run_ownership, "take_ownership", _owns)  # ownership: test_run_ownership.py
     return calls
 
@@ -273,8 +248,6 @@ class _Slot:
 
 
 class _Attrs:
-    """The request metadata a worker writes into: ``headers`` follows ``_request.headers``."""
-
     def __init__(self) -> None:
         self._request = SimpleNamespace(headers=Headers(headers={}))
 
@@ -316,7 +289,6 @@ class TestCarriedThroughHatchet:
         sent = _sign()
         claim = await _submit_and_replay(skills_client, db_url, sent)
 
-        # In Hatchet it is inside the encrypted payload, never readable in the input.
         stored = claim["stored"]
         assert stored.startswith("enc:")
         assert sent[REQUEST_CONTEXT_ENVELOPE_SIG_HEADER] not in stored
@@ -343,26 +315,6 @@ class TestCarriedThroughHatchet:
 
         assert replayed[0]["request_envelope"] is None
         assert REQUEST_CONTEXT_ENVELOPE_HEADER not in await _inject(replayed[0])
-
-
-class TestThePublicSubmitRoute:
-    """``/v1/jobs/async/submit`` keeps an envelope only for the bearer token's own subject."""
-
-    @pytest.mark.parametrize("signed_for, kept", [("user-1", True), ("someone-else", False)])
-    async def test_it_carries_what_was_signed_for_the_caller(self, submit_app, signed_for, kept):  # noqa: F811
-        app, submitted_job, _builder = submit_app
-        sent = _sign(user_id=signed_for)
-        with TestClient(app) as client:
-            response = client.post(
-                "/v1/jobs/async/submit", json={"agent_type": "deep_researcher", "input": "q"}, headers=sent
-            )
-
-        assert response.status_code == 200
-        carried = submitted_job.await_args.kwargs["request_envelope"]
-        assert carried == (_carried(sent) if kept else None)
-
-
-# --- inject and renew ---------------------------------------------------------
 
 
 class TestRenewal:
@@ -419,8 +371,6 @@ class TestRenewal:
         assert stale[REQUEST_CONTEXT_ENVELOPE_SIG_HEADER] not in caplog.text
 
     async def test_an_unreachable_bff_keeps_the_carried_envelope_inside_its_window(self, bff):
-        # No verdict on the requester: the carried envelope still verifies, and
-        # the BFF judges every echoed call on the requester's current rights.
         bff.answers = [(503, None)]
         stale = _sign(issued_at=_now_ms() - 2 * HOUR_MS)
         headers = await envelope_headers_for_run(_carried(stale), run_id="run-1", job_id="job-1")
@@ -467,11 +417,6 @@ class TestRenewal:
 
 
 class TestTheWireContract:
-    """The client reads exactly what the BFF's zod exports, and nothing else."""
-
-    def test_the_fixture_is_where_the_contract_lives(self, schema):
-        assert {"RunEnvelopeRequest", "RunEnvelopeResponse", "RunEnvelopeError"} <= set(schema["$defs"])
-
     @pytest.mark.parametrize(
         "body",
         [
@@ -495,7 +440,6 @@ class TestTheWireContract:
         assert (parsed.header, parsed.signature) == ("h", "s")
 
     def test_the_renewal_age_is_the_bffs(self):
-        """One decision in two languages: when the worker asks is when the BFF expects to be asked."""
         source = (REPO / "apps/workspace/bff/runs/run-envelope-types.ts").read_text(encoding="utf-8")
         match = re.search(r"export const RUN_ENVELOPE_RENEW_AFTER_MS = ([\d *]+)\n", source)
         assert match, "RUN_ENVELOPE_RENEW_AFTER_MS moved; point this test at it"
@@ -509,12 +453,9 @@ class TestTheWireContract:
         assert refusal_reason({"error": "something-else", "message": "x"}) is None
 
 
-# --- echo, never sign ------------------------------------------------------------
-
-#: Every place in this tier that computes an HMAC, and why it may. A new one is a
-#: new answer to "who signs here?", and the answer for an envelope is: nobody.
 _HMAC_SITES = {
     ("packages/agent/src/agent/project_context.py", "from_envelope"),  # verifies, compare_digest
+    ("packages/agent/src/agent/common/turn_decision.py", "verify_decision"),  # verifies, compare_digest
     ("apps/agent-host/src/agent_host/auth/utils.py", "_build_pseudonymous_trace_user_id"),  # trace ids
     ("apps/agent-host/src/agent_host/auth/utils.py", "_build_pseudonymous_trace_client_id"),  # trace ids
 }
@@ -560,7 +501,6 @@ class TestNothingIsSignedInPython:
         assert not imported & {"hmac", "hashlib", "secrets"}
 
     async def test_what_is_injected_is_only_ever_bytes_the_bff_produced(self, bff):
-        """Byte identity is the proof of echo: a re-encode or a re-sign would differ."""
         sent = _sign()
         assert await envelope_headers_for_run(_carried(sent), run_id="run-1", job_id="job-1") == sent
 
@@ -572,24 +512,18 @@ class TestNothingIsSignedInPython:
 
 
 class TestTheRunKnowsWhoItIsFor:
-    """A scheduled fire submits no ``user_info``: the run's signed envelope names the person."""
-
     ANNA = {"name": "Anna Weber", "email": "anna@example.at", "organizationName": "Atelier Nord"}
 
     def test_a_run_without_user_info_is_named_from_its_envelope(self):
-        assert _run_user_info(None, _sign(requester=self.ANNA)) == {
+        assert user_info_for(_signed_request(_sign(requester=self.ANNA))) == {
             "name": "Anna Weber",
             "email": "anna@example.at",
             "office": "Atelier Nord",
         }
 
-    def test_the_user_info_a_chat_submitted_stands(self):
-        submitted = {"name": "Ben Huber", "email": "ben@example.at"}
-        assert _run_user_info(submitted, _sign(requester=self.ANNA)) is submitted
-
     def test_an_envelope_that_does_not_verify_names_nobody(self):
-        assert _run_user_info(None, _sign(requester=self.ANNA, secret="another-secret")) is None
-        assert _run_user_info(None, None) is None
+        assert user_info_for(_signed_request(_sign(requester=self.ANNA, secret="another-secret"))) is None
+        assert user_info_for(_signed_request({})) is None
 
 
 async def _owns(*_args) -> bool:

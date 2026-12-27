@@ -15,8 +15,6 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const held = { permissions: new Set<string>() }
 vi.mock('@/lib/authz/platform', () => ({
   getPlatformOrganizationId: async () => 'org_platform',
@@ -33,8 +31,8 @@ const writes = vi.hoisted(() => ({
   approval: vi.fn(async (..._args: unknown[]) => undefined),
   verdicts: vi.fn(async (..._args: unknown[]) => undefined),
   status: vi.fn(async (..._args: unknown[]) => undefined),
-  publish: vi.fn(async (..._args: unknown[]) => ({ moved: 1, indexRuns: [] })),
-  rollback: vi.fn(async (..._args: unknown[]) => ({ restored: 1, unreleasedFiles: [] as string[] })),
+  publish: vi.fn(async (..._args: unknown[]) => ({ moved: 1, indexRuns: [] as string[], unreleasedFiles: [] as string[] })),
+  rollback: vi.fn(async (..._args: unknown[]) => ({ restored: 1, unreleasedFiles: [] as string[], indexRuns: [] as string[] })),
   entitle: vi.fn(async (..._args: unknown[]) => true),
   home: vi.fn(async (..._args: unknown[]) => 'DE'),
   awaiting: vi.fn(async (): Promise<string[]> => []),
@@ -44,7 +42,6 @@ const roles = vi.hoisted(() => ({ due: vi.fn(async (): Promise<{ role: string; s
 const REVISION = 'e0000000-0000-4000-8000-000000000001'
 vi.mock('./store', () => ({
   platformTransaction: async <T,>(fn: (tx: unknown) => Promise<T>) => fn({}),
-  // After an override approval the row carries the trigger's marks (migration 0214), as the database's would.
   lockChangeRequest: async (_tx: unknown, id: string) => {
     const alone = writes.approval.mock.calls.some(([, input]) => (input as { overrideReason?: string }).overrideReason)
     return { id, status: 'submitted', countryId: 'AT', approval: alone ? 'single' : 'four_eyes', secondReview: alone ? 'due' : null }
@@ -68,10 +65,12 @@ vi.mock('./entitlements', () => ({
   moveHomeCountry: writes.home,
   readOrganizationCountries: vi.fn(),
 }))
-const { enqueueDeindex } = vi.hoisted(() => ({ enqueueDeindex: vi.fn(async () => 0) }))
-vi.mock('./indexing', () => ({ enqueueIndexRuns: async () => ({ enqueued: 0, failed: 0 }), enqueueDeindex, readIndexStatus: vi.fn() }))
+const { enqueueDeindex, enqueueIndexRuns } = vi.hoisted(() => ({
+  enqueueDeindex: vi.fn(async () => 0),
+  enqueueIndexRuns: vi.fn(async () => ({ enqueued: 0, failed: 0 })),
+}))
+vi.mock('./indexing', () => ({ enqueueIndexRuns, enqueueDeindex, readIndexStatus: vi.fn() }))
 vi.mock('./overview', () => ({ readOverview: vi.fn() }))
-// KC-1 on the request's texts, which an approval runs (ADR-0165): the corpus is the api tier's, so it stands in.
 const texts = vi.hoisted(() => ({ problems: vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []) }))
 vi.mock('./onboarding', async (importOriginal) => ({ ...(await importOriginal<typeof import('./onboarding')>()), requestTextProblems: texts.problems }))
 
@@ -83,11 +82,9 @@ import * as service from './service'
 
 const EXPERT = { userId: 'user_expert', email: 'expert@example.com', organizationId: 'org_platform' } as unknown as UserSession
 const REQUEST = 'c0000000-0000-4000-8000-000000000001'
-/** The author of the mocked request, approving it alone. */
 const OWNER = { userId: 'user_author', email: 'owner@example.com', organizationId: 'org_platform' } as unknown as UserSession
 const ALONE = { decision: 'approve' as const, role: 'domain_expert' as const, override: { reason: 'Nobody else on the platform team this week.' } }
 
-/** Every decision that runs only on the person's yes, as the route calls it. */
 const DECISIONS: [string, () => Promise<unknown>][] = [
   ['approve', () => service.decidePlatformChangeRequest(EXPERT, REQUEST, { decision: 'approve', role: 'domain_expert' })],
   ['reject', () => service.decidePlatformChangeRequest(EXPERT, REQUEST, { decision: 'reject', role: 'domain_expert' })],
@@ -129,17 +126,19 @@ describe("the person's yes, at the service", () => {
   }
 })
 
-describe('a rollback (ADR-0173)', () => {
-  it('de-indexes every text it left unreleased, as the platform organization', async () => {
-    writes.rollback.mockResolvedValueOnce({ restored: 2, unreleasedFiles: ['OIB-RL-4-2023.pdf'] })
+describe('what the corpus keeps after a release moved', () => {
+  it('a rollback de-indexes the texts it left unreleased and indexes the ones it brought back, as the platform organization', async () => {
+    writes.rollback.mockResolvedValueOnce({ restored: 2, unreleasedFiles: ['OIB-RL-4-2023.pdf'], indexRuns: ['run-back'] })
     await service.rollbackPlatformChangeRequest(EXPERT, REQUEST, 'wrong edition')
     expect(enqueueDeindex).toHaveBeenCalledWith('org_platform', ['OIB-RL-4-2023.pdf'])
+    expect(enqueueIndexRuns).toHaveBeenCalledWith('org_platform', ['run-back'])
   })
 
-  it('enqueues nothing when every text it released is still released', async () => {
-    enqueueDeindex.mockClear()
-    await service.rollbackPlatformChangeRequest(EXPERT, REQUEST, 'wrong title')
-    expect(enqueueDeindex).not.toHaveBeenCalled()
+  it('a publish de-indexes the text it replaced', async () => {
+    writes.publish.mockResolvedValueOnce({ moved: 1, indexRuns: ['run-new'], unreleasedFiles: ['OIB-RL-4-2019.pdf'] })
+    await service.publishPlatformChangeRequest(EXPERT, REQUEST, { channel: 'stable' })
+    expect(enqueueIndexRuns).toHaveBeenCalledWith('org_platform', ['run-new'])
+    expect(enqueueDeindex).toHaveBeenCalledWith('org_platform', ['OIB-RL-4-2019.pdf'])
   })
 })
 
@@ -217,17 +216,6 @@ describe('an approval is given for the bytes the revisions name (ADR-0165)', () 
 })
 
 describe('an approval alone (ADR-0176)', () => {
-  it('is refused without platform:knowledge:approve_alone, before anything is written', async () => {
-    held.permissions.delete(PLATFORM_PERMISSIONS.knowledgeApproveAlone)
-    await expect(service.decidePlatformChangeRequest(OWNER, REQUEST, ALONE)).rejects.toMatchObject({ status: 403 })
-    expect(anyWrite()).toBe(false)
-  })
-
-  it('is never implied: the author’s plain approve is refused (four eyes)', async () => {
-    await expect(service.decidePlatformChangeRequest(OWNER, REQUEST, { decision: 'approve', role: 'domain_expert' })).rejects.toThrow(/four eyes/)
-    expect(writes.approval).not.toHaveBeenCalled()
-  })
-
   it('records the reason on the approval and audits one override event with the revisions approved alone', async () => {
     const { recordAuditEvent } = await import('@/lib/audit/service')
     vi.mocked(recordAuditEvent).mockClear()

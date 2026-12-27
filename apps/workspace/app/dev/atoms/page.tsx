@@ -1,12 +1,5 @@
 'use client'
 
-/**
- * Dev preview of the workspace atoms (`ui/components/ui`), grouped by job, so
- * the brand's radius ladder reads at a glance: inline 4px, controls 6px, surfaces
- * 10px, overlays 14px, round what is round (chips, badges, avatars, dots). Fixture
- * props only, no data. Not linked from anywhere; 404s outside development.
- */
-
 import type { JSX } from 'react'
 import { useState } from 'react'
 import { ControlsSection } from './controls-section'
@@ -34,7 +27,7 @@ export default function AtomsDevPage(): JSX.Element {
         <button
           type="button"
           onClick={toggleTheme}
-          className="inline-flex h-9 items-center border border-border px-3 text-sm font-medium"
+          className="inline-flex h-9 items-center border border-border px-3 text-sm font-medium pointer-coarse:h-11"
         >
           {dark ? 'Light theme' : 'Dark theme'}
         </button>

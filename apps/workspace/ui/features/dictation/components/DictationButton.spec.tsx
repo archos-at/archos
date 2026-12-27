@@ -1,15 +1,8 @@
-/**
- * The microphone button against a fake browser: a `MediaRecorder` that records
- * whatever the test hands it, a microphone that grants or refuses, and an
- * optional level meter. What it pins is the contract with the composer: text
- * through `onTranscript`, a message through `onError`, nothing for silence.
- */
-
 import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { MAX_DICTATION_SECONDS } from '@/lib/dictation/contract'
-import { WAVE_BARS, waveHeight } from '../hooks/use-dictation'
 import { MICROPHONE_ANSWER_LIMIT_MS, STOP_LIMIT_MS } from '../lib/dictation-machine'
+import { PART_MAX_MS } from '../lib/dictation-parts'
 import { PERMISSION_QUERY_LIMIT_MS } from '../lib/recording-support'
 import { DictationButton } from './DictationButton'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -18,11 +11,8 @@ class FakeRecorder {
   static supported = ['audio/webm;codecs=opus', 'audio/webm']
   static isTypeSupported = (type: string) => FakeRecorder.supported.includes(type)
   static last: FakeRecorder | null = null
-  /** A recorder that hands over its data but never reports that it stopped. */
   static reportsStop = true
-  /** A recorder that hung outright: its stop hands over nothing either. */
   static flushesOnStop = true
-  /** What `start` was given: the timeslice. */
   static startedWith: unknown[] = []
   state: 'inactive' | 'recording' = 'inactive'
   mimeType: string
@@ -39,7 +29,6 @@ class FakeRecorder {
     this.state = 'recording'
   }
 
-  /** What a recorder with a timeslice does while it runs: hand over a piece. */
   slice(bytes: number) {
     this.ondataavailable?.({ data: new Blob([new Uint8Array(bytes)], { type: this.mimeType }) })
   }
@@ -63,7 +52,6 @@ function installBrowser() {
   vi.stubGlobal('fetch', fetchMock)
 }
 
-/** A Web Audio meter that reads `level` on every sample. */
 function installMeter(level: number) {
   class FakeAudioContext {
     state = 'running'
@@ -119,7 +107,6 @@ afterEach(() => {
   Reflect.deleteProperty(window.navigator, 'permissions')
 })
 
-/** A microphone the test answers by hand: an open permission prompt. */
 function pendingMicrophone() {
   let grant!: (granted: MediaStream) => void
   let refuse!: (error: unknown) => void
@@ -151,13 +138,47 @@ describe('DictationButton', () => {
   })
 
   test(`stops by itself after ${MAX_DICTATION_SECONDS} seconds`, async () => {
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ text: 'Lang.' })))
+    fetchMock.mockImplementation(async (_url, init) => {
+      const previous = (init?.body as FormData).get('previous')
+      return new Response(JSON.stringify({ text: previous ? `${previous} Lang.` : 'Lang.', transcript: 'Lang.' }))
+    })
     const { onTranscript } = renderButton()
 
     await recordFor(MAX_DICTATION_SECONDS * 1000 + 50)
 
-    await waitFor(() => expect(onTranscript).toHaveBeenCalledWith('Lang.'))
+    const parts = Math.ceil((MAX_DICTATION_SECONDS * 1000) / PART_MAX_MS)
+    await waitFor(() => expect(onTranscript).toHaveBeenCalledWith(Array(parts).fill('Lang.').join(' ')))
+    expect(fetchMock).toHaveBeenCalledTimes(parts)
     expect(FakeRecorder.last?.state).toBe('inactive')
+  })
+
+  test('a long recording is transcribed while the member talks, and written up once, after the draft', async () => {
+    fetchMock.mockImplementation(async (_url, init) => {
+      const form = init?.body as FormData
+      if (form.get('polish') === 'false') return new Response(JSON.stringify({ text: 'erster teil', transcript: 'erster teil' }))
+      return new Response(JSON.stringify({ text: 'Erster Teil, zweiter Teil.', transcript: 'zweiter teil' }))
+    })
+    const onTranscript = vi.fn()
+    render(
+      <DictationButton locale="de" onTranscript={onTranscript} onError={vi.fn()} readContext={() => 'Kurz vorweg:'} />,
+    )
+
+    await recordFor(PART_MAX_MS + 100)
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    expect(screen.getByTestId('dictation-recording')).toBeInTheDocument()
+    const first = fetchMock.mock.calls[0][1]?.body as FormData
+    expect(first.get('polish')).toBe('false')
+    expect(first.get('context')).toBeNull()
+
+    fireEvent.click(screen.getByTestId('dictation-recording'))
+
+    await waitFor(() => expect(onTranscript).toHaveBeenCalledWith('Erster Teil, zweiter Teil.'))
+    const second = fetchMock.mock.calls[1][1]?.body as FormData
+    expect(second.get('part')).toBe('1')
+    expect(second.get('polish')).toBeNull()
+    expect(second.get('previous')).toBe('erster teil')
+    expect(second.get('context')).toBe('Kurz vorweg:')
   })
 
   test('a silent recording is never sent and inserts nothing', async () => {
@@ -182,24 +203,6 @@ describe('DictationButton', () => {
     fireEvent.click(screen.getByTestId('dictation-recording'))
 
     await waitFor(() => expect(onTranscript).toHaveBeenCalledWith('Laut genug.'))
-  })
-
-  test('the waveform follows the microphone while recording', async () => {
-    installMeter(0.25)
-    renderButton()
-
-    await recordFor(1000)
-
-    const bars = screen.getByTestId('dictation-recording').querySelectorAll('[aria-hidden="true"] > span')
-    expect(bars).toHaveLength(WAVE_BARS)
-    // The newest sample is on the right and is a raised voice: full height.
-    expect((bars[bars.length - 1] as HTMLElement).style.transform).toBe('scaleY(1.00)')
-  })
-
-  test('wave heights: silence is flat, quiet speech still moves, loud speech caps', () => {
-    expect(waveHeight(0)).toBe(0)
-    expect(waveHeight(0.02)).toBeGreaterThan(0.25)
-    expect(waveHeight(5)).toBe(1)
   })
 
   test('a failed transcription is an inline error, never text', async () => {
@@ -239,8 +242,6 @@ describe('DictationButton', () => {
     )
   })
 
-  // A touch screen has no hover: the tooltip never shows there, and a disabled
-  // button answers a finger with nothing. Pressing it has to say why.
   test('pressing an unavailable microphone hands the reason to the composer, and records nothing', async () => {
     FakeRecorder.supported = []
     const onExplain = vi.fn()
@@ -426,18 +427,60 @@ describe('DictationButton', () => {
     expect(fetchMock).toHaveBeenCalledOnce()
     const form = fetchMock.mock.calls[0][1]?.body as FormData
     const audio = form.get('audio') as File
-    // One blob of every slice in order, typed as the recorder's container.
     expect(audio.size).toBe(1000)
     expect(audio.type).toBe('audio/webm;codecs=opus')
   })
 
   test('does not slice a recording in a container the sliced file was never measured in', async () => {
-    // Safari records MP4. Until its slices went through the transcription, it records as it always did.
     FakeRecorder.supported = ['audio/mp4']
     installMeter(0.2)
     renderButton()
 
     await recordFor(2000)
     expect(FakeRecorder.startedWith).toEqual([])
+  })
+})
+
+describe('hold to talk and discard', () => {
+  test('holding the button records, and letting go inserts', async () => {
+    fetchMock.mockResolvedValue(new Response(JSON.stringify({ text: 'Prüf das Stiegenhaus.' })))
+    const { onTranscript } = renderButton()
+
+    fireEvent.pointerDown(await screen.findByTestId('dictation-button'), { button: 0 })
+    await screen.findByTestId('dictation-recording')
+    await act(async () => {
+      vi.advanceTimersByTime(2000)
+    })
+    fireEvent.pointerUp(window)
+
+    await waitFor(() => expect(onTranscript).toHaveBeenCalledWith('Prüf das Stiegenhaus.'))
+  })
+
+  test('a quick tap keeps recording until the next press', async () => {
+    renderButton()
+
+    const button = await screen.findByTestId('dictation-button')
+    fireEvent.pointerDown(button, { button: 0 })
+    fireEvent.pointerUp(window)
+    await screen.findByTestId('dictation-recording')
+    await act(async () => {
+      vi.advanceTimersByTime(3000)
+    })
+
+    expect(screen.getByTestId('dictation-recording')).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  test('Escape discards the recording without sending it', async () => {
+    const { onTranscript, onError } = renderButton()
+
+    await recordFor(2000)
+    fireEvent.keyDown(window, { key: 'Escape' })
+
+    await screen.findByTestId('dictation-button')
+    expect(track.stop).toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(onTranscript).not.toHaveBeenCalled()
+    expect(onError).not.toHaveBeenCalled()
   })
 })

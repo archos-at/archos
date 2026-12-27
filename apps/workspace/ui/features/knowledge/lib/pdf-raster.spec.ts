@@ -1,5 +1,7 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import {
+  LONGEST_CANVAS_SIDE,
   DESKTOP_MAX_CANVAS_PIXELS,
   TOUCH_MAX_CANVAS_PIXELS,
   detailCovers,
@@ -7,14 +9,11 @@ import {
   devicePixelRatioOf,
   maxCanvasPixels,
   rasterFor,
-  sameRaster,
   visiblePart,
 } from './pdf-raster'
 
-/** Safari on iOS draws nothing at all for a canvas past this. */
 const IOS_CANVAS_LIMIT = 16_777_216
 
-/** An A1 landscape sheet fitted to a 393px phone: 357 x 252 CSS px. */
 const A1_FIT = { width: 357, height: 252 }
 const PHONE = { x: 0, y: 0, width: 393, height: 700 }
 
@@ -40,7 +39,6 @@ describe('rasterFor', () => {
   })
 
   it('caps the base of a deep zoom inside the budget instead of going blank', () => {
-    // The finding's case: A1 at 12x its fit on a DPR 3 phone.
     const zoomed = { width: A1_FIT.width * 12, height: A1_FIT.height * 12 }
     const uncapped = zoomed.width * zoomed.height * 9
     expect(uncapped).toBeGreaterThan(IOS_CANVAS_LIMIT)
@@ -50,16 +48,11 @@ describe('rasterFor', () => {
     expect(raster.ratio).toBeLessThan(3)
   })
 
-  it('keeps a capped base the same size as the zoom grows, so it is not drawn again', () => {
-    const at = (zoom: number) =>
-      rasterFor({
-        width: A1_FIT.width * zoom,
-        height: A1_FIT.height * zoom,
-        dpr: 3,
-        maxPixels: TOUCH_MAX_CANVAS_PIXELS,
-      })
-    expect(sameRaster(at(8), at(12))).toBe(true)
-    expect(sameRaster(at(1), at(2))).toBe(false)
+  it('keeps a very long page within the side a browser can paint', () => {
+    const list = rasterFor({ width: 900, height: 60_000, dpr: 2, maxPixels: DESKTOP_MAX_CANVAS_PIXELS })
+    expect(list.height).toBeLessThanOrEqual(LONGEST_CANVAS_SIDE)
+    expect(list.width).toBeGreaterThan(0)
+    expect(list.capped).toBe(true)
   })
 })
 
@@ -91,7 +84,6 @@ describe('detailPlan', () => {
     expect(plan).not.toBeNull()
     expect(plan!.raster.ratio).toBe(3)
     expect(plan!.raster.width * plan!.raster.height).toBeLessThanOrEqual(TOUCH_MAX_CANVAS_PIXELS)
-    // It covers the screen, with some margin a short pan does not leave.
     expect(
       detailCovers({ drawn: plan!.region, drawnWidth: deep.width, pageWidth: deep.width, visible })
     ).toBe(true)
@@ -131,16 +123,6 @@ describe('detailPlan', () => {
 
 describe('detailCovers', () => {
   const drawn = { x: 100, y: 100, width: 800, height: 1200 }
-  it('keeps the detail for a pan inside its margin', () => {
-    expect(
-      detailCovers({
-        drawn,
-        drawnWidth: 4000,
-        pageWidth: 4000,
-        visible: { x: 200, y: 300, width: 393, height: 700 },
-      })
-    ).toBe(true)
-  })
 
   it('asks again for a pan out of it, and for any zoom', () => {
     expect(

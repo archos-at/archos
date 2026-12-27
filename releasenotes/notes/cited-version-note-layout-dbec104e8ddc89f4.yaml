@@ -1,0 +1,7 @@
+---
+# area: agents
+# date: 2026-12-15
+fixes:
+  - >
+    In a quoted source, the note about a newer version now keeps its clock
+    symbol beside the text instead of on a line of its own.

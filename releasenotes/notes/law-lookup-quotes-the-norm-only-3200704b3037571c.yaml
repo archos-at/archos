@@ -1,0 +1,12 @@
+---
+# area: building-law
+# date: 2026-12-18
+fixes:
+  - >
+    A quoted section of an Austrian law now holds only the law's text. Before,
+    the quote could begin and end with dates and numbers from the law
+    database's page, as if they were part of the law.
+  - >
+    A section the assistant picked out of a whole law now says the day of its
+    version, like a section you name, and its footnote on the amending gazettes
+    reads as one line.

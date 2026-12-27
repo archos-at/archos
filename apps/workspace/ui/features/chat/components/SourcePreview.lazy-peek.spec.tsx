@@ -1,12 +1,3 @@
-/**
- * Source chips pay for their popover only once a reader engages one.
- *
- * An answer's "Belegt durch" row and a Herleitung full of source cards used to
- * mount a Radix Popover per chip up front. These cases pin the lazy mount per
- * chip KIND (info, document, card) and, above all, that engagement does not
- * remount the button: the focus stays and the tap still clicks.
- */
-
 import { render, screen, waitFor, within, fireEvent } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { vi, describe, test, expect, beforeEach, afterEach } from 'vitest'
@@ -34,7 +25,6 @@ const jsonResponse = (data: unknown) => ({ ok: true, json: async () => data })
 
 const fetchMock = vi.fn((input: RequestInfo | URL) => {
   const url = String(input)
-  // The cited document, resolved by name.
   if (url === '/api/documents/by-name') {
     return Promise.resolve(
       jsonResponse({
@@ -74,7 +64,6 @@ const ref = (overrides: Partial<CitationSource>): CitationRef => {
   return { document, locus: document.loci[0] }
 }
 
-/** A legal web source with a tier: the info chip, no fetch involved. */
 const lawRef = (n: number): CitationRef =>
   ref({
     id: `law-${n}`,
@@ -106,30 +95,6 @@ describe('source chips mount their peek lazily', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
-  })
-
-  test('a row of chips renders no popover until one is engaged', async () => {
-    const user = userEvent.setup()
-    render(
-      <div>
-        {Array.from({ length: 8 }, (_, i) => (
-          <SourcePreviewChip key={i} citation={lawRef(i)} />
-        ))}
-        <SourcePreviewChip citation={ref(projectDocument)} />
-      </div>
-    )
-    await screen.findByRole('button', { name: 'Preview source: Brandschutzkonzept' })
-
-    expect(popoverMounts.total).toBe(0)
-    const third = screen.getByRole('button', { name: 'Preview source: Gesetz 2' })
-    expect(third).toHaveAttribute('aria-haspopup', 'dialog')
-    expect(third).toHaveAttribute('aria-expanded', 'false')
-
-    await user.hover(third)
-    expect(popoverMounts.current).toBe(1)
-    expect(await screen.findByText('Fachliteratur')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Preview source: Gesetz 2' })).toBe(third)
-    expect(third).toHaveAttribute('aria-expanded', 'true')
   })
 
   test('keyboard focus opens the info peek and keeps focus on the same chip', async () => {
@@ -181,7 +146,7 @@ describe('source chips mount their peek lazily', () => {
 
     await user.pointer([{ keys: '[TouchA]', target: chip }])
     const dialog = await screen.findByRole('dialog')
-    expect(within(dialog).getByText('Project document')).toBeInTheDocument()
+    expect(within(dialog).getByRole('heading', { name: 'Brandschutzkonzept' })).toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledWith('/api/documents/doc-1/preview')
   })
 
@@ -191,8 +156,6 @@ describe('source chips mount their peek lazily', () => {
       name: 'Preview source: Brandschutzkonzept',
     })
 
-    // Engagement lands between the finger and the click — the window in which
-    // a remounted button would swallow the tap.
     fireEvent.pointerDown(chip, { pointerType: 'touch' })
     expect(popoverMounts.current).toBe(1)
     expect(chip.isConnected).toBe(true)

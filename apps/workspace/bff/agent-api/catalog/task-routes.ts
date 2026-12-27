@@ -1,0 +1,38 @@
+export const TASK_ROUTES = {
+  'task-get': {
+    list: 'task-list',
+    one: 'task-get',
+    runs: 'project-task-run-list',
+    run: 'task-run-get',
+    templates: 'task-template-list',
+  },
+  'task-change': {
+    delegate: 'task-delegate',
+    create: 'task-create',
+    update: 'task-update',
+    delete: 'task-delete',
+    run: 'task-run-start',
+    'run-cancel': 'task-run-cancel',
+    'run-review': 'task-run-review',
+    'template-save': 'task-template-save',
+    'template-update': 'task-template-update',
+    'template-delete': 'task-template-delete',
+  },
+  'skill-get': {
+    list: 'skill-list',
+    invocable: 'skill-invocable-list',
+    search: 'skill-search',
+    one: 'skill-get',
+    categories: 'skill-category-list',
+    review: 'skill-review',
+  },
+  'skill-change': {
+    create: 'skill-create',
+    update: 'skill-update',
+    delete: 'skill-delete',
+    'category-create': 'skill-category-create',
+    'category-update': 'skill-category-update',
+    'category-delete': 'skill-category-delete',
+    'curated-enable': 'skill-curated-set-enabled',
+  },
+} as const

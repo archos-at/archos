@@ -1,0 +1,10 @@
+---
+# area: documents
+# date: 2026-12-03
+fixes:
+  - |
+    Tapping the middle of a symbol to count it, such as a washbasin against a
+    wall, now picks that symbol instead of finding nothing.
+  - |
+    A count tells washbasins, showers and bathtubs apart from doors more
+    reliably.

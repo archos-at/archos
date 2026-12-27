@@ -1,93 +1,51 @@
 'use client'
 
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Mail } from 'lucide-react'
 import { ProjectSectionActions } from '@/components/shell/project-section-frame'
 import { createDocumentNameProbeClient } from '@/lib/documents/name-probe-client'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
 import type { DocumentLifecyclePermission } from '@/lib/documents/lifecycle-types'
+import { CadOffer, useCadOffered } from '@/features/cad'
+import { isIfcFilename } from '@/lib/bim/types'
 import { askAboutFile } from '../lib/ask-about-file'
 import type { FileShelf } from '../lib/file-shelf'
-import { usePhoneLayout } from '../hooks/use-phone-layout'
 import { projectEndpoints } from '../lib/file-shelf'
 import type { DocumentWireRow } from '../lib/file-item'
-import { useProjectDocuments } from '../hooks/use-project-documents'
+import { useDocumentUpload, type StoredUpload } from '../hooks/use-document-upload'
 import type { FolderItem } from '../file-types'
 import { FileWorkspace } from './file-workspace'
-import { MailImportAction } from './mail-import-action'
-import { MailImportDialog } from './mail-import-dialog'
-import { SearchWorkspace, ShelfSearchBack, useShelfSearchMode } from '@/features/search'
+import { useMailImports } from '../hooks/use-mail-imports'
+import { MailImportDialogView, type HandedArchives } from './mail-import-dialog'
+import { MailImportLine, mailImportOngoing } from './mail-import-line'
+import { ProjectNormNotices } from './project-norm-notices'
+import { FolderBinDialog } from './folder-bin-dialog'
+import { binHrefOf } from '../lib/bin-href'
+import { useBinParam } from '../hooks/use-bin-param'
 
-// The row and folder types live in `../file-types`; they are re-exported here
-// because this is the name every importer already uses.
 export type { FileAssignee, FileItem, FolderItem } from '../file-types'
 
 interface ProjectFileWorkspaceProps {
   projectId: string
   projectName: string
   collectionName: string
-  /**
-   * Whether the model workspace is reachable (WorkOS `ifc-models`, ADR-0046).
-   *
-   * It decides the smallest of the things the flag has been: whether the preview
-   * offers the way on to the stage. A click always opens the preview, and
-   * `?model=` always opens the stage. Off by default, because a viewer whose
-   * endpoints answer 403 is worse than no viewer.
-   */
   showModels?: boolean
-  /** Faces, Unvergeben, Zuweisen — behind the collaboration flag. */
   canCollaborate?: boolean
   currentUserId?: string
-  /**
-   * What this reader may do to a document's versions, resolved on the server
-   * (`lib/documents/lifecycle-permissions.ts`, ADR-0054). Absent means the pane
-   * shows no Freigabe section — never a guessed set.
-   */
   lifecyclePermissions?: readonly DocumentLifecyclePermission[]
-  /**
-   * The folder tree and the first page of the folder level the URL names, as
-   * the SERVER already read them, for the first paint — see {@link FileWorkspace}.
-   * `initialNextCursor` is where that level continues (null: it was the whole
-   * level); `initialFolderId` the level (null: the root, ADR-0102).
-   */
   initialFolders?: readonly FolderItem[]
   initialFiles?: readonly DocumentWireRow[]
   initialNextCursor?: string | null
   initialFolderId?: string | null
-  /**
-   * Whether this reader may change who may read and write a folder
-   * (`project:manage`, resolved on the server, ADR-0088). Shows „Zugriff…" in the
-   * folder menu; the route checks again.
-   */
+  initialPhone?: boolean
   canManageFolderAccess?: boolean
-  /**
-   * What the reader may do at the project root, as the server read it for the
-   * first paint (ADR-0088). Absent means `write`; the folder listing refreshes it.
-   * The mail import files its folder at the root, so only `write` offers it.
-   */
   initialRootAccess?: 'read' | 'write'
-  /** Whether the Outlook archive import is offered (`isMailImportEnabled`, ADR-0085). Off by default. */
   mailImportEnabled?: boolean
-  /**
-   * The E-Mail-Eingang's entry, its count and „Per E-Mail senden …“, present
-   * only for a reader who may decide the project's held mail (ADR-0137). The
-   * route composes it (`app/app/(shell)/projects/[id]/files/project-files-client.tsx`),
-   * so the documents feature never imports the inbound-mail feature
-   * (docs/contributing/module-seams.md).
-   */
   inboundMail?: FileShelf['inboundMail']
+  officeStandards?: boolean
 }
 
-/**
- * A project's Dateien: {@link FileWorkspace} over the project's shelf.
- *
- * Everything this adds is a fact about a PROJECT: the shelf's endpoints, the
- * project's chat (so a file can be asked about), collaboration, per-role folder
- * access (ADR-0088), the preview the project shell hosts, and the section header
- * the controls portal into.
- */
 export function ProjectFileWorkspace({
   projectId,
   projectName,
@@ -100,21 +58,36 @@ export function ProjectFileWorkspace({
   initialFiles,
   initialNextCursor = null,
   initialFolderId = null,
+  initialPhone = false,
   canManageFolderAccess = false,
   initialRootAccess = 'write',
   mailImportEnabled = false,
   inboundMail,
+  officeStandards = false,
 }: ProjectFileWorkspaceProps) {
   const t = useTranslations(filesCopy)
   const router = useRouter()
+  const cadOffered = useCadOffered()
   const probe = useMemo(() => createDocumentNameProbeClient(), [])
-  // The Outlook import is a button beside the upload control on a wide screen
-  // and an entry in the header's ⋯ on a phone, which has no width for a second button.
-  const phone = usePhoneLayout()
   const [mailOpen, setMailOpen] = useState(false)
   const mailOffered = mailImportEnabled && initialRootAccess === 'write'
-  // „Suche“ in place of the listing (`?mode=search`), scoped to the project and the open folder.
-  const search = useShelfSearchMode()
+  const mailImports = useMailImports(projectId, mailOffered)
+  const [handedArchives, setHandedArchives] = useState<HandedArchives | null>(null)
+  const takeMailArchives = useCallback((files: File[]) => {
+    setHandedArchives({ files, onTaken: () => setHandedArchives(null) })
+    setMailOpen(true)
+  }, [])
+  const bin = useBinParam()
+  const [awaitingNorms, setAwaitingNorms] = useState<ReadonlySet<string>>(() => new Set())
+  const onStored = useCallback(
+    (uploads: StoredUpload[]) => setAwaitingNorms((current) => new Set([...current, ...uploads.map((upload) => upload.documentId)])),
+    []
+  )
+  const onAwaited = useCallback(
+    (documentIds: readonly string[]) =>
+      setAwaitingNorms((current) => new Set([...current].filter((documentId) => !documentIds.includes(documentId)))),
+    []
+  )
 
   const shelf: FileShelf = {
     source: 'project',
@@ -124,18 +97,19 @@ export function ProjectFileWorkspace({
     collectionName,
     canManage: true,
     folderAccess: { projectId, canManage: canManageFolderAccess, initialRootAccess },
-    bin: { href: `/app/projects/${projectId}/files/bin` },
-    openPoints: { href: `/app/projects/${projectId}/files/open-points` },
+    bin: { href: binHrefOf(`/app/projects/${projectId}/files`) },
     inboundMail,
     canCollaborate,
     currentUserId,
     askAbout: (file) => askAboutFile({ projectId, file, navigate: (href) => router.push(href) }),
+    takeMailArchives: mailOffered ? takeMailArchives : undefined,
+    openMailImport: mailOffered ? () => setMailOpen(true) : undefined,
     useUpload: ({ collectionName: collection, folderId, onComplete }) =>
-      useProjectDocuments({ projectId, collectionName: collection, folderId, onComplete }),
+      useDocumentUpload({ projectId, collectionName: collection, folderId, onComplete, onStored: officeStandards ? onStored : undefined }),
     probeNames: (names) => probe.project(projectId, names),
     probeRevisions: (names, landsIn) => probe.projectRevisions(projectId, names, landsIn),
     handoverKey: projectId,
-    preview: { kind: 'store', projectName },
+    projectName,
     messages: {
       dropToUpload: t('workspace.dropToUpload'),
       ingestionComplete: (name) => t('toast.ingestionComplete', { name }),
@@ -144,48 +118,50 @@ export function ProjectFileWorkspace({
     lifecyclePermissions,
   }
 
-  if (search.active) {
-    return (
-      <>
-        <ProjectSectionActions>
-          <ShelfSearchBack onClose={search.close} label="backToFiles" />
-        </ProjectSectionActions>
-        <SearchWorkspace surface={{ kind: 'project', projectId, folderId: search.folderId }} currentUserId={currentUserId} inset autoFocus />
-      </>
-    )
-  }
 
   return (
     <>
       <FileWorkspace
         shelf={shelf}
         renderHeader={(controls) => (
-          <ProjectSectionActions>
-            {controls}
-            {mailOffered && !phone && <MailImportAction projectId={projectId} />}
-          </ProjectSectionActions>
+          <ProjectSectionActions>{controls}</ProjectSectionActions>
         )}
-        onOpenSearch={search.open}
-        moreEntries={[
-          ...(mailOffered && phone
-            ? [
-                {
-                  type: 'item' as const,
-                  id: 'mail-import',
-                  label: t('mailImport.action'),
-                  icon: Mail,
-                  onSelect: () => setMailOpen(true),
-                  testId: 'mail-import-trigger',
-                },
-              ]
-            : []),
-        ]}
         initialFolders={initialFolders}
         initialFiles={initialFiles}
         initialNextCursor={initialNextCursor}
         initialFolderId={initialFolderId}
+        initialPhone={initialPhone}
+        renderLevelNotice={({ folderId, files, revision }) => {
+          const importing = mailOffered && mailImportOngoing(mailImports)
+          const offersCad = cadOffered && files.some((file) => isIfcFilename(file.filename))
+          if (!importing && !officeStandards && !offersCad) return null
+          return (
+            <>
+              {offersCad && <CadOffer place="files" />}
+              {importing && <MailImportLine state={mailImports} onOpen={() => setMailOpen(true)} />}
+              {officeStandards && (
+                <ProjectNormNotices
+                  projectId={projectId}
+                  folderId={folderId}
+                  revision={revision}
+                  awaiting={awaitingNorms}
+                  onAwaited={onAwaited}
+                />
+              )}
+            </>
+          )
+        }}
       />
-      {mailOffered && phone && <MailImportDialog projectId={projectId} open={mailOpen} onOpenChange={setMailOpen} />}
+      <FolderBinDialog shelf={{ kind: 'project', projectId }} open={bin.open} onOpenChange={bin.setOpen} />
+      {mailOffered && (
+        <MailImportDialogView
+          projectId={projectId}
+          open={mailOpen}
+          onOpenChange={setMailOpen}
+          state={mailImports}
+          handed={handedArchives}
+        />
+      )}
     </>
   )
 }

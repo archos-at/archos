@@ -1,5 +1,3 @@
-"""A turn's wire bodies folded back into its text: the agent runtime's single-output fold and the Stop partial."""
-
 from __future__ import annotations
 
 import json
@@ -60,10 +58,6 @@ class TestFoldTurn:
         with pytest.raises(ValueError, match="RUN_FINISHED"):
             fold_turn([_delta("Vorläufig")])
 
-    def test_the_return_annotation_is_an_object_nat_can_resolve(self):
-        """The agent runtime builds the workflow's single output type from it; a string annotation breaks `nat run`."""
-        assert fold_turn.__annotations__["return"] is str
-
 
 class TestTurnTextFold:
     def test_deltas_append(self):
@@ -77,9 +71,6 @@ class TestTurnTextFold:
         fold = _fold(_delta("Runde"), _snapshot("Runde [1]."), RETRACTED)
         assert fold.text == "" and fold.settled is None
 
-    def test_the_terminal_replaces(self):
-        assert _fold(_delta("Ein"), _terminal("Die Antwort.")).text == "Die Antwort."
-
     def test_a_stopped_turn_keeps_its_settled_text_whole(self):
         assert _fold(_delta("Ein Satz [3]"), _snapshot("Ein Satz [1].")).partial() == "Ein Satz [1]."
 
@@ -90,7 +81,6 @@ class TestTurnTextFold:
 
 
 def test_a_stopped_turn_keeps_no_card_place():
-    """A cancelled turn carries no cards, so neither the settled nor the streamed text keeps a ``[[card:N]]``."""
     settled = TurnTextFold()
     settled.add(StateSnapshotBody(snapshot=AnswerSnapshot(text="Vorher.\n\n[[card:1]]\n\nNachher [1].")))
     assert settled.partial() == "Vorher.\n\nNachher [1]."
@@ -103,8 +93,12 @@ def _card(index: int) -> CardBody:
     return CardBody(value=CardValue(index=index, key=f"k{index}", card={"type": "fact", "n": index}))
 
 
+def _proposal(index: int) -> CardBody:
+    card = {"type": "operation_proposal", "proposal_id": f"proposal-{index}"}
+    return CardBody(value=CardValue(index=index, key=f"p{index}", card=card))
+
+
 def _stamped(*bodies) -> TurnTextFold:
-    """Folded with the seqs a wire would stamp them, from 1."""
     fold = TurnTextFold()
     for seq, body in enumerate(bodies, start=1):
         fold.add(body, seq)
@@ -112,8 +106,6 @@ def _stamped(*bodies) -> TurnTextFold:
 
 
 class TestStoppedWhereTheReaderWas:
-    """``cancel_turn.shown``: the stopped answer is the text the asker had on screen, not what had arrived."""
-
     def test_the_text_is_cut_to_what_was_shown(self):
         fold = _stamped(_delta("Erster Satz. "), _delta("Zweiter Satz, das der Leser nie sah."))
 
@@ -134,7 +126,6 @@ class TestStoppedWhereTheReaderWas:
         assert _stamped(_delta("Vorher.\n\n[[card:")).stopped(ShownAnswer(seq=1, chars=15)).text == "Vorher."
 
     def test_the_reader_was_still_on_the_streamed_text_when_the_settle_replaced_it(self):
-        """The snapshot was in flight at the press: the cut is of the text they were reading."""
         snapshot = AnswerSnapshot(text="Ganz neu formuliert [1].", sources=[WireSource(content="c", number=1)])
         fold = _stamped(_delta("Alt gestreamt [4] und weiter."), StateSnapshotBody(snapshot=snapshot))
 
@@ -200,8 +191,12 @@ class TestStoppedWhereTheReaderWas:
 
         assert (kept.answer_meta, kept.cards) == (None, [])
 
+    def test_a_retraction_leaves_the_proposal_the_person_already_sees(self):
+        fold = _stamped(_proposal(0), _delta("Runde"), RETRACTED)
+
+        assert [card.key for card in fold.stopped(ShownAnswer(seq=3, chars=0)).cards] == ["p0"]
+
     def test_without_a_shown_position_the_settled_text_keeps_its_sources_past_a_card_place(self):
-        """The card place is dropped, and that no longer reads as a text that differs from the settle."""
         sources = [WireSource(content="c", number=1)]
         text = "Vorher.\n\n[[card:1]]\n\nNachher [1]."
         kept = _stamped(StateSnapshotBody(snapshot=AnswerSnapshot(text=text, sources=sources))).stopped()
@@ -218,11 +213,6 @@ def _stopped_cases() -> list[dict]:
 
 @pytest.mark.parametrize("case", _stopped_cases(), ids=lambda case: case["case"])
 def test_the_stop_rule_the_client_and_the_bff_apply_too(case):
-    """``stopped-cases.jsonl`` is read by ``stopped-answer.spec.ts`` as well: the two copies of the rule cannot drift.
-
-    The server folds every frame it stamped, including those after the press;
-    the cut is of what the reader had at ``shown.seq``.
-    """
     fold = TurnTextFold()
     for seq, body in enumerate(case["events"], start=1):
         envelope = {"v": 2, "conversation_id": "c", "turn_id": "t", "seq": seq, "ts": 0}

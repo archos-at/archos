@@ -1,27 +1,21 @@
 /**
  * @vitest-environment node
  */
-/**
- * Who may knock on the agent door (ADR-0122).
- *
- * The external door's whole security argument is in these cases: a token for
- * another audience, an expired one, one without an organization, or one from an
- * organization that has not opted in gets nothing, and the 401 carries the
- * challenge an MCP client needs to start OAuth. Piloti's door is the internal
- * envelope's, unchanged.
- */
 
-import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from 'jose'
+import { closedContext } from '@/lib/conversation-context/context.fixtures'
+import { decisionOf, signDecision } from '@/lib/conversation-context/wire'
+import { SignJWT, createLocalJWKSet, errors as joseErrors, exportJWK, generateKeyPair } from 'jose'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/auth/pinned-session', () => ({ resolvePinnedRequesterSession: vi.fn() }))
+vi.mock('@/lib/auth/pinned-session', () => ({ resolveMemberSession: vi.fn(), resolvePinnedRequesterSessionStrict: vi.fn() }))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: vi.fn() }))
 
-import { resolvePinnedRequesterSession } from '@/lib/auth/pinned-session'
+import { resolveMemberSession, resolvePinnedRequesterSessionStrict } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { MEMBERSHIP_TTL_MS } from '@/lib/authz/project-membership'
 import { buildRequestContextEnvelope, REQUEST_CONTEXT_HEADER_NAMES } from '@/lib/request-context'
 import { isOrgFeatureEnabled } from '@/lib/workos/feature-flags'
+import { protectedResourceMetadata } from './mcp-config'
 import {
   ANSWER_MESSAGE_HEADER,
   type AgentPrincipal,
@@ -31,16 +25,16 @@ import {
   tokenVerifier,
 } from './principal'
 
-const DOMAIN = 'auth.piloti.test'
+const DOMAIN = 'auth.example.test'
 const ISSUER = `https://${DOMAIN}`
-const RESOURCE = 'https://app.piloti.test/api/mcp'
-const A2A_RESOURCE = 'https://app.piloti.test/api/a2a'
+const RESOURCE = 'https://app.example.test/api/mcp'
+const A2A_RESOURCE = 'https://app.example.test/api/a2a'
 const SECRET = 'internal-token-for-tests' // pragma: allowlist secret
 const KID = 'test-key'
 
 const session: AuthorizedSession = {
   userId: 'user_1',
-  email: 'a@piloti.test',
+  email: 'a@example.test',
   name: null,
   accessToken: '',
   organizationId: 'org_1',
@@ -81,11 +75,12 @@ function challengeOf(result: AgentPrincipal | AuthChallenge): AuthChallenge {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.WORKOS_AUTHKIT_DOMAIN = DOMAIN
-  process.env.MCP_RESOURCE_URL = RESOURCE
-  delete process.env.MCP_FORMER_ORIGINS
-  process.env.INTERNAL_API_TOKEN = SECRET
-  vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(session)
+  vi.stubEnv('WORKOS_AUTHKIT_DOMAIN', DOMAIN)
+  vi.stubEnv('MCP_RESOURCE_URL', RESOURCE)
+  vi.stubEnv('MCP_FORMER_ORIGINS', undefined)
+  vi.stubEnv('INTERNAL_API_TOKEN', SECRET)
+  vi.mocked(resolveMemberSession).mockResolvedValue(session)
+  vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(session)
   vi.mocked(isOrgFeatureEnabled).mockResolvedValue(true)
 })
 
@@ -95,21 +90,24 @@ describe('external agent (bearer token)', () => {
 
     expect(result).toEqual({
       actor: 'external_agent',
+      credential: 'person',
       session,
       clientId: 'client_claude',
       scopes: ['openid', 'profile'],
-      sensitiveOptIns: ['access', 'secret', 'control'],
+      sensitiveGrant: [],
     })
-    // The membership lookup is at most a minute old: a removed member's token stops working within a minute (L7).
-    expect(resolvePinnedRequesterSession).toHaveBeenCalledWith({ userId: 'user_1', email: null, organizationId: 'org_1' })
+    expect(resolveMemberSession).toHaveBeenCalledWith({ userId: 'user_1', email: null, organizationId: 'org_1' })
     expect(MEMBERSHIP_TTL_MS).toBeLessThanOrEqual(60_000)
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp', 'org_1')
   })
 
-  it('reads the organization’s opt-in per sensitivity class, each on its own', async () => {
+  it('earns the classes the organization opted into, each on its own, once the sensitive scope is enforced', async () => {
     vi.mocked(isOrgFeatureEnabled).mockImplementation(async (flag) => flag !== 'agent-mcp-secrets')
-    const result = (await resolvePrincipal(bearer(await token()), { jwks })) as AgentPrincipal
-    expect(result.sensitiveOptIns).toEqual(['access', 'control'])
+    const scoped = await token({ scope: 'openid documents:sensitive' })
+    const enforced = (await resolvePrincipal(bearer(scoped), { jwks, sensitiveScopeEnforced: true })) as AgentPrincipal
+    expect(enforced.sensitiveGrant).toEqual(['access', 'control'])
+    const unenforced = (await resolvePrincipal(bearer(scoped), { jwks })) as AgentPrincipal
+    expect(unenforced.sensitiveGrant).toEqual([])
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp-access', 'org_1')
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp-secrets', 'org_1')
     expect(isOrgFeatureEnabled).toHaveBeenCalledWith('agent-mcp-controls', 'org_1')
@@ -125,8 +123,26 @@ describe('external agent (bearer token)', () => {
     expect(response.status).toBe(401)
     expect(response.headers.get('www-authenticate')).toMatch(/^Bearer /)
     expect(response.headers.get('www-authenticate')).toContain(
-      'resource_metadata="https://app.piloti.test/.well-known/oauth-protected-resource/api/mcp"',
+      'resource_metadata="https://app.example.test/.well-known/oauth-protected-resource/api/mcp"',
     )
+  })
+
+  it('names in the challenge the scopes its metadata lists, on every door, so a client asks for the same ones either way', async () => {
+    const PLATFORM_RESOURCE = 'https://app.example.test/api/platform/mcp'
+    for (const [url, door] of [[RESOURCE, 'mcp'], [A2A_RESOURCE, 'a2a'], [PLATFORM_RESOURCE, 'platform']] as const) {
+      const listed = protectedResourceMetadata(process.env, door)?.scopes_supported?.join(' ')
+      expect(listed, door).toBeTruthy()
+      for (const request of [new Request(url, { method: 'POST' }), bearerAt(url, 'not-a-token')]) {
+        const { response } = challengeOf(await resolvePrincipal(request, { jwks }))
+        expect(response.status, door).toBe(401)
+        expect(response.headers.get('www-authenticate'), door).toContain(`scope="${listed}"`)
+      }
+    }
+  })
+
+  it('names those scopes without demanding them: a token that carries none of them still opens the door', async () => {
+    const result = await resolvePrincipal(bearer(await token({ scope: undefined })), { jwks })
+    expect(isChallenge(result) ? null : result.scopes).toEqual([])
   })
 
   it('refuses a token minted for another audience', async () => {
@@ -134,7 +150,7 @@ describe('external agent (bearer token)', () => {
       await resolvePrincipal(bearer(await token({}, { aud: 'https://other.example/api/mcp' })), { jwks }),
     )
     expect(response.status).toBe(401)
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
+    expect(resolveMemberSession).not.toHaveBeenCalled()
   })
 
   it('takes a token for the A2A door on either door: both are this server’s resources (ADR-0124)', async () => {
@@ -159,7 +175,7 @@ describe('external agent (bearer token)', () => {
   })
 
   it('keeps the platform door’s audience apart from the office doors’, both ways (ADR-0126)', async () => {
-    const PLATFORM_RESOURCE = 'https://app.piloti.test/api/platform/mcp'
+    const PLATFORM_RESOURCE = 'https://app.example.test/api/platform/mcp'
     const office = tokenVerifier(DOMAIN, ISSUER, { jwks }, 'mcp')
     const platform = tokenVerifier(DOMAIN, ISSUER, { jwks }, 'platform')
     await expect(office.verifyAccessToken(await token({}, { aud: PLATFORM_RESOURCE }))).rejects.toThrow()
@@ -171,19 +187,18 @@ describe('external agent (bearer token)', () => {
   })
 
   it('refuses a foreign audience on the A2A door too, and points it at the A2A door’s metadata', async () => {
-    for (const aud of ['https://other.example/api/a2a', 'https://other.example/api/mcp', 'https://app.piloti.test/api/other']) {
+    for (const aud of ['https://other.example/api/a2a', 'https://other.example/api/mcp', 'https://app.example.test/api/other']) {
       const { response } = challengeOf(await resolvePrincipal(bearerAt(A2A_RESOURCE, await token({}, { aud })), { jwks }))
       expect(response.status, aud).toBe(401)
       expect(response.headers.get('www-authenticate')).toContain(
-        'resource_metadata="https://app.piloti.test/.well-known/oauth-protected-resource/api/a2a"',
+        'resource_metadata="https://app.example.test/.well-known/oauth-protected-resource/api/a2a"',
       )
     }
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
+    expect(resolveMemberSession).not.toHaveBeenCalled()
   })
 
   describe('after a domain move (MCP_FORMER_ORIGINS)', () => {
     const FORMER = 'https://app.old.test'
-    /** A request on the former host, as Envoy forwards it: the pod's address, the client's host in `Host`. */
     const onFormerHost = (path: string, jwt?: string) =>
       new Request(`http://10.0.0.7:3000${path}`, {
         method: 'POST',
@@ -191,7 +206,7 @@ describe('external agent (bearer token)', () => {
       })
 
     beforeEach(() => {
-      process.env.MCP_FORMER_ORIGINS = FORMER
+      vi.stubEnv('MCP_FORMER_ORIGINS', FORMER)
     })
 
     it('takes a token an old connector holds for the former host, on either host', async () => {
@@ -221,7 +236,7 @@ describe('external agent (bearer token)', () => {
     })
 
     it('ignores an entry that is not an origin, and a host it was not told about', async () => {
-      process.env.MCP_FORMER_ORIGINS = `not a url, ftp://x.test, ${FORMER}/ignored-path`
+      vi.stubEnv('MCP_FORMER_ORIGINS', `not a url, ftp://x.test, ${FORMER}/ignored-path`)
       expect(isChallenge(await resolvePrincipal(onFormerHost('/api/mcp', await token({}, { aud: `${FORMER}/api/mcp` })), { jwks }))).toBe(false)
       const stray = await token({}, { aud: 'https://app.elsewhere.test/api/mcp' })
       expect(isChallenge(await resolvePrincipal(bearer(stray), { jwks }))).toBe(true)
@@ -254,6 +269,15 @@ describe('external agent (bearer token)', () => {
     expect(response.status).toBe(401)
   })
 
+  it.each([
+    ['no answer in time', new joseErrors.JWKSTimeout()],
+    ['a bad answer', new joseErrors.JOSEError('Expected 200 OK from the JSON Web Key Set HTTP response')],
+    ['no connection', new TypeError('fetch failed')],
+  ])('says try again, not that the token is bad, when the signing keys cannot be fetched: %s', async (_label, failure) => {
+    const keysDown = async () => Promise.reject(failure)
+    await expect(resolvePrincipal(bearer(await token()), { jwks: keysDown })).rejects.toMatchObject({ status: 503 })
+  })
+
   it('answers 403 with a clear message when the token has no organization', async () => {
     const { response } = challengeOf(await resolvePrincipal(bearer(await token({ org_id: undefined })), { jwks }))
     expect(response.status).toBe(403)
@@ -264,23 +288,23 @@ describe('external agent (bearer token)', () => {
     vi.mocked(isOrgFeatureEnabled).mockResolvedValue(false)
     const { response } = challengeOf(await resolvePrincipal(bearer(await token()), { jwks }))
     expect(response.status).toBe(403)
-    expect(resolvePinnedRequesterSession).not.toHaveBeenCalled()
+    expect(resolveMemberSession).not.toHaveBeenCalled()
   })
 
   it('answers 403 when the person is no longer a member', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
+    vi.mocked(resolveMemberSession).mockResolvedValue(null)
     const { response } = challengeOf(await resolvePrincipal(bearer(await token()), { jwks }))
     expect(response.status).toBe(403)
   })
 
   it('answers 503 while the deployment has no AuthKit domain', async () => {
-    delete process.env.WORKOS_AUTHKIT_DOMAIN
+    vi.stubEnv('WORKOS_AUTHKIT_DOMAIN', undefined)
     const { response } = challengeOf(await resolvePrincipal(bearer(await token()), { jwks }))
     expect(response.status).toBe(503)
   })
 })
 
-describe('Piloti in-product (internal token and envelope)', () => {
+describe('The in-product agent (internal token and envelope)', () => {
   function envelope(overrides: { issuedAt?: number } = {}) {
     const { header, signature } = buildRequestContextEnvelope(
       {
@@ -298,41 +322,72 @@ describe('Piloti in-product (internal token and envelope)', () => {
     }
   }
 
-  const piloti = (headers: Record<string, string>) =>
-    new Request(RESOURCE, { method: 'POST', headers: { 'x-grid-internal-token': SECRET, ...headers } })
+  const inProduct = (headers: Record<string, string>) =>
+    new Request(RESOURCE, { method: 'POST', headers: { 'x-internal-token': SECRET, ...headers } })
 
-  it('resolves a verified envelope to Piloti, with its conversation and project', async () => {
-    const result = await resolvePrincipal(piloti(envelope()), { jwks })
+  it('resolves a verified envelope to the in-product agent, with its conversation and project', async () => {
+    const headers = envelope()
+    const result = await resolvePrincipal(inProduct(headers), { jwks })
     expect(result).toEqual({
-      actor: 'piloti',
+      actor: 'agent',
+      credential: 'turn',
       session,
       clientId: null,
       scopes: [],
       conversationId: 'conv_1',
       projectId: 'proj_1',
       answerMessageId: null,
+      decision: null,
+      signedTurn: {
+        envelope: {
+          header: headers[REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT],
+          signature: headers[REQUEST_CONTEXT_HEADER_NAMES.REQUEST_CONTEXT_SIG],
+        },
+        decision: null,
+      },
     })
-    // The product itself is not an opt-in feature.
     expect(isOrgFeatureEnabled).not.toHaveBeenCalled()
   })
 
   it('reads the answer id the turn names, and ignores one that is not a uuid', async () => {
     const answer = '0b8f3c2e-5d1a-4c6b-9e7f-1a2b3c4d5e6f'
-    const named = await resolvePrincipal(piloti({ ...envelope(), [ANSWER_MESSAGE_HEADER]: answer }), { jwks })
-    expect(named).toMatchObject({ actor: 'piloti', answerMessageId: answer })
-    const junk = await resolvePrincipal(piloti({ ...envelope(), [ANSWER_MESSAGE_HEADER]: 'drop table' }), { jwks })
-    expect(junk).toMatchObject({ actor: 'piloti', answerMessageId: null })
+    const named = await resolvePrincipal(inProduct({ ...envelope(), [ANSWER_MESSAGE_HEADER]: answer }), { jwks })
+    expect(named).toMatchObject({ actor: 'agent', answerMessageId: answer })
+    const junk = await resolvePrincipal(inProduct({ ...envelope(), [ANSWER_MESSAGE_HEADER]: 'drop table' }), { jwks })
+    expect(junk).toMatchObject({ actor: 'agent', answerMessageId: null })
+  })
+
+  it('carries the turn decision the agent sends, and refuses one the BFF did not sign (ADR-0194)', async () => {
+    const decided = signDecision(decisionOf(closedContext('chat', 'conv_1'), { organizationId: 'org_1', userId: 'user_1' }, null, Date.now()), SECRET)
+    const carried = await resolvePrincipal(
+      inProduct({ ...envelope(), 'x-turn-decision': decided.header, 'x-turn-decision-signature': decided.signature }),
+      { jwks },
+    )
+    expect(carried).toMatchObject({
+      actor: 'agent',
+      decision: { conversationId: 'conv_1', kind: 'chat' },
+      signedTurn: { decision: { header: decided.header, signature: decided.signature } },
+    })
+
+    const forged = signDecision(decisionOf(closedContext('chat', 'conv_1'), { organizationId: 'org_1', userId: 'user_1' }, null, Date.now()), 'forged')
+    const { response } = challengeOf(
+      await resolvePrincipal(
+        inProduct({ ...envelope(), 'x-turn-decision': forged.header, 'x-turn-decision-signature': forged.signature }),
+        { jwks },
+      ),
+    )
+    expect(response.status).toBe(401)
   })
 
   it('refuses the service token alone', async () => {
-    const { response } = challengeOf(await resolvePrincipal(piloti({}), { jwks }))
+    const { response } = challengeOf(await resolvePrincipal(inProduct({}), { jwks }))
     expect(response.status).toBe(401)
   })
 
   it('refuses a wrong service token', async () => {
     const request = new Request(RESOURCE, {
       method: 'POST',
-      headers: { 'x-grid-internal-token': 'nope', ...envelope() },
+      headers: { 'x-internal-token': 'nope', ...envelope() },
     })
     const { response } = challengeOf(await resolvePrincipal(request, { jwks }))
     expect(response.status).toBe(403)
@@ -340,13 +395,18 @@ describe('Piloti in-product (internal token and envelope)', () => {
 
   it('refuses an envelope outside its window', async () => {
     const stale = envelope({ issuedAt: Date.now() - 7 * 60 * 60 * 1000 })
-    const { response } = challengeOf(await resolvePrincipal(piloti(stale), { jwks }))
+    const { response } = challengeOf(await resolvePrincipal(inProduct(stale), { jwks }))
     expect(response.status).toBe(401)
   })
 
+  it('resolves nobody while the membership cannot be read', async () => {
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockRejectedValue(new Error('WorkOS 503'))
+    await expect(resolvePrincipal(inProduct(envelope()), { jwks })).rejects.toThrow('WorkOS 503')
+  })
+
   it('refuses an envelope whose person has left', async () => {
-    vi.mocked(resolvePinnedRequesterSession).mockResolvedValue(null)
-    const { response } = challengeOf(await resolvePrincipal(piloti(envelope()), { jwks }))
+    vi.mocked(resolvePinnedRequesterSessionStrict).mockResolvedValue(null)
+    const { response } = challengeOf(await resolvePrincipal(inProduct(envelope()), { jwks }))
     expect(response.status).toBe(403)
   })
 })

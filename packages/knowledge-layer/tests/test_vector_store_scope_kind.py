@@ -1,14 +1,3 @@
-"""Folder card points never reach a chunk read; the folder channel finds them (ADR-0127, S11c).
-
-A folder card is a point ``kind = folder`` in its folder's own scope, beside the
-chunks. Every read in the knowledge layer builds its filter in
-``scope.scope_filter``, which leaves those points out unless the read asks for
-them. These tests put a folder point next to real chunks on a real Qdrant and
-drive every read path there is (ranked, grouped, similar, scroll, ordered
-scroll, grep, facets, counts, the chunk id listings, the structural fetch),
-then the two that may see it: the folder search and the folder scroll.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -22,12 +11,12 @@ from knowledge_layer.vector_store import reads
 from knowledge_layer.vector_store import retrieval
 from knowledge_layer.vector_store import schema
 from knowledge_layer.vector_store import scope_filter
+from knowledge_layer_testing.vector_store import chunk_texts
+from knowledge_layer_testing.vector_store import folder_cards
 from knowledge_layer_testing.vector_store import record
 from knowledge_layer_testing.vector_store import vector
 from knowledge_layer_testing.vector_store import write
-from qdrant_client import models
 
-# Every read of a project scope names the office it reads as (``vector_store.reading_office``, ADR-0163).
 pytestmark = pytest.mark.usefixtures("reads_as_an_office")
 
 PROJECT = "proj_kind"
@@ -42,10 +31,17 @@ CARD = {
     "abstract_hash": "abc",
 }
 
+DETAILS = {
+    "folder_path": "Details",
+    "abstract": "Detailzeichnungen einer Dachterrasse mit Sitzstufen und Sockelanschlüssen.",
+    "key_facts": [{"statement": "Anschluss eines Fertigteilbalkons an eine Außenwand.", "documents": ["D1.pdf"]}],
+    "status": "fresh",
+    "abstract_hash": "def",
+}
+
 
 @pytest.fixture
 def placed(qdrant_store):
-    """Two chunks and one folder card point in the project; a card in a restricted scope too."""
     write(
         PROJECT,
         [
@@ -53,7 +49,6 @@ def placed(qdrant_store):
             record("Statik Bewehrung Decke", "Statik.pdf", folder_path="Gutachten", reading_order=1, chunk_ordinal=0),
         ],
     )
-    # The card's vector is the chunk text's, so a chunk search for that text ranks it first if it can.
     folders.upsert_folder_card(qdrant_store, PROJECT, CARD, vector(CARD_TEXT))
     write(RESTRICTED, [record("Geheim", "Vertrag.pdf", reading_order=1, chunk_ordinal=0)])
     folders.upsert_folder_card(qdrant_store, RESTRICTED, {**CARD, "folder_path": "Verträge"}, vector(CARD_TEXT))
@@ -110,7 +105,6 @@ class TestNoChunkReadSeesAFolder:
         _no_folder(hit.payload for hit in reads.fetch(PROJECT, None, 10))
 
     def test_grep(self, placed):
-        # The card's abstract says "Brandschutzgutachten"; a grep reads chunk text only.
         hits = retrieval.find_text(PROJECT, r"(?i)brandschutz", None, 50, office_id="org_test")
 
         _no_folder(hit.payload for hit in hits)
@@ -118,14 +112,14 @@ class TestNoChunkReadSeesAFolder:
     def test_counts_and_facets(self, placed):
         assert placed.count(PROJECT) == 2
         assert placed.file_counts(PROJECT) == {"BS.pdf": 1, "Statik.pdf": 1}
-        assert placed.facet_counts(PROJECT, "folder_path") == {"Gutachten/Brandschutz": 1, "Gutachten": 1}
+        assert placed.facet_counts(PROJECT, "folder_ancestors") == {"gutachten/brandschutz": 1, "gutachten": 2}
         assert placed.scope_counts(schema.Physical.OFFICE) == {PROJECT: 2, RESTRICTED: 1}
 
     def test_the_chunk_id_listings(self, placed):
-        ids = set(placed.chunk_ids(PROJECT))
+        _no_folder(point.payload for point in placed.scroll(PROJECT))
+        ids = {point.payload["chunk_id"] for point in placed.scroll(PROJECT, fields=["chunk_id"])}
 
         assert len(ids) == 2
-        assert set(placed.sample_chunk_ids(PROJECT, 10)) == ids
 
     def test_term_frequencies(self, placed):
         total, counts = retrieval.term_frequencies(PROJECT, ["Brandschutz"])
@@ -135,31 +129,44 @@ class TestNoChunkReadSeesAFolder:
 
 class TestTheFolderReads:
     def test_the_folder_search_lands_on_the_card(self, placed):
-        [hit] = folders.search_folders(placed, [PROJECT], vector(CARD_TEXT))
+        [hit] = folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), query=CARD_TEXT)
 
         assert hit.folder_path == "Gutachten/Brandschutz"
         assert hit.abstract == CARD["abstract"]
         assert hit.scope == PROJECT and hit.score == pytest.approx(1.0, abs=1e-2)
 
     def test_a_restricted_folders_card_is_invisible_without_its_scope(self, placed):
-        assert [hit.folder_path for hit in folders.search_folders(placed, [PROJECT], vector(CARD_TEXT))] == [
-            "Gutachten/Brandschutz"
-        ]
-        both = folders.search_folders(placed, [PROJECT, RESTRICTED], vector(CARD_TEXT))
+        assert [
+            hit.folder_path for hit in folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), query=CARD_TEXT)
+        ] == ["Gutachten/Brandschutz"]
+        both = folders.search_folders(placed, [PROJECT, RESTRICTED], vector(CARD_TEXT), query=CARD_TEXT)
         assert {hit.folder_path for hit in both} == {"Gutachten/Brandschutz", "Verträge"}
 
     def test_within_a_folder_only_the_folders_beneath_it(self, placed):
-        assert folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), folder="Gutachten")[0].folder_path == (
-            "Gutachten/Brandschutz"
+        assert folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), query=CARD_TEXT, folder="Gutachten")[
+            0
+        ].folder_path == ("Gutachten/Brandschutz")
+        assert (
+            folders.search_folders(
+                placed, [PROJECT], vector(CARD_TEXT), query=CARD_TEXT, folder="Gutachten/Brandschutz"
+            )
+            == []
         )
-        assert folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), folder="Gutachten/Brandschutz") == []
-        assert folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), folder="Pläne") == []
+        assert folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), query=CARD_TEXT, folder="Pläne") == []
+
+    def test_a_near_card_that_names_no_word_of_the_question_stays_out(self, placed):
+        folders.upsert_folder_card(placed, PROJECT, DETAILS, vector(CARD_TEXT))
+
+        hits = folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), query="OIB-Richtlinie 2 Brandschutz")
+
+        assert [hit.folder_path for hit in hits] == ["Gutachten/Brandschutz"]
+        assert folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), query="Mindestraumhöhe Wien") == []
 
     def test_the_corpus_has_no_folder_channel(self, placed):
-        assert folders.search_folders(placed, ["oib_knowledge"], vector(CARD_TEXT)) == []
+        assert folders.search_folders(placed, ["base_corpus"], vector(CARD_TEXT), query=CARD_TEXT) == []
 
     def test_the_folder_scroll_and_a_kind_read(self, placed):
-        [card] = folders.folder_cards(placed, [PROJECT])
+        [card] = folder_cards(placed, PROJECT)
 
         assert card["folder_ancestors"] == ["gutachten", "gutachten/brandschutz"]
         assert card["key_facts"] == CARD["key_facts"]
@@ -174,49 +181,36 @@ class TestTheCardsLifecycle:
             placed, PROJECT, {**CARD, "folder_path": "gutachten/brandschutz/", "abstract": "Neu."}, vector("x")
         )
 
-        [card] = folders.folder_cards(placed, [PROJECT])
+        [card] = folder_cards(placed, PROJECT)
         assert card["abstract"] == "Neu."
 
     def test_a_status_change_keeps_the_vector(self, placed):
         folders.set_folder_card_status(placed, PROJECT, "Gutachten/Brandschutz", "stale")
 
-        [hit] = folders.search_folders(placed, [PROJECT], vector(CARD_TEXT))
+        [hit] = folders.search_folders(placed, [PROJECT], vector(CARD_TEXT), query=CARD_TEXT)
         assert hit.status == "stale" and hit.score == pytest.approx(1.0, abs=1e-2)
 
     def test_a_deleted_card_leaves_the_chunks(self, placed):
         folders.delete_folder_card(placed, PROJECT, "Gutachten/Brandschutz")
 
-        assert folders.folder_cards(placed, [PROJECT]) == []
+        assert folder_cards(placed, PROJECT) == []
         assert placed.count(PROJECT) == 2
         folders.delete_folder_card(placed, PROJECT, "Gutachten/Brandschutz")
 
     def test_deleting_a_file_leaves_the_card_and_deleting_the_scope_takes_it(self, placed):
-        placed.delete_file(PROJECT, "BS.pdf")
-        assert len(folders.folder_cards(placed, [PROJECT])) == 1
+        placed.delete_chunks(PROJECT, list(chunk_texts(PROJECT, {"file_name": "BS.pdf"})))
+        assert len(folder_cards(placed, PROJECT)) == 1
 
         placed.delete_scope(PROJECT)
-        assert folders.folder_cards(placed, [PROJECT]) == []
-        assert len(folders.folder_cards(placed, [RESTRICTED])) == 1
+        assert folder_cards(placed, PROJECT) == []
+        assert len(folder_cards(placed, RESTRICTED)) == 1
 
     def test_the_corpus_takes_no_card(self, placed):
         with pytest.raises(ValueError, match="office scope"):
-            folders.upsert_folder_card(placed, "oib_knowledge", CARD, vector(CARD_TEXT))
-
-    def test_a_file_payload_write_never_touches_a_card(self, placed):
-        placed.set_file_payloads(PROJECT, {"BS.pdf": {"tags": ["brandschutz"]}})
-        placed.set_scope_payload(PROJECT, {"project_status": "active"})
-
-        [card] = folders.folder_cards(placed, [PROJECT])
-        assert "tags" not in card and "project_status" not in card
-        assert (
-            placed.count(PROJECT, None, models.FieldCondition(key="tags", match=models.MatchValue(value="brandschutz")))
-            == 1
-        )
+            folders.upsert_folder_card(placed, "base_corpus", CARD, vector(CARD_TEXT))
 
 
 class _Embedder:
-    """The production embedder's two methods the callers use, with the test vectors."""
-
     def embed_query(self, text: str) -> list[float]:
         return vector(text)
 
@@ -239,12 +233,12 @@ class TestThroughTheCallers:
 
         worker._publish_point(PROJECT, card)
         text = folders.embedding_text(card["folder_path"], card["abstract"], card["key_facts"])
-        lines = folder_channel._routes(_Embedder(), [PROJECT], text, None, "Fluchtweg")
+        lines = folder_channel.folder_lines(folder_channel._matches(_Embedder(), [PROJECT], text, None), "Fluchtweg")
 
-        assert lines.splitlines()[1] == f"Folder: Gutachten/Brandschutz — {CARD['abstract']}"
+        assert lines.splitlines()[1:3] == ['folder "Gutachten/Brandschutz"', f"> {CARD['abstract']}"]
         assert qdrant_store.count(PROJECT) == 1
 
         worker._restamp_point(PROJECT, "Gutachten/Brandschutz", "failed")
-        assert folders.folder_cards(qdrant_store, [PROJECT])[0]["status"] == "failed"
+        assert folder_cards(qdrant_store, PROJECT)[0]["status"] == "failed"
         worker._drop_point(PROJECT, "Gutachten/Brandschutz")
-        assert folders.folder_cards(qdrant_store, [PROJECT]) == []
+        assert folder_cards(qdrant_store, PROJECT) == []

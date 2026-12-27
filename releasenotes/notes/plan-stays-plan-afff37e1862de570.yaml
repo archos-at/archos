@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-15
+fixes:
+  - |
+    In the Grundriss of an IFC model, "Ganzes Modell einpassen" and picking another storey now keep the plan seen from above, the same way round.
+    Before, the button tipped it into a 3D view, and coming back to the plan could turn it a quarter.

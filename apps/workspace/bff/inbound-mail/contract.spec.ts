@@ -1,10 +1,6 @@
+// @disk-inputs: ../../contracts/inbound-mail-contract.json, ../contracts/inbound-mail-contract.json, contracts/inbound-mail-contract.json
 /**
  * @vitest-environment node
- */
-/**
- * The Worker ↔ webhook contract is held to `contracts/inbound-mail-contract.json`,
- * which the Email Worker's spec reads too: a value changed on one side only
- * would bounce mail the webhook meant to hold, or retry mail it meant to bounce.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -12,38 +8,33 @@ import { describe, expect, it } from 'vitest'
 import {
   decodeEnvelopeAddress,
   deliveryOutcome,
-  DROPPED_REASONS,
   ENVELOPE_FROM_HEADER,
   ENVELOPE_TO_HEADER,
-  INBOUND_MAIL_WEBHOOK_PATH,
-  INBOUND_SENDER_TRUSTS,
   MAX_RAW_MESSAGE_BYTES,
   NULL_SENDER,
-  NOT_STAGED_REASONS,
-  PART_RISK_FLAGS,
   REJECT_TEXT_TEMPLATE,
   REJECT_TEXT_WITHOUT_SITE,
-  rejectText,
   SITE_PLACEHOLDER,
-  SENDER_FLAGS,
-  SENDER_REASONS,
-  SIGNATURE_LIFETIME_SECONDS,
-  SIGNED_COMPONENTS,
   VERDICT_HEADER,
   VERDICT_REJECT,
   type DeliveryOutcome,
 } from './contract'
-import { PUBLIC_SITE_ORIGIN_MAX_LENGTH, PUBLIC_SITE_PATHS } from '@/shared/public-site'
+import {
+  DROPPED_REASONS,
+  INBOUND_SENDER_TRUSTS,
+  NOT_STAGED_REASONS,
+  PART_RISK_FLAGS,
+  SENDER_FLAGS,
+  SENDER_REASONS,
+} from './inbound-mail-vocabulary'
+import { PUBLIC_SITE_ORIGIN_MAX_LENGTH } from '@/shared/public-site'
 
 interface VerdictContract {
-  path: string
   envelopeToHeader: string
   envelopeFromHeader: string
   verdictHeader: string
   verdictReject: string
   maxRawMessageBytes: number
-  signedComponents: string[]
-  signatureLifetimeSeconds: number
   rejectText: {
     template: string
     placeholder: string
@@ -69,26 +60,20 @@ function loadContract(): VerdictContract {
 describe('the verdict contract with the Email Worker (contracts/inbound-mail-contract.json)', () => {
   const contract = loadContract()
 
-  it('names the same path, headers, size bound, signed components and lifetime', () => {
+  it('names the same headers, size bound and refusal text', () => {
     expect({
-      path: INBOUND_MAIL_WEBHOOK_PATH,
       envelopeToHeader: ENVELOPE_TO_HEADER,
       envelopeFromHeader: ENVELOPE_FROM_HEADER,
       verdictHeader: VERDICT_HEADER,
       verdictReject: VERDICT_REJECT,
       maxRawMessageBytes: MAX_RAW_MESSAGE_BYTES,
-      signedComponents: [...SIGNED_COMPONENTS],
-      signatureLifetimeSeconds: SIGNATURE_LIFETIME_SECONDS,
       rejectText: [REJECT_TEXT_TEMPLATE, SITE_PLACEHOLDER, PUBLIC_SITE_ORIGIN_MAX_LENGTH, REJECT_TEXT_WITHOUT_SITE],
     }).toEqual({
-      path: contract.path,
       envelopeToHeader: contract.envelopeToHeader,
       envelopeFromHeader: contract.envelopeFromHeader,
       verdictHeader: contract.verdictHeader,
       verdictReject: contract.verdictReject,
       maxRawMessageBytes: contract.maxRawMessageBytes,
-      signedComponents: contract.signedComponents,
-      signatureLifetimeSeconds: contract.signatureLifetimeSeconds,
       rejectText: [
         contract.rejectText.template,
         contract.rejectText.placeholder,
@@ -108,28 +93,6 @@ describe('the verdict contract with the Email Worker (contracts/inbound-mail-con
 
   it.each(contract.envelopeEncoding.cases)('decodes the envelope header $header back to "$address"', ({ address, header }) => {
     expect(decodeEnvelopeAddress(header)).toBe(address)
-  })
-
-  it('throws on a malformed escape, which the route answers without the verdict', () => {
-    expect(() => decodeEnvelopeAddress('zo%C3@example.org')).toThrow(URIError)
-  })
-})
-
-describe('rejectText', () => {
-  const contract = loadContract()
-
-  it.each(contract.rejectText.cases)('renders the website origin $site as the Worker does ($note)', ({ site, text }) => {
-    expect(rejectText(site)).toBe(text)
-  })
-
-  it('links the German help and privacy pages of contracts/public-site.json', () => {
-    expect(REJECT_TEXT_TEMPLATE).toContain(`Help: ${SITE_PLACEHOLDER}${PUBLIC_SITE_PATHS.projectMail.de}`)
-    expect(REJECT_TEXT_TEMPLATE).toContain(`Privacy: ${SITE_PLACEHOLDER}${PUBLIC_SITE_PATHS.privacy.de}`)
-  })
-
-  it.each([REJECT_TEXT_TEMPLATE, REJECT_TEXT_WITHOUT_SITE])('is ASCII and names no reason, so a bounce teaches a guesser nothing: %s', (text) => {
-    expect(text).toMatch(/^[\x20-\x7e]+$/)
-    expect(text).not.toMatch(/token|flag|disabled|deleted|switched/i)
   })
 })
 

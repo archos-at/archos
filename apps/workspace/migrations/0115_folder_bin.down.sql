@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0114: no Papierkorb, and a legal hold no longer names a folder.
 --
 -- Refuses while the bin holds anything. An older build has no bin: it would

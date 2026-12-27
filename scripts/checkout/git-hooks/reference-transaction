@@ -1,0 +1,11 @@
+#!/bin/sh
+[ "$1" = prepared ] || exit 0
+[ -n "${CLAUDECODE:-}" ] || [ "$(git worktree list 2>/dev/null | wc -l)" -gt 1 ] || exit 0
+while read -r old new ref; do
+  [ "$ref" = refs/stash ] || continue
+  case "$new" in *[!0]*) ;; *) continue ;; esac
+  [ -n "${ALLOW_STASH:-}" ] && continue
+  echo "git stash is refused here: it takes every writer's uncommitted edits, and all worktrees share one stash. Your files are untouched. To read a baseline: git show HEAD:<path>, or git worktree add <directory> origin/develop && (cd <directory> && task setup). To stash your own checkout anyway: ALLOW_STASH=1 git stash" >&2
+  exit 1
+done
+exit 0

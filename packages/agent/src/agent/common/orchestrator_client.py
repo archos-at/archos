@@ -1,25 +1,13 @@
-"""The one Hatchet client of this process (ADR-0150).
-
-Background work runs on Hatchet, which replaced our own Postgres claim queues.
-
-Only the thin layer that registers a tier's tasks imports this module. The
-pipeline's step functions never import ``hatchet_sdk``: that keeps the
-orchestrator replaceable (Temporal is the documented exit).
-
-The connection is the SDK's own configuration, read from its standard
-environment variables (``HATCHET_CLIENT_TOKEN``, ``HATCHET_CLIENT_HOST_PORT``,
-``HATCHET_CLIENT_TLS_STRATEGY``, ``HATCHET_CLIENT_NAMESPACE``), so nothing here
-re-implements it.
-"""
-
 from __future__ import annotations
 
 import logging
 import threading
 from collections.abc import Callable
-from concurrent.futures import ThreadPoolExecutor
+from collections.abc import Sequence
 from typing import TYPE_CHECKING
+from typing import Any
 
+from .boot_retry import retry_connection
 from .task_failures import TaskFailure
 from .task_failures import TransientTaskError
 from .task_failures import classify
@@ -32,16 +20,12 @@ logger = logging.getLogger(__name__)
 
 _lock = threading.Lock()
 _client: Hatchet | None = None
+_worker_name: str | None = None
 
-#: The longest a REST call to the engine may take. The SDK's REST client sets no
-#: connect timeout, so an address that swallows the SYN holds the caller until
-#: the OS gives up (about two minutes), on a person's cancel among others.
 REST_TIMEOUT_SECONDS = 15.0
-_rest_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="orchestrator-rest")
 
 
 def client() -> Hatchet:
-    """The process's Hatchet client, built once from the SDK's environment."""
     global _client
     with _lock:
         if _client is None:
@@ -52,27 +36,50 @@ def client() -> Hatchet:
 
 
 def reset_for_tests(fake: Hatchet | None = None) -> None:
-    """Replace (or drop) the process's client. Tests fake Hatchet here, at one place."""
-    global _client
+    global _client, _worker_name
     with _lock:
         _client = fake
+        _worker_name = None
 
 
-def within_rest_timeout[T](call: Callable[[], T], timeout: float = REST_TIMEOUT_SECONDS) -> T:
-    """``call()``, a synchronous REST call to the engine, or ``TimeoutError`` after ``timeout`` seconds.
+def register_workflows(workflows: Sequence[Any]) -> None:
+    admin = client()._client.admin
+    for workflow in workflows:
+        proto = workflow.to_proto()
+        _refuse_tenant_limit_over_several_tasks(proto)
+        retry_connection(
+            lambda proto=proto: admin.put_workflow(proto),
+            what=f"Hatchet registration of {workflow.name}",
+        )
 
-    A call that times out keeps its pool thread until the OS ends it; the caller is free.
-    """
-    return _rest_pool.submit(call).result(timeout=timeout)
+
+def _refuse_tenant_limit_over_several_tasks(proto: Any) -> None:
+    limits = [limit.name for limit in proto.concurrency_arr if limit.is_tenant_scoped]
+    if limits and (len(proto.tasks) > 1 or proto.HasField("on_failure_task")):
+        raise ValueError(
+            f"{proto.name}: the engine refuses the tenant-scoped limit {limits} on a workflow with several tasks. "
+            "Pass it as concurrency=[...] of the task that does the work."
+        )
+
+
+def start_worker(
+    name: str, workflows: Sequence[Any], *, before_start: Callable[[], Any] = lambda: None, **options: Any
+) -> None:
+    global _worker_name
+    with _lock:
+        if _worker_name is not None:
+            raise RuntimeError(
+                f"this process already runs the Hatchet worker {_worker_name}; only the last one built drains. "
+                f"Add its workflows to that worker, or start {name} in its own process."
+            )
+        _worker_name = name
+    register_workflows(workflows)
+    worker = client().worker(name, workflows=list(workflows), **options)
+    before_start()
+    worker.start()
 
 
 def task_error(failure: TaskFailure, *, retry: bool) -> Exception:
-    """What a task raises to the engine for ``failure`` (``raise task_error(...) from None``).
-
-    Its message is ``failure.text`` and nothing else, so the run's record in
-    Hatchet names a class and a category, never the original message or its
-    chained cause. ``retry`` says whether the task's retry policy applies.
-    """
     if retry:
         return TransientTaskError(failure.text)
     from hatchet_sdk import NonRetryableException
@@ -80,12 +87,10 @@ def task_error(failure: TaskFailure, *, retry: bool) -> Exception:
     return NonRetryableException(failure.text)
 
 
-def sanitized(what: str, error: BaseException, *, retry: bool = True) -> Exception:
-    """``error`` as a task raises it to the engine (``raise sanitized(...) from None``), logged in full here.
-
-    ``what`` names the work in the log line and never reaches Hatchet: the run's
-    record holds the class and the category (:func:`task_error`).
-    """
+def sanitized(what: str, error: BaseException, *, retry: bool = True, final: bool = True) -> Exception:
     failure = classify(error)
-    logger.error("%s failed on Hatchet: %s", what, failure.text, exc_info=error)
+    if retry and not final:
+        logger.warning("%s failed on Hatchet and is tried again: %s", what, failure.text)
+    else:
+        logger.error("%s failed on Hatchet: %s", what, failure.text, exc_info=error)
     return task_error(failure, retry=retry)

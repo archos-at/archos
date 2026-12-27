@@ -1,0 +1,7 @@
+---
+# area: answers
+# date: 2026-12-02
+improvements:
+  - >
+    The header row of a table in an answer or in an interactive view now stands apart
+    from the rows below it, on a darker band with a line under it, in light and dark mode.

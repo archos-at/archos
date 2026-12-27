@@ -2,7 +2,6 @@
 # start while one of `activation_env` is set (agent.common.data_flow_register).
 # The Jina rerank provider was removed; the env slot is still documented.
 id: jina
-kind: processor
 status: latent
 order: 130
 name: Jina AI GmbH
@@ -21,7 +20,7 @@ hosts: [api.jina.ai]
 env: [JINA_API_KEY]
 activation_env: [JINA_API_KEY]
 evidence:
-  - packages/knowledge-layer/src/search/cross_encoder.py
+  - packages/knowledge-layer/src/knowledge_layer/search/cross_encoder.py
 copy:
   name:
     de: Jina AI

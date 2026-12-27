@@ -1,21 +1,18 @@
-"""One Herleitung row per evidence call (ADR-0132): ``knowledge_search``, ``read_passage``, ``list_files``.
-
-Each call emits one ``running`` step and settles it under the same id, from the values the tool holds
-(chunks ranked, groups counted, rows listed), never from its text.
-"""
-
 from __future__ import annotations
 
-import importlib
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 from knowledge_layer import register as register_module
+from knowledge_layer.browse import exact as browse_exact
 from knowledge_layer.browse import tool as browse
+from knowledge_layer.read_passage import ReadPassageConfig
+from knowledge_layer.read_passage import read_passage
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.register import knowledge_retrieval
 from knowledge_layer.search import fusion as fusion_module
+from knowledge_layer.search.unread import UnreadCollections
 
 from agent.common.source_kinds import Shelf
 from agent.knowledge.schema import Chunk
@@ -23,15 +20,12 @@ from agent.knowledge.schema import ContentType
 from agent.knowledge.schema import RetrievalResult
 from agent.knowledge.scoping import ScopedCollection
 
-rp = importlib.import_module("knowledge_layer.read_passage.tool")
-
-BASE = "oib_knowledge"
+BASE = "base_corpus"
 OIB = "oib-rl_2_ausgabe_mai_2023.pdf"
 
 
 @pytest.fixture
 def rows(monkeypatch) -> list:
-    """The action steps written during the test, in order."""
     bodies: list = []
     monkeypatch.setattr("agent.common.turn_status.get_stream_writer", lambda: bodies.append)
     return bodies
@@ -42,7 +36,6 @@ def _actions(bodies: list) -> list:
 
 
 def _one_call(bodies: list):
-    """Exactly one start and one finish under one id; returns (started, finished)."""
     steps = _actions(bodies)
     assert [step.status for step in steps][0] == "running"
     assert len(steps) == 2
@@ -111,6 +104,26 @@ def corpus(monkeypatch):
     return install
 
 
+@pytest.fixture
+def two_shelves(corpus, monkeypatch):
+    def install(fails, error: str = "store is down") -> None:
+        store = corpus([_chunk(OIB, 12)])
+        monkeypatch.setattr(
+            "agent.knowledge.scoping.get_scoped_collections_from_context",
+            lambda: [ScopedCollection(BASE, Shelf.BASE), ScopedCollection("proj_1", Shelf.PROJECT)],
+        )
+        answered = store.retrieve
+
+        async def _retrieve(query, collection_name, top_k, filters=None):
+            if fails(collection_name, query):
+                raise RuntimeError(error)
+            return await answered(query, collection_name, top_k, filters)
+
+        store.retrieve = _retrieve
+
+    return install
+
+
 def _config() -> KnowledgeRetrievalConfig:
     return KnowledgeRetrievalConfig(
         collection_name=BASE,
@@ -165,6 +178,28 @@ class TestKnowledgeSearchRow:
 
         assert _one_call(rows)[1].status == "error"
 
+    async def test_a_search_no_collection_answered_is_a_failure_not_a_no(self, corpus, rows) -> None:
+        corpus([], error="store is down")
+
+        text = await _search(query="Fluchtweglänge")
+
+        assert text.startswith("[fetch failed]") and "store is down" in text
+        assert "No relevant documents" not in text
+        assert _one_call(rows)[1].status == "error"
+
+    async def test_a_collection_that_did_not_answer_is_named_beside_the_hits(self, two_shelves) -> None:
+        two_shelves(lambda collection, query: collection == "proj_1")
+
+        text = await _search(query="Fluchtweglänge")
+
+        assert "INCOMPLETE: this project could not be searched" in text
+        assert OIB in text
+
+    async def test_a_collection_that_does_not_exist_warns_of_nothing(self, two_shelves) -> None:
+        two_shelves(lambda collection, query: collection == "proj_1", error="Collection 'proj_1' not found")
+
+        assert "INCOMPLETE" not in await _search(query="Fluchtweglänge")
+
     async def test_a_refusal_is_an_error_row(self, corpus, rows) -> None:
         corpus([_chunk(OIB, 1)])
 
@@ -181,11 +216,11 @@ class TestKnowledgeSearchRow:
         async def _find_text(collection, pattern, filters=None, limit=None, **options):
             return [chunk.model_copy(deep=True)]
 
-        async def _reads(search_config, narrowed, folder):
+        async def _reads(search_config, _entries, narrowed, folder):
             return {BASE: 30}
 
         store.find_text = _find_text
-        monkeypatch.setattr(browse, "_searched_documents", _reads)
+        monkeypatch.setattr(browse_exact, "_searched_documents", _reads)
 
         await _search(query="Brandabschnitt", match="exact")
 
@@ -214,15 +249,14 @@ class TestKnowledgeSearchRow:
         async def _find_text(collection, pattern, filters=None, limit=None, **options):
             return [part_one.model_copy(deep=True), part_two.model_copy(deep=True)]
 
-        async def _reads(search_config, narrowed, folder):
+        async def _reads(search_config, _entries, narrowed, folder):
             return {BASE: 30}
 
         store.find_text = _find_text
-        monkeypatch.setattr(browse, "_searched_documents", _reads)
+        monkeypatch.setattr(browse_exact, "_searched_documents", _reads)
 
         await _search(query="Flucht", match="exact")
 
-        # Before: 4 (the ancestor line in the header, the Punkt's own line, the overlap twice).
         assert _one_call(rows)[1].counts.hits == 2
 
     async def test_an_exact_search_with_no_match_is_empty_and_keeps_its_denominator(
@@ -233,11 +267,11 @@ class TestKnowledgeSearchRow:
         async def _find_text(collection, pattern, filters=None, limit=None, **options):
             return []
 
-        async def _reads(search_config, narrowed, folder):
+        async def _reads(search_config, _entries, narrowed, folder):
             return {BASE: 30}
 
         store.find_text = _find_text
-        monkeypatch.setattr(browse, "_searched_documents", _reads)
+        monkeypatch.setattr(browse_exact, "_searched_documents", _reads)
 
         await _search(query="Brandabschnitt", match="exact")
 
@@ -245,19 +279,45 @@ class TestKnowledgeSearchRow:
         assert finished.status == "empty"
         assert finished.counts.searched == 30
 
-    async def test_the_folder_is_the_target(self, corpus, rows) -> None:
-        corpus([_chunk(OIB, 1)])
 
-        await _search(query="Brandabschnitt", folder="/Einreichung/")
+class TestUnreadCollections:
+    async def test_a_later_channel_that_fails_does_not_undo_an_answer(self) -> None:
+        unread = UnreadCollections()
+        project = ScopedCollection("proj_1", Shelf.PROJECT)
+        answer = RetrievalResult(chunks=[], query="q", backend="fake", success=True)
 
-        assert _one_call(rows)[0].target == "Einreichung"
+        async def _answers():
+            return answer
+
+        async def _fails():
+            raise RuntimeError("store is down")
+
+        await unread.watching(project, _answers())
+        with pytest.raises(RuntimeError):
+            await unread.watching(project, _fails())
+
+        assert unread.said_in(answer) is answer
+
+
+class TestReadPassageOfAnUnreadShelf:
+    async def test_a_miss_names_the_shelf_that_could_not_be_read(self, corpus, monkeypatch) -> None:
+        corpus([])
+
+        async def _down(_collection):
+            raise RuntimeError("database is down")
+
+        monkeypatch.setattr("agent.knowledge.factory.get_available_documents_async", _down)
+
+        text = await TestReadPassageRow()._read(document="Plan.pdf", clause="1")
+
+        assert "INCOMPLETE: Basiswissen could not be read" in text
 
 
 class TestReadPassageRow:
     async def _read(self, **kwargs) -> str:
         builder = MagicMock()
         builder.get_function_config = MagicMock(return_value=_config())
-        async with rp.read_passage(rp.ReadPassageConfig(), builder) as info:
+        async with read_passage(ReadPassageConfig(), builder) as info:
             return await info.single_fn(info.input_schema(**kwargs))
 
     async def test_a_clause_read_names_document_and_clause(self, corpus, rows) -> None:
@@ -269,13 +329,6 @@ class TestReadPassageRow:
         assert (started.verb, started.target, started.pages) == ("read", OIB, "Pkt. 3.5")
         assert finished.status == "ok"
         assert finished.counts.hits == 1
-
-    async def test_a_page_range_travels_raw(self, corpus, rows) -> None:
-        corpus([_chunk(OIB, 2)])
-
-        await self._read(document=OIB, pages="2-3")
-
-        assert _one_call(rows)[0].pages == "2-3"
 
     async def test_an_unknown_document_is_an_error_row(self, corpus, rows) -> None:
         corpus([])
@@ -322,19 +375,17 @@ class TestListFilesRow:
         assert finished.status == "empty"
 
     async def test_a_refusal_is_an_error_row(self, listed, rows) -> None:
-        await self._list(sort="sideways")
+        await self._list(added_since="sideways")
 
         assert _one_call(rows)[1].status == "error"
 
 
-#: A restricted folder's collection (``proj_<id>_r<12 hex>``), drawable but not admitted unless a test admits it.
 RESTRICTED = "proj_a_r0123456789ab"
 SECRET = "Gehaltsliste.pdf"
 
 
 @pytest.fixture
 def restricted(corpus, monkeypatch):
-    """Scope the turn to one restricted folder holding :data:`SECRET`; ``admit()`` admits it for the turn."""
 
     def install(chunks: list[Chunk]) -> _Store:
         store = corpus(
@@ -358,7 +409,6 @@ def restricted(corpus, monkeypatch):
 
 @pytest.fixture
 def admit(monkeypatch):
-    """Call it to admit :data:`RESTRICTED` for the turn."""
     from agent.knowledge.restricted_use import RestrictedUse
 
     def _admit() -> None:
@@ -369,8 +419,6 @@ def admit(monkeypatch):
 
 
 class TestRestrictedFoldersStayUnnamedOnTheRow:
-    """A row settles before the round is admitted: it names and counts only what the model may be told (ADR-0088)."""
-
     async def _read(self, **kwargs) -> str:
         return await TestReadPassageRow._read(self, **kwargs)
 
@@ -400,11 +448,11 @@ class TestRestrictedFoldersStayUnnamedOnTheRow:
         async def _find_text(collection, pattern, filters=None, limit=None, **options):
             return [chunk.model_copy(deep=True)]
 
-        async def _reads(search_config, narrowed, folder):
+        async def _reads(search_config, _entries, narrowed, folder):
             return {}
 
         store.find_text = _find_text
-        monkeypatch.setattr(browse, "_searched_documents", _reads)
+        monkeypatch.setattr(browse_exact, "_searched_documents", _reads)
 
         await _search(query="Gehalt", match="exact")
 
@@ -471,11 +519,11 @@ class TestExactSearchPartialFailure:
                 raise RuntimeError("store down")
             return []
 
-        async def _reads(search_config, narrowed, folder):
+        async def _reads(search_config, _entries, narrowed, folder):
             return {}
 
         store.find_text = _find_text
-        monkeypatch.setattr(browse, "_searched_documents", _reads)
+        monkeypatch.setattr(browse_exact, "_searched_documents", _reads)
 
         result = await _search(query="Brandabschnitt", match="exact")
 

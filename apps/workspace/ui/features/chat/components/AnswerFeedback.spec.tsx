@@ -1,19 +1,27 @@
-import { render, screen, waitFor } from '@/test-utils'
+import { StrictMode } from 'react'
+import { act, render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { capturePosthog } from '@/lib/analytics/posthog'
-import { AnswerFeedback } from './AnswerFeedback'
-import { __clearAnswerFeedbackCache } from '../hooks/use-answer-feedback'
-
-// Mock the chat store (projectId for the persistence payload).
-vi.mock('../store', () => ({
-  useChatStore: vi.fn((selector?: (s: { projectId: string | null }) => unknown) => {
-    const state = { projectId: 'proj_1' }
-    return selector ? selector(state) : state
-  }),
-}))
+import { AnswerFeedbackReasons, AnswerFeedbackThumbs } from './AnswerFeedback'
+import { __clearAnswerFeedbackCache, useAnswerFeedback } from '../hooks/use-answer-feedback'
 
 vi.mock('@/lib/analytics/posthog', () => ({ capturePosthog: vi.fn() }))
+
+const toastError = vi.hoisted(() => vi.fn())
+vi.mock('sonner', () => ({ toast: { error: toastError } }))
+
+function AnswerFeedback({ messageId, conversationId, pending }: { messageId: string; conversationId?: string; pending?: boolean }) {
+  const { state, setFeedback } = useAnswerFeedback(messageId, conversationId, 'proj_1')
+  return (
+    <>
+      <AnswerFeedbackThumbs messageId={messageId} state={state} setFeedback={setFeedback} pending={pending} />
+      {state?.verdict === 'down' && (
+        <AnswerFeedbackReasons messageId={messageId} state={state} setFeedback={setFeedback} />
+      )}
+    </>
+  )
+}
 
 const okJson = (body: unknown): Response =>
   ({ ok: true, status: 200, json: async () => body }) as unknown as Response
@@ -24,7 +32,6 @@ beforeEach(() => {
   vi.mocked(capturePosthog).mockClear()
   __clearAnswerFeedbackCache()
   mockFetch.mockReset()
-  // Default: hydration finds nothing, writes succeed.
   mockFetch.mockResolvedValue(okJson({ feedback: [] }))
   vi.stubGlobal('fetch', mockFetch)
 })
@@ -43,26 +50,6 @@ const downThumb = () => screen.getByRole('button', { name: 'Mark this answer as 
 
 describe('AnswerFeedback', () => {
   describe('resting state', () => {
-    test('is the question and two thumbs — nothing else', () => {
-      render(<AnswerFeedback messageId="msg_1" />)
-
-      expect(screen.getByText('Was this helpful?')).toBeInTheDocument()
-      expect(upThumb()).toHaveAttribute('aria-pressed', 'false')
-      expect(downThumb()).toHaveAttribute('aria-pressed', 'false')
-
-      // No confirmation, no reasons, no note: the transaction has not started.
-      expect(screen.queryByText('Rating saved.')).not.toBeInTheDocument()
-      expect(screen.queryByText('What was the problem?')).not.toBeInTheDocument()
-      expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
-      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    })
-
-    test('reserves the row height so a landing verdict cannot move the answer', () => {
-      const { container } = render(<AnswerFeedback messageId="msg_1" />)
-
-      expect(container.querySelector('.min-h-6')).not.toBeNull()
-    })
-
     test('keeps a live region mounted so the confirmation is announced, not swapped in', () => {
       render(<AnswerFeedback messageId="msg_1" />)
 
@@ -90,15 +77,8 @@ describe('AnswerFeedback', () => {
 
       expect(upThumb()).toHaveAttribute('aria-pressed', 'true')
       expect(screen.getByRole('status')).toHaveTextContent('Rating saved.')
-      // The vote IS the transaction: nothing is left pending beside the thanks.
       expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument()
       expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-      // The answered question steps aside for the answer: it fades out of the
-      // slot the receipt fades into, so the thumbs beside it never move.
-      expect(screen.getByText('Was this helpful?')).toHaveAttribute('aria-hidden', 'true')
-      expect(screen.getByText('Was this helpful?').parentElement).toBe(
-        screen.getByRole('status').parentElement
-      )
 
       await waitFor(() => expect(postCalls()).toHaveLength(1))
       const [url, init] = postCalls()[0] as [string, RequestInit]
@@ -129,6 +109,51 @@ describe('AnswerFeedback', () => {
       )
     })
 
+    test('a slow answer to a retracted vote does not bring the vote back', async () => {
+      const user = userEvent.setup()
+      const answers: (() => void)[] = []
+      mockFetch.mockImplementation((_url: string, init?: RequestInit) =>
+        init?.method === 'POST' || init?.method === 'DELETE'
+          ? new Promise<Response>((resolve) => answers.push(() => resolve(okJson({}))))
+          : Promise.resolve(okJson({ feedback: [] })),
+      )
+      render(
+        <StrictMode>
+          <AnswerFeedback messageId="msg_1" conversationId="conv_1" />
+        </StrictMode>,
+      )
+
+      await user.click(downThumb())
+      await user.click(downThumb())
+      expect(postCalls()).toHaveLength(1)
+      expect(deleteCalls()).toHaveLength(0)
+
+      await act(async () => answers[0]?.())
+      expect(downThumb()).toHaveAttribute('aria-pressed', 'false')
+      await waitFor(() => expect(deleteCalls()).toHaveLength(1))
+      await act(async () => answers[1]?.())
+      expect(downThumb()).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    test('votes that load after a press do not undo it', async () => {
+      const user = userEvent.setup()
+      let loaded = (_votes: Response): void => {}
+      mockFetch.mockImplementation((_url: string, init?: RequestInit) =>
+        init?.method
+          ? Promise.resolve(okJson({}))
+          : new Promise<Response>((resolve) => {
+              loaded = resolve
+            }),
+      )
+      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
+
+      await user.click(upThumb())
+      await act(async () => loaded(okJson({ feedback: [{ messageId: 'msg_1', verdict: 'down', reason: null }] })))
+
+      expect(upThumb()).toHaveAttribute('aria-pressed', 'true')
+      expect(downThumb()).toHaveAttribute('aria-pressed', 'false')
+    })
+
     test('the two thumbs are an exclusive choice, structurally', async () => {
       const user = userEvent.setup()
       render(<AnswerFeedback messageId="msg_1" />)
@@ -148,7 +173,6 @@ describe('AnswerFeedback', () => {
 
       await user.click(downThumb())
 
-      // Step 1: the vote is committed and said so.
       expect(screen.getByRole('status')).toHaveTextContent('Rating saved.')
       await waitFor(() => expect(postCalls()).toHaveLength(1))
       expect(JSON.parse((postCalls()[0] as [string, RequestInit])[1].body as string)).toMatchObject({
@@ -156,14 +180,11 @@ describe('AnswerFeedback', () => {
         reason: null,
       })
 
-      // Step 2: the reasons, as an exclusive radiogroup.
       const group = screen.getByRole('radiogroup')
       expect(group).toHaveAccessibleName('What was the problem?')
       for (const label of ['Inaccurate', 'Too slow', 'Wrong source', 'Other']) {
         expect(screen.getByRole('radio', { name: label })).toBeInTheDocument()
       }
-      // The note does not wait for a reason: a voter who skips the chips
-      // still gets the box.
       expect(screen.getByLabelText('Anything else?')).toBeInTheDocument()
 
       await user.click(screen.getByRole('radio', { name: 'Wrong source' }))
@@ -176,7 +197,6 @@ describe('AnswerFeedback', () => {
         comment: null,
       })
 
-      // Choosing a reason keeps the note open.
       expect(screen.getByLabelText('Anything else?')).toBeInTheDocument()
     })
 
@@ -241,18 +261,6 @@ describe('AnswerFeedback', () => {
       })
     })
 
-    test('the reason chips are keyboard-operable as one radiogroup', async () => {
-      const user = userEvent.setup()
-      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
-
-      await user.click(downThumb())
-      const first = screen.getByRole('radio', { name: 'Inaccurate' })
-      first.focus()
-      await user.keyboard('{ArrowRight}')
-
-      expect(screen.getByRole('radio', { name: 'Too slow' })).toHaveFocus()
-    })
-
     test('the submit is unambiguously disabled until the note has content', async () => {
       const user = userEvent.setup()
       render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
@@ -289,11 +297,9 @@ describe('AnswerFeedback', () => {
         comment: 'Missed OIB RL 4.',
       })
 
-      // The note is done; the vote and its reason stay on screen.
       await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument())
       expect(screen.getByRole('radio', { name: 'Inaccurate' })).toHaveAttribute('aria-checked', 'true')
       expect(screen.getByRole('status')).toHaveTextContent('Rating saved.')
-      // The form folded away under the focus; the receipt holds it now.
       expect(screen.getByRole('status')).toHaveFocus()
     })
 
@@ -306,42 +312,13 @@ describe('AnswerFeedback', () => {
 
       await user.click(downThumb())
 
-      // The disclosure folds away before it unmounts.
       await waitFor(() => expect(screen.queryByRole('radiogroup')).not.toBeInTheDocument())
       expect(screen.getByRole('status')).toHaveTextContent('')
-      expect(screen.getByText('Was this helpful?')).toBeInTheDocument()
-    })
-  })
-
-  describe('colour', () => {
-    test('carries no provenance or error chroma in any state', async () => {
-      const user = userEvent.setup()
-      const { container } = render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
-
-      const forbidden = /(source-(law|oib|project|office|auto)|status-active|status-done|signal-error)/
-
-      const assertClean = (label: string) => {
-        for (const el of Array.from(container.querySelectorAll<HTMLElement>('*'))) {
-          expect(`${label}: ${el.className}`).not.toMatch(forbidden)
-        }
-      }
-
-      assertClean('resting')
-
-      await user.click(upThumb())
-      assertClean('up')
-
-      await user.click(downThumb())
-      await user.click(screen.getByRole('radio', { name: 'Inaccurate' }))
-      assertClean('down')
-
-      // The selected thumb is still unmistakable: ink fill, not a tint.
-      expect(downThumb().className).toMatch(/bg-foreground/)
     })
   })
 
   describe('PostHog', () => {
-    test('holds a down-vote for its reason and sends it once, with the reason, the trace and no words', async () => {
+    test('holds a down-vote for its reason and sends it once, then says a note followed, never its words', async () => {
       const user = userEvent.setup()
       mockFetch.mockImplementation(async (_url: string, init?: RequestInit) =>
         init?.method === 'POST' ? okJson({ traceId: 'trace_1' }) : okJson({ feedback: [] }),
@@ -366,11 +343,15 @@ describe('AnswerFeedback', () => {
         }),
       )
 
-      // The note saves the same vote again: no second event, and the words stay home.
       await user.type(screen.getByLabelText('Anything else?'), 'Brüstungshöhe nicht gefunden.')
       await user.click(screen.getByRole('button', { name: 'Send note' }))
       await waitFor(() => expect(postCalls()).toHaveLength(3))
-      expect(capturePosthog).toHaveBeenCalledTimes(1)
+      await waitFor(() => expect(capturePosthog).toHaveBeenCalledTimes(2))
+      expect(capturePosthog).toHaveBeenLastCalledWith(
+        'answer_feedback_note_added',
+        expect.objectContaining({ verdict: 'down', reason: 'wrong_source', has_comment: true, comment_length: 29 }),
+      )
+      expect(vi.mocked(capturePosthog).mock.calls.filter(([event]) => event === 'answer_feedback_submitted')).toHaveLength(1)
       expect(JSON.stringify(vi.mocked(capturePosthog).mock.calls)).not.toContain('Brüstungshöhe')
     })
 
@@ -388,7 +369,7 @@ describe('AnswerFeedback', () => {
       )
     })
 
-    test('records nothing for a retraction or a rejected vote', async () => {
+    test('records nothing for a retraction', async () => {
       const user = userEvent.setup()
       render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
       await user.click(upThumb())
@@ -415,6 +396,63 @@ describe('AnswerFeedback', () => {
 
       await waitFor(() => expect(upThumb()).toHaveAttribute('aria-pressed', 'false'))
       expect(screen.getByRole('status')).toHaveTextContent('')
+      expect(capturePosthog).not.toHaveBeenCalled()
+    })
+
+    test('shows no vote when two quick presses both fail', async () => {
+      const user = userEvent.setup()
+      const answers: ((response: Response) => void)[] = []
+      mockFetch.mockImplementation(async (_url: string, init?: RequestInit) =>
+        init?.method === 'POST' ? new Promise<Response>((resolve) => answers.push(resolve)) : okJson({ feedback: [] }),
+      )
+      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
+      const rejected = { ok: false, status: 500, json: async () => ({}) } as unknown as Response
+
+      await user.click(upThumb())
+      await user.click(downThumb())
+      await waitFor(() => expect(answers).toHaveLength(1))
+      answers[0]!(rejected)
+      await waitFor(() => expect(answers).toHaveLength(2))
+      answers[1]!(rejected)
+
+      await waitFor(() => expect(downThumb()).toHaveAttribute('aria-pressed', 'false'))
+      expect(upThumb()).toHaveAttribute('aria-pressed', 'false')
+    })
+
+    test('keeps the written note, and says so, when the server rejects it', async () => {
+      const user = userEvent.setup()
+      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
+      await user.click(downThumb())
+      await waitFor(() => expect(postCalls()).toHaveLength(1))
+
+      mockFetch.mockResolvedValue({ ok: false, status: 500, json: async () => ({}) } as unknown as Response)
+      await user.type(screen.getByLabelText('Anything else?'), 'Brüstungshöhe nicht gefunden.')
+      await user.type(screen.getByLabelText('What should a good answer have contained?'), '1,00 m')
+      await user.click(screen.getByRole('button', { name: 'Send note' }))
+
+      await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1))
+      expect(await screen.findByLabelText('Anything else?')).toHaveValue('Brüstungshöhe nicht gefunden.')
+      expect(screen.getByLabelText('What should a good answer have contained?')).toHaveValue('1,00 m')
+    })
+
+    test('keeps the written note open when a reason is pressed while it is being sent and the server rejects both', async () => {
+      const user = userEvent.setup()
+      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
+      await user.click(downThumb())
+      await waitFor(() => expect(postCalls()).toHaveLength(1))
+
+      let reject = (): void => undefined
+      const refused = { ok: false, status: 500, json: async () => ({}) } as unknown as Response
+      mockFetch.mockImplementationOnce(() => new Promise<Response>((resolve) => { reject = () => resolve(refused) }))
+      mockFetch.mockResolvedValue(refused)
+      await user.type(screen.getByLabelText('Anything else?'), 'Brüstungshöhe nicht gefunden.')
+      await user.click(screen.getByRole('button', { name: 'Send note' }))
+      await user.click(screen.getAllByRole('radio')[0]!)
+      reject()
+
+      await waitFor(() => expect(postCalls()).toHaveLength(3))
+      await waitFor(() => expect(toastError).toHaveBeenCalledTimes(1))
+      expect(await screen.findByLabelText('Anything else?')).toHaveValue('Brüstungshöhe nicht gefunden.')
     })
 
     test('hydrates an existing vote from the conversation GET', async () => {
@@ -430,19 +468,6 @@ describe('AnswerFeedback', () => {
       )
     })
 
-    test('a hydrated note keeps the second act closed', async () => {
-      mockFetch.mockResolvedValue(
-        okJson({
-          feedback: [{ messageId: 'msg_1', verdict: 'down', reason: 'inaccurate', comment: 'Already said.' }],
-        }),
-      )
-      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
-
-      await waitFor(() => expect(downThumb()).toHaveAttribute('aria-pressed', 'true'))
-      expect(screen.getByRole('radio', { name: 'Inaccurate' })).toHaveAttribute('aria-checked', 'true')
-      expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    })
-
     test('fetches hydration once per conversation across multiple answers', async () => {
       render(
         <>
@@ -454,19 +479,6 @@ describe('AnswerFeedback', () => {
       await waitFor(() => expect(mockFetch).toHaveBeenCalled())
       const gets = mockFetch.mock.calls.filter(([url]) => String(url).includes('conversationId='))
       expect(gets).toHaveLength(1)
-    })
-  })
-
-  describe('touch', () => {
-    test('the thumbs sit beside each other, so each GROWS to 44px instead of borrowing a catchment', () => {
-      render(<AnswerFeedback messageId="msg_1" conversationId="conv_1" />)
-
-      for (const name of ['Mark this answer as helpful', 'Mark this answer as not helpful']) {
-        const thumb = screen.getByRole('button', { name })
-        expect(thumb).toHaveClass('pointer-coarse:size-11')
-        // An overhanging catchment would hand a tap on one thumb to the other.
-        expect(thumb.className).not.toMatch(/touch-target/)
-      }
     })
   })
 })

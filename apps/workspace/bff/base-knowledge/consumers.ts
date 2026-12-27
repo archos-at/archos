@@ -1,18 +1,3 @@
-/**
- * The element ledger of the base knowledge records (design §3.10, ADR-0163):
- * every column, search-index payload field and behaviour-bearing enum value,
- * with the file that reads it and a deterministic test (no model call) that
- * proves the reading. `knowledge-consumers.spec.ts` fails when an element has
- * no entry, when an entry's consumer no longer names it, or when its test is
- * gone. A column written before anything reads it says which later part reads
- * it (`awaits`); that list may only shrink.
- *
- * Each later part adds its consumers here, so the record model cannot relapse
- * into fields nobody reads (the fate of ADR-0025's first version).
- *
- * Paths are relative to the repository root.
- */
-
 export interface ConsumerTest {
   file: string
   name: string
@@ -31,15 +16,18 @@ const TURN_SPEC = 'apps/workspace/bff/base-knowledge/office/turn-block.spec.ts'
 const FRESHNESS_SPEC = 'apps/workspace/bff/base-knowledge/office/freshness.spec.ts'
 const TEXT_USE_SPEC = 'apps/workspace/bff/base-knowledge/office/text-use.spec.ts'
 const OFFICE_FILTER_SPEC = 'packages/knowledge-layer/tests/test_vector_store_office_filter.py'
-const MARK_SPEC = 'apps/agent-host/tests/test_knowledge_mark_route.py'
+const INDEX_SPEC = 'apps/files/service/src/outside/index/against_stores.rs'
+const LICENCE = 'packages/agent/src/agent/common/licensed_text.py'
+const LICENCE_SPEC = 'packages/agent/tests/common/test_licensed_seam.py'
 
 const ISOLATION = { file: STORE_SPEC, name: 'reads a proposal back to its office, and to no other office' }
 const HEADS = { file: STORE_SPEC, name: 'moves the heads on confirmation, records the first check, and keeps the proposal in the history' }
 const APPEND_ONLY = { file: STORE_SPEC, name: 'refuses to update or delete a revision, a body or a check on its own' }
 const CROSS_OWNER = { file: STORE_SPEC, name: 'refuses a copy on another office’s edition, and a tenant write of a platform row' }
 const RESIDUE = { file: STORE_SPEC, name: 'leaves nothing behind once the document is deleted' }
+const UNLISTED = { file: STORE_SPEC, name: 'takes an entry off the norms and back with its heads, values and checks, and lets a new proposal replace it' }
 const PROPOSAL = { file: SERVICE_SPEC, name: 'takes what the caller read over what the reading guessed, and says whose values they are' }
-const NAMED = { file: TURN_SPEC, name: 'names the standard, its edition, its file and its last check' }
+const NAMED = { file: TURN_SPEC, name: 'names the standard, its edition and its file, and no check date that would change the turn context' }
 const DIRECTIVE = { file: TURN_SPEC, name: 'applies an MA 37 directive in Vienna, not in Graz, and says when the authority is unknown' }
 
 
@@ -51,7 +39,6 @@ const RESOLVE_SPEC = 'apps/workspace/bff/base-knowledge/chain/resolve.spec.ts'
 const TEXT_SPEC = 'apps/workspace/bff/base-knowledge/chain/text.spec.ts'
 const CHAIN_SPEC = 'apps/workspace/bff/base-knowledge/chain/chain.integration.spec.ts'
 const CONTEXT_RESOLVE = 'apps/workspace/bff/base-knowledge/context/resolve.ts'
-/** Each edge case is a test: `context/edge-cases.spec.ts` runs every case of this file by its id. */
 const EDGE_CASES = 'evals/base-knowledge/edge_cases.yaml'
 const ROUTE_WBTV = { file: RESOLVE_SPEC, name: 'route-wbtv-oib2: in Wien the WBTV declares OIB-RL 2 in its 2023 edition, with the route' }
 const ASOF_VIENNA = { file: RESOLVE_SPEC, name: 'asof-vienna: Wien binds RL 6 in 2023 before 2026-07-15 and in 2025 from that day' }
@@ -82,6 +69,10 @@ const GOLDEN_SCORED = {
   file: 'apps/workspace/bff/base-knowledge/golden/score.spec.ts',
   name: 'passes an answer that states the value, names the edition and cites the clause',
 }
+const GOLDEN_TURNS = {
+  file: 'apps/workspace/bff/base-knowledge/golden/score.spec.ts',
+  name: 'scores each turn against its own expectations and the case’s must-nots',
+}
 const PLATFORM_STORE = 'apps/workspace/bff/base-knowledge/platform/store.ts'
 const PLATFORM_RELEASE = 'apps/workspace/bff/base-knowledge/platform/release.ts'
 const PLATFORM_READ = 'apps/workspace/bff/base-knowledge/platform/office-read.ts'
@@ -96,11 +87,12 @@ const REVIEW_FOUR_EYES = {
 const ROUND_TRIP = { file: PLATFORM_SPEC, name: 'a rollback round trip: each head returns to where it was, and every move is kept' }
 const LISTING = {
   file: PLATFORM_SPEC,
-  name: 'a second office sees the std-asi listing as "gelistet, kein Text" once entitled to Austria, and not before',
+  name: 'a second office reads the platform’s records once entitled to Austria, and is told of no norm listed without text',
 }
 const MA37 = { file: PLATFORM_SPEC, name: 'excludes an MA 37 directive for a project in Graz, and applies it in Vienna, by the competence rulesets' }
 const INDEXED = { file: PLATFORM_SPEC, name: 'gives a published text its indexing run, and reads it indexed once the corpus has its chunks' }
 const INDEX_FAILED = { file: PLATFORM_SPEC, name: 'records a corpus that does not know the file as failed, with why' }
+const INDEXED_ONCE = { file: 'apps/workspace/bff/base-knowledge/platform/texts.integration.spec.ts', name: 'indexes a text once: a retry after its ingest is done only titles it' }
 const ALONE_SPEC = 'apps/workspace/bff/base-knowledge/platform/approve-alone.integration.spec.ts'
 const PLATFORM_SERVICE = 'apps/workspace/bff/base-knowledge/platform/service.ts'
 const APPROVED_ALONE = {
@@ -109,6 +101,8 @@ const APPROVED_ALONE = {
 }
 const EVERY_ROLE = { file: ALONE_SPEC, name: 'owes a second review in every role approved alone, each from somebody holding that role' }
 const SECOND_REVIEW_KEPT = { file: ALONE_SPEC, name: 'keeps the author from giving the second review themselves' }
+const CARRY = 'apps/workspace/bff/base-knowledge/platform/carry.ts'
+const CARRIED = { file: 'apps/workspace/bff/base-knowledge/platform/carry.integration.spec.ts', name: 'carries both to stable, decided `carried`, once the right bytes are fetched' }
 const FOUR_EYES = { file: PLATFORM_SPEC, name: 'refuses an approval by the request’s own author (four eyes)' }
 const RACE = { file: PLATFORM_SPEC, name: 'publishes to stable only after preview, and refuses a record released by another request since' }
 const COMPETENCE_IDS = { file: 'apps/workspace/bff/base-knowledge/platform/validate.spec.ts', name: 'names a competence territory that is not imported, by pointer' }
@@ -127,7 +121,6 @@ const SOURCES_CHECKED = {
   file: ONBOARDING_SPEC,
   name: 'approves only on the person’s yes, never the author’s, and only once the operator-supplied sources were checked',
 }
-/** What a fetch went through decides whether it counts as fetched (migration 0224). */
 const FETCHED_THROUGH = {
   file: 'apps/workspace/bff/base-knowledge/platform/texts.integration.spec.ts',
   name: 'holds a page captured through a source its own draft proposes, as it holds a pasted one',
@@ -147,7 +140,6 @@ const SOURCE_KEY = { file: SYNTH_SPEC, name: 'reads the published source’s sta
 const SOURCE_MONITOR = { file: SYNTH_SPEC, name: 'opens one change request when the source changes, never publishes, and the agent finds it by origin' }
 
 export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
-  // knowledge_records
   { element: 'knowledge_records.id', consumer: STORE, test: ISOLATION },
   { element: 'knowledge_records.organization_id', consumer: STORE, test: ISOLATION },
   { element: 'knowledge_records.type', consumer: STORE, test: ISOLATION },
@@ -155,7 +147,8 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_records.document_id', consumer: STORE, test: RESIDUE },
   { element: 'knowledge_records.created_by', consumer: STORE, test: ISOLATION },
   { element: 'knowledge_records.created_at', consumer: STORE, test: ISOLATION },
-  // knowledge_revisions
+  { element: 'knowledge_records.unlisted_at', consumer: STORE, test: UNLISTED },
+  { element: 'knowledge_records.unlisted_head_revision_id', consumer: STORE, test: UNLISTED },
   { element: 'knowledge_revisions.revision_id', consumer: STORE, test: HEADS },
   { element: 'knowledge_revisions.record_id', consumer: STORE, test: HEADS },
   { element: 'knowledge_revisions.record_type', consumer: STORE, test: HEADS },
@@ -163,7 +156,6 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_revisions.created_by', consumer: STORE, test: APPEND_ONLY },
   { element: 'knowledge_revisions.created_at', consumer: STORE, test: HEADS },
   { element: 'knowledge_revisions.provenance', consumer: SERVICE, test: PROPOSAL },
-  // knowledge_work_revisions
   { element: 'knowledge_work_revisions.revision_id', consumer: STORE, test: HEADS },
   { element: 'knowledge_work_revisions.record_id', consumer: STORE, test: HEADS },
   { element: 'knowledge_work_revisions.organization_id', consumer: STORE, test: ISOLATION },
@@ -174,7 +166,6 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_work_revisions.issuer', consumer: SERVICE, test: PROPOSAL },
   { element: 'knowledge_work_revisions.addressees', consumer: TURN, test: DIRECTIVE },
   { element: 'knowledge_work_revisions.history_available_from', consumer: TIME_READ, test: TIME_READ_TEST },
-  // knowledge_edition_revisions
   { element: 'knowledge_edition_revisions.revision_id', consumer: STORE, test: HEADS },
   { element: 'knowledge_edition_revisions.record_id', consumer: STORE, test: HEADS },
   { element: 'knowledge_edition_revisions.organization_id', consumer: STORE, test: ISOLATION },
@@ -184,21 +175,19 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_edition_revisions.in_force_from', consumer: TIME_READ, test: TIME_READ_TEST },
   { element: 'knowledge_edition_revisions.in_force_to', consumer: TIME_READ, test: TIME_READ_TEST },
   { element: 'knowledge_edition_revisions.transition', consumer: TIME_READ, test: TIME_READ_TEST },
-  { element: 'knowledge_edition_revisions.applies_when', consumer: CHAIN_LOAD, test: { file: CHAIN_SPEC, name: 'reads an edition’s scope and the page its text opens at (0221, ADR-0178)' } },
+  { element: 'knowledge_edition_revisions.applies_when', consumer: CHAIN_LOAD, test: { file: CHAIN_SPEC, name: 'reads an edition’s scope, its scope words and the page its text opens at (0221, 0348, ADR-0178)' } },
+  { element: 'knowledge_edition_revisions.scope_terms', consumer: CHAIN_LOAD, test: { file: CHAIN_SPEC, name: 'reads an edition’s scope, its scope words and the page its text opens at (0221, 0348, ADR-0178)' } },
   { element: 'knowledge_edition_revisions.outline', awaits: 'S8: clause anchors from the masthead outline' },
-  // knowledge_manifestation_revisions
   { element: 'knowledge_manifestation_revisions.revision_id', consumer: STORE, test: HEADS },
   { element: 'knowledge_manifestation_revisions.record_id', consumer: STORE, test: HEADS },
   { element: 'knowledge_manifestation_revisions.organization_id', consumer: STORE, test: ISOLATION },
   { element: 'knowledge_manifestation_revisions.edition_id', consumer: STORE, test: CROSS_OWNER },
   { element: 'knowledge_manifestation_revisions.form', awaits: 'S7: link and dataset manifestations of platform sources' },
-  // Which text a citation read (the citations design, slice 1): the use carries both to the citation's line.
   { element: 'knowledge_manifestation_revisions.language', consumer: CHAIN_LOAD, test: { file: CHAIN_SPEC, name: 'reads which text an edition holds: the language and the status of its manifestation' } },
   { element: 'knowledge_manifestation_revisions.text_status', consumer: CHAIN_LOAD, test: { file: CHAIN_SPEC, name: 'reads which text an edition holds: the language and the status of its manifestation' } },
   { element: 'knowledge_manifestation_revisions.licence_class', consumer: 'apps/workspace/bff/base-knowledge/office/text-use.ts', test: { file: TEXT_USE_SPEC, name: 'keeps a licensed copy metadata-only until the office states its licence covers AI processing' } },
   { element: 'knowledge_manifestation_revisions.terms', consumer: 'apps/workspace/bff/base-knowledge/office/text-use.ts', test: { file: TEXT_USE_SPEC, name: 'records who stated what and when, keeps what was not restated, and lets the AI statement be withdrawn' } },
   { element: 'knowledge_manifestation_revisions.sha256', awaits: 'S7: captured platform sources, compared on re-fetch' },
-  // knowledge_checks
   { element: 'knowledge_checks.id', consumer: STORE, test: RESIDUE },
   { element: 'knowledge_checks.organization_id', consumer: STORE, test: RESIDUE },
   { element: 'knowledge_checks.target_id', consumer: STORE, test: RESIDUE },
@@ -207,7 +196,6 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_checks.checked_by', consumer: STORE, test: HEADS },
   { element: 'knowledge_checks.result', consumer: 'apps/workspace/bff/base-knowledge/office/freshness.ts', test: { file: FRESHNESS_SPEC, name: 'is overdue when never checked, or when the check found a newer edition' } },
   { element: 'knowledge_checks.note', consumer: STORE, test: HEADS },
-  // Behaviour-bearing values: each kind binds differently, each licence class is used differently.
   { element: 'knowledge_work_revisions.kind=technical_standard', consumer: TURN, test: NAMED },
   { element: 'knowledge_work_revisions.kind=guideline', consumer: 'apps/workspace/bff/base-knowledge/office/freshness.ts', test: { file: FRESHNESS_SPEC, name: 'holds a standard for a year and a directive for half of one' } },
   { element: 'knowledge_work_revisions.kind=commentary', consumer: TURN, test: { file: TURN_SPEC, name: 'marks a commentary as interpretation only' } },
@@ -221,33 +209,26 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_manifestation_revisions.licence_class=licensed', consumer: 'apps/workspace/bff/base-knowledge/office/text-use.ts', test: { file: TEXT_USE_SPEC, name: 'keeps a licensed copy metadata-only until the office states its licence covers AI processing' } },
   { element: 'knowledge_manifestation_revisions.licence_class=public_open', consumer: 'apps/workspace/bff/base-knowledge/office/text-use.ts', test: { file: TEXT_USE_SPEC, name: 'uses a public copy’s text without any statement' } },
   { element: 'knowledge_manifestation_revisions.licence_class=public_restricted', consumer: 'apps/workspace/bff/base-knowledge/office/text-use.ts', test: { file: TEXT_USE_SPEC, name: 'uses a public copy’s text without any statement' } },
-  // The search-index payload fields this layer writes or filters on.
-  { element: 'point.office_id', consumer: 'packages/knowledge-layer/src/vector_store/scope.py', test: { file: OFFICE_FILTER_SPEC, name: 'test_office_a_never_reads_office_bs_point_in_a_shared_scope' } },
-  { element: 'point.licence_class', consumer: 'apps/agent-host/src/agent_host/routes/knowledge_mark.py', test: { file: MARK_SPEC, name: 'test_the_mark_lands_on_every_chunk_of_the_file' } },
-  // Read by the licensed seam (ADR-0159, `agent/common/licensed_text.py`), which lists a licensed point without text until both are there.
-  { element: 'point.ai_processing_attested', consumer: 'packages/knowledge-layer/src/vector_store/writes.py', test: { file: OFFICE_FILTER_SPEC, name: 'test_the_seams_attestation_and_quote_cap_ride_along' } },
-  { element: 'point.quote_max_chars', consumer: 'packages/knowledge-layer/src/vector_store/writes.py', test: { file: OFFICE_FILTER_SPEC, name: 'test_a_cap_that_is_no_positive_count_is_left_out' } },
-  { element: 'point.knowledge_edition_id', consumer: 'packages/knowledge-layer/src/vector_store/writes.py', test: { file: MARK_SPEC, name: 'test_the_ingest_job_carries_the_mark_into_its_config' } },
-  // Migration 0205 (ADR-0165): the platform's columns and tables.
+  { element: 'point.office_id', consumer: 'packages/knowledge-layer/src/knowledge_layer/vector_store/scope.py', test: { file: OFFICE_FILTER_SPEC, name: 'test_office_a_never_reads_office_bs_point_in_a_shared_scope' } },
+  { element: 'point.licence_class', consumer: 'apps/files/service/src/outside/index.rs', test: { file: INDEX_SPEC, name: 'index_marks_law_and_licence_as_the_readers_filter_them' } },
+  { element: 'point.ai_processing_attested', consumer: LICENCE, test: { file: LICENCE_SPEC, name: 'test_the_attestation_counts_only_when_it_is_true' } },
+  { element: 'point.quote_max_chars', consumer: LICENCE, test: { file: LICENCE_SPEC, name: 'test_the_mark_fails_closed' } },
+  { element: 'point.knowledge_edition_id', consumer: 'apps/files/service/src/outside/index.rs', test: { file: INDEX_SPEC, name: 'index_marks_law_and_licence_as_the_readers_filter_them' } },
   { element: 'knowledge_records.country_id', consumer: RECORD_VISIBILITY, test: LISTING },
   { element: 'knowledge_revisions.change_request_id', consumer: PLATFORM_STORE, test: ROUND_TRIP },
   { element: 'knowledge_manifestation_revisions.corpus_file', consumer: PLATFORM_READ, test: INDEXED },
   { element: 'knowledge_territory_revisions.revision_id', consumer: PLATFORM_READ, test: MA37 },
   { element: 'knowledge_territory_revisions.record_id', consumer: PLATFORM_READ, test: MA37 },
   { element: 'knowledge_territory_revisions.organization_id', consumer: PLATFORM_READ, test: MA37 },
-  // Migration 0219: one parents field; the two lists before it are written, derived, for older builds only.
   { element: 'knowledge_territory_revisions.parents', consumer: PLATFORM_TERRITORIES, test: MA37 },
   { element: 'knowledge_territory_revisions.parent_ids', consumer: PLATFORM_RECORDS, test: LEGACY_PARENTS },
   { element: 'knowledge_territory_revisions.kind', awaits: ADDRESS },
   { element: 'knowledge_territory_revisions.name', consumer: CHAIN_TEXT, test: CHAIN_NAMED },
   { element: 'knowledge_territory_revisions.dated_parents', consumer: PLATFORM_RECORDS, test: LEGACY_PARENTS },
-  // Migration 0213 (ADR-0173): coverage and the connecting factor, read by the turn's knowledge context.
   { element: 'knowledge_territory_revisions.coverage_level', consumer: CONTEXT_RESOLVE, test: { file: EDGE_CASES, name: 'id: E02' } },
   { element: 'knowledge_territory_revisions.municipal_law', consumer: CONTEXT_RESOLVE, test: { file: EDGE_CASES, name: 'id: E-core-AT' } },
-  // Migration 0235 (country-as-data, step 3): the zone a day is read in, read by the time path for an open procedure's window.
   { element: 'knowledge_territory_revisions.zone', consumer: 'apps/workspace/bff/base-knowledge/time/repository.ts', test: { file: 'apps/workspace/bff/base-knowledge/time/as-of.spec.ts', name: 'is the nearest zone a record on the chain states, and none without one' } },
   { element: 'knowledge_work_revisions.connects_by', consumer: CONTEXT_RESOLVE, test: { file: EDGE_CASES, name: 'id: E40' } },
-  // Migration 0211 (ADR-0168): relations, read by the resolver that gives every edition its role.
   { element: 'knowledge_relation_revisions.revision_id', consumer: CHAIN_LOAD, test: STYRIA_DB },
   { element: 'knowledge_relation_revisions.record_id', consumer: CHAIN_MIGRATION, test: REACHED },
   { element: 'knowledge_relation_revisions.organization_id', consumer: CHAIN_LOAD, test: OFFICE_ROUTE },
@@ -261,6 +242,7 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_relation_revisions.provision', consumer: CHAIN_TEXT, test: ROUTE_WBTV },
   { element: 'knowledge_relation_revisions.valid_from', consumer: CHAIN_RESOLVE, test: ASOF_VIENNA },
   { element: 'knowledge_relation_revisions.valid_to', consumer: CHAIN_RESOLVE, test: RELATION_GUARDS },
+  { element: 'knowledge_relation_revisions.transition', consumer: 'apps/workspace/bff/base-knowledge/context/periods.ts', test: { file: 'apps/workspace/bff/base-knowledge/context/periods.spec.ts', name: 'carries what the relation that started an edition says of pending procedures, on every later day of its run' } },
   { element: 'knowledge_territory_revisions.aliases', awaits: ADDRESS },
   { element: 'knowledge_territory_revisions.valid_from', awaits: TIME },
   { element: 'knowledge_territory_revisions.valid_to', awaits: TIME },
@@ -268,7 +250,6 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_authority_revisions.record_id', consumer: PLATFORM_READ, test: MA37 },
   { element: 'knowledge_authority_revisions.organization_id', consumer: PLATFORM_READ, test: MA37 },
   { element: 'knowledge_authority_revisions.name', consumer: PLATFORM_READ, test: MA37 },
-  // Who is competent where is the competence rulesets since the cut-over (ADR-0175); the column is only validated on proposal.
   { element: 'knowledge_authority_revisions.competence_territory_ids', consumer: PLATFORM_VALIDATE, test: COMPETENCE_IDS },
   { element: 'knowledge_authority_revisions.seat_territory_id', consumer: PLATFORM_VALIDATE, test: SEAT },
   { element: 'knowledge_authority_revisions.function_codes', awaits: SETUP },
@@ -321,6 +302,7 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_change_requests.second_review', consumer: PLATFORM_SERVICE, test: APPROVED_ALONE },
   { element: 'knowledge_change_requests.second_review_by', consumer: PLATFORM_STORE, test: SECOND_REVIEW_KEPT },
   { element: 'knowledge_change_requests.second_review_at', consumer: PLATFORM_STORE, test: APPROVED_ALONE },
+  { element: 'knowledge_change_requests.carried_from', consumer: CARRY, test: CARRIED },
   { element: 'knowledge_second_reviews.id', consumer: PLATFORM_STORE, test: EVERY_ROLE },
   { element: 'knowledge_second_reviews.change_request_id', consumer: PLATFORM_STORE, test: EVERY_ROLE },
   { element: 'knowledge_second_reviews.role', consumer: PLATFORM_STORE, test: EVERY_ROLE },
@@ -345,6 +327,7 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_index_runs.change_request_id', consumer: PLATFORM_INDEXING, test: INDEXED },
   { element: 'knowledge_index_runs.state', consumer: PLATFORM_INDEXING, test: INDEXED },
   { element: 'knowledge_index_runs.failure', consumer: PLATFORM_INDEXING, test: INDEX_FAILED },
+  { element: 'knowledge_index_runs.handed_at', consumer: PLATFORM_INDEXING, test: INDEXED_ONCE },
   { element: 'knowledge_index_runs.requested_at', consumer: PLATFORM_INDEXING, test: INDEXED },
   { element: 'knowledge_index_runs.updated_at', consumer: PLATFORM_INDEXING, test: INDEXED },
   { element: 'organization_countries.organization_id', consumer: PLATFORM_ENTITLEMENTS, test: LISTING },
@@ -352,7 +335,6 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'organization_countries.entitled_by', consumer: PLATFORM_ENTITLEMENTS, test: LISTING },
   { element: 'organization_countries.decision_source', consumer: PLATFORM_ENTITLEMENTS, test: LISTING },
   { element: 'organization_countries.entitled_at', consumer: PLATFORM_ENTITLEMENTS, test: LISTING },
-  // Migration 0212 (ADR-0174): public sources as platform records, their keys and monitors.
   { element: 'knowledge_source_revisions.revision_id', consumer: PLATFORM_SOURCES, test: SOURCE_TESTING },
   { element: 'knowledge_source_revisions.record_id', consumer: PLATFORM_SOURCES, test: SOURCE_TESTING },
   { element: 'knowledge_source_revisions.organization_id', consumer: PLATFORM_RECORDS, test: SOURCE_REVIEWED },
@@ -366,7 +348,6 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_source_revisions.monitor_interval_hours', consumer: PLATFORM_SOURCES, test: SOURCE_MONITOR },
   { element: 'knowledge_source_revisions.licence', consumer: PLATFORM_RECORDS, test: SOURCE_REVIEWED },
   { element: 'knowledge_source_revisions.config', consumer: PLATFORM_SOURCES, test: SOURCE_KC7 },
-  // A golden case (0228): read by the golden run, which asks its question at its site and scores the answer against it.
   { element: 'knowledge_golden_case_revisions.revision_id', consumer: GOLDEN_REPOSITORY, test: GOLDEN_RUN },
   { element: 'knowledge_golden_case_revisions.record_id', consumer: GOLDEN_REPOSITORY, test: GOLDEN_RUN },
   { element: 'knowledge_golden_case_revisions.organization_id', consumer: PLATFORM_RECORDS, test: GOLDEN_TENANT },
@@ -375,6 +356,7 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_golden_case_revisions.context', consumer: GOLDEN_TURN, test: GOLDEN_RUN },
   { element: 'knowledge_golden_case_revisions.expected', consumer: GOLDEN_SCORE, test: GOLDEN_SCORED },
   { element: 'knowledge_golden_case_revisions.must_not', consumer: GOLDEN_SCORE, test: GOLDEN_SCORED },
+  { element: 'knowledge_golden_case_revisions.follow_ups', consumer: GOLDEN_SCORE, test: GOLDEN_TURNS },
   { element: 'knowledge_golden_case_revisions.tags', consumer: GOLDEN_REPOSITORY, test: GOLDEN_RUN },
   { element: 'knowledge_source_credentials.id', consumer: PLATFORM_SOURCES, test: SOURCE_KEY },
   { element: 'knowledge_source_credentials.record_id', consumer: PLATFORM_SOURCES, test: SOURCE_KEY },
@@ -386,7 +368,6 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_source_credentials.set_by', consumer: PLATFORM_SOURCES, test: SOURCE_KEY },
   { element: 'knowledge_source_credentials.decision_source', consumer: PLATFORM_SOURCES, test: SOURCE_KEY },
   { element: 'knowledge_source_credentials.set_at', consumer: PLATFORM_SOURCES, test: SOURCE_KEY },
-  { element: 'knowledge_source_credentials.replaced_at', consumer: PLATFORM_SOURCES, test: SOURCE_KEY },
   { element: 'knowledge_source_monitor_states.record_id', consumer: PLATFORM_MONITOR, test: SOURCE_MONITOR },
   { element: 'knowledge_source_monitor_states.checked_at', consumer: PLATFORM_MONITOR, test: SOURCE_MONITOR },
   { element: 'knowledge_source_monitor_states.ok_at', consumer: PLATFORM_MONITOR, test: SOURCE_MONITOR },
@@ -400,12 +381,10 @@ export const KNOWLEDGE_CONSUMERS: readonly KnowledgeConsumer[] = [
   { element: 'knowledge_change_requests.monitor_finding', consumer: PLATFORM_STORE, test: SOURCE_MONITOR },
 ]
 
-/** The elements written before anything reads them, when this ledger was made. Remove a line when its reader lands; never add one. */
 export const AWAITING_BASELINE: readonly string[] = [
   'knowledge_edition_revisions.outline',
   'knowledge_manifestation_revisions.form',
   'knowledge_manifestation_revisions.sha256',
-  // Migration 0205's own, at its landing: the territory and authority fields the slices after S7 read.
   'knowledge_territory_revisions.kind',
   'knowledge_territory_revisions.aliases',
   'knowledge_territory_revisions.valid_from',

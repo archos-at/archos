@@ -1,33 +1,8 @@
-/**
- * The kinds of inbox item a person can switch push notifications on or off for,
- * and the person-level choices around them (ADR-0112).
- *
- * No `'server-only'` and no registry import: the settings section in the
- * browser and the job on the server read the same words, and the browser must
- * not pull the server registry in for a list of five.
- *
- * Five categories rather than one toggle per item type. The registry has two
- * dozen types, most of them worded differently for the same intent, and a
- * person asks "tell me when someone needs me", not "tell me about
- * `piloti.intake_ready`". The registry assigns each type a category
- * (`INBOX_TYPE_DEFINITIONS[type].push`), so a new type joins an existing switch
- * and `tsc` fails until it names one.
- */
-
 import { z } from 'zod'
 
 export const PUSH_CATEGORIES = ['requests', 'results', 'access', 'activity', 'office'] as const
 export type PushCategory = (typeof PUSH_CATEGORIES)[number]
 
-/**
- * What a category does for a person who never opened the settings.
- *
- * On for what is addressed to them: a request waiting for their answer, the
- * outcome of work they asked for, access they were given, a notice about their
- * office. Off for ambient activity (new messages in a thread, a finished
- * upload, a new Fassung of a document they follow), which would train people to
- * mute the whole channel.
- */
 export const PUSH_CATEGORY_DEFAULTS: Readonly<Record<PushCategory, boolean>> = {
   requests: true,
   results: true,
@@ -36,27 +11,29 @@ export const PUSH_CATEGORY_DEFAULTS: Readonly<Record<PushCategory, boolean>> = {
   office: true,
 }
 
-/** What the push service is told about how soon the device should wake for a message. */
 export type PushUrgency = 'high' | 'normal' | 'low'
 
-/**
- * A person's choices, resolved: every field present.
- *
- * `showContent` is the lock-screen preview. Off, a notification says only that
- * something arrived in Piloti and carries no title, name or excerpt from the
- * item (`lib/push/payload.ts`).
- */
+/** Kinds a person may keep out of the inbox. What asks them for something always arrives, so `requests` is not one. */
+export const MUTABLE_CATEGORIES = ['results', 'access', 'activity', 'office'] as const satisfies readonly PushCategory[]
+export type MutableCategory = (typeof MUTABLE_CATEGORIES)[number]
+
+export const isMutable = (category: PushCategory): category is MutableCategory => (MUTABLE_CATEGORIES as readonly string[]).includes(category)
+
 export interface PushPreferences {
+  /** False: what arrives of this kind goes straight to what is done, read and without a push. */
+  inbox: Record<MutableCategory, boolean>
   showContent: boolean
   categories: Record<PushCategory, boolean>
 }
 
+const EVERYTHING_ARRIVES: Readonly<Record<MutableCategory, boolean>> = { results: true, access: true, activity: true, office: true }
+
 export const DEFAULT_PUSH_PREFERENCES: PushPreferences = {
+  inbox: { ...EVERYTHING_ARRIVES },
   showContent: true,
   categories: { ...PUSH_CATEGORY_DEFAULTS },
 }
 
-/** What a request may change. Absent fields stay as they are. */
 export const pushPreferencesPatchSchema = z
   .object({
     showContent: z.boolean().optional(),
@@ -70,35 +47,65 @@ export const pushPreferencesPatchSchema = z
       })
       .strict()
       .optional(),
+    inbox: z
+      .object({
+        results: z.boolean().optional(),
+        access: z.boolean().optional(),
+        activity: z.boolean().optional(),
+        office: z.boolean().optional(),
+      })
+      .strict()
+      .optional()
+      .describe('Which kinds arrive in the inbox. False sends a kind straight to done; what asks the person for something always arrives.'),
   })
   .strict()
-export type PushPreferencesPatch = z.infer<typeof pushPreferencesPatchSchema>
 
-/**
- * Read the stored bag (`user_preferences.prefs.pushNotifications`), tolerantly.
- *
- * The bag is opaque JSON the browser could also write through
- * `/api/user/preferences`, so anything that is not a boolean in a known slot is
- * the default rather than a crash or a surprise opt-in.
- */
-export function resolvePushPreferences(raw: unknown): PushPreferences {
-  const bag = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
-  const stored =
-    typeof bag.categories === 'object' && bag.categories !== null ? (bag.categories as Record<string, unknown>) : {}
-  const categories = { ...PUSH_CATEGORY_DEFAULTS }
-  for (const category of PUSH_CATEGORIES) {
-    const value = stored[category]
-    if (typeof value === 'boolean') categories[category] = value
-  }
-  return { showContent: typeof bag.showContent === 'boolean' ? bag.showContent : true, categories }
+/** What happens to one kind: kept out, shown in the inbox, or shown there and pushed to the person's devices. */
+export const INBOX_RULES = ['off', 'inbox', 'push'] as const
+export type InboxRule = (typeof INBOX_RULES)[number]
+
+export function inboxRuleOf(preferences: PushPreferences, category: PushCategory): InboxRule {
+  if (isMutable(category) && !preferences.inbox[category]) return 'off'
+  return preferences.categories[category] ? 'push' : 'inbox'
 }
 
-/** Apply a patch to resolved choices. */
-export function applyPushPreferencesPatch(current: PushPreferences, patch: PushPreferencesPatch): PushPreferences {
-  const categories = { ...current.categories }
-  for (const category of PUSH_CATEGORIES) {
-    const value = patch.categories?.[category]
-    if (typeof value === 'boolean') categories[category] = value
+export function inboxRulePatch(category: PushCategory, rule: InboxRule): PushPreferencesPatch {
+  const arrives = isMutable(category) ? { inbox: { [category]: rule !== 'off' } } : {}
+  return rule === 'off' ? arrives : { ...arrives, categories: { [category]: rule === 'push' } }
+}
+
+export const INBOX_RULES_KEY = 'pushNotifications'
+
+export const NOTHING_ARRIVES: PushPreferences = {
+  ...DEFAULT_PUSH_PREFERENCES,
+  inbox: { results: false, access: false, activity: false, office: false },
+}
+
+export type PushPreferencesPatch = z.infer<typeof pushPreferencesPatchSchema>
+
+function switchedOver<K extends string>(keys: readonly K[], current: Readonly<Record<K, boolean>>, changes: unknown): Record<K, boolean> {
+  const given = typeof changes === 'object' && changes !== null ? (changes as Record<string, unknown>) : {}
+  const next: Record<K, boolean> = { ...current }
+  for (const key of keys) {
+    const value = given[key]
+    if (typeof value === 'boolean') next[key] = value
   }
-  return { showContent: patch.showContent ?? current.showContent, categories }
+  return next
+}
+
+export function resolvePushPreferences(raw: unknown): PushPreferences {
+  const bag = typeof raw === 'object' && raw !== null ? (raw as Record<string, unknown>) : {}
+  return {
+    inbox: switchedOver(MUTABLE_CATEGORIES, EVERYTHING_ARRIVES, bag.inbox),
+    showContent: typeof bag.showContent === 'boolean' ? bag.showContent : true,
+    categories: switchedOver(PUSH_CATEGORIES, PUSH_CATEGORY_DEFAULTS, bag.categories),
+  }
+}
+
+export function applyPushPreferencesPatch(current: PushPreferences, patch: PushPreferencesPatch): PushPreferences {
+  return {
+    inbox: switchedOver(MUTABLE_CATEGORIES, current.inbox, patch.inbox),
+    showContent: patch.showContent ?? current.showContent,
+    categories: switchedOver(PUSH_CATEGORIES, current.categories, patch.categories),
+  }
 }

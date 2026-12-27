@@ -1,13 +1,7 @@
-/**
- * The file browser previews' fixtures: the files and folders, the fetch shim
- * that answers thumbnails and the search, and the folder navigation, shared by
- * `/dev/file-browser` and `/dev/files-page` so both draw the same project.
- * Development only.
- */
-
 import { useState } from 'react'
 import type { FolderNavigation } from '@/features/documents/components/file-browser-pane'
 import type { FileItem, FolderItem } from '@/features/documents/components/project-file-workspace'
+import type { PageOpening } from '@/lib/pages/opening-wire'
 import { documentSearchAnswer, fileSearchHit } from '@/test-utils/search-answers'
 
 export function makeFile(id: string, filename: string, summary: string, extra: Record<string, unknown> = {}): FileItem {
@@ -17,7 +11,7 @@ export function makeFile(id: string, filename: string, summary: string, extra: R
     displayName: null,
     fileSize: 2_400_000,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-06-14T09:00:00Z',
     errorMessage: null,
@@ -33,8 +27,6 @@ export function makeFile(id: string, filename: string, summary: string, extra: R
 }
 
 export const FILES: FileItem[] = [
-  // Filed documents — reachable by drilling into their folder, and countable
-  // on its card ("2 items" on Brandschutz).
   makeFile('p1', 'Brandschutzkonzept_Wohnbau-Nord.pdf', 'Brandschutzkonzept für den Wohnbau Nord (GK 4).', {
     fileSize: 3_800_000,
     folderId: 'f-brand',
@@ -47,8 +39,6 @@ export const FILES: FileItem[] = [
     contentType: 'application/acad',
     fileSize: 5_600_000,
   }),
-  // Image with no thumbnail → the WARM placeholder (soft tile + format chip),
-  // NOT a broken-image glyph.
   makeFile('p4', 'Fassadenschnitt_Nord.png', 'Fassadenschnitt der Nordseite mit Fluchtbalkon.', {
     contentType: 'image/png',
     fileSize: 4_100_000,
@@ -58,10 +48,6 @@ export const FILES: FileItem[] = [
     folderId: 'f-statik',
     marks: { open: 1, proposed: 0, forYou: 0 },
   }),
-  // What is still open on its pages, under the size and the date: four open
-  // Anmerkungen (every Fassung), two of them for the reader, and three of
-  // the agent's proposals nobody took over, „4 offen · 2 für Sie · 3 Vorschläge".
-  // A press opens the review.
   makeFile('p10', 'Einreichplan_Grundriss_EG_Index-C.pdf', 'Einreichplan Grundriss Erdgeschoss, Index C.', {
     fileSize: 1_900_000,
     marks: { open: 4, proposed: 3, forYou: 2 },
@@ -70,18 +56,13 @@ export const FILES: FileItem[] = [
     status: 'processing',
     fileSize: 900_000,
   }),
-  // Image whose thumbnail genuinely FAILS to load (5xx) → the distinct
-  // "Vorschau nicht verfügbar" treatment, separate from "no thumbnail".
   makeFile('p7', 'Baustellenfoto_Rohbau.jpg', 'Baustellenfoto des Rohbaus, Nordfassade.', {
     contentType: 'image/jpeg',
     fileSize: 5_300_000,
   }),
-  // FORMAT BEATS THE NAME. „plan" matches anywhere in a filename, so these two
-  // used to draw a floor-plan card — outer walls, partitions and a door swing —
-  // over a Markdown note and a table. `Statik_Positionsplan.pdf` above is the
-  // control: it is a PDF, it really can be a drawing, and it still reads as one.
   makeFile('p8', 'Projektplan_Sanierung.md', 'Ablauf der Sanierung in Phasen, mit offenen Punkten je Gewerk.', {
     contentType: 'text/markdown',
+    authoredBy: 'user',
     fileSize: 31_000,
     pageCount: null,
     contentTypes: ['text'],
@@ -94,11 +75,14 @@ export const FILES: FileItem[] = [
   }),
 ]
 
-/**
- * Stand-in for a rendered PDF first page — inline so the fixture needs no
- * backend and no committed binary. Shaped like a landscape drawing sheet, which
- * is what the card's thumbnail well actually has to crop.
- */
+const PLAN_OPENING: PageOpening = [
+  { kind: 'callout', tone: 'warning', icon: null, blocks: [{ kind: 'text', runs: [{ text: 'Der ' }, { text: 'Fluchtweg im Hof', look: 'strong' }, { text: ' ist noch nicht freigegeben.' }] }] },
+  { kind: 'heading', level: 2, runs: [{ text: 'Phase 1' }] },
+  { kind: 'item', mark: 'done', depth: 0, runs: [{ text: 'Bestand aufnehmen' }] },
+  { kind: 'item', mark: 'open', depth: 0, runs: [{ text: 'Dach abdichten' }] },
+  { kind: 'table', rows: [['Gewerk', 'Beginn'], ['Zimmerer', 'März']] },
+]
+
 export const PAGE_THUMBNAIL =
   'data:image/svg+xml;utf8,' +
   encodeURIComponent(
@@ -119,22 +103,32 @@ export const PAGE_THUMBNAIL =
      </svg>`
   )
 
-/**
- * The moment a batch lands: two documents still being read (no summary yet, one
- * of them already showing its page preview) beside two that have settled. The
- * settled cards carry a two-line description, so they set the row height and the
- * unsettled ones have to fill it.
- */
+const LETTER_LINES = [118, 128, 138, 148, 166, 176, 186, 196, 206, 224, 234]
+  .map((y, index) => `<path d="M34 ${y}h${index % 4 === 3 ? 96 : 132}"/>`)
+  .join('')
+
+export const LETTER_THUMBNAIL =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 283">
+       <rect width="200" height="283" fill="#ffffff"/>
+       <g fill="#1f2937"><rect x="34" y="28" width="58" height="7"/><rect x="34" y="40" width="40" height="4" fill="#6b7280"/></g>
+       <g fill="none" stroke="#9ca3af" stroke-width="2"><path d="M34 70h64M34 78h52M34 86h58"/><path d="M128 70h38"/></g>
+       <rect x="34" y="100" width="96" height="5" fill="#1f2937"/>
+       <g fill="none" stroke="#c4c7cc" stroke-width="2.4">${LETTER_LINES}</g>
+       <g fill="none" stroke="#6b7280" stroke-width="1.6"><path d="M34 258c8-10 14 6 22-4s12 2 20-6"/></g>
+     </svg>`
+  )
+
 export const UPLOADING_FILES: FileItem[] = [
   makeFile('u1', '240119_PerspektivischerSchnitt_Bauteil-A.pdf', '', {
     status: 'processing',
     summary: null,
     fileSize: 2_400_000,
   }),
-  // Waiting in the ingest queue behind two of the office's own uploads.
   makeFile('u2', 'Baubeschreibung_Einreichung.pdf', '', {
     status: 'pending',
-    queueAhead: 2,
+    inFlight: { stage: 'queued' },
     summary: null,
     fileSize: 1_700_000,
   }),
@@ -146,8 +140,18 @@ export const UPLOADING_FILES: FileItem[] = [
   }),
 ]
 
-// Root + nested folders so the drill-down renders folder cards, counts, and a
-// multi-level breadcrumb once Brandschutz › Fluchtwege is entered.
+const makeModel = (name: string, filename: string, summary: string) =>
+  makeFile(`model-${name}`, filename, summary, { contentType: 'application/x-step', fileSize: 2_270_000, pageCount: null })
+
+/** `drawing` never gets its picture and `empty` has none; the others are drawn by `model-picture/[name]`. */
+export const MODEL_FILES: FileItem[] = [
+  makeModel('house', 'Wohnhaus.ifc', 'Einfamilienhaus mit Tonnendach, ein Geschoss.'),
+  makeModel('building', 'Bestand.ifc', 'Bestandsmodell mit Wänden, Decken und Öffnungen.'),
+  makeModel('stair', 'Stiege_Kern-1.ifc', 'Dreiläufige Stiege im Kern 1.'),
+  makeModel('drawing', 'Zubau.ifc', 'Zubau, eben eingelesen.'),
+  makeModel('empty', 'Raumprogramm.ifc', 'Räume ohne Geometrie.'),
+]
+
 export const FOLDERS: FolderItem[] = [
   { id: 'f-brand', parentId: null, name: 'Brandschutz', path: '/Brandschutz' },
   { id: 'f-brand-plan', parentId: 'f-brand', name: 'Fluchtwege', path: '/Brandschutz/Fluchtwege' },
@@ -162,22 +166,19 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'development') {
     const real = window.fetch.bind(window)
     window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
-      // u1 already has its page preview while ingestion is still running — the
-      // PDF thumbnail is produced at upload time, the summary much later.
       if (/\/api\/documents\/u1\/thumbnail$/.test(url)) {
         return Response.json({ url: PAGE_THUMBNAIL })
       }
-      // p7 simulates a GENUINE thumbnail failure (5xx) → distinct error tile;
-      // every other thumbnail 404s → warm "no thumbnail" placeholder.
+      const model = /\/api\/documents\/model-(\w+)\/thumbnail$/.exec(url)?.[1]
+      if (model === 'drawing') return Response.json({ url: null, pending: true })
+      if (model) return Response.json({ url: model === 'empty' ? null : `/dev/file-browser/model-picture/${model}` })
+      if (/\/api\/documents\/r-v3\/thumbnail$/.test(url)) return Response.json({ url: LETTER_THUMBNAIL })
+      if (/\/api\/documents\/p8\/thumbnail$/.test(url)) return Response.json({ url: null, opening: PLAN_OPENING })
       if (/\/api\/documents\/p7\/thumbnail$/.test(url)) return new Response(null, { status: 500 })
       if (/\/api\/documents\/.+\/thumbnail$/.test(url)) return new Response(null, { status: 404 })
       if (/\/api\/search\?/.test(url)) {
         const variant = new URLSearchParams(window.location.search).get('variant')
-        // The semantic search, refusing to run — see the `search-failed` variant.
         if (variant === 'search-failed') return new Response(null, { status: 500 })
-        // A RANKED answer, deliberately out of upload order: the best match is
-        // the oldest file in the set, so a list that re-sorted by date would
-        // put it last and the ranking would be gone without a word.
         if (variant === 'search-list') {
           return Response.json(
             documentSearchAnswer([

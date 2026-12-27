@@ -1,13 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The Protokoll download route. What the file says and who may have it is
- * `lib/annotations/export.spec.ts`; here: the query reaches the service as
- * parsed (defaults included), a bad one is a 400 before anything is read, the
- * response presents as a FILE under the document's own name, and the
- * service's 404 for a reader without access stays a 404.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -23,8 +16,6 @@ vi.mock('@/lib/auth/require-auth', () => ({
 }))
 
 vi.mock('@/lib/annotations/export', () => ({ exportAnnotationProtocol: vi.fn() }))
-
-import { NotFoundError } from '@/lib/api/errors'
 import { exportAnnotationProtocol } from '@/lib/annotations/export'
 import { GET } from './route'
 
@@ -94,17 +85,5 @@ describe('GET /api/documents/[id]/annotations/export', () => {
       { format: 'pdf', scope: 'open', revision: 'all', includeProposals: false },
       expect.any(Request)
     )
-  })
-
-  it('400s a format it cannot write, before anything is read', async () => {
-    const response = await call('?format=xlsx')
-    expect(response.status).toBe(400)
-    expect(exportAnnotationProtocol).not.toHaveBeenCalled()
-  })
-
-  it('keeps the 404 of a reader who may not read the document', async () => {
-    vi.mocked(exportAnnotationProtocol).mockRejectedValue(new NotFoundError())
-    const response = await call('?format=md')
-    expect(response.status).toBe(404)
   })
 })

@@ -1,13 +1,7 @@
-/**
- * INTERNAL service endpoint — the single write path into the `llm_usage_events`
- * ledger. The backend's unified cost tracker
- * (packages/agent/src/agent/common/cost_tracking.py) POSTs one batch per flush; `app`
- * stays single-writer. Token-guarded; not user-facing.
- */
-
 import { z } from 'zod'
 import { COST_SOURCES, USAGE_ACTIVITIES } from '@/lib/db/schema/budgets'
 import { internalApiRoute, parseJsonBody } from '@/lib/api/handler'
+import { FILES_CALLBACK_TOKENS } from '@/lib/internal-auth'
 import { withTenant } from '@/lib/db/tenant-context'
 import { recordUsageEvents } from '@/lib/budgets/service'
 import { announceBudgetThresholds } from '@/lib/budgets/budget-events'
@@ -20,19 +14,16 @@ const usageEventSchema = z.object({
   completionTokens: z.number().int().min(0).default(0),
   totalTokens: z.number().int().min(0).default(0),
   cachedTokens: z.number().int().min(0).default(0),
-  /** Tokens written to the provider's prompt cache (`prompt_tokens_details.cache_write_tokens`); absent from an older agent. */
   cacheWriteTokens: z.number().int().min(0).default(0),
   reasoningTokens: z.number().int().min(0).default(0),
   costUsd: z.number().min(0).finite().default(0),
   costSource: z.enum(COST_SOURCES).default('missing'),
   isByok: z.boolean().nullable().optional(),
-  /** What the call was for when it was not an agent's chat completion (stored as `agent_group`). */
   role: z
     .string()
     .regex(/^[a-z][a-z0-9_]{0,63}$/)
     .nullable()
     .optional(),
-  /** Seconds of audio a transcription call processed (voice dictation). */
   audioSeconds: z.number().min(0).max(3600).finite().nullable().optional(),
 })
 
@@ -42,9 +33,7 @@ const usageBatchSchema = z.object({
   projectId: z.string().max(120).nullable().optional(),
   conversationId: z.string().max(255).nullable().optional(),
   jobId: z.string().max(255).nullable().optional(),
-  /** The chat answer the batch's spend belongs to (`turn.response.answer_message_id`). */
   messageId: z.string().max(128).nullable().optional(),
-  /** The kind of work the whole batch served (`ingest`, `dictation`). */
   activity: z.enum(USAGE_ACTIVITIES).nullable().optional(),
   events: z.array(usageEventSchema).min(1).max(100),
 })
@@ -54,50 +43,46 @@ export const POST = internalApiRoute(
   async ({ request }) => {
     const batch = await parseJsonBody(request, usageBatchSchema)
 
-    // Anonymous deployments (REQUIRE_AUTH=false) have no org; those events are
-    // not attributable to a tenant and are dropped deliberately (documented).
     if (!batch.organizationId) {
       return { recorded: 0, skipped: batch.events.length }
     }
 
-    // The ledger row is the tenant's own; the scope makes the database agree.
-    const recorded = await withTenant({ organizationId: batch.organizationId }, () =>
+    const organizationId = batch.organizationId
+    const recorded = await withTenant({ organizationId }, () =>
       recordUsageEvents(
-      batch.events.map((event) => ({
-        organizationId: batch.organizationId as string,
-        userId: batch.userId ?? null,
-        projectId: batch.projectId ?? null,
-        conversationId: batch.conversationId ?? null,
-        jobId: batch.jobId ?? null,
-        messageId: batch.messageId ?? null,
-        activity: batch.activity ?? null,
-        agentGroup: event.role ?? null,
-        requestedModel: event.requestedModel ?? null,
-        model: event.model ?? null,
-        generationId: event.generationId ?? null,
-        promptTokens: event.promptTokens,
-        completionTokens: event.completionTokens,
-        totalTokens: event.totalTokens,
-        cachedTokens: event.cachedTokens,
-        cacheWriteTokens: event.cacheWriteTokens,
-        reasoningTokens: event.reasoningTokens,
-        costUsd: event.costUsd.toFixed(8),
-        costSource: event.costSource,
-        isByok: event.isByok ?? null,
-        audioSeconds: event.audioSeconds == null ? null : event.audioSeconds.toFixed(2),
-      }))
+        batch.events.map((event) => ({
+          organizationId,
+          userId: batch.userId ?? null,
+          projectId: batch.projectId ?? null,
+          conversationId: batch.conversationId ?? null,
+          jobId: batch.jobId ?? null,
+          messageId: batch.messageId ?? null,
+          activity: batch.activity ?? null,
+          agentGroup: event.role ?? null,
+          requestedModel: event.requestedModel ?? null,
+          model: event.model ?? null,
+          generationId: event.generationId ?? null,
+          promptTokens: event.promptTokens,
+          completionTokens: event.completionTokens,
+          totalTokens: event.totalTokens,
+          cachedTokens: event.cachedTokens,
+          cacheWriteTokens: event.cacheWriteTokens,
+          reasoningTokens: event.reasoningTokens,
+          costUsd: event.costUsd.toFixed(8),
+          costSource: event.costSource,
+          isByok: event.isByok ?? null,
+          audioSeconds: event.audioSeconds == null ? null : event.audioSeconds.toFixed(2),
+        }))
       )
     )
-    // `budget_threshold_crossed` for PostHog (ADR-0100): the ledger just grew,
-    // so this is the moment a limit can have been crossed. Not awaited and
-    // never throwing, so the tracker's flush returns exactly as fast as before,
-    // and it reads nothing at all while PostHog is off.
+    const skipped = batch.events.length - recorded
+    if (recorded === 0) return { recorded, skipped }
     void announceBudgetThresholds({
-      organizationId: batch.organizationId,
+      organizationId,
       userId: batch.userId ?? null,
       projectId: batch.projectId ?? null,
     })
-    return { recorded }
+    return skipped > 0 ? { recorded, skipped } : { recorded }
   },
-  { status: 202, tenancy: { fromPayload: 'body.organizationId' } }
+  { status: 202, tokenEnv: FILES_CALLBACK_TOKENS, tenancy: { fromPayload: 'body.organizationId' } }
 )

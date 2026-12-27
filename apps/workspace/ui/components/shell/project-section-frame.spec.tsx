@@ -1,7 +1,9 @@
 import { describe, expect, test, vi, beforeEach } from 'vitest'
-import { cleanup, render, screen } from '@/test-utils'
+import { cleanup, render, screen, within } from '@/test-utils'
 import type { ReactNode } from 'react'
+import { PhoneBarActionsSlot } from './phone-bar-actions'
 import { ProjectSectionActions, ProjectSectionBack, ProjectSectionFrame } from './project-section-frame'
+import { primeInboundMailWaiting, resetInboundMailWaitingForTests } from '@/hooks/use-inbound-mail-waiting'
 
 let pathname = '/app/projects/p1/files'
 
@@ -14,22 +16,7 @@ beforeEach(() => {
 })
 
 describe('ProjectSectionFrame', () => {
-  test('renders the section heading, no breadcrumb', () => {
-    pathname = '/app/projects/p1/automation'
-    render(
-      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien">
-        <p>files body</p>
-      </ProjectSectionFrame>,
-    )
-
-    expect(screen.getByRole('heading', { level: 1, name: 'Automation' })).toBeInTheDocument()
-    expect(screen.queryByRole('navigation', { name: 'breadcrumb' })).not.toBeInTheDocument()
-    expect(screen.getByText('files body')).toBeInTheDocument()
-  })
-
   test('a settings sub-route is still titled by its section, not by its last segment', () => {
-    // `/settings/members` ends in `members`, which is also the legacy Members
-    // return target; the section is the segment after the project id.
     pathname = '/app/projects/p1/settings/members'
     render(
       <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien">
@@ -37,7 +24,45 @@ describe('ProjectSectionFrame', () => {
       </ProjectSectionFrame>,
     )
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Project settings' })).toBeInTheDocument()
+  })
+
+  test('a section with places of its own holds their height before they arrive, and one without holds none', () => {
+    const slot = () => {
+      const { unmount } = render(
+        <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien">
+          <p>body</p>
+        </ProjectSectionFrame>,
+      )
+      const className = screen.getByTestId('section-tabs-slot').className
+      unmount()
+      return className
+    }
+    for (const section of ['settings', 'automation']) {
+      pathname = `/app/projects/p1/${section}`
+      expect(slot()).toContain('min-h-10')
+    }
+    pathname = '/app/projects/p1/model'
+    expect(slot()).toContain('empty:hidden')
+  })
+
+  test('on a phone a section’s action stands in the bar beside the title, so its arrival pushes nothing down', () => {
+    pathname = '/app/projects/p1/automation'
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
+    )
+    render(
+      <>
+        <PhoneBarActionsSlot />
+        <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien">
+          <ProjectSectionActions>
+            <button type="button">New task</button>
+          </ProjectSectionActions>
+        </ProjectSectionFrame>
+      </>,
+    )
+    vi.mocked(window.matchMedia).mockRestore()
+    expect(screen.getByTestId('phone-bar-actions')).toContainElement(screen.getByRole('button', { name: 'New task' }))
   })
 
   test('renders children only on the chat route — no page heading', () => {
@@ -53,38 +78,19 @@ describe('ProjectSectionFrame', () => {
     expect(screen.getByText('chat body')).toBeInTheDocument()
   })
 
-  test('places ProjectSectionActions in the header', () => {
-    pathname = '/app/projects/p1/automation'
-    render(
-      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien">
-        <ProjectSectionActions>
-          <button type="button">New skill</button>
-        </ProjectSectionActions>
-        <p>automation body</p>
-      </ProjectSectionFrame>,
-    )
-
-    const action = screen.getByRole('button', { name: 'New skill' })
-    const heading = screen.getByRole('heading', { level: 1, name: 'Automation' })
-    expect(heading.closest('header')).toContainElement(action)
-  })
-
-  test("Dateien's places are tabs: the E-Mail-Eingang only for whoever may decide the project's mail, the open one current", () => {
+  test("the Ablage's places are words: the E-Mail-Eingang only for whoever may decide the project's mail, the open one current, the bin no place", () => {
     pathname = '/app/projects/p1/files/mail'
     const { unmount } = render(
-      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" inboundMail>
+      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" inboundMail decisions>
         <p>mail body</p>
       </ProjectSectionFrame>,
     )
     const tabs = screen.getByTestId('files-tabs')
     const names = Array.from(tabs.querySelectorAll('a')).map((link) => link.textContent)
-    // „Folders“, true at every depth of the tree: „All files“ over a subfolder named the wrong place.
-    expect(names).toEqual(['Folders', 'Project mail', 'Open points', 'Bin'])
+    expect(names).toEqual(['Files', 'Project mail', 'Decisions'])
     expect(screen.getByRole('link', { name: 'Project mail' })).toHaveAttribute('aria-current', 'page')
-    // The open place is the title, under a muted crumb of the project and the section: „Files“ over the inbox
-    // was a headline that said nothing the rail did not, and no standing subtitle explains the place.
-    expect(screen.getByRole('heading', { level: 1, name: 'Project mail' })).toBeInTheDocument()
-    expect(screen.getByTestId('page-header-crumb')).toHaveTextContent('Stadthaus WienFiles')
+    expect(screen.getByRole('heading', { level: 1, name: 'Documents' })).toBeInTheDocument()
+    expect(screen.getByTestId('page-header-crumb')).toHaveTextContent(/^Stadthaus Wien·Project team$/)
     expect(screen.getByRole('banner').querySelector('h1 + p')).toBeNull()
     unmount()
 
@@ -94,33 +100,86 @@ describe('ProjectSectionFrame', () => {
         <p>files body</p>
       </ProjectSectionFrame>,
     )
-    expect(screen.queryByRole('link', { name: 'Project mail' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Folders' })).toHaveAttribute('aria-current', 'page')
-    // The top level: the project alone as the crumb, „Files“ as the title. The tab goes to the top level from any
-    // folder, its href carrying no `?folder=`.
-    expect(screen.getByRole('heading', { level: 1, name: 'Files' })).toBeInTheDocument()
-    expect(screen.getByTestId('page-header-crumb')).toHaveTextContent(/^Stadthaus Wien$/)
-    expect(screen.getByRole('link', { name: 'Folders' })).toHaveAttribute('href', '/app/projects/p1/files')
-  })
-
-  test('Dateien’s tools are one row under the tabs, never on the title’s line', () => {
-    pathname = '/app/projects/p1/files'
+    expect(screen.queryByTestId('files-tabs')).toBeNull()
+    expect(screen.getByRole('heading', { level: 1, name: 'Documents' })).toBeInTheDocument()
+    expect(screen.getByTestId('page-header-crumb')).toHaveTextContent(/^Stadthaus Wien·Project team$/)
+    cleanup()
     render(
-      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien">
-        <ProjectSectionActions>
-          <button type="button">Upload</button>
-        </ProjectSectionActions>
+      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" decisions>
         <p>files body</p>
       </ProjectSectionFrame>,
     )
-    // Beside a long folder name the tools wrapped into three rows at 1440px (review of 2026-11-10, finding 1).
-    const row = screen.getByTestId('files-tool-row')
-    expect(row).toContainElement(screen.getByRole('button', { name: 'Upload' }))
-    expect(screen.getByRole('heading', { level: 1 }).closest('header')).not.toContainElement(screen.getByRole('button', { name: 'Upload' }))
+    expect(Array.from(screen.getByTestId('files-tabs').querySelectorAll('a')).map((link) => link.getAttribute('href'))).toEqual(['/app/projects/p1/files', '/app/projects/p1/files/decisions'])
   })
 
-  // Below `md` there is no rail, and no project name above the page: it starts with its title, whose line holds the
-  // way back and the app's search. The founder (2026-11-10): „on mobile lets remove it entirely“.
+  test('the E-Mail-Eingang tab writes its count as the list and the rail do, „50+“ when the read stopped at a page', () => {
+    pathname = '/app/projects/p1/files/mail'
+    primeInboundMailWaiting('p1', { count: 50, more: true })
+    const { unmount } = render(
+      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" inboundMail>
+        <p>mail body</p>
+      </ProjectSectionFrame>,
+    )
+    const tab = screen.getByRole('link', { name: /Project mail/ })
+    expect(tab).toHaveTextContent('Project mail50+')
+    expect(within(tab).getByTitle('More than 50 mails wait to be filed')).toBeInTheDocument()
+    unmount()
+    primeInboundMailWaiting('p1', { count: 9, more: false })
+    render(
+      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" inboundMail>
+        <p>mail body</p>
+      </ProjectSectionFrame>,
+    )
+    expect(screen.getByRole('link', { name: /Project mail/ })).toHaveTextContent(/^Project mail9$/)
+    resetInboundMailWaitingForTests()
+  })
+
+  test('the Ablage’s head stands still: every place has its crumb, its title and its tool row, a place’s own tools at the row’s end (KAN-86)', () => {
+    for (const path of ['/app/projects/p1/files', '/app/projects/p1/files/mail', '/app/projects/p1/files/mail/m1', '/app/projects/p1/files/decisions']) {
+      pathname = path
+      const { unmount } = render(
+        <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" inboundMail decisions>
+          <p>body</p>
+        </ProjectSectionFrame>,
+      )
+      expect(screen.getByRole('heading', { level: 1 }), path).toHaveTextContent(/^Documents$/)
+      expect(screen.getByTestId('page-header-crumb'), path).toHaveTextContent(/^Stadthaus Wien·Project team$/)
+      const row = screen.getByTestId('files-tool-row')
+      expect(row, path).toHaveClass('h-9')
+      expect(row.nextElementSibling, path).toContainElement(screen.getByTestId('files-tabs'))
+      unmount()
+    }
+
+    pathname = '/app/projects/p1/files/mail'
+    render(
+      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" inboundMail>
+        <ProjectSectionActions onTitleLine>
+          <button type="button">Copy address</button>
+        </ProjectSectionActions>
+        <p>mail body</p>
+      </ProjectSectionFrame>,
+    )
+    const tool = screen.getByRole('button', { name: 'Copy address' })
+    expect(screen.getByTestId('files-tool-row')).toContainElement(tool)
+    expect(tool.parentElement).toHaveClass('ml-auto')
+    expect(screen.getByRole('heading', { level: 1 }).closest('header')).not.toContainElement(tool)
+  })
+
+  test('Offene Punkte is a place of its own: its title, its tool row, no tabs of the Ablage', () => {
+    pathname = '/app/projects/p1/open-points'
+    render(
+      <ProjectSectionFrame projectId="p1" projectName="Stadthaus Wien" inboundMail>
+        <ProjectSectionActions>
+          <button type="button">Export</button>
+        </ProjectSectionActions>
+      </ProjectSectionFrame>,
+    )
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(/^Open points$/)
+    expect(screen.getByTestId('page-header-crumb')).toHaveTextContent(/^Stadthaus Wien·Project team$/)
+    expect(screen.getByTestId('files-tool-row')).toContainElement(screen.getByRole('button', { name: 'Export' }))
+    expect(screen.queryByTestId('files-tabs')).toBeNull()
+  })
+
   describe('the header below the rail’s width', () => {
     const show = (path: string, children: ReactNode = <p>body</p>) => {
       pathname = path
@@ -132,39 +191,12 @@ describe('ProjectSectionFrame', () => {
     }
     const titleLine = (): HTMLElement => screen.getByRole('banner').querySelector<HTMLElement>('[data-slot="page-header-title-line"]')!
 
-    test('shows no project name: no crumb outside Dateien, and Dateien’s is the desk’s alone', () => {
-      show('/app/projects/p1/automation')
-      expect(screen.queryByTestId('page-header-crumb')).toBeNull()
-      expect(screen.getByRole('banner')).not.toHaveTextContent('Stadthaus Wien')
-      cleanup()
-
-      show('/app/projects/p1/files/points')
-      expect(screen.getByTestId('page-header-crumb')).toHaveClass('max-md:hidden')
-    })
-
-    test('ends the title’s line with the app’s search, below the rail’s width only', () => {
-      show('/app/projects/p1/automation')
-      expect(titleLine().querySelector('h1')).toHaveTextContent('Automation')
-      expect(titleLine().lastElementChild!.querySelector('[data-testid="shell-search"]')).toHaveClass('md:hidden')
-      expect(screen.getAllByTestId('shell-search')).toHaveLength(1)
-    })
-
-    test('Alle Dateien has its own search field, so its title’s line carries no second magnifier', () => {
-      show('/app/projects/p1/files')
-      expect(screen.queryByTestId('shell-search')).toBeNull()
-      cleanup()
-      show('/app/projects/p1/files/mail')
-      expect(screen.getByTestId('shell-search')).toBeInTheDocument()
-    })
-
-    test('a page under the Übersicht has its way back at the start of the title’s line', () => {
+    test('a page the bar names keeps its heading for a screen reader and takes no room', () => {
       show('/app/projects/p1/settings/members')
-      const back = screen.getByTestId('page-header-back')
-      expect(titleLine().firstElementChild).toContainElement(back)
-      expect(back).toHaveAttribute('href', '/app/projects/p1/settings')
-      expect(back).toHaveAccessibleName('Back to Overview')
-      expect(back).toHaveClass('size-11', 'md:hidden')
-      expect(titleLine().firstElementChild).toHaveClass('md:hidden')
+      expect(screen.queryByTestId('page-header-back')).toBeNull()
+      const heading = screen.getByRole('heading', { level: 1, name: 'Project settings' })
+      expect(heading.closest('[data-titled-above]')).not.toBeNull()
+      expect(heading.className).toContain('max-md:sr-only')
     })
 
     test('Dateien’s places are tabs and have no way back; an opened mail hands the header its own, the one arrow', () => {
@@ -177,10 +209,8 @@ describe('ProjectSectionFrame', () => {
       expect(titleLine().firstElementChild).toContainElement(back)
       expect(back).toHaveAttribute('href', '/app/projects/p1/files/mail?status=handled')
       expect(back).toHaveAccessibleName('Back to Project mail')
-      // The page's own link shows from the widths where the frame's arrow does not: a phone gets the header's.
       expect(back).toHaveClass('hidden', 'phone:flex')
-      // Its slot hides with it: an empty slot kept the line's 8px gap and moved „E-Mail-Eingang“ off the crumb's edge.
-      expect(titleLine().firstElementChild).toHaveClass('hidden', 'phone:flex')
+      expect(titleLine().firstElementChild).toHaveClass('contents')
     })
   })
 })

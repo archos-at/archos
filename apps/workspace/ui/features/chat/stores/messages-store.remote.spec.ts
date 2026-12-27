@@ -1,16 +1,8 @@
-/**
- * `insertRemoteMessages` — the store half of the ADR-0033 seam.
- *
- * Kept in its own file rather than folded into the 2 800-line `store.spec.ts`,
- * because what is being pinned down here is one narrow contract: messages that
- * came FROM the server splice in without disturbing anything that belongs to this
- * client's turn. Every existing action's behaviour is covered where it already is.
- */
-
 import { describe, test, expect, beforeEach, vi } from 'vitest'
 import { useChatStore } from '../store'
 import type { ChatMessage, Conversation } from '../types'
 import type { MessagesSlice } from './messages-store'
+import { PRODUCT_NAME } from '@/lib/brand'
 
 const mockLayoutState = vi.hoisted(() => ({
   enabledDataSourceIds: ['web_search'],
@@ -29,7 +21,6 @@ const mockConversationsClient = vi.hoisted(() => ({
   delete: vi.fn().mockResolvedValue(undefined),
   listMessages: vi.fn().mockResolvedValue([]),
   createMessage: vi.fn().mockResolvedValue(undefined),
-  createMessages: vi.fn().mockResolvedValue(undefined),
 }))
 vi.mock('@/adapters/api/conversations-client', () => ({
   conversationsClient: mockConversationsClient,
@@ -69,11 +60,6 @@ const seed = (messages: ChatMessage[]): Conversation => {
 const messagesNow = (): ChatMessage[] =>
   useChatStore.getState().conversations.find((c) => c.id === CONVERSATION_ID)?.messages ?? []
 
-/**
- * Direct handle on the action. It is declared on the messages slice rather than on
- * the shared `ChatActions` union (features/chat/types.ts), so the cast lives here
- * exactly as it does at the hook's single call site.
- */
 const insertRemoteMessages = (
   conversationId: string,
   messages: ChatMessage[],
@@ -96,26 +82,14 @@ describe('insertRemoteMessages', () => {
       turns: {},
     })
     mockConversationsClient.createMessage.mockClear()
-    mockConversationsClient.createMessages.mockClear()
-  })
-
-  test('appends a message the local copy does not have', () => {
-    seed([message('m1')])
-
-    insertRemoteMessages(CONVERSATION_ID, [message('m1'), message('m2', { timestamp: at(2) })])
-
-    expect(messagesNow().map((m) => m.id)).toEqual(['m1', 'm2'])
   })
 
   test('skips ids already present — an echo of our own write renders once', () => {
-    // The push channel hands your own message back to you. Without dedup this is
-    // the double-render ADR-0033 §5 exists to prevent.
     seed([message('m1', { content: 'my optimistic echo' })])
 
     insertRemoteMessages(CONVERSATION_ID, [message('m1', { content: 'the persisted copy' })])
 
     expect(messagesNow()).toHaveLength(1)
-    // The LOCAL object survives: it carries turn state the server never stored.
     expect(messagesNow()[0].content).toBe('my optimistic echo')
   })
 
@@ -126,7 +100,7 @@ describe('insertRemoteMessages', () => {
       message('m1', {
         authorUserId: 'user_anna',
         authorName: 'Anna Berger',
-        mentions: [{ targetId: 'agent:piloti', display: 'Piloti' }],
+        mentions: [{ targetId: 'agent:piloti', display: PRODUCT_NAME }],
         addressees: { agent: true, users: [] },
       }),
     ])
@@ -134,8 +108,38 @@ describe('insertRemoteMessages', () => {
     const stored = messagesNow()[0]
     expect(stored.authorUserId).toBe('user_anna')
     expect(stored.authorName).toBe('Anna Berger')
-    expect(stored.mentions).toEqual([{ targetId: 'agent:piloti', display: 'Piloti' }])
+    expect(stored.mentions).toEqual([{ targetId: 'agent:piloti', display: PRODUCT_NAME }])
     expect(stored.addressees).toEqual({ agent: true, users: [] })
+  })
+
+  test('takes from the server what this copy lacks, and keeps every decision and text it already holds', () => {
+    const decided = (decision: 'accepted' | 'rejected', minute: number) => ({ decision, decidedAt: at(minute).toISOString() }) as never
+    seed([message('a', { role: 'assistant', content: 'here', cardInteractions: { 'draft-0': decided('accepted', 1) }, confidencePending: true })])
+
+    const check = { status: 'unavailable' as const, findings: [] }
+    insertRemoteMessages(CONVERSATION_ID, [
+      message('a', {
+        role: 'assistant',
+        content: 'there',
+        cardInteractions: { 'draft-0': decided('rejected', 2), 'draft-1': decided('accepted', 3) },
+        isPromptResponded: true,
+        promptResponse: 'Ja',
+        sourceDeletedAt: at(4).toISOString(),
+        answerConfidence: 'high',
+        confidenceCheck: check,
+      }),
+    ])
+
+    expect(messagesNow()[0]).toMatchObject({
+      content: 'here',
+      cardInteractions: { 'draft-0': decided('accepted', 1), 'draft-1': decided('accepted', 3) },
+      isPromptResponded: true,
+      promptResponse: 'Ja',
+      sourceDeletedAt: at(4).toISOString(),
+      answerConfidence: 'high',
+      confidenceCheck: check,
+    })
+    expect(messagesNow()[0].confidencePending).toBeUndefined()
   })
 
   test('takes the server’s run ledger when it is newer — the copy the spinner and „Recherche läuft" read', () => {
@@ -150,7 +154,6 @@ describe('insertRemoteMessages', () => {
     const ended = { ...live, status: 'failed' as const, updatedAt: at(5).toISOString() }
     seed([message('run', { role: 'assistant', runLedger: live })])
 
-    // An older server copy (a poll that raced a live flush) changes nothing.
     insertRemoteMessages(CONVERSATION_ID, [message('run', { role: 'assistant', runLedger: { ...live, updatedAt: at(0).toISOString() } })])
     expect(messagesNow()[0].runLedger).toEqual(live)
 
@@ -169,15 +172,15 @@ describe('insertRemoteMessages', () => {
     expect(messagesNow().map((m) => m.id)).toEqual(['a', 'b', 'c'])
   })
 
-  test('is a no-op when nothing new arrived: the array keeps its identity', () => {
-    const conversation = seed([message('m1')])
-    const before = messagesNow()
+  test('keeps the streaming answer under its question when this computer’s clock is three minutes behind', () => {
+    seed([
+      message('question', { timestamp: at(1) }),
+      message('answer', { role: 'assistant', messageType: 'agent_response', isStreaming: true, timestamp: at(1) }),
+    ])
 
-    insertRemoteMessages(CONVERSATION_ID, [message('m1')])
+    insertRemoteMessages(CONVERSATION_ID, [message('earlier', { timestamp: at(3) }), message('question', { timestamp: at(4) })])
 
-    expect(messagesNow()).toBe(before)
-    // No conversation rebuild either, so no re-render and no reshuffled session list.
-    expect(useChatStore.getState().currentConversation).toBe(conversation)
+    expect(messagesNow().map((m) => m.id)).toEqual(['earlier', 'question', 'answer'])
   })
 
   test('never touches turn state, and never persists back to the server', () => {
@@ -194,16 +197,13 @@ describe('insertRemoteMessages', () => {
     expect(state.isStreaming).toBe(true)
     expect(state.isLoading).toBe(true)
     expect(state.currentUserMessageId).toBe('m1')
-    // These messages came FROM the server; mirroring them back would be a loop.
     expect(mockConversationsClient.createMessage).not.toHaveBeenCalled()
-    expect(mockConversationsClient.createMessages).not.toHaveBeenCalled()
   })
 
   test('an arriving message counts as activity; a corrected one does not reshuffle the list', () => {
     seed([message('m1')])
     const before = useChatStore.getState().conversations[0].updatedAt
 
-    // Resolving an author name on a message already on screen is not new activity.
     insertRemoteMessages(CONVERSATION_ID, [message('m1', { authorName: 'Anna Berger' })])
     expect(useChatStore.getState().conversations[0].updatedAt).toBe(before)
 

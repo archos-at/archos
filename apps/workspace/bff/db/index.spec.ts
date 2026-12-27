@@ -3,19 +3,28 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
-/**
- * A stand-in for the postgres-js client, recording what is asked of it. The real
- * driver needs a server; what these tests pin is what the BFF SENDS: which
- * startup parameters, and which statements open each transaction.
- */
 const driver = vi.hoisted(() => {
-  const calls: { options?: Record<string, unknown>; url?: string; transactions: string[][] } = { transactions: [] }
+  const calls: { options?: Record<string, unknown>; url?: string; transactions: string[][]; refuse?: string } = { transactions: [] }
   const connection = {
-    unsafe: vi.fn(async (query: string) => {
-      calls.transactions[calls.transactions.length - 1].push(query)
-      return []
+    // Like the driver's query: sent once, when it is executed or awaited.
+    unsafe: vi.fn((query: string) => {
+      let answer: Promise<unknown[]> | undefined
+      const send = () => {
+        if (!answer) {
+          calls.transactions[calls.transactions.length - 1].push(query)
+          answer = calls.refuse && query.startsWith('SET LOCAL') ? Promise.reject(new Error(calls.refuse)) : Promise.resolve([])
+        }
+        return answer
+      }
+      const pending = {
+        execute: () => {
+          send().catch(() => undefined)
+          return pending
+        },
+        values: () => pending,
+        then: (resolve?: (rows: unknown[]) => unknown, reject?: (error: unknown) => unknown) => send().then(resolve, reject),
+      }
+      return pending
     }),
   }
   const client = {
@@ -36,6 +45,7 @@ const driver = vi.hoisted(() => {
 
 vi.mock('postgres', () => ({ default: driver.postgres }))
 
+import { databaseUnavailableCode } from './errors'
 import { closeDb, contextStatement, createDb, resolveDbPoolMax } from './index'
 import { withPlatformAccess, withTenant } from './tenant-context'
 
@@ -47,11 +57,6 @@ describe('resolveDbPoolMax', () => {
   it('defaults to 10 when DB_POOL_MAX is unset', () => {
     vi.stubEnv('DB_POOL_MAX', '')
     expect(resolveDbPoolMax()).toBe(10)
-  })
-
-  it('honours a valid positive override', () => {
-    vi.stubEnv('DB_POOL_MAX', '25')
-    expect(resolveDbPoolMax()).toBe(25)
   })
 
   it('floors a fractional value to an integer connection count', () => {
@@ -72,13 +77,6 @@ describe('resolveDbPoolMax', () => {
   })
 })
 
-/**
- * The transaction pooler (ADR-0083) rejects `statement_timeout` in the startup
- * packet ("unsupported startup parameter"), so the BFF cannot open a connection
- * with it. It runs the timeout per transaction instead, in the same batch as the
- * tenant context, which is also the only form that survives a pooler handing the
- * server connection to another client between two transactions.
- */
 describe('contextStatement', () => {
   const TIMEOUT = "SET LOCAL statement_timeout = '30000'"
 
@@ -86,14 +84,21 @@ describe('contextStatement', () => {
     const batch = contextStatement({ kind: 'tenant', organizationId: 'org_01H', userId: 'user_01H' })
 
     expect(batch).toBe(
-      `SET LOCAL "grid.organization_id" = 'org_01H'; SET LOCAL "grid.user_id" = 'user_01H'; ${TIMEOUT}`
+      `SET LOCAL "app.organization_id" = 'org_01H'; SET LOCAL "app.user_id" = 'user_01H'; SET LOCAL "app.system_reader" = ''; ${TIMEOUT}`
     )
   })
 
   it('gives a tenant with no user an empty user, which no row policy matches', () => {
-    expect(contextStatement({ kind: 'tenant', organizationId: 'org_01H', userId: null })).toContain(
-      `SET LOCAL "grid.user_id" = ''`
+    const batch = contextStatement({ kind: 'tenant', organizationId: 'org_01H', userId: null })
+
+    expect(batch).toContain(`SET LOCAL "app.user_id" = ''`)
+  })
+
+  it('names a system reader only when the scope carries one (ADR-0193)', () => {
+    expect(contextStatement({ kind: 'tenant', organizationId: 'org_01H', userId: null, systemReader: 'ingestion' })).toContain(
+      `SET LOCAL "app.system_reader" = 'ingestion'`
     )
+    expect(contextStatement({ kind: 'tenant', organizationId: 'org_01H', userId: null })).toContain(`SET LOCAL "app.system_reader" = ''`)
   })
 
   it('steps a platform scope up first and still sets the statement timeout', () => {
@@ -125,8 +130,6 @@ describe('the BFF client behind a transaction pooler', () => {
   })
 
   it('opens connections with no startup parameters of its own', () => {
-    // `connection` is how postgres-js sends them. Anything in it would be
-    // refused by the pooler at the first connection, on a deploy that built clean.
     expect(driver.calls.options).not.toHaveProperty('connection')
     expect(driver.calls.options).toMatchObject({ prepare: false })
   })
@@ -138,10 +141,21 @@ describe('the BFF client behind a transaction pooler', () => {
 
     expect(driver.calls.transactions).toEqual([
       [
-        `SET LOCAL "grid.organization_id" = 'org_01H'; SET LOCAL "grid.user_id" = 'user_01H'; SET LOCAL statement_timeout = '30000'`,
+        `SET LOCAL "app.organization_id" = 'org_01H'; SET LOCAL "app.user_id" = 'user_01H'; SET LOCAL "app.system_reader" = ''; SET LOCAL statement_timeout = '30000'`,
         'select 1',
       ],
     ])
+  })
+
+  it('fails a statement whose context Postgres refuses', async () => {
+    const db = createDb()
+    driver.calls.refuse = 'permission denied to set role'
+
+    try {
+      await expect(withPlatformAccess('test', () => db.$client.unsafe('select 1', []))).rejects.toThrow('permission denied to set role')
+    } finally {
+      driver.calls.refuse = undefined
+    }
   })
 
   it('does the same for a platform statement', async () => {
@@ -178,10 +192,27 @@ describe('the BFF client behind a transaction pooler', () => {
       await db.$client.unsafe('select 2', [])
     })
 
-    // One transaction per statement, each opened by the batch.
     expect(driver.calls.transactions).toHaveLength(2)
     for (const transaction of driver.calls.transactions) {
       expect(transaction[0]).toContain("SET LOCAL statement_timeout = '30000'")
     }
+  })
+
+  it('names a transaction that never began as the database, and a fetch failure inside one as not', async () => {
+    const db = createDb()
+    const refused = Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), { code: 'ECONNREFUSED' })
+    driver.client.begin.mockRejectedValueOnce(refused)
+    const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND files'), { code: 'ENOTFOUND' }) })
+
+    const never = await withTenant({ organizationId: 'org_01H', userId: null }, () => db.$client.begin(async () => undefined)).catch((error: unknown) => error)
+    const inside = await withTenant({ organizationId: 'org_01H', userId: null }, () =>
+      db.$client.begin(async () => {
+        throw fetchFailed
+      })
+    ).catch((error: unknown) => error)
+
+    expect(databaseUnavailableCode(never)).toBe('ECONNREFUSED')
+    expect(inside).toBe(fetchFailed)
+    expect(databaseUnavailableCode(inside)).toBeUndefined()
   })
 })

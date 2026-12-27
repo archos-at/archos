@@ -1,59 +1,5 @@
 'use client'
 
-/**
- * Dev preview for the folder-upload plan — the dialog a dropped directory tree
- * opens before anything moves. 404s outside development.
- *
- * The default fixture is the case the feature exists for: a büro re-syncing an
- * Einreichung a fortnight later. Most of it is unchanged and is skipped, a
- * handful of drawings have been corrected and are offered as an update, two
- * files are new, and the folders it needs were all matched to folders that
- * already exist rather than created beside them. What the shot has to prove is
- * that the four counts read as one sentence, and that the checkbox is visibly
- * the only decision on the surface.
- *
- * `?variant=first` is the OTHER half of the story: the first time this project
- * sees the folder. Nothing matches, every folder is created, and there is no
- * update question to ask — so the checkbox is absent rather than present and
- * unticked, which is the difference between "nothing to decide" and "decided
- * for you".
- *
- * `?variant=collisions` is the state that used to lose work silently. Two files
- * in one drop share a filename; a project holds one document per name
- * (migration 0074), so before the plan existed both uploaded and one overwrote
- * the other with nothing said. Neither is sent now, the pair is named, and the
- * upload button is disabled because the reader has something to fix first.
- *
- * `?variant=known` is the half the plan used to get wrong: the same folder,
- * against a corpus somebody has since worked on. One document was renamed here,
- * so the plan names it — approving a replacement you cannot find in your own
- * file list is not approval. One file matches a document under a name the
- * SERVER would not treat as the same (case), so it is reported as already here
- * rather than uploaded into a second copy. And one unchanged document has been
- * re-filed in Piloti, so it is moved rather than left where it is under a
- * dialog that promises to reproduce the tree.
- *
- * `?variant=revisions` is an ArchiCAD publisher export of the same project: the
- * files continue documents already on the shelf (ADR-0099). The clear matches
- * are ONE list under a sticky master box, ticked and grouped by folder; the ones
- * that need the reader (two current documents, or not newer than the one there)
- * sit apart and unticked with the documents to choose from. The boxes work, so
- * the shot can show the master half-filled and the confirm label moving.
- * `?variant=revisions-40` is the same at the size it arrives in: forty rows in
- * four folders, two same-name updates in the same block (one concept, ADR-0099),
- * long names whose index and date must survive the cut.
- *
- * `?variant=single-revision`, `single-unclear` and `single-older` are ONE loose
- * file that continues a document under another name: a clear match, a file that
- * could continue two documents, and one that is not newer than the document it
- * would continue. Each is the light layout with two named outcomes.
- *
- * `?variant=planning` is the seconds a large folder spends being read and
- * hashed before any of the above can be shown. It is a real state on a
- * 500-file drop and it says what it is doing, rather than leaving a bare
- * spinner over an empty dialog.
- */
-
 import type { JSX } from 'react'
 import { useMemo, useState } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
@@ -62,12 +8,16 @@ import {
   buildFolderUploadPlan,
   type RevisionChoice,
   type FolderUploadPlan,
+  type FolderUploadPlanInput,
 } from '@/features/documents/lib/folder-upload-plan'
 import type { RevisionChange } from '@/features/documents/lib/revision-proposals'
+import type { ConflictChoice } from '@/features/documents/lib/name-conflict'
+import type { ConflictChange } from '@/features/documents/hooks/use-upload-decision'
 import type { RevisionCandidateMatch } from '@/lib/documents/name-probe-types'
 import type { FileItem, FolderItem } from '@/features/documents/components/project-file-workspace'
+import { uploadRefusal } from '@/features/documents/validation'
+import type { FileUploadConfig } from '@/shared/context'
 
-/** A `File` carrying the path a folder input would report. */
 function pathed(relativePath: string, size: number): File {
   const name = relativePath.split('/').pop()!
   const file = new File(['x'], name, { type: 'application/pdf' })
@@ -83,7 +33,7 @@ function doc(filename: string, extra: Partial<FileItem> = {}): FileItem {
     displayName: null,
     fileSize: 1_000,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     originPath: null,
     contentHash: null,
@@ -110,7 +60,6 @@ const FOLDERS: FolderItem[] = [
   { id: 'f-statik', parentId: 'f-root', name: 'Statik', path: 'Wohnbau Nord/Statik' },
 ]
 
-/** The re-sync: mostly unchanged, a few corrections, two genuinely new files. */
 function resyncPlan(): FolderUploadPlan {
   const unchanged = [
     pathed('Wohnbau Nord/Pläne/EG.pdf', 1_000),
@@ -131,17 +80,11 @@ function resyncPlan(): FolderUploadPlan {
     folders: FOLDERS,
     currentFolderId: null,
     documents: [
-      // Filed where the first sync put them, which is where this one puts them
-      // too — a re-sync does not move anything it does not have to.
       doc('EG.pdf', { fileSize: 1_000, contentHash: IDENTICAL, folderId: 'f-plaene' }),
       doc('OG.pdf', { fileSize: 1_000, contentHash: IDENTICAL, folderId: 'f-plaene' }),
       doc('Bewehrung.pdf', { fileSize: 1_000, contentHash: IDENTICAL, folderId: 'f-statik' }),
-      // Same name, same size, different bytes — the case only a digest can tell
-      // apart, and the reason the column exists.
       doc('Schnitt_A.pdf', { fileSize: 2_400, contentHash: IDENTICAL, folderId: 'f-plaene' }),
-      // Somebody re-filed this one in Piloti after the first sync. The tree
-      // puts it back, and the dialog says so before it moves.
-      doc('Nachweis.pdf', { fileSize: 2_400, contentHash: IDENTICAL, folderId: null }),
+      doc('Nachweis.pdf', { fileSize: 2_400, contentHash: IDENTICAL, folderId: 'f-statik' }),
     ],
     digests: new Map([
       ...unchanged.map((file) => [file, IDENTICAL] as const),
@@ -150,7 +93,35 @@ function resyncPlan(): FolderUploadPlan {
   })
 }
 
-/** The first sync: nothing here yet, so every folder is a creation. */
+const REFUSING: FileUploadConfig = {
+  acceptedTypes: '.pdf',
+  acceptedMimeTypes: [],
+  maxFileSize: 50_000_000,
+  maxIfcFileSize: 0,
+  maxTotalSize: 100_000_000,
+  maxFileCount: 100,
+}
+
+const DEEP_ON_WINDOWS =
+  'Wohnbau Nord/Einreichung/2026-11 Baubewilligung Bauteil B Stiege 2/Beilagen zum Bescheid der Baubehörde/Stellungnahmen der Sachverständigen'
+
+function refusedPlan(): FolderUploadPlan {
+  return buildFolderUploadPlan({
+    files: [
+      pathed('Wohnbau Nord/Pläne/EG.pdf', 1_000),
+      pathed('Wohnbau Nord/Pläne/OG.pdf', 1_000),
+      pathed(`${DEEP_ON_WINDOWS}/Stellungnahme Brandschutz.pdf`, 0),
+      pathed(`${DEEP_ON_WINDOWS}/Stellungnahme Statik.pdf`, 0),
+      pathed('Wohnbau Nord/CAD/EG.dwg', 4_000),
+      pathed('Wohnbau Nord/Pläne/Lageplan Scan.pdf', 80_000_000),
+    ],
+    documents: [],
+    folders: [],
+    currentFolderId: null,
+    refusalOf: (file) => uploadRefusal(file, REFUSING),
+  })
+}
+
 function firstPlan(): FolderUploadPlan {
   return buildFolderUploadPlan({
     files: [
@@ -164,61 +135,140 @@ function firstPlan(): FolderUploadPlan {
   })
 }
 
-/** Two files, one name — the loss the plan reports instead of committing. */
-function collisionPlan(): FolderUploadPlan {
-  return buildFolderUploadPlan({
+function collisionInput(): FolderUploadPlanInput {
+  return {
     files: [
       pathed('Wohnbau Nord/Pläne/Deckblatt.pdf', 1_000),
+      pathed('Wohnbau Nord/Pläne/DECKBLATT.pdf', 1_100),
       pathed('Wohnbau Nord/Statik/Deckblatt.pdf', 1_200),
       pathed('Wohnbau Nord/Pläne/EG.pdf', 1_000),
     ],
     documents: [],
     folders: FOLDERS,
     currentFolderId: null,
-  })
+  }
 }
 
-/**
- * The corpus somebody has worked on since the last sync: a rename, a re-filing,
- * and a file whose name matches a document only in the loose sense.
- */
-function knownPlan(): FolderUploadPlan {
+function knownInput(): FolderUploadPlanInput {
   const unchanged = pathed('Wohnbau Nord/Pläne/EG.pdf', 1_000)
   const renamed = pathed('Wohnbau Nord/Statik/Nachweis.pdf', 2_400)
   const otherCase = pathed('Wohnbau Nord/Pläne/DECKBLATT.pdf', 900)
 
-  return buildFolderUploadPlan({
+  return {
     files: [unchanged, renamed, otherCase],
     folders: FOLDERS,
     currentFolderId: null,
     documents: [
-      // Byte-identical, and filed at the root since the last sync. Nothing to
-      // upload, and still something to do.
-      doc('EG.pdf', { fileSize: 1_000, contentHash: IDENTICAL, folderId: null }),
-      // Renamed here. The drop still says `Nachweis.pdf`; the file list says
-      // something else, and the dialog has to bridge the two.
+      doc('EG.pdf', { fileSize: 1_000, contentHash: IDENTICAL, folderId: 'f-plaene' }),
       doc('Nachweis.pdf', {
         fileSize: 2_400,
         contentHash: IDENTICAL,
         folderId: 'f-statik',
         displayName: 'Statischer Nachweis — Freigabe 08/26',
       }),
-      // Same document to a person, a second row to Postgres.
       doc('Deckblatt.pdf', { fileSize: 900, folderId: 'f-plaene' }),
     ],
     digests: new Map([
       [unchanged, IDENTICAL],
       [renamed, `sha256:${'b'.repeat(64)}`],
     ]),
-  })
+  }
 }
 
-/** What the Fassung probe answered for the export's files, built from the dropped names. */
+const LONG_FOLDER =
+  'Wohnbau Nord/03_Einreichung_Baubehörde_Magistratsabteilung_37/Planunterlagen_Revision_2026-11/Grundrisse_und_Schnitte_Bauteil_Ost'
+
+function conflictsInput(): FolderUploadPlanInput {
+  const folders: FolderItem[] = [
+    ...FOLDERS,
+    { id: 'f-long', parentId: 'f-root', name: LONG_FOLDER.split('/').pop()!, path: LONG_FOLDER },
+  ]
+  const held = Array.from({ length: 48 }, (_, i) => `EG-${String(100 + i)}_Grundriss_Erdgeschoss_Bauteil_Ost_Index_C_2026-11-02.pdf`)
+  const files = [
+    ...held.map((name, i) => pathed(`${LONG_FOLDER}/${name}`, 2_000 + i)),
+    ...Array.from({ length: 12 }, (_, i) => pathed(`Wohnbau Nord/Pläne/Detail_${i + 1}.pdf`, 800)),
+    ...Array.from({ length: 12 }, (_, i) => pathed(`Wohnbau Nord/Pläne/DETAIL_${i + 1}.PDF`, 900)),
+    ...Array.from({ length: 12 }, (_, i) => pathed(`Wohnbau Nord/Statik/Detail_${i + 1}.pdf`, 700)),
+  ]
+  return {
+    files,
+    folders,
+    currentFolderId: null,
+    documents: held.map((name, i) =>
+      doc(name, {
+        id: `doc-held-${i}`,
+        folderId: 'f-long',
+        ...(i % 5 === 0 ? { displayName: `Grundriss EG ${100 + i}, Bauteil Ost (freigegeben)` } : {}),
+      })
+    ),
+  }
+}
+
+function feld72Input(): FolderUploadPlanInput {
+  const repeated = Array.from({ length: 248 }, (_, i) => `Detail_${String(i + 1).padStart(3, '0')}.pdf`).flatMap((name, i) => [
+    pathed(`feld72/0${i % 7}_Planung/Bestand/${name}`, 1_000),
+    pathed(`feld72/0${i % 7}_Planung/Entwurf/${name}`, 1_100),
+  ])
+  const unique = Array.from({ length: 1_881 - repeated.length }, (_, i) =>
+    pathed(`feld72/${String(i % 23).padStart(2, '0')}_Ordner/Unterordner_${i % 5}/Datei_${i + 1}.pdf`, 500)
+  )
+  return { files: [...repeated, ...unique], folders: [], currentFolderId: null, documents: [] }
+}
+
+function ChoosingPreview({ input, kind = 'folder' }: { input: () => FolderUploadPlanInput; kind?: 'folder' | 'files' }): JSX.Element {
+  const [built] = useState(input)
+  const [choices, setChoices] = useState<Map<File, ConflictChoice>>(new Map())
+  const [confirmed, setConfirmed] = useState<string | null>(null)
+  const plan = useMemo(() => buildFolderUploadPlan({ ...built, conflictChoices: choices }), [built, choices])
+  const change = ({ files, choice }: ConflictChange) =>
+    setChoices((previous) => new Map([...previous, ...files.map((file) => [file, choice] as const)]))
+  const confirm = () =>
+    setConfirmed(
+      plan.files
+        .filter((file) => file.action !== 'unchanged')
+        .map((file) => `${file.originPath} → ${file.conflict ? file.conflict.choice : 'new'}`)
+        .join('\n')
+    )
+  return (
+    <>
+      <FolderUploadDialog
+        open={confirmed === null}
+        onOpenChange={() => {}}
+        plan={plan}
+        currentFolderName={null}
+        onConfirm={confirm}
+        onConflictChange={change}
+        kind={kind}
+      />
+      {confirmed && (
+        <pre className="mx-auto max-w-lg whitespace-pre-wrap font-mono text-xs" data-testid="folder-upload-preview-confirmed">
+          {confirmed}
+        </pre>
+      )}
+    </>
+  )
+}
+
+function singleConflictInput(): FolderUploadPlanInput {
+  const file = new File(['x'], 'Statischer_Nachweis_Decke_über_EG.pdf', { type: 'application/pdf' })
+  Object.defineProperty(file, 'size', { value: 2_400, configurable: true })
+  return {
+    files: [file],
+    folders: FOLDERS,
+    currentFolderId: 'f-statik',
+    documents: [
+      doc('Statischer_Nachweis_Decke_über_EG.pdf', { folderId: 'f-statik' }),
+      doc('Statischer_Nachweis_Decke_über_EG 2.pdf', { folderId: 'f-statik' }),
+    ],
+  }
+}
+
 function exportOffers(files: readonly File[]): Map<string, RevisionCandidateMatch> {
   const one = (name: string, held: string, label: string): RevisionCandidateMatch => ({
     name,
     candidates: [{ id: `doc-${held}`, filename: held, displayName: null, label }],
     newer: true,
+    higherIndex: true,
     unambiguous: true,
   })
   const offers = new Map<string, RevisionCandidateMatch>()
@@ -233,18 +283,19 @@ function exportOffers(files: readonly File[]): Map<string, RevisionCandidateMatc
       { id: 'doc-stiege-a', filename: 'Detail_Stiege_Index_A.pdf', displayName: null, label: 'Index A' },
     ],
     newer: true,
+    higherIndex: true,
     unambiguous: false,
   })
   offers.set('Schnitt_BB_Index_A.pdf', {
     name: 'Schnitt_BB_Index_A.pdf',
     candidates: [{ id: 'doc-bb-c', filename: 'Schnitt_BB_Index_C.pdf', displayName: null, label: 'Index C' }],
     newer: false,
+    higherIndex: false,
     unambiguous: false,
   })
   return offers
 }
 
-/** A drop with offers, and the documents and digests it is planned against. */
 interface OfferedDrop {
   files: File[]
   offers: Map<string, RevisionCandidateMatch>
@@ -252,7 +303,6 @@ interface OfferedDrop {
   digests?: Map<File, string>
 }
 
-/** The publisher export: twelve sheets, two that need the reader. */
 function exportDrop(): OfferedDrop {
   const files = [
     ...Array.from({ length: 12 }, (_, i) =>
@@ -264,7 +314,6 @@ function exportDrop(): OfferedDrop {
   return { files, offers: exportOffers(files) }
 }
 
-/** Forty files of an Einreichung, the size a publisher export arrives in. */
 function fortyDrop(): OfferedDrop {
   const root = 'Einreichung_2026-10'
   const folders = [
@@ -283,6 +332,7 @@ function fortyDrop(): OfferedDrop {
         name,
         candidates: [{ id: `doc-${held}`, filename: held, displayName: null, label: 'Index B · 02.07.2026' }],
         newer: true,
+        higherIndex: true,
         unambiguous: true,
       })
       return pathed(`${root}/${folder}/${name}`, 2_000 + i)
@@ -300,10 +350,10 @@ function fortyDrop(): OfferedDrop {
       { id: 'doc-attika-b2', filename: 'Detail_Attika_Index_B2.pdf', displayName: null, label: 'Index B' },
     ],
     newer: true,
+    higherIndex: true,
     unambiguous: false,
   })
   for (const [name, offer] of exportOffers(unclear)) offers.set(name, offer)
-  // Same name as a document here, different bytes: a new Fassung too, in the same block.
   const sameName = [pathed(`${root}/Baubeschreibung.pdf`, 3_000), pathed(`${root}/Deckblatt.pdf`, 3_000)]
   return {
     files: [...sheets, ...unclear, ...sameName, pathed(`${root}/Lageplan_Notiz.pdf`, 500)],
@@ -316,7 +366,6 @@ function fortyDrop(): OfferedDrop {
   }
 }
 
-/** One loose file that continues a document: clear, between two documents, or older than the one there. */
 function soleDrop(variant: 'single-revision' | 'single-unclear' | 'single-older'): OfferedDrop {
   const name =
     variant === 'single-older' ? 'EG_Grundriss_Index_A_2026-05-02.pdf' : 'EG_Grundriss_Index_C_2026-10-02.pdf'
@@ -330,14 +379,12 @@ function soleDrop(variant: 'single-revision' | 'single-unclear' | 'single-older'
   return {
     files: [pathed(name, 1_000)],
     offers: new Map([
-      [name, { name, candidates, newer: variant !== 'single-older', unambiguous: variant === 'single-revision' }],
+      [name, { name, candidates, newer: variant !== 'single-older', higherIndex: variant !== 'single-older', unambiguous: variant === 'single-revision' }],
     ]),
   }
 }
 
-/** A drop with offers and working boxes: the answers re-plan, as `useUploadDecision` does. */
 function OfferedPreview({ drop, kind }: { drop: () => OfferedDrop; kind: 'folder' | 'files' }): JSX.Element {
-  // Built once per mount (the variant is the key): the answers are kept by File, so the files must stay the same objects.
   const [built] = useState(drop)
   const [choices, setChoices] = useState<Map<File, RevisionChoice>>(new Map())
   const [confirmed, setConfirmed] = useState<string | null>(null)
@@ -349,7 +396,12 @@ function OfferedPreview({ drop, kind }: { drop: () => OfferedDrop; kind: 'folder
         currentFolderId: null,
         documents: built.documents ?? [],
         digests: built.digests,
-        revisionOffers: built.offers,
+        revisionOffers: new Map(
+          built.files.flatMap((file) => {
+            const offer = built.offers.get(file.name)
+            return offer ? [[file, offer] as const] : []
+          })
+        ),
         revisionChoices: choices,
       }),
     [built, choices]
@@ -360,7 +412,6 @@ function OfferedPreview({ drop, kind }: { drop: () => OfferedDrop; kind: 'folder
       for (const file of changed) next.set(file, { ...next.get(file), ...(targetId ? { targetId, chosen: chosen ?? true } : { chosen }) })
       return next
     })
-  // What the confirm would send, so the preview shows the answer reached the plan.
   const confirm = () =>
     setConfirmed(
       plan.files.map((file) => `${file.file.name} → ${file.revisionOf?.chosen ? file.revisionOf.of.name : 'eigenes Dokument'}`).join('\n')
@@ -390,16 +441,19 @@ export default function FolderUploadPreviewPage(): JSX.Element {
     notFound()
   }
   const variant = useSearchParams()?.get('variant') ?? 'resync'
-  const plan =
-    variant === 'planning'
-      ? null
-      : variant === 'first'
-        ? firstPlan()
-        : variant === 'collisions'
-          ? collisionPlan()
-          : variant === 'known'
-            ? knownPlan()
-            : resyncPlan()
+  const choosing =
+    variant === 'collisions'
+      ? collisionInput
+      : variant === 'known'
+        ? knownInput
+        : variant === 'conflicts'
+          ? conflictsInput
+          : variant === 'feld72'
+            ? feld72Input
+            : variant === 'single-conflict'
+              ? singleConflictInput
+              : null
+  const plan = variant === 'planning' ? null : variant === 'first' ? firstPlan() : variant === 'refused' ? refusedPlan() : resyncPlan()
 
   return (
     <main className="min-h-dvh bg-background px-4 py-10" data-testid="folder-upload-preview">
@@ -412,6 +466,8 @@ export default function FolderUploadPreviewPage(): JSX.Element {
         <OfferedPreview drop={fortyDrop} kind="folder" />
       ) : variant === 'single-revision' || variant === 'single-unclear' || variant === 'single-older' ? (
         <OfferedPreview key={variant} drop={() => soleDrop(variant)} kind="files" />
+      ) : choosing ? (
+        <ChoosingPreview key={variant} input={choosing} kind={variant === 'single-conflict' ? 'files' : 'folder'} />
       ) : (
         <FolderUploadDialog
           open

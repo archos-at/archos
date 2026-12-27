@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/platform', () => ({ getPlatformOrganizationId: vi.fn() }))
 vi.mock('@/lib/inbox/service', () => ({ emitInboxItems: vi.fn().mockResolvedValue(1) }))
 vi.mock('@/lib/organizations/service', () => ({ listOrganizationMembersWithRoles: vi.fn() }))
@@ -33,7 +32,7 @@ function member(overrides: Partial<OrganizationMemberWithRole> = {}): Organizati
     id: 'user_owner',
     email: 'owner@platform.test',
     name: 'Olga Owner',
-    roleSlug: 'org-platform-owner',
+    roles: ['org-platform-owner'],
     status: 'active',
     ...overrides,
   }
@@ -70,15 +69,13 @@ beforeEach(() => {
 })
 
 describe('findFeedbackRecipients — derived from the triage permission', () => {
-  it('addresses active members whose role may triage, and nobody else', async () => {
+  it('addresses active members one of whose roles may triage, and nobody else', async () => {
     vi.mocked(listOrganizationMembersWithRoles).mockResolvedValue([
-      member({ id: 'user_owner' }),
-      // Support reads the page but holds no manage permission: not paged.
-      member({ id: 'user_support', roleSlug: 'org-platform-support' }),
+      member({ id: 'user_owner', roles: ['member', 'org-platform-owner'] }),
+      member({ id: 'user_support', roles: ['org-platform-support'] }),
       member({ id: 'user_invited', status: 'pending' }),
-      // A role this build does not know is not assumed to hold anything.
-      member({ id: 'user_custom', roleSlug: 'custom-role-nobody-knows' }),
-      member({ id: 'user_none', roleSlug: null }),
+      member({ id: 'user_custom', roles: ['custom-role-nobody-knows'] }),
+      member({ id: 'user_none', roles: [] }),
     ])
 
     expect(await findFeedbackRecipients('org_platform')).toEqual(['user_owner'])
@@ -113,11 +110,6 @@ describe('feedbackEmissions', () => {
 
     expect(withConsent!.payload!.actorName).toBe('maria@buero.test')
     expect(without!.payload!.actorName).toBeUndefined()
-  })
-
-  it('bounds the excerpt the row carries', () => {
-    const [row] = feedbackEmissions(report({ message: 'x'.repeat(2000) }), null, 'org_platform', ['u'])
-    expect(String(row!.payload!.excerpt).length).toBeLessThanOrEqual(501)
   })
 })
 

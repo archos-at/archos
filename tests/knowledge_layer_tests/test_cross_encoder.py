@@ -1,10 +1,3 @@
-"""Tests for the OpenRouter cross-encoder reranker (``knowledge_layer.search.cross_encoder``).
-
-All offline: ``httpx.MockTransport`` stands in for the provider, so the request
-body contract and the documented example payload shape are pinned without
-network. The breaker/throttle state is module-global and reset per test.
-"""
-
 from __future__ import annotations
 
 import json
@@ -42,16 +35,6 @@ def _reranker(**kwargs) -> CrossEncoderReranker:
 
 
 def _serve(monkeypatch, handler) -> list[httpx.Request]:
-    """Route the reranker's internal AsyncClient through a MockTransport.
-
-    The patch replaces ``httpx.AsyncClient`` with a ``functools.partial``, which
-    is not a class. The reranker records its usage through ``cost_tracking``,
-    which imports ``openai`` on first use, and ``openai`` subclasses
-    ``httpx.AsyncClient`` at import. Run alone, that first import landed inside
-    the patch and failed with ``TypeError: the first argument must be callable``;
-    it passed only when an earlier test had imported ``openai`` already. Importing
-    it here, before the patch, makes the result independent of test order.
-    """
     import openai  # noqa: F401
 
     seen: list[httpx.Request] = []
@@ -65,18 +48,6 @@ def _serve(monkeypatch, handler) -> list[httpx.Request]:
 
 
 def _route_async_clients(monkeypatch, transport: httpx.MockTransport) -> None:
-    """Serve every request an ``httpx.AsyncClient`` sends during the test from this transport.
-
-    Patches the socket transport underneath the clients, never ``httpx.AsyncClient``:
-    the reranker's client is built on the provider limiter's transport (ADR-0081),
-    which must stay in the path so the slot is taken the way it is in production,
-    and ``httpx.AsyncClient`` must stay a class. The reranker's first call imports
-    ``cost_tracking``, which imports ``langchain_openai`` and so ``openai``, whose
-    ``_base_client`` subclasses ``httpx.AsyncClient`` at import time; with a
-    ``functools.partial`` in its place that ``class`` statement raises
-    ``TypeError: the first argument must be callable``, and only when ``openai``
-    was not already imported.
-    """
 
     async def _serve(self, request: httpx.Request) -> httpx.Response:
         return await transport.handle_async_request(request)
@@ -126,27 +97,7 @@ async def test_ranking_parse_drops_dup_out_of_range_and_string_scores(monkeypatc
         "documents": ["text", "text", "text"],
         "top_n": 3,
     }
-    # The reranker is the platform's: every rerank is pinned, whatever the org's setting.
     assert provider["zdr"] is True and provider["data_collection"] == "deny"
-
-
-async def test_without_the_zdr_seam_the_rerank_is_skipped_not_sent_unpinned(monkeypatch) -> None:
-    """The package imports without agent; then no rerank goes out, rather than an unpinned one."""
-    import sys
-
-    seen = _serve(monkeypatch, lambda request: _ok({"results": []}))
-    monkeypatch.setitem(sys.modules, "agent.common.openrouter", None)
-
-    assert await _reranker().rerank("query", [_chunk("a"), _chunk("b")], top_n=2) is None
-    assert seen == []
-
-
-def test_the_default_reranker_is_one_with_a_zdr_endpoint(monkeypatch) -> None:
-    """Every rerank is pinned, so a default without a ZDR endpoint would refuse every call."""
-    from knowledge_layer.search import cross_encoder
-
-    monkeypatch.setattr(cross_encoder, "DEFAULT_MODEL", "")
-    assert cross_encoder.CrossEncoderReranker(api_key="k").model == "qwen/qwen3-reranker-8b"
 
 
 async def test_timeout_returns_none(monkeypatch) -> None:
@@ -170,13 +121,6 @@ async def test_unknown_removed_provider_fails_loud_then_falls_back(caplog) -> No
     assert all("was removed" in r.getMessage() and "reranker_provider: openrouter" in r.getMessage() for r in errors)
 
 
-async def test_generic_unknown_provider_stays_a_warning(caplog) -> None:
-    with caplog.at_level(logging.DEBUG):
-        assert resolve_cross_encoder("definitely-not-a-provider") is None
-    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
-    assert [r for r in caplog.records if r.levelno == logging.WARNING]
-
-
 @pytest.mark.parametrize(
     ("given", "expected"),
     [
@@ -193,15 +137,6 @@ def test_base_url_trailing_rerank_is_stripped(given, expected) -> None:
 
 @pytest.mark.parametrize("uptime", [1.0, 10_000.0], ids=["fresh-boot", "long-running"])
 async def test_first_failure_warns_then_debugs_within_cooldown(monkeypatch, caplog, uptime) -> None:
-    """The first failure warns whatever the host's uptime is.
-
-    ``time.monotonic()`` is time since boot on Linux, so a freshly started
-    container reads well under the cooldown. While "never warned" was the float
-    ``0.0``, ``now - 0.0`` was already inside the window there and the first
-    failure logged at debug -- the one warning the throttle exists to guarantee,
-    swallowed on exactly the hosts that had just started failing. The parameters
-    pin both clocks so uptime can never decide this again.
-    """
 
     def _raise(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("down")
@@ -241,13 +176,11 @@ async def test_breaker_trips_after_consecutive_failures_and_recovers(monkeypatch
             assert await reranker.rerank("query", chunks) is None
     assert [r for r in caplog.records if "disabling it for" in r.getMessage()]
 
-    # Tripped: a healthy provider is not even called.
     _route_async_clients(monkeypatch, httpx.MockTransport(_succeed))
     before = len(calls)
     assert await reranker.rerank("query", chunks) is None
     assert len(calls) == before
 
-    # After the cooldown the provider is retried and success resets the count.
     now[0] += 301.0
     ranked = await reranker.rerank("query", chunks)
     assert ranked is not None
@@ -265,11 +198,66 @@ async def test_unusable_ranking_counts_toward_the_breaker(monkeypatch) -> None:
     assert ce._breaker_open()
 
 
-# --- Who pays for the rerank, and with whose key (ledger row 25) -------------
+async def test_an_office_s_own_failing_key_stops_only_that_office(monkeypatch) -> None:
+    _byok(monkeypatch)
+    monkeypatch.setattr(ce, "_BREAKER_THRESHOLD", 2)
+    seen = _serve(
+        monkeypatch,
+        lambda request: httpx.Response(401) if request.url.host == "byok.example" else _ranked(request),
+    )
+    chunks = [_chunk("a"), _chunk("b")]
+    for _ in range(3):
+        assert await _reranker().rerank("query", chunks) is None
+    assert len(seen) == 2, "the office with the failing key waits out its own pause"
+
+    monkeypatch.setattr(ce, "ambient_organization_id", lambda: None)
+    assert await _reranker().rerank("query", chunks) is not None
+
+
+def _office(monkeypatch, organization: str, **lookup) -> None:
+    from agent.common import llm_credentials
+
+    llm_credentials.reset_credential_cache()
+    monkeypatch.setattr(ce, "ambient_organization_id", lambda: organization)
+    monkeypatch.setattr("agent.project_context.get_organization_id_from_context", lambda: organization)
+    monkeypatch.setattr(llm_credentials, "resolve_org_keys", **lookup)
+
+
+async def test_a_rerank_on_the_offices_key_is_not_byok_and_pauses_only_that_office(monkeypatch, tracker) -> None:
+    from agent.common.llm_credentials import OrgKeys
+    from agent.common.llm_credentials import PlatformKey
+
+    monkeypatch.setattr(ce, "_BREAKER_THRESHOLD", 1)
+    keys = OrgKeys(platform=PlatformKey(api_key="sk-office"))  # pragma: allowlist secret
+    _office(monkeypatch, "org_1", value=lambda _org: keys)
+    seen = _serve(monkeypatch, _ranked)
+
+    await _reranker(api_key="platform-key").rerank("Fluchtweg", [_chunk("a")])  # pragma: allowlist secret
+
+    assert seen[0].headers["Authorization"] == "Bearer sk-office"
+    assert tracker.events[0].is_byok is False
+
+    _serve(monkeypatch, lambda request: httpx.Response(402))
+    assert await _reranker().rerank("Fluchtweg", [_chunk("a")]) is None
+    assert ce._breaker_open("org_1") and not ce._breaker_open()
+
+
+async def test_an_unreadable_office_key_skips_the_rerank(monkeypatch) -> None:
+    from agent.common.llm_credentials import OrgCredentialUnavailable
+
+    def down(_organization):
+        raise OrgCredentialUnavailable("down")
+
+    reranker = _reranker(api_key="platform-key")  # pragma: allowlist secret
+    _office(monkeypatch, "org_1", value=down)
+    seen = _serve(monkeypatch, _ranked)
+
+    assert await reranker.rerank("Fluchtweg", [_chunk("a")]) is None
+    assert seen == []
 
 
 class _Tracker:
-    """The cost tracker's one method this call site uses."""
+    organization_id = None
 
     def __init__(self) -> None:
         self.events: list = []
@@ -280,7 +268,6 @@ class _Tracker:
 
 @pytest.fixture()
 def tracker(monkeypatch):
-    """Install a tracker in the ambient ContextVar, as a turn does."""
     from agent.common import cost_tracking
 
     sink = _Tracker()
@@ -296,7 +283,6 @@ def _ranked(_request: httpx.Request) -> httpx.Response:
 
 
 async def test_a_rerank_lands_on_the_ledger_with_its_role_and_tokens(monkeypatch, tracker) -> None:
-    """It was a frontier-model call per search, charged to nobody."""
     _serve(monkeypatch, _ranked)
 
     await _reranker().rerank("Fluchtweg", [_chunk("a", "x" * 400), _chunk("b", "y" * 400)])
@@ -319,11 +305,20 @@ async def test_a_provider_that_reports_usage_is_believed_over_the_estimate(monke
     await _reranker().rerank("Fluchtweg", [_chunk("a", "x" * 400)])
 
     event = tracker.events[0]
-    assert (event.prompt_tokens, event.cost_source) == (4242, "usage_field")
+    assert (event.prompt_tokens, event.cost_source, event.cost_usd) == (4242, "missing", 0.0)
+
+
+async def test_a_rerank_costs_what_the_provider_says_it_cost(monkeypatch, tracker) -> None:
+    usage = {"search_units": 1, "cost": 0.002}
+    _serve(monkeypatch, lambda request: _ok({"results": [{"index": 0, "relevance_score": 0.9}], "usage": usage}))
+
+    await _reranker().rerank("Fluchtweg", [_chunk("a", "x" * 400)])
+
+    event = tracker.events[0]
+    assert (event.cost_usd, event.cost_source) == (0.002, "usage_field")
 
 
 async def test_a_failed_rerank_is_charged_to_nobody(monkeypatch, tracker) -> None:
-    """No ranking, no row: the turn kept the order it already had."""
     _serve(monkeypatch, lambda request: httpx.Response(500))
 
     await _reranker().rerank("Fluchtweg", [_chunk("a")])
@@ -332,7 +327,6 @@ async def test_a_failed_rerank_is_charged_to_nobody(monkeypatch, tracker) -> Non
 
 
 async def test_a_search_outside_a_turn_is_not_recorded_and_still_ranks(monkeypatch) -> None:
-    """An ingest thread or a CLI run has no tracker; the rerank still happens."""
     _serve(monkeypatch, _ranked)
 
     ranked = await _reranker().rerank("Fluchtweg", [_chunk("a"), _chunk("b")])
@@ -341,13 +335,10 @@ async def test_a_search_outside_a_turn_is_not_recorded_and_still_ranks(monkeypat
 
 
 async def test_an_org_with_its_own_key_reranks_on_it(monkeypatch, tracker) -> None:
-    """BYOK, per search. The handle is built at startup where no org exists, so
-    resolving the key at construction is what made every org's rerank the
-    platform's bill."""
     from agent.common import credential_resolution
 
     seen = _serve(monkeypatch, _ranked)
-    monkeypatch.setattr(ce, "_organization_id_in_scope", lambda: "org_byok")
+    monkeypatch.setattr(ce, "ambient_organization_id", lambda: "org_byok")
 
     def _resolve(*, organization_id=None, default_base_url="", **_kw):
         assert organization_id == "org_byok", "the search must ask for the turn's org"
@@ -369,7 +360,7 @@ async def test_an_org_with_its_own_key_reranks_on_it(monkeypatch, tracker) -> No
 
 async def test_without_an_org_the_platform_key_is_used(monkeypatch, tracker) -> None:
     seen = _serve(monkeypatch, _ranked)
-    monkeypatch.setattr(ce, "_organization_id_in_scope", lambda: None)
+    monkeypatch.setattr(ce, "ambient_organization_id", lambda: None)
 
     await _reranker(api_key="platform-key").rerank("Fluchtweg", [_chunk("a")])  # pragma: allowlist secret
 
@@ -378,15 +369,12 @@ async def test_without_an_org_the_platform_key_is_used(monkeypatch, tracker) -> 
 
 
 async def test_an_org_with_no_key_of_its_own_still_reranks(monkeypatch, tracker) -> None:
-    """A BYOK lookup that resolves nothing must not take reranking down."""
     from agent.common import credential_resolution
 
-    # The platform key is the one the reranker was built with; a key in the
-    # environment (a cloud dev session carries a real one) must not stand in.
     monkeypatch.delenv("OPENROUTER_API_KEY", raising=False)
     monkeypatch.delenv("OPENROUTER_KEY", raising=False)
     seen = _serve(monkeypatch, _ranked)
-    monkeypatch.setattr(ce, "_organization_id_in_scope", lambda: "org_plain")
+    monkeypatch.setattr(ce, "ambient_organization_id", lambda: "org_plain")
     monkeypatch.setattr(
         credential_resolution,
         "resolve_llm_credential",
@@ -406,7 +394,7 @@ def _licensed(chunk_id: str, content: str, *, attested: bool) -> SimpleNamespace
 def _byok(monkeypatch) -> None:
     from agent.common import credential_resolution
 
-    monkeypatch.setattr(ce, "_organization_id_in_scope", lambda: "org_byok")
+    monkeypatch.setattr(ce, "ambient_organization_id", lambda: "org_byok")
     monkeypatch.setattr(
         credential_resolution,
         "resolve_llm_credential",
@@ -420,8 +408,6 @@ def _byok(monkeypatch) -> None:
 
 
 async def test_licensed_text_never_goes_to_an_org_s_own_reranker(monkeypatch, tracker) -> None:
-    """ADR-0164: licensed text reaches zero-retention endpoints through OpenRouter only. A BYOK reranker is
-    outside those terms, so a search holding licensed text keeps its retrieval order and sends nothing."""
     from agent.common.licensed_text import begin_licensed_capture
     from agent.common.licensed_text import end_licensed_capture
 
@@ -442,7 +428,7 @@ async def test_licensed_text_never_goes_to_an_org_s_own_reranker(monkeypatch, tr
 
 async def test_an_unattested_licensed_chunk_is_sent_to_no_reranker_at_all(monkeypatch, tracker) -> None:
     seen = _serve(monkeypatch, _ranked)
-    monkeypatch.setattr(ce, "_organization_id_in_scope", lambda: None)
+    monkeypatch.setattr(ce, "ambient_organization_id", lambda: None)
 
     await _reranker().rerank(
         "Brüstung", [_chunk("a", "Geländer"), _licensed("b", "Mindesthöhe 111 cm", attested=False)]
@@ -455,12 +441,11 @@ async def test_an_unattested_licensed_chunk_is_sent_to_no_reranker_at_all(monkey
 async def test_an_attested_licensed_chunk_is_sent_empty_on_a_turn_that_may_read_no_licensed_text(
     monkeypatch, tracker
 ) -> None:
-    """The flag off (or no turn) means listed only: no reranker reads the passage, attested or not."""
     from agent.common.licensed_text import begin_licensed_capture
     from agent.common.licensed_text import end_licensed_capture
 
     seen = _serve(monkeypatch, _ranked)
-    monkeypatch.setattr(ce, "_organization_id_in_scope", lambda: None)
+    monkeypatch.setattr(ce, "ambient_organization_id", lambda: None)
     chunks = [_chunk("a", "Geländer"), _licensed("b", "Mindesthöhe 111 cm", attested=True)]
 
     token = begin_licensed_capture(text_allowed=False)

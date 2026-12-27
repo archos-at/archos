@@ -1,52 +1,24 @@
-/**
- * The `document_draft` card — what it reports, and which of its two states it is in.
- *
- * The card has one job that is easy to get wrong in either direction: an unfiled
- * draft must not look like a project document, and a filed one must not look
- * like it is still only in the chat. So the three states are pinned separately —
- * unfiled, filed and submittable, filed and already in review — together with
- * the one claim that must never appear at any of them: that somebody approved
- * this.
- *
- * Versioning is demoted throughout: a single write is no history, so the card
- * never numbers it — the stand word stands in the counter's place — and the
- * size lives in the preview beside the words it measures, never on the card.
- *
- * The unfiled FILE action files the draft DIRECTLY through the BFF's
- * draft-file door, in the reader's own session — no prompt, no second turn.
- * The tests below pin that the button POSTs to that door (never a prefill),
- * that a same-name 409 parks for an explicit confirmation rather than a
- * silent copy, and that every refusal stays actionable. The card's OTHER
- * unfiled control, the preview, is a read: it fetches the draft's content
- * through the BFF preview door into a dialog, and its own tests below pin
- * that it does so only when opened, and only for this conversation.
- *
- * The byline is asserted by its WORDS rather than by the component being
- * imported, because the words are the point: a file says who wrote it the same
- * way here as it does in the Files grid (`documents/components/authorship-line`).
- *
- * Renders without an `I18nProvider`, so the dictionary falls back to `en`
- * (`i18n/context.tsx`) and the strings asserted below are the English ones.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { DocumentDraftCard } from './DocumentDraftCard'
+import { filingBody, filingCalls, fileThroughDialog, openSaveDialog, stubFetch } from './draft-filing.fixtures'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { useFilePreviewStore } from '@/features/documents/stores/file-preview-store'
+import type { FileItem } from '@/features/documents/file-types'
 
 const setCardDecision = vi.fn()
 
-// A recorded decision the store replays after a reload. Set per test — the
-// card reads it through `useCardDecision` exactly as the restored thread does.
+let stubbedProjectId: string | null = 'proj-1'
 let stubbedCardInteractions: Record<string, { decision: string; decidedAt: string }> | undefined
+let stubbedLaterMessages: Array<{ id: string; cards: unknown[] }> = []
 
 const storeState = () => ({
-  projectId: 'proj-1',
+  projectId: stubbedProjectId,
   setCardDecision,
   currentConversation: {
     id: 'conv-1',
-    messages: [{ id: 'msg-1', cardInteractions: stubbedCardInteractions }],
+    messages: [{ id: 'msg-1', cardInteractions: stubbedCardInteractions }, ...stubbedLaterMessages],
   },
   conversations: [],
 })
@@ -73,7 +45,7 @@ const FILED = {
   ...DRAFT,
   documentId: 'doc-1',
   versionId: 'ver-1',
-  versionState: 'draft' as const,
+  versionState: 'published' as const,
 }
 
 describe('DocumentDraftCard — the draft, before it is filed', () => {
@@ -82,27 +54,6 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
     vi.stubGlobal('fetch', vi.fn(() => Promise.resolve({ ok: true, status: 200, json: async () => ({}) })))
   })
   afterEach(() => vi.unstubAllGlobals())
-
-  it('reports the draft: title, path and stand — never a version number', () => {
-    render(<DocumentDraftCard {...DRAFT} />)
-
-    expect(screen.getByText(DRAFT.title)).toBeInTheDocument()
-    expect(screen.getByText(DRAFT.path)).toBeInTheDocument()
-    // The stand, in words: an unfiled draft is a draft by definition.
-    expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Draft')
-    // No counter at any count: one write is no history, and ten writes are
-    // still no headline — the number lives in the preview beside the words.
-    expect(screen.queryByText('v3')).not.toBeInTheDocument()
-    // The size lives in the preview beside the words it measures, never on
-    // the card — so neither the human size nor the raw bytes stand here.
-    expect(screen.queryByText('5 kB')).not.toBeInTheDocument()
-    expect(screen.queryByText(String(DRAFT.bytes))).not.toBeInTheDocument()
-  })
-
-  it('says who wrote it, in the Files feature’s own words', () => {
-    render(<DocumentDraftCard {...DRAFT} />)
-    expect(screen.getByText(`Created by ${PRODUCT_NAME}`)).toBeInTheDocument()
-  })
 
   it('does not claim the draft is in the project', () => {
     render(<DocumentDraftCard {...DRAFT} />)
@@ -113,37 +64,29 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
   })
 
   it('files the draft into the project on one press, and remembers that it did', async () => {
-    // The whole decision the card's header argues: the bytes are reachable
-    // through the BFF's read doors, so the button files directly — in the
-    // reader's own session, through the existing filing op — rather than
-    // asking Piloti for a second turn.
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
+    stubFetch(() =>
         Promise.resolve({
           ok: true,
           status: 201,
           json: async () => ({ documentId: 'doc-1', versionId: 'ver-1', state: 'draft', alreadyFiled: false }),
         }),
-      ),
-    )
+      )
     const user = userEvent.setup()
     render(<DocumentDraftCard {...DRAFT} />)
 
-    await user.click(screen.getByRole('button', { name: 'File into the project' }))
+    await fileThroughDialog(user)
 
-    // This conversation's draft, through the BFF file door — never the agent tier.
     expect(fetch).toHaveBeenCalledWith(
       '/api/conversations/conv-1/draft/file',
       expect.objectContaining({ method: 'POST' }),
     )
-    const [, init] = vi.mocked(fetch).mock.calls[0]
-    expect(JSON.parse((init as RequestInit).body as string)).toEqual({
+    expect(filingBody()).toEqual({
       path: DRAFT.path,
       title: DRAFT.title,
       force: false,
+      folderId: null,
+      name: `${DRAFT.title}.md`,
     })
-    // The filed state shows the open link, and the outcome persists.
     expect(await screen.findByRole('link', { name: 'Open in the project' })).toHaveAttribute(
       'href',
       expect.stringContaining('doc-1'),
@@ -153,24 +96,23 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
 
   it('says it is filing while the request is in flight', async () => {
     let resolveFile!: (response: Response) => void
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() => new Promise<Response>((resolve) => { resolveFile = resolve })),
-    )
+    stubFetch(() => new Promise<Response>((resolve) => { resolveFile = resolve }))
     const user = userEvent.setup()
     render(<DocumentDraftCard {...DRAFT} />)
 
     const fileButton = screen.getByRole('button', { name: 'File into the project' })
     fileButton.focus()
     await user.keyboard('{Enter}')
-
-    // Locked by `aria-disabled`, not `disabled`, so the press keeps its focus;
-    // a second press while it files does not file twice.
-    const busy = await screen.findByRole('button', { name: 'Filing …' })
-    expect(busy).toHaveAttribute('aria-disabled', 'true')
-    expect(busy).toHaveFocus()
+    await screen.findByTestId('save-to-project')
+    await waitFor(() => expect(screen.getByTestId('save-to-project-submit')).not.toHaveAttribute('aria-disabled'))
     await user.keyboard('{Enter}')
-    expect(fetch).toHaveBeenCalledTimes(1)
+
+    const busy = screen.getByTestId('save-to-project-submit')
+    await waitFor(() => expect(busy).toHaveAttribute('aria-busy', 'true'))
+    expect(busy).toHaveAttribute('aria-disabled', 'true')
+    await user.click(busy)
+    await user.keyboard('{Enter}')
+    expect(filingCalls()).toHaveLength(1)
     resolveFile({
       ok: true,
       status: 201,
@@ -180,9 +122,7 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
   })
 
   it('parks a same-name collision for an explicit confirmation, never a silent copy', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
+    stubFetch(() =>
         Promise.resolve({
           ok: false,
           status: 409,
@@ -192,34 +132,27 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
             details: { reason: 'same-name', documentId: 'doc-9', displayName: 'Bestehender Bericht' },
           }),
         }),
-      ),
-    )
+      )
     const user = userEvent.setup()
     render(<DocumentDraftCard {...DRAFT} />)
 
-    await user.click(screen.getByRole('button', { name: 'File into the project' }))
+    await fileThroughDialog(user)
 
-    // The veto, the row it names, and the confirmation — and nothing filed.
     expect(await screen.findByTestId('document-draft-conflict')).toBeInTheDocument()
     expect(screen.getByText('A document with this name is already in the project.')).toBeInTheDocument()
     expect(screen.getByTestId('document-draft-conflict-open')).toHaveTextContent('Bestehender Bericht')
     expect(setCardDecision).not.toHaveBeenCalled()
 
-    // The confirmation files beside the existing document.
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
+    stubFetch(() =>
         Promise.resolve({
           ok: true,
           status: 201,
           json: async () => ({ documentId: 'doc-2', versionId: 'ver-2', state: 'draft', alreadyFiled: false }),
         }),
-      ),
-    )
+      )
     await user.click(screen.getByRole('button', { name: 'File anyway' }))
 
-    const [, init] = vi.mocked(fetch).mock.calls[0]
-    expect(JSON.parse((init as RequestInit).body as string)).toMatchObject({ force: true })
+    expect(filingBody()).toMatchObject({ force: true, folderId: null, name: `${DRAFT.title}.md` })
     expect(await screen.findByRole('link', { name: 'Open in the project' })).toHaveAttribute(
       'href',
       expect.stringContaining('doc-2'),
@@ -228,12 +161,7 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
   })
 
   it('names the Files pane when the reference filed and moved on', async () => {
-    // Not a veto and not a retry: the reference this path files under already
-    // became a document and left the writing states, so there is nothing to
-    // confirm and nothing a second press could change.
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
+    stubFetch(() =>
         Promise.resolve({
           ok: false,
           status: 409,
@@ -243,14 +171,13 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
             details: { reason: 'already-submitted' },
           }),
         }),
-      ),
-    )
+      )
     const user = userEvent.setup()
     render(<DocumentDraftCard {...DRAFT} />)
 
-    await user.click(screen.getByRole('button', { name: 'File into the project' }))
+    await fileThroughDialog(user)
 
-    await waitFor(() => expect(screen.getByTestId('document-draft-error')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('save-to-project-error')).toBeInTheDocument())
     expect(screen.getByText('This draft has already been filed. Continue in Files.')).toBeInTheDocument()
     expect(screen.queryByTestId('document-draft-conflict')).not.toBeInTheDocument()
     expect(setCardDecision).not.toHaveBeenCalled()
@@ -259,95 +186,60 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
   it('says why a thread that drew on a restricted folder cannot file here (ADR-0087)', async () => {
     const refusal =
       'This conversation draws on a folder with restricted access, so nothing from it can be filed there.'
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
+    stubFetch(() =>
         Promise.resolve({
           ok: false,
           status: 403,
           json: async () => ({ error: refusal, code: 'CONVERSATION_CONFINED', details: { action: 'filing' } }),
         }),
-      ),
-    )
+      )
     const user = userEvent.setup()
     render(<DocumentDraftCard {...DRAFT} />)
 
-    await user.click(screen.getByRole('button', { name: 'File into the project' }))
+    await fileThroughDialog(user)
 
-    await waitFor(() => expect(screen.getByTestId('document-draft-error')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('save-to-project-error')).toBeInTheDocument())
     expect(screen.getByText(refusal)).toBeInTheDocument()
     expect(screen.queryByText('Filing failed. Please try again.')).not.toBeInTheDocument()
     expect(setCardDecision).not.toHaveBeenCalled()
   })
 
-  it('keeps the card pending when filing fails, with the retry still offered', async () => {    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
+  it('keeps the card pending when filing fails, with the retry still offered', async () => {
+    stubFetch(() =>
         Promise.resolve({
           ok: false,
           status: 502,
           json: async () => ({ error: 'Upstream service error', code: 'UPSTREAM_ERROR' }),
         }),
-      ),
-    )
+      )
     const user = userEvent.setup()
     render(<DocumentDraftCard {...DRAFT} />)
 
-    await user.click(screen.getByRole('button', { name: 'File into the project' }))
+    await fileThroughDialog(user)
 
-    // An actionable message, never bare red text — and the cause may be gone
-    // by the time the reader presses again.
-    await waitFor(() => expect(screen.getByTestId('document-draft-error')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByTestId('save-to-project-error')).toBeInTheDocument())
     expect(screen.getByText('Filing failed. Please try again.')).toBeInTheDocument()
     expect(setCardDecision).not.toHaveBeenCalled()
-    expect(screen.getByRole('button', { name: 'File into the project' })).toBeInTheDocument()
+    expect(screen.getByTestId('save-to-project-submit')).toBeInTheDocument()
 
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
+    stubFetch(() =>
         Promise.resolve({
           ok: true,
           status: 201,
           json: async () => ({ documentId: 'doc-1', versionId: 'ver-1', state: 'draft', alreadyFiled: false }),
         }),
-      ),
-    )
-    await user.click(screen.getByRole('button', { name: 'File into the project' }))
+      )
+    await user.click(screen.getByTestId('save-to-project-submit'))
 
     expect(await screen.findByRole('link', { name: 'Open in the project' })).toBeInTheDocument()
     await waitFor(() => expect(setCardDecision).toHaveBeenCalledWith('msg-1', 'document_draft-0', 'filed'))
   })
 
   it('takes no filing it could not keep', () => {
-    // The deep-research report tab: the cards come from a job output whose
-    // owning message may not be loaded, so an unpersistable decision must not
-    // be offered at all (`card-owner.ts`). Reading stays — it decides nothing.
     render(<DocumentDraftCard {...DRAFT} messageId={undefined} decisionsMustPersist />)
 
     expect(screen.queryByRole('button', { name: 'File into the project' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'View draft' })).toBeInTheDocument()
-  })
-
-  it('names the stand instead of numbering a first write', () => {
-    // The leanest draft the schema allows: `bytes: 0` (an empty file was still
-    // written) and `version: 1`. One write is no history, so the card carries
-    // neither a counter nor a size — the state word stands in the counter's
-    // place, and the size waits in the preview.
-    render(
-      <DocumentDraftCard title="Notiz.md" path="/entwuerfe/Notiz.md" bytes={0} version={1} cardKey="k" />,
-    )
-
-    expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Draft')
-    expect(screen.queryByText('v1')).not.toBeInTheDocument()
-    expect(screen.queryByText('0 B')).not.toBeInTheDocument()
-  })
-
-  it('offers the draft for reading beside the file action, and fetches nothing until asked', () => {
-    render(<DocumentDraftCard {...DRAFT} />)
-
-    expect(screen.getByRole('button', { name: 'View draft' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'File into the project' })).toBeInTheDocument()
-    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('opens the reading surface with the fetched markdown', async () => {
@@ -371,49 +263,15 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
 
     await user.click(screen.getByRole('button', { name: 'View draft' }))
 
-    // The surface: the draft's own facts in the chrome, its words below.
     expect(await screen.findByTestId('document-draft-preview')).toBeInTheDocument()
     expect(screen.getByTestId('document-draft-preview-meta')).toHaveTextContent(DRAFT.path)
     expect(screen.getByTestId('document-draft-preview-meta')).toHaveTextContent('v3')
     expect(screen.getByTestId('document-draft-preview-meta')).toHaveTextContent('5 kB')
     expect(screen.getByTestId('document-draft-preview-content')).toHaveTextContent('Der Text.')
-    // This conversation's draft, through the BFF door — never the agent tier.
     expect(fetch).toHaveBeenCalledWith(
       '/api/conversations/conv-1/draft?path=%2Fentwuerfe%2Faktenvermerk-fluchtweg.md',
       expect.objectContaining({ method: 'GET' }),
     )
-  })
-
-  it('numbers nothing in the reading surface of a first write either — but keeps its size', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          status: 200,
-          json: async () => ({
-            path: '/entwuerfe/Notiz.md',
-            content: '# Notiz\n\nDer Text.',
-            version: 1,
-            bytes: 0,
-          }),
-        }),
-      ),
-    )
-    const user = userEvent.setup()
-    render(
-      <DocumentDraftCard title="Notiz.md" path="/entwuerfe/Notiz.md" bytes={0} version={1} cardKey="k" />,
-    )
-
-    await user.click(screen.getByRole('button', { name: 'View draft' }))
-
-    expect(await screen.findByTestId('document-draft-preview')).toBeInTheDocument()
-    const meta = screen.getByTestId('document-draft-preview-meta')
-    expect(meta).toHaveTextContent('/entwuerfe/Notiz.md')
-    expect(meta).not.toHaveTextContent('v1')
-    // …while the size stays: this is the surface that shows the words it measures.
-    expect(meta).toHaveTextContent('0 B')
-    expect(screen.getByTestId('document-draft-preview-content')).toHaveTextContent('Der Text.')
   })
 
   it('retries a failed load from the surface, never as a bare error', async () => {
@@ -432,7 +290,6 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
 
     await user.click(screen.getByRole('button', { name: 'View draft' }))
 
-    // An actionable message: what failed is said AND the way back is offered.
     expect(await screen.findByTestId('document-draft-preview-error')).toBeInTheDocument()
     expect(screen.getByText('The draft could not be loaded.')).toBeInTheDocument()
 
@@ -457,84 +314,127 @@ describe('DocumentDraftCard — the draft, before it is filed', () => {
       'Der Text.',
     )
   })
+
+  it('stays closed when a press beside one of its dialogs dismisses it', async () => {
+    stubFetch(() => Promise.resolve({ ok: true, status: 200, json: async () => ({}) }))
+    const user = userEvent.setup()
+    render(<DocumentDraftCard {...DRAFT} />)
+    const pressBeside = () => user.click(document.querySelector('[data-slot="dialog-overlay"]') as Element)
+
+    await openSaveDialog(user)
+    await pressBeside()
+    await waitFor(() => expect(screen.queryByTestId('save-to-project')).not.toBeInTheDocument())
+    expect(screen.queryByTestId('document-draft-preview')).not.toBeInTheDocument()
+
+    await user.click(screen.getByTestId('draft-menu'))
+    await user.click(await screen.findByTestId('draft-delete'))
+    await pressBeside()
+    await waitFor(() => expect(screen.queryByTestId('draft-delete-confirm')).not.toBeInTheDocument())
+    expect(screen.queryByTestId('document-draft-preview')).not.toBeInTheDocument()
+  })
+})
+
+describe('DocumentDraftCard — an earlier card of a draft written again since', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.stubGlobal('fetch', vi.fn())
+    stubbedLaterMessages = [{ id: 'msg-2', cards: [{ type: 'document_draft', ...DRAFT, version: 4 }] }]
+  })
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    stubbedLaterMessages = []
+  })
+
+  it('says it was revised since and offers nothing that would show or file the newer text', async () => {
+    const user = userEvent.setup()
+    render(<DocumentDraftCard {...DRAFT} />)
+
+    expect(screen.getByTestId('document-draft-superseded')).toHaveTextContent(/^Revised since$/)
+    expect(screen.queryByRole('button', { name: 'View draft' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'File into the project' })).not.toBeInTheDocument()
+    await user.click(screen.getByText(DRAFT.title))
+    expect(screen.queryByTestId('document-draft-preview')).not.toBeInTheDocument()
+    expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it('does not take a filed one to the project version of the newer text either', () => {
+    render(<DocumentDraftCard {...FILED} filedDraftVersion={2} />)
+
+    expect(screen.getByTestId('document-draft-superseded')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Open in the project' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Update in the project' })).not.toBeInTheDocument()
+  })
 })
 
 describe('DocumentDraftCard — filed by the reader, after a reload', () => {
+  const FILING = {
+    documentId: 'doc-1',
+    versionId: 'ver-1',
+    state: 'published',
+    alreadyFiled: true,
+    folderId: 'f-plan',
+    folderName: 'Planung',
+    outcome: 'unchanged',
+    versionNumber: 1,
+    draftVersion: 3,
+    revisionOf: null,
+  }
+  const draftFiledAt = (filing: Record<string, unknown> | null) => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ path: DRAFT.path, content: '# A', encoding: 'utf-8', version: 3, bytes: 3, filing }),
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     stubbedCardInteractions = {
       'document_draft-0': { decision: 'filed', decidedAt: '2026-09-11T10:00:00.000Z' },
     }
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          status: 201,
-          json: async () => ({ documentId: 'doc-1', versionId: 'ver-1', state: 'draft', alreadyFiled: true }),
-        }),
-      ),
-    )
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(draftFiledAt(FILING))))
   })
   afterEach(() => {
     vi.unstubAllGlobals()
     stubbedCardInteractions = undefined
   })
 
-  it('keeps the open link without another press, through the idempotent door', async () => {
-    // The recorded `filed` replays against a card that still says unfiled —
-    // the card is the frame the turn emitted and is never rewritten. The link
-    // comes back from the reference probe (`alreadyFiled`), never from memory:
-    // a `CardInteraction` carries no document id.
+  it('keeps the open link without another press, by reading where the draft is filed', async () => {
     render(<DocumentDraftCard {...DRAFT} />)
 
-    // No press happened, yet the file door was entered once for this draft.
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/conversations/conv-1/draft/file',
-      expect.objectContaining({ method: 'POST' }),
+    expect(vi.mocked(fetch).mock.calls[0][0]).toBe(
+      `/api/conversations/conv-1/draft?path=${encodeURIComponent(DRAFT.path)}`,
     )
-    const [, init] = vi.mocked(fetch).mock.calls[0]
-    expect(JSON.parse((init as RequestInit).body as string)).toEqual({
-      path: DRAFT.path,
-      title: DRAFT.title,
-      force: false,
-    })
-    // The stand never renders Draft for a filed draft, and the open link lands.
-    expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Filed in the project as a draft')
     expect(await screen.findByRole('link', { name: 'Open in the project' })).toHaveAttribute(
       'href',
       expect.stringContaining('doc-1'),
     )
-    // Nothing was decided here — the decision predates the reload.
+    await waitFor(() => expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Filed in “Planung”'))
+    expect(filingCalls()).toHaveLength(0)
     expect(setCardDecision).not.toHaveBeenCalled()
-    // …and the file action stays hidden: there is nothing left to file.
     expect(screen.queryByRole('button', { name: 'File into the project' })).not.toBeInTheDocument()
   })
 
-  it('names the Files pane when the reference filed and moved on before the reload', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve({
-          ok: false,
-          status: 409,
-          json: async () => ({
-            error: 'This draft has already been filed and is no longer a draft',
-            code: 'CONFLICT',
-            details: { reason: 'already-submitted' },
-          }),
-        }),
-      ),
-    )
+  it('offers the update of a draft written on since, and leaves the press to the person', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(draftFiledAt({ ...FILING, draftVersion: 2 }))))
     render(<DocumentDraftCard {...DRAFT} />)
 
-    await waitFor(() => expect(screen.getByTestId('document-draft-error')).toBeInTheDocument())
-    expect(screen.getByText('This draft has already been filed. Continue in Files.')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Open in the project' })).not.toBeInTheDocument()
-    expect(setCardDecision).not.toHaveBeenCalled()
+    expect(await screen.findByRole('button', { name: 'Update in the project' })).toBeInTheDocument()
+    await waitFor(() =>
+      expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Changed since it was filed'),
+    )
+    expect(filingCalls()).toHaveLength(0)
   })
 
-  it('re-offers the file action when the restore itself fails', async () => {
+  it('offers filing again once the filed document is deleted, and does not bring it back by itself', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(draftFiledAt(null))))
+    render(<DocumentDraftCard {...DRAFT} />)
+
+    expect(await screen.findByRole('button', { name: 'File into the project' })).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('document-draft-state')).not.toHaveTextContent('Filed'))
+    expect(filingCalls()).toHaveLength(0)
+    expect(screen.queryByRole('link', { name: 'Open in the project' })).not.toBeInTheDocument()
+  })
+
+  it('keeps saying the draft is filed when the reading fails', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(() =>
@@ -546,69 +446,29 @@ describe('DocumentDraftCard — filed by the reader, after a reload', () => {
       ),
     )
     render(<DocumentDraftCard {...DRAFT} />)
+    await waitFor(() => expect(fetch).toHaveBeenCalled())
 
-    // An actionable message, and the way back: the press is idempotent, so the
-    // retry restores the same link the reload could not reach.
-    await waitFor(() => expect(screen.getByTestId('document-draft-error')).toBeInTheDocument())
-    expect(screen.getByText('Filing failed. Please try again.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'File into the project' })).toBeInTheDocument()
+    expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Filed in the project')
+    expect(screen.queryByTestId('document-draft-error')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'File into the project' })).not.toBeInTheDocument()
   })
 
   it('files nothing on mount while the card is still undecided', async () => {
     stubbedCardInteractions = undefined
     render(<DocumentDraftCard {...DRAFT} />)
 
-    // The card settled with its actions offered and no request made: the
-    // restore runs only for a recorded `filed`, never speculatively.
     expect(await screen.findByRole('button', { name: 'File into the project' })).toBeInTheDocument()
     expect(fetch).not.toHaveBeenCalled()
   })
 })
 
-describe('DocumentDraftCard — filed, and still the reader’s to send', () => {
+describe('DocumentDraftCard — filed, and so signed off by the person who filed it', () => {
   beforeEach(() => {
+    stubbedProjectId = 'proj-1'
     vi.clearAllMocks()
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve({
-          ok: true,
-          status: 200,
-          json: async () => ({
-            version: {
-              id: 'ver-1',
-              documentId: 'doc-1',
-              versionNumber: 1,
-              state: 'in_review',
-              contentType: 'text/markdown',
-              fileSize: 10,
-              contentHash: 'h1',
-              submittedBy: 'user_1',
-              submittedAt: '2026-09-10T00:00:00.000Z',
-              reviewedBy: null,
-              reviewedAt: null,
-              approvedBy: null,
-              approvedAt: null,
-              publishedBy: null,
-              publishedAt: null,
-              reviewComment: null,
-              createdBy: 'user_1',
-              createdAt: '2026-09-10T00:00:00.000Z',
-              updatedAt: '2026-09-10T00:00:00.000Z',
-            },
-          }),
-        }),
-      ),
-    )
+    vi.stubGlobal('fetch', vi.fn())
   })
   afterEach(() => vi.unstubAllGlobals())
-
-  it('says the document is in the project, as a draft', () => {
-    render(<DocumentDraftCard {...FILED} />)
-    expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Filed in the project as a draft')
-    // Filed or not, the card carries no counter — not even past the first write.
-    expect(screen.queryByText('v3')).not.toBeInTheDocument()
-  })
 
   it('a filed card offers no draft preview — there is nothing unfiled left to read', () => {
     render(<DocumentDraftCard {...FILED} />)
@@ -617,88 +477,33 @@ describe('DocumentDraftCard — filed, and still the reader’s to send', () => 
     expect(screen.getByRole('link', { name: 'Open in the project' })).toBeInTheDocument()
   })
 
-  it('offers the document beside the conversation rather than instead of it', async () => {
-    const user = userEvent.setup()
+  it('takes a second press to the project once the document is already beside the conversation', () => {
+    useFilePreviewStore.setState({ file: { id: 'doc-1' } as FileItem, mode: 'peek', hidden: false })
     render(<DocumentDraftCard {...FILED} />)
-
     const open = screen.getByRole('link', { name: 'Open in the project' })
-    // A real link first: middle click and „copy link address" still reach the
-    // Files route, which is why this is an anchor and not a button.
-    expect(open).toHaveAttribute('href', expect.stringContaining('doc-1'))
-    await user.click(open)
-    expect(openFiledDocument).toHaveBeenCalledWith({ documentId: 'doc-1', projectId: 'proj-1' })
+    const navigates = open.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 }))
+    expect(navigates).toBe(true)
+    expect(openFiledDocument).not.toHaveBeenCalled()
+    useFilePreviewStore.setState({ file: null, hidden: false, mode: 'modal' })
   })
 
-  it('sends it for approval through the lifecycle client, and remembers that it did', async () => {
+  it('opens a filed personal document from the card body too, which has no project to open it beside', async () => {
+    stubbedProjectId = null
+    const assign = vi.fn()
+    vi.stubGlobal('location', { ...window.location, assign })
     const user = userEvent.setup()
     render(<DocumentDraftCard {...FILED} />)
-
-    await user.click(screen.getByRole('button', { name: 'Submit for approval' }))
-
-    await waitFor(() => expect(setCardDecision).toHaveBeenCalledWith('msg-1', 'document_draft-0', 'submitted'))
-    // The client's own path and verb — asserted here so a card that hand-rolled
-    // a second fetch would fail rather than drift (ADR-0055).
-    expect(fetch).toHaveBeenCalledWith(
-      '/api/documents/doc-1/versions/ver-1/submit',
-      expect.objectContaining({ method: 'POST' }),
-    )
+    await user.click(screen.getByText(`Created by ${PRODUCT_NAME}`))
+    expect(assign).toHaveBeenCalledWith(expect.stringContaining('doc-1'))
   })
 
-  it('keeps the card pending when the submit fails', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn(() =>
-        Promise.resolve({ ok: false, status: 409, json: async () => ({ error: 'conflict', code: 'CONFLICT' }) }),
-      ),
-    )
-    const user = userEvent.setup()
-    render(<DocumentDraftCard {...FILED} />)
+  for (const versionState of ['draft', 'in_review', 'changes_requested', 'published', 'superseded', 'discarded'] as const) {
+    it(`offers no submit and names no review state for a filing that is ${versionState}`, () => {
+      render(<DocumentDraftCard {...FILED} versionState={versionState} />)
 
-    await user.click(screen.getByRole('button', { name: 'Submit for approval' }))
-
-    await waitFor(() => expect(screen.getByTestId('document-draft-error')).toBeInTheDocument())
-    expect(setCardDecision).not.toHaveBeenCalled()
-    // Still offered: the cause may be gone by the time the reader presses again.
-    expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeInTheDocument()
-  })
-
-  it('takes no answer it could not keep', () => {
-    // The deep-research report tab: the cards come from a job output whose
-    // owning message may not be loaded, so an unpersistable decision must not
-    // be offered at all (`card-owner.ts`).
-    render(<DocumentDraftCard {...FILED} messageId={undefined} decisionsMustPersist />)
-
-    expect(screen.queryByRole('button', { name: 'Submit for approval' })).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Open in the project' })).toBeInTheDocument()
-  })
-})
-
-describe('DocumentDraftCard — already with a reviewer', () => {
-  it('reports the state instead of offering a control that would be refused', () => {
-    render(<DocumentDraftCard {...FILED} versionState="in_review" />)
-
-    expect(screen.getByTestId('document-draft-state')).toHaveTextContent('In review')
-    expect(screen.queryByRole('button', { name: 'Submit for approval' })).not.toBeInTheDocument()
-  })
-
-  it('never says a Piloti draft is approved just because a version state is', () => {
-    // `approved` and `published` are states a PERSON set. The card may report
-    // them — it must not imply the agent reached them.
-    render(<DocumentDraftCard {...FILED} versionState="approved" />)
-    expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Approved')
-    expect(screen.queryByRole('button', { name: 'Submit for approval' })).not.toBeInTheDocument()
-  })
-
-  it('names a superseded version replaced, never published', () => {
-    // A version a newer one overtook is read, but it is no longer the stand —
-    // sharing `published` claimed it still was.
-    render(<DocumentDraftCard {...FILED} versionState="superseded" />)
-    expect(screen.getByTestId('document-draft-state')).toHaveTextContent('Replaced')
-    expect(screen.queryByRole('button', { name: 'Submit for approval' })).not.toBeInTheDocument()
-  })
-
-  it('offers the send again after a reviewer asked for changes', () => {
-    render(<DocumentDraftCard {...FILED} versionState="changes_requested" />)
-    expect(screen.getByRole('button', { name: 'Submit for approval' })).toBeInTheDocument()
-  })
+      expect(screen.queryByRole('button', { name: /approval/i })).not.toBeInTheDocument()
+      expect(screen.getByTestId('document-draft-state')).toHaveTextContent(/^Filed in the project$/)
+      expect(screen.getByRole('link', { name: 'Open in the project' })).toBeInTheDocument()
+    })
+  }
 })

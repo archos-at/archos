@@ -1,0 +1,27 @@
+---
+# area: answers
+# date: 2026-12-25
+fixes:
+  - >
+    Files attached to a chat stay searchable for as long as the chat exists. Until now nothing was found in them a day
+    after they were added, although the chat still showed them as available.
+  - >
+    A draft that mentions a colleague still goes to them when you reload the page or write in another chat before you
+    send it. Until now the agent answered instead, and your colleague heard nothing of it.
+  - >
+    Cells copied from a spreadsheet are pasted into a message or a comment as text. Until now a picture of them was
+    attached and the text was missing.
+  - >
+    A chat opens again where you had scrolled to. Until now it jumped to its end or to your last question.
+  - >
+    When the check for sensitive data stops your first question from the project setup, the question now stands in the
+    message field. Until now it was gone as soon as you typed something.
+  - >
+    Leaving the name field of a chat without a change keeps the name the chat was given in the meantime. Until now the
+    old name came back.
+  - >
+    In a shared chat, a question that waits for one person always says who that is. Until now the name could be missing
+    right after the chat was opened.
+  - >
+    Screen readers read out the whole first sentence of a finished answer. Until now they stopped at an abbreviation
+    such as „Abs.“.

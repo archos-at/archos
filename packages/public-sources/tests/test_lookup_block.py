@@ -1,5 +1,3 @@
-"""A source record's ``lookup`` block: what a law lookup reads instead of code (``public_sources.lookup``)."""
-
 from __future__ import annotations
 
 import copy
@@ -12,7 +10,6 @@ from public_sources.source import parse_source
 
 
 def _ris_raw() -> dict:
-    """The shipped RIS record as a mapping, so a test can break one field of it."""
     source = get_source("at-ris")
     raw = source.model_dump(mode="json", exclude_none=True)
     raw["fixtures"] = [f.model_dump(mode="json") for f in source.fixtures]
@@ -26,7 +23,7 @@ def test_the_ris_record_carries_its_lookup():
     assert lookup.statute(subdivision=True).id == "LrKons"
     assert lookup.statute(subdivision=False).id == "BrKons"
     assert lookup.consolidated() == {"BrKons", "LrKons"}
-    assert lookup.case_law()[:3] == ("Vwgh", "Vfgh", "Justiz")
+    assert [c.id for c in lookup.collections if c.kind == "case_law"][:3] == ["Vwgh", "Vfgh", "Justiz"]
     assert lookup.territory is not None and lookup.territory.names["AT-9"] == "Wien"
 
 
@@ -94,17 +91,22 @@ def test_a_released_record_is_still_checked_and_a_licensed_one_refused():
         )
 
 
-def test_a_lookup_names_only_what_a_fixed_protocol_serves():
-    from public_sources.access.web_document import WebDocument
+def test_a_released_record_carrying_retired_lookup_keys_is_still_read():
+    from public_sources.source import parse_released_source
 
-    assert WebDocument.served_operations == ("document",)
-    raw = _ris_raw()["lookup"]
-    with pytest.raises(ValueError, match="at least 1"):
-        Lookup.model_validate({**raw, "document": ""})
+    lookup = _listed_portal()["lookup"]
+    old = _listed_portal(
+        case_law_signals=["ruling"],
+        search_guidance="Search terms.",
+        collections=[{**lookup["collections"][0], "guide": "the code", "plannable": False}],
+    )
+
+    assert parse_released_source(old).lookup == parse_released_source(_listed_portal()).lookup
+    with pytest.raises(SourceError, match="case_law_signals"):
+        parse_source(old)
 
 
 def _listed_portal(**lookup) -> dict:
-    """A portal that lists its documents and offers no search (``web_document``), as released to a turn."""
     return {
         "id": "xa-gazette",
         "title": "Gazette of Xanadu",
@@ -133,3 +135,12 @@ def test_a_listed_portal_is_read_and_one_naming_what_it_cannot_serve_is_refused(
         parse_released_source(_listed_portal(search="search"))
     with pytest.raises(SourceError, match="regions"):
         parse_released_source(_listed_portal(territory={"argument": "region", "table": "regions"}))
+
+
+@pytest.mark.parametrize("mark", ["number", "{number}", "{number}{number} ", "({nr})"])
+def test_a_subsection_mark_says_where_its_number_ends(mark):
+    raw = _listed_portal()["lookup"]
+    raw["locus"]["subsection_mark"] = mark
+
+    with pytest.raises(ValueError, match="subsection_mark"):
+        Lookup.model_validate(raw)

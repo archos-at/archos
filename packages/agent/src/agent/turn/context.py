@@ -1,15 +1,7 @@
-"""Per-turn context: who is asking, and what the agent must know before it answers.
-
-The three fetches — the platform-lessons digest, the live prompt context
-(or legacy project-memory digest), and the post-answer stage flags — share
-nothing but the request context, so they run as one ``asyncio.gather``: on a
-cold cache each was a round-trip on the time-to-first-token path, paid one
-after the other.
-"""
-
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 import uuid
 from dataclasses import dataclass
@@ -18,23 +10,22 @@ from dataclasses import replace
 from typing import Any
 
 from agent.auth import get_current_principal
-from agent.common.bff_http import SignedEnvelope
 from agent.common.knowledge_context import UNAVAILABLE
 from agent.common.knowledge_context import KnowledgeContext
 from agent.common.platform_lessons import LessonsResolution
 from agent.common.platform_lessons import resolve_platform_lessons
-from agent.knowledge.project_memory import fetch_memory_digest
-from agent.knowledge.restricted_collections import restricted_collections_in
+from agent.common.turn_decision import current_turn_decision
+from agent.knowledge.project_memory import LiveMemory
+from agent.knowledge.project_memory import fetch_live_memory
 from agent.knowledge.restricted_use import current_cross_project_turn
 from agent.knowledge.restricted_use import current_restricted_use
-from agent.knowledge.restricted_use import drew_on_other_projects
+from agent.observability.base_knowledge_scores import missing_edition_count
 from agent.observability.base_knowledge_scores import overdue_count
 from agent.observability.langfuse_scores import RuntimeScore
 from agent.observability.langfuse_scores import emit_scores
 from agent.observability.langfuse_trace_attributes import record_lessons
 from agent.observability.langfuse_trace_attributes import record_trace_metadata
 from agent.project_context import RequestContext
-from agent.project_context import compose_project_context
 from agent.project_context import get_user_message_id_from_context
 from agent.stages import TurnFacts
 from agent.stages.flags import TurnFlags
@@ -43,88 +34,41 @@ from agent.turn.context_client import ContextBlocks
 from agent.turn.context_client import fetch_turn_context
 from agent.turn.context_client import office_convention_lines
 from agent.turn.context_client import personal_memory_lines
-from agent.turn.context_client import with_base_knowledge
+from agent.turn.context_parts import ContextParts
+from agent.turn.context_parts import split_composite
 
 logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
 class TurnContext:
-    """What one turn injects into the agent, plus the request-scoped stage facts."""
-
-    #: The intake profile plus the memory digest, composed the way the prompts read it.
     project_context: str | None
-    #: The bounded PLATFORM_LESSONS digest, or None (fail-open, TTL-cached).
     platform_lessons: str | None
-    #: The office's standing instructions for this turn, read off the request
-    #: header or authenticated BFF response and already bounded.
-    #: Its own field rather than part of ``project_context``: the profile is the
-    #: project's hard facts, this is how the office wants to be answered, and
-    #: they are rendered under different framing for that reason.
     org_instructions: str | None
-    #: The request-scoped half of the post-answer stages' facts, captured while
-    #: the request context is live — the stage tasks run after it is gone.
     stage_facts: TurnFacts
-    #: Whether this turn may OFFER a deep-research run. False withdraws the
-    #: hand-off before it is proposed, so the reader is never shown a plan whose
-    #: approval the job queue would refuse. True on every failure path: see
-    #: :class:`agent.stages.flags.TurnFlags`.
-    deep_research_allowed: bool = True
-    #: The office's reference projects (closed, most like this one), one line
-    #: each: rendered as ``<reference_projects>`` so the agent looks there unasked
-    #: (docs/design/cross-project-escalation.md). None: none, or not loaded.
-    reference_projects: str | None = None
-    #: The WORKSPACE block (ADR-0123): the asker's roles, the project, the
-    #: conversation's audience, what waits, and this conversation's proposals
-    #: with every status. Rendered when the workspace tools are bound.
+    project_memory: str | None = None
+    office_memory: str | None = None
+    recalled_memory: str | None = None
+    decision_log: str | None = None
+    proposal_decisions: str | None = None
+    review_decisions: str | None = None
+    conversation_run: str | None = None
+    folder_descriptions: str | None = None
+    office_folder_descriptions: str | None = None
+    office_standards: str | None = None
+    unavailable: tuple[str, ...] = ()
     workspace: str | None = None
-    #: The data of each confirmed office copy's answer label (ADR-0163), for the
-    #: answer's renderer to word. Empty with the flag off or from an older BFF.
     base_knowledge_labels: tuple[dict[str, object], ...] = ()
-    #: The turn's knowledge context (ADR-0173); ``knowledge_unavailable`` unless the BFF sent one (ADR-0175).
     knowledge_context: KnowledgeContext = UNAVAILABLE
-    #: The kinds of model file the project holds (``ContextBlocks.project_models``); None is unknown.
     project_models: frozenset[str] | None = None
-    #: Whether this turn may hand work over (`create_task`). Its own flag, see
-    #: :class:`agent.stages.flags.TurnFlags`.
-    tasks_allowed: bool = True
-    #: Whether licensed text may reach the model inside the call (``stages.flags.TurnFlags``).
     licensed_text_allowed: bool = False
-    #: The restricted-folder collections this turn may draw on (ADR-0087,
-    #: ADR-0088): those of its VERIFIED scope that the asker and everyone the
-    #: conversation is shared with may read now. Non-empty makes the turn
-    #: :attr:`confined`.
     restricted_scope: tuple[str, ...] = ()
-    #: The conversation already drew on a folder not every member may read
-    #: (in an earlier turn, or this turn's memory or subject), as the BFF
-    #: recorded it; or that could not be established.
-    recorded_restricted: bool = False
-    #: Where the BFF spent the turn-context call (``ContextBlocks.timing``):
-    #: ``spanned`` records it on the ``setup.project_context`` phase. Empty
-    #: off the BFF path.
     phase_facts: dict[str, float | str] = field(default_factory=dict)
-    #: The asker's ``PERSONAL_MEMORY v1`` block (ADR-0180), which only they
-    #: read. Its own field, never part of ``project_context``: that one goes to
-    #: the clarifier and to deep research, whose report the project reads.
     personal_memory: str | None = None
-    #: The conversation is temporary (ADR-0180): the turn keeps nothing.
     temporary: bool = False
-
-    @property
-    def confined(self) -> bool:
-        """The turn may draw on, or the conversation already drew on, a restricted folder (ADR-0087, ADR-0088).
-
-        Such a conversation may not commission a run, hand work over or propose
-        a profile patch, because each is read by the whole project, so both
-        flags above are False whenever this is True. The BFF refuses all three
-        on its own; this keeps the model from offering them.
-        """
-        return bool(self.restricted_scope) or self.recorded_restricted
 
 
 def thread_id_for_turn(conversation_id: str | None) -> str:
-    """The checkpoint thread: the conversation id, or a fresh one when the
-    request carries none (a single-shot call has no history to load)."""
     if conversation_id:
         logger.info("Thread ID for checkpointing: %s", conversation_id)
         return conversation_id
@@ -134,12 +78,6 @@ def thread_id_for_turn(conversation_id: str | None) -> str:
 
 
 def turn_identity(request: RequestContext, conversation_id: str | None) -> dict[str, str | None]:
-    """Who the turn is for, in the shape the cost and profiler ledgers take.
-
-    Handed to both explicitly: left to their defaults, each re-reads the
-    signed envelope through the accessor helpers (base64 + HMAC-SHA256 + JSON,
-    three more times per turn) to learn what the one parse already knows.
-    """
     return {
         "organization_id": request.organization_id,
         "user_id": request.user_id,
@@ -149,28 +87,11 @@ def turn_identity(request: RequestContext, conversation_id: str | None) -> dict[
 
 
 def _claim(value: str | None) -> str | None:
-    """A token claim as one line, None when empty: the template renders an unknown name as ``""``."""
     line = " ".join((value or "").split())
     return line or None
 
 
 def user_info_for(request: RequestContext | None) -> dict[str, Any] | None:
-    """Who is asking, as the prompts' ``user_info``: name, email and office, or None for nobody.
-
-    Two carriers, one per kind of caller, and each field from the first that
-    has it:
-
-    1. The verified access token, while someone is signed in. WorkOS puts the
-       name, email and office there through the environment's JWT template
-       (``name``, ``email``, ``organization_name``;
-       docs/deployment/workos-provisioning.md). It also covers a caller with no
-       BFF in front of it, such as a WorkOS Connect client.
-    2. The signed request-context envelope's ``requester``, which every turn the
-       BFF starts carries, including the ones nobody is signed in for: a
-       scheduled run, a woken thread. The BFF fills it from the session it
-       mints the envelope for, live or pinned (``requesterOf``,
-       ``resolvePerson``), and re-reads it at every mint and renewal.
-    """
     principal = get_current_principal()
     requester = (request.requester if request is not None else None) or {}
     token = (
@@ -189,67 +110,24 @@ def user_info_for(request: RequestContext | None) -> dict[str, Any] | None:
 
 
 def signed_restricted_collections(request: RequestContext) -> list[str]:
-    """The restricted-folder collections this turn may draw on (ADR-0087, ADR-0088).
-
-    What the live digest may serve restricted memory for. The BFF puts them in a
-    scope only for an interactive chat turn of a session cleared for them; of
-    those, the turn keeps the ones it may draw on with the conversation's
-    current audience (:func:`agent.knowledge.restricted_use.begin_restricted_use`).
-    A scope read from the unsigned header fallback (no envelope) gets none,
-    because nothing vouches for it.
-    """
-    if not request.envelope_header:
+    decision = current_turn_decision()
+    if decision is None:
         return []
     use = current_restricted_use()
-    signed = restricted_collections_in(request.collection_scope)
+    signed = sorted(decision.restricted_collections)
     return signed if use is None else [name for name in signed if use.allows(name)]
 
 
 def settle_restriction(context: TurnContext, request: RequestContext) -> TurnContext:
-    """``context`` with the turn's restriction as it stands after setup.
-
-    Called once the setup gather is done, because two of its members can
-    confine the conversation on their own: restricted memory served into the
-    digest, and a subject document in a restricted folder, are each recorded by
-    the BFF and noted on the bound use. Withdraws deep research and tasks from
-    a confined turn; a conversation that drew on a restricted folder stays
-    refused for both (the BFF refuses them too).
-    """
-    use = current_restricted_use()
-    drawable = tuple(signed_restricted_collections(request))
-    # A conversation that drew on another project (ADR-0094) is confined the same
-    # way: nothing it holds may reach what a whole project reads.
-    recorded = bool(use is not None and use.confined) or drew_on_other_projects()
-    if not drawable and not recorded:
-        return context
-    return replace(
-        context,
-        restricted_scope=drawable,
-        recorded_restricted=recorded,
-        deep_research_allowed=False,
-        tasks_allowed=False,
-    )
+    return replace(context, restricted_scope=tuple(signed_restricted_collections(request)))
 
 
-async def _live_memory_digest(
-    request: RequestContext,
-    query_text: str,
-    *,
-    fallback: str | None = None,
-) -> str | None:
-    """This turn's project-memory digest.
-
-    The digest header is frozen for the connection's life, so memory written
-    mid-session would not reach the agent until a reconnect: re-fetch a LIVE
-    digest per turn. A successful fetch is authoritative even when empty
-    (memory may have been cleared); only a failed fetch keeps ``fallback``, the
-    connection-time digest.
-    """
+async def _live_memory_digest(request: RequestContext, query_text: str) -> LiveMemory | None:
     if not (request.project_id or request.organization_id):
-        return fallback
+        return None
     try:
         return await asyncio.to_thread(
-            fetch_memory_digest,
+            fetch_live_memory,
             project_id=request.project_id,
             organization_id=request.organization_id,
             query=query_text,
@@ -257,53 +135,33 @@ async def _live_memory_digest(
             restricted_collections=signed_restricted_collections(request),
         )
     except RuntimeError, OSError, ValueError:
-        # The documented failure modes of fetch_memory_digest: configuration,
-        # transport, and an unparseable body. Degrade to the connection-time digest.
-        logger.warning("Live memory digest fetch failed; using connection-time digest", exc_info=True)
-        return fallback
+        logger.warning("Live memory digest fetch failed; continuing without", exc_info=True)
+        return None
 
 
-async def _bff_context_blocks(request: RequestContext, query_text: str) -> ContextBlocks:
-    """The compact-handshake blocks, with restricted memory when this turn may draw on it.
-
-    ``fetch_turn_context`` serves open memory only. A turn whose verified scope
-    carries restricted-folder collections (ADR-0087, ADR-0088) also asks the live
-    digest endpoint, the one that admits the restricted notes' folders for the
-    conversation, and takes its digest instead: it is a superset of the open one.
-    Both run at once so the extra round-trip is not paid in sequence; when the
-    live fetch fails the open digest stands.
-    """
+async def _bff_context_blocks(request: RequestContext, query_text: str, asked_on_computer: str | None) -> ContextBlocks:
+    fetch = functools.partial(fetch_turn_context, request, query=query_text, asked_on_computer=asked_on_computer)
     if not signed_restricted_collections(request):
-        return await asyncio.to_thread(fetch_turn_context, request, query=query_text)
+        return await asyncio.to_thread(fetch)
     blocks, live_digest = await asyncio.gather(
-        asyncio.to_thread(fetch_turn_context, request, query=query_text),
-        _live_memory_digest(request, query_text, fallback=None),
+        asyncio.to_thread(fetch),
+        _live_memory_digest(request, query_text),
     )
-    return replace(blocks, project_memory=live_digest if live_digest is not None else blocks.project_memory)
+    if live_digest is None:
+        return blocks
+    ranked = split_composite(live_digest.digest)
+    notes = ranked.notes or ranked.profile
+    recalled = live_digest.recalled if live_digest.recalled_sent else notes
+    return replace(blocks, project_memory=notes, recalled_memory=recalled)
 
 
-async def _context_blocks(request: RequestContext, query_text: str) -> ContextBlocks:
-    if request.context_transport == "bff":
-        return await _bff_context_blocks(request, query_text)
-    memory_digest = await _live_memory_digest(request, query_text, fallback=request.project_memory)
-    return ContextBlocks(request.project_context, memory_digest, request.org_instructions)
+async def _context_blocks(request: RequestContext, query_text: str, asked_on_computer: str | None) -> ContextBlocks:
+    if request.context_transport != "bff":
+        return ContextBlocks(None, None, None)
+    return await _bff_context_blocks(request, query_text, asked_on_computer)
 
 
 async def _turn_flags(request: RequestContext, resolve_stages: bool) -> TurnFlags:
-    """What this turn may do, decided per TURN, not per socket.
-
-    The feature header is written once at the WS upgrade and frozen, so an
-    operator switching something off never reached an already-open tab — the
-    opposite of what a kill switch is for.
-
-    The round-trip is now skipped only when there is NO ORGANIZATION to evaluate
-    against. It used to be skipped whenever no stage had a model to run on,
-    because the answer could then change nothing; that stopped being true when
-    the same call started carrying whether deep research may be offered, which
-    is per-org and decides something on every turn. Without an organization both
-    answers are the permissive defaults anyway — the BFF resolves an absent
-    tenant the same way — so nothing is bought by asking.
-    """
     if not request.organization_id:
         return TurnFlags(enabled_stages=frozenset())
     flags = await resolve_turn_flags(
@@ -313,61 +171,67 @@ async def _turn_flags(request: RequestContext, resolve_stages: bool) -> TurnFlag
     )
     if resolve_stages:
         return flags
-    # No stage has a model to run on, so the stage half of the answer decides
-    # nothing; the deep-research half still does.
-    return TurnFlags(
-        enabled_stages=frozenset(),
-        deep_research_allowed=flags.deep_research_allowed,
-        tasks_allowed=flags.tasks_allowed,
-        licensed_text_allowed=flags.licensed_text_allowed,
-    )
+    return TurnFlags(enabled_stages=frozenset(), licensed_text_allowed=flags.licensed_text_allowed)
 
 
 async def _platform_lessons(conversation_id: str | None) -> LessonsResolution:
-    """The bounded fleet-wide lessons digest with its holdout arm and lesson ids.
-
-    Platform-scoped, so fetched regardless of project/org context; the module
-    TTL-caches, so the per-turn cost is ~zero between refreshes and the thread
-    hop only exists for the cold fetch. Fails open: a digest that could not be
-    read is one the prompts do without, and the turn then claims no arm.
-    """
     try:
         return await asyncio.to_thread(resolve_platform_lessons, conversation_id)
     except Exception:  # noqa: BLE001 - an advisory digest must never cost the turn
         logger.warning("Platform-lessons digest fetch failed; continuing without", exc_info=True)
-        return LessonsResolution(digest=None, arm="off")
+        return LessonsResolution(digest=None, arm="off", failed=True)
 
 
-def _signed_envelope(request: RequestContext) -> SignedEnvelope | None:
-    """The turn's envelope as it arrived, for a stage that writes for the asker after the request is gone."""
-    if not request.envelope_header or not request.envelope_signature:
-        return None
-    return SignedEnvelope(header=request.envelope_header, signature=request.envelope_signature)
+_UNAVAILABLE_VALUES: dict[str, tuple[str, ...]] = {
+    "personalMemory": ("personal_memory",),
+    "decisionLog": ("decision_log",),
+    "proposalDecisions": ("proposal_decisions",),
+    "reviewDecisions": ("review_decisions",),
+    "conversationRun": ("conversation_run",),
+    "folderDescriptions": ("folder_descriptions", "office_folder_descriptions"),
+    "baseKnowledge": ("office_standards",),
+}
+
+
+def unavailable_values(blocks: ContextBlocks, lessons: LessonsResolution) -> tuple[str, ...]:
+    values = {value for name in blocks.unavailable for value in _UNAVAILABLE_VALUES.get(name, ())}
+    if lessons.failed:
+        values.add("platform_lessons")
+    if blocks.knowledge_context.gate == UNAVAILABLE.gate:
+        values.update({"building_law", "jurisdiction_note"})
+    return tuple(sorted(values))
 
 
 def _record_base_knowledge(blocks: ContextBlocks) -> None:
-    """The office's base-knowledge entries the turn was shown (ADR-0163), so Langfuse
-    can compare answers with and without the office's own standards."""
     if blocks.base_knowledge is None:
         return
     lines = blocks.base_knowledge.splitlines()
-    record_trace_metadata(base_knowledge_entries=sum(1 for line in lines if line.startswith("- ")))
+    record_trace_metadata(
+        base_knowledge_entries=sum(1 for line in lines if line.startswith("- ")),
+        base_knowledge_editions_missing=missing_edition_count(blocks.base_knowledge),
+    )
     overdue = overdue_count(blocks.base_knowledge_labels)
     emit_scores([RuntimeScore("base-knowledge-overdue", overdue)], writer="turn-context")
 
 
 def _record_context_facts(blocks: ContextBlocks) -> None:
-    """What the turn was shown, on its trace: counts and flags, never a block's text."""
     if blocks.workspace is not None:
-        # The office's conventions the turn was shown (ADR-0129): 0 on a turn
-        # without them, so Langfuse can compare filing answers with and without.
         record_trace_metadata(office_conventions_lines=office_convention_lines(blocks.workspace))
     _record_base_knowledge(blocks)
-    # ADR-0180: how many of the asker's own notes were in the prompt (0 without
-    # a block), and whether the conversation keeps nothing.
     record_trace_metadata(
         personal_memory_lines=personal_memory_lines(blocks.personal_memory),
         temporary_conversation=blocks.temporary,
+    )
+
+
+def _context_parts(blocks: ContextBlocks) -> ContextParts:
+    return ContextParts(
+        notes=blocks.project_memory,
+        decision_log=blocks.decision_log,
+        proposal_decisions=blocks.proposal_decisions,
+        review_decisions=blocks.review_decisions,
+        folder_descriptions=blocks.folder_descriptions,
+        office_folder_descriptions=blocks.office_folder_descriptions,
     )
 
 
@@ -377,27 +241,32 @@ async def _load_turn_context(
     conversation_id: str | None,
     query_text: str,
     resolve_stages: bool,
+    asked_on_computer: str | None = None,
 ) -> TurnContext:
     lessons, blocks, turn_flags = await asyncio.gather(
         _platform_lessons(conversation_id),
-        _context_blocks(request, query_text),
+        _context_blocks(request, query_text, asked_on_computer),
         _turn_flags(request, resolve_stages),
     )
-    # Here, not in `_platform_lessons`: gather runs that in a child task, whose
-    # context (and so whose trace contributions) the turn never sees again.
     record_lessons(lessons.arm, lessons.lesson_ids)
     _record_context_facts(blocks)
     if blocks.drew_on_other_projects and (cross := current_cross_project_turn()) is not None:
-        # An earlier turn drew on another project (ADR-0094): this one starts
-        # with every door a whole project reads shut (`settle_restriction`).
         cross.drew_on_others = True
     return TurnContext(
-        project_context=compose_project_context(
-            blocks.project_context, with_base_knowledge(blocks.project_memory, blocks.base_knowledge)
-        ),
+        project_context=blocks.project_context,
+        project_memory=blocks.standing_memory,
+        office_memory=blocks.office_memory,
+        recalled_memory=blocks.recalled_memory,
+        decision_log=blocks.decision_log,
+        proposal_decisions=blocks.proposal_decisions,
+        review_decisions=blocks.review_decisions,
+        conversation_run=blocks.conversation_run,
+        folder_descriptions=blocks.folder_descriptions,
+        office_folder_descriptions=blocks.office_folder_descriptions,
+        office_standards=blocks.base_knowledge,
+        unavailable=unavailable_values(blocks, lessons),
         platform_lessons=lessons.digest,
         org_instructions=blocks.org_instructions,
-        reference_projects=blocks.reference_projects,
         workspace=blocks.workspace,
         base_knowledge_labels=blocks.base_knowledge_labels,
         knowledge_context=blocks.knowledge_context,
@@ -405,10 +274,6 @@ async def _load_turn_context(
         phase_facts=blocks.timing,
         personal_memory=blocks.personal_memory,
         temporary=blocks.temporary,
-        # The restriction is settled after the whole setup gather
-        # (`settle_restriction`): the digest and the subject can each confine.
-        deep_research_allowed=turn_flags.deep_research_allowed,
-        tasks_allowed=turn_flags.tasks_allowed,
         licensed_text_allowed=turn_flags.licensed_text_allowed,
         stage_facts=TurnFacts(
             conversation_id=conversation_id,
@@ -416,13 +281,12 @@ async def _load_turn_context(
             organization_id=request.organization_id,
             project_id=request.project_id,
             user_id=request.user_id,
-            # Reflect against the digest the agent actually saw this turn.
-            memory_digest=blocks.project_memory,
+            memory_digest=_context_parts(blocks).memory(),
             federal_state=request.federal_state,
             enabled_stages=turn_flags.enabled_stages,
             personal_memory=blocks.personal_memory,
             temporary=blocks.temporary,
-            envelope=_signed_envelope(request),
+            envelope=request.signed_envelope,
         ),
     )
 
@@ -433,27 +297,20 @@ async def load_turn_context(
     conversation_id: str | None,
     query_text: str,
     resolve_stages: bool,
+    asked_on_computer: str | None = None,
 ) -> TurnContext:
-    """Gather everything the turn injects that lives behind a round-trip.
-
-    Legacy context is fail-open as a whole. Each branch above already degrades
-    on its own, but the composition can still raise (an unexpected error out of
-    a reader, or out of ``compose_project_context``), and this call is one member
-    of the setup gather: a dead branch must cost the LIVE CONTEXT, never the turn and
-    never its siblings. The empty context is what a turn with no project and no
-    memory already runs on. Compact BFF context is required: any load failure
-    must fail the turn rather than silently answer without authenticated policy.
-    """
     try:
         return await _load_turn_context(
-            request, conversation_id=conversation_id, query_text=query_text, resolve_stages=resolve_stages
+            request,
+            conversation_id=conversation_id,
+            query_text=query_text,
+            resolve_stages=resolve_stages,
+            asked_on_computer=asked_on_computer,
         )
     except Exception:  # noqa: BLE001 - only legacy requests can answer without context
         if request.context_transport == "bff":
             raise
         logger.warning("Project-context load failed; continuing without live context", exc_info=True)
-        # Fail-open for the context, never for the restriction, which
-        # `settle_restriction` applies to this context like any other.
         return TurnContext(
             project_context=None,
             platform_lessons=None,

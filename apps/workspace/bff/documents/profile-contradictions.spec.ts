@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import type { Dossier, DossierFact } from './dossier'
 import { deriveDocumentFindings, findingIdentity, type FindingsDocument } from './findings'
@@ -5,9 +6,10 @@ import {
   buildingClassNumber,
   federalStateToken,
   germanNumber,
+  withoutThousandsSeparators,
   profileDisagreements,
-  type ProfileFacts,
 } from './profile-contradictions'
+import type { ProfileFacts } from '@/lib/project-profile/fact-values'
 
 const dossier = (facts: DossierFact[], place: Dossier['place'] = null): Dossier => ({
   documentType: null,
@@ -60,6 +62,8 @@ describe('the readings', () => {
     expect(germanNumber('1.245')).toBe(1245)
     expect(germanNumber('1 245')).toBe(1245)
     expect(germanNumber('812,40')).toBe(812.4)
+    expect(germanNumber('0.500')).toBe(0.5)
+    expect(withoutThousandsSeparators('0.500 m')).toBe('0.500 m')
     expect(germanNumber('ca. 800')).toBeNull()
     expect(germanNumber('800–850')).toBeNull()
   })
@@ -106,7 +110,6 @@ describe('profileDisagreements', () => {
     const plot = profile({ plot_area: 812.4 })
     expect(profileDisagreements(dossier([fact('plot_area', '812', 1, 'm²')]), plot)).toEqual([])
     expect(profileDisagreements(dossier([fact('plot_area', '1.245,5', 1, 'm²')]), plot)).toHaveLength(1)
-    // Another unit is not read: an area in ha is no figure to compare with m².
     expect(profileDisagreements(dossier([fact('plot_area', '0,12', 1, 'ha')]), plot)).toEqual([])
   })
 
@@ -116,7 +119,6 @@ describe('profileDisagreements', () => {
     const found = profileDisagreements(dossier([fact('construction_method', 'Stahlbeton-Skelettbau', 4)]), timber)
     expect(found[0]?.profile.display).toBe('Holzbau')
     expect(found[0]?.statements).toEqual([{ value: 'Stahlbeton-Skelettbau', unit: null, pages: [4] }])
-    // A word that names no single Bauweise says nothing.
     expect(profileDisagreements(dossier([fact('construction_method', 'Mischbauweise')]), timber)).toEqual([])
   })
 
@@ -128,7 +130,6 @@ describe('profileDisagreements', () => {
     const mixed = profile({ uses: ['residential', 'office'] })
     expect(profileDisagreements(dossier([fact('use', 'Wohnhaus mit Büros im EG')]), mixed)).toEqual([])
     expect(profileDisagreements(dossier([fact('use', 'Hotel')]), mixed)[0]?.profile.display).toBe('Wohnen, Büro / Verwaltung')
-    // A garage is part of many buildings and names no use to compare.
     expect(profileDisagreements(dossier([fact('use', 'Tiefgarage')]), mixed)).toEqual([])
   })
 
@@ -189,5 +190,25 @@ describe('the profile_contradiction finding', () => {
   it('compares nothing without a profile', () => {
     const documents = [doc('fire', 'Brandschutzkonzept.pdf', [fact('building_class', 'GK 4', 2)])]
     expect(deriveDocumentFindings(documents)).toEqual([])
+  })
+})
+
+describe('the Fluchtniveau', () => {
+  const typed = profile({ 'escape_level_m@bldg1': 14 })
+
+  it('disagrees when the document states another Fluchtniveau than the profile', () => {
+    const found = profileDisagreements(dossier([fact('escape_level', '16,10', 2, 'm')]), typed)
+    expect(found).toHaveLength(1)
+    expect(found[0]?.profile.key).toBe('escape_level')
+    expect(found[0]?.statements).toEqual([{ value: '16,10', unit: 'm', pages: [2] }])
+  })
+
+  it('does not disagree about the same height written another way', () => {
+    expect(profileDisagreements(dossier([fact('escape_level', '16,10', 2, 'm')]), profile({ 'escape_level_m@bldg1': 16.1 }))).toEqual([])
+  })
+
+  it('never reads a Gebäudehöhe as a Fluchtniveau', () => {
+    const found = profileDisagreements(dossier([fact('building_height', '+17,35', 2, 'm')]), typed)
+    expect(found.some((entry) => entry.profile.key === 'escape_level')).toBe(false)
   })
 })

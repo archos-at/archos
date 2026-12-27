@@ -1,19 +1,12 @@
 /**
  * @vitest-environment node
  */
-/**
- * The person's yes, held at the route (`person-decision.ts`): runs through the
- * real acting session the dispatcher binds, so what is tested is the guard a
- * route calls, not a stand-in for it.
- */
 
-import { describe, expect, it, vi } from 'vitest'
-
-vi.mock('server-only', () => ({}))
+import { describe, expect, it } from 'vitest'
 
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { runAsActingSession } from './acting-session'
-import { PersonDecisionRequiredError, requirePersonDecision } from './person-decision'
+import { PersonDecisionRequiredError, requireDecisionOrHandover, requireInTheApp, requireOwnCard, requirePersonDecision } from './person-decision'
 
 const SESSION = { userId: 'user_a', organizationId: 'org_a' } as unknown as AuthorizedSession
 const decide = () => requirePersonDecision('publishing a change request')
@@ -44,10 +37,38 @@ describe('requirePersonDecision', () => {
   it('takes an accepted proposal as the yes given in the app', async () => {
     await expect(runAsActingSession(SESSION, async () => decide(), 'person', { proposalId: 'p_1' })).resolves.toBe('app')
   })
+})
 
-  it('answers 403 with a code the door relays', () => {
-    const error = new PersonDecisionRequiredError('publishing')
-    expect(error.status).toBe(403)
-    expect(error.code).toBe('PERSON_DECISION_REQUIRED')
+describe('a confirmation handed over', () => {
+  const onHandover = <T>(run: () => T) => runAsActingSession(SESSION, async () => run(), 'agent', { decisionSource: 'handed_over' })
+
+  it('counts where the act takes one, and is the agent everywhere else', async () => {
+    await expect(onHandover(() => requireDecisionOrHandover('Publishing'))).resolves.toBe('handed_over')
+    await expect(onHandover(decide)).rejects.toBeInstanceOf(PersonDecisionRequiredError)
+  })
+
+  it('is not assumed: an agent call without one is still refused', async () => {
+    const plain = runAsActingSession(SESSION, async () => requireDecisionOrHandover('Publishing'), 'agent')
+    await expect(plain).rejects.toBeInstanceOf(PersonDecisionRequiredError)
+  })
+
+  it.each([undefined, 'elicitation', 'app', 'app-unverified', 'handed_over'] as const)('cannot be widened through a call an agent makes (%s)', async (decisionSource) => {
+    const widen = runAsActingSession(SESSION, async () => requireInTheApp('Handing over'), 'agent', { decisionSource })
+    await expect(widen).rejects.toMatchObject({ status: 403, code: 'IN_THE_APP_ONLY' })
+    expect(() => requireInTheApp('Handing over')).not.toThrow()
+  })
+})
+
+describe('requireOwnCard', () => {
+  const shown = async () => requireOwnCard('A change')
+
+  it('takes the press on the own card, whether it came as a request or as an accepted proposal', async () => {
+    await expect(shown()).resolves.toBeUndefined()
+    await expect(runAsActingSession(SESSION, shown, 'person', { proposalId: 'p_1' })).resolves.toBeUndefined()
+  })
+
+  it.each(['elicitation', 'app', 'app-unverified'] as const)('refuses a yes given in another client (%s), which showed only a title', async (decisionSource) => {
+    const elsewhere = runAsActingSession(SESSION, shown, 'person', { proposalId: 'p_1', decisionSource })
+    await expect(elsewhere).rejects.toMatchObject({ status: 403, code: 'OWN_CARD_REQUIRED' })
   })
 })

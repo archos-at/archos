@@ -1,4 +1,3 @@
-/** chat namespace — populated during component i18n. */
 export const chat = {
   actions: {
     dismiss: 'Dismiss',
@@ -20,128 +19,92 @@ export const chat = {
     },
   },
 
-  // Source preview (WS-9, FB-4): citation chips open a preview of the source.
   sourcePreview: {
     chipAria: 'Preview source: {label}',
     view: 'View',
-    // Document-type chip in the preview dialog header.
-    projectDocument: 'Project document',
-    corpusDocument: 'Building law & guidelines',
     risDocument: 'Legal source (RIS)',
-    // Tinted box with the passage the answer cites.
     citedPassage: 'Cited passage',
-    // Marks a source the report actually cited (vs. merely discovered).
+    readPassage: 'Read off, not measured',
     cited: 'Cited',
     loadFailed: 'The source preview could not be loaded. Please try again.',
-    // Bindingness note (how a RIS source binds the project) in the info popover.
     bindingLabel: 'Binding effect',
-    // The German legal terms are kept even in the English UI — they are the
-    // terms of art an Austrian architect works in, and translating "verbindlich
-    // erklärt" to "declared binding" loses the phrase they would search for.
     binding: {
-      binding: 'Bindend',
-      declared_binding: 'Verbindlich erklärt',
-      interpretive: 'Auslegend',
+      binding: 'Binding',
+      declared_binding: 'Declared binding',
+      interpretive: 'Interpretive',
     },
-    openExternal: 'Open in RIS',
-    // Office files (Word, Excel, PowerPoint, ODF, RTF) are shown as a PDF Piloti
-    // renders from the original (ADR-0070); the original stays untouched and
-    // downloadable.
+    openAtSite: 'Open on {host}',
+    openInSource: 'Open in {label}',
     renditionNote: 'PDF preview of the original',
     renditionPending: 'Creating PDF preview…',
     downloadOriginal: 'Download original',
     openBesideChat: 'Open beside the chat',
-    // Coarse source kind (ADR-0026) shown in the info popover. Preferred
-    // over `origins` because the origin token is kb/ris/web only, so a
-    // knowledge-base copy of a legal text reads as project material.
     kinds: {
       building_law: 'Building law & guidelines',
-      office: 'Office filing',
+      office: 'Office library',
       project: 'Project knowledge',
       praezedenz: 'Precedent',
       web: 'Web source',
     },
-    // Origin line in the info popover (no openable document).
     origins: {
       kb: 'Project knowledge',
       ris: 'Law & guidelines (RIS)',
       web: 'Web source',
     },
   },
-  // Document grid: real project/Büroablage files the assistant surfaced as
-  // clickable preview cards (the `document_grid` card / `surface_documents` tool).
   documentAnswer: {
-    // Count pill — singular/plural chosen in the component (no ICU in this i18n).
     countOne: '1 document',
     countOther: '{count} documents',
     forQuery: '“{query}”',
-    // Provenance badge on a card.
     source: {
       project: 'Project',
       office: 'Office',
     },
-    // A surfaced file that no longer resolves to a live document row — an honest,
-    // actionable card (the assistant referenced it; open in Office filing / project
-    // files) rather than a silent dead tile.
     unresolvedHint: 'The assistant referenced this file.',
-    openInOfficeShelf: 'Open in Office filing',
+    openInOfficeShelf: 'Open in Office library',
     openInSearch: 'Open in search',
     openInFiles: 'Open in project files',
-    // The resolve fetch failed — a retry affordance, not a permanent dead tile.
     loadError: 'Documents couldn’t be loaded.',
     retry: 'Try again',
     openAria: 'Open document: {label}',
     thisFile: 'This file',
     choose: 'Which file?',
-    // Quiet receipt when the card opened exactly one file beside the chat.
     showing: 'Showing {label}',
   },
-  // Composer (InputArea) control row — WS-3 click-dummy overhaul.
-  // A file the answer names in its running prose ("Start with pd8280-2.pdf") —
-  // not evidence, but a pointer at a document the reader owns. Clicking it
-  // opens the document beside the answer.
+  messageFiles: 'Files with this message',
   fileReference: {
     openAria: 'Open file: {name}',
-    // The document the agent can read: opening it is also the composer saying
-    // the next question is about it, and a label naming only half of that is a
-    // control that surprises the reader it was written for.
     openAskAria: 'Open {name} and ask about it',
     open: 'Open beside the answer',
     openAsk: 'Open and ask about it',
     pages: '{count, plural, one {# page} other {# pages}}',
-    // Shown when the answer spelled the name differently from the file itself.
     writtenAs: 'In the text: {name}',
-    // Which shelf the file came from — the same distinction the sources draw:
-    // shared project knowledge, Office filing, a private attachment.
     shelf: {
       project: 'Project files',
-      office: 'Office filing',
+      office: 'Office library',
       session: 'Attachment in this chat',
     },
     notIndexed: 'Filed, not read. You can open it, but {productName} does not cite it.',
     failed: 'Reading failed. {productName} cannot cite this file.',
-    // Held back by the content check (ADR-0086); never "release".
     held: 'Held back: the content check keeps this file from {productName}. {productName} cites it only once someone allows it through.',
   },
   composer: {
-    /** Shown when the reader holds project:view but not project:chat. */
     noProjectChatPermission:
       '{productName} is unavailable in this project for you right now. If you have read-only access, a project admin can grant you the Contributor role.',
     placeholder: 'Ask {productName} about this project …',
-    sources: 'Data basis',
-    sourcesAria: 'Data basis — {enabled} of {total} sources enabled. Opens the data sources panel.',
-    // Mobile-only cue: the source/scope labels collapse to icons on phones, so a
-    // tiny one-line hint under the composer keeps the active source count legible.
-    sourcesActiveMobile: '{count, plural, one {# source} other {# sources}} active',
+    placeholderPersonal: 'Ask {productName} anything …',
+    placeholderSubject: 'Ask a question …',
+    placeholderResting: 'Ask a follow-up …',
   },
-  // Voice dictation in the composer (features/dictation).
   dictation: {
     start: 'Dictate',
-    startHint: 'Speak, and {productName} writes it into your message. Stops after {seconds} seconds.',
+    startHint:
+      'Speak naturally, and {productName} writes it up as your message. Click to start and stop, or hold while you talk (also Ctrl/⌘ + Shift + Space in the message field). Up to {minutes} minutes.',
     starting: 'Waiting for the microphone. Press again to cancel.',
     stop: 'Stop and insert',
+    stopHint: 'Stop and insert. Esc discards the recording.',
     recording: 'Recording, {elapsed}',
-    transcribing: 'Transcribing …',
+    transcribing: 'Writing it up …',
     unavailable: {
       unsupported: 'This browser cannot record from a microphone.',
       insecure: 'Voice input needs a secure (https) connection.',
@@ -159,24 +122,19 @@ export const chat = {
       notSaved: 'The recording could not be saved. Please dictate it again.',
     },
   },
-  // Source-preset shortcut chips under the composer (empty thread).
-  // A source card's provenance tab in the Herleitung: the coarse stratum when
-  // the backend named no fine lane, and the shelf the wire stated.
   sourceTabs: {
     law: 'Building law',
     project: 'Project knowledge',
-    office: 'Office filing',
+    office: 'Office library',
     auto: 'Web',
     model: 'Model measurement',
     shelves: {
-      office_shelf: 'Office filing',
+      office_shelf: 'Office library',
       project: 'Project knowledge',
       session: 'Private session',
       base: 'Base knowledge',
+      personal: 'My files',
     },
-    // A document's fine lane (`norm_registry`) in the reader's language: the
-    // backend sends it in German only (`laneLabel`). Project, office filing
-    // and web are not here; the shelf above says them.
     lanes: {
       building_law_oib: 'OIB guideline',
       building_law_oib_guide: 'OIB guide',
@@ -192,6 +150,7 @@ export const chat = {
       authority: 'Official information',
       external_standard: 'External standard',
       office_piloti: '{productName} document',
+      office_agent: '{productName} document',
       measurement: 'Model measurement',
     },
   },
@@ -201,43 +160,53 @@ export const chat = {
     presets: {
       law: 'Building law & guidelines',
       project: 'Project documents',
-      office: 'Office filing',
+      office: 'Office library',
     },
   },
-  // Time-of-day greeting on the empty chat state.
+  projectStarters: {
+    label: 'First questions for your documents',
+    reading: 'Your documents are being read. You can already ask.',
+    short: {
+      decisions: 'Decisions in {document}',
+      conditions: 'Conditions in {document}',
+      requirements: 'Requirements in {document}',
+      agreed: 'Terms in {document}',
+      shown: 'Rooms and sizes in {document}',
+      summary: 'Overview of {document}',
+    },
+    questions: {
+      decisions: 'What does “{document}” say was decided, and what is still open?',
+      conditions: 'Which conditions and deadlines does “{document}” set?',
+      requirements: 'What does “{document}” require of the design?',
+      agreed: 'What does “{document}” agree on, and what does it exclude?',
+      shown: 'Which rooms, areas and dimensions does “{document}” give?',
+      summary: 'What is “{document}” about, and what follows from it for the project?',
+    },
+  },
+  standing: {
+    label: 'New and open in this project',
+    oneDocument: '1 new document',
+    documents: '{count} new documents',
+    onePoint: '1 open point for you',
+    points: '{count} open points for you',
+  },
   greeting: {
+    smallHours: 'Hello',
     morning: 'Good morning',
     afternoon: 'Good afternoon',
     evening: 'Good evening',
     withName: '{greeting}, {name}.',
-    // The empty canvas inside a project says ONE thing about itself: that
-    // Piloti writes as well as answers. Otherwise the only people who find out
-    // are the ones who happen to phrase a request as a commission (ledger 23).
-    // Project-only, because without a project there is nowhere for a draft to
-    // be filed.
-    projectWrites:
-      '{productName} does more than answer — ask, and it writes file notes, memos and drafts straight into the project files.',
   },
-  // Whose turn a message is, for a screen reader only: on screen the bubble
-  // and the answer card say it, so no role tab draws it (Notion #38, topic 9).
+  sentAutomatically: 'Sent automatically · {time}',
   roles: {
     input: 'Input',
     result: 'Result',
-    // Role tab for a conversational / clarifying reply (routing_decision =
-    // 'meta' or answer_meta.kind = 'direct': greetings, capability questions,
-    // clarifying Rückfragen) — marks it visibly apart from a substantive
-    // Baurecht 'Result'.
     note: 'Note',
-    // Walkthrough: a guided answer without a ruling — not the Result document.
     answer: 'Answer',
   },
-  // "Belegt durch" provenance chip row under answers that carry source data.
-  // The findings matrix over a report: one row per requirement the report
-  // read against the project.
   findings: {
     label: 'Findings',
     page: 'p. {page}',
-    /** The same table when the report states rows without judging them. */
     labelResults: 'Results',
     columns: {
       requirement: 'Requirement',
@@ -253,10 +222,6 @@ export const chat = {
       not_applicable: 'not applicable',
     },
     grounding: { sourced: 'sourced', derived: 'derived', open: 'unsourced' },
-    clarify: 'Clarify',
-    /** Under the matrix in a closed project, where „Clarify“ would be (ADR-0090). */
-    clarifyClosed: 'Closed project: no new research to clarify open findings.',
-    commissioned: 'Task created',
     change: {
       new: 'new',
       changed: 'changed',
@@ -266,32 +231,27 @@ export const chat = {
   answerSources: {
     label: 'Sources',
     ariaLabel: 'Sources this answer is backed by',
-    // Honest "Lücke" gap row: a substantive answer that cites nothing renders
-    // this in the neutral --source-auto family instead of hiding its lack of
-    // grounding (design language — first-class knowledge-gap treatment).
     gapLabel: 'Without source citation',
+    gapLabelShort: 'No source',
     gapAria: 'This answer cites no sources',
-    // The consolidated list numbers each source the way the answer's inline
-    // [N] markers do, and shows the cited page after the chip.
     sourceNumber: 'Source {number}',
     page: 'p. {page}',
     pages: 'pp. {pages}',
-    // The meta line of a precedent from another project: project, status, then the Land.
     precedentProject: '{name} · {status}',
     projectStatus: { active: 'active', paused: 'paused', closed: 'closed' },
-    // Sources past the eight chips fold behind the same control the read
-    // sources use: the count first, every name on expand.
-    more: '+{count} more',
+    showAll: 'Show all {count} sources',
+    sheetDescription: 'Every source this answer cites.',
+    count: '{count, plural, one {# source} other {# sources}}',
     less: 'Show fewer',
     clause: 'Sec.\u00A0{clause}',
     clausePage: 'Sec.\u00A0{clause} · p.\u00A0{page}',
-    // Citations the user can actually paste somewhere — per source (Fachtext)
-    // and for the whole answer in the formats external tools ingest.
     copyCitation: 'Copy citation',
+    citationCopied: 'Citation copied',
     copied: 'Copied',
     copyCitationAria: 'Copy citation for {label}',
     copyFailed: 'The citation could not be copied.',
     citeAll: 'Cite',
+    copiedAsPlainList: 'The {format} export failed. A plain source list was copied instead.',
     citeAsLabel: 'Copy all sources as',
     formats: {
       quotes: { label: 'Quoted passages', hint: 'The cited sentences, as a list' },
@@ -301,45 +261,20 @@ export const chat = {
       ris: { label: 'EndNote/Zotero (.ris)', hint: 'Reference managers' },
       'csl-json': { label: 'CSL-JSON', hint: 'Zotero, Word, pandoc' },
     },
-    // Note under the sources row when citation verification dropped one or more
-    // unverifiable citations (WP-A `citations_removed`).
     citationsRemoved:
       '{count, plural, one {# citation} other {# citations}} removed (not verifiable)',
     citationsRemovedReasonsLabel: 'Reasons',
-    // Evidence-gathering was cut off at the iteration ceiling. A statement
-    // about the EVIDENCE, not an error and not a verdict on the answer — hence
-    // the same register as the sources row above it. Independent of the
-    // confidence chip, which grades whether the claims are sourced rather than
-    // whether the search ran to the end.
     researchTruncated:
       'The search stopped before it was finished — this answer rests on the evidence gathered up to that point',
-    // The same fact for an answer that cites nothing: the sentence above would
-    // promise evidence that is not there.
     researchTruncatedWithoutSources:
       'The search stopped before it was finished, and before it had found anything',
-    // The search ran and found nothing; the answer is shown anyway (ADR-0125),
-    // and this sentence says what it then rests on.
     lookupFoundNothing: 'The search found no sources. This answer rests on general knowledge and is not backed.',
-    // WHY it stopped, appended to whichever sentence above applies as a short
-    // parenthetical — "it stopped early" is the fact, "it ran out of time" is
-    // what tells the reader whether asking again is worth anything.
-    //
-    // Keyed by the backend's stable token VERBATIM, so the mapping can be
-    // checked against the producer by eye. A token this build has no entry for
-    // renders nothing at all: a reader must never be shown `wall_clock`.
     truncationReason: {
       wall_clock: 'time limit reached',
-      // A timeout from below (provider/transport), not the run's own budget. To
-      // the reader both are the same fact: research ended at a time limit. The
-      // two are only counted apart internally.
       upstream_timeout: 'time limit reached',
       step_limit: 'step limit reached',
       user_requested: 'stopped at your request',
     },
-    // Ways a salvaged answer is weaker than one from a finished run. Same
-    // register as the lines above — muted, factual, about the EVIDENCE — but
-    // each one names something the reader can act on, which is why they are
-    // stated rather than folded into the truncation sentence.
     degradedReason: {
       no_report_file: 'No research report was filed — this answer is the only record of the run',
       no_valid_citations:
@@ -349,10 +284,6 @@ export const chat = {
       basis_unread:
         'Not every document named as the basis was read — the end of the report lists which',
     },
-    // The verification's own reasons for dropping a citation, in the reader's
-    // words. The backend states them as tokens (`url_not_in_registry`, …) and
-    // they used to reach the tooltip exactly like that; an unmapped one is now
-    // left out rather than shown raw.
     citationsRemovedReason: {
       url_not_in_registry: 'URL not among the sources retrieved',
       citation_key_not_in_registry: 'Document not among the sources retrieved',
@@ -362,27 +293,80 @@ export const chat = {
       quote_unverified: 'Quotation could not be verified',
     },
   },
-  // Getting the answer OUT of the app — the paste into a report, a mail, a
-  // submission. Two icon buttons in the answer's meta row; the second one only
-  // exists when the turn actually resolved sources to write out.
+  handOver: {
+    title: 'Hand over as an open point',
+    description: 'Everyone in the project sees the point and this one answer with its sources, not the rest of the chat.',
+    submit: 'Hand over',
+    submitting: 'Handing over …',
+    cancel: 'Cancel',
+    done: 'Kept as open point {number}',
+    doneFor: 'Open point {number} handed to {name}',
+    show: 'View',
+    notAllowed: 'You may not add points in this project.',
+    notForTheProject: 'This chat draws on material not everyone in the project may open, so the answer cannot be handed over.',
+    assigneeCannotAnswer: 'That person cannot work on points in this project. Choose someone else.',
+    readsOnly: 'You only read this chat. Someone who works in it can hand answers over.',
+    tooMany: 'This project already has 200 open points from chats. Settle some of them first.',
+    failed: 'The point was not added. Try again.',
+    alreadyTitle: 'Already handed over',
+    alreadyThisText: 'Exactly this text is already an open point of the project.',
+    fromThisAnswer: 'From this answer: {points}',
+    again: 'Hand over once more',
+    close: 'Close',
+  },
   answerActions: {
+    more: 'More actions',
+    moreAttention: 'More actions, including notes on this answer',
     copy: 'Copy answer',
     copyWithSources: 'Copy answer with full source references',
+    copyMenu: 'Copy',
+    copyMenuWithSources: 'With sources',
+    copyMenuPlain: 'Answer only',
     copied: 'Copied',
     copyFailed: 'The answer could not be copied.',
-    // The heading the written-out source list is filed under. Mirrors the
-    // heading answers write themselves, so a pasted answer reads the same way
-    // whichever button produced it.
     sourcesHeading: 'Sources',
     untitledSource: 'Untitled source',
-    downloadDocx: 'Download as Word document',
-    downloadFailed: 'The Word document could not be created.',
-    // The system share sheet on a phone: the button's name and the shared message's title.
+    asAnnotation: 'As annotation',
+    asAnnotationHint: 'Opens the answer on the document as a draft annotation, for you to edit and set. It stays with the office: guests do not see it.',
+    asAnnotationIsSet: 'Annotation {number}',
+    asAnnotationPickPlace: 'Click the spot on the plan where the annotation goes.',
+    asAnnotationNotOpened: 'The document could not be opened.',
+    asAnnotationNotAllowed: 'You may not set annotations on this document.',
+    asAnnotationNotRead: 'The answer could not be read as an annotation. Try again in a moment.',
+    placeNotOpened: 'The plan this place is on could not be opened.',
+    placeRevisionUnknown: 'This answer does not say which revision it read this place on.',
     share: 'Share answer',
     shareTitle: 'Answer from {productName}',
   },
-  // The section list of a long answer (a report): on a phone, the way to a
-  // section without scrolling back to the top.
+  answerPage: {
+    save: 'Save as page',
+    openSaved: 'Open saved page',
+    add: 'Add to a page …',
+    more: 'More with pages',
+    open: 'Open',
+    saved: 'Saved as a page',
+    added: 'Added to “{title}”',
+    alreadyAdded: 'This answer is already on “{title}”',
+    untitled: 'Answer from the chat',
+    liveCard: 'This view reads the model live, so it stays in the chat.',
+    noLongerThere: 'This page no longer exists.',
+    notSaved: {
+      noRight: 'You may not create pages here.',
+      screened: 'Your office holds back files named “{title}”. Add the answer to a page with another title.',
+      failed: 'The page could not be created. Try again.',
+    },
+    notAdded: {
+      inReview: '“{title}” is in review. You can add to it again after the review.',
+      openDraft: 'Someone else is writing on “{title}”. You can add to it once that draft is finished.',
+      archived: '“{title}” is archived. Bring the page back before you add to it.',
+      held: 'Your office holds “{title}” back until the page has been checked.',
+      busy: '“{title}” is being changed right now. Try again in a moment.',
+      leftOpen: 'The last block on “{title}” is not closed. Open the page and finish it.',
+      noRight: 'You may read “{title}”, but not change it.',
+      gone: '“{title}” no longer exists, or you have no access to it.',
+      failed: 'The answer could not be added to “{title}”. Try again.',
+    },
+  },
   outline: {
     label: 'Sections',
     count: '{count, plural, one {# section} other {# sections}}',
@@ -390,40 +374,57 @@ export const chat = {
     title: 'Sections',
     description: 'Jump to a section of this answer.',
   },
-  // Thread-header breadcrumb (project / session title) with inline rename.
-  // The citation peek: what a Fundstelle IS, before you open it.
   citationPeek: {
     pageThumbnail: 'Page {page}',
     thumbnailLoading: 'Drawing the page',
     wholeDocument: 'Whole document',
     openAtPage: 'Open at this passage',
     notOpenable: 'No file for this source is available in {productName}.',
-    sheetTitle: 'Source {number}',
     sheetDescription: 'The cited passage and the way into the document.',
     noInlineViewer:
       'This file format cannot be shown inside {productName}. Download the document and open it in your own application.',
     download: 'Download document',
     downloading: 'Preparing…',
     copyLink: 'Copy link',
+    linkCopied: 'Link copied',
     copyLinkAria: 'Copy a link to this passage: {label}',
     markerAria: 'Source {number}: {label} — open preview',
     pendingAria: 'Source {number} — being checked',
     lociLabel: '{count, plural, one {# passage} other {# passages}}',
     lociAria: 'Passages in this document',
-    lociPosition: '{index}/{count}',
+    loci: 'Passages',
+    closeLoci: 'Close passages',
+    lociStep: 'Passage {index} of {count}',
     previousLocus: 'Previous passage',
     nextLocus: 'Next passage',
     retrievedOnly: 'Read',
-    // The cited document is a Fassung a person has since replaced. The citation stays true of the file it names;
-    // the reader should know before relying on it.
-    olderRevision: 'Older revision. Current:',
+    olderRevision: 'Older revision',
+    currentRevision: 'Current revision',
     openCurrentRevisionAria: 'Open the current revision: {name}',
     currentRevisionUnavailable: 'The current revision cannot be opened.',
+    citedVersion: 'Version v{number}',
+    currentVersion: 'v{number} is current',
+    openCurrentVersion: 'v{number} is current, open this version',
+    draftVersion: 'Draft',
+    draftVersionNote: 'not signed off',
+    versionUnchecked: 'Could not check whether this version is still current',
+  },
+  viewAsk: {
+    replaceTitle: 'Replace your draft?',
+    replaceDescription: 'The view proposes this question: "{text}". Your message box already holds a draft.',
+    replace: 'Replace draft',
+    keep: 'Keep draft',
+  },
+  draftKept: {
+    title: 'Your message box still holds a draft',
+    description: 'This was not inserted: "{text}"',
   },
   breadcrumb: {
     ariaLabel: 'Conversation breadcrumb',
     renameAria: 'Rename session — click to edit the title',
+    renameTitled: 'Rename “{title}”',
     renameInputAria: 'Session title',
+    renameFailed: 'The new title was not saved.',
   },
   cards: {
     askAbout: {
@@ -435,9 +436,6 @@ export const chat = {
         '"{subject}" is missing a figure. Which figure is needed here, and where do I get it?',
     },
 
-    // ── Shared schematic chrome ────────────────────────────────────────────
-    // `kit.tsx` draws eight cards. Its vocabulary lives here because it
-    // appears on every one of them: verdict, missing figure, provenance.
     kit: {
       eyebrow: 'Sketch',
       status: {
@@ -446,16 +444,12 @@ export const chat = {
         warning: 'borderline',
         needsInput: 'figure missing',
       },
-      // Stands where a number would stand that nobody knows. Never a guessed
-      // number — and never an empty slot, which reads as a fact about the
-      // building rather than a gap in the file.
       missingValue: 'no figure given',
       provenance: {
         declared: 'per model',
         computed: 'measured',
         inferred: 'presumed',
       },
-      // Long form for the tooltip, where there is room to say what the word means.
       provenanceTitle: {
         declared: 'This number is stated in the IFC file — the architect’s own figure.',
         computed:
@@ -468,13 +462,6 @@ export const chat = {
     followUps: {
       eyebrow: 'Ask on',
       groupAria: 'Follow-up questions',
-      // The one client-side chip under a long answer: the offer nobody
-      // otherwise discovers — Piloti writes, too (ledger 23).
-      fileNote: 'Write this up as a file note',
-      // What the chip types into the composer. Deliberately not the label: the
-      // label is a sentence fragment, not a request. It is prefill and not a
-      // command, so the reader can edit it before pressing send.
-      fileNotePrefill: 'Write that up as a file note in my project.',
     },
     workReport: {
       eyebrow: 'Where the work stands',
@@ -496,7 +483,6 @@ export const chat = {
       more: 'More on this',
       less: 'Less',
     },
-    // Ein auf wenige Zeilen gekürzter Text, der sich per Tipp öffnen lässt (ClampedText).
     clamp: {
       more: 'Show more',
       less: 'Show less',
@@ -505,74 +491,53 @@ export const chat = {
       eyebrow: 'Derivation',
       result: 'Result',
       limitLabel: 'Limit',
-      // A range limit, e.g. the Schrittmaßregel's 59–65 cm. Built by the code
-      // from two bounds, so the dash and the word order belong here.
       limitRange: '{lower}–{upper} {unit}',
-      // An operand that is the result of an earlier step, named under it.
       fromStep: 'from step {step}',
-      // Stands where the result would stand. Never a partial number: a
-      // derivation missing an input has no result, and printing one anyway is
-      // the exact failure this card exists to make impossible.
       undecidable: 'Cannot be derived from the figures given.',
       undefinedResult: 'Divided by zero — the result is not defined.',
       sourcesMore: 'Where the figures come from',
       sourcesLess: 'Less',
-      // Said inside the disclosure, where the reader is already checking the
-      // inputs: the card did the arithmetic, so what they audit is the inputs.
       computedNote:
         'The result is computed by this card from the figures above, not copied from the answer.',
     },
-    // A named rule whose inputs the reader can change (ADR-0143). Computed in
-    // the browser; a changed figure is "your assumption", not the source's, and
-    // is saved nowhere.
     formula: {
       eyebrow: 'What if',
       hint: 'Change a value and the result is recomputed at once. Nothing is saved.',
       inputsLabel: 'Inputs',
       derivationLabel: 'Derivation',
       checksLabel: 'Assessment',
-      notesLabel: 'Notes',
-      // Beside a value the reader changed, and beside every verdict resting on
-      // it. It is their assumption, not the source's statement, and that has to
-      // be visible before it is passed on.
       yourAssumption: 'Your assumption',
-      // Beside the verdict in the card's header, when it rests on an assumption.
       withYourAssumptions: 'with your assumptions',
       sourceValue: 'Source: {value}',
       sourceMissing: 'Source: no value',
-      // Shown in an empty field whose value the source does not give.
       missingPlaceholder: 'missing',
       fixed: 'given',
       reset: 'Reset',
       resetLabel: 'Reset every value to the source',
       withAssumptions: "Computed with your assumptions, not the source's values.",
       cannotJudge: 'A value is missing: without it the card cannot judge.',
-      measureUnknown: 'New build or renovation is not stated: without it the card cannot judge.',
-      majorRenovationUndecided:
-        'A major renovation is measured by energy figures (Pkt. 4.3), not by one component’s U-value: the card does not judge it.',
+      noLimit: 'No requirement is given for this result. The card calculates but does not judge.',
+      uValueScope:
+        'Homogeneous layers per ÖNORM EN ISO 6946; air layers, inhomogeneous layers and corrections are not included.',
       inputRejected: 'A value you entered is not admissible: with it the card cannot judge.',
       undefinedResult: 'Divided by zero: the result is not defined.',
       zeroNotPossible: '{quantity} = 0 is not possible.',
       invalidNumber: 'Not a number.',
       outOfRange: 'Allowed: {min} to {max} {unit}.',
-      // For screen readers, once the result is recomputed: every verdict with
-      // its quantity, value, limit and outcome.
       recomputed: 'Recomputed. {checks}',
       checkSpoken: '{name}: {value}, limit {bound}, {verdict}.',
+      checkHeldSpoken: '{name}: {value}, limit {bound}, hint: {reason}',
+      hold: {
+        label: 'Hint',
+        otherEdition: 'Values from {edition}; at the site, {binding} applies. So no verdict.',
+        unsettled: 'Values from {edition}; which edition applies at the site has not been reviewed yet. So no verdict.',
+        siteUnknown: 'Values from {edition}; which edition applies at the site is not known. So no verdict.',
+        unavailable: 'Values from {edition}; which edition applies at the site could not be read just now. So no verdict.',
+      },
       component: {
         external_wall: 'External wall against outside air',
         roof_or_ceiling_to_outside_air: 'Ceiling or roof slope against outside air',
         floor_over_outside_air: 'Ceiling over outside air',
-      },
-      measure: {
-        new_build: 'New build',
-        renovation: 'Renovation',
-        major_renovation: 'Major renovation',
-      },
-      stairType: {
-        main: 'Main stair',
-        dwelling: 'Stair within a dwelling',
-        secondary: 'Secondary stair',
       },
       input: {
         riser: 'Riser height s',
@@ -585,7 +550,6 @@ export const chat = {
         roomDepth: 'Room depth',
         overhangDepth: 'Overhang',
       },
-      // What „{quantity} = 0 is not possible." names.
       zeroQuantity: {
         conductivity: 'λ',
         floorArea: 'Floor area',
@@ -604,12 +568,12 @@ export const chat = {
         surfaceOutside: 'R_se',
         layerResistance: 'R {layer}',
         totalResistance: 'R_T',
-        baseShare: 'Base requirement (Pkt. 9.1.1)',
-        raisedShare: 'Overhang over 1.50 m (Pkt. 9.1.3)',
-        overhangIncrement: 'Overhang over 3.00 m (Pkt. 9.1.3)',
-        overhangIncrementMetres: 'Overhang over 3.00 m: {metres} started m (Pkt. 9.1.3)',
-        depthIncrement: 'Room depth over 5.00 m (Pkt. 9.1.4)',
-        depthIncrementMetres: 'Room depth over 5.00 m: {metres} started m (Pkt. 9.1.4)',
+        baseShare: 'Base requirement',
+        raisedShare: 'Overhang beyond {from} m',
+        overhangIncrement: 'Overhang beyond {from} m',
+        overhangIncrementMetres: 'Overhang beyond {from} m: {metres} started m',
+        depthIncrement: 'Room depth beyond {from} m',
+        depthIncrementMetres: 'Room depth beyond {from} m: {metres} started m',
       },
       line: {
         layerResistance: 'Thermal resistance {layer}',
@@ -621,122 +585,160 @@ export const chat = {
         requiredShare: 'Required share',
       },
       check: {
-        stepRule: 'Step rule 62 ± 3 cm',
+        stepRule: 'Step measure',
         riserMax: 'Riser height',
         goingMin: 'Going',
         uMax: 'U-value',
-      uMaxRenovation: 'U-value, without a renovation concept',
         routeMax: 'Escape route length',
         daylightMin: 'Glazing area',
       },
-      caveat: {
-        uValueNewBuild:
-          'Highest value for a new build (OIB-Richtlinie 6, Pkt. 4.4.1, row {row}). A renovation by single measures follows Pkt. 4.5.',
-        uValueRenovation:
-          'Renovation by single measures without a renovation concept (Pkt. 4.5 b): the highest value of row {row} undercut by at least 24 %. With a concept under Pkt. 4.5 a) the concept sets the value; a major renovation is not covered by Pkt. 4.5.',
-        uValueMeasureUnknown:
-          'Whether this is a new build (Pkt. 4.4.1) or a renovation (Pkt. 4.5) is not stated; the highest value depends on it.',
-        uValueMajorRenovation:
-          'Major renovation: the energy-figure requirements of Pkt. 4.3 apply, not the highest values of single components; the card computes the U-value but does not judge it.',
-        uValueScope:
-          'Homogeneous layers per ÖNORM EN ISO 6946; air layers, inhomogeneous layers and corrections are not included.',
-        routeFromRoom: 'Measured from the most remote point of the room (Pkt. 5.1.1).',
-        routeFromDwelling:
-          'Measured from the dwelling’s entrance door (Pkt. 5.1.2): for a dwelling over at most two storeys whose route leads to a stair enclosure or an external stair.',
-        routeOnlyGuideline2:
-          'Only OIB-Richtlinie 2 is modelled. Industrial buildings (2.1), garages and parking decks (2.2) and buildings with an escape level above 22 m (2.3) follow their own provisions.',
-        daylightRoomsOnly:
-          'Applies to habitable rooms (Pkt. 9.1.1), not to rooms whose use needs less or no natural light (Pkt. 9.1.6).',
-        daylightAngle:
-          'A free light angle of 45° to the horizontal is assumed, turned sideways by at most 30° (Pkt. 9.1.2); the card does not check it.',
-        daylightOtherLaw:
-          'The room-depth increment applies unless other law (such as the workplace regulation) provides otherwise.',
-        daylightWinterGarden:
-          'Where a winter garden or a glazed loggia lies in front of the window, the requirement applies to the outer and the inner glazing area (Pkt. 9.1.5); the card checks only one of them.',
-      },
     },
-    // A document Piloti wrote into this conversation's working directory. Not a
-    // project document: nothing here is filed, indexed or citable until a
-    // person takes it into the project — which is what the (still inert)
-    // action under the card will do.
+    page: {
+      eyebrow: { made: 'New page', changed: 'Page changed' },
+      open: 'Open page',
+      untitled: 'Page',
+      shelf: { project: 'Project', office_shelf: 'Office library', personal: 'My files' },
+      gone: 'This page no longer exists, or you do not have access to it.',
+      documentGone: 'This document no longer exists, or you do not have access to it.',
+      unread: 'The page cannot be loaded right now.',
+      retry: 'Try again',
+      several: '{count} pages',
+      showAll: 'Show all {count} pages',
+      showFewer: 'Show fewer',
+    },
     documentDraft: {
+      release: {
+        title: 'Based on confidential sources',
+        body: 'Not everyone who sees the chosen place may read these sources. Check the draft before you file it there:',
+        folder: 'Folder “{name}”',
+        folderIn: 'Folder “{name}” in {project}',
+        project: 'Project “{name}”',
+        connector: 'A connector, read with your account',
+        confirm: 'I checked the draft. It holds nothing confidential from these sources.',
+        file: 'Release and file',
+        keep: 'Don’t file',
+      },
       eyebrow: 'Draft',
-      // How often this path has been written in this conversation. Rendered as
-      // its own token beside the size, so a locale can drop the „v".
       version: 'v{version}',
-      // The stand of a draft written once: a single write is no history, so
-      // the card names the state instead of numbering it.
       draftState: 'Draft',
-      // The draft lives in this conversation only. "File into the project"
-      // files it through the BFF's draft-file door, in the reader's own
-      // session — one press, no prompt, no second turn. A same-name document
-      // already in the project is a 409 the card answers with an explicit
-      // confirmation rather than a silent second copy.
       file: 'File into the project',
       filing: 'Filing …',
       fileError: 'Filing failed. Please try again.',
       fileConflict: 'A document with this name is already in the project.',
       fileAnyway: 'File anyway',
-      // The reference filed and a person moved the revision on: nothing to
-      // retry and nothing to confirm — the Files pane owns it from here.
       fileSubmitted: 'This draft has already been filed. Continue in Files.',
-      // The unfiled draft's reading surface: the bytes live in the agent's
-      // working directory, fetched through the BFF draft-preview door. A read,
-      // so it writes nothing and stays presentational.
       preview: 'View draft',
       previewLoading: 'Loading the draft …',
       previewError: 'The draft could not be loaded.',
       previewRetry: 'Try again',
-      // From here on the document is in the project.
-      filed: 'Filed in the project as a draft',
+      filed: 'Filed in the project',
       open: 'Open in the project',
-      submit: 'Submit for approval',
-      submitting: 'Submitting…',
-      submitted: 'Submitted for approval — waiting for a person',
-      // A state a person has already set. No button: what happens next is
-      // decided in the Files pane.
-      inReview: 'In review',
-      changesRequested: 'Changes requested',
-      approved: 'Approved',
-      published: 'Published',
-      // A revision a newer one overtook: neither a draft nor an approval —
-      // it reads, but it is no longer the current one.
-      ersetzt: 'Replaced',
-      error: 'Submitting for approval failed. Please try again from Files.',
+      personal: {
+        file: 'Save to My files',
+        fileConflict: 'A file with this name is already in My files.',
+        fileAnyway: 'Save under a new name',
+        filed: 'Saved in My files',
+        filedIn: 'Saved in My files, folder “{folder}”',
+        updated: 'Updated, saved in My files',
+        update: 'Update in My files',
+        eyebrowFiled: 'In My files',
+        open: 'Open in My files',
+      },
     },
-    // Work Piloti has taken on and will finish after this conversation
-    // (ADR-0051). The card offers nothing: the row exists by the time it
-    // renders, and the run block below it says how the work is going — so
-    // this card is the receipt (what, of what kind, by when) and states no
-    // status of its own.
-    // Where Piloti looked on a document (ADR-0128): per look the page and the
-    // place, and what Piloti showed the room.
+    viewDraft: {
+      revised: 'This view was revised further down.',
+      removed: 'View deleted',
+    },
+    fileDraft: {
+      revisedFiledNumbered: 'In the project as revision {number} of “{name}”',
+      removedFiled: 'What was filed from it stays in the project.',
+      deleteKeepsFiled: 'What was filed from it stays in the project.',
+      changedSinceFiling: 'Changed since it was filed',
+      updateInProject: 'Update in the project',
+      updating: 'Updating …',
+      updated: 'Updated in the project',
+      revisedFiled: 'In the project as a new revision of “{name}”',
+      superseded: 'Revised since',
+      removed: 'Draft deleted',
+      removedNote: 'This draft was deleted from this chat.',
+      delete: 'Delete draft',
+      deleteTitle: 'Delete draft “{name}”?',
+      deleteDescription: 'The draft is deleted from this chat.',
+      deleteCancel: 'Cancel',
+      deleteError: 'The draft could not be deleted. Please try again.',
+      menu: 'More actions for {name}',
+      changedInProject: 'Someone changed “{name}” in the project since it was filed.',
+      changedInProjectNumbered: 'Someone changed “{name}” in the project since it was filed; it is now revision {number}.',
+      overChanges: 'File as a new revision anyway',
+      asOwnFile: 'File as a separate file',
+      eyebrow: 'Draft in this chat',
+      eyebrowFiled: 'In the project',
+      format: {
+        word: 'Word document',
+        excel: 'Excel workbook',
+        powerpoint: 'PowerPoint presentation',
+        pdf: 'PDF document',
+        image: 'Image',
+        drawing: 'CAD drawing',
+        csv: 'CSV table',
+        markdown: 'Markdown text',
+        html: 'View',
+        text: 'Text file',
+      },
+      open: 'Open',
+      openName: 'Open {name}',
+      download: 'Download',
+      downloadName: 'Download {name}',
+      filedIn: 'Filed in “{folder}”',
+      previewPending: 'Preparing the preview …',
+      previewNone: 'No preview',
+      pageAlt: 'First page of {name}',
+      imageAlt: 'Preview of {name}',
+      viewerOffice: 'Shown as a PDF, not yet in the project. Download gives the original file ({format}).',
+      viewerDraft: 'A draft in this chat, not yet in the project.',
+      viewerFailed: 'The preview could not be made. You can still download the file.',
+      notFileable:
+        'This file cannot be filed into the project. Word, Excel, PowerPoint, PDF, SVG, PNG and Markdown can.',
+      csvNotFileable:
+        'A CSV cannot be filed into the project, because the file cannot carry the mark of an AI draft. An Excel workbook can.',
+      askForExcel: 'Ask for Excel',
+      askForExcelPrompt: 'Please make {name} as an Excel workbook (.xlsx), so I can file it into the project.',
+    },
     look: {
+      counted: 'Counted',
+      countedAll: '{what}: show all {total} on the plan',
+      countedUnnamed: 'Found',
+      toCheck: '{count} to check',
+      toCheckAt: '{position} of {of} to check',
+      toCheckAll: '{what}: show {count} unsure places on the plan, one after the other',
       eyebrow: 'Looked at',
       looked: 'p. {page}',
       shown: 'Shown on p. {page}',
       wholePage: 'whole page',
-      // A reading is what Piloti read off the page, never a measurement (ADR-0125).
       reading: 'Read: {reading}',
       readingNote: 'Read off the page by {productName}, not measured.',
-      // Opens what {productName} looked for and what it read there.
       explanation: 'Explanation',
       embeddedImage: 'image {index}',
       open: 'Open {document} at p. {page}',
     },
-    // Two Fassungen of a document, the changes boxed on each (ADR-0128, V10).
     revisionCompare: {
-      eyebrow: 'Fassungen compared',
-      page: 'p. {page}',
-      older: 'Older Fassung',
-      newer: 'Newer Fassung',
-      open: '{side}, p. {page}: open with the changes',
+      eyebrow: 'Revisions compared',
+      title: '{sheet}, page {page}',
+      page: 'Page {page}',
+      older: 'Older revision',
+      newer: 'Newer revision',
+      side: '{side}, page {page}',
+      open: '{side}, page {page}: open with the changes',
+      minor: '{count, plural, one {# minor change} other {# minor changes}}',
+      openCompare: 'Open in the comparison',
+      openAllInCompare: 'Open all {count} changes in the comparison',
+      against: 'Compared with {name}',
+      openCompareLabel: '{title}: open in the comparison',
     },
     taskCreated: {
       eyebrow: 'Task',
       due: 'by {date}',
       open: 'Open conversation',
-      // The four kinds, in the words somebody would use to ask for them.
       kind: {
         complianceCheck: 'Compliance check',
         submissionCheck: 'Submission check',
@@ -744,22 +746,14 @@ export const chat = {
         revision: 'Revision',
       },
     },
-    // The workspace change Piloti PROPOSED. Nothing has happened until the
-    // reader accepts: the agent has no way to write a document row at all, so
-    // the card is the whole of what the backend did. Accepting runs the same
-    // routes the Files pane runs, in the reader's own session.
     fileOperationProposal: {
-      // One eyebrow per verb — the reader should know what kind of change this
-      // is before reading a single row of it.
       eyebrow: {
         move: 'Move',
         rename: 'Rename',
         create_folder: 'New folder',
         assign: 'Assign',
       },
-      // A move that creates its target folder first: it is named before the rows.
       newFolder: 'New folder',
-      // The project root has a path of nothing; it needs a name a person uses.
       root: 'Top level',
       applied: {
         move: '{count, plural, one {File moved.} other {# files moved.}}',
@@ -767,28 +761,18 @@ export const chat = {
         create_folder: '{count, plural, one {Folder created.} other {# folders created.}}',
         assign: '{count, plural, one {File assigned.} other {# files assigned.}}',
       },
-      // Some entries of a card decided before proposals lived on the server.
-      // WHICH is not stored there (a decision is a decision plus a timestamp),
-      // so this is all the card can honestly say — and it says where to look.
       partial: 'Applied in part. Some entries could not be applied — check the file list.',
-      // A card whose proposal the server holds counts the entries that went
-      // through from the result per row.
       partialCount: '{applied} of {total} applied.',
       dismissed: 'Discarded. Nothing was changed.',
-      // A card with no stored proposal (an answer from before them, or one the
-      // agent could not file). Nothing runs in the browser any more: the
-      // proposal still reads, it cannot be applied, and this says why.
       notStored: 'Could not be created as a proposal. Ask {productName} to propose the change again.',
     },
-    // A proposal the server holds (ADR-0105), whatever its kind: a file change,
-    // a note or a change to the project context. Its status, its result and who
-    // decided are read from that object, so every reader sees a colleague's
-    // decision.
+    textBeforeDecision: 'What {productName} wrote before that:',
     proposalReceipt: {
       prompt: 'Apply this?',
       accept: 'Apply',
       reject: 'Discard',
       applying: 'Applying…',
+      targetGone: 'What this would change no longer exists, or you can no longer open it. It cannot be applied, only discarded.',
       failed: 'Nothing could be applied. Nothing was changed.',
       applyError: 'Could not be applied.',
       dismissError: 'Could not be discarded.',
@@ -800,9 +784,7 @@ export const chat = {
         failed: 'Tried by {name} · {when}',
         dismissed: 'Discarded by {name} · {when}',
       },
-      // The decider's name is not known to this reader.
       someone: 'a colleague',
-      // The click arrived after somebody else had decided.
       overtaken: 'This was decided in the meantime.',
       readOnly: 'You can read this proposal, but not apply it in this project.',
       loadError: 'The state of this proposal could not be loaded.',
@@ -816,7 +798,6 @@ export const chat = {
         onlyInProject: 'Remember in the project only',
         saving: 'Saving…',
         saved: 'Note remembered.',
-        // The decided card's headline when it is known where the note went.
         savedIn: { organization: "Remembered in the office's memory.", project: 'Remembered in the project.' },
         dismissed: 'Discarded. Nothing was remembered.',
       },
@@ -825,14 +806,111 @@ export const chat = {
         dismissed: 'Discarded. The project context is unchanged.',
       },
     },
-    // An action Piloti PROPOSED through the MCP surface (ADR-0122). Nothing has
-    // happened until the reader accepts; accepting runs it in the reader's own
-    // session, and the action's route checks the permission.
+    calibrationProposal: {
+      eyebrow: 'Confirm the scale',
+      question: 'Is the marked length {length}?',
+      meaning: 'Then {productName} works out every measurement in this area at scale {ratio}. So far it is estimated.',
+      dismissMeaning: 'Dismiss: the scale stays estimated.',
+      caption: '{document} · page {page}',
+      captionPage: 'Page {page}',
+      captionTail: 'page {page}',
+      receipt: '{length} · {place}',
+      picture: 'Page {page}, clip with the marked length',
+      drawing: 'Loading the clip',
+      waiting: 'The clip is still loading.',
+      accept: 'Confirm',
+      accepting: 'Confirming…',
+      refused: {
+        denied:
+          'You cannot open this drawing, so you cannot check the scale. Ask someone with access to confirm it.',
+        unavailable:
+          'The drawing cannot be shown right now, so you cannot check the scale here. Reload the page later, or ask {productName} to propose the scale again.',
+        incomplete:
+          'This proposal does not say where the length lies or how long it is. Ask {productName} to propose the scale again.',
+      },
+      applied: 'Scale confirmed. Measurements in this area now count as confirmed.',
+      appliedRatio: 'Scale {ratio} confirmed. Measurements in this area now count as confirmed.',
+      dismissed: 'Scale not confirmed. It stays estimated.',
+    },
+    decisionProposal: {
+      eyebrow: {
+        record: 'Record a decision',
+        decide: 'Decide an open question',
+        correct: 'Correct a decision',
+        replaces: 'Replace a decision',
+        answer: 'Your answer',
+        attach: 'What lies with a decision',
+      },
+      before: { question: 'Open question', now: 'Until now', decision: 'Decision' },
+      facts: {
+        decidedBy: 'Decided by',
+        decidedOn: 'Decided on',
+        appliesTo: 'Applies to',
+        folder: 'Folder',
+        alongside: 'Already holds',
+        reason: 'Reason',
+        source: 'Source',
+        quote: 'Found in',
+        replaces: 'Replaces',
+        replacedUntilNow: 'Replaced until now',
+        stillHolds: 'Still holds',
+        takesItsPlace: 'Holds instead',
+        beside: 'Goes on holding beside it',
+        besideUntilNow: 'Held beside it until now',
+        note: 'Reason given',
+        newStatement: 'New wording',
+        documents: 'With it',
+        attached: 'Added',
+        takenOff: 'Taken off',
+      },
+      answers: { yes: 'Yes, it was decided so', no: 'No, this was not decided', someone_else: 'Decided by {name}', outdated: 'It was decided so, but no longer holds', unsure: 'I know nothing about this', take_back: 'My confirmation was a mistake', held_again: 'It holds after all', says_over: 'This no longer holds', still_holds: 'This still holds' },
+      named: 'No. {number}: {statement}',
+      namedPart: 'No. {number}: {statement} (only for {part})',
+      quoted: '“{text}”',
+      hidden: 'an internal decision',
+      unseenDocument: 'a document you may not open',
+      changedDocument: '{name} (changed since)',
+      goneDocument: '{name} (deleted)',
+      nothing: 'nothing',
+      wholeProject: 'the whole project',
+      withoutProof: 'No document that shows this lies with it.',
+      you: 'you',
+      someone: 'somebody else',
+      internal: 'Internal: only the people named read it. Others can at most notice that something internal exists, for example when it replaces a decision.',
+      askedFirst: 'It does not hold until {name} agrees.',
+      leadFirst: 'If you lead the project, it holds at once. Otherwise it does not hold until the project lead agrees.',
+      holdsNow: 'With your yes it holds at once.',
+      reopened: 'The question is then open again: {question}',
+      outdated: 'It is not confirmed and replaces nothing. It stays only to be read.',
+      ended: 'From then on it no longer holds and stays only to be read. What it replaced does not hold again.',
+      heldAgain: 'It then holds again, unless another decision replaces it.',
+      saysOver: '{name} is asked. Until they answer, the decision goes on holding.',
+      saysOverUnnamed: 'The project lead is asked. Until they answer, the decision goes on holding.',
+      readsWhileAsked: 'It is internal. {name} then reads it until they have answered.',
+      stillHolds: '{name} says it no longer holds. This answer settles that.',
+      stillHoldsUnnamed: 'Somebody says it no longer holds. This answer settles that.',
+      unsure: '{name} is asked where it comes from. Until it is confirmed it does not hold.',
+      unsureUnnamed: 'Whoever recorded it is asked where it comes from. Until it is confirmed it does not hold.',
+      takenBack: 'It then no longer holds and waits to be confirmed again. What it replaced holds again, unless another decision replaces it too.',
+      internalTo: 'Internal: only {names} read it. Others can at most notice that something internal exists, for example when it replaces a decision.',
+      internalAfter: 'Internal: afterwards only {names} read it. Whoever is not named here no longer reads it, you included.',
+      projectLead: 'the project lead',
+      youAsReader: 'you',
+      unreadable: 'This decision cannot be shown here, so you cannot agree to it here either.',
+      moved: 'The decision has changed since. Ask for a new proposal.',
+      applied: {
+        record: 'Recorded.',
+        decide: 'The question is decided.',
+        correct: 'Corrected.',
+        replaces: 'What it replaces is recorded.',
+        answer: 'Your answer is recorded.',
+        attach: 'What lies with the decision is recorded.',
+      },
+      dismissed: 'Not applied. Nothing changed in the decisions.',
+    },
     operationProposal: {
       eyebrow: 'Action',
-      // `{operation}` is the action's technical name; it is not translated.
-      operation: 'Action: {operation}',
-      // The input fields most actions take, as the card names them (`NAMED_INPUT_KEYS`).
+      destructive: 'This removes or replaces something. Check the details before you apply it.',
       inputKeys: {
         id: 'ID',
         name: 'Name',
@@ -879,7 +957,6 @@ export const chat = {
         permissions: 'Permissions',
         sortOrder: 'Order',
       },
-      // A path id named after the object it resolved to.
       targetType: {
         project: 'Project',
         document: 'Document',
@@ -891,10 +968,18 @@ export const chat = {
         member: 'Person',
       },
       inputLabel: 'Inputs',
-      // A long value is shortened at first; „Apply“ waits until every one has been read in full.
       showAll: 'Show all ({length} characters)',
       showLess: 'Show less',
       readAllFirst: '{count, plural, one {Read the shortened value in full before you apply.} other {Read the # shortened values in full before you apply.}}',
+      group: {
+        title: '{count, plural, one {# action proposed} other {# actions proposed}}',
+        acceptAll: 'Apply all',
+        applying: 'Applying …',
+        nothingReady: 'Nothing can be applied yet: read the shortened values below first.',
+        refused: '{count, plural, one {# action could not be applied:} other {# actions could not be applied:}}',
+        unknown: 'The request did not come back; each action below shows what happened to it.',
+        note: 'Each action is applied on its own; an action with a shortened value waits until you read it.',
+      },
       targetsLabel: 'Applies to',
       target: {
         project: 'Project {name}',
@@ -911,22 +996,16 @@ export const chat = {
       applied: 'The action was carried out.',
       dismissed: 'Discarded. The action was not carried out.',
     },
-    // The proposal card inside another assistant's chat (Claude, ChatGPT, VS Code),
-    // drawn as an MCP App from Piloti's MCP server (ADR-0142). The same receipt
-    // as in Piloti; these are the lines only that frame needs.
     mcpApp: {
       source: 'From {productName}',
       fileTitle: '{count, plural, one {A change to one file} other {# changes to files}}',
       memoryTitle: 'A note for {productName} to remember',
-      // A profile change shows before and after against the live profile, which
-      // the frame cannot read: it is decided in Piloti.
       decideInAgent: 'This proposal changes the project context. Open the project in {productName} to compare it with the current values and decide.',
+      connectorCall: 'This call goes to a service outside {productName}. Open {productName} to see what is sent and decide there.',
       unreadable: 'This proposal could not be shown.',
       waiting: 'Loading the proposal…',
+      none: 'No open proposals.',
     },
-    // What Piloti did on a document: marks it set, threads it answered in.
-    // One „take over" or „discard" per mark, and the way into the review at
-    // exactly that place.
     canvasActivity: {
       headline: {
         proposed: '{count, plural, one {# annotation proposed} other {# annotations proposed}}',
@@ -962,8 +1041,6 @@ export const chat = {
       },
       error: 'Could not be saved.',
       forbidden: 'You cannot change this annotation.',
-      // What Piloti changed on a mark at the person's request, in their words:
-      // „#4 resolved“, „#4 assigned to Anna“.
       change: {
         taken: 'taken over',
         reopened: 'reopened',
@@ -989,12 +1066,9 @@ export const chat = {
       undone: 'Undone',
       movedSince: 'Changed since, now {state}',
       deleted: 'Annotation #{number} deleted',
-      // Who the turn acted for, and why an undo did not happen (ADR-0109).
       forPerson: 'for {name}',
       movedOn: 'Someone changed this in the meantime, so it stays as it is.',
       alreadyUndone: 'Already undone.',
-      // Several proposals at once (take over or discard per annotation stays)
-      // and the state of the thread at a glance.
       batch: {
         acceptAll: 'Take over all',
         accepting: 'Taking over …',
@@ -1016,21 +1090,12 @@ export const chat = {
         someone: 'someone',
       },
     },
-    verdictHeader: {
-      confidenceHigh: 'high confidence',
-      confidenceMedium: 'medium confidence',
-      confidenceLow: 'low confidence',
-    },
-    // ── Labels inside the drawings ─────────────────────────────────────────
-    // What is written on the sketch itself. Symbols (±0,00, Ø, N), units and
-    // standard designations (A++ … G, DnT,w) are deliberately absent: they are
-    // the same mark in every language.
     schematics: {
       daylight: {
         glassArea: 'Glazed area',
         window: 'Window',
         obstruction: '45° daylight angle — {label}',
-        requiredArea: 'Floor area {floor} m² → required glazed area ≥ {required} m² (10 %).',
+        requiredArea: 'Floor area {floor} m² → required glazed area ≥ {required} m² ({share} %).',
         obstructionPierces: 'The obstruction pierces the 45° daylight cone.',
       },
       egress: {
@@ -1087,19 +1152,28 @@ export const chat = {
       stair: {
         section: 'SECTION',
         plan: 'PLAN',
-        // Step notation as it appears in the section of an Austrian submission.
-        stepNotation: '{count} Stg · {rise}/{going} cm',
-        // Without rise and going only the count is left.
+        stepNotation: '{count, plural, one {# riser} other {# risers}} · {rise}/{going} cm',
         stepCount: '{count, plural, one {# step} other {# steps}}',
       },
     },
   },
   agentPrompt: {
+    questions: {
+      progress: '{current} of {total}',
+      own: 'Something else …',
+      free: 'Your answer …',
+      recommended: 'Suggested',
+      back: 'Previous question',
+      next: 'Next question',
+      skip: 'Skip',
+      answerLater: 'Answer later',
+      runWaits: 'The run is waiting for your answer',
+      skipped: 'You decide',
+      skipRest: 'Leave all questions to {productName}',
+      upload: 'Upload a file',
+    },
     plan: {
       points: 'Sections',
-      addPoint: 'Add a section',
-      addPlaceholder: 'Add another section …',
-      removePoint: 'Remove section: {point}',
       genre: 'Kind of report',
       genres: {
         inspection_report: 'Compliance review',
@@ -1110,79 +1184,48 @@ export const chat = {
       },
       depth: 'Depth',
       depths: { quick_check: 'Short review', expert_report: 'Full opinion' },
-      /** The documents the reader names for the run, and the sources it may use. */
       documents: {
         label: 'Documents',
         basis: 'Read in full:',
         excluded: 'Excluded:',
-        none: 'No documents named — the research reads what it finds.',
-        choose: 'Choose documents',
-        removeRead: 'No longer read in full: {name}',
-        removeExcluded: 'No longer excluded: {name}',
       },
-      frame: 'Sources',
-      frameNote: 'The sources selected in the composer. Change them there before approving.',
     },
     needsInput: '{productName} needs your input',
     receivedInput: '{productName} received your input',
-    /**
-     * Shown to a colleague in a shared thread instead of the buttons: the agent
-     * asked one person, and the agent tier refuses an answer from anybody else, so
-     * a button here would be offering a refusal. Without this line the card reads
-     * as broken rather than as somebody else's turn.
-     */
     awaitingOther: '{productName} is waiting for {name}',
     awaitingSomeone: '{productName} is waiting for another participant',
-    approvePlan: 'Approve plan',
-    // The current three-way plan decision (start / answer briefly / cancel).
-    startResearch: 'Start research',
-    answerShallow: 'Answer briefly instead',
-    answerShallowAria: 'Answer the question briefly, without deep research',
-    cancelResearch: 'Cancel',
-    cancelResearchAria: 'Cancel the research',
-    selectOption: 'Select option: {option}',
     yourResponse: 'Your response:',
-    approvalInstructionThreeWay:
-      'Start the research, have your question answered briefly instead, or cancel.',
-    // Duration/cost expectation shown at the decision point, BEFORE approval.
-    durationHint: 'Deep research can take several minutes to run and consumes usage quota.',
-    // The plan bubble's scaffolding, localized in place of the backend's
-    // byte-stable English headers.
     planPreviewHeading: 'Research plan',
     planTitleLabel: 'Title:',
     planSectionsLabel: 'Sections:',
-    // What the answered bubble echoes for a clicked decision — the wire
-    // keywords (approve/shallow/cancel/reject) never reach the reader.
     responseApproved: 'Research started',
     responseShallow: 'Quick answer requested',
     responseCancelled: 'Research cancelled',
-    // An answered plan folds to one line; the plan as approved is behind it.
     planRecord: 'Plan approved · {count, plural, one {# section} other {# sections}}',
     showPlan: 'Show plan',
     hidePlan: 'Hide plan',
   },
-  // The single disclosure in the answer footer that holds everything past the
-  // sources row and the copy actions (confidence, memory note, skills used,
-  // verification notes, feedback, timestamp).
-  // Under an answer the reader stopped, where the writing ended.
   answerStoppedMarker: 'Stopped',
   answerDetails: {
+    sheetDescription: 'How this answer came about.',
     trigger: 'Answer details',
     triggerAria: 'Show details for this answer',
-    // The trigger when the details hold a warning (cut-off, salvaged run,
-    // stripped citations, low confidence): the dot beside it says so visually.
     triggerAriaAttention: 'Show details for this answer, including notes on it',
-    // How long the turn took, question sent to answer final.
     duration: 'Answered in {duration}',
     costCredits: '{value} credits',
     costTokens: '{value} tokens',
     costBreakdown: 'Input {prompt} · output {completion} · of which thinking {reasoning} tokens',
-    // Retrieved-but-uncited documents: what the turn read beyond what the
-    // answer claims. Document chips only — no passages, no new claims.
     readSources: {
       label: 'Read, not cited',
       more: '+{count} more',
       less: 'Show less',
+    },
+    trail: {
+      label: 'Read in',
+      withheldProject: 'A project you may not open',
+      withheldFolder: 'A folder you may not open',
+      personalShelf: 'My files',
+      personalMemory: 'Personal memory',
     },
   },
   profilePatchCard: {
@@ -1212,12 +1255,21 @@ export const chat = {
       'Not saved: this chat is temporary, so {productName} keeps nothing from it. You can save once “Temporary” is switched off.',
   },
   thinking: {
-    // One row per document Piloti looked at (ADR-0128); its thumbnails open the place.
+    measure: {
+      basis: {
+        confirmed: 'scale 1:{ratio}, confirmed',
+        estimated: 'scale 1:{ratio}, estimated, not yet confirmed',
+        confirmedPlain: 'scale confirmed',
+        estimatedPlain: 'scale estimated, not yet confirmed',
+        printed: 'read off, not measured',
+      },
+      open: 'Show in the drawing: {document}, p.\u00A0{page}',
+      show: 'Show in the drawing',
+    },
     look: {
       place: 'p.\u00A0{page}, {where}',
       placeWhole: 'p.\u00A0{page}',
-      // A place on a page in words: the backend sends them in German
-      // (`page_region_words.py`); here they stand in the reader's language.
+      slideWhole: 'Slide\u00A0{page}',
       region: {
         topLeft: 'top left',
         topRight: 'top right',
@@ -1230,47 +1282,115 @@ export const chat = {
         pageCenter: 'page center',
       },
     },
-    // The Herleitung's work list (ADR-0132): one row per call, grouped into
-    // rounds. Sentences are built from the call's typed values, never from a
-    // tool's text.
     work: {
       label: 'Work steps',
-      // The accessible name of a row that opens a document: the row's sentence.
       open: '{target} – open',
       running: 'running',
-      // A call the turn ended under (Stop, an error, a lost connection): no result.
       interrupted: 'interrupted',
       noHit: 'no hit',
-      // A literal search without a hit, with what it searched.
       noHitIn: 'no hit in {count, plural, one {#\u00A0document} other {#\u00A0documents}}',
-      // The same on the filesystem, where every count counts files: “no hit in 41 files”.
       noHitInFiles: 'no hit in {count, plural, one {#\u00A0file} other {#\u00A0files}}',
       nothingFound: 'nothing found',
-      // A folder or document that is not there (a restricted folder answers the same).
       notFound: 'not found',
-      // A file-name search no file matched.
+      noElement: 'no matching element',
       noFile: 'no file',
       failed: 'failed',
-      // A literal search that could not search everything: its count is a floor.
-      // Only without a count; with one, the dashed shape and the note under it say it is a floor.
       incomplete: 'incomplete',
       incompleteNote: {
         hits: 'not everything was searched – there may be more hits',
         noHit: 'not everything was searched – this is not a no',
       },
-      // After „failed“: what it means for the answer.
       failedNote: 'the answer does not rest on it',
-      // More than five calls in one step: the worst first, the rest folded.
+      failure: {
+        unavailable: 'not there, or no access',
+        unreachable: 'could not be reached, the answer does not rest on it',
+        busy: 'too many calls at once, the answer does not rest on it',
+        unclear: 'the change may have been made anyway, please check',
+        not_open: 'Open the model in Archicad, then ask again.',
+        otherModel: {
+          other_project: 'Open this project’s model in Archicad, then ask again.',
+          no_project: 'Link it to this project if it belongs here, or open this project’s model, then ask again.',
+        },
+        not_answering: 'A dialog or command is probably open in Archicad. Finish it, then ask again.',
+        openModel: 'Archicad could not do it that way.',
+        misfit: 'its result is missing from the answer',
+        misfitChange: 'nothing was changed',
+      },
+      noReply: 'no reply',
+      notOpen: 'model not open',
+      otherModel: {
+        other_project: '“{name}” belongs to another project',
+        no_project: '“{name}” is linked to no project',
+        unnamed: 'another model open',
+      },
+      openModel: {
+        reads: { doing: 'Reads in Archicad: {what}', done: 'Read in Archicad: {what}', weighing: 'Going through: {what}' },
+        readsSelection: { doing: 'Reads your selection in Archicad', done: 'Selection in Archicad read', weighing: 'Going through your selection' },
+        looksUp: { doing: 'Looks for the property “{property}” in the model', done: 'Looked for the property “{property}” in the model', weighing: 'Going through “{property}”' },
+        findsCommand: { doing: 'Looks for the command in Archicad', done: 'Looked for the command in Archicad', weighing: 'Preparing the next step in Archicad' },
+        showedNothing: { doing: 'Nothing highlighted in Archicad', done: 'Nothing highlighted in Archicad' },
+        clears: { doing: 'Ends the highlight in Archicad', done: 'Highlight in Archicad ended' },
+        weighing: {
+          openModelRead: 'Going through the model',
+          openModelPreview: 'Summing up the preview',
+          openModelCheck: 'Going through the check',
+          openModelShow: 'Describing what is shown',
+        },
+        types: {
+          Wall: 'walls',
+          Column: 'columns',
+          Beam: 'beams',
+          Window: 'windows',
+          Door: 'doors',
+          Object: 'objects',
+          Lamp: 'lamps',
+          Slab: 'slabs',
+          Roof: 'roofs',
+          Mesh: 'meshes',
+          Zone: 'rooms',
+          CurtainWall: 'curtain walls',
+          Shell: 'shells',
+          Skylight: 'skylights',
+          Morph: 'morphs',
+          Stair: 'stairs',
+          Railing: 'railings',
+          Opening: 'openings',
+        },
+      },
+      proposed: 'proposed',
+      proposedHead: 'Proposed: {name}',
+      someChange: 'A change in the workspace',
       more: '+{count} more',
       moreAllFound: '+{count} more, all with a result',
       fewer: 'Show fewer',
-      // Calls of one kind on one row.
+      gist: '{count, plural, one {#\u00A0action} other {#\u00A0actions}}',
+      gistMore: '+{count}\u00A0more',
+      gistMisses: '{count, plural, one {#\u00A0without a result} other {#\u00A0without a result}}',
+      failedKind: {
+        openModel: '{count, plural, one {#\u00A0query in Archicad} other {#\u00A0queries in Archicad}}',
+        search: '{count, plural, one {#\u00A0search} other {#\u00A0searches}}',
+        list: '{count, plural, one {#\u00A0folder view} other {#\u00A0folder views}}',
+        read: '{count, plural, one {#\u00A0document read} other {#\u00A0document reads}}',
+        look: '{count, plural, one {#\u00A0page view} other {#\u00A0page views}}',
+        lookup: '{count, plural, one {#\u00A0search in other projects} other {#\u00A0searches in other projects}}',
+        law: '{count, plural, one {#\u00A0law lookup} other {#\u00A0law lookups}}',
+        web: '{count, plural, one {#\u00A0web search} other {#\u00A0web searches}}',
+        model: '{count, plural, one {#\u00A0model query} other {#\u00A0model queries}}',
+        workspace: '{count, plural, one {#\u00A0work step} other {#\u00A0work steps}}',
+        measure: '{count, plural, one {#\u00A0measurement} other {#\u00A0measurements}}',
+      },
+      failedSteps: '{count, plural, one {#\u00A0step failed} other {#\u00A0steps failed}}: {kinds}',
+      failedStepsShort: '{count, plural, one {#\u00A0step failed} other {#\u00A0steps failed}}',
+      failedOnly: '{kinds} failed',
+      openEveryStep: 'Open every step',
+      foldEveryStep: 'Fold the steps',
       times: '×{count}',
-      // Quotes inside a query that itself stands in “…”.
       innerQuote: '‘{text}’',
-      // Under a look's crop: read off is not measured.
       readOff: 'read off, not measured',
-      // What a step did, from the verbs of its calls.
+      currentDraft: 'the file as it is now',
+      noNumber: 'no number',
+      noNumberNote:
+        'Usually the scale of this page is unknown. Set it in the drawing: “Measure”, then “Set scale”.',
       kind: {
         search: 'Search',
         read: 'Reading',
@@ -1278,68 +1398,71 @@ export const chat = {
         look: 'Look',
         model: 'Query the model',
         workspace: 'Workspace',
+        measure: 'Measure',
+        readMeasure: 'Read and measure',
       },
       shelf: {
         project: 'in the project',
-        office: 'in the office filing',
+        office: 'in the office library',
+        personal: 'in My files',
         base: 'in the knowledge base',
         web: 'on the web',
         session: 'in this chat',
       },
-      // The places of the filesystem (ADR-0133) as a row names them: as the object of a verb …
       place: {
         project: 'the project',
-        office: 'the office filing',
+        office: 'the office library',
+        personal: 'My files',
         chat: "this chat's files",
         law: 'the OIB guidelines',
+        decisions: 'the project’s decisions',
         estate: 'every place',
-        // … a folder of another place under its name: as an object “the office filing › Templates”,
-        // after “in” “in the office filing › Templates”, quoted without an article “Office filing › Templates”.
         folderIn: '{place} ›\u00A0{folder}',
         crumb: {
-          office: 'office filing',
+          office: 'office library',
+          personal: 'My files',
           chat: 'chat',
           law: 'OIB guidelines',
+          decisions: 'decisions',
         },
-        // The article before the name when a folder follows: “the chat › Pläne”, “in the chat › Pläne”.
         article: {
           office: { object: 'the', in: 'in the' },
+          personal: { object: '', in: 'in' },
           chat: { object: 'the', in: 'in the' },
           law: { object: 'the', in: 'in the' },
+          decisions: { object: 'the', in: 'in the' },
         },
       },
-      // … and after “in”: “Looks for files named “*.pdf” in the project”.
       placeIn: {
         project: 'in the project',
-        office: 'in the office filing',
+        office: 'in the office library',
+        personal: 'in My files',
         chat: "in this chat's files",
         law: 'in the OIB guidelines',
+        decisions: 'in the project’s decisions',
         estate: 'in every place',
-        // A folder of the project: “in 03 Einreichung”.
         folder: 'in {folder}',
       },
-      // The verb sits muted before its object: „Searches for the exact phrase“ „“Brandabschnitt” in the project“.
       verb: {
-        search: 'Searches for',
-        searchExact: 'Searches for the exact phrase',
-        searchRegex: 'Searches for the pattern',
+        search: 'Searches',
+        searchExact: 'Searches verbatim',
+        searchRegex: 'Searches by pattern',
         searchIn: 'Searches',
         searchExactIn: 'Searches verbatim in',
         searchRegexIn: 'Searches by pattern in',
         list: 'Lists',
-        // The filesystem's literal search: “Searches 03 Einreichung for the exact words “Brandabschnitt””.
         grep: 'Searches',
-        // The file-name search: “Looks for PDF files in the project”.
         glob: 'Looks for',
         read: 'Reads',
         look: 'Looks at',
-        lookup: 'Searches other projects for',
-        law: 'Searches the RIS for',
-        web: 'Searches the web for',
-        model: 'Queries the building model for',
+        lookup: 'Searches other projects',
+        law: 'Searches the RIS:',
+        web: 'Searches the web',
+        model: 'Queries the building model',
         workspace: 'Workspace:',
+        measure: 'Measures',
+        measurePrinted: 'Reads a dimension figure in',
       },
-      // The settled head of a turn of exactly one call: what WAS done.
       done: {
         search: 'Searched: {name}',
         list: 'Listed: {name}',
@@ -1350,8 +1473,9 @@ export const chat = {
         lookup: 'Searched other projects: {name}',
         law: 'Searched the RIS: {name}',
         web: 'Searched the web: {name}',
-        model: 'Queried the building model: {name}',
+        model: 'Read: {name}',
         workspace: 'In the workspace: {name}',
+        measure: 'Measured: {name}',
       },
       doneFallback: {
         search: 'Searched the documents',
@@ -1363,20 +1487,385 @@ export const chat = {
         web: 'Searched the web',
         model: 'Queried the building model',
         workspace: 'Worked in the workspace',
+        measure: 'Measured on a drawing',
+      },
+      connectorTool: {
+        doing: 'Uses “{tool}” in {connector}',
+        done: 'Used “{tool}” in {connector}',
+        name: 'Use “{tool}” in {connector}',
+      },
+      ofConnector: {
+        connectorCall: { doing: 'Uses {connector}', done: 'Used {connector}', name: 'Use {connector}' },
+        connectorToolFind: { doing: 'Looks for a tool of {connector}', done: 'Looked for a tool of {connector}', name: 'Look for a tool of {connector}' },
+      },
+      ofPage: {
+        pageRead: { doing: 'Reads the page “{title}”', done: 'Page “{title}” read', name: 'Read the page “{title}”' },
+        pageCreate: { doing: 'Creates the page “{title}”', done: 'Page “{title}” created', name: 'Create the page “{title}”' },
+        pageEdit: { doing: 'Writes in the page “{title}”', done: 'Page “{title}” edited', name: 'Edit the page “{title}”' },
+        pageDuplicate: { doing: 'Duplicates the page “{title}”', done: 'Page “{title}” duplicated', name: 'Duplicate the page “{title}”' },
+      },
+      operation: {
+        noteSave: { doing: 'Saves a note', done: 'Note saved', name: 'Save a note' },
+        notesRead: { doing: 'Reads the notes', done: 'Notes read', name: 'Read the notes' },
+        noteDelete: { doing: 'Deletes a note', done: 'Note deleted', name: 'Delete a note' },
+        noteUpdate: { doing: 'Edits a note', done: 'Note edited', name: 'Edit a note' },
+        noteTopicRename: { doing: 'Renames a note topic', done: 'Note topic renamed', name: 'Rename a note topic' },
+        noteTopicDelete: { doing: 'Deletes a note topic', done: 'Note topic deleted', name: 'Delete a note topic' },
+        notesClear: { doing: 'Deletes all personal notes', done: 'All personal notes deleted', name: 'Delete all personal notes' },
+        experienceExtract: { doing: 'Records the lessons of the project', done: 'Lessons recorded', name: 'Record the project’s lessons' },
+        taskCreate: { doing: 'Creates a task', done: 'Task created', name: 'Create a task' },
+        tasksRead: { doing: 'Reads the tasks', done: 'Tasks read', name: 'Read the tasks' },
+        taskUpdate: { doing: 'Changes a task', done: 'Task changed', name: 'Change a task' },
+        taskDelete: { doing: 'Deletes a task', done: 'Task deleted', name: 'Delete a task' },
+        taskRun: { doing: 'Runs a task now', done: 'Task started', name: 'Run a task now' },
+        taskRunCancel: { doing: 'Stops a run', done: 'Run stopped', name: 'Stop a run' },
+        taskRunReview: { doing: 'Reviews a finished run', done: 'Run reviewed', name: 'Review a run' },
+        taskTemplatesRead: { doing: 'Reads the task templates', done: 'Task templates read', name: 'Read the task templates' },
+        taskTemplateSave: { doing: 'Saves a task as a template', done: 'Template saved', name: 'Save a task as a template' },
+        taskTemplateUpdate: { doing: 'Changes a task template', done: 'Template changed', name: 'Change a task template' },
+        taskTemplateDelete: { doing: 'Deletes a task template', done: 'Template deleted', name: 'Delete a task template' },
+        annotationsRead: { doing: 'Reads the annotations', done: 'Annotations read', name: 'Read the annotations' },
+        annotationsSet: { doing: 'Sets annotations', done: 'Annotations set', name: 'Set annotations' },
+        annotationsUpdate: { doing: 'Changes an annotation', done: 'Annotation changed', name: 'Change an annotation' },
+        annotationsDelete: { doing: 'Deletes an annotation', done: 'Annotation deleted', name: 'Delete an annotation' },
+        annotationsReply: { doing: 'Replies to an annotation', done: 'Replied to an annotation', name: 'Reply to an annotation' },
+        replyTakeBack: { doing: 'Takes back a reply', done: 'Reply taken back', name: 'Take back a reply' },
+        replyReword: { doing: 'Rewords a reply', done: 'Reply reworded', name: 'Reword a reply' },
+        annotationsRecheck: { doing: 'Rechecks open marks from an older revision', done: 'Older marks rechecked', name: 'Recheck older marks' },
+        annotationPhotoRead: { doing: 'Looks at a photo on an annotation', done: 'Photo looked at', name: 'Look at a photo' },
+        annotationPhotoRemove: { doing: 'Removes a photo', done: 'Photo removed', name: 'Remove a photo' },
+        setAside: { doing: 'Sets a finding aside', done: 'Finding set aside', name: 'Set a finding aside' },
+        setAsideUndo: { doing: 'Takes a finding back up', done: 'Finding taken back up', name: 'Take a finding back up' },
+        annotationsExport: { doing: 'Exports the annotations', done: 'Annotations exported', name: 'Export the annotations' },
+        annotationRemind: { doing: 'Sends a reminder about an annotation', done: 'Reminder sent', name: 'Send a reminder' },
+        annotationsSendDone: { doing: 'Hands finished items back for checking', done: 'Handed back for checking', name: 'Hand finished items back' },
+        sitePhotoCheck: { doing: 'Checks a site photo against open marks', done: 'Site photo checked', name: 'Check a site photo' },
+        sitePhotoRead: { doing: 'Reads a site photo check', done: 'Site photo check read', name: 'Read a site photo check' },
+        sitePhotoDecide: { doing: 'Decides on a site photo', done: 'Site photo decided', name: 'Decide on a site photo' },
+        bcfExport: { doing: 'Exports as BCF', done: 'Exported as BCF', name: 'Export as BCF' },
+        bcfImport: { doing: 'Brings BCF topics onto the model', done: 'BCF topics brought in', name: 'Bring BCF topics onto the model' },
+        modelQuery: { doing: 'Queries the building model', done: 'Building model queried', name: 'Query the building model' },
+        documentLook: { doing: 'Looks at a page', done: 'Page looked at', name: 'Look at a page' },
+        filesBrowse: { doing: 'Browses the files', done: 'Files browsed', name: 'Browse the files' },
+        passageRead: { doing: 'Reads a passage of a document', done: 'Passage read', name: 'Read a passage' },
+        knowledgeSearch: { doing: 'Searches the documents', done: 'Documents searched', name: 'Search the documents' },
+        modelMeasure: { doing: 'Measures the building model', done: 'Building model measured', name: 'Measure the building model' },
+        drawingMeasure: { doing: 'Measures a drawing', done: 'Drawing measured', name: 'Measure a drawing' },
+        siteMeasure: { doing: 'Measures the site plan', done: 'Site plan measured', name: 'Measure the site plan' },
+        modelRead: { doing: 'Reads the building model', done: 'Building model read', name: 'Read the building model' },
+        openModelRead: { doing: 'Reads the open model', done: 'Open model read', name: 'Read the open model' },
+        openModelPreview: { doing: 'Creates the preview in Archicad', done: 'Preview created in Archicad', name: 'Create a preview in Archicad' },
+        openModelWithdraw: { doing: 'Withdraws the proposal', done: 'Proposal withdrawn', name: 'Withdraw the proposal' },
+        openModelRevert: { doing: 'Takes the change back', done: 'Change taken back', name: 'Take the change back' },
+        openModelChange: { doing: 'Changes the open model', done: 'Open model changed', name: 'Change the open model' },
+        openModelCheck: { doing: 'Checks the open model', done: 'Open model checked', name: 'Check the open model' },
+        openModelShow: { doing: 'Highlights elements in Archicad', done: 'Elements highlighted in Archicad', name: 'Show elements in Archicad' },
+        openModelFile: { doing: 'Files the open model as IFC', done: 'Open model filed as IFC', name: 'File the open model as IFC' },
+        openModelLink: { doing: 'Links the open model to the project', done: 'Model linked', name: 'Link the model to the project' },
+        openModelSharing: { doing: 'Switches copying to the project', done: 'Copying to the project switched', name: 'Switch copying the model to the project on or off' },
+        modelCopiesRead: { doing: 'Reads what is copied from Archicad', done: 'Copies from Archicad read', name: 'Read the copies from Archicad' },
+        modelCopiesDelete: { doing: 'Deletes all copies of the model', done: 'All copies of the model deleted', name: 'Delete all copies of the model' },
+        cadUpdatesRead: { doing: 'Reads when the office’s computers take a new version', done: 'Read when the office’s computers take a new version', name: 'Read when the computers take a new version' },
+        cadUpdatesSet: { doing: 'Sets when the office’s computers take a new version', done: 'Set when the office’s computers take a new version', name: 'Set when the computers take a new version' },
+        cadReportsRead: { doing: 'Reads what the office’s computers report', done: 'Read what the office’s computers report', name: 'Read what the computers report' },
+        cadReportsSet: { doing: 'Sets what the office’s computers report', done: 'Set what the office’s computers report', name: 'Set what the computers report' },
+        computersRead: { doing: 'Reads the connected computers', done: 'Connected computers read', name: 'Read the connected computers' },
+        computerEnd: { doing: 'Ends the connection of the computer', done: 'Connection of the computer ended', name: 'End the connection of the computer' },
+        openModelUnlink: { doing: 'Removes the model from the project', done: 'Model removed from the project', name: 'Remove the model from the project' },
+        viewpointRead: { doing: 'Looks at a mark’s view in the model', done: 'View looked at', name: 'Look at a mark’s view' },
+        bimCheckConfirm: { doing: 'Confirms a point of the model check', done: 'Point of the model check confirmed', name: 'Confirm a point of the model check' },
+        bimCheckWithdraw: { doing: 'Withdraws a confirmed point of the model check', done: 'Confirmation withdrawn', name: 'Withdraw a confirmed point of the model check' },
+        bimChecksRead: { doing: 'Reads the values of the model check', done: 'Values of the model check read', name: 'Read the values of the model check' },
+        draftFiled: { doing: 'Files the draft in the project', done: 'Draft filed in the project', name: 'File the draft in the project' },
+        draftRead: { doing: 'Reads a draft', done: 'Draft read', name: 'Read a draft' },
+        draftDelete: { doing: 'Deletes a draft from the chat', done: 'Draft deleted', name: 'Delete a draft' },
+        diagramFile: { doing: 'Files a diagram in the project', done: 'Diagram filed', name: 'File a diagram in the project' },
+        otherProjects: { doing: 'Looks in other projects', done: 'Looked in other projects', name: 'Look in other projects' },
+        projectsRead: { doing: 'Reads the projects', done: 'Projects read', name: 'Read the projects' },
+        decisionsRead: { doing: 'Reads the decisions', done: 'Decisions read', name: 'Read the decisions' },
+        decisionRead: { doing: 'Reads a decision', done: 'Decision read', name: 'Read a decision' },
+        decisionRecord: { doing: 'Records a decision', done: 'Decision recorded', name: 'Record a decision' },
+        decisionCorrect: { doing: 'Corrects a decision', done: 'Decision corrected', name: 'Correct a decision' },
+        decisionDecide: { doing: 'Records what was decided', done: 'Open question decided', name: 'Decide an open question' },
+        decisionReplaces: { doing: 'Records what is replaced', done: 'Replaced decision noted', name: 'Replace a decision' },
+        decisionAnswer: { doing: 'Passes on your answer', done: 'Decision answered', name: 'Confirm or deny a decision' },
+        decisionAttach: { doing: 'Attaches to the decision', done: 'Changed what lies with the decision', name: 'Attach files and pages to a decision' },
+        decisionFolders: { doing: 'Reads the decision folders', done: 'Decision folders read', name: 'Read the decision folders' },
+        decisionFolderRename: { doing: 'Renames a decision folder', done: 'Decision folder renamed', name: 'Rename a decision folder' },
+        projectRead: { doing: 'Reads the project', done: 'Project read', name: 'Read the project' },
+        projectRecordRead: { doing: 'Reads the project record', done: 'Project record read', name: 'Read the project record' },
+        projectProfileRead: { doing: 'Reads the project details', done: 'Project details read', name: 'Read the project details' },
+        projectCreate: { doing: 'Creates a project', done: 'Project created', name: 'Create a project' },
+        projectDelete: { doing: 'Deletes a project', done: 'Project deleted', name: 'Delete a project' },
+        projectRestore: { doing: 'Restores a project', done: 'Project restored', name: 'Restore a project' },
+        projectRename: { doing: 'Renames the project', done: 'Project renamed', name: 'Rename the project' },
+        projectStatus: { doing: 'Changes the project status', done: 'Project status changed', name: 'Change the project status' },
+        projectUpdate: { doing: 'Changes the project details', done: 'Project details changed', name: 'Change the project details' },
+        projectPeople: { doing: 'Changes the people on the project record', done: 'People changed', name: 'Change the people on the project record' },
+        projectPersonErase: { doing: 'Erases a person from the project record', done: 'Person erased', name: 'Erase a person from the project record' },
+        projectSummary: { doing: 'Writes the project summary', done: 'Project summary written', name: 'Write the project summary' },
+        consistencyCheck: { doing: 'Checks the answers for contradictions', done: 'Answers checked for contradictions', name: 'Check the answers for contradictions' },
+        intakeRead: { doing: 'Reads the project intake', done: 'Project intake read', name: 'Read the project intake' },
+        intakeStart: { doing: 'Starts reading the documents for the intake', done: 'Reading of the documents started', name: 'Read the documents for the intake' },
+        intakeRecord: { doing: 'Records values found for the intake', done: 'Values recorded', name: 'Record values for the intake' },
+        intakeWithdraw: { doing: 'Withdraws suggested values', done: 'Suggested values withdrawn', name: 'Withdraw suggested values' },
+        intakePropose: { doing: 'Proposes a building', done: 'Building proposed', name: 'Propose a building' },
+        intakeDecide: { doing: 'Decides on intake suggestions', done: 'Intake suggestions decided', name: 'Decide on intake suggestions' },
+        intakeBuilding: { doing: 'Changes the project’s buildings', done: 'Buildings changed', name: 'Change the buildings' },
+        intakeComplete: { doing: 'Finishes the project intake', done: 'Project intake finished', name: 'Finish the project intake' },
+        siteResolve: { doing: 'Checks the address against official registers', done: 'Address checked', name: 'Check the address' },
+        cleanupPropose: { doing: 'Looks for what to clear out', done: 'Clean-up proposed', name: 'Propose a clean-up' },
+        cleanupConfirm: { doing: 'Moves the chosen documents to the bin', done: 'Documents moved to the bin', name: 'Move the documents to the bin' },
+        documentsRead: { doing: 'Reads the document list', done: 'Document list read', name: 'Read the document list' },
+        documentRead: { doing: 'Reads a document', done: 'Document read', name: 'Read a document' },
+        documentLink: { doing: 'Gets a link to the file', done: 'Link to the file fetched', name: 'Get a link to the file' },
+        documentsFind: { doing: 'Looks for documents', done: 'Documents looked up', name: 'Look for documents' },
+        documentsSearch: { doing: 'Searches the workspace', done: 'Workspace searched', name: 'Search the workspace' },
+        similarPassages: { doing: 'Looks for similar passages', done: 'Similar passages looked up', name: 'Look for similar passages' },
+        searchExport: { doing: 'Exports a drawing register', done: 'Drawing register exported', name: 'Export a drawing register' },
+        sheetsRead: { doing: 'Reads the sheet index', done: 'Sheet index read', name: 'Read the sheet index' },
+        uploadsRead: { doing: 'Reads the uploads', done: 'Uploads read', name: 'Read the uploads' },
+        heldListRead: { doing: 'Reads the held uploads', done: 'Held uploads read', name: 'Read the held uploads' },
+        heldRead: { doing: 'Reads why an upload is held', done: 'Reason read', name: 'Read why an upload is held' },
+        allowRequest: { doing: 'Asks for a held upload to be allowed', done: 'Allowing requested', name: 'Ask to allow an upload' },
+        deletionsRead: { doing: 'Reads the pending deletions', done: 'Pending deletions read', name: 'Read the pending deletions' },
+        documentArchive: { doing: 'Archives a document', done: 'Document archived', name: 'Archive a document' },
+        documentUnarchive: { doing: 'Brings a document back from the archive', done: 'Document brought back', name: 'Bring a document back' },
+        documentBin: { doing: 'Moves a document to the bin', done: 'Document moved to the bin', name: 'Move a document to the bin' },
+        documentDelete: { doing: 'Deletes a document permanently', done: 'Document deleted permanently', name: 'Delete a document permanently' },
+        documentRestore: { doing: 'Restores a document', done: 'Document restored', name: 'Restore a document' },
+        documentMove: { doing: 'Moves a document', done: 'Document moved', name: 'Move a document' },
+        documentRename: { doing: 'Renames a document', done: 'Document renamed', name: 'Rename a document' },
+        documentTags: { doing: 'Sets a document’s tags', done: 'Tags set', name: 'Set the tags' },
+        documentRoleSet: { doing: 'Sets a document’s role', done: 'Role set', name: 'Set a document’s role' },
+        documentRoleClear: { doing: 'Clears a document’s role', done: 'Role cleared', name: 'Clear a document’s role' },
+        documentRolesRead: { doing: 'Reads the document roles', done: 'Document roles read', name: 'Read the document roles' },
+        findingsRead: { doing: 'Reads the document findings', done: 'Findings read', name: 'Read the findings' },
+        documentUpload: { doing: 'Uploads a file', done: 'File uploaded', name: 'Upload a file' },
+        pageRead: { doing: 'Reads a page', done: 'Page read', name: 'Read a page' },
+        pageCreate: { doing: 'Creates a page', done: 'Page created', name: 'Create a page' },
+        pageEdit: { doing: 'Writes in a page', done: 'Page edited', name: 'Edit a page' },
+        pageDuplicate: { doing: 'Duplicates a page', done: 'Page duplicated', name: 'Duplicate a page' },
+        pageArrange: { doing: 'Arranges a page', done: 'Page arranged', name: 'Nest a page or give it an icon' },
+        uploadOpen: { doing: 'Opens an upload', done: 'Upload opened', name: 'Open an upload' },
+        uploadSeal: { doing: 'Completes an upload', done: 'Upload completed', name: 'Complete an upload' },
+        documentReingest: { doing: 'Re-reads a document', done: 'Document re-read', name: 'Re-read a document' },
+        ingestCancel: { doing: 'Stops processing a document', done: 'Processing stopped', name: 'Stop processing a document' },
+        reindex: { doing: 'Rebuilds the document index', done: 'Document index rebuilt', name: 'Rebuild the document index' },
+        reingestFailed: { doing: 'Re-reads the documents that failed', done: 'Failed documents re-read', name: 'Re-read the failed documents' },
+        connectorCall: { doing: 'Uses a connector', done: 'Connector used', name: 'Use a connector' },
+        connectorDirectorySearch: { doing: 'Looks for services to connect', done: 'Looked for services to connect', name: 'Look for services to connect' },
+        connectorsRead: { doing: 'Reads the connectors', done: 'Connectors read', name: 'Read the connectors' },
+        connectorRemove: { doing: 'Removes a connector', done: 'Connector removed', name: 'Remove a connector' },
+        connectorSignOut: { doing: 'Signs out of a connector', done: 'Signed out of a connector', name: 'Sign out of a connector' },
+        connectorToolFind: { doing: 'Looks for a tool in the connectors', done: 'Looked for a tool in the connectors', name: 'Look for a tool in the connectors' },
+        connectorToolsRefresh: { doing: 'Reads the tools of a connector again', done: 'Tools of a connector read again', name: 'Read the tools of a connector again' },
+        savedSearchesRead: { doing: 'Reads the saved searches', done: 'Saved searches read', name: 'Read the saved searches' },
+        savedSearchSave: { doing: 'Saves a search', done: 'Search saved', name: 'Save a search' },
+        savedSearchUpdate: { doing: 'Changes a saved search', done: 'Saved search changed', name: 'Change a saved search' },
+        savedSearchDelete: { doing: 'Deletes a saved search', done: 'Saved search deleted', name: 'Delete a saved search' },
+        holdPlace: { doing: 'Places a legal hold', done: 'Legal hold placed', name: 'Place a legal hold' },
+        holdsRead: { doing: 'Reads the legal holds', done: 'Legal holds read', name: 'Read the legal holds' },
+        foldersRead: { doing: 'Reads the folders', done: 'Folders read', name: 'Read the folders' },
+        binRead: { doing: 'Looks in the bin', done: 'Bin looked at', name: 'Look in the bin' },
+        folderCreate: { doing: 'Creates a folder', done: 'Folder created', name: 'Create a folder' },
+        folderEnsure: { doing: 'Creates the missing folders', done: 'Missing folders created', name: 'Create the missing folders' },
+        folderUpdate: { doing: 'Changes a folder', done: 'Folder changed', name: 'Change a folder' },
+        folderBin: { doing: 'Moves a folder to the bin', done: 'Folder moved to the bin', name: 'Move a folder to the bin' },
+        folderRestore: { doing: 'Restores a folder', done: 'Folder restored', name: 'Restore a folder' },
+        folderPurge: { doing: 'Deletes a folder permanently', done: 'Folder deleted permanently', name: 'Delete a folder permanently' },
+        filesMove: { doing: 'Moves several files', done: 'Files moved', name: 'Move several files' },
+        filesCopy: { doing: 'Copies files into a folder', done: 'Files copied', name: 'Copy files' },
+        filesBin: { doing: 'Moves several files to the bin', done: 'Files moved to the bin', name: 'Move files to the bin' },
+        binEntries: { doing: 'Restores from the bin or empties it', done: 'Bin worked through', name: 'Restore from or empty the bin' },
+        rootSort: { doing: 'Sorts loose files into the folders', done: 'Loose files sorted', name: 'Sort loose files into the folders' },
+        fileRunRead: { doing: 'Checks on a file job', done: 'File job checked', name: 'Check on a file job' },
+        rootRead: { doing: 'Reads the loose files at the top level', done: 'Top level read', name: 'Read the top level' },
+        binTermsRead: { doing: 'Reads how long deleted files stay restorable', done: 'Restore period read', name: 'Read the restore period' },
+        nameConflicts: { doing: 'Settles name conflicts', done: 'Name conflicts settled', name: 'Settle name conflicts' },
+        fileRunUndo: { doing: 'Undoes a file job', done: 'File job undone', name: 'Undo a file job' },
+        rootSortApply: { doing: 'Applies the sorting', done: 'Sorting applied', name: 'Apply the sorting' },
+        rootSortCancel: { doing: 'Stops the sorting', done: 'Sorting stopped', name: 'Stop the sorting' },
+        accessRead: { doing: 'Reads who has access', done: 'Access read', name: 'Read who has access' },
+        membersRead: { doing: 'Reads the project members', done: 'Project members read', name: 'Read the project members' },
+        peopleRead: { doing: 'Reads the people', done: 'People read', name: 'Read the people' },
+        rolesRead: { doing: 'Reads the roles', done: 'Roles read', name: 'Read the roles' },
+        reviewersRead: { doing: 'Reads who can review', done: 'Reviewers read', name: 'Read who can review' },
+        guestLinksRead: { doing: 'Reads the guest links', done: 'Guest links read', name: 'Read the guest links' },
+        assign: { doing: 'Assigns a person', done: 'Person assigned', name: 'Assign a person' },
+        unassign: { doing: 'Releases a person', done: 'Person released', name: 'Release a person' },
+        assigneesRead: { doing: 'Reads who is assigned', done: 'Assignees read', name: 'Read who is assigned' },
+        mailAddressRead: { doing: 'Reads the project’s email address', done: 'Email address read', name: 'Read the email address' },
+        mailAddressCreate: { doing: 'Sets up a project email address', done: 'Email address set up', name: 'Set up an email address' },
+        mailAddressOff: { doing: 'Switches off the project’s email address', done: 'Email address switched off', name: 'Switch off the email address' },
+        mailAddressRotate: { doing: 'Replaces the project’s email address', done: 'Email address replaced', name: 'Replace the email address' },
+        mailForwards: { doing: 'Sets the forwarding addresses', done: 'Forwarding set', name: 'Set the forwarding addresses' },
+        mailInRead: { doing: 'Reads the incoming email', done: 'Incoming email read', name: 'Read the incoming email' },
+        mailFile: { doing: 'Files an email in the project', done: 'Email filed', name: 'File an email in the project' },
+        mailDismiss: { doing: 'Dismisses an email', done: 'Email dismissed', name: 'Dismiss an email' },
+        mailRestore: { doing: 'Restores an email', done: 'Email restored', name: 'Restore an email' },
+        mailImportsRead: { doing: 'Reads the email imports', done: 'Email imports read', name: 'Read the email imports' },
+        mailImportCancel: { doing: 'Cancels an email import', done: 'Email import cancelled', name: 'Cancel an email import' },
+        mailThreadsRead: { doing: 'Reads the email threads', done: 'Email threads read', name: 'Read the email threads' },
+        mailDetach: { doing: 'Moves an email to another thread', done: 'Email moved', name: 'Move an email to another thread' },
+        knowledgeRead: { doing: 'Reads the base knowledge', done: 'Base knowledge read', name: 'Read the base knowledge' },
+        lawLookup: { doing: 'Looks up the law', done: 'Law looked up', name: 'Look up the law' },
+        normsRead: { doing: 'Reads the norms', done: 'Norms read', name: 'Read the norms' },
+        citationStyle: { doing: 'Reads the citation style', done: 'Citation style read', name: 'Read the citation style' },
+        worksListed: { doing: 'Lists the works the office reads', done: 'Works listed', name: 'List the works' },
+        editionAsOf: { doing: 'Finds the edition that applied', done: 'Applicable edition found', name: 'Find the applicable edition' },
+        knowledgeUpload: { doing: 'Uploads a standard or directive to the base knowledge', done: 'Uploaded to the base knowledge', name: 'Upload to the base knowledge' },
+        knowledgeEdition: { doing: 'Uploads a newer edition', done: 'Newer edition uploaded', name: 'Upload a newer edition' },
+        knowledgeFolder: { doing: 'Creates a base-knowledge folder', done: 'Base-knowledge folder created', name: 'Create a base-knowledge folder' },
+        knowledgeCheck: { doing: 'Records that an entry was checked', done: 'Check recorded', name: 'Record a check' },
+        knowledgeUpdate: { doing: 'Changes a base-knowledge entry', done: 'Entry changed', name: 'Change a base-knowledge entry' },
+        knowledgeBulk: { doing: 'Works through several base-knowledge entries', done: 'Entries updated', name: 'Update several base-knowledge entries' },
+        knowledgePropose: { doing: 'Proposes a document as base knowledge', done: 'Proposed as base knowledge', name: 'Propose as base knowledge' },
+        knowledgeUnlist: { doing: 'Takes a document off the base knowledge', done: 'Taken off the base knowledge', name: 'Take off the base knowledge' },
+        knowledgeRemove: { doing: 'Removes a base-knowledge entry', done: 'Entry removed', name: 'Remove a base-knowledge entry' },
+        knowledgeReport: { doing: 'Reports an error in the base knowledge', done: 'Error reported', name: 'Report an error in the base knowledge' },
+        normsRecognize: { doing: 'Recognises the norms on the office shelf', done: 'Norms recognised', name: 'Recognise the norms' },
+        normsPlace: { doing: 'Places project norms on the office shelf', done: 'Project norms placed', name: 'Place project norms' },
+        classify: { doing: 'Determines the building class', done: 'Building class determined', name: 'Determine the building class' },
+        roomsDetect: { doing: 'Detects the rooms on a drawing', done: 'Rooms detected', name: 'Detect the rooms' },
+        roomsRead: { doing: 'Reads the rooms on the drawing', done: 'Rooms read', name: 'Read the rooms' },
+        roomsKeep: { doing: 'Keeps the detected rooms on the sheet', done: 'Rooms kept', name: 'Keep the detected rooms' },
+        roomsExport: { doing: 'Exports the room list', done: 'Room list exported', name: 'Export the room list' },
+        calibrationsRead: { doing: 'Reads the drawing’s scales', done: 'Scales read', name: 'Read the scales' },
+        calibrationSet: { doing: 'Sets the scale of a drawing region', done: 'Scale set', name: 'Set the scale' },
+        calibrationWithdraw: { doing: 'Withdraws a scale', done: 'Scale withdrawn', name: 'Withdraw a scale' },
+        reviewQueueRead: { doing: 'Reads what waits for review', done: 'Review list read', name: 'Read the review list' },
+        reviewRead: { doing: 'Reads the review round', done: 'Review round read', name: 'Read the review round' },
+        reviewStart: { doing: 'Starts a review round', done: 'Review round started', name: 'Start a review round' },
+        reviewChange: { doing: 'Changes the review round', done: 'Review round changed', name: 'Change the review round' },
+        meetingRead: { doing: 'Reads the meeting', done: 'Meeting read', name: 'Read the meeting' },
+        meetingPlan: { doing: 'Suggests sheets and people for a meeting', done: 'Meeting prepared', name: 'Prepare a meeting' },
+        meetingStart: { doing: 'Starts a meeting', done: 'Meeting started', name: 'Start a meeting' },
+        meetingChange: { doing: 'Changes the meeting', done: 'Meeting changed', name: 'Change the meeting' },
+        meetingRecord: { doing: 'Records a meeting decision', done: 'Decision recorded', name: 'Record a decision' },
+        minutesRead: { doing: 'Reads the minutes', done: 'Minutes read', name: 'Read the minutes' },
+        minutesSave: { doing: 'Keeps the minutes', done: 'Minutes kept', name: 'Keep the minutes' },
+        revisionsRead: { doing: 'Reads the revisions', done: 'Revisions read', name: 'Read the revisions' },
+        revisionCompare: { doing: 'Compares two revisions', done: 'Revisions compared', name: 'Compare two revisions' },
+        revisionChangesRead: { doing: 'Reads what changed since the last revision', done: 'Changes read', name: 'Read the changes' },
+        revisionChangesSeen: { doing: 'Notes changes as seen', done: 'Noted as seen', name: 'Note as seen' },
+        revisionCompareAgain: { doing: 'Compares two revisions again', done: 'Comparison started again', name: 'Compare two revisions again' },
+        revisionAlign: { doing: 'Aligns two revisions', done: 'Revisions aligned', name: 'Align two revisions' },
+        revisionLink: { doing: 'Changes a revision link', done: 'Revision link changed', name: 'Change a revision link' },
+        revisionUpload: { doing: 'Uploads a new revision', done: 'New revision uploaded', name: 'Upload a new revision' },
+        revisionAnswer: { doing: 'Answers whether it is a new revision', done: 'Revision question answered', name: 'Answer the revision question' },
+        versionsRead: { doing: 'Reads the versions', done: 'Versions read', name: 'Read the versions' },
+        versionDiff: { doing: 'Compares two versions', done: 'Versions compared', name: 'Compare two versions' },
+        versionEdit: { doing: 'Revises the draft', done: 'Draft revised', name: 'Revise the draft' },
+        versionDiscard: { doing: 'Discards a draft', done: 'Draft discarded', name: 'Discard a draft' },
+        versionFork: { doing: 'Starts a new draft', done: 'New draft started', name: 'Start a new draft' },
+        versionRestore: { doing: 'Starts a draft from an older version', done: 'Draft started from an older version', name: 'Start a draft from an older version' },
+        versionSubmit: { doing: 'Sends a draft for approval', done: 'Sent for approval', name: 'Send for approval' },
+        versionWithdraw: { doing: 'Takes a draft back out of approval', done: 'Taken back out of approval', name: 'Take back out of approval' },
+        versionApprove: { doing: 'Approves a version', done: 'Version approved', name: 'Approve a version' },
+        versionReject: { doing: 'Rejects a version', done: 'Version rejected', name: 'Reject a version' },
+        versionRequestChanges: { doing: 'Asks for changes on a version', done: 'Changes requested', name: 'Ask for changes' },
+        versionPublish: { doing: 'Files the draft as the current version', done: 'Filed as the current version', name: 'File as the current version' },
+        chatsList: { doing: 'Reads the chats', done: 'Chats read', name: 'Read the chats' },
+        chatRead: { doing: 'Reads the chat', done: 'Chat read', name: 'Read the chat' },
+        answerChangesRead: { doing: 'Reads what an answer changed', done: 'Answer’s changes read', name: 'Read what an answer changed' },
+        answerExport: { doing: 'Exports an answer as a Word document', done: 'Answer exported', name: 'Export an answer as a Word document' },
+        chatCreate: { doing: 'Starts a new chat', done: 'New chat started', name: 'Start a new chat' },
+        chatUpdate: { doing: 'Changes the chat', done: 'Chat changed', name: 'Change the chat' },
+        chatDelete: { doing: 'Deletes a chat', done: 'Chat deleted', name: 'Delete a chat' },
+        chatsDeleteAll: { doing: 'Deletes all your chats', done: 'All your chats deleted', name: 'Delete all your chats' },
+        documentChatOpen: { doing: 'Opens the chat about a document', done: 'Chat about the document opened', name: 'Open the chat about a document' },
+        messageAdd: { doing: 'Stores a message in the chat', done: 'Message stored', name: 'Store a message' },
+        messageUpdate: { doing: 'Records a decision on an answer', done: 'Recorded on the answer', name: 'Record on the answer' },
+        attachmentsRead: { doing: 'Reads the files in the chat', done: 'Chat files read', name: 'Read the files in the chat' },
+        attachmentAdd: { doing: 'Attaches a file to the chat', done: 'File attached', name: 'Attach a file to the chat' },
+        attachmentRemove: { doing: 'Removes a file from the chat', done: 'File removed from the chat', name: 'Remove a file from the chat' },
+        awaitingRead: { doing: 'Checks whom the chat waits on', done: 'Checked whom the chat waits on', name: 'Check whom the chat waits on' },
+        mentionRelease: { doing: 'Carries on without the mentioned person', done: 'Carried on without them', name: 'Carry on without the mentioned person' },
+        votesRead: { doing: 'Reads the votes', done: 'Votes read', name: 'Read the votes' },
+        vote: { doing: 'Rates an answer', done: 'Answer rated', name: 'Rate an answer' },
+        voteRetract: { doing: 'Takes back a vote', done: 'Vote taken back', name: 'Take back a vote' },
+        feedbackRead: { doing: 'Reads the feedback', done: 'Feedback read', name: 'Read the feedback' },
+        feedbackSend: { doing: 'Sends feedback to the product team', done: 'Feedback sent', name: 'Send feedback' },
+        feedbackReply: { doing: 'Replies on a feedback report', done: 'Replied on feedback', name: 'Reply on feedback' },
+        inboxRead: { doing: 'Reads the inbox', done: 'Inbox read', name: 'Read the inbox' },
+        proposalCreate: { doing: 'Proposes a change', done: 'Change proposed', name: 'Propose a change' },
+        proposalsRead: { doing: 'Reads the proposals', done: 'Proposals read', name: 'Read the proposals' },
+        skillsRead: { doing: 'Reads the skills', done: 'Skills read', name: 'Read the skills' },
+        skillCreate: { doing: 'Writes a skill', done: 'Skill written', name: 'Write a skill' },
+        skillUpdate: { doing: 'Changes a skill', done: 'Skill changed', name: 'Change a skill' },
+        skillDelete: { doing: 'Deletes a skill', done: 'Skill deleted', name: 'Delete a skill' },
+        skillCategoryCreate: { doing: 'Creates a skill category', done: 'Skill category created', name: 'Create a skill category' },
+        skillCategoryUpdate: { doing: 'Changes a skill category', done: 'Skill category changed', name: 'Change a skill category' },
+        skillCategoryDelete: { doing: 'Deletes a skill category', done: 'Skill category deleted', name: 'Delete a skill category' },
+        designRead: { doing: 'Reads the design system', done: 'Design system read', name: 'Read the design system' },
+        designCheck: { doing: 'Checks a design system', done: 'Design system checked', name: 'Check a design system' },
+        designImport: { doing: 'Derives a design system from the office’s files', done: 'Design system derived', name: 'Derive a design system' },
+        designDraftPreview: { doing: 'Sets a sample in the draft look', done: 'Sample set in the draft look', name: 'Set a sample in the draft' },
+        designPreview: { doing: 'Makes a sample in the design system', done: 'Sample made', name: 'Make a sample' },
+        designCreate: { doing: 'Creates a design system', done: 'Design system created', name: 'Create a design system' },
+        designUpdate: { doing: 'Changes the design system', done: 'Design system changed', name: 'Change the design system' },
+        designDelete: { doing: 'Deletes a design system', done: 'Design system deleted', name: 'Delete a design system' },
+        designFilePut: { doing: 'Adds a font, logo or template', done: 'File added to the design system', name: 'Add a file to the design system' },
+        designFileRemove: { doing: 'Removes a file from the design system', done: 'File removed', name: 'Remove a file from the design system' },
+        designAssign: { doing: 'Sets the project’s design system', done: 'Project design system set', name: 'Set the project’s design system' },
+        conventionsRead: { doing: 'Reads the office conventions', done: 'Office conventions read', name: 'Read the office conventions' },
+        conventionDecide: { doing: 'Decides on an office convention', done: 'Office convention decided', name: 'Decide on an office convention' },
+        downloadLogRead: { doing: 'Reads the download log', done: 'Download log read', name: 'Read the download log' },
+        storageRead: { doing: 'Reads the storage use', done: 'Storage use read', name: 'Read the storage use' },
+        helpRead: { doing: 'Reads the help', done: 'Help read', name: 'Read the help' },
+        releaseNotesRead: { doing: 'Reads what changed in the product', done: 'Release notes read', name: 'Read the release notes' },
+        projectBaseConfirm: { doing: 'Confirms the project’s base knowledge', done: 'Project base knowledge confirmed', name: 'Confirm the project’s base knowledge' },
+        openPointHandOver: { doing: 'Hands the answer over as an open point', done: 'Answer handed over as an open point', name: 'Hand the answer over as an open point' },
+        openPointRead: { doing: 'Reads an open point', done: 'Open point read', name: 'Read an open point' },
+        openPointReply: { doing: 'Replies on an open point', done: 'Replied on an open point', name: 'Reply on an open point' },
+        openPointsOfChat: { doing: 'Looks up what was handed over from this chat', done: 'Read the points handed over', name: 'Read the points handed over' },
+        openPointUpdate: { doing: 'Changes an open point', done: 'Open point changed', name: 'Change an open point' },
+        answerAnnotationDraft: { doing: 'Drafts an annotation from the answer', done: 'Annotation drafted', name: 'Draft an annotation from the answer' },
+        answerAnnotationSet: { doing: 'Sets the answer as an annotation', done: 'Answer set as an annotation', name: 'Set the answer as an annotation' },
+        annotationPhotoAdd: { doing: 'Adds a photo', done: 'Photo added', name: 'Add a photo' },
+        roomCorrect: { doing: 'Corrects a room’s outline', done: 'Room outline corrected', name: 'Correct a room’s outline' },
+        roomRevert: { doing: 'Undoes a room correction', done: 'Room correction undone', name: 'Undo a room correction' },
+        skillsSearch: { doing: 'Looks for the office’s procedures', done: 'Procedures looked up', name: 'Look for the office’s procedures' },
+        skillRead: { doing: 'Reads one of the office’s procedures', done: 'Procedure read', name: 'Read a procedure' },
+        mailUnfollow: { doing: 'Stops following an email thread', done: 'Thread no longer followed', name: 'Stop following the thread' },
+        topicMailRead: { doing: 'Reading the email to quote from', done: 'Email read', name: 'Read a topic’s email' },
+        topicAgreementPropose: { doing: 'Proposing an agreed state', done: 'Agreed state proposed', name: 'Propose an agreed state' },
+        topicAgreementConfirm: { doing: 'Confirming the agreed state', done: 'Agreed state confirmed', name: 'Confirm the agreed state' },
+        topicAgreementRevoke: { doing: 'Revoking the agreed state', done: 'Agreed state revoked', name: 'Revoke the agreed state' },
+        topicsRead: { doing: 'Reading the project’s topics', done: 'Topics read', name: 'Read topics' },
+        topicRead: { doing: 'Reading a topic', done: 'Topic read', name: 'Read a topic' },
+        topicCreate: { doing: 'Adding a topic', done: 'Topic added', name: 'Add a topic' },
+        topicUpdate: { doing: 'Changing a topic', done: 'Topic changed', name: 'Change a topic' },
+        topicDelete: { doing: 'Deleting a topic', done: 'Topic deleted', name: 'Delete a topic' },
+        topicMerge: { doing: 'Merging topics', done: 'Topics merged', name: 'Merge topics' },
+        topicSplit: { doing: 'Splitting a topic', done: 'Topic split', name: 'Split a topic' },
+        topicThreadAdd: { doing: 'Putting a thread under a topic', done: 'Thread put under the topic', name: 'Put a thread under a topic' },
+        topicThreadRemove: { doing: 'Taking a thread off a topic', done: 'Thread taken off the topic', name: 'Take a thread off a topic' },
+        topicMailAdd: { doing: 'Putting an email under a topic', done: 'Email put under the topic', name: 'Put an email under a topic' },
+        topicMailRemove: { doing: 'Taking an email off a topic', done: 'Email taken off the topic', name: 'Take an email off a topic' },
+        partiesRead: { doing: 'Reads the project’s parties', done: 'Parties read', name: 'Read the parties' },
+        partyCreate: { doing: 'Adds a party', done: 'Party added', name: 'Add a party' },
+        partyUpdate: { doing: 'Changes a party', done: 'Party changed', name: 'Change a party' },
+        partyDelete: { doing: 'Removes a party', done: 'Party removed', name: 'Remove a party' },
+        partyAddressCreate: { doing: 'Assigns a sender to a party', done: 'Sender assigned', name: 'Assign a sender' },
+        partyAddressDelete: { doing: 'Removes a sender’s assignment', done: 'Assignment removed', name: 'Remove the assignment' },
+        mailImportStart: { doing: 'Starts an Outlook import', done: 'Outlook import started', name: 'Start an Outlook import' },
+        mailImportPart: { doing: 'Uploads part of the Outlook archive', done: 'Part uploaded', name: 'Upload part of the Outlook archive' },
+        mailImportComplete: { doing: 'Finishes the Outlook import', done: 'Outlook import finished', name: 'Finish the Outlook import' },
+        knowledgeConfirm: { doing: 'Confirms a base-knowledge entry', done: 'Entry confirmed', name: 'Confirm a base-knowledge entry' },
+        knowledgeLicence: { doing: 'Changes an entry’s licence', done: 'Licence changed', name: 'Change the licence' },
+        normsSettle: { doing: 'Confirms or drops recognised norms', done: 'Recognised norms decided', name: 'Decide on recognised norms' },
+        folderNormsDecide: { doing: 'Decides on a folder’s norms', done: 'Folder norms decided', name: 'Decide on a folder’s norms' },
       },
       object: {
         query: '“{query}”',
-        queryShelf: '“{query}” {shelf}',
-        queryIn: '{target} for “{query}”',
         grepExact: '{place} for the exact words “{query}”',
         grepRegex: '{place} for the pattern “{query}”',
-        // A pattern that only ORs words: “the project for the exact words “EI 90” or “REI 90””.
-        // The same words with an umlaut: a pattern search does not fold „ü“ as the literal search does.
         grepWords: '{place} for {words}',
         grepAny: '{place} for the exact words {words}',
         or: 'or',
         names: '{what} {place}',
-        // What a file-name search looks for, in words where the pattern is simple.
         namesWhat: {
           ext: '{ext} files',
           word: 'files with “{word}” in the name',
@@ -1386,8 +1875,8 @@ export const chat = {
         pages: '{target}, p.\u00A0{pages}',
         clause: '{target}, {pages}',
         where: '{target}, p.\u00A0{pages}, {where}',
+        slides: '{target}, {count, plural, one {slide} other {slides}}\u00A0{pages}',
       },
-      // Calls of one kind on one row. Searches carry no verb: „4 RIS searches“.
       many: {
         documents: '{count, plural, one {#\u00A0document} other {#\u00A0documents}}',
         folders: '{count, plural, one {#\u00A0folder} other {#\u00A0folders}}',
@@ -1400,8 +1889,9 @@ export const chat = {
           '{count, plural, one {#\u00A0search in other projects} other {#\u00A0searches in other projects}}',
         modelQueries:
           '{count, plural, one {#\u00A0building model query} other {#\u00A0building model queries}}',
-        workspaceCalls:
-          '{count, plural, one {#\u00A0workspace call} other {#\u00A0workspace calls}}',
+        workspaceCalls: '{count, plural, one {#\u00A0work step} other {#\u00A0work steps}}',
+        openModelCalls: '{count, plural, one {#\u00A0query in Archicad} other {#\u00A0queries in Archicad}}',
+        measures: '{count, plural, one {#\u00A0measurement} other {#\u00A0measurements}}',
       },
       fallback: {
         search: 'Searches the documents',
@@ -1413,70 +1903,46 @@ export const chat = {
         web: 'Searches the web',
         model: 'Queries the building model',
         workspace: 'Works in the workspace',
+        measure: 'Measures on a drawing',
       },
       found: {
         hits: '{count, plural, one {#\u00A0hit} other {#\u00A0hits}}',
         hitsDocuments:
           '{hits, plural, one {#\u00A0hit} other {#\u00A0hits}} in {documents, plural, one {#\u00A0document} other {#\u00A0documents}}',
-        // On the filesystem every count counts files, as the filing counts them.
         hitsFiles:
           '{hits, plural, one {#\u00A0hit} other {#\u00A0hits}} in {documents, plural, one {#\u00A0file} other {#\u00A0files}}',
         documents: '{count, plural, one {#\u00A0document} other {#\u00A0documents}}',
-        // A folder that is there and holds nothing: a new project, a chat without uploads.
         emptyFolder: 'empty',
         passages: '{count, plural, one {#\u00A0passage} other {#\u00A0passages}}',
-        // The places themselves (`ls /`): how many there are and what they hold.
         places:
           '{folders, plural, one {#\u00A0place} other {#\u00A0places}}, {files, plural, one {#\u00A0file} other {#\u00A0files}}',
         listing:
           '{files, plural, one {#\u00A0file} other {#\u00A0files}}, {folders, plural, one {#\u00A0folder} other {#\u00A0folders}}',
         files: '{count, plural, one {#\u00A0file} other {#\u00A0files}}',
         folders: '{count, plural, one {#\u00A0folder} other {#\u00A0folders}}',
+        elements: '{count, plural, one {#\u00A0element} other {#\u00A0elements}}',
+        items: '{count, plural, one {#\u00A0entry} other {#\u00A0entries}}',
       },
     },
     inProgress: 'Thinking in progress',
     working: 'Working on a response …',
+    evaluating: 'Going through the results …',
     waiting: 'Waiting for response',
     interrupted: 'Interrupted',
-    // Compact inline notice on an interrupted turn: a silent reconnect can drop
-    // an in-flight answer (protocol-robustness item 4). German copy is the
-    // product-facing string; this English fallback is for harnesses/tests.
-    // Only once the server has confirmed it has no answer and the turn no longer runs.
-    interruptedNotice: 'This answer was not finished, and the server has none. Please send the question again.',
-    // Transient "checking" state (FIX 3): shown while the reconnect recovery
-    // fetch is in flight, so a turn that only LOOKS interrupted does not flash
-    // the "lost" copy before we have confirmed the answer is really gone.
+    interruptedNotice: 'This answer was not finished.',
+    restartedNotice: 'A restart interrupted the work. What is already done is kept.',
+    continue: 'Continue',
+    continuePrompt: 'Please continue where you were interrupted.',
     recovering: 'Fetching the answer',
     recoveringNotice: '{productName} is still working — the answer appears here as soon as it is ready …',
     done: 'Done',
-    // The reader stopped the answer: no green check, no „Done“ — the same
-    // word a cancelled run carries.
     stopped: 'Stopped',
-    // The turn commissioned a run: its work has only begun, in the run block
-    // below. No green check, no „Done“.
-    // The turn failed; the error card below says how.
     failed: 'Failed',
     handedOff: 'Task created',
-    // Piloti did not take the question on (refused, or not admitted): the
-    // banner below says why. Neutral, never „Done“.
     refused: 'Not handled',
     elapsedAria: 'Elapsed: {seconds, plural, one {# second} other {# seconds}}',
-    // ── Turn events: the words for what the backend REPORTED ──────────────
-    //
-    // The agent narrates itself with `status:<slot>` steps, and it narrates in
-    // KEYS: a stable dotted id plus interpolation values. Everything a reader
-    // sees is written here, in their locale. It used to be written in the
-    // Python and shipped as a finished German sentence, which is how an
-    // English-locale reader read German.
-    //
-    // A key with no entry here renders NOTHING — the live line falls back to
-    // the previous meaningful phrase. Never the key, never an identifier.
     turnStatus: {
-      // Corpus NAMES, because "im Wissen" is product copy with a German
-      // preposition welded on, not a proper noun. The backend sends the id.
-      // Each entry is the prepositional phrase the templates below slot in.
       corpus: {
-        // The words the Herleitung's rows use („Searches the documents“).
         knowledge: 'the documents',
         ris: 'RIS (Austrian law)',
         web: 'the web',
@@ -1484,135 +1950,151 @@ export const chat = {
         ifc: 'the building model',
         otherProjects: 'other projects',
       },
-      // Joins two corpora in one line. Grammar, so it lives here too.
       corpusJoin: ' and ',
       status: {
-        // Which of the reader's OWN files are being read. One key per level
-        // rather than one template with a slot: German needs the dative ("aus
-        // der Büroablage") and English needs no article, so the level's name
-        // cannot be interpolated into one shared sentence. Every line names
-        // the level the way the product names it to the reader — Office
-        // filing, project, conversation. There is no line for several at
-        // once, because the collective noun for them is OURS, not theirs, so
-        // `several` states plainly WHAT is being read.
         documents: {
-          officeShelf: 'Reviewing documents from Office filing …',
-          project: 'Reviewing documents from the project …',
-          session: 'Reviewing documents from this conversation …',
-          several: 'Reviewing your documents …',
-          // A file uploaded moments ago is not indexed yet; the answer holds
-          // for it briefly rather than answering without it.
+          officeShelf: 'Checking what is in the office library …',
+          project: 'Checking what is in the project …',
+          session: 'Checking what is in this conversation …',
+          several: 'Checking which documents there are …',
+          openWork: 'Checking what is open in the project and which documents there are …',
           waiting: 'A new file is still being read — the answer is waiting for it …',
         },
-        // `{query}` is the reader's own words echoed back — never translated,
-        // and clipped by the backend so the line still fits one narrow row.
         retrieval: {
-          withQuery: 'Searching {corpus}: “{query}”',
+          withQuery: 'Searching {corpus} …',
+          query: 'Searching for “{query}” …',
           plain: 'Searching {corpus} …',
-          // The passage was already identified and is being READ, so the line
-          // names the document instead of a corpus. `{document}` is the name
-          // the publisher or the office gave it — a proper noun, sent as
-          // itself and never translated.
           clause: 'Reading {document}, Sec.\u00A0{clause} …',
-          page: 'Reading {document}, p.\u00A0{page} …',
-          // Other formulations are being tried — the action, not the verdict:
-          // the line says what is happening NOW, replacing the round's search
-          // line, so it must not open with a failure. That the first pool was
-          // not enough lives in the key (`requery`), not the sentence. The
-          // formulations are the model's words, so they stay off the line.
+          page: 'Reading {document} …',
+          read: 'Reading a document …',
           requery: 'Searching with other terms …',
         },
-        // Non-retrieval tools the user asked for by name. A tool with no entry
-        // gets no line at all: its internal name is not a status.
         action: {
-          remember: 'Saving the note …',
+          remember: 'Saving a note …',
           card: 'Building the result card …',
-          // This conversation's working directory: one verb, one line. Never
-          // "searching" — nothing here is read as evidence for an answer; the
-          // document being written is what is being worked on.
           draftList: 'Reviewing the drafts …',
           draftRead: 'Reading the draft …',
           draftWrite: 'Writing the draft …',
           draftEdit: 'Revising the draft …',
-          // A workspace change being PROPOSED. Present tense and no verb: the
-          // card names the operation and the file a moment later, with the
-          // buttons attached, so saying it twice would only say it worse.
           fileProposal: 'Preparing a suggestion for your files …',
-          // The two steps that leave the conversation. Their own lines, because
-          // what changes here is not the draft but where it lives — and because
-          // filing and sending for approval are two different things to the
-          // reader: one puts something down, the other asks somebody.
           draftFiled: 'Filing the draft in the project …',
-          draftSubmitted: 'Sending the draft for approval …',
-          taskCreated: 'Creating the task …',
-          // Annotations on a document. Piloti only suggests its own findings: a
-          // person takes each one over or dismisses it. It sets, changes and
-          // deletes only what the person asks for.
+          draftPresented: 'Showing the draft …',
+          viewShown: 'Building the view …',
+          codeRun: 'Getting ready …',
+          fileMake: 'Making {file} …',
+          filesMake: 'Making {count, plural, one {#\u00A0file} other {#\u00A0files}} …',
+          fileEdit: 'Revising {file} …',
+          fileCheck: 'Checking {file} …',
+          fileRetry: 'Making {file} – trying once more …',
+          calculation: 'Working on it …',
+          taskCreated: 'Creating a task …',
           annotationsRead: 'Reading the annotations …',
           annotationsPropose: 'Suggesting annotations …',
           annotationsSet: 'Setting annotations …',
           annotationsUpdate: 'Changing an annotation …',
           annotationsDelete: 'Deleting an annotation …',
           annotationsReply: 'Replying to an annotation …',
-          // Piloti looks at a page or a region of it (ADR-0128).
           look: 'Looking at the document …',
-          // A call into the workspace through Piloti itself: a read runs, a
-          // write comes back as a proposal.
+          modelQuery: 'Querying the building model …',
+          openModelRead: 'Reading the open model …',
+          openModelShow: 'Highlighting elements in Archicad …',
+          openModelCheck: 'Checking the open model …',
+          openModelPreview: 'Creating the preview in Archicad …',
+          otherProjects: 'Looking in other projects …',
           workspaceCall: 'Working in the workspace …',
+          deepResearch: 'Handing the question to deep research …',
         },
-        // The tools are done, the answer is being written. The same words as
-        // `activity.composing` above: one vocabulary for one thing — whether
-        // the line comes from a turn event or the legacy classification must
-        // not show.
         synthesis: 'Composing the answer …',
-        // The product's trust proposition said out loud: what is checked is not
-        // "the citations" in the abstract but every one of them, against what
-        // was actually retrieved.
         citations: 'Checking every citation against the sources …',
-        // A quotation no passage holds verbatim is corrected in place to the
-        // cited passage's own wording (ADR-0067). No search, no rewrite; a quote
-        // it cannot correct keeps its marker.
         repair:
           'A quotation differs from the source’s wording — correcting it against the original …',
         escalation: 'A quick lookup is not enough — starting deep research',
-        // A note the person typed while Piloti works. `{text}` is their own
-        // words; `{round}` the round in which Piloti read it.
         steer: {
           received: 'Added: “{text}” — taking it into account …',
           applied: 'Note applied in round {round}: “{text}”',
         },
       },
     },
-    // The one skill event a reader sees, keyed on WHO decided. Two sentences
-    // rather than one with a swapped verb — that difference is not a word in
-    // every language. `{skill}` is the office's authored `grid-title` and
-    // travels verbatim: it is their name for their own method.
     skill: {
-      activated: 'Applying the “{skill}” skill',
+      activated: 'Checking how best to do this',
     },
-    // Compact "what actually ran" chips in the Herleitung basis — one chip per
-    // executed agent/tool, without the technical-steps opt-in.
+    files: {
+      heading: {
+        files: 'Files',
+        calculations: 'Work steps',
+        both: 'Files and work steps',
+      },
+      format: {
+        word: 'Word document',
+        excel: 'Excel workbook',
+        powerpoint: 'presentation',
+        pdf: 'PDF',
+        image: 'graphic',
+        drawing: 'CAD drawing',
+        csv: 'CSV table',
+        markdown: 'text draft',
+        text: 'file',
+      },
+      running: {
+        make: 'Making {file}',
+        edit: 'Revising {file}',
+        check: 'Checking {file}',
+        calculate: 'Working on it',
+      },
+      retrying: 'trying once more',
+      settled: {
+        made: '{file} made',
+        edited: '{file} revised',
+        checked: '{file} checked',
+        calculated: 'Calculation done',
+      },
+      failed: {
+        make: '{file} could not be made',
+        edit: '{file} could not be revised',
+        check: '{file} could not be checked',
+        calculate: 'A calculation did not work out',
+      },
+      failedNote: {
+        file: 'The file could not be finished this time.',
+        tooLarge: 'The file is larger than the files of a chat may be in total.',
+        calculate: 'No reliable result came out of it.',
+      },
+      retry: 'Try again',
+      retryPrompt: {
+        make: 'Please try once more to make {file}.',
+        edit: 'Please try once more to revise {file}.',
+        check: 'Please check {file} once more.',
+        calculate: 'Please try that once more.',
+      },
+      steps: '{count, plural, one {#\u00A0step} other {#\u00A0steps}}',
+      result: 'Result: {result}',
+      inputs: 'Based on:',
+      openInput: 'Open {name}',
+      phase: {
+        prepare: { done: 'Prepared', running: 'Preparing …', failed: 'Not prepared' },
+        make: { done: 'Made', running: 'Making …', failed: 'Not made' },
+        edit: { done: 'Revised', running: 'Revising …', failed: 'Not revised' },
+        check: { done: 'Checked', running: 'Checking …', failed: 'Not checked' },
+        calculate: { done: 'Done', running: 'Running …', failed: 'Did not work out' },
+        ready: 'Waiting as a draft in this chat',
+      },
+      summary: '{count, plural, one {#\u00A0file made} other {#\u00A0files made}}',
+    },
     executedSteps: 'Ran:',
     stepName: {
       webSearch: 'Web search',
       ris: 'RIS',
       corpus: 'Knowledge',
-      /** Looked in the office's other projects (ADR-0094), mostly its closed reference projects. */
       otherProjects: 'Other projects',
       reading: 'Reading',
-      /** The conversation's working directory: write, read, edit, list — one word. */
       draft: 'Draft',
-      /** The draft leaves the working directory: filed, or submitted for approval. */
       filing: 'Filing',
+      view: 'View',
       task: 'Task',
-      /** Annotations on the document: read, suggested or answered. */
       annotations: 'Annotations',
-      /** The file actions PROPOSE and write nothing (ADR-0003). */
+      presence: 'In the document',
       fileProposal: 'File proposal',
-      // Read or proposed in the workspace (members, approvals, tasks).
       workspace: 'Workspace',
-      // One chip per skill the turn actually applied. `{name}` is resolved by
-      // the single label authority (features/skills/lib/skill-activity).
       skill: 'Skill: {name}',
       model: 'Building model',
       measure: 'Measurement',
@@ -1621,39 +2103,53 @@ export const chat = {
       note: 'Note',
       card: 'Card',
       compliance: 'Compliance check',
+      deepResearch: 'Deep research',
+      project: 'Project',
+      connectors: 'Connectors',
+      mail: 'Email',
+      review: 'Review',
+      revisions: 'Revisions',
+      versions: 'Approval',
+      conversation: 'Chat',
+      people: 'People',
+      skills: 'Skills',
+      designSystem: 'Design system',
+      office: 'Office',
+      feedback: 'Feedback',
+      inbox: 'Inbox',
     },
-    // The technical panel's names for the two step kinds that carry no tool or
-    // slot of their own. Tools reuse `stepName.*` above.
     nodeName: {
       clarification: 'Clarifying question',
       skillSelection: 'Skill selection',
     },
     showThinking: 'Show thinking ({count})',
     showThinkingSteps: 'Show thinking steps ({count})',
-    // The trace's header line. No step count: it counted raw agent-runtime event names,
-    // not turns or calls (see ChatThinking). The sources clause is ABSENT when
-    // there are none: "0 sources" is a true number that reads as a failure, and
-    // an answer grounded in a measurement of the model rightly has no citations.
-    // The Herleitung's header: steps, cited sources and at most ONE warning, the worst.
     derivationSteps: '{count, plural, one {#\u00A0step} other {#\u00A0steps}}',
     derivationCited: '{count, plural, one {#\u00A0source cited} other {#\u00A0sources cited}}',
     derivationWarning: {
-      failed: '{count, plural, one {#\u00A0call failed} other {#\u00A0calls failed}}',
+      files: '{count, plural, one {#\u00A0file not finished} other {#\u00A0files not finished}}',
       open: '{count, plural, one {#\u00A0open point} other {#\u00A0open points}}',
+      contradicted:
+        '{count, plural, one {#\u00A0statement contradicts its source} other {#\u00A0statements contradict their source}}',
     },
-    // A turn without any research: one line, nothing to expand.
-    noResearch: 'Answered without research',
-    noResearchNote: 'General expertise, no source cited',
-    // A turn of exactly one call: the header is the Herleitung.
+    noResearch: 'Nothing looked up',
+    openWorkRead: 'Looked at the project’s open work',
+    noResearchNote: 'No source cited',
+    askedBack: 'Question for you',
+    flagged: 'With a note',
+    askedBackHeadline: 'Asked you a question',
+    askedBackNote: 'A sourced answer still needs one detail from you',
     singleCited: 'cited {markers}',
-    derivationSummary: 'Trace',
-    derivationSummaryWithSources: 'Trace\u00A0· {count, plural, one {#\u00A0source} other {#\u00A0sources}}',
-    // aria-label naming the reasoning graph as one region for screen readers.
+    derivationSummary: 'Reasoning',
+    derivationSummaryWithSources: 'Reasoning\u00A0· {count, plural, one {#\u00A0source} other {#\u00A0sources}}',
     reasoningGraphLabel: 'Reasoning trace',
     stepsLabel: 'Thinking steps',
     stepsHeading: 'Intermediate steps',
-    // Subagents a turn ran (AG-UI 1.0 SUBAGENT_*): today an in-chat deep
-    // research with its planning, research and report.
+    todos: {
+      heading: 'To-do list',
+      progress: '{done} of {total} done',
+      status: { pending: 'open', in_progress: 'in progress', completed: 'done' },
+    },
     subagents: {
       heading: 'Subagents',
       steps: '{count, plural, one {# step} other {# steps}}',
@@ -1676,18 +2172,13 @@ export const chat = {
     hitCount: '{count} hits',
     hitCountOne: '1 hit',
     gapHit: 'Nothing found',
-    // A document the research read but the answer never cited — a real
-    // research outcome, not a gap.
     readNotUsed: 'retrieved, not cited',
     moreSources: '+{count} more',
-    // One-liner when this turn escalated from shallow to deep research.
     escalationNarration: 'Escalated to deep research: {reason}',
     node: {
-      framingTab: 'Framing',
+      framingTab: 'Your question',
       framingTitle: 'Question understood',
       framingQuestion: 'You asked: “{question}”',
-      // The Herleitung's last card: what the answer stands on, as a draft.
-      // Never "proven": Piloti lists the basis, the judgement stays with the office.
       basis: {
         label: 'Basis · Draft',
         pendingLabel: 'Basis',
@@ -1697,28 +2188,43 @@ export const chat = {
         open: 'Open',
         clause: 'Sec.\u00A0{clause}',
         page: 'p.\u00A0{page}',
-        // From a call without a hit: where it looked and for what. Never "No information found".
+        pages: 'pp.\u00A0{pages}',
+        more: '+{count} more',
+        binding: 'binding through {act}',
+        bindingSince: 'binding through {act} since {since}',
+        unchecked: 'per platform records, never checked against the source',
+        checkedOn: 'per platform records, last checked against the source on {date}',
+        uncurated: 'official source, not curated',
+        withRecord: '{name} ({record})',
+        date: '{year}-{month}-{day}',
         openNoHitIn: 'Cannot be judged: the search in {target} for “{query}” found no passage.',
         openNoHitShelf: 'Cannot be judged: the search {shelf} for “{query}” found no passage.',
         openNoHit: 'Cannot be judged: the search for “{query}” found no passage.',
-        openEmpty: 'Cannot be judged: a call found nothing ({what}).',
-        // From a call that failed or broke off: the call as a noun.
+        openEmpty: 'Cannot be judged: a step found nothing ({what}).',
+        openUnclear: 'Unclear whether the change was made: {name}. Please check.',
+        openFailedOperation: 'Failed: {name}.',
+        openModelNotOpen: 'The model was not open in Archicad. Open it, then ask again.',
+        openOtherModel: {
+          other_project: '“{name}” was open in Archicad, a model of another project. Open this project’s model, then ask again.',
+          no_project: '“{name}” was open in Archicad, a model linked to no project. Link it to this project if it belongs here, or open this project’s model, then ask again.',
+          unnamed: 'This project’s model was not the one open in Archicad. Open it, then ask again.',
+        },
+        openModelNotAnswering: 'Archicad did not answer, probably because a dialog or command was open there. Finish it, then ask again.',
         openFailed: 'Cannot be judged: {call} failed.',
-        // A literal search without a hit that could not search everything: not a no.
+        openMisfit: 'Missing from the answer: what {call} would have shown.',
+        openMisfitChange: 'Not carried out: {name}. Nothing was changed.',
         openIncomplete: 'Cannot be judged: {call} could not search everything.',
-        // A folder or document that is not there.
         openNotFoundFolder: 'Cannot be judged: the folder “{name}” was not found.',
         openNotFoundDocument: 'Cannot be judged: the file “{name}” was not found.',
-        // A file-name search without a match: `{place}` carries its preposition, `{what}` reads as on the row.
         openNoFile: 'Cannot be judged: no {what} were found {place}.',
-        // A filesystem search without a hit: `{call}` says how, where and for what.
         openNoHitPlace: 'Cannot be judged: {call} found no passage.',
         openInterrupted: 'Cannot be judged: {call} was stopped.',
+        callConnector: 'the request to {connector}',
+        callConnectorTool: 'the request “{tool}” to {connector}',
         callQuery: '{call} for “{query}”',
         callTarget: '{call} “{target}”',
         callPlace: '{call} {place}',
         callPlaceQuery: '{call} {place} for “{query}”',
-        // A pattern search: “the search in the office filing › Templates for the pattern “EI\s?90””.
         callPlacePattern: 'the search {place} for the pattern “{query}”',
         call: {
           search: 'the search',
@@ -1732,12 +2238,60 @@ export const chat = {
           law: 'the RIS lookup',
           web: 'the web search',
           model: 'the building model query',
-          workspace: 'a workspace call',
+          workspace: 'a step in the workspace',
+          connector: 'the request to a connector',
+          measure: 'measuring on the drawing',
+        },
+        reading: {
+          sheet: 'Sheet and scale',
+          figures: 'Printed text',
+          rooms: 'Room stamps',
+          text_overlaps: 'Overlapping text',
+          scale_check: 'Scale check',
+          clearance: 'Clear width',
+          distance: 'Distance',
+          path: 'Length',
+          area: 'Area',
+          room: 'Room area',
+          rooms_detected: 'Rooms and areas',
+          count: 'Count',
+          overview: 'Overview',
+          parcels: 'Parcels',
+          parcel: 'Parcel',
+          setbacks: 'Boundary distances',
+          buildable: 'Buildable area',
+          texts: 'Printed text',
+          layers: 'Layers',
+          briefing: 'Model overview',
+          find_elements: 'Element search',
+          element: 'Element',
+          relations: 'Element relations',
+          measure: 'Measurement',
+          survey: 'Measurements of several elements',
+          element_profile: 'Measurements of one element',
+          sun_position: 'Sun position',
+          storey_heights: 'Storey heights',
+          room_inventory: 'Room uses',
+          draw: 'Floor plan as a file',
+          view: 'Floor plan',
+          shopping_list: 'Missing model data',
+          fire: 'Fire safety',
+          envelope: 'Building envelope',
+          overhang: 'Overhang',
+          light_incidence: 'Light incidence',
+          health: 'Model quality',
+          schedule: 'Schedule',
+          takeoff: 'Quantities',
+          profile: 'Model profile',
+          types: 'Element types',
+          elements: 'Elements',
+          properties: 'Properties',
+          aggregate: 'Totals',
+          compare: 'Comparison',
+          compliance: 'Requirement check',
         },
       },
-      cardLink: 'Highlight the calls for {name}',
-      // A step's uncited sources, in one dashed card. While the answer runs no
-      // one knows what it cites: then "more".
+      cardLink: 'Highlight the steps for {name}',
       uncited: {
         pill: 'Not cited',
         pillLive: 'Retrieved',
@@ -1745,99 +2299,43 @@ export const chat = {
         nameLive: '+{count} more',
         hide: 'Hide uncited sources',
       },
-      // Every retrieval layer on the Herleitung spine, in execution order:
-      // one counter, one noun. The old two-noun sequence (`Search 1`, then
-      // `Conclusion 2…`) read as one run but counted two things — the tool
-      // calls and the inferences — so the numbers could double-book a layer.
-      // WHAT the layer did rides along as the typed sublabel below, never as
-      // the number.
       stepTab: 'Step {n}',
-      // The typed sublabel beside `stepTab`: what this layer actually did,
-      // read off reason × files from the round the spine already owns. A
-      // layer that concluded on the back of what it fetched is a finding; a
-      // bare fetch that returned nothing is a search. `Read` reuses
-      // `stepName.reading`'s word on purpose: one vocabulary, not two.
       stepKindSearch: 'Search',
       stepKindRead: 'Reading',
       stepKindFinding: 'Finding',
       stepKindConclusion: 'Conclusion',
-      // A fetch the backend saw return nothing. Not `Search`: a layer with no
-      // fan read as one that found nothing, and was often one whose hits the
-      // old wire never stamped. Only the ledger can tell the two apart.
       stepKindNoHits: 'No hits',
-      // A round that only opened folders: it looks for no documents, so coming
-      // back without any is no miss (ADR-0132).
       stepKindBrowse: 'Open folder',
-      // A layer that only opened passages of files the turn already had: it
-      // searched for nothing. Telling that round apart from a fresh fetch is
-      // the whole reason the word exists.
       stepKindOpen: 'Open',
-      // A folded layer keeps the scent of its fan: the count plus the top
-      // filename(s), never a bare count — evidence hidden by default reads
-      // as no evidence. Still never the query (PF-12).
       roundFoldOne: '{name} · {locus}',
       roundFoldOneBare: '{name}',
       roundFoldTwo: '{first} · {second}',
       roundFoldMany: '{count} files · {first} and others',
-      // The locus half of `roundFoldOne`, in the answer's own words (cf.
-      // `answerSources.punktPage`): the passage, not the mechanism.
       roundFoldLocusPage: 'p.\u00A0{page}',
       roundFoldLocusClause: 'Sec.\u00A0{clause}',
       roundFoldLocusClausePage: 'Sec.\u00A0{clause}\u00A0· p.\u00A0{page}',
-      // Accessible name of the control that folds and unfolds the layer. The
-      // card's own text is a conclusion and makes a poor control name.
       roundFold: 'Collapse step {n}',
       roundUnfold: 'Expand step {n}',
-      // A file an earlier round already showed, where its hit count would be.
-      // The count is the whole turn's tally and therefore identical on every
-      // repeat — which is what made a re-read look like a second fetch.
       roundDocRepeat: 'already retrieved',
+      roundDocReread: 're-read',
       workspaceRead: 'Read from the workspace',
       contextLabel: 'Context',
       sourcesTab: 'Sources',
       sourcesTitle: 'Sources examined',
-      // The search did not finish; it ran into its iteration ceiling. It
-      // belongs in the findings node because that node answers "what was
-      // this answer built on?", and where the chain broke off is part of it.
-      // {tool} is the last step that RAN, never the next one: nobody knows
-      // what the model would have chosen, because it never got to propose it.
       findingsTruncatedStep: 'The search ended here — the last step it ran was {tool}',
-      // When there is no step to name (the budget was gone before the first
-      // tool), say less rather than invent one.
       findingsTruncated: 'The search ended here: the budget was spent',
-      // ── What the answer is NOT ──────────────────────────────────────────
-      //
-      // Two records the deep researcher keeps about its own limits, both on
-      // the technical channel, both invisible before this: a run that hit its
-      // wall clock or its step limit, and an answer that shipped in a
-      // known-weaker form. Until they were rendered, an answer cut off after
-      // two of ten planned searches looked exactly like a complete one.
-      //
-      // Written as statements an architect can act on, never as the telemetry
-      // they are derived from. The record also carries a report length in
-      // characters; there is no line for it, because a character count names a
-      // mechanism and nothing a reader can do anything with.
       limits: {
         label: 'Limitations',
         deepCutoff: {
-          // Why the run stopped. `other` covers a reason token this build does
-          // not know — that it stopped early is true whatever ended it.
           time: 'Deep research reached its time limit.',
           steps: 'Deep research reached its step limit.',
           other: 'Deep research stopped early.',
-          // …and whether anything survived it. This is the half that decides
-          // how much weight the answer above can carry.
           salvaged: 'What it had established by then went into the answer.',
           nothing: 'It had produced no findings by then.',
-          // How far it got. Only stated when there is something to state: zero
-          // sources is a true number that reads as a verdict, and `nothing`
-          // above already says the honest version.
           sources:
             '{count, plural, one {# source had been reviewed} other {# sources had been reviewed}} by then.',
           after: 'It stopped after {minutes, plural, one {# minute} other {# minutes}}.',
         },
-        // The answer shipped weaker than a clean run. These read as warnings
-        // because they are the reader's cue to check before they rely on it.
         degraded: {
           noReport:
             'No research report was filed — the answer exists only here in the conversation.',
@@ -1852,33 +2350,32 @@ export const chat = {
       branchesTab: 'Next steps',
     },
   },
-  // The quiet line above the composer while the page restores the chat's
-  // connection on its own and an answer or an open question waits on it. Its
-  // neighbours ("Connection lost", "Reconnected") are under
-  // `research.chatArea.connection`.
   connection: {
-    restoring: 'Restoring the connection …',
+    restoring: 'Connecting …',
+    unsaved: 'Not saved yet, visible only here.',
+    chatDeleted: 'This chat was deleted.',
+    messageLost: 'A message could not be saved.',
   },
   error: {
     showDetails: 'Show details',
     hideDetails: 'Hide details',
-    // Retry action on an errored answer (design language: "helpful message + retry").
     retry: 'Try again',
-    // The failed request's id. The first eight characters are shown — the same
-    // ones the log line carries — and the whole id is what gets copied.
-    reference: 'Support reference',
-    referenceCopyAria: 'Copy reference {id}',
-    referenceCopied: 'Reference copied',
   },
-  // Localized titles + default messages for the chat error registry
-  // (features/chat/lib/error-registry.ts). Keyed by error code.
   errorRegistry: {
+    answerTimedOut: {
+      title: 'Answer took too long',
+      message: 'The answer took too long and was stopped. Please ask again, perhaps more narrowly.',
+    },
+    providerBusy: {
+      title: 'AI provider at capacity',
+      message: 'The AI provider is at capacity for the moment, so there is no answer. Please ask again in a minute.',
+    },
     connectionLost: {
-      title: 'Connection Lost',
+      title: 'Connection lost',
       message: 'Lost connection to the server. Please check your network.',
     },
     connectionFailed: {
-      title: 'Connection Failed',
+      title: 'Connection failed',
       message: 'Unable to connect to the server. Please check your network connection.',
     },
     clientOutdated: {
@@ -1891,24 +2388,28 @@ export const chat = {
         'The server runs a different version than this page, which happens briefly during an update. Try again in a few minutes; if it persists, tell support.',
     },
     connectionTimeout: {
-      title: 'Request Timeout',
+      title: 'Request timed out',
       message: 'The request took too long to complete.',
     },
     sessionExpired: {
-      title: 'Session Expired',
+      title: 'Session expired',
       message: 'Your session has expired. Please sign in again.',
     },
+    accessLost: {
+      title: 'No access any more',
+      message:
+        'Your question was not answered. You no longer have access to this chat, or it was deleted. Your access to the office or the project may have changed.',
+    },
     unauthorized: {
-      title: 'Unauthorized',
+      title: 'Not allowed',
       message: 'You do not have permission to perform this action.',
     },
     responseFailed: {
-      title: 'Response Failed',
-      message: 'The assistant encountered an error generating a response.',
+      title: 'Answer failed',
+      message: '{productName} hit an error while writing the answer. Send the question again.',
     },
-    // Only once the server has confirmed it has no answer.
     responseInterrupted: {
-      title: 'Response Interrupted',
+      title: 'Answer interrupted',
       message: '{productName} did not finish this answer, and the server has none. Please send the question again.',
     },
     noResponse: {
@@ -1918,24 +2419,20 @@ export const chat = {
     zdrRefused: {
       title: 'Model not available under zero data retention',
       message:
-        'Your organization’s zero-data-retention setting only allows models with a zero-data-retention endpoint, and the model for this task has none. An organization admin must choose one under Organization → Models.',
+        'Your organization’s zero-data-retention setting only allows models with a zero-data-retention endpoint, and the model for this task has none. An organization admin must choose one under Organization → Artificial intelligence.',
     },
     workflowError: {
-      title: 'Request Failed',
+      title: 'Request failed',
       message:
-        'The assistant hit an unexpected error while handling your request. Please try again.',
+        '{productName} hit an unexpected error while working on your question. Please try again.',
     },
     unknown: {
-      title: 'Something Went Wrong',
+      title: 'Something went wrong',
       message: 'An unexpected error occurred. Please try again.',
     },
-    // Deep-research job rejected because the queue is full (WP-A
-    // `job_admission_rejected`). Warning, not error: resending resolves it.
     researchQueueFull: {
       title: 'Research is busy',
-      full: 'The research queue is currently full.',
       message: 'The research queue is currently full. Please resend your request in a moment.',
-      retryHint: 'Please try again in about {seconds, plural, one {# second} other {# seconds}}.',
     },
   },
   budgetExhausted: {
@@ -1945,11 +2442,6 @@ export const chat = {
     adminMessage:
       'The usage budget is used up, so new messages can’t be sent right now. Raise the limits under Organization → Usage & budgets.',
   },
-  /**
-   * The usage notice above the composer (`UsageNotice.tsx`): one budget window,
-   * at one of four levels, before it stops this person. `{budget}` is one of the
-   * `budget.*` phrases and always opens the sentence.
-   */
   usageNotice: {
     budget: {
       organization: { day: 'The office’s daily budget', month: 'The office’s monthly budget' },
@@ -2004,12 +2496,12 @@ export const chat = {
       model: 'Model view opened',
     },
     refused: {
-      // Neutral: a 404 does not say whether the document exists.
       unavailable: 'Not opened: document not available',
       notRevisions: 'Not opened: not two revisions of one document',
     },
     offered: {
       off: '{productName} suggests this place',
+      elsewhere: 'Not opened while another chat was open',
       typing: 'Not opened while you were typing',
       leaves: 'Opens over the chat',
       model: 'Opens the model view',
@@ -2027,8 +2519,6 @@ export const chat = {
   memory: {
     noted: '{productName} noted',
     notedAria: '{productName} noted {count, plural, one {# item} other {# items}}',
-    // The panel's title names the memory the turn's notes went into; `mixed`
-    // when they went into more than one.
     addedTo: {
       project: 'Added to project memory',
       organization: 'Added to office memory',
@@ -2046,27 +2536,20 @@ export const chat = {
     correctedLabel: 'Corrected',
     replaced: 'Replaces:',
     manageHint: 'You can manage and delete these notes in the project memory.',
-    // The hint as a door: leads to the project's memory (Settings → Memory).
     manageLink: 'Manage in project memory',
-    // The same door for the reader's own notes („My memory“).
     manageLinkPersonal: 'Manage in My memory',
-    // Taking a note back where it is shown (ADR-0180). It deletes the note.
     remove: 'Remove',
     removeAria: 'Remove note: {note}',
     removing: 'Removing …',
     removed: 'Removed. The note is deleted.',
-    // The note was already removed, dismissed or replaced somewhere else.
     gone: 'No longer in memory.',
     removeFailed: 'Could not be removed.',
     removeRetry: 'Try again',
-    // A note that replaced an earlier one is not taken back here: the earlier one would stay retired.
     replacedNotRemovable: 'Replaced an earlier note, so it cannot be taken back here.',
     openMemory: 'Open memory',
-    // Who reads a note follows from where it is kept (ADR-0180): mine, project or office.
     audience: {
       personal: 'Only you',
       project: 'Read by the project team',
-      // Project memory that draws on a restricted folder (ADR-0087).
       restricted: 'Read by those who may read the folder',
       organization: 'Read by everyone in the office',
     },
@@ -2075,7 +2558,6 @@ export const chat = {
       inTurn: 'noted during the response',
     },
   },
-  // Temporary chat (ADR-0180): nothing from it goes into any memory.
   temporary: {
     label: 'Temporary',
     switchOn: 'Turn on temporary chat',
@@ -2084,15 +2566,17 @@ export const chat = {
     switchOffTitle:
       'Turn off temporary chat: from now on {productName} can keep things again. What was said so far stays out.',
     statement: 'Temporary chat. {productName} keeps nothing from this chat.',
-    // Until the server has confirmed the switch: never „keeps nothing“ before it holds.
     turningOn: 'Turning on temporary chat …',
     turningOff: 'Turning off temporary chat …',
     ownerOnly: 'Only the owner of the chat can change this.',
     switchFailed: 'The setting was not saved. Try again.',
+    welcomeTitle: 'Temporary chat',
+    welcomeBody: 'Only you see this chat, and {productName} keeps nothing from it.',
   },
-  // Who reads the chat: the line under the composer.
   privacy: {
     onlyYou: 'Only you see this chat until you share it.',
+    onlyYouShort: 'Only you',
+    newChat: 'Only you see this chat.',
   },
   confidence: {
     label: 'Confidence: {level}',
@@ -2104,41 +2588,76 @@ export const chat = {
     ariaLabel: 'Assistant self-assessed confidence: {level}',
     tooltip:
       "The assistant's own assessment of how well this answer is supported by its sources. It can be wrong.",
-    // What each level MEANS, shown in the tooltip so the reader can interpret the chip.
     levelMeanings: {
       high: 'High: the answer is directly grounded in the retrieved sources, which support it clearly and consistently.',
       medium:
         'Medium: partially grounded — sources support parts, but a gap, an inference, or a minor ambiguity remains.',
       low: 'Low: sources are missing, conflicting, or clearly insufficient; the answer extrapolates from general knowledge.',
     },
-    // Label introducing the model's own one-clause justification (verbatim).
     reasonLabel: "Assistant's reason",
-    // The same label when the level was capped afterwards: the reason describes
-    // the level BEFORE the cap, not the one shown.
     reasonLabelBeforeCap: "Assistant's reason before the cap",
-    // Extra sentence appended to the tooltip explaining WHY the confidence was
-    // capped, keyed by `answer_confidence_capped_reason` (WP-A, PB-9).
     cappedReasons: {
       ungrounded: 'Low confidence: answer not backed by sources.',
       quoteUnverified:
         'A quote could not be verified verbatim against the source; the assessment is capped accordingly.',
       lawUnsettled:
         'Medium confidence: the answer rests on building law whose binding edition at this site is not yet settled by reviewed records.',
-      // The measurement backs the number, not the legal statement beside it —
-      // so the mixed answer stays at "low" and the tooltip says why.
+      openPoint: 'Capped by the answer itself: an open point it names, or its own lower assessment.',
       normativeClaimUncited:
         'Low confidence: the measurements come from the model, but the normative claim about them is not backed by a source.',
-      // Measured is not cited: the number is reproducible, but "high" stays
-      // reserved for an answer with a verified citation.
       measurementOnly:
         'Medium confidence: the figure was measured on the model (with tolerance and method), but is not backed by a source.',
-      // The source came from the conversation, not from this answer — so it
-      // backs no more than a measurement does.
       citationFallback:
         'Medium confidence: the source shown was attached by the assistant, not cited by the answer itself.',
     },
-    // The level since ADR-0139: a grading model reads the answer against
-    // everything retrieved for it, and names what is not backed.
+    cited: {
+      ariaLabel: 'Confidence: {level}, source check of the answer',
+      tooltip:
+        'A checking model reads each cited statement against its source and looks for statements of law without a citation. It does not check what is said about you, your office or the project. It can be wrong.',
+      sourcesChecked:
+        '{count, plural, one {#\u00A0cited source checked.} other {#\u00A0cited sources checked.}}',
+      nothingCited: 'No source cited.',
+      ownLevel: "The answer cites no source. The level is the assistant's own assessment.",
+      levelMeanings: {
+        high: 'High: every cited statement is borne out by its source, and every statement of law has a citation.',
+        medium:
+          'Medium: a source says nothing about a cited statement, a statement of law has no citation, or the answer itself names an open point.',
+        low: 'Low: a source says something other than the answer.',
+      },
+      findingsLabel: 'Please check',
+      problems: {
+        contradicted: 'The source says something else',
+        sourceSilent: 'The source says nothing about it',
+        lawUncited: 'Statement of law without a citation',
+      },
+      checkedAgainst: 'Checked against {source}',
+    },
+    againstRead: {
+      ariaLabel: 'Confidence: {level}, source check of the answer',
+      tooltip:
+        'A checking model reads the answer against what was read for it: cited statements, statements of law without a citation, and statements that something is missing or complete. It can be wrong.',
+      sourcesChecked:
+        '{count, plural, one {Checked against #\u00A0source.} other {Checked against #\u00A0sources.}}',
+      noSource: 'No source to check against.',
+      notChecked: 'Not checked',
+      notCheckedTooltip:
+        'Nothing in this answer could be checked against a source or record that was read, so {productName} shows no level.',
+      levelMeanings: {
+        high: 'High: what could be checked against the sources read agrees with them.',
+        medium: 'Medium: no source says otherwise, but a point is unproven or still open.',
+        low: 'Low: a source says something other than the answer.',
+      },
+      findingsLabel: 'Please check',
+      notesLabel: 'Also note',
+      problems: {
+        contradicted: 'The source says something else',
+        sourceSilent: 'The source does not bear this out',
+        lawUncited: 'Statement of law without a citation',
+        uncovered: 'Not everything was read for this',
+        omitted: 'Condition the answer does not mention',
+      },
+      checkedAgainst: 'Checked against {source}',
+    },
     checked: {
       ariaLabel: 'Evidence check of the answer: {level}',
       tooltip:
@@ -2148,20 +2667,19 @@ export const chat = {
         medium: 'Medium: the main point is backed, secondary statements are not.',
         low: 'Low: the main point is not backed, or a source contradicts the answer.',
       },
-      findingsLabel: 'Not backed',
-      problems: { unbacked: 'not backed', contradicted: 'contradicts the source' },
-      // "{source}" is the source as the grading model named it.
-      checkedAgainst: 'checked against {source}',
-      noSource: 'no source',
-      quoteUnverified: 'A quotation could not be confirmed word for word in its source, so the level is capped.',
+      quoteUnverified:
+        'A quotation could not be confirmed word for word in its source, so the level is capped.',
       lawUnsettled:
         'Which edition binds at this site is not yet settled by reviewed records, so the level is at most medium.',
+      openPoint:
+        'Capped by the answer itself: an open point it names, or its own lower assessment. The check does not raise the level above it.',
+      pending: 'Checking evidence …',
+      pendingTooltip:
+        'The answer is complete. {productName} is still checking whether its sources back it; the level appears here once the check is done.',
       unavailable: 'Evidence check unavailable',
       unavailableTooltip:
         'The evidence check could not run for this answer, so {productName} shows no level; the answer itself is unchanged.',
     },
-    // The assessment since ADR-0125: computed per statement, not per answer.
-    // Older answers keep the copy above, under which they were computed.
     byClaim: {
       tooltip:
         "The assistant's own assessment, held to the weakest statement the answer rests on. It can be wrong.",
@@ -2176,6 +2694,7 @@ export const chat = {
         quoteUnverified:
           'A quote could not be verified verbatim against the source; the assessment is capped accordingly.',
         lawUnsettled: 'Capped by building law whose binding edition at this site is not yet settled by reviewed records.',
+        openPoint: 'Capped by the answer itself: an open point it names, or its own lower assessment.',
         normativeClaimUncited:
           'Capped by a legal statement without a cited source. A workspace record or a measurement does not back a legal statement.',
         measurementOnly:
@@ -2185,7 +2704,6 @@ export const chat = {
       },
     },
   },
-  // Per-answer thumbs feedback (WS-7).
   feedback: {
     question: 'Was this helpful?',
     helpfulAria: 'Mark this answer as helpful',
@@ -2204,28 +2722,29 @@ export const chat = {
     expectedLabel: 'What should a good answer have contained?',
     expectedPlaceholder: 'e.g. parapet height 1.00 m per OIB-RL 4',
     commentSubmit: 'Send note',
+    noteNotSaved: 'Your note could not be saved. The text is still here, please send it again.',
   },
-  // After a thumbs-down: ask the same question again with more effort.
   retryThorough: {
     action: 'Answer again, more thoroughly',
     aria: 'Answer the same question again with more reasoning effort',
   },
-  // Copy message button on user message bubbles
+  answerExcerpt: {
+    handOver: 'As open point',
+    ask: 'Ask about this',
+    askingAbout: 'Asking about this part of the answer:',
+    clear: 'Remove the selected part',
+    inMessage: 'About:',
+  },
   copyMessage: {
     copy: 'Copy message',
     copied: 'Copied',
     failed: 'Message could not be copied',
   },
-  /**
-   * Sensitive data in chat (ADR-0086): what the composer reports before sending.
-   * The placeholders themselves are domain data and come from `content-screen.ts`.
-   */
-  /** The notice once a chat's answers drew on another project (ADR-0094). */
   otherProjects: {
     chip: '{count, plural, one {One other project} other {# other projects}}',
     title: 'This chat draws on other projects: {projects}.',
     gone: 'a project that no longer exists',
-    body: 'It can be shared only with people who may open those projects. Nothing from it goes into project memory, tasks, deep research or the project’s files.',
+    body: 'It can be shared only with people who may open those projects. Nothing from it goes into project memory, tasks or deep research. A draft reaches the project’s files only once you have checked and released it, unless your office forbids that.',
   },
   screening: {
     title: 'Contains {items} (Sensitive data).',

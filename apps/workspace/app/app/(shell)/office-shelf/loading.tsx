@@ -1,19 +1,18 @@
-/**
- * Route-level loading state for the org Archiv's hard-load page.
- *
- * The page resolves a session and feature flags before it renders anything —
- * without this, a pasted `/app/office-shelf` link showed a blank frame until the
- * sheet arrived. Sheet-shaped, so the skeleton and the surface replacing it
- * are the same box (soft navigations render the intercepted overlay instead,
- * which has its own loading file).
- */
-
 import type { JSX } from 'react'
-import { PageSheetSkeleton } from '@/components/shell/page-sheet-skeleton'
+import { PageLoadingStatus } from '@/components/ui/page-loading-status'
+import { Skeleton } from '@/components/ui/skeleton'
 import { getTranslations } from '@/i18n/server'
 import { commonCopy } from '@/i18n/namespaces/common'
 
-export default async function OfficeShelfLoading(): Promise<JSX.Element> {
+export default async function OfficeLibraryLoading(): Promise<JSX.Element> {
   const t = await getTranslations(commonCopy)
-  return <PageSheetSkeleton loadingLabel={t('states.loading')} />
+  return (
+    <div className="listing-container flex flex-col gap-6 px-4 py-4 md:px-8" aria-busy="true">
+      <PageLoadingStatus>{t('states.loading')}</PageLoadingStatus>
+      <Skeleton className="h-3 w-32" />
+      <Skeleton className="h-7 w-48" />
+      <Skeleton className="h-9 w-full" />
+      <Skeleton className="h-40 w-full" />
+    </div>
+  )
 }

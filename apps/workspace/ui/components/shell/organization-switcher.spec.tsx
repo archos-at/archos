@@ -1,7 +1,3 @@
-/**
- * „Switch organization" in the avatar menu: the person's offices, AuthKit's
- * switch, and what happens after it.
- */
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
@@ -15,7 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 import { OrganizationSwitcherMenu } from './organization-switcher'
 
 const ORGANIZATIONS = [
-  { id: 'org_1', name: 'GRID Test', current: true },
+  { id: 'org_1', name: 'Test Office', current: true },
   { id: 'org_2', name: 'feld72 Architekten', current: false },
 ]
 
@@ -46,17 +42,17 @@ describe('OrganizationSwitcherMenu', () => {
     await openSwitcher()
 
     expect(await screen.findByRole('menuitem', { name: /feld72 Architekten/ })).not.toHaveAttribute('data-disabled')
-    expect(screen.getByRole('menuitem', { name: /GRID Test/ })).toHaveAttribute('data-disabled')
+    expect(screen.getByRole('menuitem', { name: /Test Office/ })).toHaveAttribute('data-disabled')
   })
 
-  test('switches the session, then loads the new office’s projects', async () => {
+  test('switches the session, then opens a new personal chat in the new office, where no last place of the old one holds', async () => {
     switchToOrganization.mockResolvedValue({})
     await openSwitcher()
 
     await userEvent.click(await screen.findByRole('menuitem', { name: /feld72 Architekten/ }))
 
     expect(switchToOrganization).toHaveBeenCalledWith('org_2')
-    expect(assign).toHaveBeenCalledWith('/app/projects')
+    expect(assign).toHaveBeenCalledWith('/app/personal/chat?new=1')
   })
 
   test('leaves an SSO or MFA sign-in to the redirect Next is already following', async () => {

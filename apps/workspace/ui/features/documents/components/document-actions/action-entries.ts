@@ -1,34 +1,34 @@
-/**
- * The operations a document menu can offer, as an entry list.
- *
- * Dropdown and right-click both render this. Order is fixed, not per-caller:
- * open and ask first (what you came here to do), then the file operations,
- * then the destructive one set apart. A surface that already shows one of
- * these elsewhere (the preview's own Download) passes `actions` to drop it.
- */
-
 import {
-  Check,
   CheckSquare,
+  Copy,
+  CopyPlus,
   Download,
   FileDown,
-  Folder,
   FolderInput,
+  FolderOpen,
   FolderTree,
+  FileInput,
+  FileOutput,
   MessageSquareText,
   Pencil,
   RotateCcw,
   Trash2,
   Ban,
   Eye,
+  ExternalLink,
+  Link2,
+  Lock,
+  Tag,
 } from 'lucide-react'
 import type { ActionMenuEntry } from '@/components/ui/action-menu'
 import { isRenditionSource } from '@/lib/documents/preview-types'
+import { isPageFile, type ListedDocument } from '../../document-kind'
 import { isCitableStatus, isFailedStatus, isSettlingStatus } from '../document-status'
 import { sortedFolderDestinations, type FolderDestination, type PathFolder } from '../../lib/folder-path-label'
 import type { ActionableDocument } from './use-document-actions'
 
 export type DocumentActionKind =
+  | 'readOnly'
   | 'open'
   | 'ask'
   | 'select'
@@ -36,38 +36,56 @@ export type DocumentActionKind =
   | 'downloadPdf'
   | 'rename'
   | 'move'
+  | 'moveIntoPage'
+  | 'takeOutOfPage'
+  | 'duplicate'
+  | 'copyTo'
   | 'copyOriginPath'
+  | 'copyLink'
+  | 'openNewTab'
+  | 'tags'
+  | 'showInFolder'
   | 'delete'
   | 'reingest'
   | 'cancel'
 
 export const DEFAULT_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
   'open',
+  'openNewTab',
+  'showInFolder',
   'ask',
   'select',
   'download',
   'downloadPdf',
   'rename',
   'move',
+  'moveIntoPage',
+  'takeOutOfPage',
+  'duplicate',
+  'copyTo',
+  'tags',
+  'copyLink',
   'copyOriginPath',
   'delete',
   'reingest',
   'cancel',
 ]
 
-/**
- * What a document in a folder the reader may only read offers (ADR-0088):
- * nothing that changes it. The server refuses the rest anyway.
- */
 export const READ_ONLY_DOCUMENT_ACTIONS: readonly DocumentActionKind[] = [
+  'readOnly',
   'open',
+  'openNewTab',
+  'showInFolder',
   'ask',
   'download',
   'downloadPdf',
+  'copyTo',
+  'copyLink',
   'copyOriginPath',
 ]
 
 export interface DocumentActionLabels {
+  readOnly?: string
   open: string
   ask: string
   select: string
@@ -75,13 +93,21 @@ export interface DocumentActionLabels {
   downloadPdf: string
   rename: string
   move: string
+  moveIntoPage?: string
+  takeOutOfPage?: string
+  duplicate?: string
+  copyTo?: string
   copyOriginPath: string
+  copyLink?: string
+  linkOpensFor?: string
+  openNewTab?: string
+  tags?: string
+  showInFolder?: string
   delete: string
   reingest: string
   reingesting: string
   cancel: string
   cancelling: string
-  allFiles: string
 }
 
 export interface DocumentActionEntriesInput {
@@ -90,86 +116,54 @@ export interface DocumentActionEntriesInput {
   actions?: readonly DocumentActionKind[]
   canManage?: boolean
   folders?: readonly PathFolder[]
-  /**
-   * The move targets, labelled and sorted once by the caller
-   * (`sortedFolderDestinations`). A listing with a menu per row passes this
-   * instead of `folders`, so the tree is not walked and sorted again per row.
-   */
   destinations?: readonly FolderDestination[]
+  readsFoldersWhenAsked?: boolean
   isDownloading?: boolean
   isReingesting?: boolean
   isCancelling?: boolean
   isMoving?: boolean
   onOpen?: () => void
   onAsk?: () => void
-  /** „Auswählen": start picking several documents, this one first. Offered only where a listing can select. */
   onSelect?: () => void
-  /**
-   * Choose the destination in a sheet of its own instead of a submenu. A
-   * submenu opens beside its item and a phone has no beside; the caller passes
-   * this where the pointer is a finger or the screen is narrow.
-   */
   onPickMoveTarget?: () => void
+  onPickParentPage?: () => void
+  onTakeOutOfPage?: () => void
+  onDuplicate?: () => void
+  onPickCopyTarget?: () => void
   onDownload: () => void
-  /**
-   * Download the PDF a person reads the file as: an office file's rendition, a
-   * DXF drawn at a standard scale (ADR-0152). Offered only for those, and only
-   * where the caller passes it.
-   */
   onDownloadPdf?: () => void
   onRename: () => void
   onDelete: () => void
   onReingest: () => void
-  /** Stop a read that has not finished. Offered only where {@link cancelOffer} says it applies. */
   onCancel: () => void
-  onMove: (folderId: string | null, folderName: string) => void
   onCopyOriginPath?: () => void
+  onCopyLink?: () => void
+  onOpenNewTab?: () => void
+  onEditTags?: () => void
+  onShowInFolder?: () => void
 }
 
-/**
- * Whether re-ingest applies to this row, and in which sense.
- *
- * Decided by the status PHASE (`lib/documents/document-status.ts`):
- *
- *  - `retry` — terminal and not indexed: failed, or stranded at the `uploaded`
- *    birth status.
- *  - `retry` — in flight, EXCEPT `uploading`. A `pending`/`processing` row may
- *    be busy or may be a job the backend lost (a restart wipes the registry,
- *    nothing reconciles `absent` back to failed), and the menu cannot tell the
- *    two apart; the server asks the backend at click time and answers a busy
- *    one with 409 `INGEST_RUNNING`, which the hook turns into „Wird bereits
- *    gelesen“. Hiding it here would strand every lost job again. An
- *    `uploading` row is the one in-flight row that is certainly busy: its
- *    bytes are still arriving and the server has nothing to re-read.
- *  - `reread` — indexed and written by a person: re-read an unchanged file to
- *    pick up a change in how files are read (ADR-0071). It asks first.
- *    An agent-authored row keeps its own rules: its index entry belongs to a
- *    published version, so it is never offered here.
- */
 export type ReingestOffer = 'retry' | 'reread'
 
+export function offersKeyedAction(
+  kind: 'rename' | 'delete',
+  actions: readonly DocumentActionKind[],
+  canManage: boolean
+): boolean {
+  return canManage && actions.includes(kind)
+}
+
 export function reingestOffer(
-  document: Pick<ActionableDocument, 'status' | 'authoredBy'>
+  document: Pick<ActionableDocument, 'status' | 'authoredBy' | 'retryable'> & ListedDocument
 ): ReingestOffer | null {
   const status = document.status
-  if (isFailedStatus(status) || status === 'uploaded') return 'retry'
+  if (isFailedStatus(status)) return document.retryable === false ? null : 'retry'
+  if (status === 'uploaded') return 'retry'
   if (isSettlingStatus(status)) return status === 'uploading' ? null : 'retry'
-  if (isCitableStatus(status) && (document.authoredBy ?? 'user') === 'user') return 'reread'
+  if (isCitableStatus(status) && (document.authoredBy ?? 'user') === 'user' && !isPageFile(document)) return 'reread'
   return null
 }
 
-/**
- * Whether stopping the read applies to this row: it is being read, and the read
- * has not finished.
- *
- * In flight and NOT `uploading`. An `uploading` row's bytes are still arriving
- * from the browser, so there is no ingest job to stop yet and the tray's own
- * cancel — which aborts the transport — is the action there. A `pending` row
- * waits in the durable ingest queue and a `processing` one may be read by a
- * worker or converted inside the BFF (an IFC extraction, an office rendition);
- * the menu cannot tell those apart, and the server answers `unavailable` for
- * the ones with no queue row, which the caller turns into its own sentence.
- */
 export function cancelOffer(document: Pick<ActionableDocument, 'status'>): boolean {
   return isSettlingStatus(document.status) && document.status !== 'uploading'
 }
@@ -181,6 +175,7 @@ export function documentActionEntries({
   canManage = true,
   folders,
   destinations: sortedDestinations,
+  readsFoldersWhenAsked = false,
   isDownloading = false,
   isReingesting = false,
   isCancelling = false,
@@ -189,21 +184,33 @@ export function documentActionEntries({
   onAsk,
   onSelect,
   onPickMoveTarget,
+  onPickParentPage,
+  onTakeOutOfPage,
+  onDuplicate,
+  onPickCopyTarget,
   onDownload,
   onDownloadPdf,
   onRename,
   onDelete,
   onReingest,
   onCancel,
-  onMove,
   onCopyOriginPath,
+  onCopyLink,
+  onOpenNewTab,
+  onEditTags,
+  onShowInFolder,
 }: DocumentActionEntriesInput): ActionMenuEntry[] {
   const destinations = sortedDestinations ?? (folders ? sortedFolderDestinations(folders) : undefined)
   const offers = (kind: DocumentActionKind): boolean => {
     if (!actions.includes(kind)) return false
     if (kind === 'download') return true
+    if (kind === 'readOnly') return Boolean(labels.readOnly)
     if (kind === 'downloadPdf') return Boolean(onDownloadPdf) && isRenditionSource(document)
     if (kind === 'open') return Boolean(onOpen)
+    if (kind === 'tags') return canManage && Boolean(onEditTags && labels.tags)
+    if (kind === 'copyLink') return Boolean(onCopyLink && labels.copyLink)
+    if (kind === 'openNewTab') return Boolean(onOpenNewTab && labels.openNewTab)
+    if (kind === 'showInFolder') return Boolean(onShowInFolder && labels.showInFolder)
     if (kind === 'ask') return Boolean(onAsk)
     if (kind === 'select') return canManage && Boolean(onSelect)
     if (kind === 'copyOriginPath') {
@@ -211,13 +218,14 @@ export function documentActionEntries({
     }
     if (kind === 'reingest') return canManage && reingestOffer(document) !== null
     if (kind === 'cancel') return canManage && cancelOffer(document)
-    if (kind === 'move') return canManage && Boolean(destinations && destinations.length > 0)
+    if (kind === 'move') return canManage && Boolean(onPickMoveTarget && (readsFoldersWhenAsked || (destinations && destinations.length > 0)))
+    if (kind === 'moveIntoPage') return canManage && Boolean(onPickParentPage && labels.moveIntoPage)
+    if (kind === 'takeOutOfPage') return canManage && Boolean(onTakeOutOfPage && labels.takeOutOfPage)
+    if (kind === 'duplicate') return canManage && Boolean(onDuplicate && labels.duplicate)
+    if (kind === 'copyTo') return Boolean(onPickCopyTarget && labels.copyTo && destinations)
     return canManage
   }
 
-  // Both acts below work on what the file IS in the index — reading it again,
-  // or stopping the read in progress — so they stand together, set apart from
-  // the file operations that follow.
   const offersReadAction = offers('reingest') || offers('cancel')
 
   const entries: ActionMenuEntry[] = []
@@ -225,6 +233,19 @@ export function documentActionEntries({
     if (entries.length > 0 && entries[entries.length - 1]?.type !== 'separator') {
       entries.push({ type: 'separator' })
     }
+  }
+
+  if (offers('readOnly') && labels.readOnly) {
+    entries.push({
+      type: 'item',
+      id: 'read-only',
+      label: labels.readOnly,
+      icon: Lock,
+      disabled: true,
+      onSelect: () => undefined,
+      testId: 'document-action-read-only',
+    })
+    pushSep()
   }
 
   if (offers('open') && onOpen) {
@@ -235,6 +256,27 @@ export function documentActionEntries({
       icon: Eye,
       onSelect: onOpen,
       testId: 'document-action-open',
+    })
+  }
+  if (offers('openNewTab') && onOpenNewTab && labels.openNewTab) {
+    entries.push({
+      type: 'item',
+      id: 'openNewTab',
+      label: labels.openNewTab,
+      icon: ExternalLink,
+      onSelect: onOpenNewTab,
+      testId: 'document-action-open-new-tab',
+    })
+  }
+  if (offers('showInFolder') && onShowInFolder && labels.showInFolder) {
+    entries.push({
+      type: 'item',
+      id: 'showInFolder',
+      label: labels.showInFolder,
+      icon: FolderOpen,
+      onSelect: onShowInFolder,
+      testId: 'document-action-show-in-folder',
+      attr: 'files-show-in-folder',
     })
   }
   if (offers('ask') && onAsk) {
@@ -285,7 +327,7 @@ export function documentActionEntries({
     })
   }
 
-  if (offers('download') || offers('downloadPdf') || offers('rename') || offers('move') || offers('copyOriginPath')) {
+  if (offers('download') || offers('downloadPdf') || offers('rename') || offers('move') || offers('moveIntoPage') || offers('takeOutOfPage') || offers('duplicate') || offers('copyTo') || offers('tags') || offers('copyLink') || offers('copyOriginPath')) {
     pushSep()
   }
 
@@ -298,6 +340,7 @@ export function documentActionEntries({
       disabled: isDownloading,
       onSelect: onDownload,
       testId: 'document-action-download',
+      attr: 'document-download',
     })
   }
   if (offers('downloadPdf') && onDownloadPdf) {
@@ -309,6 +352,7 @@ export function documentActionEntries({
       disabled: isDownloading,
       onSelect: onDownloadPdf,
       testId: 'document-action-download-pdf',
+      attr: 'document-download-pdf',
     })
   }
   if (offers('rename')) {
@@ -321,45 +365,80 @@ export function documentActionEntries({
       testId: 'document-action-rename',
     })
   }
-  if (offers('move') && destinations && onPickMoveTarget) {
+  if (offers('move') && onPickMoveTarget) {
     entries.push({
       type: 'item',
       id: 'move',
       label: labels.move,
       icon: FolderInput,
+      disabled: isMoving,
       onSelect: onPickMoveTarget,
       testId: 'document-action-move',
     })
-  } else if (offers('move') && destinations) {
-    const current = document.folderId ?? null
+  }
+  if (offers('moveIntoPage') && onPickParentPage && labels.moveIntoPage) {
     entries.push({
-      type: 'sub',
-      id: 'move',
-      label: labels.move,
-      icon: FolderInput,
-      testId: 'document-action-move',
-      items: [
-        {
-          type: 'item',
-          id: 'move-root',
-          label: labels.allFiles,
-          icon: current === null ? Check : Folder,
-          disabled: isMoving || current === null,
-          onSelect: () => onMove(null, labels.allFiles),
-          testId: 'document-move-root',
-        },
-        ...destinations.map(({ folder, label }) => {
-          const here = document.folderId === folder.id
-          return {
-            type: 'item' as const,
-            id: `move-${folder.id}`,
-            label,
-            icon: here ? Check : Folder,
-            disabled: isMoving || here,
-            onSelect: () => onMove(folder.id, label),
-          }
-        }),
-      ],
+      type: 'item',
+      id: 'moveIntoPage',
+      label: labels.moveIntoPage,
+      icon: FileInput,
+      onSelect: onPickParentPage,
+      testId: 'document-action-move-into-page',
+      attr: 'page-move-into',
+    })
+  }
+  if (offers('takeOutOfPage') && onTakeOutOfPage && labels.takeOutOfPage) {
+    entries.push({
+      type: 'item',
+      id: 'takeOutOfPage',
+      label: labels.takeOutOfPage,
+      icon: FileOutput,
+      onSelect: onTakeOutOfPage,
+      testId: 'document-action-take-out-of-page',
+      attr: 'page-take-out',
+    })
+  }
+  if (offers('duplicate') && onDuplicate && labels.duplicate) {
+    entries.push({
+      type: 'item',
+      id: 'duplicate',
+      label: labels.duplicate,
+      icon: CopyPlus,
+      onSelect: onDuplicate,
+      testId: 'document-action-duplicate',
+      attr: 'files-duplicate',
+    })
+  }
+  if (offers('copyTo') && onPickCopyTarget && labels.copyTo) {
+    entries.push({
+      type: 'item',
+      id: 'copyTo',
+      label: labels.copyTo,
+      icon: Copy,
+      onSelect: onPickCopyTarget,
+      testId: 'document-action-copy-to',
+      attr: 'files-copy-to',
+    })
+  }
+  if (offers('tags') && onEditTags && labels.tags) {
+    entries.push({
+      type: 'item',
+      id: 'tags',
+      label: labels.tags,
+      icon: Tag,
+      onSelect: onEditTags,
+      testId: 'document-action-tags',
+    })
+  }
+  if (offers('copyLink') && onCopyLink && labels.copyLink) {
+    entries.push({
+      type: 'item',
+      id: 'copy-link',
+      label: labels.copyLink,
+      hint: labels.linkOpensFor,
+      icon: Link2,
+      onSelect: onCopyLink,
+      testId: 'document-action-copy-link',
     })
   }
   if (offers('copyOriginPath') && onCopyOriginPath) {

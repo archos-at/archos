@@ -16,24 +16,18 @@ const DOCUMENTS_ONLY = { ...SEARCH_FIXTURE_RESPONSE, sections: { document: SEARC
 const answered = (words: string): PaletteSearch => ({ answered: words, response: DOCUMENTS_ONLY, loading: false, failed: false })
 
 const german = (ui: ReactElement): ReactElement => (
-  <I18nProvider initialLocale="de" fixedLocale>
+  <I18nProvider initialLocale="de">
     {ui}
   </I18nProvider>
 )
 
 describe('ComposerSearchPicker', () => {
-  it('says what to type before anything is typed', () => {
-    render(german(<ComposerSearchPicker query="" search={answered('')} onPick={() => {}} />))
-    expect(screen.getByTestId('composer-search-hint')).toHaveTextContent('Name, Plannummer oder ein Wort aus dem Inhalt eingeben')
-  })
-
   it('draws the hits with the search’s own rows and picks the one the arrows are on', () => {
     const onPick = vi.fn()
     const ref = createRef<ComposerSearchPickerHandle>()
     render(german(<ComposerSearchPicker ref={ref} query="Flucht" search={answered('Flucht')} onPick={onPick} />))
     const hits = DOCUMENTS_ONLY.sections.document!.hits
     expect(screen.getByTestId(`palette-search-hit-document-${hits[0].id}`)).toBeInTheDocument()
-    // No „Alle Treffer“ row: the composer picks, it does not leave for the search page.
     expect(screen.queryByTestId('palette-workspace-search')).toBeNull()
     act(() => ref.current?.move(1))
     act(() => {

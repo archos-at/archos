@@ -1,58 +1,63 @@
 /**
  * @vitest-environment node
  */
-/**
- * A description promises only what the door offers (ADR-0131, rule 8). An
- * operation's description that tells the agent to call another operation is
- * followed literally; when the door withholds that one, the agent's next call
- * is refused and the description sent it there. Scouts met this on the door:
- * `project-create` said to take a geocoder hit from an operation the door
- * withholds.
- *
- * For each audience, every catalog or backend operation name that appears in a
- * description offered to it must itself be offered to it. The baseline lists
- * the references that were wrong when the rule was written; it only shrinks.
- */
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 import { BACKEND_OPERATIONS } from './backend-operations'
-import { AGENT_OPERATIONS } from './catalog'
-import { type Audience, isExposedTo } from './exposure'
+import { AGENT_OPERATIONS, RENAMED_OPERATIONS } from './catalog'
+import { inputSchemaOf } from './discovery-input-schema'
+import { type Credential, isAnyValueOfferedTo } from './exposure'
+import { RENAMED_BACKEND_OPERATIONS } from './policy'
 
 const ALL = [...AGENT_OPERATIONS, ...BACKEND_OPERATIONS]
 const NAMES = new Set(ALL.map((op) => op.name))
-const AUDIENCES: readonly Audience[] = ['external', 'agent']
+const AUDIENCES: readonly Credential[] = ['person', 'turn']
+const SENSITIVE = new Set(AGENT_OPERATIONS.filter((op) => op.sensitivity).map((op) => op.name))
+const RENAMED = new Set([...Object.keys(RENAMED_OPERATIONS), ...Object.keys(RENAMED_BACKEND_OPERATIONS)])
 
-/** `from → to` for each reference an audience is offered but cannot follow. */
+const seenBy = (credential: Credential, name: string): boolean =>
+  isAnyValueOfferedTo(credential, name) && !(credential === 'turn' && SENSITIVE.has(name))
+
+type SchemaNode = { readonly description?: unknown; readonly properties?: Record<string, SchemaNode>; readonly [key: string]: unknown }
+
+function schemaDescriptions(node: unknown, found: string[] = []): string[] {
+  if (Array.isArray(node)) {
+    for (const item of node) schemaDescriptions(item, found)
+  } else if (node && typeof node === 'object') {
+    for (const [key, value] of Object.entries(node as Record<string, unknown>)) {
+      if (key === 'description' && typeof value === 'string') found.push(value)
+      else schemaDescriptions(value, found)
+    }
+  }
+  return found
+}
+
+function textsOf(op: (typeof ALL)[number]): string[] {
+  const schema = 'inputSchema' in op ? (op.inputSchema as SchemaNode) : (inputSchemaOf(op) as SchemaNode)
+  return [op.description, ...schemaDescriptions(schema)]
+}
+
 function brokenReferences(): string[] {
   const broken = new Set<string>()
   for (const audience of AUDIENCES) {
     for (const op of ALL) {
-      if (!isExposedTo(audience, op.name)) continue
-      for (const word of op.description.match(/[a-z][a-z0-9]*(?:-[a-z0-9]+)+/g) ?? []) {
-        if (word === op.name || !NAMES.has(word)) continue
-        if (!isExposedTo(audience, word)) broken.add(`${audience}: ${op.name} → ${word}`)
+      if (!seenBy(audience, op.name)) continue
+      for (const text of textsOf(op)) {
+        for (const word of text.match(/[a-z][a-z0-9]*(?:-[a-z0-9]+)+/g) ?? []) {
+          if (word === op.name) continue
+          if (RENAMED.has(word)) broken.add(`${audience}: ${op.name} → renamed ${word}`)
+          else if (NAMES.has(word) && !seenBy(audience, word)) broken.add(`${audience}: ${op.name} → ${word}`)
+        }
       }
     }
   }
   return [...broken].sort()
 }
 
-/**
- * Wrong when ADR-0131 was written. Remove a line when you fix it; never add one. Every one is on
- * Piloti's own door: the description tells Piloti to call an operation it may only propose.
- */
-const BASELINE: readonly string[] = [
-  'agent: bim-model-get → bim-model-query',
-  'agent: bim-model-list → bim-model-query',
-  'agent: bim-model-source-get → bim-model-query',
-  'agent: project-folder-access-get → project-folder-access-set',
-  'agent: skill-list → task-create',
-]
+const BASELINE: readonly string[] = []
 
-describe('descriptions name only operations the door offers', () => {
+describe('descriptions and schemas name only operations the door offers', () => {
   it('has no reference beyond the baseline, and the baseline holds no fixed one', () => {
     expect(brokenReferences()).toEqual([...BASELINE].sort())
   })

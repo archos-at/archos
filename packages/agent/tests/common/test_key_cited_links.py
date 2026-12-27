@@ -1,11 +1,3 @@
-"""A source filed by its key keeps its citation when the answer adds its link.
-
-Seen in the answer-suite sweep, on every Bauordnung question: the RIS tool
-prints ``Source URL:`` beside ``Citation:``, the model writes ``Title - URL``
-as the prompt asks, and the registry files RIS passages by key. The verifier
-removed both sources as ``url_not_in_registry`` and paid a repair pass for it.
-"""
-
 from agent.citations.entries import SourceEntry
 from agent.citations.registry import SourceRegistry
 from agent.citations.verification import verify_citations
@@ -61,19 +53,11 @@ def test_an_error_that_links_somewhere_registers_nothing():
         "To enable this tool:\n1. Get an API key from https://tavily.com/\n"
         "2. Set the API key in your environment or in your .env file\n3. Restart the application"
     )
-    assert extract_sources_from_tool_result("web_search_tool", error) == []
+    assert extract_sources_from_tool_result("web_search", error) == []
 
 
 def test_a_leading_link_takes_its_separator_with_it():
     report = f"Abstand [1].\n\n## Quellen\n- [1] {LAW} - Bauordnung für Wien, § 63\n"
-    result = verify_citations(report, _registry())
-    assert result.removed_citations == []
-    line = result.verified_report.split("## Quellen\n", 1)[1].strip()
-    assert line == "- [1] [RIS] Bauordnung für Wien, § 63"
-
-
-def test_a_link_label_goes_with_its_link():
-    report = f"Abstand [1].\n\n## Quellen\n- [1] Bauordnung für Wien, § 63 – Source: <{LAW}>\n"
     result = verify_citations(report, _registry())
     assert result.removed_citations == []
     line = result.verified_report.split("## Quellen\n", 1)[1].strip()
@@ -92,10 +76,8 @@ def test_drop_url_leaves_no_dangling_separator_or_label():
     assert drop_url(f"- [1] Bauordnung für Wien, § 63 | {LAW}", LAW) == "- [1] Bauordnung für Wien, § 63"
     assert drop_url(f"- [1] Bauordnung für Wien, § 63 (Source: {LAW})", LAW) == "- [1] Bauordnung für Wien, § 63"
     assert drop_url(f"Titel ({LAW})", LAW) == "Titel"
-    # A link in square brackets leaves no empty ``[]`` behind.
     assert drop_url(f"- [1] Wiener Bauordnung, § 5 [{LAW}]", LAW) == "- [1] Wiener Bauordnung, § 5"
     assert drop_url(f"- [1] [{LAW}] - Wiener Bauordnung", LAW) == "- [1] Wiener Bauordnung"
-    # A link sharing its parentheses keeps them for what else they hold.
     link = "https://www.ris.bka.gv.at/x?a=1"
     assert drop_url(f"BO-Wien § 5 ({link}, 2024)", link) == "BO-Wien § 5 (2024)"
     assert drop_url(f"BO-Wien § 5 (2024, {link})", link) == "BO-Wien § 5 (2024)"

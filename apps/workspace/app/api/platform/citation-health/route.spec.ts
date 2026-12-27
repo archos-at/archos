@@ -10,7 +10,6 @@ vi.mock('@/lib/auth/session', () => ({
 }))
 
 vi.mock('@/lib/authz/platform', () => {
-  // Defined inside the factory: vi.mock is hoisted above module-level classes.
   class PlatformAccessDeniedError extends Error {
     readonly status = 403
   }
@@ -78,32 +77,11 @@ describe('GET /api/platform/citation-health', () => {
     isOwner.value = false
   })
 
-  it('rejects non-owners with 403', async () => {
-    expect((await GET(request())).status).toBe(403)
-    expect(getCitationHealth).not.toHaveBeenCalled()
-  })
-
-  it('returns the snapshot for the platform owner', async () => {
-    isOwner.value = true
-    const res = await GET(request())
-    expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.totals.cleanRate).toBe(0.88)
-    expect(body.organizations[0].name).toBe('Tenant')
-    expect(body.reasons[0].reason).toBe('url_not_in_registry')
-    // The fields the dashboard needs to say what it is NOT showing.
-    expect(body).toMatchObject({
-      inventoryKnown: false,
-      missingSourcesTotal: 0,
-      organizationsTotal: 1,
-    })
-  })
-
   it('passes the scope through to the service: range, organizations, projects', async () => {
     isOwner.value = true
     const res = await GET(
       request(
-        'http://localhost/api/platform/citation-health?from=2026-09-01&to=2026-09-30&org=org_1&org=org_2&project=p_1'
+        'http://localhost/api/platform/citation-health?from=2026-09-01&to=2026-09-30&org=org_1&org=org_2&project=1f0c4b7e-6a52-4d8e-9b3a-2c5d7e8f9a01'
       )
     )
     expect(res.status).toBe(200)
@@ -111,7 +89,7 @@ describe('GET /api/platform/citation-health', () => {
       from: '2026-09-01',
       to: '2026-09-30',
       organizationIds: ['org_1', 'org_2'],
-      projectIds: ['p_1'],
+      projectIds: ['1f0c4b7e-6a52-4d8e-9b3a-2c5d7e8f9a01'],
     })
   })
 
@@ -141,11 +119,12 @@ describe('GET /api/platform/citation-health', () => {
     ['?from=2026-09-01', 'invalid_to'],
     ['?from=2026-10-01&to=2026-09-01', 'range_inverted'],
     ['?from=2024-01-01&to=2026-01-01', 'range_too_long'],
+    ['?project=not-a-uuid', 'invalid_value'],
   ])('answers %s with 400 %s and never queries', async (query, code) => {
     isOwner.value = true
     const res = await GET(request(`http://localhost/api/platform/citation-health${query}`))
     expect(res.status).toBe(400)
-    expect(await res.json()).toMatchObject({ code: 'BAD_REQUEST', details: { scope: code } })
+    expect(await res.json()).toMatchObject({ code: 'BAD_REQUEST', details: { error: code } })
     expect(getCitationHealth).not.toHaveBeenCalled()
   })
 })

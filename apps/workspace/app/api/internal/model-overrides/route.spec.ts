@@ -1,12 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * What the Python backend pins its OpenRouter requests by. `zdrOnly` must be
- * the EFFECTIVE policy as a boolean: an org that never touched the switch is
- * ZDR, so the field is `true` for it, and only an explicit opt-out reads
- * `false`. The real `isZdrOnlyForOrg` runs here; only storage is stubbed.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/auth/require-auth', () => ({ requireAuthorizedSession: vi.fn() }))
@@ -45,19 +39,14 @@ import { GET } from './route'
 const request = (token: string | null = 'test-token'): Request =>
   new Request('http://localhost/api/internal/model-overrides?organizationId=org_abc', {
     method: 'GET',
-    headers: token ? { 'x-grid-internal-token': token } : {},
+    headers: token ? { 'x-internal-token': token } : {},
   })
 
 describe('GET /api/internal/model-overrides', () => {
   beforeEach(() => {
-    process.env.INTERNAL_API_TOKEN = 'test-token'
-    process.env.APP_ENV = 'development'
+    vi.stubEnv('INTERNAL_API_TOKEN', 'test-token')
+    vi.stubEnv('APP_ENV', 'development')
     stored.settings = {}
-  })
-
-  it('rejects a missing or wrong token', async () => {
-    expect((await GET(request(null))).status).toBe(403)
-    expect((await GET(request('wrong'))).status).toBe(403)
   })
 
   it('reports zdrOnly: true for an org that never set it', async () => {

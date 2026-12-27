@@ -1,17 +1,3 @@
-/**
- * The closing debrief (docs/roadmap/office-experience.md, step 3): what a
- * project leaves the office, asked in the close dialog while its memory can
- * still be written. It names the open facts of the fingerprint the ranking
- * reads, offers only the memory other projects search (active decisions and
- * constraints), confirms one so other projects cite it as a person's, records a
- * lesson as a decision, and offers none of that to a reader who may not write
- * the memory.
- *
- * It also shows what the closing extraction read from the documents
- * (docs/design/closed-project-experience.md): the suggested facts, with their
- * evidence, which a person accepts or leaves open, and the source-grounded
- * decisions, which a person confirms or dismisses.
- */
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, test, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@/test-utils'
@@ -33,8 +19,6 @@ const wire = (overrides: Parameters<typeof makeMemoryItem>[0]) => ({
   lastReferencedAt: null,
 })
 
-// Built by the intake's own producer, so the debrief is tested on the shape
-// production stores (a building's answers under `@bldg1`).
 const built = (answers: Record<string, ProjectPrimitiveValue>) =>
   buildIntakeProfile(answers, projectIntakeDefinitionV1, { buildings: [{ id: 'bldg1', name: 'Bauwerk 1' }] })
 
@@ -45,7 +29,6 @@ const profile: ProjectProfile = built({
   'C10@bldg1': ['timber'],
 })
 
-/** A value the closing extraction read from a document, as the profile stores it. */
 const suggestion = (value: ProjectPrimitiveValue, reason: string): ProjectAssumption => ({
   value,
   status: 'unconfirmed',
@@ -112,9 +95,6 @@ describe('ClosingDebrief', () => {
     const debrief = screen.getByTestId('closing-debrief')
     expect(within(debrief).getByText('Niederösterreich')).toBeInTheDocument()
     expect(within(debrief).getByText('Holzbau')).toBeInTheDocument()
-    // Uses and kind of work are open in the briefing; the class is derived, not
-    // the briefing's to fill: two missing. The period is the Steckbrief's, shown
-    // beside the debrief, never counted here.
     expect(within(debrief).getAllByText('open')).toHaveLength(2)
     expect(within(debrief).getByText('open (not set in the brief)')).toBeInTheDocument()
     expect(within(debrief).getByText('2 facts missing')).toBeInTheDocument()
@@ -143,7 +123,7 @@ describe('ClosingDebrief', () => {
     expect(screen.queryByText('Verworfene Variante mit Stahlbeton.')).not.toBeInTheDocument()
   })
 
-  test('names who stands behind each decision as other projects will cite it: Piloti’s own note too', async () => {
+  test('names who stands behind each decision as other projects will cite it: the agent’s own note too', async () => {
     stubFetch({ memory: [...memory, drafted] })
     render(<ClosingDebrief projectId="p1" profile={profile} canWriteMemory />)
 
@@ -161,7 +141,6 @@ describe('ClosingDebrief', () => {
     render(<ClosingDebrief projectId="p1" profile={profile} canWriteMemory />)
 
     await screen.findByText('Kapselung K₂60 mit Gipsfaserplatten, Prüfbericht liegt vor.')
-    // The pinned constraint is already a person's; only the decision asks.
     const confirms = screen.getAllByRole('button', { name: 'Confirm' })
     expect(confirms).toHaveLength(1)
     await userEvent.click(confirms[0])
@@ -269,8 +248,6 @@ describe('ClosingDebrief', () => {
     expect(row).not.toBeNull()
     expect(within(row as HTMLElement).getByText('Suggestion from the documents')).toBeInTheDocument()
     expect(within(row as HTMLElement).getByText('Neubau')).toBeInTheDocument()
-    // Accepting is what makes it an answer, so the fact is still missing until then:
-    // uses and this suggested kind of work.
     expect(within(debrief).getByText('2 facts missing')).toBeInTheDocument()
 
     await userEvent.click(within(row as HTMLElement).getByRole('button', { name: 'Accept' }))
@@ -284,22 +261,20 @@ describe('ClosingDebrief', () => {
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(1))
   })
 
-  test('a suggested Gebäudeklasse keeps its number, and the OIB edition is shown beside the facts', async () => {
+  test('a suggested Gebäudeklasse keeps its number, and Accept writes it on the building it was suggested for', async () => {
     const fetchMock = stubFetch()
     const withSuggestions = {
       ...profile,
       assumptions: {
-        building_class: suggestion(4, 'Baubeschreibung.pdf, S. 3: „Gebäudeklasse 4“'),
-        oib_edition: suggestion('2019', 'Einreichplan.pdf, S. 1: „OIB-Richtlinien 2019“'),
+        'building_class@bldg1': suggestion(4, 'Baubeschreibung.pdf, S. 3: „Gebäudeklasse 4“'),
+        uses: suggestion(['office'], 'Baubeschreibung.pdf, S. 1: „Büros“'),
       },
     }
     render(<ClosingDebrief projectId="p1" profile={withSuggestions} canWriteMemory />)
 
     const debrief = screen.getByTestId('closing-debrief')
-    expect(within(debrief).getAllByText('Suggestion from the documents')).toHaveLength(2)
-    const oibRow = within(debrief).getByText('Einreichplan.pdf, S. 1: „OIB-Richtlinien 2019“').closest('li') as HTMLElement
-    expect(within(oibRow).getByText('OIB edition')).toBeInTheDocument()
-    expect(within(oibRow).getByText('OIB-Richtlinien 2019')).toBeInTheDocument()
+    expect(within(debrief).getAllByText('Suggestion from the documents')).toHaveLength(1)
+    expect(within(debrief).queryByText('Baubeschreibung.pdf, S. 1: „Büros“')).toBeNull()
 
     const classRow = within(debrief).getByText('Baubeschreibung.pdf, S. 3: „Gebäudeklasse 4“').closest('li') as HTMLElement
     expect(within(classRow).getByText('GK 4')).toBeInTheDocument()
@@ -308,7 +283,7 @@ describe('ClosingDebrief', () => {
       '/api/projects/p1/profile/patches',
       expect.objectContaining({
         method: 'POST',
-        body: JSON.stringify({ patch: [{ op: 'add', path: '/facts/building_class', value: 4 }] }),
+        body: JSON.stringify({ patch: [{ op: 'add', path: '/facts/building_class@bldg1', value: 4 }] }),
       })
     )
   })
@@ -343,5 +318,22 @@ describe('ClosingDebrief', () => {
     expect(screen.queryByRole('button', { name: 'Read from the documents' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Accept' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument()
+  })
+})
+
+describe('ClosingDebrief after a failed first load', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  test('drops the load error once a later load worked', async () => {
+    let loads = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url.endsWith('/experience')) return Response.json(EXTRACTED)
+      loads += 1
+      return loads === 1 ? new Response('', { status: 500 }) : Response.json({ items: memory })
+    }))
+    render(<ClosingDebrief projectId="p1" profile={profile} canWriteMemory />)
+    expect(await screen.findByText('The project memory could not be loaded.')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Read from the documents' }))
+    await waitFor(() => expect(screen.queryByText('The project memory could not be loaded.')).not.toBeInTheDocument())
   })
 })

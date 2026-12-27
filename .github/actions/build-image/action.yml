@@ -1,6 +1,7 @@
 name: Build image
 description: >-
-  Build one of the three images (backend, frontend, web) from an entry of the
+  Build one of the images ci/image_inputs.py lists (backend, frontend, web, cms,
+  code-runner, browser-renderer, files, gotenberg) from an entry of the
   plan `ci/image_inputs.py` writes, and push it under its content tag
   `inputs-<hash>` when asked to. The commit's own tags (`sha-<commit>`,
   `latest`) are never set here: CI's publish job adds them once every check on
@@ -8,7 +9,7 @@ description: >-
 
 inputs:
   name:
-    description: backend, frontend or web
+    description: backend, frontend, web, cms, code-runner, browser-renderer, files or gotenberg
     required: true
   context:
     required: true
@@ -36,25 +37,36 @@ inputs:
     description: >-
       "true" (the frontend, on a push) also exports the Dockerfile's
       `sourcemaps` stage, the PostHog source maps the build injected chunk ids
-      into, as the artifact `sourcemaps-frontend` for the Source maps workflow
+      into, as one tar in the artifact `sourcemaps-frontend` for the Source maps workflow
       to upload after CI. The build itself never uploads and needs no key.
+    required: false
+    default: "false"
+  scan:
+    description: >-
+      "true" (the file service) builds the image into the runner's Docker first
+      and fails on a fixable HIGH or CRITICAL finding, before anything is pushed.
+      Needs TRIVY_VERSION in the environment.
+    required: false
+    default: "false"
+  next-cache:
+    description: >-
+      "true" (the frontend) starts `next build` from Turbopack's cache of the
+      last push, the image `<repository>:next-cache` (the Dockerfile's
+      `next-cache-seed` context), and on a push writes this build's cache back
+      to that tag. Warm, the build compiles in seconds instead of two minutes.
     required: false
     default: "false"
 
 runs:
   using: composite
   steps:
-    # No cleanup: removing the builder deletes its state on a runner that is
-    # discarded right after, and took 52s of the frontend image job (the
-    # longest job in a pull request run) on 2026-10-09.
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       with:
         cleanup: false
 
-    # Also needed to build only: the layer cache is read from GHCR.
     - name: Log in to GHCR
-      uses: docker/login-action@81c6f93d4bc991e510b342a00b419b3bb4efc5c6 # v4.7.0
+      uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
       with:
         registry: ghcr.io
         username: ${{ github.actor }}
@@ -67,9 +79,6 @@ runs:
         images: ${{ inputs.registry }}/${{ inputs.repository }}
         tags: type=raw,value=inputs-${{ inputs.hash }}
 
-    # The commit the image is built from, and the arguments that are part of
-    # the image. No PostHog key reaches any build: the frontend injects its
-    # source-map chunk ids offline and the Source maps workflow uploads them.
     - name: Build arguments
       id: args
       shell: bash
@@ -85,23 +94,44 @@ runs:
           echo "EOF"
         } >> "$GITHUB_OUTPUT"
 
-    # Layer cache in GHCR, one `buildcache` tag per image, rather than type=gha:
-    # three mode=max caches (3-5 GB) LRU-evicted each other and every other
-    # cache out of the repository's 10 GB Actions budget, and re-exporting them
-    # through the cache API left publishes hanging for half an hour.
-    #
-    # Written only by a push build. A pull request build reads it and writes
-    # nothing, so a pull request can never put a layer into the cache that the
-    # next publish imports without it appearing in any diff. `mode=max` because
-    # the layer worth reusing is the dependency install in an intermediate
-    # stage; `image-manifest`/`oci-mediatypes` because GHCR rejects the legacy
-    # cache manifest.
-    #
-    # GIT_SHA (set above) is the commit that BUILT the image. An image whose
-    # inputs did not change is not rebuilt, only re-tagged, so a container reports
-    # the commit its code came from, which is the one worth reading in a pilot
-    # report. It is also the PostHog release of the frontend's source maps, so an
-    # error's release is the commit the running container names.
+    - name: Turbopack cache to start from
+      id: seed
+      if: inputs.next-cache == 'true'
+      shell: bash
+      env:
+        CACHE_REF: ${{ inputs.registry }}/${{ inputs.repository }}:next-cache
+      run: |
+        if digest=$(docker buildx imagetools inspect "$CACHE_REF" --format '{{json .Manifest}}' | jq -er .digest); then
+          echo "context=next-cache-seed=docker-image://${CACHE_REF%:next-cache}@$digest" >> "$GITHUB_OUTPUT"
+        else
+          echo "::notice::No Turbopack cache at $CACHE_REF yet: this next build starts cold"
+          mkdir -p "$RUNNER_TEMP/next-cache-empty"
+          echo "context=next-cache-seed=$RUNNER_TEMP/next-cache-empty" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Build for the scan
+      if: inputs.scan == 'true'
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: ${{ inputs.context }}
+        file: ${{ inputs.dockerfile }}
+        target: ${{ inputs.target }}
+        load: true
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        build-args: ${{ steps.args.outputs.list }}
+        build-contexts: ${{ steps.seed.outputs.context }}
+        cache-from: type=registry,ref=${{ inputs.registry }}/${{ inputs.repository }}:buildcache
+
+    - name: Vulnerabilities in the built image (trivy)
+      if: inputs.scan == 'true'
+      shell: bash
+      env:
+        IMAGE: ${{ inputs.registry }}/${{ inputs.repository }}:inputs-${{ inputs.hash }}
+      run: |
+        docker save "$IMAGE" -o scanned-image.tar
+        bash ci/trivy_scan.sh --archive scanned-image.tar
+
     - name: Build${{ inputs.push == 'true' && ' and push' || '' }}
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
@@ -112,12 +142,10 @@ runs:
         tags: ${{ steps.meta.outputs.tags }}
         labels: ${{ steps.meta.outputs.labels }}
         build-args: ${{ steps.args.outputs.list }}
+        build-contexts: ${{ steps.seed.outputs.context }}
         cache-from: type=registry,ref=${{ inputs.registry }}/${{ inputs.repository }}:buildcache
         cache-to: ${{ inputs.push == 'true' && format('type=registry,ref={0}/{1}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', inputs.registry, inputs.repository) || '' }}
 
-    # The same build, stopped at the `sourcemaps` stage and written to a
-    # directory: every layer up to it is in this builder's cache from the step
-    # above, so this takes seconds. Uploaded by .github/workflows/sourcemaps.yml.
     - name: Export the source maps
       if: inputs.export-sourcemaps == 'true'
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -126,6 +154,7 @@ runs:
         file: ${{ inputs.dockerfile }}
         target: sourcemaps
         build-args: ${{ steps.args.outputs.list }}
+        build-contexts: ${{ steps.seed.outputs.context }}
         outputs: type=local,dest=${{ runner.temp }}/sourcemaps
         cache-from: type=registry,ref=${{ inputs.registry }}/${{ inputs.repository }}:buildcache
 
@@ -134,6 +163,18 @@ runs:
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: sourcemaps-frontend
-        path: ${{ runner.temp }}/sourcemaps
+        path: ${{ runner.temp }}/sourcemaps/sourcemaps.tar
         retention-days: 3
         if-no-files-found: error
+
+    - name: Keep Turbopack's cache for the next build
+      if: inputs.next-cache == 'true' && inputs.push == 'true'
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+        context: ${{ inputs.context }}
+        file: ${{ inputs.dockerfile }}
+        target: next-cache
+        build-args: ${{ steps.args.outputs.list }}
+        build-contexts: ${{ steps.seed.outputs.context }}
+        provenance: false
+        outputs: type=image,name=${{ inputs.registry }}/${{ inputs.repository }}:next-cache,push=true,oci-mediatypes=true,compression=zstd,compression-level=1,force-compression=true

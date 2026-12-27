@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-10
+improvements:
+  - >
+    When {productName} is asked about an Anmerkung drawn as a free shape, it
+    now receives the shape as you drew it, not only the rectangle around it.
+    This is the groundwork for answers about exactly the place you outlined.

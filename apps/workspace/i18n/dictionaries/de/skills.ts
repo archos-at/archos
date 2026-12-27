@@ -1,17 +1,32 @@
 import type { en } from '../en'
 
-/**
- * Agent Skills: die Skill-Bibliothek der Organisation, ihr Editor und der
- * „/“-Aufruf im Chat-Composer.
- *
- * Ein Skill weiß nichts über Zeit. Alles, was einen Prompt nach Zeitplan
- * ausführt — samt optional angehängtem Skill und der Ausgabe — steht im
- * Namensraum `jobs`.
- */
 export const skills: typeof en.skills = {
   title: 'Skills',
   subtitle:
-    'Wiederverwendbare Anweisungen, die Ihre Organisation einmal schreibt und danach im Chat mit „/“ aufruft oder an einen Job anhängt. Eine Bearbeitung ändert nie einen Job, der den Skill bereits verwendet — dieser behält seinen gespeicherten Stand.',
+    'Wie Sie, Ihr Büro und Ihre Projekte arbeiten: die Schritte, was zu prüfen ist, was abzugeben ist. {productName} folgt einem Skill, wenn die Arbeit ihn braucht, oder wenn Sie ihn mit „/“ aufrufen. Die Regeln selbst kommen aus dem Wissen des Standorts, nie aus einem Skill.',
+
+  section: {
+    rowActions: 'Aktionen für „{name}“',
+    user: {
+      title: 'Meine Skills',
+      description:
+        'Wie Sie eine Arbeit erledigt haben wollen: die Schritte, was zu prüfen ist, was abzugeben ist. Nur Sie sehen sie, und {productName} folgt ihnen in Ihrer ganzen Arbeit.',
+      empty: 'Noch keine eigenen Skills.',
+    },
+    organization: {
+      title: 'Skills des Büros',
+      description:
+        'Wie das Büro arbeitet, für alle Mitglieder. Ein Skill gleichen Namens einer Person oder eines Projekts gilt vor dem des Büros. Die Regeln selbst kommen aus dem Wissen des Standorts, nie aus einem Skill.',
+      empty: 'Das Büro hat noch keine eigenen Skills.',
+    },
+    project: {
+      title: 'Skills des Projekts',
+      description:
+        'Wie in diesem Projekt gearbeitet wird, für alle darin. Ein Projekt-Skill gilt vor einem persönlichen oder einem des Büros gleichen Namens.',
+      empty: 'Dieses Projekt hat noch keine eigenen Skills.',
+      alsoInReach: 'Außerdem in Verwendung',
+    },
+  },
 
   toolbox: {
     ownHeading: 'Ihre Skills',
@@ -20,15 +35,18 @@ export const skills: typeof en.skills = {
     empty: {
       title: 'Noch keine Skills',
       description:
-        'Schreiben Sie einen für Ihre Organisation. Ein Skill ist ein Name, eine Beschreibung, wann er gilt, und die Anweisung selbst.',
+        'Schreiben Sie einen für sich, Ihr Büro oder dieses Projekt. Ein Skill ist ein Name, eine Beschreibung, wann er gilt, und die Arbeitsweise selbst.',
       action: 'Neuer Skill',
     },
     origin: {
       disabled: 'Ausgeschaltet',
     },
-    scope: {
-      chatOnly: 'Nur Chat-Agent',
-      deepOnly: 'Nur Deep Research',
+    holder: {
+      user: 'Persönlich',
+      organization: 'Büro',
+      project: 'Projekt',
+      platform: 'Von {productName}',
+      shadowedBy: 'Nicht in Verwendung: der Skill gleichen Namens ({holder}) gilt',
     },
     actions: {
       edit: 'Bearbeiten',
@@ -37,23 +55,11 @@ export const skills: typeof en.skills = {
       enabledAria: 'Skill „{name}“ in dieser Organisation verwenden',
       openAria: 'Skill „{name}“ öffnen',
     },
-    /** Filtert die ganze Seite nach Name oder Beschreibung. */
-    search: {
-      label: 'Skills durchsuchen',
-      placeholder: 'Skills durchsuchen…',
-      noMatches: 'Kein Skill passt zu „{query}“.',
-      showAll: 'Alles zeigen',
-    },
-    /** Kategorie-Überschriften in beiden Hälften der Seite. */
-    category: {
-      unsortedHeading: 'Unsortiert',
-    },
-    /** Die eigene Kategorie-Ordnung — anlegen, umbenennen, entfernen. */
     categories: {
       button: 'Kategorien',
       title: 'Kategorien ordnen',
       description:
-        'Kategorien gruppieren den Skills-Tab. Eine entfernte Kategorie entfernt nie die Skills darauf — sie fallen zurück auf unsortiert.',
+        'Die Kategorie eines Skills steht in seinen Details. Eine entfernte Kategorie entfernt nie die Skills darauf — sie fallen zurück auf unsortiert.',
       newPlaceholder: 'Neuer Kategoriename…',
       create: 'Kategorie anlegen',
       nameLabel: 'Name',
@@ -75,7 +81,6 @@ export const skills: typeof en.skills = {
     },
   },
 
-  /** Die Skill-Schublade — dieselbe Karte, aufgeklappt. */
   drawer: {
     close: 'Details schließen',
     categoryLabel: 'Kategorie',
@@ -92,8 +97,6 @@ export const skills: typeof en.skills = {
     originClone: 'Geklont von „{name}“',
       goneTitle: 'Nicht gefunden',
       gone: 'Dieser Skill steht nicht auf dieser Seite. Der Link ist möglicherweise veraltet, oder der Skill wurde gelöscht.',
-      /** Die Überschrift, solange ein Deep Link noch geprüft wird — kein Befund. */
-      loadingTitle: 'Wird geladen',
   },
 
   curated: {
@@ -111,7 +114,6 @@ export const skills: typeof en.skills = {
   },
 
   editor: {
-    /** Schließen mit ungespeicherten Eingaben: Escape, Tippen daneben, Abbrechen und das Kreuz fragen alle dasselbe. */
     discardTitle: 'Änderungen verwerfen?',
     discardBody: 'Ihre Eingaben zu diesem Skill gehen verloren.',
     discardConfirm: 'Verwerfen',
@@ -178,6 +180,7 @@ export const skills: typeof en.skills = {
     nameHint: 'Kleinbuchstaben und Bindestriche. Genau so rufen Sie den Skill im Chat mit „/“ auf.',
     nameRequired: 'Ein Name ist erforderlich.',
     nameTooLong: 'Skill-Namen sind höchstens 64 Zeichen lang.',
+    nameTaken: 'Dieser Name ist schon vergeben. Bitte wählen Sie einen anderen.',
     nameInvalid:
       'Skill-Namen bestehen aus Kleinbuchstaben a–z/0–9, getrennt durch einzelne Bindestriche (keine führenden, endenden oder doppelten Bindestriche).',
     descriptionLabel: 'Beschreibung',
@@ -186,6 +189,7 @@ export const skills: typeof en.skills = {
       'Ein Satz. Was der Skill tut, in den Worten, die Ihre Kolleginnen tippen. Der Agent liest nur diese Zeile, bevor er entscheidet, ob er den Rest lädt.',
     descriptionRequired: 'Eine Beschreibung ist erforderlich.',
     descriptionTooLong: 'Beschreibungen sind höchstens 1024 Zeichen lang.',
+    descriptionTag: 'Beschreibungen dürfen keinen Text in spitzen Klammern enthalten, etwa „<Plankopf>“.',
     bodyLabel: 'Anweisung',
     bodyPlaceholder: 'Die vollständige Anweisung, die der Agent bei diesem Skill befolgt.',
     bodyHint:
@@ -210,18 +214,6 @@ export const skills: typeof en.skills = {
       split: 'Text und Vorschau',
       preview: 'Nur Vorschau',
       fullscreen: 'Vollbild',
-    },
-    agents: {
-      heading: 'Verfügbarkeit',
-      hint: 'Welche Agenten diesen Skill verwenden dürfen. Standard: beide.',
-      chat: {
-        label: 'Chat-Agent',
-        hint: 'Beantwortet Fragen im Chat. Hier rufen Sie den Skill mit „/“ auf.',
-      },
-      deep: {
-        label: 'Deep-Research-Agent',
-        hint: 'Führt die ausführliche Recherche im Hintergrund aus und schreibt den Bericht.',
-      },
     },
     raw: {
       heading: 'Erweitert: SKILL.md direkt bearbeiten',
@@ -277,7 +269,6 @@ export const skills: typeof en.skills = {
     deleteConfirm: 'Skill löschen',
   },
 
-  // Die `/`-Aufrufoberfläche im Chat-Eingabefeld.
   composer: {
     picker: {
       resultsAria: 'Verfügbare Skills',

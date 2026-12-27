@@ -1,0 +1,22 @@
+---
+# area: agents
+# date: 2026-12-23
+improvements:
+  - >
+    You can now sign in to more connectors without entering a client ID first.
+  - >
+    When you remove a connector of the office, the dialog now says that each person's access in the connected app
+    stays until they end it there.
+fixes:
+  - >
+    When a connected app has ended your sign-in, the connector now asks you to sign in again. It used to go on saying
+    "Signed in" while nothing worked.
+  - >
+    A connector for an app without a sign-in page now asks for the key you get there. It used to ask for a client ID.
+  - >
+    When signing in to a connector does not work, the page now says why, for example that the client ID or the secret
+    is wrong. If you said no there by mistake, you can go back and say yes.
+security:
+  - >
+    Members who do not manage an office connector, and the agent, now see only the origin of its address, because the
+    path can hold a key as well.

@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-10-08
 fixes:
   - >
     A document that could not be made searchable, or that is still being read,

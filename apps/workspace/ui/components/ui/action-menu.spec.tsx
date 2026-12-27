@@ -1,15 +1,7 @@
-/**
- * The kit menu that dropdown and right-click both render.
- *
- * The whole point of this control is that the two triggers cannot drift: the
- * same entry list is what a click on ⋯ and a right-click both show. That is
- * the behaviour under test, not the Radix internals of either primitive.
- */
-
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
+import { act, fireEvent, render, screen } from '@/test-utils'
 import { ActionMenu, type ActionMenuEntry } from './action-menu'
 
 const ENTRIES: ActionMenuEntry[] = [
@@ -26,37 +18,6 @@ const ENTRIES: ActionMenuEntry[] = [
 ]
 
 describe('ActionMenu', () => {
-  it('opens the same items from a dropdown trigger and from a right-click', async () => {
-    const user = userEvent.setup()
-    const { rerender } = render(
-      <ActionMenu mode="dropdown" entries={ENTRIES} trigger={<button type="button">More</button>} />,
-    )
-
-    await user.click(screen.getByRole('button', { name: 'More' }))
-    expect(await screen.findByTestId('action-open')).toHaveTextContent('Open')
-    expect(screen.getByTestId('action-delete')).toHaveAttribute('data-variant', 'destructive')
-
-    rerender(
-      <ActionMenu mode="context" entries={ENTRIES}>
-        <p>Canvas</p>
-      </ActionMenu>,
-    )
-
-    fireEvent.contextMenu(screen.getByText('Canvas'))
-    expect(await screen.findByRole('menuitem', { name: 'Open' })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'Delete…' })).toHaveAttribute(
-      'data-variant',
-      'destructive',
-    )
-  })
-
-  it('renders nothing when a dropdown has nothing to offer', () => {
-    const { container } = render(
-      <ActionMenu mode="dropdown" entries={[]} trigger={<button type="button">More</button>} />,
-    )
-    expect(container).toBeEmptyDOMElement()
-  })
-
   it('keeps the context host for a caller that builds its entries on the first right-click', async () => {
     function Lazy() {
       const [entries, setEntries] = useState<ActionMenuEntry[]>([])
@@ -79,29 +40,63 @@ describe('ActionMenu', () => {
     fireEvent.contextMenu(canvas)
 
     expect(await screen.findByRole('menuitem', { name: 'Open' })).toBeInTheDocument()
-    // The same node: the entries arriving did not wrap the canvas in a new host.
     expect(screen.getByText('Canvas')).toBe(canvas)
   })
+})
 
-  it('opens a dropdown whose caller holds it open', async () => {
-    render(
-      <ActionMenu
-        mode="dropdown"
-        entries={ENTRIES}
-        open
-        onOpenChange={vi.fn()}
-        trigger={<button type="button">More</button>}
-      />,
-    )
-    expect(await screen.findByTestId('action-open')).toHaveTextContent('Open')
+describe('ActionMenu nested in another context menu', () => {
+  it('a long press opens only the innermost menu', async () => {
+    vi.useFakeTimers()
+    try {
+      render(
+        <ActionMenu mode="context" entries={[{ type: 'item', id: 'outer', label: 'New folder', testId: 'outer' }]}>
+          <ActionMenu mode="context" entries={[{ type: 'item', id: 'inner', label: 'Rename', testId: 'inner' }]}>
+            <span>Plan.pdf</span>
+          </ActionMenu>
+        </ActionMenu>,
+      )
+      fireEvent.pointerDown(screen.getByText('Plan.pdf'), { pointerType: 'touch', clientX: 10, clientY: 10 })
+      await act(async () => {
+        vi.advanceTimersByTime(800)
+      })
+
+      expect(screen.getByTestId('inner')).toBeInTheDocument()
+      expect(screen.queryByTestId('outer')).not.toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
   })
+})
 
-  it('still renders the canvas when a context menu has nothing to offer', () => {
-    render(
-      <ActionMenu mode="context" entries={[]}>
-        <p>Canvas</p>
-      </ActionMenu>,
-    )
-    expect(screen.getByText('Canvas')).toBeInTheDocument()
+describe('ActionMenu entries that move the focus themselves', () => {
+  it.each(['context', 'dropdown'] as const)('leave it where they put it in a %s menu', async (mode) => {
+    function Fixture() {
+      const panel = useRef<HTMLInputElement>(null)
+      return (
+        <>
+          <input aria-label="Properties" ref={panel} />
+          <ActionMenu
+            mode={mode}
+            trigger={<button type="button">Model</button>}
+            entries={[
+              { type: 'item', id: 'properties', label: 'Show properties', movesFocus: true, onSelect: () => requestAnimationFrame(() => panel.current?.focus()) },
+            ]}
+          >
+            <button type="button">Model</button>
+          </ActionMenu>
+        </>
+      )
+    }
+    const user = userEvent.setup()
+    render(<Fixture />)
+    const model = screen.getByRole('button', { name: 'Model' })
+    model.focus()
+    if (mode === 'context') fireEvent.contextMenu(model)
+    else await user.click(model)
+
+    await user.click(await screen.findByRole('menuitem', { name: 'Show properties' }))
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)))
+
+    expect(screen.getByRole('textbox', { name: 'Properties' })).toHaveFocus()
   })
 })

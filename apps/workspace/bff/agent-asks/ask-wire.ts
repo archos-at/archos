@@ -1,84 +1,95 @@
-/**
- * The contract of a question another agent asks Piloti (ADR-0124): the routes
- * under `/api/agent-asks`, the MCP operations in
- * `lib/agent-api/catalog/consult.ts`, and the A2A door (`lib/a2a/`) all read
- * it from here. Pure: no database, no service (`lib/api/wire-modules.spec.ts`).
- *
- * The states are the A2A task states (specification 1.0, `TaskState`),
- * lowercase, so a task's state needs no translation table: `submitted` (the
- * question is recorded, the turn not yet started), `working`, and the four
- * terminal ones. Piloti never asks back mid-turn (`ask_user` refuses on a
- * headless turn), so `input-required` does not occur.
- */
-
+import type { PageRegion } from '@/shared/page-region'
 import { z } from 'zod'
-import { defineLifecycle } from '@/shared/lifecycle/define-lifecycle'
 import { conversationIdSchema } from '@/lib/session-documents/conversation-id'
 import { PRODUCT_NAME } from '@/lib/brand'
+import { pagePointSchema, spansAnArea } from '@/lib/annotations/measure-shapes'
+import type { AskState } from './ask-states'
 import type { SOURCE_KINDS } from '@/shared/vocabularies.generated'
+
+export * from './ask-states'
 
 type SourceKind = (typeof SOURCE_KINDS)[number]
 
-export const ASK_STATES = ['submitted', 'working', 'completed', 'canceled', 'failed', 'rejected'] as const
-export type AskState = (typeof ASK_STATES)[number]
-
-/**
- * An ask's lifecycle (ADR-0179), the A2A task's: submitted, working once its
- * turn runs, then one final word. An ask may end before it was ever marked
- * working (a cancel, the start's own refusal, a turn that errors at once).
- * `canceled` is A2A's spelling.
- */
-export const ASK_LIFECYCLE = defineLifecycle<AskState, 'start' | 'complete' | 'cancel' | 'fail' | 'reject'>({
-  id: 'agent-ask',
-  initial: 'submitted',
-  states: {
-    submitted: { on: { start: 'working', complete: 'completed', cancel: 'canceled', fail: 'failed', reject: 'rejected' } },
-    working: { on: { complete: 'completed', cancel: 'canceled', fail: 'failed', reject: 'rejected' } },
-    completed: { type: 'final' },
-    canceled: { type: 'final' },
-    failed: { type: 'final' },
-    rejected: { type: 'final' },
-  },
-})
-
-/** The states an ask never leaves. */
-export const TERMINAL_ASK_STATES: ReadonlySet<AskState> = new Set<AskState>(ASK_LIFECYCLE.finalStates)
-
-export const isTerminalAskState = (state: AskState): boolean => TERMINAL_ASK_STATES.has(state)
-
-/**
- * The agent-catalog operations that ask Piloti. The recursion lock names them:
- * Piloti's own door never files one as a proposal and never applies one
- * (`lib/proposals/operation-applier.ts`), so a turn cannot ask Piloti again.
- */
 export const AGENT_ASK_OPERATIONS = ['agent-ask-create', 'agent-ask-get', 'agent-ask-cancel'] as const
 
 export const isAgentAskOperation = (name: string): boolean =>
   (AGENT_ASK_OPERATIONS as readonly string[]).includes(name)
 
-/** The longest question an agent may send: a long brief, not a document (attach those to the project). */
 export const MAX_QUESTION_CHARS = 8_000
 
-/** How long the asking request waits for the answer before it answers `working` and the agent polls. */
 export const ASK_WAIT_SECONDS = 40
 
-/**
- * The chat turn's own clock (`CHAT_TURN_DEADLINE_SECONDS` in
- * `apps/agent-host/src/agent_host/chat_socket.py`): a turn still running then is
- * ended `failed` by the socket, which reports it. `ask-wire.spec.ts` holds the two equal.
- */
 export const CHAT_TURN_DEADLINE_SECONDS = 2_700
 
-/** What the outcome notice of a turn that ran out of time may take to arrive: its retries (`internal_retry.py`). */
 const OUTCOME_NOTICE_GRACE_SECONDS = 120
 
-/**
- * How long an ask may stay open before it is ended `failed` when it is next read:
- * the turn's outcome notice was lost (a replica died mid-turn). The turn's own
- * deadline and the notice's grace, so an ask is never ended while its turn may
- * still answer, and never outlives it; `AGENT_ASK_MAX_SECONDS` overrides it.
- */
 export const DEFAULT_ASK_MAX_SECONDS = CHAT_TURN_DEADLINE_SECONDS + OUTCOME_NOTICE_GRACE_SECONDS
+
+export const MAX_OUTLINE_POINTS = 64
+
+export const askRegionSchema = z
+  .object({
+    page: z.number().int().min(1).describe('The page, from 1.'),
+    points: z
+      .array(pagePointSchema)
+      .min(3)
+      .max(MAX_OUTLINE_POINTS)
+      .refine(spansAnArea, 'The outline has no area: its points lie on one line.')
+      .describe(
+        'The place as an outline: [x, y] shares of the page from 0 to 1, origin top left, in drawing order. ' +
+          'A box is its four corners.',
+      ),
+  })
+  .strict()
+
+export const askElementSchema = z
+  .object({
+    globalId: z
+      .string()
+      .regex(/^[0-9A-Za-z_$]{22}$/, 'An IFC GlobalId has 22 characters.')
+      .describe('Its IFC GlobalId, from bim-model-query or an earlier answer.'),
+  })
+  .strict()
+
+export const askPassageSchema = z
+  .object({
+    text: z
+      .string()
+      .trim()
+      .min(1)
+      .max(2000)
+      .describe('The passage, word for word as the document has it, at most 2000 characters.'),
+  })
+  .strict()
+
+export const askFocusSchema = z
+  .object({
+    documentId: z.guid().describe('The document the question is about, from document-list or workspace-search.'),
+    region: askRegionSchema
+      .optional()
+      .describe(
+        'A place on one of its pages: the answer looks at that place cropped from the page first, and is about ' +
+          'what lies within it. Omit to ask about the whole document.',
+      ),
+    element: askElementSchema
+      .optional()
+      .describe(
+        'An element of the document when it is an IFC model: the answer reads that element from the model first ' +
+          'and is about it. Not with region.',
+      ),
+    passage: askPassageSchema
+      .optional()
+      .describe(
+        'A passage of the document when it is a text file (Markdown, CSV, plain text): the answer is about that ' +
+          'passage. Not with region or element.',
+      ),
+  })
+  .strict()
+  .refine(
+    (focus) => [focus.region, focus.element, focus.passage].filter(Boolean).length <= 1,
+    'Name one place: a region on a page, an element of a model or a passage of a text, not two.',
+  )
+export type AskFocus = z.infer<typeof askFocusSchema>
 
 export const createAskSchema = z
   .object({
@@ -93,11 +104,25 @@ export const createAskSchema = z
       .guid()
       .optional()
       .describe('The project ' + PRODUCT_NAME + ' should answer in, from project-list. Omit for the office as a whole.'),
+    personal: z
+      .boolean()
+      .optional()
+      .describe(
+        'Where a new conversation without a project starts: on the person’s personal side (default), where they find it ' +
+          'in the app and the answer may draw on their own shelf, or with false on no side, listed nowhere. ' +
+          'Ignored with a projectId or a conversationId.',
+      ),
     conversationId: conversationIdSchema
       .optional()
       .describe(
-        'Continue an earlier ask: its conversationId, from agent-ask-create or agent-ask-get. ' +
+        'Continue an earlier ask: its conversationId, from agent-ask `act: ask` or agent-ask-get. ' +
           PRODUCT_NAME + ' then sees the earlier questions and answers. Omit to start a new conversation.',
+      ),
+    focus: askFocusSchema
+      .optional()
+      .describe(
+        'The document, and a place on it, the question is about. Without projectId or conversationId the ask ' +
+          'runs in the document’s project.',
       ),
     waitSeconds: z
       .number()
@@ -114,7 +139,7 @@ export const createAskSchema = z
 export type CreateAskRequest = z.infer<typeof createAskSchema>
 
 export const askParamsSchema = z.object({
-  id: z.guid().describe('The ask id, from agent-ask-create.'),
+  id: z.guid().describe('The ask id, from agent-ask `act: ask`.'),
 })
 
 export const getAskQuerySchema = z
@@ -125,12 +150,11 @@ export const getAskQuerySchema = z
       .min(0)
       .max(ASK_WAIT_SECONDS)
       .optional()
-      .describe(`Wait up to this many seconds (at most ${ASK_WAIT_SECONDS}) for the answer before returning.`),
+      .describe(`How long to wait for the answer before returning, at most ${ASK_WAIT_SECONDS} s (the default); 0 reads the ask as it is now.`),
   })
   .strict()
 export type GetAskQuery = z.infer<typeof getAskQuerySchema>
 
-/** A document Piloti filed while it answered: the A2A artifact beside the answer. */
 export interface AskDocument {
   documentId: string
   versionId: string
@@ -139,61 +163,54 @@ export interface AskDocument {
   contentType: string | null
 }
 
-/**
- * One source the answer cites: a document, and the page when the citation names
- * one. `documentId` is the answer's own document identity (what its citations
- * group on), not a workspace document id. `url` opens the cited page in Piloti
- * for the asker (the UI's `?cite=` link on their conversation), or is the
- * outbound address of a web or RIS source. `kind` says which it is, so a caller
- * tells law read at its source from a web page without parsing an id.
- */
 export interface AskSource {
   documentId: string
+  storedDocumentId?: string
   name: string
   page?: number
-  /** The clause within the document the citation names, when it names one. */
   clause?: string
-  /** What kind of source it is: building law, the office's or the project's own document, a web page, or a measurement. */
   kind: SourceKind
   url: string
-  /** The reference line in the citation form of the office's country (`citation-style-get`). */
   citation: string
+  binding?: string
+  numbers?: number[]
+  /** The passage as the source prints it; left out for a licensed copy. */
+  quote?: string
+  /** Where the passage stands on its page, as shares of the page. */
+  regions?: PageRegion[]
 }
 
-/** How far the answer rests on its sources, as the answer stored it (ADR-0125). */
+export interface AskDoubt {
+  statement: string
+  reason: string
+}
+
 export interface AskConfidence {
   level: 'low' | 'medium' | 'high'
-  /** Why, in one sentence. */
   reason?: string
-  /** Set when a guard lowered the level; the guard's code. */
   cappedReason?: string
-  /** A search ran and found nothing: the answer is Piloti's own knowledge, not a document's. */
   lookupFoundNothing?: true
 }
 
-/** What the answer's message stores about its grounding. Each key is absent where the message has none. */
 export interface AskAnswerEvidence {
   sources?: AskSource[]
   confidence?: AskConfidence
+  confidencePending?: true
+  doubts?: AskDoubt[]
+  conditionsNotMentioned?: AskDoubt[]
 }
 
-/** What every ask route answers. */
 export interface AskView {
   id: string
-  /** The person's own thread the turn ran in; pass it back to continue (A2A `contextId`). */
   conversationId: string
   projectId: string | null
   state: AskState
-  /** The question as it was asked (the person's message in the thread). */
   question: string | null
-  /** Why it failed or was rejected. */
   reason: string | null
-  /** Piloti's answer, once `completed`; `text` is plain Markdown (`answer-text.ts`), not the chat's dialect. */
-  answer: ({ messageId: string; text: string } & AskAnswerEvidence) | null
+  answer: ({ messageId: string; text: string; drawnCards?: Record<string, unknown>[] } & AskAnswerEvidence) | null
   documents: AskDocument[]
   createdAt: string
   updatedAt: string
   endedAt: string | null
-  /** While not terminal: how long to wait before asking again with agent-ask-get. */
   pollAfterSeconds: number | null
 }

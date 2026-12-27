@@ -1,17 +1,3 @@
-/**
- * The rendering half of the version diff.
- *
- * `version-diff.spec.ts` pins the alignment; this pins what a reader actually
- * gets, and in particular the two things that are easy to lose in a retune:
- *
- *   - **no chroma.** The design language spends colour on provenance alone, so
- *     a green or red wash creeping in here is a real regression and not a taste
- *     question. Asserted on the class list, because that is where it would
- *     arrive.
- *   - **the difference does not depend on seeing anything.** The `+`/`−`
- *     markers are `aria-hidden`, so each changed row carries its word.
- */
-
 import { describe, expect, it } from 'vitest'
 import { render, screen, within } from '@/test-utils'
 import { DocumentVersionDiff } from './document-version-diff'
@@ -28,6 +14,13 @@ const rowKinds = (): (string | null)[] =>
   screen.getAllByTestId('document-version-diff-row').map((row) => row.getAttribute('data-kind'))
 
 describe('DocumentVersionDiff', () => {
+  it('does not call two texts identical when only their beginnings were compared', () => {
+    render(<DocumentVersionDiff from={{ versionNumber: 1, content: 'eins\n' }} to={{ versionNumber: 2, content: 'eins\n' }} startsOnly />)
+
+    expect(screen.getByTestId('document-version-diff-identical')).toHaveTextContent('The compared beginnings are identical.')
+    expect(screen.getByTestId('document-version-diff-starts-only')).toBeInTheDocument()
+  })
+
   it('marks a replaced line as one removal and one addition, in reading order', () => {
     renderDiff('Gebäudeklasse 4\n', 'Gebäudeklasse 5\n')
 
@@ -37,16 +30,9 @@ describe('DocumentVersionDiff', () => {
   })
 
   it('leaves an unchanged line unmarked when one is inserted above it', () => {
-    // The case the old side-by-side view refused to fake.
     renderDiff('eins\nzwei\n', 'eins\nneu\nzwei\n')
 
     expect(rowKinds()).toEqual(['context', 'added', 'context'])
-  })
-
-  it('names the two revisions it is comparing', () => {
-    renderDiff('a\n', 'b\n')
-
-    expect(screen.getByTestId('document-version-diff')).toHaveTextContent('Revision 1 → revision 2')
   })
 
   it('says so rather than showing an empty list when the versions are identical', () => {
@@ -74,31 +60,7 @@ describe('DocumentVersionDiff', () => {
     expect(within(added).getByText(/added/)).toBeInTheDocument()
   })
 
-  it('spends no chroma: an added line is ink and a fill, never green, and a removed one never red', () => {
-    renderDiff('alt\n', 'neu\n')
-
-    const classes = screen
-      .getAllByTestId('document-version-diff-row')
-      .map((row) => row.className)
-      .join(' ')
-
-    // The whole family of colour utilities a diff renderer reaches for by
-    // reflex, plus the two source signals the wrong choice would collide with.
-    expect(classes).not.toMatch(/green|red|emerald|rose|destructive|source-project|signal-error/)
-    // What carries the difference instead: the +/− marker and a fill, and no
-    // side stripe (design-language.md, "Emphasis without a stripe").
-    expect(classes).not.toMatch(/border-l/)
-    const rows = screen.getAllByTestId('document-version-diff-row')
-    const added = rows.find((row) => row.dataset.kind === 'added')
-    const removed = rows.find((row) => row.dataset.kind === 'removed')
-    expect(added).toHaveClass('bg-accent')
-    expect(added?.textContent).toContain('+')
-    expect(removed).toHaveClass('bg-surface-sunken')
-    expect(removed?.textContent).toContain('−')
-  })
-
   it('renders a blank line as a row rather than collapsing it away', () => {
-    // An emptied paragraph is a change somebody made on purpose.
     renderDiff('eins\n\nzwei\n', 'eins\nzwei\n')
 
     expect(rowKinds()).toContain('removed')

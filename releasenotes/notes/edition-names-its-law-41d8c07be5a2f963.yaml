@@ -1,0 +1,7 @@
+---
+# area: agents
+# date: 2026-12-17
+fixes:
+  - >
+    Asked which edition of a guideline applied on a day, ARCHOS now also names the law that makes it binding, for
+    example the building ordinance and its section. Before, it named the edition and the date only.

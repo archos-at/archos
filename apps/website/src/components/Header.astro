@@ -117,6 +117,15 @@ const hasMenu = links.length > 0 || Boolean(login);
 </header>
 
 <script>
+  const header = document.querySelector<HTMLElement>('.ui-header');
+  const footer = document.querySelector<HTMLElement>('.ui-footer');
+  if (header && footer) {
+    new IntersectionObserver((entries) => {
+      if (entries[entries.length - 1].isIntersecting) header.dataset.theme = footer.dataset.theme;
+      else delete header.dataset.theme;
+    }, { rootMargin: '0px 0px -100% 0px' }).observe(footer);
+  }
+
   // Closes the mobile menu when a link in it is followed (ported from the reference site).
   document.querySelectorAll<HTMLDetailsElement>('.ui-mnav').forEach((menu) => {
     // Escape closes the open menu and puts focus back on its button.

@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+fixes:
+  - |
+    Einpassen frames what a horizontal cut leaves visible, so a storey cut in 3D sits in the middle of the view instead of low under the hidden roof.

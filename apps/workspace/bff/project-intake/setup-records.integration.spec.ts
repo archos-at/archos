@@ -1,11 +1,11 @@
+// @disk-inputs: ../../configs/knowledge-packs/at-setup.json
 /**
  * @vitest-environment node
  *
  * The readers read released records (country-as-data, step 3), against a REAL
  * Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/project-intake/setup-records.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/project-intake/setup-records.integration.spec.ts
  *
  * The three countries of `setup-countries.fixtures.ts` (Austria's pack as an
  * operator proposes it, a synthetic Germany and Switzerland) are stored and
@@ -21,6 +21,7 @@ import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { publishedRequest } from '@/lib/base-knowledge/platform/testing/lifecycle'
 import { proposedRecordSchema } from '@/lib/base-knowledge/platform/wire'
+import { insertOfficeRuleset } from '@/lib/base-knowledge/store/testing/office-ruleset'
 import { rulesetValuesSchema, type RulesetValues } from '@/lib/base-knowledge/wire/ruleset'
 import { projectIntakeDefinitionV1 } from '@/lib/project-profile/intake-definition'
 import { AT_SETUP_RECORDS } from './at-setup.fixtures'
@@ -30,7 +31,6 @@ import { computeNeeds } from './needs'
 import { GERMAN_RECORDS, SWISS_RECORDS, placedProfile } from './setup-countries.fixtures'
 import { hasSetupRecords, setupScopeOf, subdivisionTerritories } from './setup-scope'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
 vi.mock('@/lib/knowledge/service', () => ({
   reingestKnowledgeBaseDocuments: async () => ({ status: 'pending', queued: [], unknown: [], message: '' }),
@@ -39,16 +39,12 @@ vi.mock('@/lib/knowledge/service', () => ({
 
 const url = process.env.TEST_DATABASE_URL
 const RUN = Date.now().toString(36)
-/** An office of the three countries: its own records, read as the office reads any record. */
 const ORG = `org_setup_${RUN}`
-/** An office with nothing published for it. */
 const EMPTY = `org_setup_${RUN}_empty`
-/** Home XA: entitled to the platform's synthetic country. */
 const XA_OFFICE = `org_setup_${RUN}_xa`
 const USER = 'user_setup'
 const ON = '2026-11-10'
 
-/** Austria's classification and Germany's, as the fixtures hold them, retargeted to the synthetic country. */
 function syntheticCountry(): RulesetValues[] {
   return GERMAN_RECORDS.map(({ values }) => {
     const territoryIds = ['XA']
@@ -61,19 +57,17 @@ function syntheticCountry(): RulesetValues[] {
 
 describe.skipIf(!url)('the setup readers against Postgres', () => {
   let readSetupRecords: typeof import('./setup-records').readSetupRecords
-  let insertOfficeRuleset: typeof import('@/lib/base-knowledge/store/rulesets').insertOfficeRuleset
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
   let withPlatformAccess: typeof import('@/lib/db/tenant-context').withPlatformAccess
   let db: ReturnType<typeof import('@/lib/db').getDb>
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
     db = (await import('@/lib/db')).getDb()
     readSetupRecords = (await import('./setup-records')).readSetupRecords
-    insertOfficeRuleset = (await import('@/lib/base-knowledge/store/rulesets')).insertOfficeRuleset
     for (const [organizationId, home] of [
       [ORG, 'AT'],
       [EMPTY, 'AT'],
@@ -107,7 +101,6 @@ describe.skipIf(!url)('the setup readers against Postgres', () => {
     expect(read.map((record) => record.values.purpose).sort()).toEqual(
       [...AT_SETUP_RECORDS, ...GERMAN_RECORDS, ...SWISS_RECORDS].map((record) => record.values.purpose).sort()
     )
-    // Not the array the specs inject: a stored record has the database's id.
     expect(read.every((record) => !record.id.startsWith('test:') && !record.id.startsWith('ruleset:'))).toBe(true)
     expect(subdivisionTerritories(read, ON)).toMatchObject({ vienna: 'AT-9', bavaria: 'DE-BY', zurich: 'CH-ZH' })
   })
@@ -138,11 +131,10 @@ describe.skipIf(!url)('the setup readers against Postgres', () => {
     const profile = placedProfile({ country: 'at', federal_state: 'vienna', ...building })
     const fromDatabase = deriveAll(profile, projectIntakeDefinitionV1, { records })
     expect(fromDatabase[0]).toMatchObject({ citation: expect.stringMatching(/^OIB-Richtlinien/) })
-    // The same project reads no class while Austria's records are not published for the office.
     expect(deriveAll(profile, projectIntakeDefinitionV1, { records: await readSetupRecords(EMPTY) })).toEqual([])
   })
 
-  it('reads nothing where nothing is published, and says so rather than inventing Austria', async () => {
+  it('reads nothing where nothing is published, rather than inventing Austria', async () => {
     const records = await readSetupRecords(EMPTY)
     expect(records).toEqual([])
     expect(hasSetupRecords(records, 'AT', ON)).toBe(false)
@@ -153,10 +145,13 @@ describe.skipIf(!url)('the setup readers against Postgres', () => {
     const entitled = await readSetupRecords(XA_OFFICE)
     expect(hasSetupRecords(entitled, 'XA', ON)).toBe(true)
     expect(subdivisionTerritories(entitled, ON)).toMatchObject({ xanadu_north: 'XA-N' })
-    // Positive control above; another office (home AT) does not read XA's records.
     const other = await readSetupRecords(EMPTY)
     expect(hasSetupRecords(other, 'XA', ON)).toBe(false)
     const chain = (await scopeOf({ country: 'xa', federal_state: 'xanadu_north' }, XA_OFFICE)).chain
     expect(chain).toEqual(['XA-N', 'XA'])
+    const building = { 'building_type@bldg1': 'building', 'storeys_above_ground@bldg1': 3 }
+    const profile = placedProfile({ country: 'xa', federal_state: 'xanadu_north', ...building })
+    expect(deriveAll(profile, projectIntakeDefinitionV1, { records: entitled })[0]).toMatchObject({ value: 3, missing: [] })
+    expect(deriveAll(profile, projectIntakeDefinitionV1, { records: other })).toEqual([])
   })
 })

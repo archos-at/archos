@@ -1,4 +1,6 @@
 ---
+# area: answers
+# date: 2026-09-09
 fixes:
   - >
     Sources under an answer no longer appear twice when the answer names a

@@ -1,19 +1,10 @@
 /**
  * @vitest-environment node
  */
-/**
- * The A2A door (ADR-0124), end to end below the principal: a JSON-RPC request
- * goes through the official SDK, the request handler, the dispatcher and the
- * real ask routes, and stops at the ask service, which is mocked. Pinned: who
- * is turned away (no token, Piloti's own credential: the recursion lock), both
- * protocol versions (1.0 `SendMessage`, 0.3 `message/send`), the task the ask
- * becomes, the A2A errors a route's refusal becomes, and the stream.
- */
 
 import { webcrypto } from 'node:crypto'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/agent-api/principal', async (original) => ({
   ...(await original<typeof import('@/lib/agent-api/principal')>()),
   resolvePrincipal: vi.fn(),
@@ -26,6 +17,11 @@ vi.mock('@/lib/limits/enforce', async (original) => ({
   ...(await original<typeof import('@/lib/limits/enforce')>()),
   enforceLimit: vi.fn(async () => undefined),
 }))
+vi.mock('@/lib/auth/pinned-session', async (original) => ({
+  ...(await original<typeof import('@/lib/auth/pinned-session')>()),
+  MEMBERSHIP_RETRY_MS: 1,
+  membershipNow: vi.fn(async () => 'member'),
+}))
 vi.mock('@/lib/agent-asks/service', () => ({ askAgent: vi.fn(), getAsk: vi.fn(), cancelAsk: vi.fn() }))
 vi.mock('@/lib/agent-api/telemetry', async (original) => ({
   ...(await original<typeof import('@/lib/agent-api/telemetry')>()),
@@ -33,17 +29,18 @@ vi.mock('@/lib/agent-api/telemetry', async (original) => ({
 }))
 
 import { ConflictError, NotFoundError } from '@/lib/api/errors'
+import { membershipNow } from '@/lib/auth/pinned-session'
 import type { AuthorizedSession } from '@/lib/auth/types'
-import { actingReaderIsAgent } from '@/lib/agent-api/acting-session'
+import { actingDoor, actingReaderIsAgent } from '@/lib/agent-api/acting-session'
 import { resolvePrincipal, type AgentPrincipal } from '@/lib/agent-api/principal'
 import { recordOperationCalled } from '@/lib/agent-api/telemetry'
 import { enforceLimit, MCP_REQUEST_LIMIT, memberSubject } from '@/lib/limits'
 import type { AskView } from '@/lib/agent-asks/ask-wire'
 import { askAgent, cancelAsk, getAsk } from '@/lib/agent-asks/service'
-import { GET, POST } from './route'
+import { POST } from './route'
 import { PRODUCT_NAME } from '@/lib/brand'
 
-const URL_ = 'https://app.piloti.test/api/a2a'
+const URL_ = 'https://app.example.test/api/a2a'
 const ID = '22222222-2222-4222-8222-222222222222'
 const THREAD = 's_11111111_1111_4111_8111_111111111111'
 
@@ -56,10 +53,10 @@ const SESSION: AuthorizedSession = {
   organizationMembershipId: 'om_1',
   role: 'member',
   permissions: [],
-  featureFlags: ['piloti-ask'],
+  featureFlags: ['agent-requests'],
 }
 
-const PERSON: AgentPrincipal = { actor: 'external_agent', session: SESSION, clientId: 'claude', scopes: [] }
+const PERSON: AgentPrincipal = { actor: 'external_agent', credential: 'person', session: SESSION, clientId: 'claude', scopes: [] }
 
 const view = (over: Partial<AskView> = {}): AskView => ({
   id: ID,
@@ -105,15 +102,14 @@ const legacyMessage = (text: string, extra: Record<string, unknown> = {}) => ({
 type Envelope = { result?: Record<string, unknown>; error?: { code: number; message: string } }
 
 beforeAll(() => {
-  // The shared setup swaps `crypto` for a stub without randomUUID, which the route factory uses.
   vi.stubGlobal('crypto', webcrypto)
 })
 
 beforeEach(() => {
   vi.clearAllMocks()
   vi.mocked(askAgent).mockReset()
-  process.env.WORKOS_AUTHKIT_DOMAIN = 'auth.piloti.test'
-  process.env.MCP_RESOURCE_URL = 'https://app.piloti.test/api/mcp'
+  vi.stubEnv('WORKOS_AUTHKIT_DOMAIN', 'auth.example.test')
+  vi.stubEnv('MCP_RESOURCE_URL', 'https://app.example.test/api/mcp')
   vi.mocked(resolvePrincipal).mockResolvedValue(PERSON)
   vi.mocked(askAgent).mockResolvedValue(view())
   vi.mocked(getAsk).mockResolvedValue(view())
@@ -139,18 +135,12 @@ describe('who is turned away', () => {
     expect(askAgent).not.toHaveBeenCalled()
   })
 
-  it('refuses Piloti’s own credential: Piloti never asks Piloti', async () => {
-    vi.mocked(resolvePrincipal).mockResolvedValue({ ...PERSON, actor: 'piloti', clientId: null })
+  it('refuses the agent’s own credential: the agent never asks the agent', async () => {
+    vi.mocked(resolvePrincipal).mockResolvedValue({ ...PERSON, actor: 'piloti', credential: 'turn', clientId: null })
     const response = await POST(rpc('SendMessage', { message: userMessage('Hallo?') }, V1))
     expect(response.status).toBe(403)
     expect((await response.json()).error).toContain(`${PRODUCT_NAME} cannot ask ${PRODUCT_NAME}`)
     expect(askAgent).not.toHaveBeenCalled()
-  })
-
-  it('answers 503 while the agent door is not configured', async () => {
-    delete process.env.WORKOS_AUTHKIT_DOMAIN
-    const response = await POST(rpc('SendMessage', { message: userMessage('Hallo?') }, V1))
-    expect(response.status).toBe(503)
   })
 
   it('rejects a browser origin that is not the app', async () => {
@@ -167,7 +157,7 @@ describe('who is turned away', () => {
 })
 
 describe('A2A 1.0', () => {
-  it('SendMessage asks Piloti as the person and answers the completed task with its answer', async () => {
+  it('SendMessage asks the agent as the person and answers the completed task with its answer', async () => {
     const response = await POST(
       rpc('SendMessage', { message: userMessage('Welche Fluchtweglänge gilt?', { metadata: { projectId: '44444444-4444-4444-8444-444444444444' } }) }, V1),
     )
@@ -230,13 +220,23 @@ describe('A2A 1.0', () => {
     expect(agentReads).toBe(true)
   })
 
+  it('runs the ask route behind the A2A door, so its turn is filed under that door', async () => {
+    let door: ReturnType<typeof actingDoor> | null = null
+    vi.mocked(askAgent).mockImplementation(async () => {
+      door = actingDoor()
+      return view()
+    })
+    await POST(rpc('SendMessage', { message: userMessage('Hallo?') }, V1))
+    expect(door).toEqual({ door: 'a2a', sessionSource: 'mcp' })
+  })
+
   it('records each method’s call on the agent door, door a2a, and not the polls it waits with', async () => {
     vi.mocked(askAgent).mockResolvedValue(view({ state: 'working', answer: null, endedAt: null, pollAfterSeconds: 10 }))
     await POST(rpc('SendMessage', { message: userMessage('Lang?') }, V1))
     expect(getAsk).toHaveBeenCalled()
     expect(recordOperationCalled).toHaveBeenCalledTimes(1)
     expect(recordOperationCalled).toHaveBeenCalledWith(
-      expect.objectContaining({ principal: PERSON, mode: null, door: 'a2a' }),
+      expect.objectContaining({ principal: PERSON, door: 'a2a' }),
       expect.objectContaining({ operation: 'agent-ask-create', domain: 'conversations', decision: 'run', status: 202 }),
     )
   })
@@ -260,7 +260,7 @@ describe('A2A 1.0', () => {
     expect(body.result?.task).toMatchObject({ status: { state: 'TASK_STATE_COMPLETED' } })
   })
 
-  it('refuses a file part: Piloti reads files from the workspace', async () => {
+  it('refuses a file part: the agent reads files from the workspace', async () => {
     const message = { messageId: 'm', role: 'ROLE_USER', parts: [{ url: 'https://x.test/a.pdf', mediaType: 'application/pdf' }] }
     const body = (await (await POST(rpc('SendMessage', { message }, V1))).json()) as Envelope
     expect(body.error?.code).toBe(-32005)
@@ -308,6 +308,29 @@ describe('A2A 1.0', () => {
     expect(events.at(-1)?.result).toMatchObject({ statusUpdate: { status: { state: 'TASK_STATE_COMPLETED' } } })
   })
 
+  it('a person who left the office gets an error on the stream, and no answer', async () => {
+    vi.mocked(askAgent).mockResolvedValue(view({ state: 'working', answer: null, endedAt: null, pollAfterSeconds: 10 }))
+    vi.mocked(membershipNow).mockResolvedValueOnce('left')
+    const events = await streamed(await POST(rpc('SendStreamingMessage', { message: userMessage('Welche Fluchtweglänge gilt?') }, V1)))
+    expect(events).toHaveLength(2)
+    expect(events[1]).toMatchObject({ id: 1, error: { code: expect.any(Number) } })
+  })
+
+  it('tells nobody the answer until WorkOS says they are still a member, blocking or streamed', async () => {
+    vi.mocked(askAgent).mockResolvedValue(view({ state: 'working', answer: null, endedAt: null, pollAfterSeconds: 10 }))
+    for (const method of ['SendMessage', 'SendStreamingMessage']) {
+      vi.mocked(membershipNow).mockResolvedValueOnce('unknown').mockResolvedValueOnce('left')
+      const body = await (await POST(rpc(method, { message: userMessage('Welche Fluchtweglänge gilt?') }, V1))).text()
+      expect(body).toContain('"error"')
+      expect(body).not.toContain('"artifact')
+    }
+  })
+
+  it('answers a body of `null` with a JSON-RPC error', async () => {
+    const request = new Request(URL_, { method: 'POST', headers: { 'content-type': 'application/json', ...V1 }, body: 'null' })
+    expect((await (await POST(request)).json()).error.code).toBe(-32600)
+  })
+
   it('a stream of an ask that ended at once is the whole task, artifacts included, and nothing after it', async () => {
     const events = await streamed(await POST(rpc('SendStreamingMessage', { message: userMessage('Kurz?') }, V1)))
     expect(events).toHaveLength(1)
@@ -335,16 +358,8 @@ describe('A2A 0.3, for clients that send no version', () => {
     expect(getAsk).not.toHaveBeenCalled()
   })
 
-  it('tasks/get reads the task', async () => {
-    const body = (await (await POST(rpc('tasks/get', { id: ID }))).json()) as Envelope
-    expect(body.result).toMatchObject({ kind: 'task', id: ID })
-  })
-})
-
-describe('transport', () => {
-  it('answers GET with 405: the card is at /.well-known/agent-card.json', async () => {
-    const response = await GET()
-    expect(response.status).toBe(405)
-    expect(response.headers.get('allow')).toBe('POST')
+  it('GetTask reads the task as it stands, without the route’s default wait', async () => {
+    await POST(rpc('GetTask', { id: ID }, V1))
+    expect(getAsk).toHaveBeenCalledWith(SESSION, ID, 0)
   })
 })

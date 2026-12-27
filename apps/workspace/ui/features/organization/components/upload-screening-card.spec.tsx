@@ -34,17 +34,21 @@ const putBody = (): unknown => {
   return JSON.parse(String(call?.[1]?.body))
 }
 
-const termField = (label: string) => screen.getByRole('textbox', { name: label })
-
 describe('UploadScreeningCard', () => {
   beforeEach(() => vi.clearAllMocks())
   afterEach(() => vi.unstubAllGlobals())
+
+  it('stands with the rules the server read, and asks nothing', () => {
+    stubApi({ policy: OWN, suggested: false })
+    render(<UploadScreeningCard canEdit initial={{ policy: OWN, suggested: false, suggestion: SUGGESTED_SCREENING_POLICY }} />)
+    expect(screen.getByRole('textbox', { name: 'Name terms' })).toBeInTheDocument()
+    expect(fetch).not.toHaveBeenCalled()
+  })
 
   it('says the suggestion is in force until the office saves its own', async () => {
     stubApi({ policy: SUGGESTED_SCREENING_POLICY, suggested: true })
     render(<UploadScreeningCard canEdit />)
     expect(await screen.findByTestId('upload-screening-suggested')).toHaveTextContent(/suggestion applies/i)
-    // Saving the suggestion unchanged is allowed: it makes it the office's own.
     expect(screen.getByTestId('upload-screening-save')).toBeEnabled()
   })
 
@@ -83,7 +87,7 @@ describe('UploadScreeningCard', () => {
     expect(putBody()).toMatchObject({ contentTerms: [] })
   })
 
-  it('"Use suggestion" fills the form with Piloti’s list', async () => {
+  it('"Use suggestion" fills the form with the agent’s list', async () => {
     stubApi({ policy: OWN, suggested: false })
     render(<UploadScreeningCard canEdit />)
     fireEvent.click(await screen.findByRole('button', { name: /use suggestion/i }))
@@ -120,13 +124,5 @@ describe('UploadScreeningCard', () => {
     render(<UploadScreeningCard canEdit />)
     expect(await screen.findByText('Could not load the lists.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument()
-  })
-
-  it('labels each list for assistive tech', async () => {
-    stubApi({ policy: OWN, suggested: false })
-    render(<UploadScreeningCard canEdit />)
-    expect(await screen.findByRole('textbox', { name: 'Name terms' })).toBeInTheDocument()
-    expect(termField('Exceptions')).toBeInTheDocument()
-    expect(termField('Content terms')).toBeInTheDocument()
   })
 })

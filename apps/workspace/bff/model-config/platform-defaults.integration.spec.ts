@@ -1,25 +1,15 @@
 /**
  * @vitest-environment node
  */
-/**
- * Opt-in integration test: the platform default-model set against a real
- * Postgres with migration 0026 applied. Skipped unless TEST_DATABASE_URL
- * is set (CI has no database).
- *
- * The behaviour worth a real database: a save is a REPLACE, not a patch — a
- * group left out of the payload is cleared back to the workflow config — and
- * the cached read reflects it immediately rather than after a TTL.
- */
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 
 describe.skipIf(!url)('platform model defaults against live Postgres', () => {
   beforeAll(() => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
   })
 
   afterAll(async () => {
@@ -33,30 +23,28 @@ describe.skipIf(!url)('platform model defaults against live Postgres', () => {
 
     const actor = { actorUserId: 'user_test', actorEmail: 'owner@example.test' }
 
-    // Nothing pinned: every group runs on the workflow config.
     await savePlatformModelDefaults({ defaults: {}, modelSnapshot: {}, note: null, ...actor })
     expect(await getPlatformModelDefaults()).toEqual({})
 
     await savePlatformModelDefaults({
-      defaults: { shallow_research: 'vendor/fast', deep_research: 'vendor/deep' },
-      modelSnapshot: { shallow_research: { id: 'vendor/fast' }, deep_research: { id: 'vendor/deep' } },
+      defaults: { agent: 'vendor/fast', small: 'vendor/deep' },
+      modelSnapshot: { agent: { id: 'vendor/fast' }, small: { id: 'vendor/deep' } },
       note: 'initial fleet default',
       ...actor,
     })
-    expect(await getPlatformModelDefaults()).toEqual({ shallow_research: 'vendor/fast', deep_research: 'vendor/deep' })
+    expect(await getPlatformModelDefaults()).toEqual({ agent: 'vendor/fast', small: 'vendor/deep' })
 
-    // A save is the whole set: `shallow_research` changes, `deep_research` is dropped.
     await savePlatformModelDefaults({
-      defaults: { shallow_research: 'vendor/faster' },
-      modelSnapshot: { shallow_research: { id: 'vendor/faster' } },
+      defaults: { agent: 'vendor/faster' },
+      modelSnapshot: { agent: { id: 'vendor/faster' } },
       note: 'model bump',
       ...actor,
     })
-    expect(await getPlatformModelDefaults()).toEqual({ shallow_research: 'vendor/faster' })
+    expect(await getPlatformModelDefaults()).toEqual({ agent: 'vendor/faster' })
 
     const rows = await listPlatformModelDefaults()
     expect(rows).toHaveLength(1)
-    expect(rows[0]).toMatchObject({ agentGroup: 'shallow_research', model: 'vendor/faster', note: 'model bump' })
+    expect(rows[0]).toMatchObject({ agentGroup: 'agent', model: 'vendor/faster', note: 'model bump' })
 
     await savePlatformModelDefaults({ defaults: {}, modelSnapshot: {}, note: null, ...actor })
     expect(await getPlatformModelDefaults()).toEqual({})

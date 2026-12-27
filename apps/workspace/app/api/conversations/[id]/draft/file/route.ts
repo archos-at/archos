@@ -1,39 +1,48 @@
-/**
- * Conversation draft-filing API — file one unfiled draft into the project.
- *
- * Thin handler; all logic lives in `@/lib/conversations/draft-filing`. The
- * card already names the draft (path, title); this is the door that files its
- * CONTENT as the signed-in user, through the same `fileAgentDocumentDraft` the
- * agent's internal route reaches. The browser and the agent converge on one
- * document through the shared idempotency reference, never on two.
- *
- * A same-name collision is a 409 carrying the existing row
- * (`details.documentId`, `details.displayName`): the card answers it with an
- * explicit „Trotzdem ablegen" confirmation (`force`) rather than versioning
- * onto an unrelated document.
- */
-
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
-import { fileDraftBodySchema } from '@/lib/conversations/conversation-wire'
+import { ForbiddenError } from '@/lib/api/errors'
+import { actingReaderIsAgent, actingTurn } from '@/lib/agent-api/acting-session'
+import { appFileDraftBodySchema } from '@/lib/conversations/conversation-wire'
 import { fileConversationDraft } from '@/lib/conversations/draft-filing'
 import { getLocale } from '@/i18n/server'
 
 type Params = { id: string }
 
+function actingHumanFlag(conversationId: string): false | undefined {
+  if (!actingReaderIsAgent()) return undefined
+  if (actingTurn()?.conversationId !== conversationId) {
+    throw new ForbiddenError('The agent files only the drafts of the conversation it is answering in')
+  }
+  return false
+}
+
 export const POST = apiRoute<Params>(
   async ({ session, params, request }) => {
-    const body = await parseJsonBody(request, fileDraftBodySchema)
+    const body = await parseJsonBody(request, appFileDraftBodySchema)
     return fileConversationDraft(
       session,
       params.id,
-      { path: body.path, title: body.title, force: body.force, locale: await getLocale() },
+      {
+        path: body.path,
+        title: body.title,
+        name: body.name,
+        folderId: body.folderId,
+        folder: body.folder,
+        force: body.force,
+        as: body.as,
+        overChanges: body.overChanges,
+        overNewer: body.overNewer,
+        changeNote: body.changeNote,
+        release: body.release === true,
+        locale: await getLocale(),
+        actingHuman: actingHumanFlag(params.id),
+      },
       request,
     )
   },
   {
     authz: {
       enforcedBy:
-        'fileConversationDraft (requireResourceAccess on the conversation, fileAgentDocumentDraft gates on the project and refuses an open destination for a thread that drew on a restricted folder)',
+        'fileConversationDraft (requireResourceAccess on the conversation, fileGeneratedDocument gates on the project and on write access to the chosen folder, refuses a folder of another project, and refuses an open destination for a thread that drew on a restricted folder); an agent call is bound to the conversation of its own turn',
     },
     status: 201,
   },

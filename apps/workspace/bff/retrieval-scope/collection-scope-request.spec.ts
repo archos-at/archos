@@ -1,46 +1,29 @@
 /**
  * @vitest-environment node
  */
-/**
- * The WebSocket upgrade's scope resolution authorizes BOTH caller-supplied
- * identifiers (ADR-0032, spec SH-4/SH-6).
- *
- * `projectId` was always checked; `conversationId` was not. That mattered because
- * the finished agent turn is persisted through the internal service path, whose
- * only tenancy gate is an org-scoped conversation lookup — so an unauthorized
- * `conversationId` on the upgrade meant a signed-in colleague could open a turn on
- * somebody's private thread and have the answer written into it and fanned out to
- * its real participants.
- *
- * The subtlety worth a test of its own: conversation ids are client-generated and
- * the row appears with the first message, so an id that does not exist yet MUST
- * still be allowed. Absent is fine; existing-but-unreachable is not.
- */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-// The office's corpus countries are read on every request (ADR-0175); this office is entitled to Austria.
 vi.mock('@/lib/base-knowledge/context/corpus-countries', () => ({ corpusCountriesFor: vi.fn(async () => ['AT']) }))
+vi.mock('@/lib/base-knowledge/context/service', () => ({ contextForPage: vi.fn(async () => ({ retrieval: { countries: ['AT'] } })) }))
 vi.mock('@/lib/db', () => ({ getDb: vi.fn() }))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
-// Which people may read what a conversation recorded is `restricted-use.spec.ts`'s
-// subject (ADR-0088); here nothing it recorded restricts anybody.
-vi.mock('@/lib/conversations/restricted-use', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
-  peopleWhoMayRead: vi.fn(async (_org: string, _id: string, userIds: readonly string[]) => new Set(userIds)),
-  lockedConversationIds: vi.fn(async () => new Set<string>()),
-}))
+vi.mock('@/lib/conversations/restricted-use', async (importOriginal) =>
+  (await import('@/test-utils/restricted-use')).openRestrictedUse(await importOriginal<typeof import('@/lib/conversations/restricted-use')>()),
+)
 
-vi.mock('@/lib/conversations/repository', () => ({ findConversationTenancy: vi.fn() }))
+vi.mock('@/lib/conversations/repository', () => ({ findConversationTenancy: vi.fn(), personalConversationHidden: vi.fn(async () => false) }))
 vi.mock('@/lib/sharing/repository', () => ({ findGrantForSubject: vi.fn() }))
 
 import { isAuthzRefusal, NotFoundError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { findConversationTenancy } from '@/lib/conversations/repository'
+import { ForbiddenError } from '@/lib/api/errors'
+import { CHAT_PERMISSIONS } from '@/lib/authz/chat'
+import { findConversationTenancy, personalConversationHidden } from '@/lib/conversations/repository'
 import { getDb } from '@/lib/db'
 import { findGrantForSubject } from '@/lib/sharing/repository'
-import { buildCollectionScopeFromRequest } from './collection-scope-request'
+import { buildCollectionScopeFromRequest, ConversationProjectMismatchError } from './collection-scope-request'
 
 const CONVERSATION_ID = 'conv_private_of_a_colleague'
 const PROJECT_ID = '3f2504e0-4f89-11d3-9a0c-0305e82c3301'
@@ -54,7 +37,6 @@ const session = {
   permissions: [],
 } as unknown as AuthorizedSession
 
-/** `resolveActiveProjectId` reads user preferences; no project is stored. */
 function stubDb(): void {
   const limit = vi.fn().mockResolvedValue([])
   vi.mocked(getDb).mockReturnValue({
@@ -64,7 +46,7 @@ function stubDb(): void {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  process.env.REQUIRE_AUTH = 'true'
+  vi.stubEnv('REQUIRE_AUTH', 'true')
   stubDb()
   vi.mocked(requireProjectAccess).mockResolvedValue({ role: 'project-editor', closed: false, readsBecauseClosed: false })
   vi.mocked(findGrantForSubject).mockResolvedValue(null)
@@ -72,8 +54,6 @@ beforeEach(() => {
 
 describe('a conversationId on the WS upgrade is authorized (F2)', () => {
   it('refuses an existing conversation the caller cannot reach, and the refusal reads as an authz error', async () => {
-    // Somebody else's private thread, in a project this caller CAN see: only the
-    // conversation-level check can catch this one.
     vi.mocked(findConversationTenancy).mockResolvedValue({
       organizationId: 'org_1',
       projectId: PROJECT_ID,
@@ -87,8 +67,6 @@ describe('a conversationId on the WS upgrade is authorized (F2)', () => {
     }).catch((error: unknown) => error)
 
     expect(failure).toBeInstanceOf(NotFoundError)
-    // The websocket-scope route answers 403 on exactly this classification, and
-    // the gateway destroys the socket on a non-2xx — so the upgrade is refused.
     expect(isAuthzRefusal(failure)).toBe(true)
   })
 
@@ -107,9 +85,6 @@ describe('a conversationId on the WS upgrade is authorized (F2)', () => {
   })
 
   it('ALLOWS a brand-new client-generated id that does not exist yet — the first-message path', async () => {
-    // The row is created by the first message POST, so the upgrade legitimately
-    // names an id the database has never seen. Refusing this would break every
-    // new chat.
     vi.mocked(findConversationTenancy).mockResolvedValue(null)
 
     const result = await buildCollectionScopeFromRequest(session, {
@@ -118,9 +93,16 @@ describe('a conversationId on the WS upgrade is authorized (F2)', () => {
 
     expect(result.conversationId).toBe('conv_brand_new')
     expect(result.scope).toContain('s_conv_brand_new')
-    // Nobody checked a row that does not exist, so it is never signed as one a
-    // reader may reach a run through (ADR-0084).
     expect(result.verifiedConversationId).toBeUndefined()
+  })
+
+  it('refuses an id the caller cannot see because it is someone else’s personal chat, never reading it as new (0269)', async () => {
+    vi.mocked(findConversationTenancy).mockResolvedValue(null)
+    vi.mocked(personalConversationHidden).mockResolvedValueOnce(true)
+
+    await expect(
+      buildCollectionScopeFromRequest(session, { conversationId: CONVERSATION_ID }),
+    ).rejects.toBeInstanceOf(NotFoundError)
   })
 
   it('allows a conversation the caller created', async () => {
@@ -185,5 +167,87 @@ describe('a caller who reads a closed project only because it is closed (ADR-009
     const result = await buildCollectionScopeFromRequest(session, { projectId: PROJECT_ID })
 
     expect(result.projectReadOnly).toBe(false)
+  })
+})
+
+describe('the conversation row decides which project a turn reads (ADR-0193 rule 2)', () => {
+  const OTHER_PROJECT = '9a1c7e00-4f89-11d3-9a0c-0305e82c3302'
+
+  function ownRow(projectId: string | null): void {
+    vi.mocked(findConversationTenancy).mockResolvedValue({
+      organizationId: 'org_1',
+      projectId,
+      visibility: 'private',
+      createdBy: session.userId,
+      deletedAt: null,
+    })
+  }
+
+  it('reads the row’s project when the request names none', async () => {
+    ownRow(PROJECT_ID)
+
+    const result = await buildCollectionScopeFromRequest(session, { conversationId: CONVERSATION_ID })
+
+    expect(result.projectId).toBe(PROJECT_ID)
+    expect(requireProjectAccess).toHaveBeenCalledWith(session, PROJECT_ID, expect.anything())
+  })
+
+  it('keeps a viewer of the chat in it without the project, when the request named none and the chat rights are missing', async () => {
+    ownRow(PROJECT_ID)
+    const allowed = { role: 'project-viewer' as const, closed: false, readsBecauseClosed: false }
+    vi.mocked(requireProjectAccess).mockImplementation(async (_session, _project, permissions) => {
+      if (permissions === CHAT_PERMISSIONS) throw new ForbiddenError('no chat rights')
+      return allowed as never
+    })
+
+    const result = await buildCollectionScopeFromRequest(session, { conversationId: CONVERSATION_ID })
+
+    expect(result.projectId).toBeUndefined()
+    expect(result.scope.some((collection) => collection.startsWith('proj_'))).toBe(false)
+    await expect(
+      buildCollectionScopeFromRequest(session, { conversationId: CONVERSATION_ID, projectId: PROJECT_ID }),
+    ).rejects.toBeInstanceOf(ForbiddenError)
+  })
+
+  it('refuses a request that names another project than the row', async () => {
+    ownRow(PROJECT_ID)
+
+    const failure = await buildCollectionScopeFromRequest(session, {
+      conversationId: CONVERSATION_ID,
+      projectId: OTHER_PROJECT,
+    }).catch((error: unknown) => error)
+
+    expect(failure).toBeInstanceOf(ConversationProjectMismatchError)
+    expect(isAuthzRefusal(failure)).toBe(true)
+  })
+
+  it('refuses a project for a chat without one, so the page’s open project is never a source', async () => {
+    ownRow(null)
+
+    await expect(
+      buildCollectionScopeFromRequest(session, { conversationId: CONVERSATION_ID, projectId: PROJECT_ID }),
+    ).rejects.toBeInstanceOf(ConversationProjectMismatchError)
+  })
+
+  it('reads no project for a chat without one', async () => {
+    ownRow(null)
+
+    const result = await buildCollectionScopeFromRequest(session, { conversationId: CONVERSATION_ID })
+
+    expect(result.projectId).toBeUndefined()
+    expect(result.scope.some((collection) => collection.startsWith('proj_'))).toBe(false)
+    expect(requireProjectAccess).not.toHaveBeenCalled()
+  })
+
+  it('takes the request’s project for a first turn whose row does not exist yet', async () => {
+    vi.mocked(findConversationTenancy).mockResolvedValue(null)
+
+    const result = await buildCollectionScopeFromRequest(session, {
+      conversationId: 'conv_brand_new',
+      projectId: PROJECT_ID,
+    })
+
+    expect(result.projectId).toBe(PROJECT_ID)
+    expect(requireProjectAccess).toHaveBeenCalledWith(session, PROJECT_ID, expect.anything())
   })
 })

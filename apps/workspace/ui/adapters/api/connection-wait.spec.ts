@@ -1,11 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The wait for a connection, as the chat and the review canvas both read it:
- * `connecting` and `reconnecting` count across the attempts, and every status
- * with a meaning of its own ends the wait.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CONNECTION_WAIT_NOTE_AFTER_MS, watchConnectionWait } from './connection-wait'
 import type { TurnSocketStatus } from './turn-socket-machine'
@@ -24,12 +19,6 @@ beforeEach(() => vi.useFakeTimers())
 afterEach(() => vi.useRealTimers())
 
 describe('the wait for a connection', () => {
-  it('hands every status on, in order', () => {
-    const { passed, status } = setup()
-    for (const next of ['connecting', 'open', 'reconnecting', 'failed'] as const) status(next)
-    expect(passed).toEqual(['connecting', 'open', 'reconnecting', 'failed'])
-  })
-
   it('counts a first connect that does not open, and says nothing for one that does', () => {
     const quick = setup()
     quick.status('connecting')

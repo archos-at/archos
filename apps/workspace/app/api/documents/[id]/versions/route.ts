@@ -1,19 +1,7 @@
-/**
- * A document's version list, and the gesture that starts a new draft.
- *
- * Under the existing `/api/documents/[id]` path so both shelves resolve their
- * own permission FROM THE ROW: `getAccessibleDocument` inside the service
- * decides whether this is a project document, an org-wide Archiv document or a
- * chat attachment, and the route never has to know.
- *
- * Thin adapters. Every rule — who may act, what the body must carry, what else
- * happens — is one row of the transition table in
- * `@/lib/documents/lifecycle-types`.
- */
-
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { forkDraftVersion, listDocumentVersionViews, toDocumentVersionView } from '@/lib/documents/lifecycle'
 import { forkDraftRequestSchema } from '@/lib/documents/lifecycle-types'
+import { draftBirthOf, draftWriter } from '@/lib/documents/draft-writer'
 
 type Params = { id: string }
 
@@ -25,13 +13,13 @@ export const GET = apiRoute<Params>(
 export const POST = apiRoute<Params>(
   async ({ session, params, request }) => {
     await parseJsonBody(request, forkDraftRequestSchema)
-    const version = await forkDraftVersion(session, params.id, request)
-    return { version: toDocumentVersionView(version) }
+    const version = await forkDraftVersion(session, params.id, request, draftBirthOf(await draftWriter()))
+    return { version: await toDocumentVersionView(session.organizationId, version) }
   },
   {
     authz: {
       enforcedBy:
-        'forkDraftVersion -> getAccessibleDocument + requireProjectAccess (project:documents:write | project:edit, AND project:documents:generate)',
+        'forkDraftVersion -> getAccessibleDocument + requireProjectAccess (project:documents:write | project:edit, AND project:documents:generate); the in-product agent forks only in a chat, under its filing confinement, and its draft is stamped as made by it in that chat; an outside agent’s draft is stamped agent with no chat',
     },
     status: 201,
   }

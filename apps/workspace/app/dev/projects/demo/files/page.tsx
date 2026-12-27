@@ -1,24 +1,12 @@
 'use client'
 
-/**
- * Dev preview for the WHOLE Dateien screen as a phone shows it: the shell's
- * phone header and tab bar (stand-ins, same heights), the real
- * `ProjectSectionFrame` (title, description, controls), the real
- * `ProjectFileWorkspace` (breadcrumb row, brief disclosure, cards, floating
- * Hochladen) over fixtures.
- *
- * The path ends in `/files` on purpose: the frame reads its section from the
- * fourth path segment. States by query string: `?unread=1` leaves one document
- * unread (the brief disclosure then has something to say).
- * Nothing leaves the browser; 404s outside development.
- */
-
 import type { JSX } from 'react'
 import * as React from 'react'
 import { notFound } from 'next/navigation'
 import { ProjectSectionFrame } from '@/components/shell/project-section-frame'
 import { ProjectFileWorkspace } from '@/features/documents/components/project-file-workspace'
 import type { DocumentWireRow } from '@/features/documents/lib/file-item'
+import type { MailImportView } from '@/lib/mail-import/types'
 import { PRODUCT_NAME } from '@/lib/brand'
 
 const row = (id: string, filename: string, summary: string, extra: Partial<DocumentWireRow> = {}): DocumentWireRow => ({
@@ -27,7 +15,7 @@ const row = (id: string, filename: string, summary: string, extra: Partial<Docum
   displayName: null,
   fileSize: 108_000,
   contentType: 'application/pdf',
-  status: 'ready',
+  status: 'completed',
   folderId: null,
   createdAt: new Date(Date.now() - 15 * 86_400_000).toISOString(),
   errorMessage: null,
@@ -43,7 +31,39 @@ const row = (id: string, filename: string, summary: string, extra: Partial<Docum
 
 const DEMO_PROJECT = 'demo'
 
-const unread = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('unread') === '1'
+const query = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : new URLSearchParams()
+const unread = query.get('unread') === '1'
+const mail = query.get('mail')
+
+const MAIL_PART = 32 * 1024 * 1024
+
+const mailImport = (overrides: Partial<MailImportView>): MailImportView => ({
+  id: 'imp-running',
+  filename: 'Korrespondenz Behörden.pst',
+  sizeBytes: 1_850_000_000,
+  status: 'importing',
+  startedBy: { userId: 'u1', email: null },
+  ownedByViewer: true,
+  cancellable: true,
+  folderId: null,
+  totalItems: 2_904,
+  processedItems: 1_137,
+  mailsFiled: 1_090,
+  filesFiled: 812,
+  itemsSkipped: 0,
+  filesSkipped: 0,
+  threadsCreated: 64,
+  threadsAppended: 3,
+  alreadyInProject: 0,
+  skippedSamples: [],
+  errorCode: null,
+  error: null,
+  createdAt: new Date(Date.now() - 3_600_000).toISOString(),
+  completedAt: null,
+  ...overrides,
+})
+
+const MAIL_IMPORTS: MailImportView[] = mail === 'running' ? [mailImport({})] : []
 
 const FILES: DocumentWireRow[] = [
   row('d1', 'Lebenslauf_SebastianKufner.pdf', 'Das Dokument zeigt einen tabellarischen Lebenslauf mit Stationen.'),
@@ -55,12 +75,6 @@ const FILES: DocumentWireRow[] = [
   }),
 ]
 
-/**
- * Answers the demo project's document requests from the fixtures, for as long
- * as the preview is mounted. A layout effect runs before the workspace's own
- * effects fetch, and its cleanup puts the real `fetch` back, so leaving the
- * preview without a reload leaves nothing patched.
- */
 function useFixtureFetch(): void {
   React.useLayoutEffect(() => {
     const real = window.fetch
@@ -99,6 +113,18 @@ function useFixtureFetch(): void {
       }
       if (path === '/api/documents') return json({ documents: FILES, nextCursor: null, collectionName: 'demo' })
       if (/\/folders$/.test(path)) return json({ folders: [], rootAccess: 'write' })
+      if (path === `/api/projects/${DEMO_PROJECT}/mail-imports`) {
+        if (init?.method === 'POST') {
+          const { filename, sizeBytes } = JSON.parse(String(init.body)) as { filename: string; sizeBytes: number }
+          const started = mailImport({ id: 'imp-new', filename, sizeBytes, status: 'uploading', totalItems: null, processedItems: 0 })
+          return json(
+            { import: started, partSize: MAIL_PART, partCount: Math.max(1, Math.ceil(sizeBytes / MAIL_PART)), uploadedParts: [] },
+            201
+          )
+        }
+        return json({ imports: MAIL_IMPORTS, nextCursor: null, maxSizeBytes: 25e9, partSize: MAIL_PART })
+      }
+      if (/\/mail-imports\/imp-new\/parts\//.test(path)) return new Promise<Response>(() => undefined)
       return real(input, init)
     }
     return () => {
@@ -127,6 +153,8 @@ function FilesPreview(): JSX.Element {
             currentUserId="u1"
             initialFolders={[]}
             initialFiles={FILES}
+            mailImportEnabled={mail !== null}
+            initialRootAccess="write"
           />
         </ProjectSectionFrame>
       </main>

@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-17
+fixes:
+  - >
+    ARCHOS no longer shows a failed search at the start of an answer when it
+    phrased the search like any other operation. The search now runs the first
+    time.

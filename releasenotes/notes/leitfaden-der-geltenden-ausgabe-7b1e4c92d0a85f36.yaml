@@ -1,0 +1,9 @@
+---
+# area: building-law
+# date: 2026-12-17
+fixes:
+  - >
+    Where a Bundesland binds an older edition of an OIB-Richtlinie, the
+    Leitfaden and the Erläuterungen of that same edition now count as its
+    interpretation. In Steiermark, Burgenland and Vorarlberg ARCHOS had marked
+    the 2019 Leitfaden as not applicable and pointed to the 2023 one.

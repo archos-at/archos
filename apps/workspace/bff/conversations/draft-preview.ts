@@ -1,119 +1,142 @@
-/**
- * Read one working-directory draft for the browser (the unfiled card's preview).
- *
- * The draft lives in the agent service's LangGraph store, namespaced by
- * conversation id — the BFF cannot reach that store, so this service proxies
- * the Python tier's read door (`GET /v1/drafts/{conversation_id}/{path...}`,
- * `apps/agent-host/src/agent_host/routes/drafts.py`) with the internal
- * service token, exactly as `discardConversationDrafts` does for the delete
- * door (`./working-directory`).
- *
- * Authorization is the conversation's own: `viewer` via `requireResourceAccess`
- * (`@/lib/sharing/access`), checked BEFORE the backend is addressed, so only
- * drafts of conversations the reader may access are proxied. Denials are
- * `NotFoundError`, so a refused id is indistinguishable from an absent one
- * (spec SH-6). There is no repository here — nothing in `app` is read or
- * written; the conversation row is only the gate, never the source.
- */
-
 import 'server-only'
 import { z } from 'zod'
-import { getBackendUrl } from '@/lib/backend-proxy'
-import { InternalServiceUnavailableError, internalServiceHeaders } from '@/lib/internal-auth'
-import {
-  BadRequestError,
-  NotFoundError,
-  PayloadTooLargeError,
-  ServiceUnavailableError,
-  UpstreamError,
-} from '@/lib/api/errors'
+import { UpstreamError } from '@/lib/api/errors'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import { requireResourceAccess } from '@/lib/sharing/access'
+import { fetchDraftFromBackend } from './draft-backend'
+import { decodeTextBytes } from '@/lib/text/decode-text'
+import { readConversationDraftBytes } from './draft-file'
+import { draftFileType } from './draft-media'
 
-/** The same ceiling as the discard: an unreachable backend must not hold the request. */
-const DRAFT_READ_TIMEOUT_MS = 10_000
+const filingSchema = z.object({
+  documentId: z.string().min(1),
+  versionId: z.string().min(1),
+  contentHash: z.string().min(1),
+  state: z.string().min(1),
+  kind: z.enum(['', 'revision']).optional(),
+})
 
-/** What the agent service answers for one draft (filing included when filed). */
-const backendDraftSchema = z.object({
+const factsSchema = z.object({
+  version: z.number().int().nonnegative(),
+  filed: filingSchema.optional(),
+  filed_at_version: z.number().int().nonnegative().optional(),
+  previous_version: z.number().int().positive().optional(),
+  derived_from: z
+    .object({ document_id: z.string().min(1), name: z.string().min(1), content_hash: z.string().min(1).optional() })
+    .optional(),
+})
+
+export type DraftFilingKind = '' | 'revision'
+
+export interface DraftFiling {
+  documentId: string
+  versionId: string
+  contentHash: string
+  state: string
+  filedAtVersion: number
+  kind: DraftFilingKind
+}
+
+function recordedFiling(filed: z.infer<typeof filingSchema> | undefined, filedAtVersion: number | undefined): DraftFiling | null {
+  return filed ? { ...filed, kind: filed.kind ?? '', filedAtVersion: filedAtVersion ?? 0 } : null
+}
+
+export interface DraftFacts {
+  version: number
+  filing: DraftFiling | null
+  previousVersion: number | null
+  derivedFrom: { documentId: string; name: string; contentHash: string | null } | null
+}
+
+export async function readDraftFacts(
+  session: AuthorizedSession,
+  conversationId: string,
+  path: string,
+): Promise<DraftFacts> {
+  await requireResourceAccess(session, 'conversation', conversationId, 'viewer')
+  const response = await fetchDraftFromBackend(conversationId, path, { raw: false })
+  const parsed = factsSchema.safeParse(await response.json().catch(() => null))
+  if (!parsed.success) throw new UpstreamError('Draft preview answered unexpectedly')
+  const { version, filed, filed_at_version: filedAt, previous_version: previous, derived_from: derived } = parsed.data
+  return {
+    version,
+    filing: recordedFiling(filed, filedAt),
+    previousVersion: previous ?? null,
+    derivedFrom: derived
+      ? { documentId: derived.document_id, name: derived.name, contentHash: derived.content_hash ?? null }
+      : null,
+  }
+}
+
+const filedSchema = {
+  filed: filingSchema.optional().catch(undefined),
+  filed_at_version: z.number().int().nonnegative().optional(),
+}
+
+const textDraftSchema = z.object({
   path: z.string(),
   content: z.string(),
   version: z.number().int().nonnegative(),
+  ...filedSchema,
 })
 
-/** What the browser gets: the bytes plus the content, for the surface chrome. */
-export interface ConversationDraftPreview {
+const binaryDraftSchema = z.object({
+  path: z.string(),
+  encoding: z.literal('base64'),
+  bytes: z.number().int().nonnegative(),
+  version: z.number().int().nonnegative(),
+  ...filedSchema,
+})
+
+interface DraftPreviewFacts {
   path: string
-  content: string
   version: number
   bytes: number
+  mediaType: string
+  filedAtVersion: number | null
+  filing: DraftFiling | null
 }
 
-/**
- * Read one draft of one conversation the caller may see.
- *
- * `path` is the working-directory path as the card carries it
- * (`/entwuerfe/….md`, leading slash optional). It travels as path SUFFIX
- * segments — one `encodeURIComponent` per segment — so a crafted path cannot
- * widen the read beyond its own conversation namespace; the backend applies
- * the same refusal the write verbs enforce and answers 400 past it.
- */
+export type ConversationDraftPreview =
+  | (DraftPreviewFacts & { encoding: 'utf-8'; content: string })
+  | (DraftPreviewFacts & { encoding: 'base64'; content?: string })
+
 export async function readConversationDraft(
   session: AuthorizedSession,
   conversationId: string,
   path: string,
 ): Promise<ConversationDraftPreview> {
   await requireResourceAccess(session, 'conversation', conversationId, 'viewer')
+  const response = await fetchDraftFromBackend(conversationId, path, { raw: false })
+  const body: unknown = await response.json().catch(() => null)
 
-  const trimmed = path.trim()
-  if (!trimmed || trimmed.length > 500) {
-    throw new BadRequestError('Invalid draft path')
+  const binary = binaryDraftSchema.safeParse(body)
+  if (binary.success) {
+    const { path: shownPath, bytes, version, filed, filed_at_version: filedAt } = binary.data
+    const type = draftFileType(shownPath)
+    const shown = {
+      path: shownPath,
+      encoding: 'base64' as const,
+      bytes,
+      version,
+      mediaType: type.contentType,
+      filedAtVersion: filedAt ?? null,
+      filing: recordedFiling(filed, filedAt),
+    }
+    if (type.preview !== 'html') return shown
+    const draft = await readConversationDraftBytes(session, conversationId, path)
+    return { ...shown, content: decodeTextBytes(draft.bytes).text }
   }
-  const stripped = trimmed.replace(/^\/+/, '')
-  if (!stripped) {
-    throw new BadRequestError('Invalid draft path')
-  }
-  const encodedPath = stripped
-    .split('/')
-    .map((segment) => encodeURIComponent(segment))
-    .join('/')
-
-  let tokenHeaders: Record<string, string>
-  try {
-    tokenHeaders = internalServiceHeaders(getBackendUrl())
-  } catch (error) {
-    if (error instanceof InternalServiceUnavailableError) throw new ServiceUnavailableError('Draft preview is unavailable')
-    throw error
-  }
-
-  let response: Response
-  try {
-    response = await fetch(
-      `${getBackendUrl()}/v1/drafts/${encodeURIComponent(conversationId)}/${encodedPath}`,
-      {
-        method: 'GET',
-        headers: tokenHeaders,
-        signal: AbortSignal.timeout(DRAFT_READ_TIMEOUT_MS),
-      },
-    )
-  } catch {
-    throw new UpstreamError('Draft preview is unavailable')
-  }
-
-  if (!response.ok) {
-    if (response.status === 404) throw new NotFoundError()
-    if (response.status === 400) throw new BadRequestError('Invalid draft path')
-    if (response.status === 413) throw new PayloadTooLargeError()
-    throw new UpstreamError(`Draft preview failed with ${response.status}`)
-  }
-
-  const parsed = backendDraftSchema.safeParse(await response.json().catch(() => null))
-  if (!parsed.success) {
-    throw new UpstreamError('Draft preview answered unexpectedly')
-  }
+  const text = textDraftSchema.safeParse(body)
+  if (!text.success) throw new UpstreamError('Draft preview answered unexpectedly')
   return {
-    path: parsed.data.path,
-    content: parsed.data.content,
-    version: parsed.data.version,
-    bytes: Buffer.byteLength(parsed.data.content, 'utf8'),
+    path: text.data.path,
+    encoding: 'utf-8',
+    content: text.data.content,
+    version: text.data.version,
+    bytes: Buffer.byteLength(text.data.content, 'utf8'),
+    mediaType: draftFileType(text.data.path).contentType,
+    filedAtVersion: text.data.filed_at_version ?? null,
+    filing: recordedFiling(text.data.filed, text.data.filed_at_version),
   }
 }

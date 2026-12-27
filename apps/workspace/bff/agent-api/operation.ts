@@ -1,37 +1,23 @@
-/**
- * One thing a person can do in Piloti, described for an agent (ADR-0122).
- *
- * An operation is not a new door. It names a route the UI already calls
- * (`method` + `path`), says in words an agent can act on when to call it and
- * what comes back, and states the input as zod so it can be shown as JSON
- * Schema. The route stays the gate: its `authz` declaration, its rate limit,
- * its tenant slot and its own body parsing apply to an agent exactly as they
- * apply to a browser. The catalog only makes the door findable.
- *
- * The shape follows PostHog's MCP catalog, which is the reference for this
- * record: kebab-case `<entity>-<verb>` names under 52 characters, a short
- * summary for search, a description that names the next call, and annotations
- * that say whether a call reads, writes or destroys.
- */
-
+import type { TaskChoices } from '@/lib/tasks/brief'
 import type { GeneratedContent } from './ai-generated-meta'
 import type { z } from 'zod'
-import type { OperationInput } from './dispatch'
+import type { HandoverAct } from './handover-wire'
+import type { KnownFeatureFlag } from '@/lib/authz/feature-flags'
+import type { AuthorizedSession } from '@/lib/auth/types'
+import type { OperationInput, OperationResult } from './dispatch'
+import { isRecord } from './json-record'
 
 export type BodyEncoding = 'json' | 'multipart' | 'raw'
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
 
-/** A route handler as `lib/api/handler.ts` builds one. */
 export type RouteHandler = (
   request: Request,
   context?: { params?: Promise<Record<string, string | string[]>> },
 ) => Promise<Response>
 
-/** What `import('@/app/api/…/route')` resolves to, as far as the dispatcher reads it. */
 export type RouteModule = Partial<Record<HttpMethod, RouteHandler>>
 
-/** The areas of the workspace, in the order `tools` lists them. */
 export const AGENT_DOMAINS = [
   'projects',
   'documents',
@@ -51,197 +37,230 @@ export const AGENT_DOMAINS = [
 export type AgentDomain = (typeof AGENT_DOMAINS)[number]
 
 export interface AgentOperation {
-  /** `<entity>-<verb>`, kebab-case, at most 52 characters, unique. */
   readonly name: string
   readonly domain: AgentDomain
-  /** One line for `tools` and `search`. */
   readonly summary: string
-  /**
-   * When to call it, what it returns, and what to call next. Written for the
-   * model: the description is the only guidance that reaches it.
-   */
   readonly description: string
   readonly method: HttpMethod
-  /** The route's path as its folder spells it: `/api/projects/[id]/members`. */
   readonly path: `/api/${string}`
-  /**
-   * The route module, imported lazily: `() => import('@/app/api/projects/[id]/members/route')`.
-   * The dispatcher calls its `method` export, so the call runs the browser's
-   * handler. `agent-reachability.spec.ts` holds the import to `path`.
-   */
   readonly load: () => Promise<RouteModule>
-  /** The dynamic segments, one key per `[name]` in `path`. */
   readonly params?: z.ZodObject
-  /** Query string parameters. */
   readonly query?: z.ZodObject
-  /** The JSON body the route parses, reused from the route's own schema where it is exported. */
   readonly body?: z.ZodType
-  /**
-   * How `body` reaches the route (default `json`). `multipart`: the agent sends
-   * `{ files: [{ name, mimeType, contentBase64 }], fields? }` (`upload-wire.ts`)
-   * and the dispatcher builds the `FormData` the UI's uploader builds. `raw`:
-   * the agent sends `{ contentBase64 }` and the route receives those bytes as
-   * `application/octet-stream`. The route's own parsing is the gate either way.
-   */
+  readonly unshownFields?: readonly string[]
+  /** Secrets of the answer: the first call has them, the copy kept for a repeat does not. */
+  readonly shownOnce?: readonly string[]
   readonly bodyEncoding?: BodyEncoding
-  /**
-   * The media types a binary answer may have (a PDF, a Word file, a BCF zip).
-   * Absent: the route answers JSON or text. A binary answer reaches an MCP
-   * client as a `resource` content item, up to `MAX_INLINE_BYTES`.
-   */
   readonly binaryResponse?: readonly string[]
-  /**
-   * A call that changes nothing. Defaults to `method === 'GET'`; a POST that
-   * searches or computes says `true`.
-   */
+  /** What a script-run call leaves out means here, where it differs from a direct call. */
+  readonly scriptDefaults?: OperationExample
   readonly readOnly?: boolean
-  /**
-   * A call a person would confirm in the UI: it deletes, revokes or releases
-   * something. Defaults to `method === 'DELETE'`.
-   */
+  readonly startsModel?: true
   readonly destructive?: boolean
-  /**
-   * The person decides it, whatever it changes: deciding a proposal (ADR-0105).
-   * An outside agent's call is put to the person first, as a destructive write
-   * is (`confirmation.ts`), since a proposal it applies may itself delete.
-   */
   readonly personDecides?: true
-  /**
-   * The person decides this call only when its input says so: a review verdict
-   * that vouches for a source (`sourceChecked`, ADR-0170), while a plain verdict
-   * is the agent's to give. Read on the raw input; the route holds the same
-   * rule with `requirePersonDecision`.
-   */
   readonly personDecidesWhen?: (input: OperationInput) => boolean
-  /** Calling it twice with the same input leaves the same state. Defaults to GET, PUT and DELETE. */
+  readonly handedOverAs?: HandoverAct
+  readonly preparesWrite?: (answer: unknown, input: OperationInput) => PreparedWrite | null
+  readonly proposedOnceAs?: (input: OperationInput) => string | undefined
+  readonly takesWithout?: true
+  readonly withChoices?: (body: unknown, choices: TaskChoices) => unknown
+  readonly onlyAskerDecides?: true
+  readonly endsProposal?: (result: OperationResult) => ProposalEnd
+  readonly onDismissed?: (session: AuthorizedSession, input: OperationInput) => Promise<void>
+  readonly keepsAnswerOnProposal?: true
+  readonly checkBeforeAsking?: (session: AuthorizedSession, input: OperationInput) => Promise<unknown>
+  readonly askedInWords?: (session: AuthorizedSession, input: OperationInput) => Promise<string | null>
   readonly idempotent?: boolean
-  /**
-   * The route reads the `If-Match` header (the project profile's PUT), so the
-   * agent's top-level `ifMatch` is offered and sent as that header. Only these
-   * operations take it; a route that wants the version in its body declares
-   * `ifMatch` in the body schema, and a top-level one anywhere else is refused.
-   */
   readonly ifMatchHeader?: true
-  /**
-   * One to three realistic inputs, for an operation whose input is hard to get
-   * right from the schema alone (nested bodies, patches, uploads). Shown in
-   * `describe-operation` and as the input schema's JSON Schema `examples`;
-   * `agent-reachability.spec.ts` holds each to the operation's own schemas.
-   */
   readonly examples?: readonly OperationExample[]
-  /**
-   * An operation that widens who may do what (`access`: sharing, folder
-   * access, project roles, role definitions), touches the organization's
-   * secrets (`secret`: LLM provider keys), or turns a security or compliance
-   * control down or off (`control`: zero data retention, upload screening, a
-   * held file let through, a legal hold lifted, retention shortened). An agent
-   * may call it for a person who holds
-   * the right, under the extra guards ADR-0122 names: the organization opted
-   * in, the client was granted the step-up scope, the person confirms, and
-   * Piloti in-product only ever proposes it.
-   */
   readonly sensitivity?: Sensitivity
-  /**
-   * The call runs only on the person's own yes: a decision a model must not
-   * make for them however the call reached the door (ADR-0122, amendment "a
-   * decision only the person makes"). An outside agent's call is put to the
-   * person in their own chat when the client can ask them (`confirmation.ts`),
-   * and is refused, never run, when it cannot: the refusal hands the agent
-   * `decideAt`, the page where the person makes the decision themselves.
-   * The in-product agent only ever proposes a write, so the person's acceptance of
-   * the card is the yes. For writes only (`confirmation.spec.ts` holds the
-   * catalog to it); the client is told to confirm it (`destructiveHint`).
-   */
+  readonly feature?: KnownFeatureFlag
   readonly requiresPersonConfirmation?: PersonConfirmation
-  /**
-   * A read whose answer can carry content of every project the person may
-   * read, not only the one a call names (ADR-0122, "Shared conversations").
-   * `always`: whatever the call names (similar passages search every project
-   * the person reads). `unlessScoped`: unless the call names a project (the
-   * conversation list without `projectId`). Piloti's read gate refuses it in a
-   * solo conversation of a project: the record there covers that project only.
-   */
   readonly spansProjects?: SpansProjects
-  /**
-   * Input the call is given when the caller does not say otherwise: set only on
-   * the operation an old name resolves to (`RENAMED_OPERATIONS` with `input`),
-   * so `office-shelf-document-list` still reads the office shelf as
-   * `document-list` with `scope: office_shelf`. The caller's own values win.
-   */
+  readonly selfJudged?: true
   readonly inputDefaults?: OperationExample
-  /**
-   * An old name's input rewritten into this operation's shape, when the rename
-   * also renamed fields (`document-search`'s `body.q` is `workspace-search`'s
-   * `body.text`). Set only on the operation an old name resolves to; runs
-   * before {@link inputDefaults}.
-   */
   readonly rewriteInput?: (given: OperationExample) => OperationExample
-  /**
-   * The kind of object the answer holds, when a person can open it in the app:
-   * the door adds `url`, that object's page, to the answer itself or to each
-   * row one level in (`links.ts`), where the deployment pins its origin.
-   */
   readonly links?: LinkKind
-  /**
-   * How much of the answer a model wrote for this call (`generatedAt('answer')`
-   * for an ask, `generatedRows` for a list of messages). When it says some,
-   * the tool result carries `_meta.aiGenerated: true` and the IPTC
-   * `digitalSourceType` (`ai-generated-meta.ts`): Art. 50(2) AI Act asks for
-   * generated text to be marked machine-readably, and a client that files or
-   * forwards the answer reads the mark there. A stored document read back is
-   * not this: it carries its own marking.
-   */
   readonly generatedContent?: GeneratedContent
+  readonly tier?: OperationTier
+  readonly shelfSelector?: ShelfSelector
+  readonly flatNames?: FlatNames
+  readonly picturesIn?: (answer: unknown) => PicturedAnswer
+  readonly outsideFields?: readonly string[]
+  readonly outsideAnswer?: (body: unknown) => OutsideAnswer | null
 }
 
-/** What a door answer may link to: the objects with a page of their own in the app. */
+export const MAX_OUTSIDE_ANSWER_CHARS = 200_000
+
+/** What a service outside the workspace said when the operation ran: other people's words, never the workspace's own. */
+export interface OutsideAnswer {
+  readonly from: string
+  readonly tool: string
+  readonly text: string
+  readonly failed: boolean
+  readonly cut: boolean
+}
+
+export interface PicturedAnswer {
+  readonly pictures: readonly { readonly mimeType: string; readonly base64: string }[]
+  readonly rest: unknown
+}
+
+export type ProposalEnd = { as: 'done' } | { as: 'failed'; reason: string } | { as: 'waiting' }
+
+export interface PreparedWrite {
+  readonly operation: string
+  readonly input: OperationInput
+  readonly summary?: string
+}
+
+export type FlatNames = { readonly [place in `${'params' | 'query' | 'body'}.${string}`]?: string }
+
+export interface ShelfSelector {
+  readonly in: 'query' | 'body' | 'fields'
+  readonly required: boolean
+  readonly scopeRequired?: true
+}
+
+export type OperationTier = 'code'
+
 export type LinkKind = 'project' | 'document' | 'task-run' | 'conversation' | 'inbound-mail'
 
 export type SpansProjects = 'always' | 'unlessScoped'
 
-/** An example input of an operation: `{ params, query, body }` as `call-operation` takes it. */
 export interface OperationExample {
   readonly params?: Record<string, string>
   readonly query?: Record<string, unknown>
   readonly body?: unknown
 }
 
-/** How an operation that runs only on the person's yes sends them to decide it themselves. */
 export interface PersonConfirmation {
-  /**
-   * The app page where the person makes this call's decision, for the call's
-   * validated input: `/app/projects/<id>/files/mail/<mailId>` for one mail.
-   * A path; the door prefixes the deployment's pinned origin.
-   */
   readonly decideAt: (input: OperationInput) => `/app/${string}`
 }
 
 export const SENSITIVITIES = ['access', 'secret', 'control'] as const
 export type Sensitivity = (typeof SENSITIVITIES)[number]
 
-/**
- * The MCP tool annotations for `op` (specification, `ToolAnnotations`), every
- * hint stated rather than left to the spec's defaults: an absent
- * `destructiveHint` means "destructive", which would make every write look
- * like a delete to a client that asks its user before each one.
- */
 export interface ToolAnnotations {
   readonly title: string
   readonly readOnlyHint: boolean
   readonly destructiveHint: boolean
   readonly idempotentHint: boolean
-  /** Piloti's operations reach the organization's own workspace, a closed world. */
   readonly openWorldHint: false
 }
 
-export function annotationsOf(op: AgentOperation): ToolAnnotations {
+export const OFFICE_SHELF = 'office_shelf'
+
+export const PERSONAL_SHELF = 'personal'
+
+export type ShelfKind = 'project' | 'office' | 'personal'
+
+const OWN_SHELF_ROUTES = '/api/personal-shelf/'
+
+export function servesOwnShelf(op: Pick<AgentOperation, 'path'>): boolean {
+  return op.path.startsWith(OWN_SHELF_ROUTES)
+}
+
+export interface ShelfRoutes {
+  readonly summary: string
+  readonly project: AgentOperation
+  readonly office: AgentOperation
+  readonly personal?: AgentOperation
+}
+
+export type VariantRoutes = AgentOperation | ShelfRoutes
+
+export interface MergedOperation<
+  N extends string = string,
+  V extends Readonly<Record<string, VariantRoutes>> = Readonly<Record<string, VariantRoutes>>,
+> {
+  readonly name: N
+  readonly domain: AgentDomain
+  readonly summary: string
+  readonly description: string
+  readonly discriminator: string
+  readonly defaultValue?: string
+  readonly variants: V
+  readonly valueText?: { readonly [value in keyof V]?: string }
+}
+
+export type DoorOperation = AgentOperation | MergedOperation
+
+export function isMerged(op: DoorOperation): op is MergedOperation {
+  return 'variants' in op
+}
+
+export function isShelfRoutes(routes: VariantRoutes): routes is ShelfRoutes {
+  return 'project' in routes && 'office' in routes
+}
+
+export function shelvesOf(routes: ShelfRoutes): readonly (readonly [ShelfKind, AgentOperation])[] {
+  return [['project', routes.project], ['office', routes.office], ...(routes.personal ? [['personal', routes.personal] as const] : [])]
+}
+
+export function shelfArgumentOf(shelf: ShelfKind | undefined): string | undefined {
+  return shelf === 'office' ? OFFICE_SHELF : shelf === 'personal' ? PERSONAL_SHELF : undefined
+}
+
+export function routesOf(routes: VariantRoutes): readonly AgentOperation[] {
+  return isShelfRoutes(routes) ? shelvesOf(routes).map(([, route]) => route) : [routes]
+}
+
+export function variantRoutesOf(op: MergedOperation): readonly AgentOperation[] {
+  return Object.values(op.variants).flatMap(routesOf)
+}
+
+export function annotationsOf(op: DoorOperation, values?: readonly string[]): ToolAnnotations {
+  if (isMerged(op)) return mergedAnnotations(op, values)
+  return routeAnnotations(op)
+}
+
+export function isCodeTier(routes: VariantRoutes): boolean {
+  return routesOf(routes).some((route) => route.tier === 'code')
+}
+
+export function descriptionOf(op: MergedOperation, values: readonly string[]): string {
+  const said = values.flatMap((value) => op.valueText?.[value] ?? [])
+  return [op.description, ...said].join(' ')
+}
+
+export function codeValuesOf(op: MergedOperation, values: readonly string[]): string[] {
+  return values.filter((value) => isCodeTier(op.variants[value] as VariantRoutes))
+}
+
+export function isCodeOperation(op: DoorOperation, values?: readonly string[]): boolean {
+  if (!isMerged(op)) return op.tier === 'code'
+  const shown = values ?? Object.keys(op.variants)
+  return shown.length > 0 && codeValuesOf(op, shown).length === shown.length
+}
+
+export const CODE_MODE_LINE = 'It runs only from code mode: name the operation in a script-run script and call it there, not directly. search-operations with `code: true` lists it.'
+
+export function isDestructiveVariant(routes: VariantRoutes): boolean {
+  return routesOf(routes).some((route) => routeAnnotations(route).destructiveHint)
+}
+
+export function destructiveWhen(op: MergedOperation, values: readonly string[]): string | undefined {
+  const destructive = values.filter((value) => isDestructiveVariant(op.variants[value] as VariantRoutes))
+  return destructive.length > 0 && destructive.length < values.length ? `${op.discriminator}: ${destructive.join(', ')}` : undefined
+}
+
+function mergedAnnotations(op: MergedOperation, values: readonly string[] = Object.keys(op.variants)): ToolAnnotations {
+  const each = values.flatMap((value) => routesOf(op.variants[value] as VariantRoutes)).map(routeAnnotations)
+  return {
+    title: op.summary,
+    readOnlyHint: each.every((annotations) => annotations.readOnlyHint),
+    destructiveHint: each.some((annotations) => annotations.destructiveHint),
+    idempotentHint: each.every((annotations) => annotations.idempotentHint),
+    openWorldHint: false,
+  }
+}
+
+function routeAnnotations(op: AgentOperation): ToolAnnotations {
   const readOnlyHint = op.readOnly ?? op.method === 'GET'
   return {
     title: op.summary,
     readOnlyHint,
-    // A sensitive operation is always one the client confirms with the person, a read of
-    // the organization's keys included, and so is one that runs only on the person's yes;
-    // any other read never is.
     destructiveHint:
       op.sensitivity !== undefined ||
       op.requiresPersonConfirmation !== undefined ||
@@ -251,27 +270,21 @@ export function annotationsOf(op: AgentOperation): ToolAnnotations {
   }
 }
 
-/** The `[name]` segments of a route path, in order. */
 export function pathParams(path: string): string[] {
   return [...path.matchAll(/\[(?:\.\.\.)?([^\]]+)\]/g)].map((match) => match[1] as string)
 }
 
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
-
-/** Two input slots merged, the caller's values over the defaults, one level into nested objects (`body.fields`). */
 function mergeSlot(defaults: unknown, given: unknown): unknown {
-  if (!isPlainObject(defaults)) return given
+  if (!isRecord(defaults)) return given
   if (given === undefined) return defaults
-  if (!isPlainObject(given)) return given
+  if (!isRecord(given)) return given
   const merged: Record<string, unknown> = { ...defaults, ...given }
   for (const [key, value] of Object.entries(defaults)) {
-    if (isPlainObject(value) && isPlainObject(given[key])) merged[key] = { ...value, ...given[key] }
+    if (isRecord(value) && isRecord(given[key])) merged[key] = { ...value, ...given[key] }
   }
   return merged
 }
 
-/** `input` with an operation's {@link AgentOperation.inputDefaults} under it. */
 export function withInputDefaults<T extends OperationExample>(input: T, defaults: OperationExample | undefined): T {
   if (!defaults) return input
   return {

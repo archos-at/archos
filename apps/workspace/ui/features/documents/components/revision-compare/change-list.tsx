@@ -1,42 +1,82 @@
 'use client'
 
-/**
- * The changes beside the sheet: one group per page, one row per box, Piloti's
- * sentence under its box's label when the two can be paired. It is the same
- * list as the boxes on the sheet, not a second account of them: hovering a row
- * lights its box, clicking it shows the box (turning the page and scrolling to
- * it), and a box clicked on the sheet lights its row here.
- */
-
 import type { JSX, ReactNode } from 'react'
 import { useEffect, useRef } from 'react'
-import { RotateCw } from 'lucide-react'
+import { ArrowRight, PanelRightClose, PanelRightOpen, RotateCw } from 'lucide-react'
+import { Arrival } from '@/components/motion/height-arrival'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { SectionLabel } from '@/components/ui/section-label'
+import { PlaceDot } from '@/components/ui/place-dot'
 import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
 import { useTranslations } from '@/i18n'
 import { filesCopy } from '@/i18n/namespaces/files'
+import { isMinor } from '@/lib/documents/revision-compare-types'
 import { cn } from '@/lib/utils'
-import { ChangeBadge } from './compare-atoms'
+import { Hinted } from './compare-toolbar'
 import type { ChangeGroup, ChangeRow } from './lib/regions'
 import type { ActiveRegion } from './use-active-region'
 
 export interface ChangeListProps {
   groups: ChangeGroup[]
-  /** The page on the sheet now. */
   current: number
   activeRegion: ActiveRegion
-  /** Show this change: turn to its page and bring its box into view. */
   onShow: (number: number) => void
-  /** The page Piloti is reading now, or null. */
   loadingPage: number | null
-  /** A refused run on the page on screen, with the copy key for why. */
   error: { message: string; retryable: boolean } | null
   onRetry: () => void
-  /** The marking button, when the panel is where it lives (below the sheet on narrow screens). */
   action?: ReactNode
+  openings?: ReactNode
+  findings?: ReactNode
+  held?: ReadonlyMap<number, readonly string[]>
+  recheck?: ReactNode
+  onFold?: () => void
+  id?: string
   className?: string
+}
+
+/** The change list folded beside the stage: one press opens it again, its count under it; the markers stay on the sheet. */
+export function ChangesRail({
+  count,
+  busy,
+  controls,
+  onUnfold,
+}: {
+  count: number
+  busy: boolean
+  controls: string
+  onUnfold: () => void
+}): JSX.Element {
+  const t = useTranslations(filesCopy)
+  return (
+    <div className="flex w-12 shrink-0 flex-col items-center gap-1.5 py-3" data-testid="compare-changes-rail">
+      <Hinted hint={t('compare.changesUnfold')} keys="L">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t('compare.changesUnfold')}
+          aria-expanded={false}
+          aria-controls={controls}
+          aria-keyshortcuts="L"
+          data-testid="compare-changes-unfold"
+          data-attr="revision-compare-changes-unfold"
+          onClick={onUnfold}
+        >
+          {busy ? <Spinner size="xs" aria-hidden /> : <PanelRightOpen aria-hidden />}
+        </Button>
+      </Hinted>
+      {count > 0 && (
+        <span
+          aria-hidden
+          className="bg-foreground text-background rounded-full px-1.5 text-[11px] leading-4 font-semibold tabular-nums"
+          data-testid="compare-changes-rail-count"
+        >
+          {count}
+        </span>
+      )}
+    </div>
+  )
 }
 
 export function ChangeList({
@@ -48,54 +88,86 @@ export function ChangeList({
   error,
   onRetry,
   action,
+  openings,
+  findings,
+  held,
+  recheck,
+  onFold,
+  id,
   className,
 }: ChangeListProps): JSX.Element {
   const t = useTranslations(filesCopy)
   const listRef = useRef<HTMLElement | null>(null)
-  const count = groups.reduce((sum, group) => sum + group.rows.length, 0)
+  const rows = groups.flatMap((group) => group.rows)
+  const count = rows.length
   const { pinned } = activeRegion
 
-  // A box pinned on the sheet brings its row into view here, without moving
-  // the dialog around it (`scrollIntoView` would scroll every ancestor).
   useEffect(() => {
     const list = listRef.current
     if (pinned === null || !list) return
     const row = list.querySelector<HTMLElement>(`[data-change="${pinned}"]`)
     if (!row) return
-    const top = row.offsetTop - list.offsetTop
+    const top = row.offsetTop
     if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) {
       list.scrollTop = top - list.clientHeight / 2 + row.offsetHeight / 2
     }
   }, [pinned])
 
   const pagesShown = new Set(groups.map((group) => group.page))
+  const listsChanges = count > 0 || groups.length > 0 || loadingPage !== null
+  const heading = (
+    <h2 id="compare-changes-heading" className="text-base font-semibold">
+      {t('compare.changesHeading', { count })}
+    </h2>
+  )
   return (
     <aside
       ref={listRef}
+      id={id}
       aria-label={t('compare.changesRegion')}
       className={cn('relative flex flex-col gap-4 overflow-y-auto p-4 *:shrink-0', className)}
       data-testid="compare-changes"
     >
-      {action}
-      {error && (
-        <Alert variant="destructive" data-testid="compare-mark-error">
-          <AlertDescription className="text-error">
-            <p>{error.message}</p>
-            {error.retryable && (
-              <Button variant="secondary" size="sm" className="mt-1" onClick={onRetry} data-testid="compare-mark-retry">
-                <RotateCw aria-hidden />
-                {t('compare.retry')}
-              </Button>
-            )}
-          </AlertDescription>
-        </Alert>
+      {onFold && (
+        <div className="absolute top-2.5 right-2">
+          <Hinted hint={t('compare.changesFold')} keys="L">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label={t('compare.changesFold')}
+              aria-keyshortcuts="L"
+              data-testid="compare-changes-fold"
+              data-attr="revision-compare-changes-fold"
+              onClick={onFold}
+            >
+              <PanelRightClose aria-hidden />
+            </Button>
+          </Hinted>
+        </div>
       )}
+      {action}
+      <Arrival>
+        {error && (
+          <Alert variant="destructive" data-testid="compare-mark-error">
+            <AlertDescription className="text-error">
+              <p>{error.message}</p>
+              {error.retryable && (
+                <Button variant="secondary" size="sm" className="mt-1" onClick={onRetry} data-testid="compare-mark-retry">
+                  <RotateCw aria-hidden />
+                  {t('compare.retry')}
+                </Button>
+              )}
+            </AlertDescription>
+          </Alert>
+        )}
+      </Arrival>
 
-      {(count > 0 || groups.length > 0 || loadingPage !== null) && (
+      {openings}
+
+      {listsChanges && (
         <section className="space-y-3" aria-labelledby="compare-changes-heading">
-          <SectionLabel as="h2" id="compare-changes-heading">
-            {t('compare.changesHeading', { count })}
-          </SectionLabel>
+          {heading}
           {groups.map((group) => (
             <PageGroup
               key={group.page}
@@ -104,6 +176,7 @@ export function ChangeList({
               activeRegion={activeRegion}
               onShow={onShow}
               loading={loadingPage === group.page}
+              held={held}
             />
           ))}
           {loadingPage !== null && !pagesShown.has(loadingPage) && (
@@ -118,6 +191,9 @@ export function ChangeList({
           {count > 0 && <p className="text-muted-foreground text-xs">{t('compare.caveat')}</p>}
         </section>
       )}
+
+      {findings}
+      {recheck}
     </aside>
   )
 }
@@ -128,26 +204,40 @@ function PageGroup({
   activeRegion,
   onShow,
   loading,
+  held,
 }: {
   group: ChangeGroup
   shownNow: boolean
   activeRegion: ActiveRegion
   onShow: (number: number) => void
   loading: boolean
+  held?: ReadonlyMap<number, readonly string[]>
 }): JSX.Element {
   const t = useTranslations(filesCopy)
+  const minor = group.rows.filter((row) => isMinor(row.region))
+  const worth = group.rows.filter((row) => !isMinor(row.region))
   return (
     <div className="space-y-1" data-testid="compare-page-group" data-page={group.page}>
-      <h3 className="flex items-baseline gap-2 text-xs font-medium">
+      <h3 className="text-muted-foreground text-xs">
         {t('compare.pageGroup', { page: group.page })}
-        {shownNow && <span className="text-muted-foreground font-normal">{t('compare.pageGroupShown')}</span>}
+        {shownNow && <span className="sr-only"> {t('compare.pageGroupShown')}</span>}
       </h3>
-      {group.rows.length > 0 && (
-        <ol className="space-y-0.5">
-          {group.rows.map((row) => (
-            <ChangeRowButton key={row.number} row={row} activeRegion={activeRegion} onShow={onShow} />
+      {worth.length > 0 && (
+        <ol className="divide-y">
+          {worth.map((row) => (
+            <ChangeRowButton key={row.number} row={row} activeRegion={activeRegion} onShow={onShow} moves={held?.get(row.number)} />
           ))}
         </ol>
+      )}
+      {minor.length > 0 && (
+        <div className="pt-3" data-testid="compare-minor">
+          <h4 className="text-muted-foreground text-xs">{t('compare.minorHeading')}</h4>
+          <ol className="divide-y">
+            {minor.map((row) => (
+              <ChangeRowButton key={row.number} row={row} activeRegion={activeRegion} onShow={onShow} moves={held?.get(row.number)} />
+            ))}
+          </ol>
+        </div>
       )}
       {group.notes.map((note) => (
         <p key={note} className="text-muted-foreground px-2 text-sm">
@@ -173,10 +263,12 @@ function ChangeRowButton({
   row,
   activeRegion,
   onShow,
+  moves,
 }: {
   row: ChangeRow
   activeRegion: ActiveRegion
   onShow: (number: number) => void
+  moves?: readonly string[]
 }): JSX.Element {
   const t = useTranslations(filesCopy)
   const { number, region, sentence } = row
@@ -191,7 +283,7 @@ function ChangeRowButton({
         data-change={number}
         data-active={isActive || undefined}
         aria-current={pinned === number ? 'true' : undefined}
-        aria-label={t('compare.changeShow', { number, label: region.label })}
+        aria-label={t('compare.changeShow', { number, label: region.triage ? `${t(`compare.kind.${region.triage.kind}`)}: ${region.label}` : region.label })}
         aria-describedby={sentence ? sentenceId : undefined}
         onPointerEnter={() => preview(number)}
         onPointerLeave={() => preview(null)}
@@ -199,18 +291,24 @@ function ChangeRowButton({
         onBlur={() => preview(null)}
         onClick={() => onShow(number)}
         className={cn(
-          'duration-quick flex w-full items-start gap-2 rounded-control p-2 text-left text-sm transition-colors ease-out hover:bg-accent pointer-coarse:min-h-11',
-          isActive && 'bg-accent',
+          'duration-quick -mx-2 my-1 flex w-[calc(100%+1rem)] items-start gap-3 rounded-control p-2 text-left text-sm transition-colors ease-out hover:bg-hover active:bg-pressed pointer-coarse:min-h-11',
+          isActive && 'bg-selected hover:bg-selected',
         )}
       >
-        <ChangeBadge number={number} active={isActive} className="mt-px" />
+        <PlaceDot mark={number} quiet={isMinor(region)} />
         <span className="min-w-0 flex-1">
-          <span className="block font-medium">{region.label}</span>
+          <span className={cn('block', isMinor(region) ? 'text-muted-foreground' : 'font-semibold')}>{region.label}</span>
           {sentence && (
-            <span id={sentenceId} className="text-muted-foreground mt-0.5 block text-xs leading-relaxed">
+            <span id={sentenceId} className="text-muted-foreground mt-0.5 block leading-relaxed">
               {sentence}
             </span>
           )}
+          {moves?.map((measured) => (
+            <span key={measured} className="mt-1 flex items-center gap-1.5 text-xs font-medium tabular-nums" data-testid="compare-change-moved">
+              <ArrowRight className="text-muted-foreground size-3 shrink-0" aria-hidden />
+              {measured}
+            </span>
+          ))}
         </span>
       </button>
     </li>

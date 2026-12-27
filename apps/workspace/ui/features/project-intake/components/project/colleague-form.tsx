@@ -1,16 +1,5 @@
 'use client'
 
-/**
- * „Aus dem Büro hinzufügen": a colleague who holds no role on the project yet,
- * the role they get in Piloti, and what they do on the project. The role goes
- * to the members route (WorkOS, ADR-0038), so the colleague is on the
- * Steckbrief from then on without anyone typing them in (ADR-0101); the
- * Funktion, when given, is the Steckbrief row that describes them.
- *
- * The picker is `Popover` + `Command` over the roster already loaded: WorkOS
- * has no member search, and an office's roster is short.
- */
-
 import { useId, useState, type FormEvent, type JSX } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { BusyButton } from '@/components/ui/busy-button'
@@ -63,15 +52,15 @@ export function ColleagueForm({
         <FieldLabel htmlFor={`${id}-who`}>{t('people.colleague')}</FieldLabel>
         <Popover open={picking} onOpenChange={setPicking}>
           <PopoverTrigger asChild>
-            <Button id={`${id}-who`} type="button" variant="outline" role="combobox" aria-expanded={picking} aria-controls={`${id}-list`} className="w-full justify-between font-normal">
+            <Button id={`${id}-who`} type="button" variant="secondary" role="combobox" aria-expanded={picking} aria-controls={`${id}-list`} className="w-full justify-between font-normal">
               <span className="truncate">{member?.name ?? t('people.colleaguePick')}</span>
               <ChevronDown className="size-4 opacity-70" aria-hidden />
             </Button>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] min-w-64 max-w-[calc(100vw-2rem)] p-0" collisionPadding={16}>
-            <Command>
+          <PopoverContent align="start" className="w-[var(--radix-popover-trigger-width)] min-w-64 max-w-[calc(100vw-2rem)] rounded-surface p-0" collisionPadding={16}>
+            <Command className="rounded-surface">
               <CommandInput placeholder={t('people.colleagueSearch')} aria-label={t('people.colleagueSearch')} />
-              <CommandList id={`${id}-list`} aria-label={t('people.colleague')}>
+              <CommandList className="p-0" id={`${id}-list`} aria-label={t('people.colleague')}>
                 <CommandEmpty>{t('people.colleagueNoMatch')}</CommandEmpty>
                 <CommandGroup>
                   {candidates.map((candidate) => (
@@ -83,7 +72,7 @@ export function ColleagueForm({
                         setMember(candidate)
                         setPicking(false)
                       }}
-                      className="pointer-coarse:min-h-11"
+                      className="rounded-control pointer-coarse:min-h-11"
                     >
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate">{candidate.name}</span>

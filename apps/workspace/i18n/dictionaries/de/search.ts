@@ -1,23 +1,19 @@
 import type { en } from '../en'
 
-/**
- * Die Suche: eine Seite fürs ganze Büro, dieselbe Suche in den Dateien eines
- * Projekts und in der Büroablage. „Plannummer“, „Planstand“ und „Planliste“
- * stehen hier für Zeichnungen, wie im Dossier.
- */
 export const search: typeof en.search = {
   title: 'Suche',
   scope: {
     office: 'Ganzes Büro',
     project: 'Dieses Projekt',
     projectFolder: 'Dieser Ordner',
-    officeShelf: 'Büroablage',
+    officeShelf: 'Bürobibliothek',
   },
   field: {
     placeholder: {
       office: 'Im ganzen Büro suchen…',
       project: 'In diesem Projekt suchen…',
-      office_shelf: 'In der Büroablage suchen…',
+      office_shelf: 'In der Bürobibliothek suchen…',
+      personal: 'In Meine Ablage suchen…',
     },
     placeholderShort: 'Suchen…',
     label: 'Suchen',
@@ -30,6 +26,7 @@ export const search: typeof en.search = {
   },
   kinds: {
     document: 'Dokumente',
+    decision: 'Entscheidungen',
     annotation: 'Anmerkungen',
     folder: 'Ordner',
     project: 'Projekte',
@@ -42,7 +39,7 @@ export const search: typeof en.search = {
   total: '{count, plural, one {# Treffer} other {# Treffer}}',
   totalAtLeast: 'mindestens {count}',
   summaryAtLeast: 'mindestens {count} Treffer',
-  keys: '↑ ↓ wählen, Enter öffnet, Umschalt+F10 Aktionen, Esc leert',
+  keys: '↑ ↓ wählen, Enter öffnet',
   loadMore: 'Mehr zeigen',
   loadingMore: 'Wird geladen…',
   loadMoreFailed: 'Weitere Treffer konnten nicht geladen werden. Bitte erneut versuchen.',
@@ -53,11 +50,15 @@ export const search: typeof en.search = {
   empty: {
     title: 'Nichts gefunden',
     description: 'Andere Begriffe versuchen oder nur den Anfang der Plannummer: „EP“ findet EP-03 und EP-05.',
+    tip: {
+      words: { office: 'Weniger Wörter versuchen.', place: 'Weniger Wörter versuchen oder im ganzen Büro suchen.' },
+      word: { office: 'Ein anderes Wort versuchen.', place: 'Ein anderes Wort versuchen oder im ganzen Büro suchen.' },
+    },
     oneKind: 'Gezeigt werden nur {kind}. In den anderen Arten kann etwas passen.',
     allKinds: 'Alles zeigen',
     readingTitle: 'Noch nichts gefunden',
     reading:
-      '{count, plural, one {{productName} liest noch eine Ablage, dort können noch Treffer dazukommen.} other {{productName} liest noch # Ablagen, dort können noch Treffer dazukommen.}}',
+      '{count, plural, one {Eine Ablage wird noch für die Suche vorbereitet, dort können noch Treffer dazukommen.} other {# Ablagen werden noch für die Suche vorbereitet, dort können noch Treffer dazukommen.}}',
     includeArchived: 'Archivierte einschließen',
     wholeOffice: 'Im ganzen Büro suchen',
     withFilters: 'Die Filter schließen alles aus, was gepasst hat. Einen entfernen oder alle.',
@@ -66,27 +67,58 @@ export const search: typeof en.search = {
     document_filters: 'Die Filter gelten für Dokumente und ihre Anmerkungen. {kinds} werden so lange nicht durchsucht.',
     annotation_filters: 'Die Filter gelten nur für Anmerkungen. {kinds} werden so lange nicht durchsucht.',
     tab: 'Mit diesen Filtern nicht durchsucht',
-    /** Auf dem Telefon, eine Zeile; den ganzen Satz trägt der ausgegraute Reiter. */
     short: '{kinds}: mit Filtern nicht durchsucht',
   },
   notes: {
-    buildingShort: '{count, plural, one {eine Ablage wird noch gelesen} other {# Ablagen werden noch gelesen}}',
-    /** Dasselbe, wenn ein gesetzter Filter von dem abhängt, was Piloti dort liest. */
+    buildingShort: '{count, plural, one {eine Ablage wird noch für die Suche vorbereitet} other {# Ablagen werden noch für die Suche vorbereitet}}',
     buildingFiltered:
-      '{count, plural, one {eine Ablage wird noch gelesen, die Filter finden dort noch nicht alles} other {# Ablagen werden noch gelesen, die Filter finden dort noch nicht alles}}',
+      '{count, plural, one {eine Ablage wird noch vorbereitet, die Filter finden dort noch nicht alles} other {# Ablagen werden noch vorbereitet, die Filter finden dort noch nicht alles}}',
     contentPartial: 'Die Suche im Inhalt der Dokumente hat nur einen Teil dieses Bereichs abgedeckt.',
+  },
+  contentFailed: {
+    title: 'Die Suche im Inhalt antwortet gerade nicht',
+    empty: 'Durchsucht sind nur Namen und Angaben, dort passt nichts. Im Inhalt der Dateien kann trotzdem etwas stehen.',
+    hits: 'Die Suche im Inhalt antwortet gerade nicht. Gezeigt wird nur, was nach Namen und Angaben passt.',
+  },
+  stillReading: {
+    short: '{count, plural, one {eine Datei wird noch gelesen} other {# Dateien werden noch gelesen}}',
+    none: '{count, plural, one {Eine Datei wird noch gelesen. Ihr Inhalt ist auffindbar, sobald sie fertig ist.} other {# Dateien werden noch gelesen. Ihr Inhalt ist auffindbar, sobald sie fertig sind.}}',
+  },
+  suggestion: {
+    ask: 'Meinten Sie „{text}“?',
+    search: 'Nach „{text}“ suchen',
+  },
+  near: {
+    named: 'Bei gleich guten Treffern steht „{project}“ zuerst.',
+    unnamed: 'Bei gleich guten Treffern steht das Projekt zuerst, aus dem Sie kommen.',
+    off: 'Nicht bevorzugen',
+  },
+  older: {
+    hidden: 'Ältere Fassungen passen auch und sind ausgeblendet.',
+    onlyOlder: 'Nur eine ältere, bereits ersetzte Fassung passt.',
+    show: 'Ältere zeigen',
   },
   passage: {
     page: 'S. {page}',
   },
   where: {
-    officeShelf: 'Büroablage',
+    officeShelf: 'Bürobibliothek',
+    personalShelf: 'Meine Ablage',
     folder: 'Ordner',
     separator: ' · ',
+  },
+  decision: {
+    appliesTo: 'Gilt nur für {part}',
+    standings: { open: 'Offen', unconfirmed: 'Unbestätigt', replaced: 'Ersetzt', outdated: 'Gilt nicht mehr' },
   },
   document: {
     superseded: 'Ersetzt',
     supersededHint: 'Eine neuere Fassung ersetzt dieses Dokument',
+    newerRead: 'Neuere Fassung: Index {index}',
+    newerReadPlain: 'Es gibt eine neuere Fassung',
+    newerReadHint: '„{name}“ ist als neuere Fassung gelesen, aber noch nicht bestätigt',
+    revisionUnclear: 'Fassung unklar',
+    revisionUnclearHint: '„{name}“ könnte eine andere Fassung dieses Plans sein',
     changed: 'Gegenüber der Vorfassung:',
     changedValue: '{fact} {before}\u00A0→\u00A0{after}',
     changedAdded: '{fact} neu: {after}',
@@ -94,13 +126,30 @@ export const search: typeof en.search = {
     pagesNotRead: '{count, plural, one {1 Seite nicht gelesen} other {# Seiten nicht gelesen}}',
     index: 'Index {index}',
   },
+  understood: {
+    label: 'Gelesen als',
+    fileType: 'Dateityp {value}',
+    pattern: 'Name wie {value}',
+    phrase: 'Genau „{value}“',
+    exclude: 'Ohne „{value}“',
+    project: 'Projekt {value}',
+    uploader: 'Hochgeladen von {value}',
+    remove: '„{token}“ aus der Suche nehmen',
+    none: 'Gesucht mit {parts}. Ohne eines davon findet die Suche vielleicht mehr.',
+    noFileTypeOffice: 'Im ganzen Büro liegt keine {type}-Datei.',
+    noFileTypeHere: 'Hier liegt keine {type}-Datei.',
+  },
+  similar: {
+    status: '{count, plural, one {# sinngemäß ähnlich} other {# sinngemäß ähnlich}}',
+    heading: 'Nur sinngemäß ähnlich',
+    hint: 'Diese Treffer enthalten die Wörter nicht, sagen aber Ähnliches.',
+    count: '{exact} · {similar} ähnlich',
+  },
   matchedOn: {
     label: 'Gefunden in',
     name: 'Dateiname',
-    /** Was Piloti über das Dokument las: Titel, Beteiligte, Ort, Plankopf, Verweise. Die Dateiansicht nennt es Zusammenfassung. */
     reading: 'Zusammenfassung',
     content: 'Inhalt',
-    /** Der Inhalt trifft die Frage dem Sinn nach, ohne ihre Wörter zu enthalten. */
     meaning: 'Inhalt (sinngemäß)',
   },
   annotation: {
@@ -108,7 +157,8 @@ export const search: typeof en.search = {
     kinds: {
       hint: 'Hinweis',
       question: 'Frage',
-      defect: 'Mangel',
+      defect: 'Korrektur',
+      change: 'Änderung',
     },
     statuses: {
       proposed: 'Vorgeschlagen',
@@ -135,7 +185,8 @@ export const search: typeof en.search = {
     fileType: 'Dateityp',
     uploader: 'Hochgeladen von',
     changedFact: 'Geänderte Angaben',
-    unread: '{count, plural, one {1 Dokument noch nicht gelesen, in den Zahlen oben nicht enthalten.} other {# Dokumente noch nicht gelesen, in den Zahlen oben nicht enthalten.}}',
+    withoutDetails:
+      '{count, plural, one {Bei 1 Dokument sind Dokumentart, Beteiligte und Verweise noch nicht erfasst.} other {Bei # Dokumenten sind Dokumentart, Beteiligte und Verweise noch nicht erfasst.}}',
     showAll: 'Alle zeigen ({count})',
     findPlaceholder: 'Filtern…',
     findLabel: '{dimension} filtern',
@@ -150,11 +201,6 @@ export const search: typeof en.search = {
     showNone: 'Keine Treffer',
     clearAllShort: 'Alle entfernen',
     sheetClose: 'Filter schließen',
-    dateTokens: {
-      day: 'TT',
-      month: 'MM',
-      year: 'JJJJ',
-    },
     toggle: 'Filter',
     toggleCount: 'Filter ({count})',
     clearAll: 'Alle Filter entfernen',
@@ -172,6 +218,7 @@ export const search: typeof en.search = {
     max: 'Max.',
     scale: 'Maßstab',
     currentOnly: 'Nur aktuelle Fassung',
+    olderRevisions: 'Auch ältere Fassungen',
     parties: 'Beteiligte',
     partyNameLabel: 'Name',
     partyNamePlaceholder: 'Name, z. B. Haas',
@@ -183,9 +230,18 @@ export const search: typeof en.search = {
     factKey: 'Welche Angabe',
     factValue: 'Wert',
     cites: 'Verweist auf',
+    citedBy: 'Von einem bestimmten Dokument genannt',
+    citing: 'Nennt ein bestimmtes Dokument',
+    documentDate: 'Dokumentdatum',
+    photographed: 'Aufgenommen',
+    annotationStatus: 'Status der Anmerkung',
+    annotationKind: 'Art der Anmerkung',
+    assignedToMe: 'Mir zugewiesene Anmerkungen',
+    createdByMe: 'Von mir erstellte Anmerkungen',
     uploaded: 'Hochgeladen',
     uploadedByMe: 'Von mir hochgeladen',
     uploadedBy: 'Hochgeladen von',
+    me: 'mir',
     incompleteRead: 'Seiten nicht vollständig gelesen',
     factsChanged: 'Angaben anders als in der Vorfassung',
     fileType: 'Dateityp',
@@ -198,6 +254,10 @@ export const search: typeof en.search = {
     rangeTo: 'bis {to}',
     yes: 'ja',
     rangeInvalid: 'Der untere Wert liegt über dem oberen.',
+    numberProblems: {
+      notANumber: 'Bitte eine Zahl eingeben, etwa 2,5.',
+      ambiguous: 'Unklar, ob das ein Dezimal- oder ein Tausenderpunkt ist. Bitte die Zahl ohne Trennzeichen schreiben, etwa 1200.',
+    },
     factValueMissing: 'Bitte einen Wert eingeben.',
     factBoundMissing: 'Bitte einen Mindest- oder Höchstwert eingeben.',
     suggestions: 'Vorschläge aus den Dokumenten',
@@ -266,13 +326,13 @@ export const search: typeof en.search = {
     savedToast: 'Suche gespeichert',
     changeFailed: 'Die Änderung konnte nicht gespeichert werden.',
     deleteFailed: 'Die Suche konnte nicht gelöscht werden.',
+    undoFailed: 'Die Suche ist gelöscht und konnte nicht zurückgeholt werden.',
     shared: 'Geteilt',
     fromColleague: 'Aus dem Büro geteilt',
     byColleague: 'Geteilt von {name}',
     deleted: '„{name}“ gelöscht',
     undo: 'Rückgängig',
     nameRequired: 'Bitte der Suche einen Namen geben.',
-    // Das ⋯ einer eigenen gespeicherten Suche, in der Ordnung einer Datei in Dateien.
     actions: 'Aktionen für „{name}“',
     shareAction: 'Teilen',
     unshare: 'Nicht mehr teilen',
@@ -282,23 +342,19 @@ export const search: typeof en.search = {
     renameDescription: 'Begriffe und Filter bleiben, wie sie sind.',
     renameConfirm: 'Umbenennen',
     nameTaken: 'Eine Ihrer Suchen heißt schon so.',
-    // Die Zeile unter dem Namen: was die Suche fragt, in den Worten der Filter-Chips.
     summaryText: '„{text}“',
     summaryEverything: 'Ohne Begriffe und Filter',
   },
   mode: {
-    backToFiles: 'Zurück zu den Dateien',
+    backToFiles: 'Zurück zur Ablage',
     backToShelf: 'Zurück zur Ablage',
   },
-  // Das ⋯ eines Dokument-Treffers: von der Suche in den Rest der Arbeitsfläche.
   hitActions: {
     label: 'Aktionen für „{name}“',
     menuLabel: 'Aktionen',
     column: 'Aktionen',
-    // Dieselben Wörter wie das ⋯ einer Datei in Dateien.
     open: 'Öffnen',
     ask: '{productName} fragen',
-    // Vorbelegt im Eingabefeld, wenn der Treffer eine Fundstelle mit Seite hat; die Person kann ihn ändern.
     askAtPage: 'Was steht auf S. {page} in „{name}“?',
     openCurrent: 'Aktuelle Fassung öffnen',
     openPoints: 'Offene Punkte',
@@ -308,29 +364,40 @@ export const search: typeof en.search = {
     linkCopied: 'Link kopiert',
     linkCopyFailed: 'Der Link konnte nicht kopiert werden.',
   },
-  // „#“ im Chat-Eingabefeld: ein Dokument aus der Suche in die Nachricht holen.
   composerPicker: {
     label: 'Dokumente',
     hint: 'Name, Plannummer oder ein Wort aus dem Inhalt eingeben',
-    // Wie die Fußzeile der Befehlspalette: Taste, dann ihr Wort.
     hints: { move: 'bewegen', open: 'einfügen', close: 'schließen' },
   },
   palette: {
-    allResults: 'Alle Treffer für „{text}“',
-    open: 'Suche öffnen',
-    noHits: 'Nichts gefunden',
-    noHitsFor: 'Nichts gefunden für „{text}“',
+    allResults: 'Alle Treffer mit Filtern öffnen',
+    allResultsCount: '{count, plural, one {Den einen Treffer mit Filtern öffnen} other {Alle # Treffer mit Filtern öffnen}}',
     continueInSearch: 'Suche mit Filtern öffnen',
+    noHits: 'Nichts gefunden',
+    noHitsFor: 'Kein Inhalt gefunden für „{text}“',
     noHitsHint: 'Andere Schreibweise oder weniger Wörter versuchen, oder die Suche mit Filtern öffnen.',
     retry: 'Erneut versuchen',
     retryHint: 'Meist reicht ein zweiter Versuch; sonst die Verbindung prüfen.',
     ofTotal: '{shown} von {total}',
     allIn: 'In {project}',
-    recent: 'Zuletzt gesucht',
-    hint: {
-      office:
-        'Dokumente nach Name, Plankopf, Art und Inhalt, dazu Anmerkungen, Ordner, Projekte und Chats im ganzen Büro.',
-      project: 'Dokumente nach Name, Plankopf, Art und Inhalt, dazu Anmerkungen, Ordner und Chats in diesem Projekt.',
+    recentOpened: 'Zuletzt geöffnet',
+    opened: {
+      decision: 'Entscheidung',
+      annotation: 'Anmerkung',
+      folder: 'Ordner',
+      project: 'Projekt',
+      conversation: 'Chat',
+    },
+    kinds: {
+      all: 'Alles',
+      files: 'Dateien',
+      chats: 'Chats',
+      projects: 'Projekte',
+    },
+    scope: {
+      office: 'im ganzen Büro',
+      project: 'im ganzen Büro, dieses Projekt bevorzugt',
+      projectShort: 'Projekt bevorzugt',
     },
   },
 }

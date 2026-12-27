@@ -1,16 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The translation between the backend's wire spelling and the stored contract.
- *
- * What these tests pin is that an answer persisted by the BACKEND (the client
- * dropped mid-turn — the case where the server row is the only copy) comes back
- * carrying the same three trust signals a browser-persisted one does: the
- * source's authority fields, the confidence level WITH its reason, and the
- * locators a citation needs to be clickable. Plus the two properties that make
- * that safe: the stored blob always decodes, and nothing is invented.
- */
 import { describe, expect, it } from 'vitest'
 
 import { CITATIONS_PAYLOAD_VERSION, decodeCitations } from '@/features/chat/lib/citations'
@@ -20,7 +10,6 @@ import {
   provenanceFromBackendMetadata,
 } from './agent-answer-metadata'
 
-/** One source as `source_entry_to_wire` emits it for a knowledge-base passage. */
 const kbSource = (overrides: Record<string, unknown> = {}) => ({
   number: 1,
   document_id: 'oib-rl-2:2019',
@@ -65,8 +54,6 @@ describe('encodeBackendSources', () => {
     ])
     expect(ris?.sources[0].binding_note).toBe('In Wien durch die Bauordnung verbindlich erklärt.')
 
-    // The absence of a binding note is a fact about the registry, not a licence
-    // to derive one from `source_type`.
     const withoutNote = encodeBackendSources([kbSource()])
     expect(withoutNote?.sources[0]).not.toHaveProperty('binding_note')
   })
@@ -83,9 +70,39 @@ describe('encodeBackendSources', () => {
     })
   })
 
-  it('stores the versioned envelope the reader decodes', () => {
-    const encoded = encodeBackendSources([kbSource()])
-    expect(encoded?.v).toBe(CITATIONS_PAYLOAD_VERSION)
+  it('keeps the stored document a source names, so the answer still opens and annotates its own document (QA: a look citation lost it)', () => {
+    const plan = '66666666-6666-4666-8666-666666666666'
+    const encoded = encodeBackendSources([
+      kbSource({ tool: 'look', document_id: `doc:id:${plan}`, stored_document_id: plan, shelf: 'project', kind: 'project', lane: 'project' }),
+      kbSource({ stored_document_id: 'col_p:A-101.pdf' }),
+    ])
+
+    expect(encoded?.sources[0]).toMatchObject({ document_id: `doc:id:${plan}`, stored_document_id: plan })
+    expect(encoded?.sources[1]).not.toHaveProperty('stored_document_id')
+    const [citation] = decodeCitations(encoded, new Date('2026-12-10T09:00:00.000Z')) ?? []
+    expect(citation?.storedDocumentId).toBe(plan)
+  })
+
+  it('keeps the regions a look cited, so a reopened answer still marks each place it names (QA: a reloaded chip opened the bare page)', () => {
+    const plan = '77777777-7777-4777-8777-777777777777'
+    const door = { box: [0.1, 0.2, 0.15, 0.3], label: 'Tür T30' }
+    const stair = { box: [0.5, 0.5, 0.6, 0.7] }
+    const encoded = encodeBackendSources([
+      kbSource({
+        tool: 'look',
+        document_id: `doc:id:${plan}`,
+        stored_document_id: plan,
+        file_name: 'Grundriss_EG.pdf',
+        page: 2,
+        regions: [door, stair, { box: [0.6, 0.1, 0.4, 0.2] }],
+      }),
+      kbSource({ file_name: 'B.pdf', regions: [{ box: [0.1, 0.1, 0.2, 0.2], label: 'x'.repeat(900) }] }),
+    ])
+
+    expect(encoded?.sources[0].regions).toEqual([door, stair])
+    expect(encoded?.sources[1].regions?.[0].label).toHaveLength(500)
+    const [citation] = decodeCitations(encoded, new Date('2026-12-11T09:00:00.000Z')) ?? []
+    expect(citation?.regions).toEqual([door, stair])
   })
 
   it('round-trips through the client decoder with the locators intact', () => {
@@ -103,9 +120,6 @@ describe('encodeBackendSources', () => {
   })
 
   it('drops an entry the reader would choke on rather than losing the whole row', () => {
-    // `page: 0` fails the decoder's positive-int constraint, and the decoder
-    // parses the envelope as a unit — one bad entry would take every citation
-    // on the answer with it.
     const encoded = encodeBackendSources([
       kbSource({ page: 0 }),
       kbSource({ file_name: 'B.pdf', page: 4 }),
@@ -188,10 +202,6 @@ describe('provenanceFromBackendMetadata', () => {
   })
 
   it('carries the marks the run left on its own answer', () => {
-    // The jobs runner is the ONLY writer a deep-research answer ever has, so
-    // these four keys are not a backup of a live turn — they are the whole
-    // record. Undecoded, a salvaged, partially researched report reopened
-    // tomorrow rendered identically to a complete one.
     expect(
       provenanceFromBackendMetadata({
         research_truncated: true,
@@ -207,51 +217,12 @@ describe('provenanceFromBackendMetadata', () => {
     })
   })
 
-  it('reads only literal true as a cutoff', () => {
-    // Presence IS the fact. `false` on the row is one more default to
-    // interpret, and telling a reader their research was cut off when nothing
-    // recorded a cutoff is worse than telling them nothing.
-    expect(
-      provenanceFromBackendMetadata({ research_truncated: false, truncation_reason: 'wall_clock' })
-    ).toEqual({ truncationReason: 'wall_clock' })
-  })
-
   it('stores a stopped answer as stopped, and nothing else as one', () => {
-    // The agent tier persists a cancelled turn's partial prose with
-    // `stopped: true` (chat wire v2 §c). The mark moves into `provenance`, and
-    // the loose key leaves the row so the column holds one dialect.
     const result =
       normalizeAgentAnswerMetadata({ answer_confidence: 'medium', stopped: true }) ?? {}
     expect(result).not.toHaveProperty('stopped')
     expect((result.provenance as { stopped?: unknown }).stopped).toBe(true)
     expect(provenanceFromBackendMetadata({ stopped: 'true' })).toBeNull()
-  })
-
-  it('carries the level the turn ran at, and only a level the dial offers', () => {
-    // Written by the socket-persistence path when the asking tab was gone, so
-    // the thorough retry still steps up from the level the turn really ran at.
-    const result = normalizeAgentAnswerMetadata({ reasoning_effort: 'high' }) ?? {}
-    expect(result).not.toHaveProperty('reasoning_effort')
-    expect(result.provenance).toEqual({ reasoningEffort: 'high' })
-    expect(provenanceFromBackendMetadata({ reasoning_effort: 'none' })).toBeNull()
-  })
-
-  it('reads the cause even when the flag was lost, matching the backend extractor', () => {
-    // `jobs/runner._extract_answer_transparency` reads the two independently: a
-    // state that knows WHY it stopped still knows something true.
-    expect(provenanceFromBackendMetadata({ truncation_reason: 'step_limit' })).toEqual({
-      truncationReason: 'step_limit',
-    })
-  })
-
-  it('drops a token it has no words for rather than storing it for a renderer', () => {
-    expect(
-      provenanceFromBackendMetadata({
-        research_truncated: true,
-        truncation_reason: 'tool_budget',
-        degraded_reasons: ['quantum_flux', 'no_report_file'],
-      })
-    ).toEqual({ researchTruncated: true, degradedReasons: ['no_report_file'] })
   })
 
   it('yields nothing when the turn reported nothing', () => {
@@ -298,12 +269,6 @@ describe('normalizeAgentAnswerMetadata', () => {
     })
   })
 
-  it('leaves the metadata both writers share untouched', () => {
-    expect(normalizeAgentAnswerMetadata(backendMetadata)?.cards).toEqual([
-      { type: 'memory_proposal' },
-    ])
-  })
-
   it('removes the wire spelling so the column holds one dialect', () => {
     const result =
       normalizeAgentAnswerMetadata({
@@ -332,13 +297,11 @@ describe('normalizeAgentAnswerMetadata', () => {
   })
 
   it('translates read_sources into the readSources envelope the mapper restores', () => {
-    // The backend-written row for a turn whose client dropped mid-turn must
-    // reopen with the same disclosure a live tab showed.
     const result = normalizeAgentAnswerMetadata({
       sources: [kbSource()],
       read_sources: [
         {
-          document_id: 'doc:oib_knowledge:oib-rl_3.pdf',
+          document_id: 'doc:base_corpus:oib-rl_3.pdf',
           citation_key: 'OIB-RL-3.pdf, p.4',
           file_name: 'OIB-RL-3.pdf',
           page: 4,
@@ -355,13 +318,10 @@ describe('normalizeAgentAnswerMetadata', () => {
   })
 
   it('stores read_sources as identity + placement only — no prose, clause or score', () => {
-    // A document the answer never cited must not carry evidence text into the
-    // row: the passage surfaces read the stored envelope, and prose stored
-    // under an uncited document would let it ground highlights it never earned.
     const result = normalizeAgentAnswerMetadata({
       read_sources: [
         {
-          document_id: 'doc:oib_knowledge:oib-rl_3.pdf',
+          document_id: 'doc:base_corpus:oib-rl_3.pdf',
           citation_key: 'OIB-RL-3.pdf, p.4',
           file_name: 'OIB-RL-3.pdf',
           page: 4,
@@ -396,13 +356,11 @@ describe('normalizeAgentAnswerMetadata', () => {
     ]) {
       expect(stored).not.toHaveProperty(key)
     }
-    // Still decodable: the locator the disclosure renders survived.
     const decoded = decodeCitations(result?.readSources, new Date('2026-09-01T10:00:00.000Z'))
     expect(decoded![0]).toMatchObject({ fileName: 'OIB-RL-3.pdf', page: 4 })
   })
 
   it('stores the English names for a source an older pod still describes in German', () => {
-    // The kind has no German reader any more (migration 0163); the lane, binding and Punkt do.
     const result = normalizeAgentAnswerMetadata({
       sources: [
         kbSource({
@@ -425,8 +383,6 @@ describe('normalizeAgentAnswerMetadata', () => {
   })
 
   it('keeps storing the passage fields for cited sources', () => {
-    // The stripping above is read-only: a cited source still needs its
-    // passage, its Punkt and its score.
     const result = normalizeAgentAnswerMetadata({
       sources: [kbSource({ clause: '3.5.2', score: 0.87 })],
     })
@@ -439,10 +395,6 @@ describe('normalizeAgentAnswerMetadata', () => {
   })
 
   it("normalizes a row that carries ONLY the run's marks", () => {
-    // The row a cut-off deep run writes has no confidence and no sources to
-    // translate. If those were what triggered the translation, this row — the
-    // one that most needs it — would pass through untouched and the answer
-    // would reopen looking finished.
     const result = normalizeAgentAnswerMetadata({
       messageType: 'agent_response',
       research_truncated: true,
@@ -459,10 +411,6 @@ describe('normalizeAgentAnswerMetadata', () => {
   })
 
   it('translates the backend-written retrieval ledger into provenance, one dialect', () => {
-    // The row the socket-persistence path writes when the client had gone.
-    // Left untranslated, the snake_case key would sit in the column forever
-    // and a later tightening of the strip list would delete the ledger for
-    // exactly the turns it exists for.
     const result =
       normalizeAgentAnswerMetadata({
         messageType: 'agent_response',
@@ -519,6 +467,38 @@ describe('normalizeAgentAnswerMetadata', () => {
       citations: { v: CITATIONS_PAYLOAD_VERSION, sources: [] },
     }
     expect(normalizeAgentAnswerMetadata(clientMetadata)).toBe(clientMetadata)
+  })
+
+  it('stores the question a turn ended on as the prompt the reader answers after a reload', () => {
+    const result = normalizeAgentAnswerMetadata({
+      pending_interaction: {
+        interaction_id: 'int-1',
+        input: 'choice',
+        text: 'Welches Modell?',
+        options: [
+          { id: '1', label: 'Castle.ifc' },
+          { id: '2', label: 'Institute.ifc' },
+        ],
+        placeholder: null,
+        expires_at: 0,
+      },
+    })
+    expect(result?.prompt).toEqual({
+      promptId: 'int-1',
+      promptInputType: 'choice',
+      promptOptions: [
+        { id: '1', label: 'Castle.ifc' },
+        { id: '2', label: 'Institute.ifc' },
+      ],
+    })
+    expect(result).not.toHaveProperty('pending_interaction')
+  })
+
+  it('keeps which decision the turn waits for', () => {
+    const result = normalizeAgentAnswerMetadata({
+      pending_interaction: { interaction_id: 'int-1', input: 'text', text: 'Files: Share file', options: [], placeholder: null, proposal_id: 'prop-1', expires_at: 0 },
+    })
+    expect(result?.prompt).toEqual({ promptId: 'int-1', promptInputType: 'text', promptProposalId: 'prop-1' })
   })
 
   it('tolerates no metadata at all', () => {

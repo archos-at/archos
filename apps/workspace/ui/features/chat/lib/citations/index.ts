@@ -1,57 +1,26 @@
-/**
- * The citation feature's public surface.
- *
- * Import from here, never from the individual modules — the split inside is an
- * implementation detail (model / locator / build / target / views) and the
- * point of this barrel is that a consumer sees ONE vocabulary:
- *
- *   buildCitationModel(inputs) → CitedDocument[] → a projection → render
- *
- * If a surface needs a fact that is not on `CitedDocument`, the fix is to carry
- * it on the model, not to parse it again downstream. That rule is the entire
- * difference between this and what it replaced.
- */
-
 export {
   CitationAccumulator,
   citationNumbers,
   citedLoci,
-  // The two specific claims, exported deliberately: `documentPages` is what a
-  // SURFACE prints, and these are what it is made of. Kept nameable so a caller
-  // that means "cited" or "read" can say so rather than reaching for the
-  // display rule and then explaining why.
-  citedPages,
+  documentClauses,
   documentPages,
-  readPages,
-  compareDocuments,
   documentIdentity,
-  hitCount,
   identityMatches,
   isCited,
-  locusKey,
-  locusOf,
-  normalizeFileKey,
+  locusNumbers,
   normalizeFileName,
   refHost,
-  refKey,
   refNumber,
   refPage,
-  refPages,
   oibDocumentKey,
-  resolveKind,
-  resolveTint,
-  resolveTitle,
-  stripOriginToken,
   type CitationLocus,
-  type CitationOrigin,
   type CitationRef,
   type CitedDocument,
-  type DocumentIdentityInput,
 } from './model'
 
-export { hostnameOf, isHttpUrl, normalizeUrl } from './text'
+export { isHttpUrl } from './text'
 
-export { parseKbLocator, locatorFromPseudoUrl, type KbCitationLocator } from './locator'
+export { parseKbLocator } from './locator'
 
 export {
   CITATION_PARAM,
@@ -59,7 +28,6 @@ export {
   encodeCitationLink,
   parseCitationLink,
   resolveCitationLink,
-  type CitationLink,
 } from './deep-link'
 
 export {
@@ -67,6 +35,7 @@ export {
   decodeCitations,
   encodeCitations,
   type PersistedCitations,
+  type StoredCitationSource,
 } from './persistence'
 
 export { buildCitationModel, citationSnippet, type CitationInputs } from './build'
@@ -74,24 +43,18 @@ export { buildCitationModel, citationSnippet, type CitationInputs } from './buil
 export {
   citedFileName,
   openAtLocus,
+  citedAndOpenedPage,
   resolveCitationTarget,
   type CitationTarget,
   type StoredDocumentRef,
 } from './target'
 
 export {
-  ANSWER_SOURCE_ANCHOR_PREFIX,
-  anchoredNumbers,
   answerDocuments,
   answerSourceAnchorPrefix,
-  bibliographyRows,
   documentShelfLabel,
   documentTabLabel,
   referencesByNumber,
   proseLength,
   splitAnswerBody,
-  totalHits,
-  unusedDocuments,
-  type AnswerBodySplit,
-  type BibliographyRow,
 } from './views'

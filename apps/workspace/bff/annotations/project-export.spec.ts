@@ -1,24 +1,24 @@
 /**
  * @vitest-environment node
  */
-/**
- * A project's Offene Punkte as one Protokoll (`./project-export.ts`), and the
- * service's pure parts (`./project-marks.ts`): what a `due` filter means on
- * the office's day, the cursor's round trip, and how the marks of several
- * documents become one file made of the document Protokoll's own entries.
- * The routes, the gate and the bound are in
- * `app/api/projects/[id]/annotations/route.spec.ts`.
- */
 
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: vi.fn() }))
-vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: vi.fn() }))
+const listed = vi.hoisted(() => vi.fn())
+const audited = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/projects/repository', () => ({ findProjectInOrg: async () => ({ name: 'Wohnhaus Lend' }) }))
+vi.mock('@/lib/audit/service', () => ({ recordAuditEvent: audited }))
+vi.mock('./project-marks', async (original) => ({ ...(await original<typeof import('./project-marks')>()), listIssues: listed }))
+vi.mock('@/i18n/server', async () => {
+  const { translatorFor } = await import('@/i18n/namespace')
+  return { getLocale: async () => 'de', getTranslations: async (copy: Parameters<typeof translatorFor>[0]) => translatorFor(copy, 'de') }
+})
 
 import { translatorFor } from '@/i18n/namespace'
 import { filesCopy } from '@/i18n/namespaces/files'
 import { blocksToMarkdown } from './export'
-import { buildProjectProtocol, groupByDocument, selectionLine } from './project-export'
+import type { ProjectIssueView } from '@/lib/project-issues/wire'
+import { buildProjectProtocol, exportProjectProtocol, groupByDocument, selectionLine } from './project-export'
 import { decodeProjectMarkCursor, dueRangeOf, encodeProjectMarkCursor } from './project-marks'
 import type { ProjectMarkView } from './project-types'
 import { PRODUCT_NAME } from '@/lib/brand'
@@ -29,6 +29,8 @@ const mark = (overrides: Partial<ProjectMarkView> = {}): ProjectMarkView => ({
   id: `${overrides.documentId ?? 'doc_a'}_${overrides.number ?? 1}`,
   documentId: 'doc_a',
   documentName: 'Grundriss EG.pdf',
+  projectId: 'proj_1',
+  projectName: 'Wohnhaus Lend',
   number: 1,
   page: 1,
   shape: 'point',
@@ -93,7 +95,7 @@ describe('the project Protokoll', () => {
     mark({ documentId: 'doc_b', documentName: 'Schnitt A-A.pdf', number: 1, body: 'Höhenkote fehlt.' }),
   ]
 
-  it('groups by document in the order they came, the office’s marks by number and Piloti’s proposals apart', () => {
+  it('groups by document in the order they came, the office’s marks by number and the agent’s proposals apart', () => {
     const groups = groupByDocument(marks)
     expect(groups.map((group) => group.documentName)).toEqual(['Grundriss EG.pdf', 'Schnitt A-A.pdf'])
     expect(groups[0].selection.marks.map((annotation) => annotation.number)).toEqual([2, 4])
@@ -110,7 +112,8 @@ describe('the project Protokoll', () => {
       },
       groupByDocument(marks),
       t,
-      'de'
+      'de',
+      []
     )
     expect(protocol.title).toBe('Offene Punkte – Wohnhaus Lend')
     expect(protocol.facts).toContainEqual({
@@ -120,7 +123,7 @@ describe('the project Protokoll', () => {
     expect(protocol.facts).toContainEqual({ label: 'Dokumente', value: '2' })
 
     const text = blocksToMarkdown(protocol.body)
-    expect(text.indexOf('## Grundriss EG.pdf')).toBeLessThan(text.indexOf('Nr. 2 · Seite 1 · Mangel · offen'))
+    expect(text.indexOf('## Grundriss EG.pdf')).toBeLessThan(text.indexOf('Nr. 2 · Seite 1 · Korrektur · offen'))
     expect(text.indexOf('Nr. 2 ·')).toBeLessThan(text.indexOf('Nr. 4 ·'))
     expect(text.indexOf('Nr. 4 ·')).toBeLessThan(text.indexOf(`### Vorschläge von ${PRODUCT_NAME}, nicht geprüft`))
     expect(text.indexOf(`### Vorschläge von ${PRODUCT_NAME}`)).toBeLessThan(text.indexOf('## Schnitt A-A.pdf'))
@@ -131,10 +134,10 @@ describe('the project Protokoll', () => {
     const header = { projectName: 'Wohnhaus Lend', selection: 'Offene Anmerkungen', exportedAt: new Date(), exportedBy: 'Anna Berger' }
     const withAgent = groupByDocument(marks)
     expect(withAgent.some((group) => group.selection.proposals.length > 0)).toBe(true)
-    expect(buildProjectProtocol(header, withAgent, t, 'de').aiProvenance).toEqual({ composite: true })
+    expect(buildProjectProtocol(header, withAgent, t, 'de', []).aiProvenance).toEqual({ composite: true })
 
     const officeOnly = groupByDocument(marks.filter((annotation) => annotation.authorKind === 'person'))
-    expect(buildProjectProtocol(header, officeOnly, t, 'de').aiProvenance).toBeNull()
+    expect(buildProjectProtocol(header, officeOnly, t, 'de', []).aiProvenance).toBeNull()
   })
 
   it('says so when nothing is in the selection', () => {
@@ -142,8 +145,41 @@ describe('the project Protokoll', () => {
       { projectName: 'Wohnhaus Lend', selection: 'Offene Anmerkungen', exportedAt: new Date(), exportedBy: 'Anna Berger' },
       [],
       t,
-      'de'
+      'de',
+      []
     )
     expect(blocksToMarkdown(protocol.body)).toContain('Keine Anmerkungen in dieser Auswahl.')
+  })
+})
+
+describe('the exported file', () => {
+  const session = { organizationId: 'org-1', userId: 'user_anna', name: 'Anna Berger', email: 'anna@example.test' } as never
+  const issue = { number: 7, body: 'Fluchtweg im 2. OG kürzen.', assigneeName: 'Bernd Huber', dueOn: '2027-01-15' } as ProjectIssueView
+  const page = (marks: ProjectMarkView[], issues: ProjectIssueView[], nextCursor: string | null = null) => ({ marks, issues, nextCursor })
+  const exported = async () => {
+    const file = await exportProjectProtocol(session, 'p1', { format: 'md', status: 'open', order: 'document' })
+    return new TextDecoder().decode(file.bytes)
+  }
+
+  beforeEach(() => {
+    listed.mockReset()
+    audited.mockReset()
+  })
+
+  it('carries the points handed over from chats beside the marks of every page, and the audit event counts both', async () => {
+    listed
+      .mockResolvedValueOnce(page([mark({ body: 'Brandabschnitt prüfen.' })], [issue], 'next'))
+      .mockResolvedValueOnce(page([mark({ documentId: 'doc_b', body: 'Höhenkote fehlt.' })], []))
+    const text = await exported()
+    for (const body of ['Fluchtweg im 2. OG kürzen.', 'Brandabschnitt prüfen.', 'Höhenkote fehlt.']) expect(text).toContain(body)
+    expect(audited).toHaveBeenCalledWith(expect.objectContaining({ metadata: expect.objectContaining({ markCount: 2, issueCount: 1 }) }))
+  })
+
+  it('is not empty when a project has only points handed over from chats', async () => {
+    listed.mockResolvedValue(page([], [issue]))
+    const text = await exported()
+    expect(text).toContain('Fluchtweg im 2. OG kürzen.')
+    expect(text).toContain('Bernd Huber')
+    expect(text).not.toContain('Keine Anmerkungen in dieser Auswahl.')
   })
 })

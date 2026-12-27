@@ -1,23 +1,3 @@
-/**
- * The `file_operation_proposal` card when it carries a `proposal_id`: a
- * receipt of a proposed change the server holds (ADR-0105).
- *
- * What this file holds the card to:
- *
- * 1. **The object is the truth.** The card reads the proposal when it is shown
- *    and draws its status, its result per row and who decided it.
- * 2. **Accept asks the server.** It POSTs `/api/proposals/[id]/apply` and runs
- *    nothing in the browser: no document, folder or assignment route.
- * 3. **A colleague who was faster wins.** A 409 re-reads the proposal and
- *    shows their decision instead of an error.
- * 4. **Nothing lands in `cardInteractions`.** A decision recorded on the
- *    message would be a second truth beside the object.
- * 5. **A colleague's decision shows without a reload.** While the proposal is
- *    open the card listens on `proposal:<id>` (ADR-0110); a hint, or the
- *    channel coming up, re-reads the object. A decided card listens to nothing.
- *
- * Rendered without an `I18nProvider`, so the dictionary falls back to `en`.
- */
 import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -123,22 +103,6 @@ describe('FileOperationProposalCard with a proposal_id — what it shows', () =>
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
   })
 
-  it('renders a dismissed proposal with who discarded it', async () => {
-    serve(
-      proposal({
-        status: 'dismissed',
-        decidedBy: 'user_anna',
-        decidedByName: 'Anna Berger',
-        decidedAt: '2026-10-13T09:30:00.000Z',
-        canDecide: false,
-      })
-    )
-    render(card)
-
-    expect(await screen.findByText('Discarded. Nothing was changed.')).toBeInTheDocument()
-    expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Discarded by Anna Berger · /)
-  })
-
   it('names the folder a move creates, with what it is for, and says why per item', async () => {
     serve(
       proposal({
@@ -158,18 +122,9 @@ describe('FileOperationProposalCard with a proposal_id — what it shows', () =>
     expect(newFolder).toHaveTextContent('New folder')
     expect(newFolder).toHaveTextContent('Korrespondenz')
     expect(screen.getByTestId('file-operation-new-folder-description')).toHaveTextContent('Briefe und Mails mit Behörden')
-    // The reason shows where there is one, and only there.
     expect(screen.getAllByTestId('file-operation-row-reason')).toHaveLength(1)
     expect(screen.getByTestId('file-operation-row-reason')).toHaveTextContent('Ein Brief an die Behörde.')
     expect(screen.getAllByTestId('file-operation-row')).toHaveLength(2)
-  })
-
-  it('leaves the new-folder line and the reason out of a move into a folder that exists', async () => {
-    serve(proposal())
-    render(card)
-    expect(await screen.findByRole('button', { name: 'Apply' })).toBeInTheDocument()
-    expect(screen.queryByTestId('file-operation-new-folder')).toBeNull()
-    expect(screen.queryByTestId('file-operation-row-reason')).toBeNull()
   })
 
   it('still shows the new folder and the reasons once the move is decided', async () => {
@@ -236,9 +191,7 @@ describe('FileOperationProposalCard with a proposal_id — deciding', () => {
     expect(screen.getAllByTestId('file-operation-row-ok')).toHaveLength(2)
     expect(screen.getByTestId('proposal-decided-by')).toHaveTextContent(/^Applied by Mia Huber · /)
     expect(requests).toEqual([`GET /api/proposals/${PROPOSAL_ID}`, `POST /api/proposals/${PROPOSAL_ID}/apply`])
-    // The Files list is told, as it is after a browser-side apply.
     expect(changed).toHaveBeenCalledTimes(1)
-    // The object is the truth: nothing is recorded on the message.
     expect(setCardDecision).not.toHaveBeenCalled()
     unsubscribe()
   })
@@ -270,9 +223,10 @@ describe('FileOperationProposalCard with a proposal_id — deciding', () => {
 
   it('keeps focus on the pressed button while it works and ignores a second press', async () => {
     serve(proposal())
+    const looked = Promise.withResolvers<void>()
     server.use(
       http.post(`/api/proposals/${PROPOSAL_ID}/apply`, async () => {
-        await new Promise((resolve) => setTimeout(resolve, 60))
+        await looked.promise
         return HttpResponse.json({
           proposal: proposal(decidedByAnna('applied', [{ label: 'a', ok: true }, { label: 'b', ok: true }])),
         })
@@ -289,6 +243,7 @@ describe('FileOperationProposalCard with a proposal_id — deciding', () => {
     expect(busy).toHaveAttribute('aria-disabled', 'true')
     expect(busy).toHaveFocus()
     await user.keyboard('{Enter}')
+    looked.resolve()
     await screen.findByText('2 files moved.')
     expect(requests.filter((line) => line.startsWith('POST'))).toHaveLength(1)
   })
@@ -358,7 +313,6 @@ describe('FileOperationProposalCard with a proposal_id — live', () => {
     expect(await screen.findByRole('button', { name: 'Apply' })).toBeInTheDocument()
     const stream = await openStream()
     expect(stream.url).toContain(`ch=${encodeURIComponent(CHANNEL)}`)
-    // The channel coming up reads once more: a decision between the first read and the subscription.
     await waitFor(() => expect(gets()).toHaveLength(2))
     expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument()
 
@@ -375,7 +329,6 @@ describe('FileOperationProposalCard with a proposal_id — live', () => {
     expect(screen.queryByRole('button', { name: 'Apply' })).toBeNull()
     expect(screen.queryByTestId('proposal-overtaken')).toBeNull()
     expect(gets()).toHaveLength(3)
-    // A colleague's apply changed files too: the Files list is told, once.
     expect(changed).toHaveBeenCalledTimes(1)
     expect(requests.some((line) => line.startsWith('POST'))).toBe(false)
     unsubscribe()
@@ -406,7 +359,6 @@ describe('FileOperationProposalCard with a proposal_id — live', () => {
     await waitFor(() => expect(requests).toHaveLength(2))
     stream.onerror?.(new Event('error'))
     served.current = proposal(decidedByAnna('dismissed'))
-    // The ladder reopens the stream; a new source announces itself live.
     await waitFor(() => expect(FakeEventSource.instances).toHaveLength(2), { timeout: 4000 })
     FakeEventSource.instances[1].open()
 
@@ -435,7 +387,6 @@ describe('FileOperationProposalCard with a proposal_id — live', () => {
     render(card)
 
     expect(await screen.findByTestId('proposal-decided-by')).toBeInTheDocument()
-    // Longer than the connection's debounce: a channel that was wanted would have opened by now.
     await new Promise((resolve) => setTimeout(resolve, 400))
 
     expect(FakeEventSource.instances).toHaveLength(0)

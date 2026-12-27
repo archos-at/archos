@@ -1,0 +1,7 @@
+---
+# area: tasks
+# date: 2026-12-27
+fixes:
+  - >
+    Setting up a new automation now opens a new chat. Until now it could
+    open the last chat you used in the project and send the request there.

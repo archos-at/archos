@@ -5,8 +5,7 @@
  * REAL Postgres with migration 0196, through the restricted runtime role
  * (`scripts/rls-test-db.sh`):
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run src/lib/mail-thread/archive.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/mail-thread/archive.integration.spec.ts
  *
  * DECISION §10's three promises, each as SQL rather than a mocked handle:
  * Message-ID dedupe both ways (an archive mail the project's address already
@@ -26,14 +25,10 @@
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 
-/** What the stand-in upload was handed, in order. */
 const uploads = vi.hoisted(() => [] as Array<{ filename: string; folderId: string | null; text: string; batch: string | null }>)
-vi.mock('@/lib/documents/document-dispatch', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/documents/document-dispatch')>()
+vi.mock('@/lib/documents/shelf-upload', () => {
   return {
-    ...actual,
     uploadDocument: vi.fn(async (session: { userId: string; organizationId: string }, input: {
       projectId: string
       folderId: string | null
@@ -54,8 +49,8 @@ vi.mock('@/lib/documents/document-dispatch', async (importOriginal) => {
       if (!documentId) {
         const [created] = Array.from(
           await db.execute(sql`
-            INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id, content_hash)
-            VALUES (${session.organizationId}, ${session.userId}, ${input.file.name}, ${`k/${digest}`}, 'coll_archive', 'completed', 'project',
+            INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id, content_hash)
+            VALUES (${session.organizationId}, ${session.userId}, ${input.file.name}, gen_random_uuid(), 'coll_archive', 'completed', 'project',
                     ${input.projectId}::uuid, ${input.folderId}::uuid, ${digest})
             RETURNING id`),
         ) as Array<{ id: string }>
@@ -64,11 +59,11 @@ vi.mock('@/lib/documents/document-dispatch', async (importOriginal) => {
         await db.execute(sql`UPDATE documents SET content_hash = ${digest} WHERE id = ${documentId}::uuid`)
       }
       await db.execute(sql`
-        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
+        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
         SELECT ${session.organizationId}, ${documentId}::uuid, ${input.projectId}::uuid, coalesce(max(version_number), 0) + 1, 'superseded',
-               ${`k/${digest}/v`}, ${session.userId}, ${session.userId}, now()
+               gen_random_uuid(), ${session.userId}, ${session.userId}, now()
           FROM document_versions WHERE document_id = ${documentId}::uuid`)
-      return { documentId, jobId: null, status: 'uploaded', filename: input.file.name }
+      return { documentId, status: 'uploaded', filename: input.file.name }
     }),
   }
 })
@@ -81,6 +76,13 @@ const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now().toString(36)
 const ORG = `org_mail_archive_${STAMP}`
 const USER = 'user_01J0ARCHIVESPEC0000000000A'
+
+describe('the suite is not silently skipped in CI', () => {
+  it('has a database to run against', () => {
+    if (!process.env.RLS_SUITE_REQUIRED) return
+    expect(url, 'TEST_DATABASE_URL is unset while RLS_SUITE_REQUIRED is set').toBeTruthy()
+  })
+})
 
 describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
@@ -117,7 +119,6 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
   const renderTarget = () => ({ uploadBatchId: async () => null as unknown as string, counted: () => {}, deadline: Date.now() + 60_000 })
 
   let position = 0
-  /** An archived mail of the conversation `subject`, its Message-ID `id`, answering `answers`. */
   function archived(id: string, overrides: Partial<import('@/lib/mail-import/archive-client').ArchiveMail> = {}): import('@/lib/mail-import/archive-client').ArchiveMail {
     position += 1
     return {
@@ -144,25 +145,24 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
 
   const append = (mail: import('@/lib/mail-import/archive-client').ArchiveMail, options: {
     filing?: import('./archive').ArchiveFiling
-    outcomes?: readonly import('./archive').ArchiveAttachmentOutcome[]
+    outcomes?: readonly import('./archive-entry').ArchiveAttachmentOutcome[]
   } = {}) => inTenant(() => archive.appendArchiveEntry(options.filing ?? filing(), mail, { outcomes: options.outcomes ?? [], folder: null }))
 
   const render = (holder?: string) => inTenant(() => archive.renderPendingThreads(filing(holder), renderTarget()))
 
-  /** A Verlauf of the project's address, with one inbound entry received as `messageId`, its document in `folderId`. */
   async function inboundThread(name: string, messageId: string, folderId: string | null = null): Promise<{ threadId: string; documentId: string }> {
     const { mailThreadEntries, mailThreads, mailThreadMessageIds } = await import('@/lib/db/schema')
     const { renderEntryOf } = await import('./append')
     const { mailThreadEntryHeading } = await import('./render')
     const documentId = (
       await one<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-        VALUES (${ORG}, ${USER}, ${name}, ${`k/${STAMP}/${name}`}, 'coll_archive', 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+        VALUES (${ORG}, ${USER}, ${name}, gen_random_uuid(), 'coll_archive', 'completed', 'project', ${projectId}::uuid, ${folderId}::uuid)
         RETURNING id`)
     ).id
     await rows(sql`
-      INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-      VALUES (${ORG}, ${documentId}::uuid, ${projectId}::uuid, 1, 'superseded', ${`k/${STAMP}/${name}/v1`}, ${USER}, ${USER}, now())`)
+      INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+      VALUES (${ORG}, ${documentId}::uuid, ${projectId}::uuid, 1, 'superseded', gen_random_uuid(), ${USER}, ${USER}, now())`)
     const threadId = crypto.randomUUID()
     const entry = {
       id: crypto.randomUUID(),
@@ -195,7 +195,7 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
@@ -229,7 +229,6 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
   })
 
   afterAll(async () => {
-    // The project cascades to every row this spec wrote; the purge path is the platform's.
     await withPlatformAccess('test cleanup', () => db.execute(sql`DELETE FROM projects WHERE organization_id = ${ORG}`))
   })
 
@@ -247,14 +246,14 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
     expect(await append(reply)).toEqual({ kind: 'filed', threadId: opened.threadId, threadCreated: false, threadJoined: false })
     const attachmentDoc = (
       await one<{ id: string }>(sql`
-        INSERT INTO documents (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id)
-        VALUES (${ORG}, ${USER}, ${`M – Plan ${STAMP}.pdf`}, ${`k/${STAMP}/plan`}, 'coll_archive', 'completed', 'project', ${projectId}::uuid, ${archiveFolder}::uuid)
+        INSERT INTO documents (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id)
+        VALUES (${ORG}, ${USER}, ${`M – Plan ${STAMP}.pdf`}, gen_random_uuid(), 'coll_archive', 'completed', 'project', ${projectId}::uuid, ${archiveFolder}::uuid)
         RETURNING id`)
     ).id
     const planVersion = (
       await one<{ id: string }>(sql`
-        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-        VALUES (${ORG}, ${attachmentDoc}::uuid, ${projectId}::uuid, 1, 'superseded', ${`k/${STAMP}/plan/v1`}, ${USER}, ${USER}, now()) RETURNING id`)
+        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+        VALUES (${ORG}, ${attachmentDoc}::uuid, ${projectId}::uuid, 1, 'superseded', gen_random_uuid(), ${USER}, ${USER}, now()) RETURNING id`)
     ).id
     await append(third, {
       outcomes: [
@@ -263,7 +262,6 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
       ],
     })
 
-    // Nothing is rendered while the slice files: the Verlauf owes one Fassung.
     expect(uploads).toHaveLength(0)
     const pending = await one<{ document_id: string | null; pending: boolean }>(
       sql`SELECT document_id, render_pending_at IS NOT NULL AS pending FROM mail_threads WHERE id = ${opened.threadId}::uuid`,
@@ -289,7 +287,6 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
     expect(firstVersions).toHaveLength(1)
     expect(firstVersions[0].v).not.toBeNull()
 
-    // D36: one row per attachment, whatever became of it.
     const attachments = await rows<{ position: number; disposition: string; reason: string | null; version: string | null; section: string | null }>(sql`
       SELECT a.position, a.disposition, a.not_filed_reason AS reason, a.document_version_id::text AS version, a.section_name AS section
         FROM mail_thread_entry_attachments a JOIN mail_thread_entries e ON e.id = a.entry_id
@@ -299,7 +296,6 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
       { position: 1, disposition: 'not_filed', reason: 'screened', version: null, section: null },
     ])
 
-    // The next slice: one more mail, one more Fassung, holding every section of the last byte for byte.
     const fourth = archived(`a4-${STAMP}`, { subject: 'AW: Stellplatznachweis', in_reply_to: `<a3-${STAMP}@ma37.wien.gv.at>` })
     expect(await append(fourth)).toMatchObject({ threadId: opened.threadId, threadCreated: false })
     await render()
@@ -309,7 +305,6 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
       expect(sections(uploads[1].text).map((s) => s.trimEnd())).toContain(section.trimEnd())
     }
     expect(await one<{ n: number }>(sql`SELECT count(*)::int AS n FROM document_versions WHERE document_id = (SELECT document_id FROM mail_threads WHERE id = ${opened.threadId}::uuid)`)).toEqual({ n: 2 })
-    // A slice with nothing new renders nothing.
     await render()
     expect(uploads).toHaveLength(2)
   })
@@ -335,7 +330,6 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
   it('makes an archive entry what an inbound mail of the same Message-ID is checked against (the other way)', async () => {
     await append(archived(`d3-${STAMP}`))
     const filed = await inTenant(() => inbound.findFiledMessages(projectId, `d3-${STAMP}@ma37.wien.gv.at`))
-    // `messageIdFlags` (receive-job.ts) flags such a mail `already_filed`: an archive entry is the same message.
     expect(filed).toEqual([expect.objectContaining({ source: 'archive' })])
   })
 
@@ -349,7 +343,6 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
     await render()
     expect(uploads.map((upload) => upload.filename)).toEqual([`Verlauf ${STAMP}.md`])
     expect(uploads[0].text.match(/^## /gm)).toHaveLength(3)
-    // A Verlauf that was there keeps its parties: who took part in unchecked mail widens no follow.
     expect(await one<{ domains: string[] }>(sql`SELECT participant_domains AS domains FROM mail_threads WHERE id = ${existing.threadId}::uuid`)).toEqual({
       domains: ['ma37.wien.gv.at'],
     })
@@ -365,7 +358,6 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
     expect(outcome.threadId).not.toBe(readOnly.threadId)
     expect(await one<{ n: number }>(sql`SELECT count(*)::int AS n FROM mail_thread_entries WHERE thread_id = ${readOnly.threadId}::uuid`)).toEqual({ n: 1 })
 
-    // Unreadable to the person (a binned document): the same.
     const binned = await inboundThread(`Binned ${STAMP}.md`, `w3-${STAMP}@ma37.wien.gv.at`)
     await rows(sql`UPDATE documents SET lifecycle = 'archived' WHERE id = ${binned.documentId}::uuid`)
     const another = archived(`w4-${STAMP}`, { subject: 'AW: Stellplatznachweis', in_reply_to: `<w3-${STAMP}@ma37.wien.gv.at>` })
@@ -377,7 +369,6 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
     const existing = await inboundThread(`Busy ${STAMP}.md`, `b1-${STAMP}@ma37.wien.gv.at`)
     const other = crypto.randomUUID()
     expect(await inTenant(() => write.acquireRenderLease(existing.threadId, other, new Date(Date.now() + 60_000)))).toBe(true)
-    // Real time: the wait is `RENDER_LEASE_RETRY_MS` (15 s) of polls, and the database client needs real timers.
     const started = Date.now()
     expect(await append(archived(`b2-${STAMP}`, { subject: 'AW: Stellplatznachweis', in_reply_to: `<b1-${STAMP}@ma37.wien.gv.at>` }))).toEqual({ kind: 'busy' })
     expect(Date.now() - started).toBeGreaterThanOrEqual(13_000)
@@ -402,15 +393,35 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
     expect(await append(reply)).toMatchObject({ threadId: existing.threadId })
     const version = (
       await one<{ id: string }>(sql`
-        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, storage_key, created_by, approved_by, approved_at)
-        VALUES (${ORG}, ${existing.documentId}::uuid, ${projectId}::uuid, 2, 'superseded', ${`k/${STAMP}/along/v2`}, ${USER}, ${USER}, now()) RETURNING id`)
+        INSERT INTO document_versions (organization_id, document_id, project_id, version_number, state, file_id, created_by, approved_by, approved_at)
+        VALUES (${ORG}, ${existing.documentId}::uuid, ${projectId}::uuid, 2, 'superseded', gen_random_uuid(), ${USER}, ${USER}, now()) RETURNING id`)
     ).id
     const entryId = crypto.randomUUID()
+    const { id: addressId } = await one<{ id: string }>(sql`
+      INSERT INTO inbound_mail_addresses (organization_id, project_id, token, created_by)
+      VALUES (${ORG}, ${projectId}::uuid, ${(STAMP + 'along').replace(/[^a-z2-7]/g, 'a').padEnd(12, 'q').slice(-12)}, ${USER}) RETURNING id`)
+    const { id: mailId } = await one<{ id: string }>(sql`
+      INSERT INTO inbound_mails (organization_id, project_id, address_id, status, delivery_key, raw_size_bytes,
+        raw_scan_status, raw_scanned_at, sender_address, sender_name, subject, base_subject, sender_trust, sender_class, sender_reason,
+        signer_domain, participants, participant_domains, sent_at, expires_at)
+      VALUES (${ORG}, ${projectId}::uuid, ${addressId}::uuid, 'waiting', ${'d'.repeat(64)}, 100,
+        'clean', now(), 'huber@ma37.wien.gv.at', 'Mag. Huber', 'Stellplatznachweis', 'stellplatznachweis', 'external_verified', 'external',
+        'dkim_pass', 'ma37.wien.gv.at', '[]'::jsonb, '{ma37.wien.gv.at}', now(), now() + interval '30 days') RETURNING id`)
+    const { id: partId } = await one<{ id: string }>(sql`
+      INSERT INTO inbound_mail_parts (organization_id, project_id, mail_id, position, kind, content_type, size_bytes, sha256, scan_status)
+      VALUES (${ORG}, ${projectId}::uuid, ${mailId}::uuid, 0, 'message', 'text/plain', 7, ${'e'.repeat(64)}, 'not_applicable') RETURNING id`)
+    const { id: decisionId } = await one<{ id: string }>(sql`
+      INSERT INTO inbound_mail_decisions (organization_id, project_id, mail_id, part_id, action, decided_by, thread_action, mail_thread_id, message_text, document_type)
+      VALUES (${ORG}, ${projectId}::uuid, ${mailId}::uuid, ${partId}::uuid, 'file', ${USER}, 'append', ${existing.threadId}::uuid, 'full', 'correspondence') RETURNING id`)
+    await rows(
+      sql`UPDATE inbound_mail_parts SET state = 'filing', decision_id = ${decisionId}::uuid, claim_expires_at = now() + interval '5 minutes' WHERE id = ${partId}::uuid`,
+    )
     await inTenant(() =>
       write.commitAppend({
         newThread: null,
         threadId: existing.threadId,
-        threadUpdate: { documentId: existing.documentId, entryCount: 3, renderedBytes: 900, lastEntryAt: new Date(), participantDomains: ['ma37.wien.gv.at'] },
+        leaseHolder: null,
+        threadUpdate: { baseSubject: 'stellplatznachweis', documentId: existing.documentId, entryCount: 3, renderedBytes: 900, lastEntryAt: new Date(), participantDomains: ['ma37.wien.gv.at'] },
         entry: {
           id: entryId,
           organizationId: ORG,
@@ -431,8 +442,8 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
         },
         messageIds: { received: `p3-${STAMP}@ma37.wien.gv.at`, referenced: [] },
         attachments: [],
-        part: { id: crypto.randomUUID(), documentId: existing.documentId, versionId: version },
-        mailId: crypto.randomUUID(),
+        part: { id: partId, documentId: existing.documentId, versionId: version },
+        mailId,
         movesOriginal: false,
       }),
     )
@@ -452,8 +463,6 @@ describe.skipIf(!url)('the archive import’s Verläufe against Postgres (D33)',
         filename: 'Postfach.pst',
         sizeBytes: 10,
         status: 'importing',
-        stagingBucket: 'b',
-        stagingKey: `k/${STAMP}/archive`,
       }),
     )
     if (!row) throw new Error('no import')

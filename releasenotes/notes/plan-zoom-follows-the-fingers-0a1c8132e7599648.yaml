@@ -1,0 +1,15 @@
+---
+# area: documents
+# date: 2026-12-15
+features:
+  - >
+    With a mouse, the bar under a plan or PDF now has − and + to zoom out and in,
+    with „Einpassen“ between them once you have zoomed.
+improvements:
+  - >
+    Pinching on a trackpad now zooms a plan or PDF as far as your fingers move,
+    instead of a fraction of it.
+fixes:
+  - >
+    A plan no longer goes blank and redraws strip by strip after each zoom step:
+    it stays on screen and sharpens in place once the new drawing is ready.

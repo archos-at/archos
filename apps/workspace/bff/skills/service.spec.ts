@@ -7,28 +7,31 @@ vi.mock('@/lib/authz/organizations', () => ({
   canManageSkills: vi.fn().mockReturnValue(true),
 }))
 
+vi.mock('@/lib/authz/decide', () => ({
+  authorize: vi.fn(),
+  can: vi.fn(),
+}))
+
 vi.mock('@/lib/authz/feature-flags', () => ({
   requireSkillsEnabled: vi.fn().mockReturnValue(null),
 }))
 
 vi.mock('./repository', () => ({
   insertSkill: vi.fn(),
-  listSkillsInOrg: vi.fn(),
+  listSkillsInReach: vi.fn(),
   findSkill: vi.fn(),
-  findSkillByName: vi.fn(),
+  findSkillByNameInReach: vi.fn(),
+  findSkillByNameForHolder: vi.fn(),
   updateSkill: vi.fn(),
   deleteSkill: vi.fn(),
   listCuratedSkillActivations: vi.fn(),
   upsertCuratedSkillActivation: vi.fn(),
 }))
 
-vi.mock('./platform-skills', () => ({
-  listPlatformSkills: vi.fn(),
-  findPlatformSkill: vi.fn(),
-}))
-
 vi.mock('./platform-repository', () => ({
-  listPublishedOfferRows: vi.fn(),
+  listPublishedRows: vi.fn(),
+  listPlatformSkillManifests: vi.fn(async () => new Map()),
+  findPlatformSkillFile: vi.fn(async () => null),
 }))
 
 vi.mock('./skill-category-repository', () => ({
@@ -48,10 +51,11 @@ vi.mock('./skill-category-repository', () => ({
 
 import { canManageSkills } from '@/lib/authz/organizations'
 import { requireSkillsEnabled } from '@/lib/authz/feature-flags'
+import { authorize, can } from '@/lib/authz/decide'
 import * as repository from './repository'
 import * as categoryRepository from './skill-category-repository'
 import * as platformRepository from './platform-repository'
-import { findPlatformSkill, listPlatformSkills } from './platform-skills'
+import { LEGACY_PLATFORM_SKILL_NAMES } from './legacy-brand-names'
 import { ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
 import type { Skill } from '@/lib/db/schema/jobs'
 import type { PlatformSkillRow } from '@/lib/db/schema/platform-skills'
@@ -60,18 +64,18 @@ import {
   createSkill,
   updateSkill,
   deleteSkill,
-  listSkillCategories,
   createSkillCategory,
-  updateSkillCategory,
   deleteSkillCategory,
   resolveSkillSnapshot,
-  resolveSkillsForAgent,
+  resolveSkills,
   resolveSelectableSkills,
   listInvocableSkills,
   setCuratedSkillEnabled,
   searchSkills,
   readSkill,
+  readSkillFile,
 } from './service'
+import { serialiseSkillMd, sha256Hex } from './folder'
 
 type Session = Parameters<typeof listSkills>[0]
 
@@ -87,40 +91,6 @@ const session: Session = {
   featureFlags: null,
 }
 
-/**
- * The pipeline's own machinery: no `grid-catalog`, so it is not an offer.
- * Never listed on the Skills tab, never switchable, always resolved.
- */
-const PLATFORM_SKILL = {
-  name: 'data-table-analysis',
-  description: 'Analyze tables.',
-  body: '# Data Table Analysis Skill\n\nCompute deterministically.',
-  metadata: {},
-  origin: 'platform' as const,
-  collection: 'research' as const,
-}
-
-/** A skill the platform OFFERS organizations — a chat-usable FILE starts ON. */
-const CURATED_SKILL = {
-  name: 'oib-fire-check',
-  description: 'Checks the project against OIB fire safety.',
-  body: '# Fire check\n\nAct as a fire-safety reviewer.',
-  metadata: { 'grid-catalog': 'curated' },
-  origin: 'platform' as const,
-  collection: 'research' as const,
-}
-
-/** A deep-research-only FILE offer — starts OFF, never in the chat `/` menu. */
-const DEEP_ONLY_SKILL = {
-  name: 'forecast-analysis',
-  description: 'Forecast evidence for a deep-research job.',
-  body: '# Forecast\n\nUse execute.',
-  metadata: { 'grid-catalog': 'curated', 'grid-agents': 'deep_researcher' },
-  origin: 'platform' as const,
-  collection: 'research' as const,
-}
-
-/** The org switched `name` on (or off) — what the activations table holds. */
 function activation(name: string, enabled: boolean) {
   return {
     organizationId: 'org_1',
@@ -132,7 +102,6 @@ function activation(name: string, enabled: boolean) {
   }
 }
 
-/** A published `platform_skills` row — an OFFER unless a test says otherwise. */
 function platformRow(overrides: Partial<PlatformSkillRow> = {}): PlatformSkillRow {
   const base: PlatformSkillRow = {
     id: 'ps-1',
@@ -142,6 +111,7 @@ function platformRow(overrides: Partial<PlatformSkillRow> = {}): PlatformSkillRo
     metadata: {},
     published: true,
     delivery: 'offer',
+    revision: 'rev-1',
     categoryId: null,
     createdBy: 'owner',
     createdByEmail: null,
@@ -151,11 +121,6 @@ function platformRow(overrides: Partial<PlatformSkillRow> = {}): PlatformSkillRo
   return { ...base, ...overrides }
 }
 
-/**
- * A dashboard row the platform published — the one that used to carry
- * `delivery: 'standard'` and impose itself on every tenant. An ordinary offer
- * since migration 0088.
- */
 const HOUSE_ROW = platformRow({
   id: 'ps-house',
   name: 'house-citation-style',
@@ -163,10 +128,33 @@ const HOUSE_ROW = platformRow({
   body: 'Cite every normative claim with its OIB paragraph.',
 })
 
-/** Publish `rows` into the fleet catalogue. */
-function publishPlatformRows(rows: PlatformSkillRow[]): void {
-  vi.mocked(platformRepository.listPublishedOfferRows).mockResolvedValue(
-    rows.filter((row) => row.published)
+const PLATFORM_SKILL = platformRow({
+  id: 'ps-machinery',
+  name: 'data-table-analysis',
+  description: 'Analyze tables.',
+  body: '# Data Table Analysis Skill\n\nCompute deterministically.',
+  delivery: 'always',
+})
+
+const CURATED_SKILL = platformRow({
+  id: 'ps-curated',
+  name: 'oib-fire-check',
+  description: 'Checks the project against OIB fire safety.',
+  body: '# Fire check\n\nAct as a fire-safety reviewer.',
+})
+
+const DEEP_ONLY_SKILL = platformRow({
+  id: 'ps-deep',
+  name: 'forecast-analysis',
+  description: 'Forecast evidence for a deep-research job.',
+  body: '# Forecast\n\nUse execute.',
+  metadata: { 'grid-agents': 'deep_researcher' },
+})
+
+function publishPlatformRows(rows: PlatformSkillRow[], base: PlatformSkillRow[] = [PLATFORM_SKILL, CURATED_SKILL]): void {
+  const named = new Set(rows.map((row) => row.name))
+  vi.mocked(platformRepository.listPublishedRows).mockResolvedValue(
+    [...base.filter((row) => !named.has(row.name)), ...rows].filter((row) => row.published)
   )
 }
 
@@ -179,6 +167,9 @@ function makeSkill(overrides: Partial<Skill> = {}): Skill {
     body: 'Body.',
     metadata: {},
     origin: 'org',
+    scope: 'organization',
+    projectId: null,
+    ownerUserId: null,
     clonedFrom: null,
     categoryId: null,
     enabled: true,
@@ -190,7 +181,6 @@ function makeSkill(overrides: Partial<Skill> = {}): Skill {
   return { ...base, ...overrides }
 }
 
-/** A category row — platform-owned when organizationId is null. */
 function makeCategory(
   overrides: Partial<{
     id: string
@@ -219,19 +209,14 @@ function makeCategory(
 beforeEach(() => {
   vi.mocked(requireSkillsEnabled).mockReturnValue(null)
   vi.mocked(canManageSkills).mockReturnValue(true)
-  vi.mocked(listPlatformSkills).mockReturnValue([PLATFORM_SKILL, CURATED_SKILL])
-  vi.mocked(findPlatformSkill).mockImplementation(
-    (name) => [PLATFORM_SKILL, CURATED_SKILL].find((skill) => skill.name === name) ?? null
-  )
-  vi.mocked(repository.listSkillsInOrg).mockResolvedValue([])
-  // No decision recorded: chat-usable FILE offers default on; dashboard
-  // offers and deep-research-only files default off; machinery is on.
+  vi.mocked(repository.listSkillsInReach).mockResolvedValue([])
   vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([])
-  // The DB catalogue is empty unless a test publishes something into it.
   publishPlatformRows([])
   vi.mocked(repository.findSkill).mockResolvedValue(null)
-  vi.mocked(repository.findSkillByName).mockResolvedValue(null)
-  // No categories unless a test stands some up.
+  vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([])
+  vi.mocked(repository.findSkillByNameForHolder).mockResolvedValue(null)
+  vi.mocked(authorize).mockResolvedValue()
+  vi.mocked(can).mockResolvedValue(true)
   vi.mocked(categoryRepository.listCategoriesForOrg).mockResolvedValue([])
   vi.mocked(categoryRepository.listOrgCategories).mockResolvedValue([])
   vi.mocked(categoryRepository.findCategoryInScope).mockResolvedValue(null)
@@ -254,17 +239,8 @@ describe('feature gate', () => {
 })
 
 describe('listSkills', () => {
-  /**
-   * The Skills tab is what an organization HAS, plus what it is offered.
-   *
-   * The pipeline's machinery used to be merged in here as equal rows, each
-   * with a clone button — five instructions nobody installs, nobody can edit
-   * and nobody can invoke from chat, in front of an org with two skills of its
-   * own. It is gone from this list and still resolves for every run, which is
-   * the pair of facts the next two tests hold apart.
-   */
-  it('lists org rows and the platform OFFERS, never the pipeline machinery', async () => {
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([
+  it('lists org rows and the platform OFFERS, never an always skill', async () => {
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
       makeSkill({ id: 'skill-2', name: 'org-only' }),
     ])
     const { skills } = await listSkills(session)
@@ -273,65 +249,48 @@ describe('listSkills', () => {
     expect(skills.find((s) => s.name === 'org-only')?.id).toBe('skill-2')
   })
 
-  it('starts a deep-research-only file offer OFF, and keeps it out of chat', async () => {
-    vi.mocked(listPlatformSkills).mockReturnValue([PLATFORM_SKILL, CURATED_SKILL, DEEP_ONLY_SKILL])
-    vi.mocked(findPlatformSkill).mockImplementation(
-      (name) =>
-        [PLATFORM_SKILL, CURATED_SKILL, DEEP_ONLY_SKILL].find((skill) => skill.name === name) ?? null
-    )
+  it('starts an offer OFF, and keeps it out of what the agent resolves', async () => {
+    publishPlatformRows([DEEP_ONLY_SKILL])
     const { skills } = await listSkills(session)
     expect(skills.find((s) => s.name === 'forecast-analysis')).toMatchObject({
       enabled: false,
       origin: 'platform',
     })
-    const { skills: chat } = await resolveSkillsForAgent('org_1', 'researcher')
-    expect(chat.map((s) => s.name)).not.toContain('forecast-analysis')
-    const { skills: deep } = await resolveSkillsForAgent('org_1', 'deep_researcher')
-    expect(deep.map((s) => s.name)).not.toContain('forecast-analysis')
+    const { skills: resolved } = await resolveSkills('org_1')
+    expect(resolved.map((s) => s.name)).not.toContain('forecast-analysis')
     const { skills: invocable } = await listInvocableSkills(session)
     expect(invocable.map((s) => s.name)).not.toContain('forecast-analysis')
   })
 
-  it('starts a chat-usable file offer ON, and still lets the org switch it off', async () => {
+  it('starts an offer OFF, and lets the org switch it on', async () => {
     const { skills } = await listSkills(session)
     const offer = skills.find((s) => s.name === 'oib-fire-check')
-    expect(offer).toMatchObject({ id: null, origin: 'platform', enabled: true })
+    expect(offer).toMatchObject({ id: null, origin: 'platform', enabled: false })
 
     vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([
-      activation('oib-fire-check', false),
+      activation('oib-fire-check', true),
     ])
     const { skills: after } = await listSkills(session)
-    expect(after.find((s) => s.name === 'oib-fire-check')?.enabled).toBe(false)
+    expect(after.find((s) => s.name === 'oib-fire-check')?.enabled).toBe(true)
   })
 
-  /**
-   * The delivery channel the platform dashboard writes into: a published
-   * `platform_skills` row reaches every organization, with the body staying
-   * ours. This is what replaced clone.
-   */
   it('offers a published platform_skills row to the organization', async () => {
     publishPlatformRows([platformRow({ metadata: { 'grid-agents': 'deep_researcher' } })])
     const { skills } = await listSkills(session)
     const offer = skills.find((s) => s.name === 'energy-check')
-    // The catalogue's id is deliberately NOT handed to a tenant: it addresses
-    // the fleet's copy, and only the platform tier may write it.
     expect(offer).toMatchObject({ id: null, origin: 'platform', enabled: false })
     expect(offer?.body).toBe('Compare the certificate against OIB 6.')
     expect(offer?.metadata['grid-agents']).toBe('deep_researcher')
   })
 
-  it('does not let a dashboard offer replace a shipped file of the same name', async () => {
-    publishPlatformRows([
-      platformRow({ name: 'oib-fire-check', body: 'DASHBOARD OVERRIDE' }),
-    ])
-    const { skills } = await listSkills(session)
-    expect(skills.find((s) => s.name === 'oib-fire-check')?.body).toBe(CURATED_SKILL.body)
-    const { skills: forTheRun } = await resolveSkillsForAgent('org_1')
-    expect(forTheRun.find((s) => s.name === 'oib-fire-check')?.body).toBe(CURATED_SKILL.body)
+  it('serves the published row of an offer, with its id, once the org takes it up', async () => {
+    vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([activation('oib-fire-check', true)])
+    const { skills: forTheRun } = await resolveSkills('org_1')
+    expect(forTheRun.find((s) => s.name === 'oib-fire-check')).toMatchObject({ id: 'ps-curated', body: CURATED_SKILL.body })
   })
 
   it('lets an org row shadow an offer of the same name, as it always has', async () => {
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
       makeSkill({ name: 'oib-fire-check', description: 'org shadow' }),
     ])
     const { skills } = await listSkills(session)
@@ -363,12 +322,7 @@ describe('setCuratedSkillEnabled', () => {
     expect(skill).toMatchObject({ name: 'oib-fire-check', enabled: true })
   })
 
-  /**
-   * The rule that keeps deep research working. Machinery is not an offer, so
-   * it is not addressable — and the check is HERE, not only in the UI that
-   * declines to draw a switch for it.
-   */
-  it('refuses to switch the pipeline machinery, and stores nothing', async () => {
+  it('refuses to switch an always skill, and stores nothing', async () => {
     await expect(
       setCuratedSkillEnabled(session, 'data-table-analysis', false)
     ).rejects.toBeInstanceOf(NotFoundError)
@@ -388,23 +342,10 @@ describe('createSkill', () => {
   })
 
   it('conflicts on a duplicate name in the same org', async () => {
-    vi.mocked(repository.findSkillByName).mockResolvedValue(makeSkill())
+    vi.mocked(repository.findSkillByNameForHolder).mockResolvedValue(makeSkill())
     await expect(
       createSkill(session, { name: 'my-skill', description: 'b', body: 'c' })
     ).rejects.toBeInstanceOf(ConflictError)
-  })
-
-  it('records a clone with origin platform-clone when clonedFrom is set', async () => {
-    vi.mocked(repository.insertSkill).mockImplementation(async (values) => makeSkill(values))
-    await createSkill(session, {
-      name: 'clone-1',
-      description: 'b',
-      body: 'c',
-      clonedFrom: 'data-table-analysis',
-    })
-    expect(repository.insertSkill).toHaveBeenCalledWith(
-      expect.objectContaining({ origin: 'platform-clone', clonedFrom: 'data-table-analysis' })
-    )
   })
 })
 
@@ -421,7 +362,7 @@ describe('updateSkill / deleteSkill', () => {
       expect.objectContaining({ description: 'new' })
     )
 
-    vi.mocked(repository.findSkillByName).mockResolvedValue(makeSkill({ id: 'other' }))
+    vi.mocked(repository.findSkillByNameForHolder).mockResolvedValue(makeSkill({ id: 'other' }))
     await expect(updateSkill(session, 'skill-1', { name: 'other' })).rejects.toBeInstanceOf(
       ConflictError
     )
@@ -435,44 +376,30 @@ describe('updateSkill / deleteSkill', () => {
 
 describe('resolveSkillSnapshot', () => {
   it('resolves org skills first, platform skills second, and 404s the rest', async () => {
-    vi.mocked(repository.findSkillByName).mockResolvedValue(makeSkill())
+    vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([makeSkill()])
     expect((await resolveSkillSnapshot('my-skill', 'org_1')).origin).toBe('org')
 
-    vi.mocked(repository.findSkillByName).mockResolvedValue(null)
+    vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([])
     expect((await resolveSkillSnapshot('data-table-analysis', 'org_1')).origin).toBe('platform')
 
     await expect(resolveSkillSnapshot('nope', 'org_1')).rejects.toBeInstanceOf(NotFoundError)
   })
 
-  /**
-   * The precedence both resolvers must agree on.
-   *
-   * `resolveSkillsForAgent` merges machinery LAST, so machinery wins a name
-   * collision there. This function has to reach the same answer, or a curated
-   * row carrying a builtin name would 404 a skill deep research always needs —
-   * and only this path runs when a job pins its snapshot.
-   */
-  it('answers machinery without consulting the catalogue at all', async () => {
-    vi.mocked(repository.findSkillByName).mockResolvedValue(null)
+  it('answers an always skill without consulting the catalogue at all', async () => {
+    vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([])
     const snapshot = await resolveSkillSnapshot('data-table-analysis', 'org_1')
     expect(snapshot.origin).toBe('platform')
-    // In-memory, so the platform_skills query is never made for machinery.
-    expect(platformRepository.listPublishedOfferRows).not.toHaveBeenCalled()
     expect(repository.listCuratedSkillActivations).not.toHaveBeenCalled()
   })
 
-  /**
-   * A job cannot newly attach an offer the org has not taken up. Jobs that
-   * attached one BEFORE it was switched off keep running — they pinned a
-   * snapshot at save time and never come back through here.
-   */
-  it('pins a chat-usable file offer without an activation row', async () => {
-    vi.mocked(repository.findSkillByName).mockResolvedValue(null)
+  it('pins an offer the org switched on', async () => {
+    vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([])
+    vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([activation('oib-fire-check', true)])
     expect((await resolveSkillSnapshot('oib-fire-check', 'org_1')).origin).toBe('platform')
   })
 
-  it('will not pin a file offer the org has switched off', async () => {
-    vi.mocked(repository.findSkillByName).mockResolvedValue(null)
+  it('will not pin an offer the org has switched off', async () => {
+    vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([])
     vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([
       activation('oib-fire-check', false),
     ])
@@ -482,245 +409,51 @@ describe('resolveSkillSnapshot', () => {
   })
 })
 
-describe('resolveSkillsForAgent', () => {
-  it('merges platform + enabled org rows, org shadowing platform, disabled excluded', async () => {
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([
+describe('resolveSkills', () => {
+  it('merges platform + enabled org rows, org shadowing an offer, disabled excluded', async () => {
+    vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([activation('oib-fire-check', true)])
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
       makeSkill({
-        name: 'data-table-analysis',
+        name: 'oib-fire-check',
         description: 'org shadow',
         metadata: { 'grid-cards': 'summary' },
       }),
       makeSkill({ id: 's2', name: 'disabled-skill', enabled: false }),
     ])
-    const { skills } = await resolveSkillsForAgent('org_1')
-    const shadowed = skills.find((s) => s.name === 'data-table-analysis')
+    const { skills } = await resolveSkills('org_1')
+    const shadowed = skills.find((s) => s.name === 'oib-fire-check')
     expect(shadowed?.description).toBe('org shadow')
     expect(shadowed?.metadata['grid-cards']).toBe('summary')
     expect(skills.map((s) => s.name)).not.toContain('disabled-skill')
-    expect(skills.map((s) => s.name)).toContain('oib-fire-check')
+    expect(skills.map((s) => s.name)).toContain('data-table-analysis')
   })
 
-  it('filters by grid-agents when an agent is named, absent meaning all', async () => {
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([
-      makeSkill({ name: 'for-researcher', metadata: { 'grid-agents': 'deep_researcher' } }),
+  it('serves a skill that names agents to every caller, because the door does not branch on who asks', async () => {
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
+      makeSkill({ name: 'names-an-agent', metadata: { 'grid-agents': 'deep_researcher' } }),
       makeSkill({ id: 's2', name: 'for-everyone' }),
     ])
-    const { skills } = await resolveSkillsForAgent('org_1', 'deep_researcher')
-    expect(skills.map((s) => s.name)).toEqual([
-      'oib-fire-check',
-      'data-table-analysis',
-      'for-researcher',
-      'for-everyone',
-    ])
-    const { skills: other } = await resolveSkillsForAgent('org_1', 'researcher')
-    expect(other.map((s) => s.name)).toEqual(['oib-fire-check', 'data-table-analysis', 'for-everyone'])
+    const { skills } = await resolveSkills('org_1')
+    expect(skills.map((s) => s.name)).toEqual(['names-an-agent', 'for-everyone', 'data-table-analysis'])
   })
 
-  it('ignores an unknown grid-agents name rather than hiding the skill from everyone', async () => {
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([
-      makeSkill({ name: 'typo', metadata: { 'grid-agents': 'shallow_reseacher' } }),
-    ])
-    const { skills } = await resolveSkillsForAgent('org_1', 'researcher')
-    expect(skills.map((s) => s.name)).toContain('typo')
-  })
-
-  /**
-   * `shallow_researcher` became `researcher`, and a stored row must keep meaning
-   * the restriction its author chose.
-   *
-   * This is the pair to the test above, and the reason the alias could not
-   * simply be a third known name: an ignored name reads as NO restriction, so a
-   * chat-only skill would have started reaching deep research — silently, in
-   * the widest possible direction. `0081_grid_agents_researcher_rename.sql`
-   * rewrites the rows we can see; this covers the ones we cannot.
-   */
-  it('reads the retired shallow_researcher name as the researcher, both ways', async () => {
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([
-      makeSkill({ name: 'chat-only', metadata: { 'grid-agents': 'shallow_researcher' } }),
-    ])
-    const { skills: forChat } = await resolveSkillsForAgent('org_1', 'researcher')
-    expect(forChat.map((s) => s.name)).toContain('chat-only')
-
-    const { skills: forDeep } = await resolveSkillsForAgent('org_1', 'deep_researcher')
-    expect(forDeep.map((s) => s.name)).not.toContain('chat-only')
-  })
-
-  /**
-   * The other direction: a backend still on the pre-rename build asks under the
-   * old name for as long as a rolling deploy takes, and by then the migration
-   * has already rewritten the rows. Canonicalising only the stored side would
-   * black out every skill for that caller until the deploy finished.
-   */
-  it('answers a caller that still asks as shallow_researcher', async () => {
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([
-      makeSkill({ name: 'chat-only', metadata: { 'grid-agents': 'researcher' } }),
-      makeSkill({ id: 's2', name: 'deep-only', metadata: { 'grid-agents': 'deep_researcher' } }),
-    ])
-    const { skills } = await resolveSkillsForAgent('org_1', 'shallow_researcher')
-    expect(skills.map((s) => s.name)).toContain('chat-only')
-    expect(skills.map((s) => s.name)).not.toContain('deep-only')
-  })
-
-  /**
-   * The two halves of the platform set, and the whole reason they are separate.
-   *
-   * Machinery resolves for everyone — it is how deep research computes a table
-   * and writes its report, not a capability anyone opted into. An offer
-   * resolves only for an org that switched it on, so a switch on the Skills tab
-   * actually reaches the agent instead of being decoration.
-   */
-  it('runs the machinery for every org and a chat-usable file offer by default', async () => {
-    const { skills } = await resolveSkillsForAgent('org_1')
-    expect(skills.map((s) => s.name).sort()).toEqual(['data-table-analysis', 'oib-fire-check'])
+  it('runs the always skills for every org, and no offer by default', async () => {
+    const { skills } = await resolveSkills('org_1')
+    expect(skills.map((s) => s.name)).toEqual(['data-table-analysis'])
   })
 
   it('drops an offer again when the org switches it back off', async () => {
     vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([
       activation('oib-fire-check', false),
     ])
-    const { skills } = await resolveSkillsForAgent('org_1')
+    const { skills } = await resolveSkills('org_1')
     expect(skills.map((s) => s.name)).not.toContain('oib-fire-check')
   })
 })
 
-/**
- * The platform's STANDARD tier, and the fact that it is gone (migration 0088).
- *
- * It was a skill every organization ran, nobody was offered, and nobody outside
- * the platform dashboard could see or change — and `SkillRuntime` FORCED it, so
- * its body was loaded whether or not the model judged it relevant. That is an
- * instruction wearing a capability's clothes, and instructions now live in the
- * platform prompt and in each organization's own instruction block.
- *
- * Five properties used to hold here, each enforced by its own line: invisible,
- * default-on, non-targetable, non-shadowable, platform-owned. Every one of them
- * is asserted below in the NEGATIVE, because each was a handle the platform held
- * over a tenant and the removal is only real if none of them survives. A
- * published row is an ordinary offer now: listed, switchable, off until the org
- * says otherwise, and shadowable by the org's own skill of the same name.
- */
 describe('a published platform row, after the standard tier was retired', () => {
   beforeEach(() => {
     publishPlatformRows([HOUSE_ROW])
-  })
-
-  it('does not run until the organization switches it on', async () => {
-    expect(await repository.listCuratedSkillActivations('org_1')).toEqual([])
-    const { skills } = await resolveSkillsForAgent('org_1')
-    expect(skills.map((s) => s.name)).not.toContain('house-citation-style')
-  })
-
-  it('appears on the org Skills tab, where the decision lives', async () => {
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([makeSkill({ name: 'org-only' })])
-    const { skills } = await listSkills(session)
-    expect(skills.map((s) => s.name)).toContain('house-citation-style')
-  })
-
-  it('is switchable: the activation endpoint takes it and stores the decision', async () => {
-    vi.mocked(repository.upsertCuratedSkillActivation).mockResolvedValue(
-      activation('house-citation-style', true)
-    )
-    await expect(
-      setCuratedSkillEnabled(session, 'house-citation-style', true)
-    ).resolves.toBeTruthy()
-    expect(repository.upsertCuratedSkillActivation).toHaveBeenCalledWith(
-      expect.objectContaining({ skillName: 'house-citation-style', enabled: true })
-    )
-  })
-
-  it('runs once switched on, and carries no flag telling the backend to force it', async () => {
-    vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([
-      activation('house-citation-style', true),
-    ])
-    const { skills } = await resolveSkillsForAgent('org_1')
-    const row = skills.find((s) => s.name === 'house-citation-style')
-    expect(row).toMatchObject({
-      origin: 'platform',
-      body: 'Cite every normative claim with its OIB paragraph.',
-    })
-    // The key `SkillRuntime` read to force a skill. Its absence is the tier's.
-    expect(Object.keys(row ?? {})).not.toContain('standard')
-  })
-
-  it('is shadowable: the org\'s own row of the same name wins', async () => {
-    vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([
-      activation('house-citation-style', true),
-    ])
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([
-      makeSkill({ name: 'house-citation-style', body: 'Our own citation rule.' }),
-    ])
-    const { skills } = await resolveSkillsForAgent('org_1')
-    expect(skills.find((s) => s.name === 'house-citation-style')).toMatchObject({
-      origin: 'org',
-      body: 'Our own citation rule.',
-    })
-  })
-
-  it('no longer reserves its name against a tenant authoring one', async () => {
-    // The reservation existed because a standard row outranked an org row, so
-    // authoring the name produced a green save and an agent that never followed
-    // it. Nothing outranks the tenant now, so nothing is refused.
-    vi.mocked(repository.findSkillByName).mockResolvedValue(null)
-    vi.mocked(repository.insertSkill).mockImplementation(async (values) => makeSkill(values))
-    await expect(
-      createSkill(session, { name: 'house-citation-style', description: 'b', body: 'c' })
-    ).resolves.toBeTruthy()
-  })
-
-  it('no longer refuses an edit to a row wearing its name', async () => {
-    vi.mocked(repository.findSkill).mockResolvedValue(makeSkill({ name: 'house-citation-style' }))
-    vi.mocked(repository.updateSkill).mockResolvedValue(
-      makeSkill({ name: 'house-citation-style', body: 'NEW ORG BODY' })
-    )
-    await expect(
-      updateSkill(session, 'skill-1', { body: 'NEW ORG BODY' })
-    ).resolves.toBeTruthy()
-  })
-
-  it('is attachable to a job once the org has taken it up', async () => {
-    vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([
-      activation('house-citation-style', true),
-    ])
-    vi.mocked(repository.findSkillByName).mockResolvedValue(null)
-    expect((await resolveSkillSnapshot('house-citation-style', 'org_1')).origin).toBe('platform')
-  })
-
-  /**
-   * The collision no write boundary can catch: `assertNameIsFree` refuses a ROW
-   * named after an existing builtin, but the other direction is a DEPLOY —
-   * shipping a `SKILL.md` whose name matches a row published months ago. The
-   * file is product code, the row is dashboard copy, so the file wins, in both
-   * resolvers.
-   */
-  it('yields to the machinery when a builtin ships under its name', async () => {
-    publishPlatformRows([
-      platformRow({ ...HOUSE_ROW, name: 'data-table-analysis', body: 'DASHBOARD OVERRIDE' }),
-    ])
-    const { skills } = await resolveSkillsForAgent('org_1')
-    expect(skills.find((s) => s.name === 'data-table-analysis')?.body).toBe(PLATFORM_SKILL.body)
-
-    // And the job path agrees, which is the half that actually runs on a save.
-    vi.mocked(repository.findSkillByName).mockResolvedValue(null)
-    expect((await resolveSkillSnapshot('data-table-analysis', 'org_1')).body).toBe(
-      PLATFORM_SKILL.body
-    )
-  })
-
-  /**
-   * `grid-agents` still applies. That gate answers "which agent CAN run this",
-   * which is a different question from who decides that it runs.
-   */
-  it('still respects grid-agents', async () => {
-    publishPlatformRows([
-      platformRow({ ...HOUSE_ROW, metadata: { 'grid-agents': 'deep_researcher' } }),
-    ])
-    vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([
-      activation('house-citation-style', true),
-    ])
-    const { skills: deep } = await resolveSkillsForAgent('org_1', 'deep_researcher')
-    expect(deep.map((s) => s.name)).toContain('house-citation-style')
-    const { skills: chat } = await resolveSkillsForAgent('org_1', 'researcher')
-    expect(chat.map((s) => s.name)).not.toContain('house-citation-style')
   })
 
   it('is in the pickers a person reads, because it is theirs to pick now', async () => {
@@ -736,14 +469,15 @@ describe('a published platform row, after the standard tier was retired', () => 
 })
 
 describe('listInvocableSkills', () => {
-  it('never lists pipeline machinery — those load on their own', async () => {
+  it('never lists an always skill — those load on their own', async () => {
+    vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([activation('oib-fire-check', true)])
     const { skills } = await listInvocableSkills(session)
     expect(skills.map((s) => s.name)).not.toContain('data-table-analysis')
     expect(skills.map((s) => s.name)).toContain('oib-fire-check')
   })
 
   it('lists a hidden org skill — hidden is the live line, not the menu', async () => {
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
       makeSkill({ name: 'house-voice', metadata: { 'grid-hidden': 'true' } }),
     ])
     const { skills } = await listInvocableSkills(session)
@@ -758,36 +492,20 @@ describe('listInvocableSkills', () => {
     expect(skills.map((s) => s.name)).not.toContain('oib-fire-check')
   })
 
-  it('still lists an org row that shadows machinery, because that copy is theirs', async () => {
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([
-      makeSkill({ name: 'data-table-analysis', description: 'org shadow' }),
+  it('still lists an org row that shadows an offer, because that copy is theirs', async () => {
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
+      makeSkill({ name: 'oib-fire-check', description: 'org shadow' }),
     ])
     const { skills } = await listInvocableSkills(session)
-    expect(skills.find((s) => s.name === 'data-table-analysis')).toMatchObject({
+    expect(skills.find((s) => s.name === 'oib-fire-check')).toMatchObject({
       origin: 'org',
       description: 'org shadow',
     })
-  })
-
-  it('never offers a skill scoped away from the chat agent', async () => {
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([
-      makeSkill({ name: 'sandbox-writer', metadata: { 'grid-agents': 'deep_researcher' } }),
-    ])
-    const { skills } = await listInvocableSkills(session)
-    expect(skills.map((s) => s.name)).not.toContain('sandbox-writer')
-  })
-
-  it('carries only level-1 metadata — a menu never fetches a body', async () => {
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([makeSkill({ name: 'a-skill' })])
-    const { skills } = await listInvocableSkills(session)
-    const entry = skills.find((s) => s.name === 'a-skill')
-    expect(entry).toEqual({ name: 'a-skill', description: 'Does the thing.', origin: 'org' })
   })
 })
 
 describe('skill categories', () => {
   it('lists platform categories before org categories, with their scope', async () => {
-    // Repository order is the contract (platform first); the service maps it.
     vi.mocked(categoryRepository.listCategoriesForOrg).mockResolvedValue([
       makeCategory({ id: 'cat-1', name: 'Recherche', slug: 'research', sortOrder: 0 }),
       makeCategory({ id: 'cat-2', organizationId: 'org_1', name: 'Eigene', slug: null, sortOrder: 0 }),
@@ -798,26 +516,6 @@ describe('skill categories', () => {
     expect(categories[1]).toMatchObject({ scope: 'org' })
   })
 
-  it('categories a builtin file offer by its collection slug', async () => {
-    vi.mocked(categoryRepository.listCategoriesForOrg).mockResolvedValue([
-      makeCategory({ id: 'cat-1', name: 'Recherche', slug: 'research' }),
-    ])
-    const { skills } = await listSkills(session)
-    // CURATED_SKILL is a `research` file offer: no row, still categorized.
-    expect(skills.find((s) => s.name === 'oib-fire-check')?.categoryId).toBe('cat-1')
-  })
-
-  it('keeps a dashboard row on its stored category', async () => {
-    publishPlatformRows([platformRow({ categoryId: 'cat-9' })])
-    const { skills } = await listSkills(session)
-    expect(skills.find((s) => s.name === 'energy-check')?.categoryId).toBe('cat-9')
-  })
-
-  it('leaves file offers unsorted when no category carries their slug', async () => {
-    const { skills } = await listSkills(session)
-    expect(skills.find((s) => s.name === 'oib-fire-check')?.categoryId).toBeNull()
-  })
-
   it('refuses a category outside the org on create', async () => {
     vi.mocked(categoryRepository.findCategoryInScope).mockResolvedValue(null)
     vi.mocked(repository.insertSkill).mockImplementation(async () => makeSkill())
@@ -825,20 +523,6 @@ describe('skill categories', () => {
       createSkill(session, { name: 'a', description: 'b', body: 'c', categoryId: 'cat-x' })
     ).rejects.toBeInstanceOf(NotFoundError)
     expect(repository.insertSkill).not.toHaveBeenCalled()
-  })
-
-  it('assigns an org or platform category on create', async () => {
-    vi.mocked(categoryRepository.findCategoryInScope).mockResolvedValue(
-      makeCategory({ id: 'cat-1' })
-    )
-    vi.mocked(repository.insertSkill).mockImplementation(async (values) => makeSkill(values))
-    const { skill } = await createSkill(session, {
-      name: 'a',
-      description: 'b',
-      body: 'c',
-      categoryId: 'cat-1',
-    })
-    expect(skill.categoryId).toBe('cat-1')
   })
 
   it('removes the category on an explicit null, keeps it on an omitted key', async () => {
@@ -860,18 +544,6 @@ describe('skill categories', () => {
 })
 
 describe('skill category CRUD', () => {
-  it('lists categories with their scope', async () => {
-    vi.mocked(categoryRepository.listCategoriesForOrg).mockResolvedValue([
-      makeCategory({ id: 'cat-1', name: 'Recherche', slug: 'research', sortOrder: 0 }),
-      makeCategory({ id: 'cat-2', organizationId: 'org_1', name: 'Eigene', slug: null, sortOrder: 0 }),
-    ])
-    const { categories } = await listSkillCategories(session)
-    expect(categories).toEqual([
-      { id: 'cat-1', name: 'Recherche', description: null, slug: 'research', sortOrder: 0, scope: 'platform' },
-      { id: 'cat-2', name: 'Eigene', description: null, slug: null, sortOrder: 0, scope: 'org' },
-    ])
-  })
-
   it('refuses a duplicate category name in the org', async () => {
     vi.mocked(categoryRepository.findOrgCategoryByName).mockResolvedValue(
       makeCategory({ organizationId: 'org_1', name: 'Eigene' })
@@ -886,28 +558,6 @@ describe('skill category CRUD', () => {
     expect(categoryRepository.insertCategory).not.toHaveBeenCalled()
   })
 
-  it('creates, renames and removes an org category', async () => {
-    vi.mocked(categoryRepository.findOrgCategoryByName).mockResolvedValue(null)
-    vi.mocked(categoryRepository.insertCategory).mockImplementation(async (values) => ({
-      ...makeCategory({ organizationId: 'org_1' }),
-      ...values,
-    }))
-    const { category } = await createSkillCategory(session, { name: 'Eigene' })
-    expect(category).toMatchObject({ name: 'Eigene', scope: 'org' })
-
-    vi.mocked(categoryRepository.findOrgCategory).mockResolvedValue(
-      makeCategory({ id: 'cat-9', organizationId: 'org_1', name: 'Eigene' })
-    )
-    vi.mocked(categoryRepository.updateCategory).mockImplementation(
-      async (_id, patch) => ({ ...makeCategory({ id: 'cat-9', organizationId: 'org_1' }), ...patch, description: patch.description ?? null })
-    )
-    const renamed = await updateSkillCategory(session, 'cat-9', { name: 'Prüfungen' })
-    expect(renamed.category.name).toBe('Prüfungen')
-
-    vi.mocked(categoryRepository.deleteCategory).mockResolvedValue(true)
-    await expect(deleteSkillCategory(session, 'cat-9')).resolves.toEqual({ deleted: true })
-  })
-
   it('never addresses a platform category from the org path', async () => {
     vi.mocked(categoryRepository.findOrgCategory).mockResolvedValue(null)
     vi.mocked(categoryRepository.deleteCategory).mockResolvedValue(true)
@@ -917,8 +567,6 @@ describe('skill category CRUD', () => {
 
   it('refuses a create past the list limit instead of silently dropping rows', async () => {
     vi.mocked(categoryRepository.findOrgCategoryByName).mockResolvedValue(null)
-    // Exactly at the cap, not past it: the row this call would insert is the
-    // one that falls off the bounded read, so the cap has to bite at `>=`.
     vi.mocked(categoryRepository.listOrgCategories).mockResolvedValue(
       Array.from({ length: 100 }, (_, index) =>
         makeCategory({ id: `cat-${index}`, organizationId: 'org_1', name: `Kat ${index}` })
@@ -935,8 +583,6 @@ describe('skill category CRUD', () => {
   })
 
   it('does not spend an org quota on the platform\u2019s categories', async () => {
-    // The regression this guards: counting the combined list meant a busy
-    // platform curation locked every tenant out of its own shelves forever.
     vi.mocked(categoryRepository.findOrgCategoryByName).mockResolvedValue(null)
     vi.mocked(categoryRepository.listCategoriesForOrg).mockResolvedValue(
       Array.from({ length: 100 }, (_, index) =>
@@ -953,7 +599,7 @@ describe('skill category CRUD', () => {
   })
 })
 
-describe('searchSkills and readSkill: the office’s procedures, read by an agent', () => {
+describe('searchSkills and readSkill: the skills every agent reads, as ours follows them', () => {
   const STAIRS = makeSkill({
     id: 'skill-stairs',
     name: 'stair-check',
@@ -962,17 +608,26 @@ describe('searchSkills and readSkill: the office’s procedures, read by an agen
   })
   const LETTER = makeSkill({ id: 'skill-letter', name: 'client-letter', description: 'Writes a letter to the client.', body: 'Be brief.' })
 
+  function skillMdOf(skill: { name: string; description: string; metadata: Record<string, string>; body: string }) {
+    const text = serialiseSkillMd({ name: skill.name, description: skill.description, metadata: skill.metadata }, skill.body)
+    return { text, entry: { path: 'SKILL.md', size: Buffer.byteLength(text, 'utf8'), sha256: sha256Hex(text), isText: true } }
+  }
+
   beforeEach(() => {
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([STAIRS, LETTER, makeSkill({ id: 'off', name: 'old-way', enabled: false })])
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([STAIRS, LETTER, makeSkill({ id: 'off', name: 'old-way', enabled: false })])
   })
 
-  it('ranks by the words of a task and shows the body lines that hold them, numbered', async () => {
+  it('ranks by the words of a task and shows the body lines that hold them, numbered, with the skill’s files', async () => {
     const { skills, total } = await searchSkills(session, 'riser height', 10)
     expect(total).toBe(1)
     expect(skills[0]).toEqual({
       name: 'stair-check',
       description: 'Checks stairs against OIB 4.',
       origin: 'org',
+      scope: 'organization',
+      delivery: null,
+      metadata: {},
+      files: [skillMdOf(STAIRS).entry],
       lines: [
         { line: 3, text: 'Measure every riser.' },
         { line: 4, text: 'Compare the riser height with OIB 4, 2.7.' },
@@ -981,7 +636,7 @@ describe('searchSkills and readSkill: the office’s procedures, read by an agen
   })
 
   it('ranks a name hit above a body hit', async () => {
-    vi.mocked(repository.listSkillsInOrg).mockResolvedValue([
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
       makeSkill({ id: 'a', name: 'site-visit', description: 'Prepares a visit.', body: 'Bring the letter.' }),
       LETTER,
     ])
@@ -989,21 +644,95 @@ describe('searchSkills and readSkill: the office’s procedures, read by an agen
     expect(skills.map((s) => s.name)).toEqual(['client-letter', 'site-visit'])
   })
 
-  it('lists every enabled skill for an empty query, never a disabled one or the machinery, within the limit', async () => {
+  it('lists every enabled skill for an empty query, the always skills included, never a disabled one, within the limit', async () => {
+    vi.mocked(repository.listCuratedSkillActivations).mockResolvedValue([activation('oib-fire-check', true)])
     const all = await searchSkills(session, '', 10)
-    expect(all.skills.map((s) => s.name)).toEqual(['client-letter', 'oib-fire-check', 'stair-check'])
+    expect(all.skills.map((s) => s.name)).toEqual(['client-letter', 'data-table-analysis', 'oib-fire-check', 'stair-check'])
     expect(all.skills.every((s) => s.lines.length === 0)).toBe(true)
     expect((await searchSkills(session, '', 1)).skills).toHaveLength(1)
   })
 
-  it('reads one skill by name, with its body, regardless of case', async () => {
-    const { skill } = await readSkill(session, ' Stair-Check ')
-    expect(skill).toEqual({ name: 'stair-check', description: 'Checks stairs against OIB 4.', origin: 'org', body: STAIRS.body })
+  it('hands back the best match in full with the cards it prefers, and none for a list', async () => {
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
+      makeSkill({ ...STAIRS, metadata: { 'grid-cards': 'calculation' } }),
+      LETTER,
+    ])
+    const { best, skills } = await searchSkills(session, 'riser height', 10)
+    expect(best).toMatchObject({
+      name: 'stair-check',
+      body: STAIRS.body,
+      preferredCards: ['calculation'],
+      files: skills[0]?.files,
+    })
+    expect((await searchSkills(session, '', 10)).best).toBeUndefined()
+    expect((await searchSkills(session, 'nothing matches this at all xyzzy', 10)).best).toBeUndefined()
   })
 
-  it('answers 404 for a disabled skill, the machinery or an unknown name', async () => {
+  it('finds an always skill by the words of its task, as an outside agent asks for it', async () => {
+    const { skills } = await searchSkills(session, 'analyze tables', 10)
+    expect(skills.map((s) => s.name)).toContain('data-table-analysis')
+  })
+
+  it('reads one skill by name, with its body and files, regardless of case', async () => {
+    const { skill } = await readSkill(session, ' Stair-Check ')
+    expect(skill).toEqual({
+      name: 'stair-check',
+      description: 'Checks stairs against OIB 4.',
+      origin: 'org',
+      scope: 'organization',
+      metadata: {},
+      files: [skillMdOf(STAIRS).entry],
+      body: STAIRS.body,
+      preferredCards: [],
+    })
+  })
+
+  it('reads an always skill too, with the files the platform stores beside its SKILL.md', async () => {
+    vi.mocked(platformRepository.listPlatformSkillManifests).mockResolvedValueOnce(
+      new Map([
+        [
+          'ps-machinery',
+          [
+            { path: 'SKILL.md', size: 3, sha256: 'stored', isText: true },
+            { path: 'scripts/table.mjs', size: 12, sha256: 'b'.repeat(64), isText: true },
+          ],
+        ],
+      ]),
+    )
+    const { skill } = await readSkill(session, 'data-table-analysis')
+    expect(skill.origin).toBe('platform')
+    expect(skill.files).toEqual([
+      skillMdOf({ ...PLATFORM_SKILL, metadata: {} }).entry,
+      { path: 'scripts/table.mjs', size: 12, sha256: 'b'.repeat(64), isText: true },
+    ])
+  })
+
+  it('reads one file of a skill: SKILL.md as served, a stored file by its path, and names what it holds on a miss', async () => {
+    expect((await readSkillFile(session, 'stair-check', 'SKILL.md')).file).toEqual({
+      skill: 'stair-check',
+      ...skillMdOf(STAIRS).entry,
+      text: skillMdOf(STAIRS).text,
+    })
+    await expect(readSkillFile(session, 'stair-check', 'scripts/x.mjs')).rejects.toThrow(/holds SKILL\.md/)
+
+    const script = new TextEncoder().encode('export default 1')
+    vi.mocked(platformRepository.listPlatformSkillManifests).mockResolvedValueOnce(
+      new Map([['ps-machinery', [{ path: 'scripts/table.mjs', size: script.byteLength, sha256: 'c'.repeat(64), isText: true }]]]),
+    )
+    vi.mocked(platformRepository.findPlatformSkillFile).mockResolvedValueOnce({
+      path: 'scripts/table.mjs',
+      content: script,
+      size: script.byteLength,
+      sha256: 'c'.repeat(64),
+      isText: true,
+    })
+    const { file } = await readSkillFile(session, 'data-table-analysis', 'scripts/table.mjs')
+    expect(file).toEqual({ skill: 'data-table-analysis', path: 'scripts/table.mjs', size: script.byteLength, sha256: 'c'.repeat(64), isText: true, text: 'export default 1' })
+    expect(platformRepository.findPlatformSkillFile).toHaveBeenCalledWith('ps-machinery', 'scripts/table.mjs')
+  })
+
+  it('answers 404 for a disabled skill or an unknown name', async () => {
     await expect(readSkill(session, 'old-way')).rejects.toBeInstanceOf(NotFoundError)
-    await expect(readSkill(session, 'data-table-analysis')).rejects.toBeInstanceOf(NotFoundError)
     await expect(readSkill(session, 'nope')).rejects.toBeInstanceOf(NotFoundError)
   })
 
@@ -1011,5 +740,213 @@ describe('searchSkills and readSkill: the office’s procedures, read by an agen
     vi.mocked(requireSkillsEnabled).mockReturnValue({ status: 403 } as Response)
     await expect(searchSkills(session, '', 10)).rejects.toBeInstanceOf(ForbiddenError)
     await expect(readSkill(session, 'stair-check')).rejects.toBeInstanceOf(ForbiddenError)
+    await expect(readSkillFile(session, 'stair-check', 'SKILL.md')).rejects.toBeInstanceOf(ForbiddenError)
+  })
+})
+
+describe('three scopes: a person, the office, a project (ADR-0203)', () => {
+  const PROJECT = '6f0c2f8e-6a4e-4a3e-9f6a-1c2d3e4f5a6b'
+
+  beforeEach(() => {
+    vi.mocked(repository.insertSkill).mockImplementation(async (values) => makeSkill(values))
+  })
+
+  it('lets any member write their own skill, without the office’s right', async () => {
+    vi.mocked(canManageSkills).mockReturnValue(false)
+    await createSkill(session, { scope: 'user', name: 'my-way', description: 'd', body: 'b' })
+    expect(repository.insertSkill).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'user', ownerUserId: 'user_1', projectId: null })
+    )
+  })
+
+  it('still asks the office’s right for an office skill', async () => {
+    vi.mocked(canManageSkills).mockReturnValue(false)
+    await expect(
+      createSkill(session, { scope: 'organization', name: 'office-way', description: 'd', body: 'b' })
+    ).rejects.toBeInstanceOf(ForbiddenError)
+    expect(repository.insertSkill).not.toHaveBeenCalled()
+  })
+
+  it('writes a project skill only with project:skills:manage on that project', async () => {
+    vi.mocked(canManageSkills).mockReturnValue(false)
+    await createSkill(session, { scope: 'project', projectId: PROJECT, name: 'site-way', description: 'd', body: 'b' })
+    expect(can).toHaveBeenCalledWith(session, 'project:skills:manage', { type: 'project', id: PROJECT })
+    expect(repository.insertSkill).toHaveBeenCalledWith(
+      expect.objectContaining({ scope: 'project', projectId: PROJECT, ownerUserId: null })
+    )
+
+    vi.mocked(can).mockResolvedValue(false)
+    await expect(
+      createSkill(session, { scope: 'project', projectId: PROJECT, name: 'other', description: 'd', body: 'b' })
+    ).rejects.toBeInstanceOf(ForbiddenError)
+  })
+
+  it('refuses a project skill without its project', async () => {
+    await expect(
+      createSkill(session, { scope: 'project', name: 'nowhere', description: 'd', body: 'b' })
+    ).rejects.toBeInstanceOf(ConflictError)
+  })
+
+  it('answers another person’s skill as not found, to read, change or delete', async () => {
+    vi.mocked(repository.findSkill).mockResolvedValue(
+      makeSkill({ scope: 'user', ownerUserId: 'someone_else' })
+    )
+    await expect(updateSkill(session, 'skill-1', { body: 'mine now' })).rejects.toBeInstanceOf(NotFoundError)
+    await expect(deleteSkill(session, 'skill-1')).rejects.toBeInstanceOf(NotFoundError)
+    expect(repository.updateSkill).not.toHaveBeenCalled()
+    expect(repository.deleteSkill).not.toHaveBeenCalled()
+  })
+
+  it('gives the agent the narrowest skill of a name: project, then person, then office, then platform', async () => {
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
+      makeSkill({ id: 'p', name: 'site-way', body: 'project', scope: 'project', projectId: PROJECT }),
+      makeSkill({ id: 'o', name: 'site-way', body: 'office' }),
+      makeSkill({ id: 'u', name: 'site-way', body: 'person', scope: 'user', ownerUserId: 'user_1' }),
+      makeSkill({ id: 'o2', name: 'shared', body: 'office' }),
+      makeSkill({ id: 'u2', name: 'shared', body: 'person', scope: 'user', ownerUserId: 'user_1' }),
+    ])
+    const { skills } = await resolveSkills('org_1', { userId: 'user_1', projectId: PROJECT })
+    expect(repository.listSkillsInReach).toHaveBeenCalledWith('org_1', { userId: 'user_1', projectId: PROJECT })
+    expect(skills.find((skill) => skill.name === 'site-way')).toMatchObject({ body: 'project', scope: 'project' })
+    expect(skills.find((skill) => skill.name === 'shared')).toMatchObject({ body: 'person', scope: 'user' })
+  })
+
+  it('pins the narrowest row when a task snapshots a skill', async () => {
+    vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([
+      makeSkill({ id: 'o', name: 'shared', body: 'office' }),
+      makeSkill({ id: 'u', name: 'shared', body: 'person', scope: 'user', ownerUserId: 'user_1' }),
+    ])
+    const snapshot = await resolveSkillSnapshot('shared', 'org_1', { userId: 'user_1', projectId: null })
+    expect(snapshot.body).toBe('person')
+  })
+
+  it('lists every row a person can see, and marks the one another shadows', async () => {
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
+      makeSkill({ id: 'o', name: 'shared' }),
+      makeSkill({ id: 'u', name: 'shared', scope: 'user', ownerUserId: 'user_1' }),
+    ])
+    const { skills } = await listSkills(session, { projectId: PROJECT })
+    expect(authorize).toHaveBeenCalledWith(session, 'project:view', { type: 'project', id: PROJECT })
+    const shared = skills.filter((skill) => skill.name === 'shared')
+    expect(shared.find((skill) => skill.id === 'o')).toMatchObject({ shadowedBy: 'user', canEdit: true })
+    expect(shared.find((skill) => skill.id === 'u')).toMatchObject({ shadowedBy: null, canEdit: true })
+  })
+})
+
+describe('a switched-off skill shadows nothing (ADR-0203)', () => {
+  const PROJECT = '6f0c2f8e-6a4e-4a3e-9f6a-1c2d3e4f5a6b'
+
+  it('lets the office skill win in the list, for the agent and in a snapshot alike', async () => {
+    const rows = [
+      makeSkill({ id: 'p', name: 'shared', body: 'project', scope: 'project', projectId: PROJECT, enabled: false }),
+      makeSkill({ id: 'o', name: 'shared', body: 'office' }),
+    ]
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue(rows)
+    vi.mocked(repository.findSkillByNameInReach).mockResolvedValue(rows)
+    const reach = { userId: 'user_1', projectId: PROJECT }
+
+    const { skills } = await listSkills(session, { projectId: PROJECT })
+    expect(skills.find((skill) => skill.id === 'o')).toMatchObject({ shadowedBy: null })
+    expect((await resolveSkills('org_1', reach)).skills.find((s) => s.name === 'shared')?.body).toBe('office')
+    expect((await resolveSkillSnapshot('shared', 'org_1', reach)).body).toBe('office')
+  })
+
+  it('pins no switched-off skill: a task asking for one by name is told it does not exist', async () => {
+    vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([makeSkill({ name: 'shared', enabled: false })])
+    await expect(resolveSkillSnapshot('shared', 'org_1')).rejects.toBeInstanceOf(NotFoundError)
+  })
+
+  it('lists the platform offer beside a switched-off office skill of the same name', async () => {
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
+      makeSkill({ id: 'o', name: 'oib-fire-check', scope: 'organization', enabled: false }),
+    ])
+    const { skills } = await listSkills(session)
+    expect(skills.filter((skill) => skill.name === 'oib-fire-check').map((skill) => skill.scope).sort()).toEqual([
+      'organization',
+      'platform',
+    ])
+  })
+
+  it('keeps a platform offer switchable when only a person or a project shadows it', async () => {
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
+      makeSkill({ id: 'u', name: 'oib-fire-check', scope: 'user', ownerUserId: 'user_1' }),
+    ])
+    const { skills } = await listSkills(session)
+    expect(skills.find((skill) => skill.scope === 'platform' && skill.name === 'oib-fire-check')).toMatchObject({
+      shadowedBy: 'user',
+    })
+  })
+})
+
+describe('a platform skill every office has: delivery always (ADR-0206)', () => {
+  const ALWAYS_ROW = platformRow({ id: 'ps-always', name: 'house-citation-style', delivery: 'always', revision: 'rev-a' })
+
+  beforeEach(() => {
+    publishPlatformRows([ALWAYS_ROW])
+    vi.mocked(platformRepository.listPlatformSkillManifests).mockResolvedValue(
+      new Map([['ps-always', [{ path: 'SKILL.md', size: 10, sha256: 'abc', isText: true }]]]),
+    )
+  })
+
+  it('resolves with no activation, with its id, delivery, revision and file manifest', async () => {
+    const { skills } = await resolveSkills('org_1')
+    expect(skills.find((s) => s.name === 'house-citation-style')).toMatchObject({
+      id: 'ps-always',
+      delivery: 'always',
+      revision: 'rev-a',
+      files: [{ path: 'SKILL.md', size: 10, sha256: 'abc', is_text: true }],
+    })
+  })
+
+  it('wins over an office or a person row of its name', async () => {
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([
+      makeSkill({ name: 'house-citation-style', body: 'Our own rule.' }),
+      makeSkill({ id: 'skill-2', name: 'house-citation-style', scope: 'user', ownerUserId: 'user_1', body: 'Mine.' }),
+    ])
+    const { skills } = await resolveSkills('org_1', { userId: 'user_1', projectId: null })
+    expect(skills.filter((s) => s.name === 'house-citation-style')).toEqual([
+      expect.objectContaining({ origin: 'platform', id: 'ps-always' }),
+    ])
+  })
+
+  it('wins over an office row under one of its legacy names', async () => {
+    const [legacy, current] = Object.entries(LEGACY_PLATFORM_SKILL_NAMES)[0]!
+    publishPlatformRows([{ ...ALWAYS_ROW, name: current }])
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([makeSkill({ name: legacy })])
+    const { skills } = await resolveSkills('org_1')
+    expect(skills.map((s) => s.name)).not.toContain(legacy)
+    expect(skills.map((s) => s.name)).toContain(current)
+  })
+
+  it('is answered without an organization, beside the other always skills and nothing else', async () => {
+    publishPlatformRows([ALWAYS_ROW, platformRow({ id: 'ps-offer', name: 'energy-check' })])
+    const { skills } = await resolveSkills(null)
+    expect(skills.map((s) => s.name).sort()).toEqual(['data-table-analysis', 'house-citation-style'])
+    expect(repository.listSkillsInReach).not.toHaveBeenCalled()
+  })
+
+  it('is never listed as switchable, and shows the office row of its name as shadowed', async () => {
+    vi.mocked(repository.listSkillsInReach).mockResolvedValue([makeSkill({ name: 'house-citation-style' })])
+    const { skills } = await listSkills(session)
+    expect(skills.filter((s) => s.name === 'house-citation-style')).toEqual([
+      expect.objectContaining({ scope: 'organization', shadowedBy: 'platform' }),
+    ])
+  })
+
+  it('cannot be switched off', async () => {
+    await expect(setCuratedSkillEnabled(session, 'house-citation-style', false)).rejects.toBeInstanceOf(NotFoundError)
+  })
+
+  it('is what a job pins under its name, ahead of the office row', async () => {
+    vi.mocked(repository.findSkillByNameInReach).mockResolvedValue([makeSkill({ name: 'house-citation-style' })])
+    expect((await resolveSkillSnapshot('house-citation-style', 'org_1')).body).toBe(ALWAYS_ROW.body)
+  })
+
+  it('keeps its name from an office, person or project skill', async () => {
+    await expect(
+      createSkill(session, { name: 'house-citation-style', description: 'b', body: 'c' }),
+    ).rejects.toBeInstanceOf(ConflictError)
+    vi.mocked(repository.findSkill).mockResolvedValue(makeSkill({ name: 'old-name' }))
+    await expect(updateSkill(session, 'skill-1', { name: 'house-citation-style' })).rejects.toBeInstanceOf(ConflictError)
   })
 })

@@ -1,7 +1,3 @@
-"""The estate grep suites' corpus and backend: the files fixture's Brandschutzkonzept
-cut by the real section chunker, a retriever over it, and the grounding capture.
-"""
-
 from __future__ import annotations
 
 import re
@@ -21,9 +17,8 @@ from agent.knowledge.schema import Chunk
 from agent.knowledge.schema import ContentType
 from agent.knowledge.scoping import ScopedCollection
 
-# The repository, found by what it holds, so moving this package moves nothing here.
-REPO_ROOT = next(path for path in Path(__file__).resolve().parents if (path / "scripts" / "turn_census").is_dir())
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+REPO_ROOT = next(path for path in Path(__file__).resolve().parents if (path / "evals" / "turn_census").is_dir())
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import fixture_files  # noqa: E402
 
@@ -60,8 +55,6 @@ def _report_row() -> FileRow:
 
 
 class Retriever:
-    """``find_text`` as the store answers it: every chunk the pattern finds, per collection."""
-
     def __init__(self, by_collection: dict, fail: set[str] = frozenset(), deadline: set[str] = frozenset()):
         self.by_collection = by_collection
         self.fail = fail
@@ -102,7 +95,7 @@ def _backend(retriever: Retriever, rows=None, stored=None) -> EstateBackend:
     backend.entries = lambda: [ScopedCollection(COLLECTION, "project"), ScopedCollection(OFFICE, "office_shelf")]
     backend._restricted_search_loader = none
 
-    async def reader(collection, file_name, *, wanted=None):
+    async def reader(collection, file_name, *, wanted=None, document_id=None, version=None):
         return stored(collection, file_name) if stored else None
 
     backend._stored_reader = reader
@@ -111,10 +104,10 @@ def _backend(retriever: Retriever, rows=None, stored=None) -> EstateBackend:
 
 @pytest.fixture(autouse=True)
 def _setup(monkeypatch):
-    from knowledge_layer.browse import tool as browse
+    from knowledge_layer.browse import exact as browse_exact
 
-    monkeypatch.setattr(browse, "_collection_filter", lambda collection, **_kwargs: None)
-    monkeypatch.setattr(scope_module, "resolve_base_collection", lambda _config: "oib_knowledge")
+    monkeypatch.setattr(browse_exact, "_collection_filter", lambda collection, **_kwargs: None)
+    monkeypatch.setattr(scope_module, "resolve_base_collection", lambda _config: "base_corpus")
     token = begin_grounding_capture()
     try:
         yield

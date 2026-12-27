@@ -1,20 +1,11 @@
-/**
- * The viewer card — the only model-backed card that had no spec.
- *
- * The viewport itself is mocked: it needs a WebGPU adapter, which no test
- * runner has. What is pinned here is everything around it, which is where the
- * card can be wrong in a way nobody notices — the three situations it used to
- * collapse into "das Modell ist nicht verfügbar", and the two counts it
- * reports about an answer somebody else wrote.
- *
- * Rendered in English — the default test locale.
- */
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { readModelView } from '@/features/bim/lib/model-view-handoff'
+import { openFilePeek } from '@/features/documents/lib/open-file-peek'
 import { IfcViewerCard } from './IfcViewerCard'
 
-/** The viewport needs a GPU; the card's own logic does not. */
+vi.mock('@/features/documents/lib/open-file-peek', () => ({ openFilePeek: vi.fn() }))
+
 vi.mock('@/features/bim/components/ifc-model-viewer', () => ({
   IfcModelViewer: ({ onRetry }: { onRetry?: () => void }) => (
     <button type="button" data-testid="ifc-viewport" onClick={onRetry} />
@@ -33,7 +24,7 @@ const MODELS = {
       elementCount: 3,
       errorMessage: null,
       summary: null,
-      updatedAt: '2026-02-11T09:00:00.000Z',
+      arrivedAt: '2026-02-11T09:00:00.000Z',
     },
   ],
 }
@@ -46,12 +37,6 @@ const ELEMENTS = {
   total: 2,
 }
 
-/**
- * Route each URL to its fixture.
- *
- * `never` leaves a request pending forever, which is how the "still loading"
- * state is held still long enough to assert on.
- */
 function stubFetch(routes: {
   models?: unknown | 'fail' | 'never'
   query?: unknown
@@ -91,14 +76,6 @@ afterEach(() => {
   if ('gpu' in navigator) Reflect.deleteProperty(navigator as unknown as Record<string, unknown>, 'gpu')
 })
 
-/**
- * A fresh project id per render.
- *
- * `useProjectBimModels` collapses simultaneous requests through a module-level
- * in-flight map keyed by project — so a test that leaves its request pending
- * (the "still loading" case) would hand that same never-settling promise to
- * every later test in the file.
- */
 let nextProject = 0
 const card = (props: Partial<React.ComponentProps<typeof IfcViewerCard>> = {}) =>
   render(
@@ -115,9 +92,6 @@ const card = (props: Partial<React.ComponentProps<typeof IfcViewerCard>> = {}) =
 
 describe('IfcViewerCard — which of three situations it is in', () => {
   it('does not claim the model is missing while the list is still loading', async () => {
-    // "Das referenzierte Modell ist in diesem Projekt nicht verfügbar" is the
-    // sentence that tells an architect their upload vanished. It was rendered
-    // for the first few hundred milliseconds of every card.
     stubFetch({ models: 'never' })
     card()
     expect(screen.queryByText(/not available in this project/i)).not.toBeInTheDocument()
@@ -141,9 +115,6 @@ describe('IfcViewerCard — which of three situations it is in', () => {
   })
 
   it('says a name matched several models, rather than that none of them exist', async () => {
-    // Two ready models both contain `haus-a`, so the resolver refuses — the
-    // same refusal `ifc_query` makes server side. What it must NOT say is that
-    // the model is missing: it is in the project twice.
     stubFetch({
       models: {
         models: [
@@ -160,10 +131,6 @@ describe('IfcViewerCard — which of three situations it is in', () => {
   })
 
   it('says a model is still being read, rather than that it is not here', async () => {
-    // A card can render seconds after the upload. "Nicht verfügbar" for a model
-    // thirty seconds from finishing is needlessly alarming; for one whose
-    // extraction FAILED it is false, and it hides the only thing the reader
-    // could act on.
     stubFetch({
       models: { models: [{ ...MODELS.models[0], status: 'extracting' }] },
     })
@@ -195,11 +162,29 @@ describe('IfcViewerCard — which of three situations it is in', () => {
     const viewport = await screen.findByTestId('ifc-viewport')
     const sourceRequests = () =>
       vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/source')).length
-    expect(sourceRequests()).toBe(1)
+    await waitFor(() => expect(sourceRequests()).toBe(1))
 
     viewport.click()
 
     await waitFor(() => expect(sourceRequests()).toBe(2))
+  })
+
+  it('waits for a press before loading a large model, and fetches nothing until then', async () => {
+    const large = {
+      models: [{ ...MODELS.models[0], elementCount: 42_000, summary: { fileSizeBytes: 180_000_000 } }],
+    }
+    stubFetch({ models: large, query: ELEMENTS, source: { url: 'https://example.test/m.ifc' } })
+    card()
+    const load = await screen.findByRole('button', { name: /3D-Ansicht laden|Load 3D view/ })
+    const sourceRequests = () =>
+      vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/source')).length
+    expect(sourceRequests()).toBe(0)
+    expect(screen.queryByTestId('ifc-viewport')).not.toBeInTheDocument()
+
+    load.click()
+
+    expect(await screen.findByTestId('ifc-viewport')).toBeInTheDocument()
+    await waitFor(() => expect(sourceRequests()).toBe(1))
   })
 })
 
@@ -215,18 +200,12 @@ describe('IfcViewerCard — what it says about the answer it illustrates', () =>
   })
 
   it('says nothing about missing ids while the element rows are in flight', async () => {
-    // An id resolves only against the rows, so counting before they land
-    // accuses the answer of naming elements a model that has them.
     stubFetch({ models: MODELS, source: { url: 'https://example.test/m.ifc' } })
     card({ highlights: [{ globalIds: ['g-w1'], label: 'Aussenwände', status: 'fail' }] })
     expect(screen.queryByText(/not in this model/)).not.toBeInTheDocument()
   })
 
   it('does not sit on a progress bar that can never finish', async () => {
-    // A presigned URL that never arrives — a withdrawn feature flag, an expired
-    // session — leaves `sourceUrl` null, which the viewport renders as an
-    // indeterminate "Loading model…" forever. The stage and the file preview
-    // both refuse to do that.
     stubFetch({ models: MODELS, query: ELEMENTS })
     card()
     await waitFor(() =>
@@ -236,10 +215,6 @@ describe('IfcViewerCard — what it says about the answer it illustrates', () =>
   })
 
   it('says the highlighted set could not be resolved, rather than colouring nothing', async () => {
-    // Highlights resolve to express ids against the element rows. Without them
-    // every group resolves to nothing and the legend reads "(0)" beside an
-    // answer that named 420 elements — the contradiction the model stage
-    // documents at length and guards against.
     stubFetch({ models: MODELS, source: { url: 'https://example.test/m.ifc' } })
     card({ highlights: [{ globalIds: ['g-w1'], label: 'Aussenwände', status: 'fail' }] })
     await waitFor(() =>
@@ -259,8 +234,17 @@ describe('IfcViewerCard — what it says about the answer it illustrates', () =>
     const href = link.getAttribute('href') ?? ''
     expect(href).toContain('model=haus-a.ifc')
     expect(href).toContain('storey=EG')
-    // Ghosting is what makes a highlighted wall findable inside a building
-    // rather than buried in it.
     expect(href).toContain('xray=1')
+  })
+
+  it('opens the model beside the chat, at the view the card shows', async () => {
+    stubFetch({ models: MODELS, query: ELEMENTS, source: { url: 'https://example.test/m.ifc' } })
+    card({ storey: 'EG' })
+    fireEvent.click(await screen.findByRole('link', { name: /open model/i }))
+
+    expect(vi.mocked(openFilePeek)).toHaveBeenCalledWith(
+      expect.objectContaining({ file: expect.objectContaining({ id: 'doc-1', filename: 'haus-a.ifc' }), source: 'project' })
+    )
+    expect(readModelView('doc-1')).toMatchObject({ storey: 'EG' })
   })
 })

@@ -1,88 +1,95 @@
-/**
- * INTERNAL service endpoint — resolves a document's SeaweedFS storage key from
- * the `(collectionName, filename)` pair the Python backend carries. Called
- * just-in-time by the backend's `look` tool (ADR-0039) so it
- * can fetch the raw bytes for a project/Archiv document that lives only in
- * SeaweedFS (never on the backend's disk).
- *
- * Service-to-service only: guarded by `INTERNAL_API_TOKEN` via
- * `internalApiRoute` (fail-closed when the token is unconfigured). Read-only:
- * returns the storage key AND its bucket, not the bytes (the backend fetches
- * those itself from SeaweedFS).
- *
- * ## Which collections it answers for (ADR-0088)
- *
- * The collection is an argument the MODEL chose, so its name is not a boundary.
- * A chat turn's tool echoes the signed request-context envelope the BFF minted
- * for the turn (`lib/request-context.ts`, ADR-0054 §4), and with one the route
- * answers only:
- *
- *   * for a collection in the scope that envelope signs, in the organization it
- *     names, and
- *   * for a restricted folder's collection (`<project collection>_r<12 hex>`),
- *     only when the asker and everyone the conversation is shared with may read
- *     that folder NOW (`drawableRestrictedCollections`, the check the agent's
- *     turn start makes). A person who lost read gets nothing, whatever the
- *     scope signed hours ago.
- *
- * Without an envelope (a caller acting as nobody, or a background run whose
- * envelope the BFF refused to renew, ADR-0108) a restricted folder's
- * collection is never answered for, and any
- * other collection is looked up as before: by name, narrowed to the
- * organization an `archiv_<orgId>` collection names. An envelope that is
- * presented and does not verify is a 401, never a fall back to that path.
- * Every refusal is the same 404 as an unknown document, so the route says
- * nothing about what exists outside the caller's reach.
- *
- * With `imageIndex`, the key returned is that of the `_img/<index>.jpg` raster
- * the ingest pipeline stored beside the document, built from the row's own
- * storage key (`buildImageStorageKey`). The backend never names a derived key
- * itself: the only thing it can vary is a bounded integer, so a derived read
- * can only ever land under the owning document's prefix.
- */
-
 import { z } from 'zod'
 import { internalApiRoute, parseQuery } from '@/lib/api/handler'
 import { requireVerifiedContext } from '@/lib/api/internal-envelope'
-import { withOptionalTenant, withTenant } from '@/lib/db/tenant-context'
+import { withOptionalSystemReader, withTenant } from '@/lib/db/tenant-context'
 import { NotFoundError } from '@/lib/api/errors'
+import { refuseLicensedFileForScript } from '@/lib/base-knowledge/door-guard'
 import { restrictedCollectionBase } from '@/lib/authz/folder-access-rule'
 import { drawableRestrictedCollections } from '@/lib/conversations/restricted-use'
-import { findDocumentImageStorageKey, findDocumentStorageKey } from '@/lib/documents/document-storage-keys'
+import { decisionFromRequest, withTurnShelves } from '@/lib/conversation-context'
+import type { ConversationDecision } from '@/lib/conversation-context/wire'
+import { AmbiguousDocumentNameError } from '@/lib/documents/ambiguous-name'
+import {
+  findReadableStoredFileById,
+  findStoredFilesByCollectionAndFilename,
+  findUncheckedDocumentOf,
+  type StoredDocumentFile,
+  type StoredFileName,
+  type StoredFileReader,
+} from '@/lib/documents/repository'
+import { UncheckedDocumentError } from '@/lib/documents/unchecked-document'
+import { listVersionsToServe } from '@/lib/documents/version-repository'
+import { selectServedVersion, VersionNotServedError, versionHistory, versionSelectorSchema } from '@/lib/documents/served-version'
+import { activeCalibrationsOfPage } from '@/lib/drawing-calibrations/page-read'
+import { symbolSortingOfPage } from '@/lib/drawing-symbol-sorting/page-read'
 import { type VerifiedRequestContext } from '@/lib/request-context'
-import { hasHeader } from '@/lib/http/legacy-header-names'
+import { isPersonalShelfCollectionName, personalShelfCollectionName } from '@/lib/personal-shelf/collection'
+import { admitPersonalShelf } from '@/lib/conversations/personal-shelf-use'
 
-const querySchema = z.object({
-  collection: z.string().min(1),
-  filename: z.string().min(1),
-  organizationId: z.string().min(1).optional(),
-  imageIndex: z.coerce.number().int().min(0).optional(),
-})
+
+const querySchema = z
+  .object({
+    collection: z.string().min(1),
+    documentId: z.guid().optional(),
+    filename: z.string().min(1).optional(),
+    organizationId: z.string().min(1).optional(),
+    version: versionSelectorSchema.optional(),
+    history: z.literal('1').optional(),
+    calibrationsPage: z.coerce.number().int().min(1).optional(),
+    forScript: z.literal('1').optional(),
+  })
+  .transform(({ documentId, filename, ...rest }, ctx) => {
+    const target: StoredFileName | null = documentId ? { documentId } : filename ? { filename } : null
+    if (target) return { ...rest, target }
+    ctx.addIssue({ code: 'custom', message: 'name the document by documentId, or by filename' })
+    return z.NEVER
+  })
 
 type DocumentFileQuery = z.infer<typeof querySchema>
 
-/** The verified envelope when the caller presented one (a 401 when it does not verify); null when it presented none. */
 function presentedContext(request: Request): VerifiedRequestContext | null {
   const presented =
-    hasHeader(request.headers, 'X-Request-Context') || hasHeader(request.headers, 'X-Request-Context-Sig')
+    request.headers.has('X-Request-Context') || request.headers.has('X-Request-Context-Sig')
   return presented ? requireVerifiedContext(request) : null
 }
 
-/** A restricted folder's collection, case-insensitively: a renamed case must not read as an open collection. */
 function isRestrictedCollection(collection: string): boolean {
   return restrictedCollectionBase(collection.toLowerCase()) !== null
 }
 
-/** Refuse, as an unknown document, a collection the caller's signed turn may not read. Runs inside the tenant scope. */
-async function requireReadable(collection: string, context: VerifiedRequestContext | null): Promise<void> {
-  const restricted = isRestrictedCollection(collection)
+function decidedFor(decision: ConversationDecision, context: VerifiedRequestContext, collection: string, restricted: boolean): boolean {
+  if (decision.organizationId !== context.organizationId || decision.userId !== context.userId) return false
+  if (decision.conversationId !== (context.conversationId ?? null)) return false
+  if (!decision.may.shelves.some((entry) => entry.collection === collection)) return false
+  return !restricted || decision.may.restrictedCollections.includes(collection)
+}
+
+async function requireReadable(
+  collection: string,
+  context: VerifiedRequestContext | null,
+  decision: ConversationDecision | null = null
+): Promise<void> {
+  const personal = isPersonalShelfCollectionName(collection.toLowerCase())
+  const restricted = isRestrictedCollection(collection) || personal
   if (!context) {
     if (restricted) throw new NotFoundError('Document not found')
     return
   }
   if (!context.collectionScope.includes(collection)) throw new NotFoundError('Document not found')
+  if (decision && !decidedFor(decision, context, collection, restricted)) throw new NotFoundError('Document not found')
   if (!restricted) return
+  if (!context.conversationId && collection === personalShelfCollectionName(context.organizationId, context.userId)) return
   if (!context.conversationId) throw new NotFoundError('Document not found')
+  if (personal) {
+    const request = {
+      organizationId: context.organizationId,
+      conversationId: context.conversationId,
+      userId: context.userId,
+      answerMessageId: decision?.answerMessageId ?? null,
+    }
+    if ((await admitPersonalShelf(request, [collection], decision)).length === 0) throw new NotFoundError('Document not found')
+    return
+  }
   const drawable = await drawableRestrictedCollections(
     {
       organizationId: context.organizationId,
@@ -95,56 +102,86 @@ async function requireReadable(collection: string, context: VerifiedRequestConte
   if (!drawable.includes(collection)) throw new NotFoundError('Document not found')
 }
 
-async function lookUp({ collection, filename, imageIndex }: DocumentFileQuery, organizationId: string | undefined) {
-  if (imageIndex !== undefined) {
-    const image = await findDocumentImageStorageKey(collection, filename, imageIndex, organizationId)
-    if (!image) throw new NotFoundError('Document image not found')
-    return { storageKey: image.storageKey, storageBucket: image.storageBucket, contentType: image.contentType }
-  }
-  const document = await findDocumentStorageKey(collection, filename, organizationId)
-  if (!document) throw new NotFoundError('Document not found')
+async function onlyDocumentNamed(
+  collection: string,
+  filename: string,
+  organizationId: string | undefined,
+  reader: StoredFileReader
+): Promise<StoredDocumentFile | null> {
+  const rows = await findStoredFilesByCollectionAndFilename(collection, filename, organizationId, reader)
+  if (rows.length > 1) throw new AmbiguousDocumentNameError()
+  return rows[0] ?? null
+}
+
+async function whyNotRead(
+  collection: string,
+  target: StoredFileName,
+  organizationId: string | undefined,
+  { userId }: StoredFileReader
+): Promise<NotFoundError | UncheckedDocumentError> {
+  const unchecked = organizationId && userId ? await findUncheckedDocumentOf(userId, target, collection, organizationId) : null
+  return unchecked ? new UncheckedDocumentError(unchecked) : new NotFoundError('Document not found')
+}
+
+async function lookUp(
+  { collection, target, version, history }: DocumentFileQuery,
+  organizationId: string | undefined,
+  reader: StoredFileReader
+) {
+  const document =
+    'documentId' in target
+      ? await findReadableStoredFileById(target.documentId, collection, organizationId, reader)
+      : await onlyDocumentNamed(collection, target.filename, organizationId, reader)
+  if (!document) throw await whyNotRead(collection, target, organizationId, reader)
+  const picks = [...(document.versionId ? [{ id: document.versionId }] : []), ...(version ? [version] : [])]
+  const versions = await listVersionsToServe(document.id, document.organizationId, picks)
+  const answer = selectServedVersion(document, versions, version)
+  if (answer.kind === 'refused') throw new VersionNotServedError(answer.reason)
   return {
     documentId: document.id,
-    storageKey: document.storageKey,
-    // The bucket, not just the key (ADR-0043). Per-organization buckets
-    // mean the key alone no longer locates an object, and the agent tier
-    // calls get_object directly rather than through a presigned URL — so
-    // it must be TOLD where the object is. Deriving it there would put a
-    // second implementation of the naming rule in a third language, in
-    // the one place a mismatch surfaces as a silent 404 rather than an
-    // error. NULL means the shared bucket, exactly as the column does.
-    storageBucket: document.storageBucket,
-    contentType: document.contentType,
-    // The Fassung these bytes are; null when the document has no version row.
-    versionId: document.versionId,
+    ...answer.served,
+    ...(history ? { versions: versionHistory(document, versions) } : {}),
   }
+}
+
+type Found = Awaited<ReturnType<typeof lookUp>>
+
+async function withCalibrations(found: Found, page: number | undefined, context: VerifiedRequestContext | null) {
+  if (page === undefined) return found
+  if (!context || !found.versionId) return { ...found, calibrations: [], symbolSorting: null }
+  const target = { documentId: found.documentId, versionId: found.versionId, page }
+  const [calibrations, symbolSorting] = await Promise.all([
+    activeCalibrationsOfPage(context.organizationId, target),
+    symbolSortingOfPage(context.organizationId, target),
+  ])
+  return { ...found, calibrations, symbolSorting }
 }
 
 export const GET = internalApiRoute(
   'document-file',
   async ({ request }) => {
     const query = parseQuery(request, querySchema)
-    const context = presentedContext(request)
-    if (context) {
-      // The organization is the signed one. A query that names another is
-      // asking outside the turn, and is answered like an unknown document.
+    const presented = presentedContext(request)
+    if (presented) {
+      const context = withTurnShelves(request, presented)
+      const decision = decisionFromRequest(request)
       if (query.organizationId && query.organizationId !== context.organizationId) {
         throw new NotFoundError('Document not found')
       }
-      return withTenant({ organizationId: context.organizationId }, async () => {
-        await requireReadable(query.collection, context)
-        return lookUp(query, context.organizationId)
+      return withTenant({ organizationId: context.organizationId, userId: context.userId }, async () => {
+        await requireReadable(query.collection, context, decision)
+        const found = await lookUp(query, context.organizationId, { userId: context.userId })
+        if (query.forScript) await refuseLicensedFileForScript(context.organizationId, found.documentId)
+        return withCalibrations(found, query.calibrationsPage, context)
       })
     }
-    // No envelope: a caller acting as nobody. The backend derives an
-    // organization only from an `archiv_<orgId>` collection; for `proj_<uuid>`
-    // it has none to send, and no restricted folder's collection is answered.
-    return withOptionalTenant(
+    return withOptionalSystemReader(
       query.organizationId,
+      'ingestion',
       'document addressed by collection name, with no envelope and no organization supplied',
       async () => {
         await requireReadable(query.collection, null)
-        return lookUp(query, query.organizationId)
+        return withCalibrations(await lookUp(query, query.organizationId, {}), query.calibrationsPage, null)
       }
     )
   },

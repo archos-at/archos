@@ -1,12 +1,14 @@
-"""Normalising the answer's citation syntax and Quellen layout, and renumbering citations to match."""
-
 from __future__ import annotations
 
-import logging
 import re
+from collections.abc import Mapping
+from functools import partial
 
 from agent.citations.entries import LOCUS_MISMATCH_REASON
 from agent.citations.entries import SourceEntry
+from agent.citations.markdown_code import code_spans
+from agent.citations.markdown_code import inside
+from agent.citations.markdown_code import sub_outside_code
 from agent.citations.references import CITATION_LINE_RE
 from agent.citations.references import COLLAPSED_SOURCE_BOUNDARY_RE
 from agent.citations.references import FOOTNOTE_INLINE_CITATION_RE
@@ -21,26 +23,10 @@ from agent.citations.references import URL_IN_LINE_RE
 from agent.citations.registry import SourceRegistry
 from agent.citations.source_identity import source_origin_token
 
-logger = logging.getLogger(__name__)
-
-
-# A leading origin token on the post-``[N]`` text of a source line, e.g. the
-# ``[KB]`` in ``- [1] [KB] file.pdf, p.3``. Kept in sync with
-# ``source_origin_token`` and the frontend ``SOURCE_KIND_TOKEN_RE`` parser.
-# Used to (a) make token injection idempotent and (b) strip a pre-existing
-# token before registry identity-matching so it never pollutes the fuzzy
-# filename comparison in ``is_knowledge_citation`` / ``has_citation_key``.
 ORIGIN_TOKEN_RE = re.compile(r"^(\[(?:KB|RIS|Web)\])\s*", re.IGNORECASE)
 
 
 def inject_origin_token(line: str, token: str) -> str:
-    """Insert ``token`` immediately after the ``[N]`` marker of a source line.
-
-    The token must sit AFTER the number (``- [1] [KB] file.pdf``) so it does
-    not break ``CITATION_LINE_RE`` parsing or the ``[N]`` renumbering in
-    ``sanitize_report``. Idempotent: a line already carrying a recognized
-    origin token is returned unchanged.
-    """
     line_match = CITATION_LINE_RE.match(line)
     if line_match is None:
         return line
@@ -52,7 +38,6 @@ def inject_origin_token(line: str, token: str) -> str:
 
 
 def format_registry_reference(num: int, entry: SourceEntry) -> str | None:
-    """Render a registered source as a source-section line."""
     title = entry.title or entry.tool_name or entry.source_type or "Source"
     token = source_origin_token(entry)
     prefix = f"{token} " if token else ""
@@ -63,21 +48,23 @@ def format_registry_reference(num: int, entry: SourceEntry) -> str | None:
     return None
 
 
+_LENTICULAR_BRACKET_RE = re.compile(r"[【】]")
+
+
 def normalize_citation_syntax(report_text: str) -> str:
-    """Normalize citation bracket variants before verification/sanitization."""
-    report_text = report_text.replace("【", "[").replace("】", "]")
-    report_text = SOURCE_LOCATION_CITATION_RE.sub(r"[\1]", report_text)
-    report_text = FOOTNOTE_REFERENCE_LINE_RE.sub(r"[\1] ", report_text)
-    return FOOTNOTE_INLINE_CITATION_RE.sub(r"[\1]", report_text)
+    report_text = sub_outside_code(
+        _LENTICULAR_BRACKET_RE, lambda match: "[" if match.group(0) == "【" else "]", report_text
+    )
+    report_text = sub_outside_code(SOURCE_LOCATION_CITATION_RE, lambda match: f"[{match.group(1)}]", report_text)
+    report_text = sub_outside_code(FOOTNOTE_REFERENCE_LINE_RE, lambda match: f"[{match.group(1)}] ", report_text)
+    return sub_outside_code(FOOTNOTE_INLINE_CITATION_RE, lambda match: f"[{match.group(1)}]", report_text)
 
 
 def _normalize_ordered_reference_lines(ref_section: str) -> str:
-    """Convert ordered-list source lines to canonical [N] form."""
     return ORDERED_REFERENCE_LINE_RE.sub(r"\1[\2] \3", ref_section)
 
 
 def _reference_segment_has_target(segment: str) -> bool:
-    """Return true when a source segment already contains a verifiable target."""
     line_match = CITATION_LINE_RE.match(segment)
     if line_match is None:
         return False
@@ -91,11 +78,6 @@ def _reference_segment_has_target(segment: str) -> bool:
 
 
 def _split_collapsed_source_line(line: str) -> str:
-    """Split only truly collapsed source entries on one line.
-
-    Avoid splitting bracketed numbers that are part of a title, such as
-    ``[1] Semiconductor outlook [2024] update: https://...``.
-    """
     first_line_match = CITATION_LINE_RE.match(line)
     if first_line_match is None:
         return line
@@ -120,74 +102,57 @@ def _split_collapsed_source_line(line: str) -> str:
     return "\n".join(segments)
 
 
-def normalize_source_section_layout(ref_section: str) -> str:
-    """Normalize source-section presentation before parsing or final cleanup.
+_TYPESET_SPACE_RE = re.compile(r"[   -   　]")
 
-    This is report hygiene, not source-identity verification. ``verify_citations``
-    calls it only so common writer variants are parseable; ``sanitize_report``
-    owns the final display normalization.
-    """
-    ref_section = _normalize_ordered_reference_lines(ref_section)
+
+def plain_spaces(text: str) -> str:
+    return _TYPESET_SPACE_RE.sub(" ", text)
+
+
+def normalize_source_section_layout(ref_section: str) -> str:
+    ref_section = _normalize_ordered_reference_lines(_TYPESET_SPACE_RE.sub(" ", ref_section))
     lines = ref_section.split("\n")
     if lines and REFERENCE_HEADING_LINE_RE.match(lines[0]):
-        # Keep German reports German: a "Quellen"-style heading is normalized
-        # to "## Quellen" instead of being anglicized to "## Sources". This
-        # German-or-else binary mirrors the writer's contract, which allows the
-        # label exactly two forms: "**Quellen:**" for a German answer and
-        # "**References:**" for an answer in any other language, never a label
-        # translated into a third language (see chat_static.md, CITATIONS
-        # in <answer_envelope>). A translated label would land on "## Sources".
         lines[0] = "## Quellen" if GERMAN_REFERENCE_HEADING_LABEL_RE.search(lines[0]) else "## Sources"
         ref_section = "\n".join(lines)
     return "\n".join(_split_collapsed_source_line(line) for line in ref_section.split("\n"))
 
 
 def inline_citation_numbers(text: str) -> set[int]:
-    """Return numeric inline citation labels present in text."""
-    return {int(match.group(1)) for match in INLINE_CITATION_RE.finditer(text)}
+    code = code_spans(text)
+    return {int(match.group(1)) for match in INLINE_CITATION_RE.finditer(text) if not inside(match.start(), code)}
 
 
 def drop_inline_citations_not_in(text: str, valid_numbers: set[int]) -> str:
-    """Remove every inline citation outside ``valid_numbers``, with the space before it.
-
-    Removed, never labelled (ADR-0125, amended 2026-11-10): no verification marker reaches an answer's
-    prose. The record of what went is the verification's ``removed_citations``, and the answer check
-    reads the final text, where a claim without its pointer is a claim the evidence has to back.
-    """
-    return _CITATION_WITH_SPACE_RE.sub(
-        lambda match: match.group(0) if int(match.group(1)) in valid_numbers else "", text
+    return sub_outside_code(
+        _CITATION_WITH_SPACE_RE, lambda match: match.group(0) if int(match.group(1)) in valid_numbers else "", text
     )
 
 
-#: An inline citation and the horizontal space before it, so a removal leaves no „2.3 ." behind.
+def rewrite_inline_citations(text: str, numbers: Mapping[int, int]) -> str:
+    return sub_outside_code(INLINE_CITATION_RE, partial(_rewritten, numbers), text)
+
+
+def _rewritten(numbers: Mapping[int, int], match: re.Match[str]) -> str:
+    number = numbers.get(int(match.group(1)))
+    return match.group(0) if number is None else f"[{number}]"
+
+
 _CITATION_WITH_SPACE_RE = re.compile(r"[ \t]*" + INLINE_CITATION_RE.pattern)
 
 
 def drop_locus_mismatches(
     body: str, valid_citations: list[dict], registry: SourceRegistry
 ) -> tuple[str, list[dict], set[int]]:
-    """Remove each marker whose § / Punkt the resolved passage does not hold (``common/citation_locus``).
-
-    Returns the body, one removal record per labelled occurrence, and the
-    numbers that have no occurrence left: those lose their source line too.
-    """
     from agent.common.citation_locus import locus_mismatches
 
     entries = {
         citation["number"]: entry
         for citation in valid_citations
-        if (
-            entry := (
-                registry.entry_for_citation_key(citation["citation_key"])
-                if citation.get("citation_key")
-                else registry.entry_for_url(citation["url"])
-                if citation.get("url")
-                else None
-            )
-        )
-        is not None
+        if (entry := registry.entry_for_citation(citation)) is not None
     }
-    mismatches = locus_mismatches(body, entries)
+    code = code_spans(body)
+    mismatches = [miss for miss in locus_mismatches(body, entries) if not inside(miss.start, code)]
     if not mismatches:
         return body, [], set()
     removed = [
@@ -196,40 +161,17 @@ def drop_locus_mismatches(
     ]
     for miss in sorted(mismatches, key=lambda item: item.start, reverse=True):
         body = body[: miss.start].rstrip(" \t") + body[miss.end :]
-    left = {int(number) for number in INLINE_CITATION_RE.findall(body)}
+    left = inline_citation_numbers(body)
     gone = {miss.number for miss in mismatches if miss.number not in left}
     return body, removed, gone
 
 
 def renumber_citations(body: str, ref_section: str) -> tuple[str, str, dict[int, int]]:
-    """Renumber [N] citations sequentially, closing any gaps.
-
-    Scans the source section for citation numbers, builds a mapping
-    from old to new sequential numbers, and applies it to both body and
-    source lines via collision-safe placeholders.
-
-    Returns:
-        (body, ref_section, renumber_map) where renumber_map maps every
-        old citation number to its new sequential number.
-    """
     remaining = sorted(int(m.group(1)) for m in CITATION_LINE_RE.finditer(ref_section))
     renumber_map: dict[int, int] = {old: new for new, old in enumerate(remaining, 1)}
 
-    # Nothing to do if already sequential
     if all(old == new for old, new in renumber_map.items()):
         return body, ref_section, renumber_map
 
-    # Apply renumbering via placeholders (descending order avoids [1] matching inside [10])
-    for old_num in sorted(renumber_map, reverse=True):
-        new_num = renumber_map[old_num]
-        if old_num != new_num:
-            placeholder = f"__CITE_{new_num}__"
-            body = body.replace(f"[{old_num}]", placeholder)
-            ref_section = ref_section.replace(f"[{old_num}]", placeholder)
-
-    for new_num in sorted(renumber_map.values()):
-        placeholder = f"__CITE_{new_num}__"
-        body = body.replace(placeholder, f"[{new_num}]")
-        ref_section = ref_section.replace(placeholder, f"[{new_num}]")
-
-    return body, ref_section, renumber_map
+    ref_section = INLINE_CITATION_RE.sub(partial(_rewritten, renumber_map), ref_section)
+    return rewrite_inline_citations(body, renumber_map), ref_section, renumber_map

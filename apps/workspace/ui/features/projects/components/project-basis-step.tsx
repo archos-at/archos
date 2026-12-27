@@ -1,30 +1,15 @@
 'use client'
 
-/**
- * Modul I — every document slot a project can fill, in one place.
- *
- * Generated from the role registry rather than hand-listed, so adding a role is
- * one entry in `document-roles.ts` and this surface follows. The order and the
- * "dringend empfohlen" flag come from the same `recommendedWhen` conditions the
- * intake questions use, which is what stops the checklist and the questions
- * disagreeing about what a project is.
- *
- * Only the recommended slots are open. The first build rendered all fifteen
- * expanded — a full upload control, a picker and a drop zone each — and the
- * screenshot made the problem obvious: a wall of identical boxes where the four
- * that matter for this project are indistinguishable from the eleven that do
- * not. The rest collapse to one line and open on click, which is also the
- * honest shape of the thing: a checklist, not a form.
- */
-
 import { useMemo, useState } from 'react'
 import { ChevronDown, Plus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import { PRODUCT_NAME } from '@/lib/brand'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { DOCUMENT_ROLE_DEFINITIONS, recommendedRoles } from '@/lib/project-profile/document-roles'
 import type { DocumentRole } from '@/lib/project-profile/document-roles'
 import type { BuildingInstance } from '@/lib/project-profile/intake-building-keys'
 import type { ProjectPrimitiveValue } from '@/lib/project-profile/types'
+import { useTranslations } from '@/i18n'
+import { projectsCopy } from '@/i18n/namespaces/projects'
 import { DocumentRoleField } from './document-role-field'
 import type { PendingRoleBind } from '../lib/pending-role-binds'
 
@@ -32,10 +17,6 @@ interface ProjectBasisStepProps {
   projectId: string
   answers: Record<string, ProjectPrimitiveValue>
   buildings: BuildingInstance[]
-  /**
-   * The wizard's hold on bindings for buildings it has not saved yet
-   * (`pending-role-binds`). Without it every slot binds at once, as before.
-   */
   pendingBinds?: {
     persistedBuildingIds: ReadonlySet<string>
     pending: readonly PendingRoleBind[]
@@ -47,7 +28,6 @@ interface ProjectBasisStepProps {
 
 type Deferral = NonNullable<Parameters<typeof DocumentRoleField>[0]['deferred']>
 
-/** The field's hold for a slot whose building is not saved yet, or undefined to bind at once. */
 function deferralFor(
   slot: Slot,
   pendingBinds: ProjectBasisStepProps['pendingBinds']
@@ -79,6 +59,7 @@ export function ProjectBasisStep({
   buildings,
   pendingBinds,
 }: ProjectBasisStepProps) {
+  const t = useTranslations(projectsCopy, 'intake.basisStep')
   const slots = useMemo<Slot[]>(() => {
     const projectRecommended = new Set(recommendedRoles(answers))
     const perBuilding = new Map<string, Set<DocumentRole>>(
@@ -88,8 +69,6 @@ export function ProjectBasisStep({
     const collected: Slot[] = []
     for (const definition of DOCUMENT_ROLE_DEFINITIONS) {
       if (definition.scope === 'building') {
-        // One slot per building, because the binding is per building. A single
-        // "Bestandspläne" box would have nowhere to put the second building's.
         for (const building of buildings) {
           collected.push({
             key: `${definition.role}@${building.id}`,
@@ -120,12 +99,12 @@ export function ProjectBasisStep({
       {recommended.length > 0 && (
         <section className="space-y-3">
           <div>
-            <h3 className="text-sm font-medium">Für dieses Projekt besonders wichtig</h3>
+            <h3 className="text-sm font-medium">{t('importantTitle')}</h3>
             <p className="text-muted-foreground mt-0.5 text-sm">
               {recommended.length === 1
-                ? 'Diese Unterlage ergibt sich aus Ihren Angaben.'
-                : `Diese ${recommended.length} Unterlagen ergeben sich aus Ihren Angaben.`}{' '}
-              Ohne sie beantwortet {PRODUCT_NAME} Fragen dazu nur unter Vorbehalt.
+                ? t('importantOne')
+                : t('importantMany', { count: recommended.length })}{' '}
+              {t('importantWithout')}
             </p>
           </div>
           <ul className="space-y-3">
@@ -133,7 +112,7 @@ export function ProjectBasisStep({
               <li key={slot.key} className="bg-card rounded-surface border px-4 py-3.5">
                 <div className="mb-2 flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium">{slot.label}</span>
-                  <Badge variant="info">dringend empfohlen</Badge>
+                  <Badge variant="info">{t('recommended')}</Badge>
                 </div>
                 <DocumentRoleField
                   projectId={projectId}
@@ -150,9 +129,9 @@ export function ProjectBasisStep({
       {optional.length > 0 && (
         <section className="space-y-2">
           <div>
-            <h3 className="text-sm font-medium">Weitere Unterlagen</h3>
+            <h3 className="text-sm font-medium">{t('moreTitle')}</h3>
             <p className="text-muted-foreground mt-0.5 text-sm">
-              Optional, und jederzeit später ergänzbar.
+              {t('moreHint')}
             </p>
           </div>
           <ul className="bg-card divide-y rounded-surface border">
@@ -181,38 +160,30 @@ function CollapsedSlot({
   deferred?: Deferral
 }) {
   const [open, setOpen] = useState(false)
-  const panelId = `grundlage-${slot.key.replace(/[^a-z0-9]/gi, '-')}`
 
   return (
-    <li>
-      <button data-attr="project-open"
-        type="button"
-        onClick={() => setOpen((previous) => !previous)}
-        aria-expanded={open}
-        aria-controls={panelId}
-        className="hover:bg-muted/40 flex w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-quick ease-out motion-reduce:transition-none"
-      >
-        <span className="min-w-0 flex-1 truncate text-sm">{slot.label}</span>
-        {open ? (
-          <ChevronDown className="text-muted-foreground size-4 shrink-0" aria-hidden />
-        ) : (
-          <Plus className="text-muted-foreground size-4 shrink-0" aria-hidden />
-        )}
-      </button>
-      {/* Mounted only once opened. The store means this is no longer about
-          request count — it is about weight: an upload control, a picker and a
-          drop zone for every one of eleven optional slots is the wall this
-          collapse exists to prevent. */}
-      {open && (
-        <div id={panelId} className="border-t px-4 py-3.5">
+    <Collapsible asChild open={open} onOpenChange={setOpen}>
+      <li>
+        <CollapsibleTrigger data-attr="project-open"
+          className="hover:bg-hover flex w-full items-center gap-3 px-4 py-3 text-left transition-colors duration-quick ease-out motion-reduce:transition-none"
+        >
+          <span className="min-w-0 flex-1 truncate text-sm">{slot.label}</span>
+          {open ? (
+            <ChevronDown className="text-muted-foreground size-4 shrink-0" aria-hidden />
+          ) : (
+            <Plus className="text-muted-foreground size-4 shrink-0" aria-hidden />
+          )}
+        </CollapsibleTrigger>
+        {/* Mounted only once opened: an upload control per optional slot is a wall of controls. */}
+        <CollapsibleContent className="border-t px-4 py-3.5">
           <DocumentRoleField
             projectId={projectId}
             role={slot.role}
             scopeInstanceId={slot.scopeInstanceId}
             deferred={deferred}
           />
-        </div>
-      )}
-    </li>
+        </CollapsibleContent>
+      </li>
+    </Collapsible>
   )
 }

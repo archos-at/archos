@@ -3,8 +3,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
-
 const api = vi.hoisted(() => ({ batch: vi.fn() }))
 vi.mock('@langfuse/client', () => ({
   LangfuseClient: class {
@@ -16,8 +14,8 @@ import type { SenderEvidence, ThreadMatch } from '@/lib/mail-thread/mail-threadi
 import { isTraceId } from './config'
 import {
   MAIL_THREAD_MATCH_SCORE_NAME,
-  mailThreadMatchBatch,
   mailThreadMatchIds,
+  mailThreadMatchRecords,
   mailThreadMatchValue,
   recordMailThreadMatchScore,
   type MailThreadMatchRecord,
@@ -33,6 +31,7 @@ const SENDER: SenderEvidence = {
   senderTrust: 'member_verified',
   senderFlags: [],
   signedHeaders: ['from', 'subject', 'in-reply-to', 'references'],
+  senderDomain: 'buero-muster.at',
 }
 
 const record = (patch: Partial<MailThreadMatchRecord> = {}): MailThreadMatchRecord => ({
@@ -42,15 +41,20 @@ const record = (patch: Partial<MailThreadMatchRecord> = {}): MailThreadMatchReco
   partId: 'part-1',
   matches: MATCHES,
   sender: SENDER,
+  strongestThread: { participantDomains: ['buero-muster.at'] },
   choice: { action: 'append', mailThreadId: STRONG },
   via: 'app',
   decidedAt: new Date('2026-10-22T09:00:00.000Z'),
   ...patch,
 })
 
+const fetchMock = vi.fn<typeof fetch>()
+
 beforeEach(() => {
   vi.clearAllMocks()
-  api.batch.mockResolvedValue({})
+  api.batch.mockResolvedValue({ successes: [], errors: [] })
+  fetchMock.mockImplementation(async () => Response.json({}))
+  vi.stubGlobal('fetch', fetchMock)
   vi.stubEnv('LANGFUSE_PUBLIC_KEY', 'pk-lf-1')
   vi.stubEnv('LANGFUSE_SECRET_KEY', 'sk-lf-1')
   vi.stubEnv('LANGFUSE_HOST', 'http://langfuse-web:3000')
@@ -58,6 +62,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
 })
 
 describe('the value', () => {
@@ -70,21 +75,26 @@ describe('the value', () => {
 
   it('is nothing without a match: such a decision says nothing about matching', () => {
     expect(mailThreadMatchValue([], { action: 'create' })).toBeNull()
-    expect(mailThreadMatchBatch(record({ matches: [] }), ['e1', 'e2'])).toBeNull()
+    expect(mailThreadMatchRecords(record({ matches: [] }), 'e1')).toBeNull()
   })
 })
 
-describe('the batch', () => {
-  it('is its own trace and one categorical score, with ids and codes only', () => {
-    const batch = mailThreadMatchBatch(record({ choice: { action: 'append', mailThreadId: WEAK }, via: 'agent' }), ['e1', 'e2'])
-    const { traceId, scoreId } = mailThreadMatchIds('part-1')
+describe('the trace and its score', () => {
+  it('are a trace of their own and one categorical score on it, with ids and codes only', () => {
+    const records = mailThreadMatchRecords(record({ choice: { action: 'append', mailThreadId: WEAK }, via: 'agent' }), 'e1')
+    const { traceId, spanId, scoreId } = mailThreadMatchIds('part-1')
     expect(isTraceId(traceId)).toBe(true)
-    expect(batch?.batch).toHaveLength(2)
-    const [trace, score] = batch?.batch ?? []
-    expect(trace).toMatchObject({ type: 'trace-create', id: 'e1', body: { id: traceId, name: MAIL_THREAD_MATCH_SCORE_NAME } })
-    expect(score).toMatchObject({
+    expect(spanId).toMatch(/^[0-9a-f]{16}$/)
+    expect(records?.span).toMatchObject({
+      traceId,
+      spanId,
+      name: MAIL_THREAD_MATCH_SCORE_NAME,
+      attributes: { 'langfuse.trace.name': MAIL_THREAD_MATCH_SCORE_NAME, 'langfuse.session.id': 'mail-1', 'langfuse.trace.metadata.via': 'agent' },
+    })
+    expect(records?.score.batch).toHaveLength(1)
+    expect(records?.score.batch[0]).toMatchObject({
       type: 'score-create',
-      id: 'e2',
+      id: 'e1',
       body: {
         id: scoreId,
         traceId,
@@ -105,21 +115,29 @@ describe('the batch', () => {
     })
   })
 
-  it('derives both ids from the text part, so a second decision overwrites', () => {
+  it('tags the trace with the deployment’s host', () => {
+    vi.stubEnv('WORKOS_REDIRECT_URI', 'https://app.example.test/api/auth/callback')
+    expect(mailThreadMatchRecords(record(), 'e1')?.span.attributes['langfuse.trace.tags']).toEqual(
+      expect.arrayContaining(['feature:inbound-mail', 'app_host:app.example.test']),
+    )
+  })
+
+  it('derives the ids from the text part, so a second decision overwrites', () => {
     expect(mailThreadMatchIds('part-1')).toEqual(mailThreadMatchIds('part-1'))
     expect(mailThreadMatchIds('part-1').traceId).not.toBe(mailThreadMatchIds('part-2').traceId)
   })
 
   it('says a stranger’s match was not pre-selected', () => {
-    const stranger: SenderEvidence = { senderTrust: 'external_unverified', senderFlags: [], signedHeaders: [] }
-    const [, score] = mailThreadMatchBatch(record({ sender: stranger, via: 'follow' }), ['e1', 'e2'])?.batch ?? []
+    const stranger: SenderEvidence = { senderTrust: 'external_unverified', senderFlags: [], signedHeaders: [], senderDomain: 'stranger.example' }
+    const score = mailThreadMatchRecords(record({ sender: stranger, via: 'follow' }), 'e1')?.score.batch[0]
     expect(score).toMatchObject({ body: { value: 'followed', metadata: { preselected: false, via: 'follow' } } })
   })
 })
 
 describe('recording', () => {
-  it('posts one batch and never rejects', async () => {
+  it('sends the trace over OTLP and the score to the ingestion API, and never rejects', async () => {
     await recordMailThreadMatchScore(record())
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe('http://langfuse-web:3000/api/public/otel/v1/traces')
     expect(api.batch).toHaveBeenCalledTimes(1)
     api.batch.mockRejectedValueOnce(new Error('langfuse down'))
     vi.spyOn(console, 'warn').mockImplementation(() => {})
@@ -132,5 +150,6 @@ describe('recording', () => {
     vi.stubEnv('LANGFUSE_HOST', '')
     await recordMailThreadMatchScore(record())
     expect(api.batch).not.toHaveBeenCalled()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

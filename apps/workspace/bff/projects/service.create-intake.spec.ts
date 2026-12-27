@@ -1,13 +1,12 @@
 /**
  * @vitest-environment node
  *
- * Creating a project that Piloti sets up (ADR-0111): the intake row and the
+ * Creating a project that the agent sets up (ADR-0111): the intake row and the
  * address facts are written after the FGA grant and inside the compensating
  * delete, and a closing given with it is kept as an intent, not carried out.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn() }))
 
 const insertProject = vi.fn()
@@ -22,7 +21,11 @@ vi.mock('./repository', () => ({
 }))
 
 const startProjectIntake = vi.fn()
-vi.mock('./intake-seed', () => ({ startProjectIntake: (...args: unknown[]) => startProjectIntake(...args) }))
+const seedProjectSite = vi.fn()
+vi.mock('./intake-seed', () => ({
+  startProjectIntake: (...args: unknown[]) => startProjectIntake(...args),
+  seedProjectSite: (...args: unknown[]) => seedProjectSite(...args),
+}))
 
 const createResource = vi.fn()
 const assignRole = vi.fn()
@@ -39,7 +42,6 @@ vi.mock('@/lib/conversations/repository', () => ({
   lastProjectActivityByUser: vi.fn(),
   listConversationIdsForProject: vi.fn(),
 }))
-vi.mock('@/lib/documents/repository', () => ({ countDocumentsByProject: vi.fn() }))
 vi.mock('@/lib/authz/folder-access', () => ({}))
 vi.mock('./overview-query', () => ({ getProjectOverviewData: vi.fn() }))
 vi.mock('./memory-service', () => ({}))
@@ -75,7 +77,7 @@ const location: GeocodeResult = {
   kind: 'address',
 }
 
-describe('createProject, set up by Piloti', () => {
+describe('createProject, set up by the agent', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.stubGlobal('crypto', { randomUUID: () => '00000000-0000-4000-8000-000000000001' })
@@ -105,7 +107,7 @@ describe('createProject, set up by Piloti', () => {
     expect(assignRole.mock.invocationCallOrder[0]).toBeLessThan(startProjectIntake.mock.invocationCallOrder[0])
     expect(setProjectStatusInOrg).not.toHaveBeenCalled()
     expect(recordAuditEvent).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'project.created', metadata: { name: 'Aufstockung Hauptstraße', setup: 'piloti' } })
+      expect.objectContaining({ action: 'project.created', metadata: { name: 'Aufstockung Hauptstraße', setup: 'agent' } })
     )
     expect(project.id).toBe('p1')
   })
@@ -126,7 +128,6 @@ describe('createProject, set up by Piloti', () => {
     )
     expect(setProjectStatusInOrg).not.toHaveBeenCalled()
     expect(insertProject).toHaveBeenCalledWith(expect.objectContaining({ startedOn: '2019-03-01' }))
-    // Not closed yet, so nothing says it was.
     expect(recordAuditEvent.mock.calls.map(([event]) => (event as { action: string }).action)).toEqual(['project.created'])
   })
 
@@ -160,13 +161,55 @@ describe('createProject, set up by Piloti', () => {
     expect(deleteProjectRow).toHaveBeenCalledWith('p1', 'org_1')
   })
 
-  it('"self" is today: no intake row, no seed, the old audit metadata', async () => {
+  it('keeps a name longer than WorkOS takes whole, and registers it shortened', async () => {
+    createResource.mockImplementation(async ({ name }: { name: string }) => {
+      if (name.length > 48) throw new Error('name must be shorter than or equal to 48 characters')
+      return { id: 'res_1' }
+    })
+    const name = 'Aufstockung und Sanierung Wohnhausanlage Hauptstraße 12-14'
+
+    await createProject(session, { name, setup: 'agent', description: 'Zwei Geschoße' }, undefined, NOW)
+
+    expect(insertProject).toHaveBeenCalledWith(expect.objectContaining({ name }))
+    expect(createResource).toHaveBeenCalledWith(expect.objectContaining({ name: 'Aufstockung und Sanierung Wohnhausanlage Haupts…' }))
+    expect(deleteProjectRow).not.toHaveBeenCalled()
+  })
+
+  it('"self" writes no intake row, and the old audit metadata', async () => {
     await createProject(session, { name: 'Selbst', setup: 'self', description: 'ignored', location }, undefined, NOW)
 
     expect(startProjectIntake).not.toHaveBeenCalled()
     expect(recordAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ action: 'project.created', metadata: { name: 'Selbst' } })
     )
+  })
+
+  it('"self" still writes the site it was created with: country and Land, as an agent gives them', async () => {
+    const body = { name: 'Scorecard Eisenstadt', setup: 'self' as const, address: 'Hauptstraße 35, 7000 Eisenstadt', country: 'at', federalState: 'burgenland' }
+    await createProject(session, body, undefined, NOW)
+
+    expect(seedProjectSite).toHaveBeenCalledWith(
+      session,
+      expect.objectContaining({ id: 'p1' }),
+      { location: undefined, address: body.address, federalState: 'burgenland', country: 'at' },
+      NOW
+    )
+  })
+
+  it('answers the project with the profile the seed wrote, so its version is the stored one', async () => {
+    const profile = { facts: {}, goals: {}, unknowns: [], assumptions: {} }
+    seedProjectSite.mockResolvedValueOnce({ profile, profileVersion: 2, profilePromptView: null, profileDisplay: null, profileUpdatedAt: NOW })
+
+    const project = await createProject(session, { name: 'Selbst', setup: 'self', country: 'at' }, undefined, NOW)
+
+    expect(project.profileVersion).toBe(2)
+  })
+
+  it('rolls the project back when the site of a "self" project cannot be written', async () => {
+    seedProjectSite.mockRejectedValueOnce(new Error('write failed'))
+
+    await expect(createProject(session, { name: 'Selbst', setup: 'self', country: 'at' }, undefined, NOW)).rejects.toThrow('write failed')
+    expect(deleteProjectRow).toHaveBeenCalledWith('p1', 'org_1')
   })
 
   it('"self" with a closing closes it at once, as ADR-0098 did', async () => {

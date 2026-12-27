@@ -1,24 +1,22 @@
-/**
- * Manual "Run now" — fires a task immediately via the shared `fireJob`
- * path, and answers `{ run }`, the run's view. 409 when the task is disabled; a backend
- * admission cap (429) surfaces as a friendly `skipped` run.
- */
-
-import { apiRoute } from '@/lib/api/handler'
-import { requireSkillsEnabled } from '@/lib/authz/feature-flags'
+import { apiRoute, parseJsonBody } from '@/lib/api/handler'
+import { requireAutomationEnabled } from '@/lib/authz/feature-flags'
 import { runJobNow } from '@/lib/jobs/service'
+import { runTaskBodySchema } from '@/lib/tasks/grounding'
 
 type Params = { id: string; taskId: string }
 
 export const POST = apiRoute<Params>(
-  async ({ session, params }) => {
-    const gated = requireSkillsEnabled(session)
+  async ({ session, params, request }) => {
+    const gated = requireAutomationEnabled(session)
     if (gated) return gated
-    return runJobNow(session, params.id, params.taskId)
+    const body = request.headers.get('content-type')?.includes('application/json')
+      ? await parseJsonBody(request, runTaskBodySchema)
+      : runTaskBodySchema.parse({})
+    return runJobNow(session, params.id, params.taskId, body)
   },
   {
     authz: {
-      enforcedBy: 'runJobNow (requireProjectAccess project:skills:manage)',
+      enforcedBy: 'runJobNow (requireProjectAccess project:edit, project:skills:manage for a scheduled task)',
     },
   }
 )

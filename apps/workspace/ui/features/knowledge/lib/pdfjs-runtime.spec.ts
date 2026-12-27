@@ -1,26 +1,13 @@
 /**
  * @vitest-environment node
  */
-/**
- * `readPageTextItems` must read pdf.js's text stream the way Safari before 27
- * can: with a reader, never by async iteration.
- *
- * `page.getTextContent()` drained the same stream with `for await`, and on every
- * Safari that cannot iterate a `ReadableStream` it threw. The viewer took that
- * for a page with no text, so a cited passage was never marked while the page
- * rendered fine. The stream built here is a real `ReadableStream` with its async
- * iterator removed, which is that Safari's stream as far as this code can tell.
- * Against real pdf.js the helper is exercised by every spec that goes through
- * `@/test-utils/read-pdf`.
- */
 
 import { describe, expect, it } from 'vitest'
 import type { PDFPageProxy } from 'pdfjs-dist'
-import { readPageTextItems } from './pdfjs-runtime'
+import { documentDataParameters, documentParameters, loadPdfjs, readPageTextItems } from './pdfjs-runtime'
 
 type TextStream = ReturnType<PDFPageProxy['streamTextContent']>
 
-/** A text stream in pdf.js's chunk shape that cannot be async-iterated. */
 const safariStream = (chunks: Array<{ items: unknown[]; styles?: Record<string, unknown> }>): TextStream => {
   const stream = new ReadableStream({
     start(controller) {
@@ -49,7 +36,6 @@ describe('readPageTextItems', () => {
         safariStream([{ items: [run('Die Sitztreppe')] }, { items: [run('im Innenhof')] }]),
     }
 
-    // The guard guards itself: this stream really cannot be for-awaited.
     await expect(async () => {
       for await (const _chunk of page.streamTextContent() as unknown as AsyncIterable<unknown>) {
         // unreachable
@@ -81,5 +67,66 @@ describe('readPageTextItems', () => {
     const items = await readPageTextItems(page)
 
     expect(items.map((item) => item.str)).toEqual(['Absatz'])
+  })
+})
+
+describe('the parameters a document opens with', () => {
+  it('point pdf.js at the wasm decoders, without which a JBIG2, CCITT fax or JPEG 2000 scan opens without its image', () => {
+    expect(documentParameters('/api/documents/d/file').wasmUrl).toMatch(/\/pdfjs\/wasm\/$/)
+    expect(documentDataParameters(new Uint8Array()).wasmUrl).toMatch(/\/pdfjs\/wasm\/$/)
+  })
+
+  it('keep the fetches on the page, so the wasm URL does not also switch on colour management', () => {
+    expect(documentParameters('/api/documents/d/file').useWorkerFetch).toBe(false)
+    expect(documentDataParameters(new Uint8Array()).useWorkerFetch).toBe(false)
+  })
+})
+
+const ONE_PAGE_PDF = new TextEncoder().encode(`%PDF-1.4
+1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
+2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj
+3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 100]>>endobj
+trailer<</Root 1 0 R>>
+%%EOF`)
+
+const openOnePage = async () => {
+  const pdfjs = await loadPdfjs()
+  pdfjs.GlobalWorkerOptions.workerSrc = import.meta.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs')
+  const task = pdfjs.getDocument({ data: ONE_PAGE_PDF.slice() })
+  return { task, doc: await task.promise }
+}
+
+const settledWithin = async (promise: Promise<unknown>, ms: number): Promise<boolean> => {
+  let settled = false
+  void promise.then(
+    () => (settled = true),
+    () => (settled = true),
+  )
+  await new Promise((resolve) => setTimeout(resolve, ms))
+  return settled
+}
+
+describe('a document loadPdfjs opens', () => {
+  it('reads pages while it is open', async () => {
+    const { task, doc } = await openOnePage()
+
+    const page = await doc.getPage(1)
+
+    expect(page.view).toEqual([0, 0, 200, 100])
+    await task.destroy()
+  })
+
+  it('does nothing when asked for a page after it was destroyed, where pdf.js itself throws', async () => {
+    const { task, doc } = await openOnePage()
+    await task.destroy()
+
+    let call: Promise<unknown> | undefined
+    expect(() => {
+      call = doc.getPage(1)
+    }).not.toThrow()
+
+    expect(call && (await settledWithin(call, 50))).toBe(false)
+    expect(doc.cachedPageNumber({ num: 3, gen: 0 })).toBeNull()
+    expect(doc.numPages).toBe(1)
   })
 })

@@ -8,36 +8,20 @@ import { X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
+import { ClosingContent, WindowOpenProvider, useOpenWithin, useWindowOpen } from '@/components/ui/closing-content'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
-import { OVERLAY_MOTION, OVERLAY_EXIT, OVERLAY_REDUCED } from '@/components/ui/overlay-motion'
+import { OVERLAY_ENTER, OVERLAY_REDUCED, PANEL_EXIT } from '@/components/ui/overlay-motion'
 import { focusPanelUnderFinger } from '@/components/ui/overlay-focus'
 
-/**
- * Side sheet — a Dialog anchored to an edge instead of the centre.
- *
- * Built on the same Radix Dialog the modal uses (no new dependency), so focus
- * trapping, escape handling and scroll locking are identical. The difference
- * is intent: a modal interrupts to ask a question, a sheet shows the detail of
- * the row you selected while the list stays put behind it.
- *
- * Admin lists reached for one of two bad options before this existed: cram
- * every control inline into each row, or throw a modal for a detail view.
- *
- * Full width under `sm` — a 24rem panel on a phone is a modal with extra steps.
- *
- * SAFE AREAS. A side sheet is full height, so on an iPhone its top runs under
- * the status bar and the Dynamic Island, and its bottom under the home
- * indicator; on a phone on its side the island sits on one long edge. Each side
- * pads the edges it touches by `max(<its padding>, env(safe-area-inset-*))`,
- * which is the plain padding wherever there is no inset (every desktop), and
- * the close button moves down and in with it. A caller that sets its own
- * padding (the mobile nav rail's `p-0`) replaces these through tailwind-merge
- * and owns its insets, as `sidebar.tsx` does.
- */
-
-const Sheet = SheetPrimitive.Root
+const Sheet = (props: React.ComponentProps<typeof SheetPrimitive.Root>): JSX.Element => {
+  const open = useOpenWithin(props.open)
+  return (
+    <WindowOpenProvider open={open}>
+      <SheetPrimitive.Root {...props} open={open} />
+    </WindowOpenProvider>
+  )
+}
 const SheetTrigger = SheetPrimitive.Trigger
-const SheetClose = SheetPrimitive.Close
 const SheetPortal = SheetPrimitive.Portal
 
 const SheetOverlay = React.forwardRef<
@@ -48,7 +32,7 @@ const SheetOverlay = React.forwardRef<
     ref={ref}
     className={cn(
       'fixed inset-0 z-50 bg-overlay backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 '
-        + OVERLAY_MOTION,
+        + `${OVERLAY_ENTER} ${PANEL_EXIT} ${OVERLAY_REDUCED}`,
       className,
     )}
     {...props}
@@ -64,7 +48,6 @@ const SIDE_CLASSES = {
     'inset-x-0 bottom-0 max-h-[90dvh] border-t pl-[max(1.5rem,env(safe-area-inset-left))] pr-[max(1.5rem,env(safe-area-inset-right))] pb-[max(1.5rem,env(safe-area-inset-bottom))] data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom',
 } as const
 
-/** The close button follows the insets of the edges it sits against. */
 const CLOSE_SIDE_CLASSES = {
   right: 'top-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))] right-[max(1rem,calc(env(safe-area-inset-right)+0.5rem))]',
   left: 'top-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))]',
@@ -73,48 +56,22 @@ const CLOSE_SIDE_CLASSES = {
 
 export type SheetSide = keyof typeof SIDE_CLASSES
 
-/**
- * THE SLIDE. A sheet is the design language's DIRECTION-OF-TRAVEL case: it comes
- * from a named edge and the reader has to know which one, so it can be sent back
- * there. Radix drives that through `data-[state]` keyframes, and this surface
- * takes a TWEEN rather than one of the springs.
- *
- * That is the honest reading of the pixel budget, not a lack of ambition. A
- * sheet's travel is its own width, so an overshooting spring's error is
- * enormous here: `springDrawer` is 1.4%, which is 4.0px on the 288px mobile nav
- * and 6.3px on a 448px `sm:max-w-md` panel, against a 1-2px budget. The budget's
- * own arithmetic puts `springDrawer` in range only to ~145px. A panel half the
- * screen wide that flies 6px past its edge and comes back is the slapstick the
- * vocabulary exists to prevent, and no softer spring fixes it — at this travel
- * anything with a visible overshoot percentage is out of budget by
- * construction, and anything damped enough to be in budget is an ease-out with
- * extra steps.
- *
- * So: `--motion-deliberate` on `--ease-entrance`. The decision lands at the
- * START of the move, which is what an arriving surface wants, and the same pair
- * the page sheet uses (`motionSheetEnter` in the motion kit) — the app's large
- * sliding panels agree on what "a panel arriving" feels like. The exit is one
- * step shorter on `--ease-exit` via `OVERLAY_EXIT`, because nobody wants to
- * watch a thing they dismissed.
- */
 interface SheetContentProps extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content> {
   side?: SheetSide
-  /** Accessible label for the close button. */
   closeLabel?: string
 }
 
 const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Content>, SheetContentProps>(
   ({ className, children, side = 'right', closeLabel, style, onOpenAutoFocus, ...props }, ref) => {
-    // The close button's name in the reader's language, unless the caller names it.
     const t = useTranslations(commonCopy)
+    const open = useWindowOpen()
     return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay className={side === 'bottom' ? 'backdrop-blur-none' : undefined} />
       <SheetPrimitive.Content
         ref={ref}
         style={style}
-        // Under a finger the sheet itself takes focus on open, not its first
-        // control (`overlay-focus.ts`); a caller's own handler goes first.
+        inert={!open}
         onOpenAutoFocus={(event) => {
           onOpenAutoFocus?.(event)
           focusPanelUnderFinger(event)
@@ -122,16 +79,16 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
         className={cn(
           'fixed z-50 flex flex-col gap-4 overflow-y-auto bg-background p-6 shadow-lg data-[state=open]:animate-in data-[state=closed]:animate-out '
             + 'data-[state=open]:ease-entrance data-[state=open]:duration-deliberate '
-            + `${OVERLAY_EXIT} ${OVERLAY_REDUCED}`,
+            + `${PANEL_EXIT} ${OVERLAY_REDUCED}`,
           SIDE_CLASSES[side],
           className,
         )}
         {...props}
       >
-        {children}
+        <ClosingContent open={open}>{children}</ClosingContent>
         <SheetPrimitive.Close
           className={cn(
-            'absolute right-4 top-4 inline-flex size-8 items-center justify-center rounded-control text-muted-foreground outline-none transition-colors duration-quick ease-out hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none touch-target',
+            'absolute right-4 top-4 inline-flex size-8 items-center justify-center rounded-control text-muted-foreground transition-colors duration-quick ease-out hover:bg-hover hover:text-foreground disabled:pointer-events-none disabled:opacity-50 motion-reduce:transition-none touch-target',
             CLOSE_SIDE_CLASSES[side],
             FOCUS_RING,
           )}
@@ -151,7 +108,6 @@ const SheetHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElemen
 )
 SheetHeader.displayName = 'SheetHeader'
 
-/** Stacked in DOM order below `sm`: the primary action, last, lands nearest the thumb (as `DialogFooter`). */
 const SheetFooter = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>): JSX.Element => (
   <div className={cn('mt-auto flex flex-col gap-2 sm:flex-row sm:justify-end', className)} {...props} />
 )
@@ -175,7 +131,6 @@ SheetDescription.displayName = SheetPrimitive.Description.displayName
 
 export {
   Sheet,
-  SheetClose,
   SheetContent,
   SheetDescription,
   SheetFooter,

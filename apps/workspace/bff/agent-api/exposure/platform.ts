@@ -1,84 +1,41 @@
-/**
- * Who sees each operation of the operator console (`platform` domain), and the
- * one place every one of them is classified (ADR-0160):
- *
- *  - `PLATFORM_PUBLIC`: the platform's own data and settings (models, prices,
- *    the base corpus, platform skills, limits per organization by id). Offered
- *    on the platform door, so an operator's agent (Claude onboarding a country)
- *    reaches it.
- *  - `tenantContent(reason)`: what an office or its people wrote or are, read
- *    across offices (conversations, feedback, lessons, ratings, the people
- *    behind a spend), and the writes that change offices' own state (stopping
- *    their running turns, deleting chunks from their collections). On no door: the operator's agent vendor is no processor of
- *    tenant content. Platform staff keep it in the console in the browser,
- *    where the route's own `platform:*` permission decides, as before.
- *
- * Every caller of the platform door is an outside agent (the in-product agent's
- * credential is refused there, `principal.ts`), so "withheld from any external agent client"
- * and "off the platform door" are the same rule, and `isExposedTo` enforces it
- * server-side for every listing, search, describe and call. The platform MCP
- * gateway in front of the cluster's own MCP servers holds the same line per
- * tool (`deploy/pulumi/src/platform/mcp-gateway.ts`, `tools`).
- *
- * A new console operation takes one of the first two here, or in a file of its own
- * under `exposure/` spread into `EXPOSURE`. Its type admits nothing else, and
- * `platform.spec.ts` holds that a tenant-content operation stays off every door.
- */
-
 import type { Exposure } from '../exposure.config'
 import type { platformOperations } from '../catalog/platform'
+import type { VariantKey, VariantRouteName } from '../catalog/merged'
 
-/** The operator console's own data: the platform door only (ADR-0126, ADR-0160). */
 export const PLATFORM_PUBLIC = {
-  external: false,
-  agent: false,
   platform: true,
   reason: 'the operator console is the platform operator’s, not an office’s: every write there reaches every tenant',
 } as const satisfies Exposure
 
-/** A tenant-content entry: on no door, withheld under exactly this category. */
+export const RATED_TURN = {
+  platform: true,
+  reason:
+    'a vote opens the turn it rates: whoever rates an answer lets the platform read that question, that answer and what they wrote about it (ADR-0160, amendment of 2026-12-02); the rest of the conversation stays tenant content',
+} as const satisfies Exposure
+
 export interface TenantContentExposure extends Exposure {
-  readonly external: false
-  readonly agent: false
   readonly withheld: { readonly category: 'tenant-content'; readonly reason: string }
 }
 
-/** Content of offices, read or changed across them: on no door, for staff in the console only (ADR-0160). */
 export const tenantContent = (reason: string): TenantContentExposure => ({
-  external: false,
-  agent: false,
   withheld: { category: 'tenant-content', reason },
 })
 
-/** A console write that only refuses now, kept until its route goes: on no door, so no agent is offered a call that always fails. */
-export interface RetiredExposure extends Exposure {
-  readonly external: false
-  readonly agent: false
-  readonly withheld: { readonly category: 'product-config'; readonly reason: string }
-}
-
-/** A retired console write: on no door, with what replaced it. */
-export const retired = (reason: string): RetiredExposure => ({
-  external: false,
-  agent: false,
-  withheld: { category: 'product-config', reason },
-})
-
-/** A console operation's entry: one of the three classes, never anything else. */
-export type PlatformExposure = typeof PLATFORM_PUBLIC | TenantContentExposure | RetiredExposure
+export type PlatformExposure = typeof PLATFORM_PUBLIC | typeof RATED_TURN | TenantContentExposure
 
 type PlatformOperationName = (typeof platformOperations)[number]['name']
+
+type PlatformRow = Exclude<PlatformOperationName, VariantRouteName> | Extract<VariantKey, `platform-${string}`>
 
 const CONVERSATIONS = 'the conversations of every office, their questions and answers'
 const FEEDBACK = 'product feedback people in offices wrote, with their names and emails'
 const LESSONS = 'lessons distilled from offices’ down-voted turns, with the turns they came from'
-const RATINGS = 'ratings of offices’ answers with the comments and expected answers people wrote, searchable by their text'
 
 export const PLATFORM_EXPOSURE = {
-  'platform-answer-feedback-digest-get': tenantContent(`a model’s summary of ${RATINGS}`),
-  'platform-answer-feedback-export': tenantContent(`an export of ${RATINGS}`),
-  'platform-answer-feedback-get': tenantContent(RATINGS),
-  'platform-answer-feedback-options-get': tenantContent(`counts over ${RATINGS}: a search over that text answers by its count`),
+  'platform-answer-feedback-digest-get': RATED_TURN,
+  'platform-answer-feedback-export': RATED_TURN,
+  'platform-answer-feedback-get': RATED_TURN,
+  'platform-answer-feedback-options-get': RATED_TURN,
   'platform-audit-portal-link': PLATFORM_PUBLIC,
   'platform-card-list': PLATFORM_PUBLIC,
   'platform-citation-health-export': tenantContent(`the flagged turns of ${CONVERSATIONS}, with what each cited`),
@@ -99,15 +56,16 @@ export const PLATFORM_EXPOSURE = {
   'platform-lesson-sweep-run': tenantContent(`reads offices’ down-voted turns to distil ${LESSONS}`),
   'platform-lesson-update': tenantContent(`a write that answers with the lesson: ${LESSONS}`),
   'platform-model-defaults-get': PLATFORM_PUBLIC,
+  'platform-cad-release#get': PLATFORM_PUBLIC,
+  'platform-cad-release#rollout': PLATFORM_PUBLIC,
+  'platform-cad-release#withdraw': PLATFORM_PUBLIC,
   'platform-model-defaults-update': PLATFORM_PUBLIC,
   'platform-model-search': PLATFORM_PUBLIC,
   'platform-norm-registry-get': PLATFORM_PUBLIC,
-  'platform-norm-registry-update': retired(
-    'the norm registry takes no edits since ADR-0175 and answers 409: norms change through a change request (platform-knowledge-change-request-create)',
-  ),
   'platform-norm-verify': PLATFORM_PUBLIC,
   'platform-org-budget-get': PLATFORM_PUBLIC,
   'platform-org-budget-update': PLATFORM_PUBLIC,
+  'platform-org-ingest-allowance-update': PLATFORM_PUBLIC,
   'platform-org-storage-get': PLATFORM_PUBLIC,
   'platform-org-storage-update': PLATFORM_PUBLIC,
   'platform-org-upload-limit-update': PLATFORM_PUBLIC,
@@ -127,5 +85,5 @@ export const PLATFORM_EXPOSURE = {
   'platform-skill-category-list': PLATFORM_PUBLIC,
   'platform-skill-category-update': PLATFORM_PUBLIC,
   'platform-storage-overview': PLATFORM_PUBLIC,
-  'platform-vectors-reconcile': tenantContent('deletes chunks from offices’ own search collections, and its failures can name what they held'),
-} as const satisfies Record<PlatformOperationName, PlatformExposure>
+  'platform-vectors-reconcile': tenantContent('changes what is searchable in every office at once, and its failures name the offices'),
+} as const satisfies Record<PlatformRow, PlatformExposure>

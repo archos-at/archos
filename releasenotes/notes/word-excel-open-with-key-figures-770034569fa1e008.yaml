@@ -1,0 +1,12 @@
+---
+# area: documents
+# date: 2026-12-15
+improvements:
+  - >
+    A Word report ARCHOS writes now opens with its key figures set large on a
+    light band and its one decision or finding marked in the accent colour, as
+    its decks and PDFs do. An Excel sheet opens with a title and its key
+    figures, which are formulas over the table, so they stay right when you
+    change a value; a zero shows as a dash.
+  - >
+    A chart in a Word file or PDF no longer cuts a long label short.

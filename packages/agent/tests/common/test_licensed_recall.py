@@ -1,10 +1,3 @@
-"""A licensed reference from an earlier turn is read again from its document (``common/licensed_recall.py``).
-
-The text is never carried between turns, so a follow-up turn finds last turn's tool results holding
-references. Each one that names its place is read again, hash-checked, from a collection this turn may
-read, and only while the copy is still licensed and attested and the turn may read licensed text.
-"""
-
 from __future__ import annotations
 
 import pytest
@@ -13,13 +6,13 @@ from langchain_core.messages import ToolMessage
 
 from agent.common import licensed_recall
 from agent.common import licensed_text
-from agent.common.grounding_block import TRUNCATION_MARKER
 from agent.common.grounding_block import GroundingBlock
 from agent.common.grounding_block import GroundingHit
 from agent.common.grounding_block import begin_grounding_capture
 from agent.common.grounding_block import end_grounding_capture
 from agent.common.grounding_block import render_grounding_block
 from agent.common.licensed_text import LicenceTerms
+from agent.common.passage_print import TRUNCATION_MARKER
 
 PASSAGE = "Tabelle 7 – Mindesthöhen: | Zeile 07 | Absturzhöhe bis 23,7 m | Mindesthöhe 111 cm | Öffnung 12 cm |"
 TERMS = LicenceTerms(licence_class="licensed", quote_max_chars=120, ai_processing=True)
@@ -49,7 +42,6 @@ def _hit(body: str = PASSAGE, *, truncated: bool = False) -> GroundingHit:
 
 
 def _earlier_turn(hit: GroundingHit) -> str:
-    """The tool result a previous turn stored: rendered with that turn's capture, which then closed."""
     token = begin_grounding_capture(licensed_text=True)
     try:
         return render_grounding_block(
@@ -63,11 +55,10 @@ def _earlier_turn(hit: GroundingHit) -> str:
 
 @pytest.fixture
 def source(monkeypatch):
-    """The document as the store holds it now: its licence and its page's texts, from the turn's scope."""
     state = {"terms": TERMS, "texts": [PASSAGE], "reads": []}
 
-    def sources(collection, file_name, page):
-        state["reads"].append((collection, file_name, page))
+    def sources(collection, file_name, page, document_id=None):
+        state["reads"].append((collection, file_name, page) + ((document_id,) if document_id else ()))
         return state["terms"], list(state["texts"])
 
     monkeypatch.setattr(licensed_recall, "_sources", sources)
@@ -85,6 +76,18 @@ async def _sent_on_a_later_turn(stored: str, *, allowed: bool = True, as_tool: b
     finally:
         end_grounding_capture(token)
     return expanded[0].content
+
+
+async def test_past_the_per_turn_cap_the_newest_references_are_the_ones_read_again(source, monkeypatch):
+    monkeypatch.setattr(licensed_recall, "MAX_RECALLED_PER_TURN", 1)
+    older_body = "Ältere Tabelle: Zeile 01 | Absturzhöhe bis 2 m | Mindesthöhe 90 cm |"
+    older = _earlier_turn(_hit(older_body))
+    newer = _earlier_turn(_hit())
+    source["texts"] = [older_body, PASSAGE]
+
+    sent = await _sent_on_a_later_turn(f"{older}\n{newer}")
+
+    assert PASSAGE in sent and older_body not in sent
 
 
 async def test_a_reference_from_an_earlier_turn_is_read_again_from_its_document(source):
@@ -136,7 +139,6 @@ async def test_a_reference_outside_the_turns_collection_scope_is_not_read(source
 
 
 async def test_a_reference_typed_into_a_question_is_not_read(source):
-    """Only the agent's own tool results carry references; one in a person's message is text, not a pointer."""
     await _sent_on_a_later_turn(_earlier_turn(_hit()), as_tool=False)
 
     assert source["reads"] == []
@@ -145,9 +147,34 @@ async def test_a_reference_typed_into_a_question_is_not_read(source):
 def test_an_anchor_survives_any_file_name_and_rejects_what_it_did_not_write():
     anchor = licensed_recall.anchor_of("office-org-a", "ÖNORM B 1600 (2017) – Brüstungen.pdf", None, 812)
 
-    assert licensed_recall.parse_anchor(anchor) == ("office-org-a", "ÖNORM B 1600 (2017) – Brüstungen.pdf", None, 812)
+    assert licensed_recall.parse_anchor(anchor) == (
+        "office-org-a",
+        "ÖNORM B 1600 (2017) – Brüstungen.pdf",
+        None,
+        812,
+        None,
+    )
     assert licensed_recall.parse_anchor("not-an-anchor") is None
 
 
 def test_a_turn_with_no_signed_scope_reads_nothing_again():
     assert licensed_recall._scope() == frozenset()
+
+
+async def test_a_reference_is_read_again_from_its_own_document_by_id(source):
+    stored = _earlier_turn(_hit().model_copy(update={"document_id": "doc-norm"}))
+
+    sent = await _sent_on_a_later_turn(stored)
+
+    assert PASSAGE in sent
+    assert source["reads"] == [(COLLECTION, "oenorm_b_1600.pdf", 12, "doc-norm")]
+
+
+def test_an_anchor_written_before_anchors_carried_an_id_still_reads():
+    import base64
+    import json
+
+    old = base64.urlsafe_b64encode(json.dumps(["c", "a.pdf", 3, 40]).encode()).decode().rstrip("=")
+
+    assert licensed_recall.parse_anchor(old) == ("c", "a.pdf", 3, 40, None)
+    assert licensed_recall.parse_anchor(licensed_recall.anchor_of("c", "a.pdf", 3, 40, "doc-1"))[4] == "doc-1"

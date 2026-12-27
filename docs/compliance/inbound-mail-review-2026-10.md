@@ -23,7 +23,7 @@ paragraph saying so; a draft is at the end of this document.
 
 | Data | Where | Kept | Erased by |
 |---|---|---|---|
-| The raw message while it waits (`raw.eml`), `read.json` (the reader's text, quotes, invitations) and each attachment | the organization's bucket, `org/<org>/project/<project>/_inbound-mail/<mailId>/` | while the mail waits (30 days), then 7 days restorable after a dismissal or expiry | key-exact erasure when the mail settles (sweep 6), at once for a dismissed part of an `external_unverified` mail, sweep 1 for a reception that never finished |
+| The raw message while it waits (`raw.eml`), `read.json` (the reader's text, quotes, invitations) and each attachment | the organization's bucket, `org/<org>/project/<project>/_inbound-mail/<mailId>/` | while the mail waits (30 days), then 7 days restorable after a dismissal or expiry | key-exact erasure when the mail settles (sweep 6), 7 days after a dismissal or expiry whoever sent the mail (since 2026-11-19; before, an outsider's expired part was erased at once), sweep 1 for a reception that never finished |
 | A held mail's metadata: sender address and name, subject, participants (From, Reply-To, To, Cc), Message-IDs, sender trust and flags, our authentication line | `inbound_mails` | while waiting; scrubbed to ids, counts, trust and the member it came from when it settles (a CHECK) | the row: 30 days after settling unless a filed part's document lives; dropped rows 30 days after receipt (sweep 8) |
 | Parts: file names, sizes, hashes, scan verdicts, the agent's suggestion | `inbound_mail_parts` | the name only while the bytes are there (a CHECK) | with the mail row |
 | Decisions: who filed, dismissed or restored which part, how (app, agent, the agent card, follow) | `inbound_mail_decisions`, and the WorkOS audit trail (`inbound_mail.decided`) | never deleted before the audit trail took it (a trigger); then with the mail or its thread | sweeps 8 and 9 |
@@ -34,7 +34,7 @@ paragraph saying so; a draft is at the end of this document.
 | Follows: who follows which Verlauf, until when, why it ended | `mail_thread_follows`; audit `mail_thread.follow_started` / `.follow_ended` | until the thread is deleted | with the thread |
 | The address and its rotation history | `inbound_mail_addresses` | until the project is purged | the project purge |
 | Product analytics | PostHog: ids, counts, codes, trust labels; never a sender, subject, file name or address | PostHog's retention (12 months) | — |
-| Transit | Cloudflare Email Routing (the MX) and the Email Worker | Cloudflare's Email Routing activity log (sender, recipient, time, outcome); the Worker logs nothing (observability off, no Logpush) | Cloudflare's own retention **[sign-off: confirm Cloudflare's activity-log retention and DPA coverage]** |
+| Transit | Cloudflare Email Routing (the MX) and the Email Worker | Cloudflare's Email Routing activity log (sender, recipient, time, outcome); the Worker logs one line per mail to Workers Logs since 2026-11-14 (outcome, the BFF's status and verdict, its request id; no address, subject or body: invocation logs off, no Logpush) | Cloudflare's own retention **[sign-off: confirm Cloudflare's activity-log retention and DPA coverage]** |
 | Malware scans | the in-cluster ClamAV | nothing: bytes arrive on a socket and are gone with the reply | — |
 
 Filed attachments are ordinary documents: they live, are deleted and are

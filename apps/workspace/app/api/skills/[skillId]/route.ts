@@ -1,8 +1,3 @@
-/**
- * Single org-skill API — patch and delete for the org toolbox. Thin adapters
- * (ADR-0017); logic in `@/lib/skills/service`. Every query is org-scoped.
- */
-
 import { apiRoute, parseJsonBody } from '@/lib/api/handler'
 import { requireSkillsEnabled } from '@/lib/authz/feature-flags'
 import { deleteSkill, updateSkill } from '@/lib/skills/service'
@@ -19,7 +14,7 @@ export const PATCH = apiRoute<Params>(
   },
   {
     authz: {
-      enforcedBy: 'updateSkill (org:skills:manage)',
+      enforcedBy: 'updateSkill (by the row’s scope: org:skills:manage, project:skills:manage on its project, or its owner)',
     },
   }
 )
@@ -32,7 +27,7 @@ export const DELETE = apiRoute<Params>(
   },
   {
     authz: {
-      enforcedBy: 'deleteSkill (org:skills:manage)',
+      enforcedBy: 'deleteSkill (by the row’s scope: org:skills:manage, project:skills:manage on its project, or its owner)',
     },
   }
 )

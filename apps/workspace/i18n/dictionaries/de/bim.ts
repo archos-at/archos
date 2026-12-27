@@ -1,6 +1,5 @@
 import type { en } from '../en'
 
-/** IFC/BIM-Oberflächen: Viewer, Modell-Explorer, Viewer-Karte. */
 export const bim: typeof en.bim = {
   title: 'Modell',
   tabs: {
@@ -8,26 +7,26 @@ export const bim: typeof en.bim = {
     compliance: 'Anforderungen',
     structure: 'Struktur',
     quantities: 'Mengen',
-    revisions: 'Revisionen',
-    // In der Büroablage gibt es kein Projekt – und damit keine Gebäudeklasse und
-    // keine Hauptnutzung, gegen die geprüft werden könnte. Deaktiviert statt
-    // ausgeblendet: Ein fehlender Reiter liest sich, als wäre das Prüfbuch
-    // verschwunden.
+    revisions: 'Fassungen',
     complianceNeedsProject: 'Nur im Projekt verfügbar',
     complianceNeedsProjectDescription:
-      'Die Anforderungen werden gegen Gebäudeklasse und Hauptnutzung geprüft, und beides steht in den Projektdaten. Öffnen Sie das Modell in einem Projekt, um das Prüfbuch zu sehen. Struktur, Mengen und Revisionen stehen hier vollständig zur Verfügung.',
+      'Welche Anforderungen gelten, hängt am Standort und an den Projektdaten. Öffnen Sie das Modell in einem Projekt, um die Werte zu sehen und beurteilen zu lassen. Struktur, Mengen und Fassungen stehen hier vollständig zur Verfügung.',
+  },
+  ask: {
+    profile: 'Übernimm die aus dem Modell {model} ableitbaren Projektangaben in die Projektdaten.',
+    check:
+      'Beurteile das Modell {model}: Welche Anforderungen gelten hier für Treppen, Türen, Raumhöhen, Feuerwiderstand, U-Werte und Schallschutz, und sind sie erfüllt? Nenne zu jedem Urteil die Stelle und zeig die beurteilten Bauteile im Modell.',
   },
   loadFailed: {
     title: 'Modelle konnten nicht geladen werden',
     description:
-      'Die Modellliste dieses Projekts ist gerade nicht abrufbar. Das heißt NICHT, dass kein Modell hinterlegt ist — bitte erneut versuchen.',
+      'Die Modellliste dieses Projekts ist gerade nicht abrufbar. Ein Modell kann trotzdem hinterlegt sein. Bitte erneut versuchen.',
     action: 'Erneut versuchen',
   },
   empty: {
     title: 'Noch kein IFC-Modell',
     description:
-      'Laden Sie unter „Dateien“ eine .ifc-Datei hoch. {productName} liest die Struktur ein, macht das Gebäude im Chat abfragbar und zeigt es hier in 3D.',
-    action: 'Zu den Dateien',
+      'Laden Sie in der Ablage eine .ifc-Datei hoch. {productName} liest die Struktur ein, macht das Gebäude im Chat abfragbar und zeigt es hier in 3D.',
   },
   status: {
     pending: 'In Warteschlange',
@@ -40,7 +39,7 @@ export const bim: typeof en.bim = {
     project: 'Projekt',
     site: 'Grundstück',
     building: 'Gebäude',
-    schema: 'IFC-Schema',
+    schema: 'Dateiformat',
     author: 'Verfasser',
     exportedWith: 'Exportiert mit',
     exportedAt: 'Exportiert am',
@@ -57,6 +56,8 @@ export const bim: typeof en.bim = {
   health: {
     title: 'Modellprüfung',
     score: 'Modellqualität {score}/100',
+    scoreRule:
+      'Unter {errorFreeMinimum} Punkten ist mindestens ein Fehler offen. Je mehr Bauteile ein Befund betrifft, desto mehr Punkte kostet er.',
     clean:
       'In diesen Prüfpunkten wurden keine Auffälligkeiten gefunden. Bei den geprüften Bauteilen ist jedes verortet, eindeutig identifiziert und benannt.',
     showElements: 'Bauteile zeigen',
@@ -117,7 +118,6 @@ export const bim: typeof en.bim = {
     unnamed: '(ohne Namen)',
   },
   properties: {
-    none: 'Wählen Sie ein Bauteil, um seine Eigenschaften zu sehen.',
     identity: 'Identität',
     globalId: 'GlobalId',
     ifcType: 'IFC-Typ',
@@ -127,16 +127,20 @@ export const bim: typeof en.bim = {
     storey: 'Geschoß',
     materials: 'Materialien',
     classifications: 'Klassifikationen',
+    quantities: 'Mengen',
     loadFailed: 'Das Bauteil konnte nicht geladen werden.',
   },
   compare: {
-    title: 'Revisionen vergleichen',
+    title: 'Fassungen vergleichen',
     description:
       'Abgeglichen über die IFC-GlobalId: Ein Re-Export, bei dem sich nur die internen Nummern der Datei ändern, meldet daher keine Änderung.',
     against: 'Vergleichen mit',
+    state: 'Fassung: {time}',
+    stateBy: 'Fassung: {time}, {name}',
+    shape: 'Form oder Lage',
     ranAgainst: 'Verglichen mit {model}',
-    sameRevision: 'Beide Namen bezeichnen dieselbe Revision — es gibt nichts zu vergleichen.',
-    none: 'Laden Sie eine zweite Revision hoch, um zu vergleichen.',
+    sameRevision: 'Beide Namen bezeichnen dieselbe Fassung — es gibt nichts zu vergleichen.',
+    none: 'Laden Sie eine zweite Fassung hoch, um zu vergleichen.',
     run: 'Vergleichen',
     running: 'Wird verglichen…',
     failed: 'Der Bauteilvergleich konnte nicht durchgeführt werden.',
@@ -147,99 +151,78 @@ export const bim: typeof en.bim = {
     more: '… {count} weitere Bauteile',
     moreOne: '… ein weiteres Bauteil',
     truncated:
-      'Mindestens eine Revision wurde nur teilweise eingelesen — der Vergleich kann unvollständig sein.',
-    empty: 'Keine Unterschiede zwischen diesen beiden Revisionen.',
+      'Mindestens eine Fassung wurde nur teilweise eingelesen — der Vergleich kann unvollständig sein.',
+    empty: 'Keine Unterschiede zwischen diesen beiden Fassungen.',
   },
   compliance: {
-    title: 'Anforderungsprüfung',
+    title: 'Werte zu den Anforderungen',
     description:
-      'Prüft die im Modell hinterlegten Werte gegen den OIB-Regelkatalog. Orientierung, kein Nachweis: es wird keine Geometrie ausgewertet — Fluchtweglängen, Geländerhöhen und Brandabschnittsgrößen werden daher gar nicht geprüft.',
-    failed: 'Die Anforderungsprüfung konnte nicht durchgeführt werden.',
+      'Was das Modell zu Treppen, Türen, Räumen, Feuerwiderstand, U-Werten und Schallschutz sagt. Ob es genügt, beurteilt {productName} am Text der geltenden Vorschrift. Kein Nachweis.',
+    ask: 'Von {productName} beurteilen lassen',
+    failed: 'Die Werte konnten nicht gelesen werden.',
     truncatedModel:
-      'Dieses Modell ist zu groß, um vollständig geprüft zu werden — der Katalog hat nur einen Teil gesehen. Alle Zahlen unten beziehen sich auf diesen Teil, nicht auf das Gebäude.',
-    disclaimer:
-      'Orientierende Prüfung — keine Rechtsauskunft und kein Nachweis. „Nicht entscheidbar“ heißt: das Modell führt den Wert nicht, nicht dass das Gebäude die Anforderung verfehlt.',
-    counts: '{passed} erfüllt · {failed} nicht erfüllt · {undecidable} nicht entscheidbar',
-    notApplicable: 'Nicht einschlägig',
-    noElements: 'Keine betroffenen Bauteile in diesem Modell.',
-    failures: 'Nicht erfüllt:',
-    unknowns: 'Nicht entscheidbar:',
-    showInModel: 'im Modell zeigen',
+      'Dieses Modell ist zu groß, um vollständig gelesen zu werden. Alle Zahlen unten beziehen sich auf den gelesenen Teil, nicht auf das Gebäude.',
+    judged: 'Von {productName} beurteilt',
+    measured: 'Im Modell gemessen',
+    signed: 'bestätigt',
+    absent: 'Nicht im Modell: {subjects}.',
+    range: '{first} bis {last}',
+    verdict: { fail: 'Nicht erfüllt', warning: 'Zu klären', info: 'Hinweis', pass: 'Erfüllt' },
+    elements: '{count} Bauteile',
+    elementsOne: '1 Bauteil',
     more: '{count} weitere Bauteile',
     moreOne: 'Ein weiteres Bauteil',
-    truncated: 'Weitere Bauteile betroffen — siehe Anzahl oben.',
-    missingFacts:
-      'Einige Regeln hängen an Angaben, die das Projekt-Briefing nicht führt: {facts}. Diese Regeln wurden nicht angewendet, statt zu raten.',
-    setFacts: 'Über den Assistenten ergänzen',
-    factName: {
-      buildingClass: 'Gebäudeklasse',
-      mainUse: 'Hauptnutzung',
+    walk: {
+      previous: 'Vorige Stelle',
+      next: 'Nächste Stelle',
+      position: '{number} von {count}',
+      count: '{count} Stellen',
+      countOne: '1 Stelle',
+      missing: 'Angabe fehlt',
+      noted: 'Anmerkung ansehen',
     },
-    factsFailed:
-      'Das Projekt-Briefing konnte nicht gelesen werden — die davon abhängigen Regeln wurden daher nicht angewendet. Über das Briefing selbst sagt das nichts aus.',
-    badge: {
-      passing: 'Erfüllt',
-      failing: 'Nicht erfüllt',
-      undecidable: 'Nicht entscheidbar',
-      notApplicable: 'Nicht einschlägig',
-      noElements: 'Keine Bauteile',
-    },
+    gaps: '{count} ohne Angabe',
+    unread: 'Bei {count} Bauteilen fehlt der Wert im Modell.',
+    unreadOne: 'Bei einem Bauteil fehlt der Wert im Modell.',
+    noElements: 'Keine betroffenen Bauteile in diesem Modell.',
+    showInModel: 'im Modell zeigen',
+    disclaimer: 'Werte aus dem Modell, kein Urteil und kein Nachweis.',
+    moreValues: 'Weitere Werte dazwischen: {count}',
     confirmed: {
       by: 'Bestätigt von {who} am {when}',
-      stale: 'Ältere Revision',
+      byUnknown: 'Bestätigt am {when}',
+      stale: 'Ältere Fassung',
       staleHint:
-        'Diese Bestätigung wurde gegen eine frühere Revision des Modells abgegeben. Sie bleibt als Eintrag erhalten, gilt aber nicht für die aktuelle Revision.',
-      failed: 'Die Bestätigung konnte nicht gespeichert werden. Sie ist NICHT hinterlegt — bitte erneut versuchen.',
+        'Diese Bestätigung wurde gegen eine frühere Fassung des Modells abgegeben. Sie bleibt als Eintrag erhalten, gilt aber nicht für die aktuelle Fassung.',
+      failed:
+        'Die Bestätigung konnte nicht gespeichert werden. Sie ist nicht hinterlegt. Bitte erneut versuchen.',
       readFailed:
         'Die zu diesem Projekt erfassten Bestätigungen konnten nicht gelesen werden — vorhandene werden hier daher nicht angezeigt. Eine Anforderung unten kann bereits bestätigt sein.',
       denied:
         'Sie haben Lesezugriff auf dieses Projekt — Bestätigungen werden angezeigt, können aber nicht hinterlegt oder zurückgezogen werden. Jemand mit Bearbeitungsrecht kann das eintragen.',
-      confirm: 'Manuell bestätigen',
-      reconfirm: 'Für diese Revision erneut bestätigen',
+      confirm: 'Selbst als erfüllt bestätigen',
+      reconfirm: 'Für diese Fassung erneut bestätigen',
       withdraw: 'Zurückziehen',
       withdrawConfirm: 'Diese Bestätigung samt Notiz löschen?',
       save: 'Bestätigung speichern',
       cancel: 'Abbrechen',
-      noteLabel: 'Warum das geklärt ist',
+      noteLabel: 'Warum das geklärt ist (optional)',
       notePlaceholder: 'z. B. anhand der Zeichnung geprüft, mit dem Brandschutzplaner abgestimmt …',
     },
     card: {
-      export: 'Offene Punkte als BCF',
+      export: 'Fehlende Angaben als BCF',
       unresolved: '{count} der angeforderten Regeln sind nicht im Katalog.',
       unresolvedOne: 'Eine der angeforderten Regeln ist nicht im Katalog.',
       none: 'Keine der angeforderten Anforderungen ist im Katalog.',
     },
     shoppingList: {
       title: 'Was dem Modell fehlt',
-      description:
-        'Ergänzen Sie diese Werte im CAD, dann werden die Anforderungen oben entscheidbar. Das ist die Liste, keine Note.',
-      count: 'an {count} Bauteilen',
-      countOne: 'an einem Bauteil',
     },
     export: {
-      action: '{count} offene Punkte als BCF',
-      actionOne: 'Ein offener Punkt als BCF',
+      short: 'Lücken als BCF',
+      action: 'Fehlende Angaben als BCF ({count})',
+      actionOne: 'Fehlende Angabe als BCF',
       hint: 'BCF 2.1 — öffnet in ArchiCAD, Revit, Solibri oder BIMcollab als Aufgabenliste und markiert die betroffenen Bauteile im Modell. Bereits bestätigte Anforderungen sind darin als erledigt markiert.',
-    },
-  },
-  complianceDiff: {
-    title: 'Was diese Revision verändert hat',
-    description:
-      'Führt die Anforderungsprüfung auf beiden Revisionen aus und listet nur, was sich geändert hat — gegenüber {previous}.',
-    run: 'Anforderungsstatus vergleichen',
-    running: 'Wird verglichen…',
-    failed: 'Der Statusvergleich konnte nicht durchgeführt werden.',
-    unchanged: 'Keine Anforderung hat ihren Status zwischen diesen beiden Revisionen geändert.',
-    truncated:
-      'Mindestens eine Revision wurde nur teilweise eingelesen — dieser Vergleich deckt jeweils nur einen Teil des Gebäudes ab. „Unverändert“ heißt hier nicht, dass sich nichts geändert hat.',
-    counts:
-      '{beforePassed}/{beforeFailed}/{beforeUndecidable} → {afterPassed}/{afterFailed}/{afterUndecidable} erfüllt/nicht erfüllt/nicht entscheidbar',
-    trend: {
-      broken: 'neu nicht erfüllt',
-      undecidable: 'nicht mehr entscheidbar (Wert im Modell entfallen)',
-      moved: 'weiterhin nicht erfüllt, andere Anzahl',
-      decidable: 'jetzt entscheidbar und erfüllt',
-      resolved: 'jetzt erfüllt',
     },
   },
   schedule: {
@@ -285,10 +268,16 @@ export const bim: typeof en.bim = {
       Length: 'Länge',
       Width: 'Breite',
       Height: 'Höhe',
+      GrossArea: 'Bruttofläche',
+      NetArea: 'Nettofläche',
+      Perimeter: 'Umfang',
+      Depth: 'Tiefe',
+      Thickness: 'Dicke',
     },
     elements: 'Bauteile',
     missing: 'Bauteile ohne Wert für diese Menge: {count}.',
     rowMissing: '({count} ohne Wert)',
+    withoutValue: 'Ohne Wert',
     empty: 'Kein Bauteil führt diese Menge.',
     failed: 'Die Massenermittlung konnte nicht berechnet werden.',
   },
@@ -302,9 +291,8 @@ export const bim: typeof en.bim = {
     key: {
       storeys_above_ground: 'Oberirdische Geschoße',
       storeys_below_ground: 'Unterirdische Geschoße',
-      escape_level: 'Fluchtniveau',
-      main_use: 'Hauptnutzung',
-      unit_count: 'Nutzungseinheiten',
+      escape_level_m: 'Fluchtniveau',
+      uses: 'Nutzungen',
     },
     confidence: {
       high: 'Hohe Verlässlichkeit',
@@ -313,13 +301,13 @@ export const bim: typeof en.bim = {
     },
   },
   timeline: {
-    title: 'Revisionen',
-    description:
-      '{count, plural, one {# Revision} other {# Revisionen}} von {name}, neueste zuerst.',
-    revision: 'Revision {index}',
+    title: 'Fassungen',
+    description: '{count, plural, one {# Fassung} other {# Fassungen}} von {name}, neueste zuerst.',
+    revision: 'Fassung {index}',
     latest: 'Aktuell',
     compare: 'Mit {previous} vergleichen',
-    noDelta: 'Für diese Revision liegen keine vergleichbaren Kennzahlen vor.',
+    openErrors: '{count} Fehler offen',
+    noDelta: 'Für diese Fassung liegen keine vergleichbaren Kennzahlen vor.',
     delta: {
       elements: 'Bauteile',
       spaces: 'Räume',
@@ -332,27 +320,25 @@ export const bim: typeof en.bim = {
     notFound: 'Dieses Bauteil ist im Modell nicht enthalten.',
   },
   link: {
-    copy: 'Link zur Ansicht kopieren',
+    copy: 'Link für Personen im Projekt kopieren',
     copied: 'Link kopiert',
     failed: 'Der Link konnte nicht kopiert werden',
   },
   stage: {
-    dialogLabel: 'Modell {name}',
-    fileActions: 'Dateiaktionen',
-    close: 'Schließen',
+    isolatedClass: 'Nur {class} ({count})',
+    isolatedOne: 'Nur {name}',
+    isolatedSome: 'Nur {count} Bauteile',
+    isolatedClear: 'Rest wieder zeigen',
+    boxed: 'Box um {name}',
     home: 'Ganzes Modell einpassen',
     back: 'Letzte Änderung rückgängig machen',
     views: 'Ansicht',
-    advanced: 'Details & Prüfung',
-    models: 'Modelle',
-    levels: 'Geschoße',
-    allLevels: 'Alle Geschoße',
+    advanced: 'Details und Prüfung',
     highlightCapped:
       'Ein Link kann {shown} der {total} hervorgehobenen Bauteile mitführen. Die übrigen sind im Modell, hier aber nicht markiert.',
     otherModel:
       'Dieser Link nennt „{wanted}“ — dieses Modell gibt es in diesem Projekt nicht. Angezeigt wird „{opened}“.',
     showEverything: 'Alle Bauteile wieder einblenden',
-    elevation: '{value} m',
     notReady: 'Das Modell wird noch gelesen. Das dauert meist nur einen Moment.',
     elementsFailed:
       'Die Bauteilliste konnte nicht geladen werden — im Modell lässt sich daher nichts auswählen oder filtern. Am Gebäude selbst liegt es nicht.',
@@ -360,18 +346,7 @@ export const bim: typeof en.bim = {
       'Diese Datei konnte nicht eingelesen werden. Bitte exportieren Sie sie erneut aus Ihrem CAD und laden Sie sie noch einmal hoch.',
     loading: 'Modell wird geladen…',
     building: 'Gebäude wird aufgebaut…',
-    ready: 'Das Modell ist da',
-    /**
-     * Die Werkzeugleiste auf dem Telefon. Hier steht der Name AUF der Taste,
-     * weil ein Finger keinen Tooltip hat: `tool.*` sind die kurzen
-     * Beschriftungen unter den Symbolen, die langen Namen bleiben die
-     * Zugriffsnamen. „Einpassen“ steckt in „Ganzes Modell einpassen“.
-     */
-    tool: {
-      fit: 'Einpassen',
-      more: 'Mehr',
-    },
-    more: 'Weitere Werkzeuge',
+    ready: 'Modell geladen',
     sheet: {
       expand: 'Details einblenden',
       collapse: 'Details ausblenden',
@@ -386,9 +361,9 @@ export const bim: typeof en.bim = {
           'Das Modell wurde nicht vollständig geladen und nicht auf dem Gerät gespeichert. Sie können es jederzeit erneut laden, am besten mit besserem Empfang.',
       },
     },
-    rail: {
-      show: 'Leiste einblenden',
-      hide: 'Leiste ausblenden',
+    picks: {
+      count: '{count} Bauteile',
+      clear: 'Auswahl aufheben',
     },
     selection: {
       close: 'Schließen',
@@ -403,23 +378,43 @@ export const bim: typeof en.bim = {
   viewer: {
     canvasLabel: '3D-Ansicht des IFC-Modells',
     keyboardHint:
-      'Pfeiltasten drehen, Umschalt mit Pfeiltaste verschiebt, Plus und Minus zoomen, F passt das Modell ein. Beim Messen setzt Eingabe einen Punkt, Esc bricht ab. Alle Bauteile stehen zusätzlich als Liste unter „Details“.',
+      'Pfeiltasten drehen, Umschalt mit Pfeiltaste verschiebt, Plus und Minus zoomen, F passt das Modell ein, die Kontextmenütaste oder Umschalt mit F10 öffnet die Aktionen für das gewählte Bauteil. Beim Messen setzt Eingabe einen Punkt, Esc bricht ab. Mit der Maus wählt Umschalt-Klick weitere Bauteile, Ziehen mit gedrückter Befehls- oder Strg-Taste alles in einem Rahmen. Alle Bauteile stehen zusätzlich als Liste unter „Details“.',
     xray: 'Durchsichtig',
-    // Dieselbe Auskunft ohne den Namen davor, für die Zeile, die „Durchsichtig“ schon trägt.
     xrayHint: 'Zuerst ein Bauteil auswählen oder eine markierte Antwort öffnen',
-    xrayNeedsTarget: 'Durchsichtig — zuerst ein Bauteil auswählen oder eine markierte Antwort öffnen',
+    xrayNeedsTarget: 'Erst ein Bauteil wählen',
     view: {
       iso: 'Frei',
-      top: 'Grundriss',
+      top: 'Draufsicht',
       north: 'Nord',
       south: 'Süd',
       east: 'Ost',
       west: 'West',
     },
+    north: {
+      letter: 'N',
+      true: 'Nordpfeil, geografisch Nord',
+      project: 'Nordpfeil, Projektnord',
+    },
+    cube: {
+      top: 'Oben',
+      north: 'N',
+      south: 'S',
+      east: 'O',
+      west: 'W',
+    },
     projection: {
       parallel: 'Parallel',
     },
-    /** Die Ansicht als Bild sichern. */
+    planExport: {
+      pdf: 'Grundriss als PDF speichern',
+      action: 'Grundriss als DXF speichern',
+      failed: 'Der Grundriss konnte nicht gezeichnet werden',
+    },
+    sectionExport: {
+      pdf: 'Schnitt als PDF speichern',
+      dxf: 'Schnitt als DXF speichern',
+      failed: 'Der Schnitt konnte nicht gezeichnet werden',
+    },
     capture: {
       action: 'Bild speichern',
       failed: 'Das Bild konnte nicht erstellt werden',
@@ -427,33 +422,54 @@ export const bim: typeof en.bim = {
     section: {
       toggle: 'Schnitt',
       height: 'Schnitthöhe',
+      depth: 'Schnitttiefe',
       metres: '{value} m',
+      overFloor: 'über Boden',
+      overZero: 'ab ±0,00',
       down: 'Blick nach unten',
       up: 'Blick nach oben',
     },
-    /**
-     * Messen. `hint` steht im Dock, solange das Werkzeug aktiv ist — ein
-     * Messwerkzeug ohne Ansage, wohin der nächste Klick gehört, ist ein
-     * Fadenkreuz, mit dem man erst einmal experimentieren muss.
-     */
+    walk: {
+      start: 'Auf einen Boden klicken, um dort zu stehen',
+      startTouch: 'Auf einen Boden tippen, um dort zu stehen',
+      standing: 'Ziehen zum Umsehen · W A S D zum Gehen · Esc beendet',
+      map: 'Lageplan des Geschoßes · klicken, um dorthin zu gehen',
+    },
     measure: {
       toggle: 'Messen',
       horizontal: 'horizontal',
       vertical: 'vertikal',
       first: 'Ersten Punkt anklicken',
-      second: 'Zweiten Punkt anklicken — Esc bricht ab',
-      // Mit dem Finger: kein „Klick“, und keine Esc-Taste — das Werkzeug selbst bricht ab.
+      second: 'Nächsten Punkt anklicken · der erste Punkt schließt die Fläche · Esc beendet',
       firstTouch: 'Ersten Punkt antippen',
-      secondTouch: 'Zweiten Punkt antippen — Messen beendet die Messung',
+      secondTouch: 'Nächsten Punkt antippen · der erste schließt die Fläche · „Messen“ beendet',
       clear: 'Messungen löschen',
       count: '{count} Messungen',
       countOne: '1 Messung',
+      total: 'Summe {value}',
+      chip: {
+        first: 'Ersten Punkt anklicken',
+        second: 'Nächsten Punkt anklicken',
+      },
     },
     unavailable: {
       title: 'Die 3D-Ansicht konnte nicht geladen werden',
       description:
-        'Es fehlt nur das Bild — das Modell selbst ist davon nicht betroffen, alles daraus Gelesene bleibt unverändert. Ein Browser mit gesperrter GPU, eine Remote-Desktop-Sitzung oder ein abgebrochener Download sind die üblichen Ursachen.',
-      reason: 'Ursache: {message}',
+        'Räume und Bauteile, die {productName} aus dem Modell gelesen hat, sehen Sie trotzdem.',
+      cause: {
+        expired: 'Der Download-Link ist abgelaufen. Erneut laden holt einen neuen.',
+        download: 'Die Modelldatei ist gerade nicht erreichbar. Versuchen Sie es in ein paar Minuten noch einmal.',
+        gpu: 'Die Grafikkarte dieses Geräts konnte nicht gestartet werden.',
+        'device-lost':
+          'Die Grafikkarte hat die Darstellung abgebrochen, etwa weil der Tab im Hintergrund lag.',
+        unknown: 'Beim Aufbau des Modells ist ein Fehler aufgetreten.',
+      },
+    },
+    noGraphics: {
+      title: 'Hier lässt sich kein 3D-Bild zeichnen',
+      description:
+        'Dieser Browser kommt nicht an die Grafik des Computers, oft bei Fernzugriff oder in einem virtuellen Rechner. Das Modell ist in Ordnung: An einem anderen Computer sehen Sie es in 3D, Räume und Bauteile auch hier.',
+      action: 'Räume und Bauteile ansehen',
     },
     unsupported: {
       title: '3D-Ansicht in diesem Browser nicht verfügbar',
@@ -463,8 +479,9 @@ export const bim: typeof en.bim = {
   },
   facts: {
     title: 'Aus dem Modell',
+    file: 'Datei',
     caption:
-      'Beim Einlesen direkt aus der IFC-Datei übernommen. Eine Menge, die die Datei nicht führt, fehlt hier — sie wird nicht als Null angezeigt.',
+      'Aus der Modelldatei gezählt. Fehlt eine Angabe, steht sie nicht in der Datei.',
   },
   preview: {
     loading: 'Modell wird geladen…',
@@ -472,16 +489,17 @@ export const bim: typeof en.bim = {
       '{productName} liest dieses Modell gerade ein. Sobald das abgeschlossen ist, erscheint das Gebäude hier.',
     extractionFailed:
       'Dieses Modell konnte nicht eingelesen werden. Die Datei selbst ist unverändert und kann weiterhin heruntergeladen werden.',
-    noModel: 'Zu dieser Datei wurde kein Modell eingelesen.',
     loadFailed:
-      'Die Modelle dieses Projekts sind gerade nicht abrufbar. Das heißt NICHT, dass zu dieser Datei kein Modell vorliegt.',
+      'Die Modelle dieses Projekts sind gerade nicht abrufbar. Zu dieser Datei kann trotzdem ein Modell vorliegen.',
     sourceFailed:
-      'Die 3D-Vorschau konnte nicht geladen werden. Das Modell selbst ist eingelesen — Struktur, Bauteile und Mengen stehen im Modellbereich zur Verfügung.',
-    noWebGpu:
-      'Die 3D-Ansicht benötigt WebGPU, das dieser Browser nicht bereitstellt. Alles, was aus dem Modell gelesen wurde — Struktur, Bauteile, Eigenschaften und Mengen — steht im Modellbereich zur Verfügung.',
-    open: 'Im Modellbereich öffnen',
+      'Die 3D-Vorschau konnte nicht geladen werden. Das Modell selbst ist eingelesen — öffnen Sie es, Struktur, Bauteile und Mengen stehen in den Details.',
   },
   card: {
+    load: {
+      title: 'Großes Modell',
+      description: '{size} · {count} Bauteile. Die 3D-Ansicht lädt erst, wenn Sie sie öffnen.',
+      action: '3D-Ansicht laden',
+    },
     openModel: 'Modell öffnen',
     openElement: 'Im Modell öffnen',
     openStorey: 'Geschoß {name} im Modell öffnen',
@@ -495,6 +513,178 @@ export const bim: typeof en.bim = {
   },
   modelPicker: {
     failed: 'Die Modelle dieses Projekts konnten nicht geladen werden.',
-    openAria: '{name} im Modellbereich öffnen',
+    openAria: 'Modell {name} öffnen',
+  },
+  search: {
+    open: 'Suchen',
+    placeholder: 'Bauteil, Raum, Geschoß oder Kennzeichen suchen…',
+    empty: 'Nichts gefunden.',
+    isolateAll: 'Alle {count} isolieren',
+    more: '{count} weitere – genauer suchen',
+  },
+  classes: {
+    Wall: 'Wände',
+    Door: 'Türen',
+    Window: 'Fenster',
+    Slab: 'Decken',
+    Column: 'Stützen',
+    Beam: 'Träger',
+    Stair: 'Treppen',
+    Railing: 'Geländer',
+    Roof: 'Dächer',
+    Space: 'Räume',
+    Covering: 'Bekleidungen',
+    CurtainWall: 'Vorhangfassaden',
+    FurnishingElement: 'Möbel',
+    Member: 'Stäbe',
+    Plate: 'Platten',
+    other: 'Bauteile vom Typ {type}',
+  },
+  menu: {
+    selectClass: 'Alle {class} auswählen ({count})',
+    focus: 'Heranzoomen',
+    unisolate: 'Rest wieder zeigen',
+    cutHere: 'Auf dieser Höhe schneiden',
+    removeSection: 'Schnitt entfernen',
+    box: 'Box um Auswahl',
+    removeBox: 'Box entfernen',
+    stopMeasuring: 'Messen beenden',
+  },
+  stand: {
+    older: 'Ältere Fassung: {time}',
+    sameAsOpen: 'so wie jetzt in Archicad offen',
+    changedSince: 'in Archicad seither geändert',
+    reading: 'neue Fassung wird gelesen',
+    failed: 'neue Fassung nicht lesbar',
+    offered: 'neue Fassung da',
+    opening: 'neue Fassung wird geladen',
+    refused: 'neue Fassung nicht geladen',
+    show: 'Zeigen',
+    showAgain: 'Erneut versuchen',
+  },
+  view: {
+    tools: 'Messen, schneiden, begehen und anmerken',
+    place: 'Blick auf das Modell',
+    measure: 'Messen',
+    section: 'Schnitt',
+    annotate: 'Anmerkung',
+    walk: 'Begehen',
+    hint: {
+      measure: 'Strecken und Flächen am Modell, Punkt für Punkt',
+      section: 'Das Gebäude waagrecht aufschneiden',
+      walk: 'In Augenhöhe durch das Gebäude gehen',
+      annotate: 'Eine Anmerkung an das Modell setzen',
+    },
+    ask: 'Fragen',
+    properties: 'Eigenschaften',
+    mode: 'Grundriss oder 3D',
+    plan: 'Grundriss',
+    model: '3D',
+  },
+  details: {
+    structure: 'Struktur',
+    tables: 'Tabellen',
+    check: 'Modell prüfen',
+    bcf: 'Anmerkungen als BCF',
+  },
+  marks: {
+    title: 'Anmerkungen',
+    toggle: 'Anmerkungen',
+    toggleCount: 'Anmerkungen, {count} offen',
+    openCount: '{count} offen',
+    annotate: 'Diese Ansicht anmerken',
+    capturing: 'Ansicht wird übernommen …',
+    loading: 'Anmerkungen werden gelesen …',
+    retry: 'Erneut versuchen',
+    close: 'Anmerkungen schließen',
+    all: 'Alle Anmerkungen',
+    jump: 'Zur Ansicht',
+    waitForModel: 'Verfügbar, sobald das Modell geladen ist',
+    snapshot: 'Die Ansicht, auf der Anmerkung {number} gesetzt wurde',
+    draftSnapshot: 'Die Ansicht, die Sie anmerken',
+    noPicture: 'Kein Bild dieser Ansicht',
+    cancel: 'Verwerfen',
+    dismiss: 'Ausblenden',
+    pin: 'Anmerkung {number}',
+    bcf: {
+      menu: 'Austauschen',
+      menuLabel: 'Anmerkungen als BCF austauschen',
+      download: 'Herunterladen',
+      scopeOpen: 'Offene Anmerkungen ({count})',
+      scopeAll: 'Alle Anmerkungen ({count})',
+      scopeEmpty: 'Keine offene Anmerkung zum Herunterladen. Wählen Sie alle Anmerkungen.',
+      download21: 'BCF 2.1, für die meisten Programme',
+      download30: 'BCF 3.0',
+      import: 'BCF-Datei importieren …',
+      importing: 'BCF-Datei wird gelesen …',
+      exportFailed: 'Die BCF-Datei konnte nicht erstellt werden.',
+      importFailed: 'Die BCF-Datei konnte nicht gelesen werden.',
+      importRefused: 'Diese Datei ist keine BCF-Datei, die sicher gelesen werden kann.',
+      notReady: 'Das Modell wird noch gelesen. Importieren Sie die Datei, sobald es bereit ist.',
+      otherProject: 'Die BCF-Datei muss ein Dokument im Projekt des Modells sein.',
+      held: 'Die Upload-Prüfung hält diese Datei zurück. Bringen Sie sie aufs Modell, sobald sie freigegeben ist.',
+      mayNotWrite: 'Sie dürfen an diesem Modell keine Anmerkungen anlegen.',
+      file: {
+        caption: 'Eine BCF-Datei: Themen aus einem anderen BIM-Programm. Auf einem Gebäudemodell wird jedes Thema mit Ansicht zur Anmerkung.',
+        bring: 'Auf {model} bringen',
+        choose: 'Auf ein Modell bringen …',
+        chooseLabel: 'Welches Modell',
+        noModel: 'Dieses Projekt hat noch kein Gebäudemodell. Laden Sie zuerst das IFC-Modell hoch, dann bringen Sie die Themen darauf.',
+        loading: 'Modelle des Projekts werden gesucht …',
+        modelsFailed: 'Die Modelle des Projekts konnten nicht geladen werden.',
+        openMarks: 'Anmerkungen öffnen',
+      },
+      imported: 'BCF-Datei importiert: {tally}.',
+      nothing: 'Die BCF-Datei enthielt keine Themen.',
+      tally: {
+        created: '{count} neu',
+        updated: '{count} ergänzt',
+        unchanged: '{count} unverändert',
+        skipped: '{count} übersprungen',
+        failed: '{count} fehlgeschlagen',
+      },
+      otherModel: 'Die Datei wurde für ein anderes IFC-Modell erstellt; prüfen Sie, ob ihre Bauteile zu diesem passen.',
+      noViewOne: 'Ein Thema ohne Ansicht wurde übersprungen: Eine Anmerkung am Modell braucht eine Ansicht.',
+      noView: '{count} Themen ohne Ansicht wurden übersprungen: Eine Anmerkung am Modell braucht eine Ansicht.',
+      notes: {
+        statusKept: 'Status hier behalten, obwohl die Datei anderes sagt: {numbers}.',
+        assignee: 'Zuständige Person nicht in diesem Büro, im Verlauf genannt: {numbers}.',
+        due: 'Frist nicht lesbar, im Verlauf genannt: {numbers}.',
+        missing: 'Bauteile, die dieses Modell nicht hat, fehlen in der Ansicht: {numbers}.',
+        shortened: 'Gekürzt: {numbers}.',
+        snapshot: 'Bild weggelassen: {numbers}.',
+      },
+    },
+    filter: {
+      label: 'Anmerkungen zeigen',
+      open: 'Offen',
+      closed: 'Erledigt',
+    },
+    empty: {
+      title: 'Noch keine Anmerkungen an diesem Modell',
+      body: 'Drehen Sie das Modell auf das, worauf Sie zeigen wollen, und merken Sie diese Ansicht an. Alle im Projekt bekommen Kamera, Schnitt und Auswahl mit.',
+      readOnly: 'Noch niemand hat dieses Modell angemerkt.',
+      closed: 'Keine erledigten Anmerkungen.',
+    },
+    notice: {
+      missing: '{count} Bauteile dieser Ansicht sind in diesem Modell nicht enthalten.',
+      missingOne: 'Ein Bauteil dieser Ansicht ist in diesem Modell nicht enthalten.',
+      planes:
+        '{count} Schnittebenen dieser Ansicht sind nicht waagrecht; dieser Viewer zeigt nur einen waagrechten Schnitt.',
+      captureFailed:
+        'Die Ansicht konnte nicht aus dem Viewer gelesen werden. Versuchen Sie es erneut, sobald das Modell geladen ist.',
+      jumpFailed: 'Die Ansicht dieser Anmerkung konnte nicht geladen werden.',
+      snapshotFailed:
+        'Das Bild dieser Ansicht konnte nicht gespeichert werden; die Anmerkung ist ohne Bild gesetzt.',
+      selectionCut:
+        'Es waren mehr Bauteile ausgewählt, als eine Anmerkung fasst; die ersten 500 bleiben.',
+      visibilityDropped:
+        'Zu viele Bauteile waren aus- oder eingeblendet; die Anmerkung zeigt das ganze Modell.',
+      boxDropped:
+        'Die Box wird mit der Anmerkung nicht gespeichert; später geöffnet zeigt sie auch das Modell rundherum.',
+      noSnapshot:
+        'Von dieser Ansicht ließ sich kein Bild machen; die Anmerkung ist ohne Bild gesetzt.',
+      loadFailed: 'Die Anmerkungen konnten nicht geladen werden.',
+    },
   },
 }

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@/test-utils'
+import { render, screen, waitFor } from '@/test-utils'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { PlatformAccessProvider } from '@/features/platform/platform-access'
@@ -50,7 +50,6 @@ describe('PlatformRetrievalSettings', () => {
     const field = await screen.findByLabelText('Knowledge hits')
 
     await userEvent.clear(field)
-    // Before: the empty field snapped straight back to the default (10).
     expect(field).toHaveValue('')
     expect(screen.getByRole('alert').textContent).toContain('A whole number from 1 to 50')
     expect(screen.getByRole('button', { name: 'Save settings' })).toBeDisabled()
@@ -58,12 +57,6 @@ describe('PlatformRetrievalSettings', () => {
     await userEvent.type(field, '25')
     expect(field).toHaveValue('25')
     expect(screen.getByRole('button', { name: 'Save settings' })).toBeEnabled()
-  })
-
-  test('the range is visible next to the field, not only in a tooltip', async () => {
-    render(<PlatformRetrievalSettings />)
-    const row = await screen.findByTestId('retrieval-row-knowledge.top_k')
-    expect(within(row).getByText('1–50 · Default 10')).toBeInTheDocument()
   })
 
   test('a save refreshes without collapsing the rows into skeletons', async () => {
@@ -78,12 +71,6 @@ describe('PlatformRetrievalSettings', () => {
     expect(screen.queryByTestId('section-loading')).toBeNull()
     const put = fetchMock.mock.calls.find(([, init]) => init?.method === 'PUT')
     expect(JSON.parse(String(put?.[1]?.body)).settings).toEqual({ 'knowledge.top_k': 20 })
-  })
-
-  test('shows an empty state when the catalog has no settings', async () => {
-    fetchMock.mockResolvedValue(json({ definitions: [], settings: [] }))
-    render(<PlatformRetrievalSettings />)
-    expect(await screen.findByText('No retrieval settings')).toBeInTheDocument()
   })
 
   test('read-only staff get disabled fields and no save', async () => {

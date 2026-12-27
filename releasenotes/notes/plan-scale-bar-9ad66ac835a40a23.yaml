@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2026-12-15
+features:
+  - |
+    The Grundriss of an IFC model shows a scale bar at the bottom right with a round length such as 2 m, which follows the zoom.

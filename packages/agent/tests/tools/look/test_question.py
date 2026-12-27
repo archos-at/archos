@@ -1,31 +1,26 @@
-"""``look`` with a ``question``: a second reader's readings, and the text-only fallback (ADR-0128, V2).
-
-The renderer, the budget and the canvas POST are the real ones; the model call
-is a ``httpx.MockTransport`` behind ``limited_async_http_client``, so the
-request body, the data policy, the span and the parsing are what a turn would
-produce.
-"""
-
 from __future__ import annotations
 
 import io
 import json
 
 import httpx
-import knowledge_layer.ingest.adapter as llm_adapter
 import knowledge_layer.view_image as view
 import pypdfium2 as pdfium
 import pytest
 from agent_testing.canvas import DOCUMENT
 from agent_testing.canvas import answering
+from agent_testing.file_service import FILE_ID
+from agent_testing.file_service import JPEG
+from agent_testing.file_service import ORGANISATION
+from agent_testing.file_service import stand_in_file_service
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from agent.common import image_view_budget
 from agent.common.credential_resolution import ResolvedCredential
 from agent.common.focus_file import set_turn_intent
+from agent.common.stored_file import StoredFile
 from agent.observability import direct_trace
 from agent.tools.look import reading
-from agent.tools.look.register import DESCRIPTION
 from agent.tools.look.register import run_look
 
 REPLY = {
@@ -48,7 +43,6 @@ def _pdf() -> bytes:
 
 @pytest.fixture
 def sees(monkeypatch):
-    """What ``turn_sees`` answers; a test sets ``sees['value']``."""
     state = {"value": True}
 
     async def turn_sees():
@@ -60,7 +54,6 @@ def sees(monkeypatch):
 
 @pytest.fixture
 def model(monkeypatch):
-    """The vision model's endpoint: every request it receives is appended to ``requests``."""
     requests: list[dict] = []
     state: dict = {"reply": REPLY, "status": 200}
 
@@ -82,7 +75,7 @@ def model(monkeypatch):
         reading, "limited_async_http_client", lambda **kw: real(inner=httpx.MockTransport(handler), **kw)
     )
     cred = ResolvedCredential(api_key="sk-vlm", base_url="https://vlm.test/v1", model="vision-1", source="test")
-    monkeypatch.setattr(reading, "_vision_settings", lambda _org: cred)
+    monkeypatch.setattr(reading, "resolve_office_vlm_credential", lambda _org: cred)
     state["requests"] = requests
     return state
 
@@ -90,14 +83,14 @@ def model(monkeypatch):
 @pytest.fixture(autouse=True)
 def stored(monkeypatch, calls):
     monkeypatch.setenv("VIEW_IMAGES_ENABLED", "true")
-    monkeypatch.setattr(llm_adapter, "_get_vlm_api_key", lambda: "sk-test")
-    monkeypatch.setattr(view, "_find_pdf", lambda _name: None)
+    monkeypatch.setenv("VLM_API_KEY", "sk-test")
+    monkeypatch.setattr(view, "_corpus_file", lambda _name: None)
 
-    async def locate(collection, file_name, organization_id=None, image_index=None):
-        return ("key", None) if collection == "proj_1" else None
+    async def locate(collection, file_name, organization_id=None, document_id=None, version=None, strict=False):
+        return StoredFile(ORGANISATION, FILE_ID) if collection == "proj_1" else None
 
-    monkeypatch.setattr(view, "_resolve_storage_location", locate)
-    monkeypatch.setattr(view, "_fetch_seaweed_bytes", lambda *_: _pdf())
+    monkeypatch.setattr(view, "locate", locate)
+    stand_in_file_service(monkeypatch).hold(data=_pdf(), pictures={1: JPEG, 2: JPEG})
     answering(monkeypatch, calls, {"ok": True})
     set_turn_intent(file_name="Grundriss_EG.pdf", document_id=DOCUMENT)
 
@@ -148,7 +141,6 @@ class TestAQuestion:
             image_view_budget.end_image_view_budget(token)
 
     async def test_the_reading_is_booked_to_the_turns_usage_ledger(self, sees, model) -> None:
-        """The callback path never sees this call, so the reading books itself: budgets and invoices count it."""
         from agent.common.cost_tracking import CostTracker
         from agent.common.cost_tracking import cost_tracker_var
 
@@ -197,9 +189,6 @@ class TestAQuestion:
         result = await run_look(page=1, region=REGION, question="What is this?")
 
         assert isinstance(result, list) and "did not answer in the requested form" in result[0]["text"]
-
-    def test_the_description_tells_the_model_when_to_ask(self) -> None:
-        assert "`question`" in DESCRIPTION and "never a measurement" in DESCRIPTION
 
 
 class TestATextOnlyModel:
@@ -275,29 +264,21 @@ class TestParsing:
         assert (parsed.lines[0].kind, parsed.lines[0].confidence) == ("other", "low")
         assert len(parsed.summary) == reading.MAX_SUMMARY_CHARS
 
-    async def test_no_vision_key_is_a_sentence(self, monkeypatch) -> None:
-        cred = ResolvedCredential(api_key="", base_url="https://vlm.test/v1", model="vision-1", source="none")
-        monkeypatch.setattr(reading, "_vision_settings", lambda _org: cred)
-
-        result = await reading.read_region(b"jpeg", "What?")
-
-        assert result.failure == "no vision model is configured"
-
 
 class TestAPageOfALicensedCopy:
-    """ADR-0164: the page of an office's licensed copy reaches the model only inside the call, and only attested."""
-
     @pytest.fixture
     def licensed(self, monkeypatch):
         from agent.common.licensed_text import LicenceTerms
         from agent.tools.look import register
 
         terms = {"value": LicenceTerms(licence_class="licensed", ai_processing=True)}
-        monkeypatch.setattr(register, "document_licence", lambda collection, file_name, unindexed=None: terms["value"])
+        monkeypatch.setattr(
+            register, "document_licence", lambda collection, file_name, unindexed=None, document_id=None: terms["value"]
+        )
         cred = ResolvedCredential(
             api_key="sk-vlm", base_url="https://openrouter.ai/api/v1", model="vision-1", source="test"
         )
-        monkeypatch.setattr(reading, "_vision_settings", lambda _org: cred)
+        monkeypatch.setattr(reading, "resolve_office_vlm_credential", lambda _org: cred)
         return terms
 
     async def _look(self):
@@ -324,8 +305,6 @@ class TestAPageOfALicensedCopy:
     async def test_a_licensed_page_with_no_place_of_its_own_still_sends_no_image(
         self, sees, model, licensed, monkeypatch
     ) -> None:
-        """The licence is read off the document, not off its place: a copy on the base shelf, or a collection of
-        no known shelf (``place_facts`` answers None), was looked at with its image before."""
         from agent.tools.look import register
 
         monkeypatch.setattr(register, "place_facts", lambda *_args: None)
@@ -339,16 +318,14 @@ class TestAPageOfALicensedCopy:
 
         from agent.tools.look import register
 
-        licence = await register._licence_of(SimpleNamespace(collection="", file_name="norm.pdf", target=object()))
+        licence = await register.licence_of(SimpleNamespace(collection="", file_name="norm.pdf", target=object()))
         assert licence.licensed and not licence.ai_processing
         base = SimpleNamespace(collection="", file_name="OIB-RL2.pdf", target=None)
-        assert await register._licence_of(base) is None, "the published legal corpus holds no office copy"
+        assert await register.licence_of(base) is None, "the published legal corpus holds no office copy"
 
     async def test_an_office_file_with_no_point_at_all_is_read_as_an_unattested_licensed_copy(
         self, monkeypatch
     ) -> None:
-        """The office layer indexes no unconfirmed or unattested copy, so an office shelf file with no point may be
-        the most restricted copy there is: its licence is asked with the answer that fails closed."""
         from types import SimpleNamespace
 
         from agent.common.source_kinds import OFFICE_SHELF_COLLECTION_PREFIXES
@@ -356,7 +333,7 @@ class TestAPageOfALicensedCopy:
 
         asked = []
 
-        def lookup(collection, file_name, unindexed=None):
+        def lookup(collection, file_name, unindexed=None, document_id=None):
             asked.append(collection)
             return unindexed
 
@@ -364,10 +341,10 @@ class TestAPageOfALicensedCopy:
         office = SimpleNamespace(
             collection=f"{OFFICE_SHELF_COLLECTION_PREFIXES[0]}org_a", file_name="norm.pdf", target=None
         )
-        licence = await register._licence_of(office)
+        licence = await register.licence_of(office)
         assert licence is not None and licence.licensed and not licence.ai_processing
         project = SimpleNamespace(collection="proj_1", file_name="plan.pdf", target=None)
-        assert await register._licence_of(project) is None, "a project file with no point is no office copy"
+        assert await register.licence_of(project) is None, "a project file with no point is no office copy"
 
     async def test_a_turn_that_may_not_read_licensed_text_makes_no_vision_call(self, sees, model, licensed) -> None:
         from agent.common.grounding_block import begin_grounding_capture

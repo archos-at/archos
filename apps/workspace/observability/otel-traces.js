@@ -1,5 +1,5 @@
 /**
- * The BFF's request traces, for PostHog Tracing (ADR-0029 Amendment 6).
+ * The BFF's request traces, for PostHog Tracing (ADR-0100).
  *
  * Registering a tracer provider is all Next.js needs: it then records its own
  * spans for every request (the `[method] [route]` root, the route handler or
@@ -24,6 +24,39 @@ const UNTRACED_PREFIXES = ['/_next/', '/ingest', '/healthz', '/api/healthz', '/a
 
 /** A static file: the last path segment has an extension (`/logo.svg`, `/robots.txt`). */
 const STATIC_FILE = /\/[^/]+\.[a-z0-9]{1,8}$/i
+
+const URL_ATTRIBUTES = ['http.target', 'http.url', 'url.full', 'url.query']
+
+const UPLOAD_LINK_TOKEN_QUERY = /(^|[?&])(token)=[^&#]*/gi
+
+const GUEST_LINK_TOKEN_PATH = /^((?:https?:\/\/[^/?#]+)?\/(?:g|api\/guest\/enter)\/)[^/?#]+/i
+
+function redactLinkTokens(value) {
+  if (typeof value !== 'string') return value
+  return value.replace(UPLOAD_LINK_TOKEN_QUERY, '$1$2=REDACTED').replace(GUEST_LINK_TOKEN_PATH, '$1REDACTED')
+}
+
+function redactingProcessor(inner) {
+  return {
+    onStart(span, context) {
+      for (const key of URL_ATTRIBUTES) {
+        const value = span.attributes?.[key]
+        const redacted = redactLinkTokens(value)
+        if (redacted !== value) span.setAttribute(key, redacted)
+      }
+      inner.onStart(span, context)
+    },
+    onEnd(span) {
+      inner.onEnd(span)
+    },
+    forceFlush() {
+      return inner.forceFlush()
+    },
+    shutdown() {
+      return inner.shutdown()
+    },
+  }
+}
 
 let provider
 
@@ -69,7 +102,7 @@ function buildTracerProvider(sdk, api, { resource, exporter }) {
   return new sdk.TracerProvider({
     resource,
     sampler: requestSampler(sdk, api),
-    spanProcessors: [new sdk.BatchSpanProcessor({ exporter })],
+    spanProcessors: [redactingProcessor(new sdk.BatchSpanProcessor({ exporter }))],
   })
 }
 
@@ -99,4 +132,4 @@ async function shutdownOtelTraces() {
   if (provider) await provider.shutdown()
 }
 
-module.exports = { buildTracerProvider, initOtelTraces, requestSampler, shouldRecordRequest, shutdownOtelTraces }
+module.exports = { buildTracerProvider, initOtelTraces, redactLinkTokens, requestSampler, shouldRecordRequest, shutdownOtelTraces }

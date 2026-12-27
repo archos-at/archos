@@ -1,0 +1,8 @@
+---
+# area: building-law
+# date: 2026-12-19
+improvements:
+  - >
+    Law lookups and edition readings now take the state, edition and provisions you name explicitly, and refuse an
+    unknown or ambiguous state with the names it accepts. A comparison returns both editions' passages side by side
+    with their citations, so what changed is judged from the wording itself.

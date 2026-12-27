@@ -1,4 +1,6 @@
 ---
+# area: tasks
+# date: 2026-09-18
 deprecations:
   - >
     Deep research and the Automation section are switched off for now;

@@ -1,3 +1,4 @@
+\set ON_ERROR_STOP on
 -- Reverse 0204. ORDER: roll the frontend back first; the newer build reads and
 -- writes rulesets.
 --

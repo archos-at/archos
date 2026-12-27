@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2026-12-25
+features:
+  - >
+    The assistant can now open a page it found on the web and read it, not only the short excerpt from the search.
+fixes:
+  - >
+    A request that ran very long ended with an error and lost everything found. The assistant now answers from what it has by then and says it ran short of time.

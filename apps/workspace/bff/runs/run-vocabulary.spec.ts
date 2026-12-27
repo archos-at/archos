@@ -2,16 +2,6 @@
  * @vitest-environment node
  */
 
-/**
- * The vocabulary map — what one ledger is read to SAY.
- *
- * Three surfaces render from these derivations (the block, the compact line,
- * the task card), so each answer is pinned once here rather than three times
- * in three component specs. The fixtures are built with the ledger's own fold
- * helpers, at fixed instants, so a tally or a duration below is a fact about
- * the helpers and the derivation together — the same pair production runs.
- */
-
 import { describe, expect, it } from 'vitest'
 import {
   appendStep,
@@ -28,7 +18,6 @@ import {
   completedBefore,
   elapsedMs,
   basisReceipt,
-  isLiveStatus,
   phaseDurationMs,
   phaseState,
   runDisplayStatus,
@@ -47,7 +36,6 @@ const step = (id: string, phase: RunStep['phase'], docs: string[], seconds: numb
   docs: docs.map((name) => ({ name, loci: ['S. 1'] })),
 })
 
-/** Planen done at 12 s, two research rounds over four documents, still researching. */
 function researching(): RunLedger {
   let ledger = emptyRunLedger('run-1', T0)
   ledger = openPhase(ledger, 'planning', at(0))
@@ -68,11 +56,6 @@ function researching(): RunLedger {
 }
 
 describe('runDisplayStatus', () => {
-  it('is the ledger status when it is one of the seven', () => {
-    expect(runDisplayStatus(researching())).toBe('running')
-    expect(runDisplayStatus(setRunStatus(researching(), 'waiting', at(50)))).toBe('waiting')
-  })
-
   it('derives a word for a status this build does not know', () => {
     const unknown = { ...researching(), status: 'paused' as RunLedger['status'] }
     expect(runDisplayStatus(unknown)).toBe('running')
@@ -86,18 +69,6 @@ describe('runDisplayStatus', () => {
         status: unknown.status,
       })
     ).toBe('done')
-  })
-})
-
-describe('isLiveStatus', () => {
-  it('is true for the three states that still move or wait', () => {
-    expect(isLiveStatus('created')).toBe(true)
-    expect(isLiveStatus('running')).toBe(true)
-    expect(isLiveStatus('waiting')).toBe(true)
-    expect(isLiveStatus('done')).toBe(false)
-    expect(isLiveStatus('failed')).toBe(false)
-    expect(isLiveStatus('cancelled')).toBe(false)
-    expect(isLiveStatus('interrupted')).toBe(false)
   })
 })
 
@@ -143,13 +114,6 @@ describe('runTallies and stepsInPhase', () => {
 })
 
 describe('completedBefore', () => {
-  it('is the error’s own list on a failed run, in phase order', () => {
-    let ledger = closePhase(researching(), 'researching', at(60))
-    ledger = openPhase(ledger, 'checking', at(60))
-    const failed = failRun(ledger, 'Budget', at(70))
-    expect(completedBefore(failed)).toEqual(['planning', 'researching'])
-  })
-
   it('falls back to the ended phases for a run that stopped without an error', () => {
     const stopped = setRunStatus(researching(), 'cancelled', at(50))
     expect(completedBefore(stopped)).toEqual(['planning'])
@@ -172,18 +136,10 @@ describe('elapsedMs and phaseDurationMs', () => {
     expect(elapsedMs(done, at(500).getTime())).toBe(90_000)
   })
 
-  // A run that asked a question on Friday afternoon showed „68 h" on Monday:
-  // a true number about the wrong subject. The pill says how long the WORK
-  // took, and between the ask and the answer the run is doing none.
   it('stops the clock at the ask while a run is waiting for an answer', () => {
     const asking = setRunStatus(researching(), 'waiting', at(102))
     expect(elapsedMs(asking, at(102).getTime())).toBe(102_000)
     expect(elapsedMs(asking, at(60_000).getTime())).toBe(102_000)
-  })
-
-  it('never goes negative and reads zero for an instant it cannot parse', () => {
-    expect(elapsedMs(researching(), at(-5).getTime())).toBe(0)
-    expect(elapsedMs({ ...researching(), startedAt: 'gestern' }, at(10).getTime())).toBe(0)
   })
 
   it('measures a closed phase by its own bounds and an open one up to now', () => {

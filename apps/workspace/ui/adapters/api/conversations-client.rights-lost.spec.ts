@@ -1,11 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The browser's reading of the server's "you no longer have the rights"
- * (ADR-0088): a 403 whose `code` is `RESOURCE_RIGHTS_LOST` becomes its own
- * error, and no other failure does.
- */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ConversationRightsLostError, conversationsClient } from './conversations-client'
 
@@ -18,7 +13,6 @@ describe.each([
   ['the detail', () => conversationsClient.get('s_1')],
   ['the messages', () => conversationsClient.listMessages('s_1')],
   ['a message written', () => conversationsClient.createMessage('s_1', { id: 'm1', role: 'user', content: 'hi' })],
-  ['messages written', () => conversationsClient.createMessages('s_1', [{ id: 'm1', role: 'user', content: 'hi' }])],
 ])('reading or writing %s of a chat the reader may no longer read', (_name, call) => {
   it('throws ConversationRightsLostError for the typed 403', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => refusal('RESOURCE_RIGHTS_LOST')))

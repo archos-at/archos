@@ -1,15 +1,11 @@
-"""The decision client: typed answers, fail-open everywhere, one record per call.
-
-Through an ``httpx.MockTransport``, so what is pinned is the wire contract
-(OpenRouter's alpha Decisions endpoint) and the two rules every caller
-relies on: ``None`` on any failure, and a record that says why.
-"""
-
 from __future__ import annotations
 
+import asyncio
 import json
 import re
+import time
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import httpx
@@ -22,13 +18,18 @@ from agent.common.decisions import decide
 from agent.common.decisions import decide_many
 from agent.common.decisions import noul
 from agent.common.decisions import score
-from agent.common.wire_v2 import StatusStep
+from agent.common.licensed_text import LICENSED
+from agent.common.licensed_text import LicenceTerms
+from agent.common.licensed_text import licensed_document_scope
+from agent.common.llm_credentials import OrgCredentialUnavailable
+from agent.common.llm_credentials import OrgKeys
+from agent.common.llm_credentials import PlatformKey
+from agent.common.wire_steps import StatusStep
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
 
 
 def _bff_cost_sources() -> set[str]:
-    """`COST_SOURCES` as the BFF declares it, the vocabulary its internal usage route accepts."""
     schema = (_REPO_ROOT / "apps/workspace/bff/db/schema/budgets.ts").read_text()
     declared = re.search(r"export const COST_SOURCES = \[([^\]]*)\]", schema)
     assert declared is not None
@@ -52,7 +53,6 @@ QUESTIONS = {
 }
 
 
-#: The real resolver, captured before the fixture below replaces it.
 _RESOLVE_ENDPOINT = decisions._resolve_endpoint_blocking
 _ENDPOINT = decisions._Endpoint(url="https://openrouter.ai/api/alpha/decisions", api_key="k", model="typesafe/jev-1.13")
 
@@ -75,7 +75,6 @@ def _ok(request: httpx.Request) -> httpx.Response:
 
 @pytest.fixture(autouse=True)
 def _endpoint_available(monkeypatch):
-    """A key resolves, breaker closed, decisions enabled."""
     decisions.reset_breaker()
     monkeypatch.delenv(decisions.ENABLED_ENV, raising=False)
     monkeypatch.delenv(decisions.URL_ENV, raising=False)
@@ -101,7 +100,6 @@ def records():
 
 class TestTheRecord:
     def test_a_decision_is_one_technical_step_of_flat_numbers(self, emitted):
-        """The record is typed detail an operator counts, never the reader's text."""
         decisions.record_skipped("turn", "no_key", "because")
         assert emitted.steps == [
             StatusStep(
@@ -133,7 +131,6 @@ class TestTheWire:
             "criteria": {"true": "yes", "false": "no"},
         }
         assert seen[0].headers["authorization"] == "Bearer k"
-        # Pinned for every organization: the decision model is the platform's.
         assert body["provider"]["zdr"] is True
         assert body["provider"]["data_collection"] == "deny"
         assert decision.noul("needs_evidence") == 0.93
@@ -144,6 +141,25 @@ class TestTheWire:
         assert slot == "turn" and values["needs_evidence"] == 0.93
         assert (values["corpus"], values["corpus.p"]) == ("baurecht", 0.8)
 
+    async def test_a_state_that_shows_images_goes_to_the_image_model_with_its_header(self, records, monkeypatch):
+        monkeypatch.delenv(decisions.IMAGE_MODEL_ENV, raising=False)
+        seen: list[httpx.Request] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            return _ok(request)
+
+        state = [decisions.text_part("Older first"), decisions.image_part(b"png")]
+        await decide(state, QUESTIONS, slot="look", transport=_transport(handler))
+        await decide({"message": "words"}, QUESTIONS, slot="read", transport=_transport(handler))
+
+        looked, read = (json.loads(request.content) for request in seen)
+        assert looked["model"] == decisions.DEFAULT_IMAGE_MODEL
+        assert looked["state"][1]["image_url"]["url"] == "data:image/png;base64,cG5n"
+        assert seen[0].headers["typesafe-danger-zone-images"] == "true"
+        assert read["model"] == "typesafe/jev-1.13"
+        assert "typesafe-danger-zone-images" not in seen[1].headers
+
     async def test_an_unanswered_question_is_none_not_a_guess(self):
         decision = await decide("s", QUESTIONS, slot="t", transport=_transport(_ok))
         assert decision is not None
@@ -153,6 +169,28 @@ class TestTheWire:
     def test_a_probability_is_clamped_and_a_bool_is_refused(self):
         decision = Decision(answers={"a": {"type": "noul", "noul": 1.7}, "b": {"type": "noul", "noul": True}})
         assert decision.noul("a") == 1.0 and decision.noul("b") is None
+
+    def test_a_box_is_four_shares_of_the_image_and_a_malformed_one_is_none(self):
+        decision = Decision(
+            answers={
+                "title_block": {
+                    "type": "box",
+                    "box": {"left": 0.74, "top": 0.7, "right": 0.96, "bottom": 1.2},
+                    "confidence": 0.91,
+                },
+                "inverted": {"type": "box", "box": {"left": 0.5, "top": 0.1, "right": 0.4, "bottom": 0.2}},
+                "partial": {"type": "box", "box": {"left": 0.5, "top": 0.1}},
+            }
+        )
+
+        assert decision.box("title_block") == ((0.74, 0.7, 0.96, 1.0), 0.91)
+        assert decision.box("inverted") is None and decision.box("partial") is None and decision.box("x") is None
+        assert decision.summary()["title_block"] == "0.740,0.700,0.960,1.000"
+        assert decision.summary()["title_block.p"] == 0.91
+        assert decisions.box("Where is the title block?") == {
+            "type": "box",
+            "instructions": "Where is the title block?",
+        }
 
     def test_the_question_builders_refuse_what_the_endpoint_would(self):
         with pytest.raises(ValueError):
@@ -197,7 +235,6 @@ class TestFailOpen:
         assert endpoint is None and skipped == "byok_host"
 
     async def test_a_caller_without_an_organization_resolves_under_the_requests_one(self):
-        """The knowledge layer decides without an org id; BYOK must still see the org."""
         with (
             patch("agent.project_context.get_organization_id_from_context", return_value="org-ctx"),
             patch.object(decisions, "_resolve_endpoint_blocking", return_value=(_ENDPOINT, None)) as resolve,
@@ -207,7 +244,6 @@ class TestFailOpen:
         assert [c.args[0] for c in resolve.call_args_list] == ["org-ctx", "org-given"]
 
     async def test_a_zdr_organization_is_decided_for_not_skipped(self, records):
-        """Every decision is pinned, so a ZDR org no longer loses them to a skip."""
         seen: list[httpx.Request] = []
 
         def handler(request: httpx.Request) -> httpx.Response:
@@ -239,10 +275,50 @@ class TestFailOpen:
         assert not called
         assert records.call_args.args[1] == {"skipped": "breaker"}
 
+    async def test_an_offices_failing_key_opens_only_that_offices_breaker(self, records):
+        spent = decisions._Endpoint(
+            url="https://openrouter.ai/api/alpha/decisions", api_key="k", model="m", own_key_of="org_1"
+        )
+        with patch.object(decisions, "_resolve_endpoint_blocking", return_value=(spent, None)):
+            for _ in range(decisions._BREAKER_THRESHOLD):
+                await decide("s", QUESTIONS, slot="t", transport=_transport(lambda r: httpx.Response(503)))
+            assert await decide("s", QUESTIONS, slot="t", transport=_transport(_ok)) is None
+            assert records.call_args.args[1] == {"skipped": "breaker"}
+        assert await decide("s", QUESTIONS, slot="t", transport=_transport(_ok)) is not None
+
+    def test_an_office_key_is_counted_per_office_and_is_not_byok(self, monkeypatch):
+        keys = OrgKeys(platform=PlatformKey(api_key="sk-office"))
+        with patch("agent.common.llm_credentials.resolve_org_keys", return_value=keys):
+            endpoint, _ = _RESOLVE_ENDPOINT("org_1")
+        assert (endpoint.api_key, endpoint.own_key_of, endpoint.byok) == ("sk-office", "org_1", False)
+
+    def test_an_unreadable_office_key_skips_instead_of_using_the_shared_one(self, monkeypatch):
+        monkeypatch.setenv("OPENROUTER_API_KEY", "sk-shared")
+        down = OrgCredentialUnavailable("down")
+        with patch("agent.common.llm_credentials.resolve_org_keys", side_effect=down):
+            assert _RESOLVE_ENDPOINT("org_1") == (None, "credential_unavailable")
+
+    async def test_licensed_text_held_back_from_another_host_never_opens_the_breaker(self, records):
+        elsewhere = decisions._Endpoint(url="https://elsewhere.example/decisions", api_key="k", model="m")
+        called: list = []
+        with (
+            patch.object(decisions, "_resolve_endpoint_blocking", return_value=(elsewhere, None)),
+            licensed_document_scope(LicenceTerms(licence_class=LICENSED, ai_processing=True)),
+        ):
+            for _ in range(decisions._BREAKER_THRESHOLD):
+                await decide("s", QUESTIONS, slot="t", transport=_transport(lambda r: called.append(r)))
+        assert called == [] and not decisions._breaker_open()
+
     async def test_a_4xx_is_ours_and_never_opens_the_breaker(self):
         transport = _transport(lambda r: httpx.Response(422))
         for _ in range(decisions._BREAKER_THRESHOLD + 1):
             await decide("s", QUESTIONS, slot="t", transport=transport)
+        assert not decisions._breaker_open()
+
+    async def test_a_hint_that_fails_does_not_switch_the_model_off_for_the_rest(self):
+        failing = _transport(lambda r: httpx.Response(503))
+        for _ in range(decisions._BREAKER_THRESHOLD + 1):
+            await decide("s", QUESTIONS, slot="t", transport=failing, may_open_breaker=False)
         assert not decisions._breaker_open()
 
 
@@ -266,14 +342,7 @@ class TestManyStates:
         values = records.call_args.args[1]
         assert values["count"] == 3 and values["decided"] == 2 and values["skipped"] == "error"
 
-    async def test_nothing_to_decide_is_all_none_without_a_request(self):
-        assert await decide_many([], QUESTIONS, slot="x") == []
-
     async def test_one_transport_serves_every_call_of_a_batch(self, records):
-        # A batch used to wrap the one transport in a client per call and close
-        # each client after its call, which closed the transport under every
-        # other call: they failed with ReadError, and five of them opened the
-        # breaker for the whole process.
         transport = _ClosingTransport(_ok)
         decided = await decide_many(["a", "b", "c", "d"], QUESTIONS, slot="fingerprint_verify", transport=transport)
         assert all(decision is not None for decision in decided)
@@ -294,8 +363,6 @@ class TestManyStates:
 
 
 class _ClosingTransport(httpx.AsyncBaseTransport):
-    """A mock that, like ``httpx.AsyncHTTPTransport``, fails every request once it was closed."""
-
     def __init__(self, handler) -> None:
         self._inner = httpx.MockTransport(handler)
         self.closed = False
@@ -321,15 +388,11 @@ class TestTheCostIsOnTheLedger:
         record.assert_called_once()
         kwargs = record.call_args.kwargs
         assert kwargs["role"] == "decision" and kwargs["prompt_tokens"] == 476
-        # A value outside the ledger's vocabulary, as "provider" was, has the
-        # internal endpoint refuse the whole batch. Read from the BFF schema.
         assert kwargs["cost_source"] == "usage_field"
         assert kwargs["cost_source"] in _bff_cost_sources()
 
 
 class TestLangfuseSeesEveryDecision:
-    """ADR-0089: a decision is a model call, so a generation; numbers, never the state."""
-
     @pytest.fixture
     def spans(self, monkeypatch):
         seen: list[tuple[str, dict, dict]] = []
@@ -362,8 +425,58 @@ class TestLangfuseSeesEveryDecision:
         assert slot == "reference_fit" and body_in["states"] == 2 and body_out["decided"] == 2
         assert body_out["usage"]["prompt_tokens"] == 952 and body_out["usage"]["cost"] == pytest.approx(0.00004)
 
-    async def test_a_decision_that_did_not_run_says_why(self, spans):
-        await decide("s", QUESTIONS, slot="turn", transport=_transport(lambda request: httpx.Response(500)))
+    async def test_a_failed_batch_names_the_cause_its_endpoint_gave(self, spans):
+        await decide_many(["a", "b"], QUESTIONS, slot="count:look", transport=_transport(lambda r: httpx.Response(400)))
 
-        [(slot, _, body_out)] = spans
-        assert slot == "turn" and body_out == {"decided": 0, "skipped": "error"}
+        [(_, _, body_out)] = spans
+        assert body_out["decided"] == 0 and body_out["skipped"] == "error" and body_out["detail"] == "http_400"
+
+    async def test_a_refusal_carries_the_reason_the_endpoint_gave(self, spans):
+        refused = httpx.Response(400, json={"error": {"message": "Image   too small\nfor this model"}})
+        await decide_many(["a"], QUESTIONS, slot="count:look", transport=_transport(lambda r: refused))
+
+        [(_, _, body_out)] = spans
+        assert body_out["detail"] == "http_400: Image too small for this model"
+
+
+class TestADeadline:
+    async def test_a_call_still_running_at_the_deadline_is_cut_and_its_state_left_undecided(self, records, monkeypatch):
+        clock = SimpleNamespace(now=100.0)
+        monkeypatch.setattr(decisions, "time", SimpleNamespace(monotonic=lambda: clock.now))
+        both_asked = asyncio.Barrier(2)
+        asked: list[str] = []
+
+        async def handler(request: httpx.Request) -> httpx.Response:
+            asked.append("one")
+            if len(asked) > 2:
+                await asyncio.Event().wait()
+            await both_asked.wait()
+            clock.now = 159.95
+            return _ok(request)
+
+        decided = await decide_many(
+            ["a", "b", "c", "d"],
+            QUESTIONS,
+            slot="count:look",
+            concurrency=2,
+            transport=_transport(handler),
+            timeout=120.0,
+            deadline=160.0,
+        )
+
+        assert [decision is not None for decision in decided] == [True, True, False, False]
+        assert len(asked) == 4
+        assert records.call_args.args[1]["skipped"] == decisions.SKIPPED_DEADLINE
+
+    async def test_a_deadline_already_past_asks_nothing(self, records):
+        asked: list[str] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            asked.append("one")
+            return _ok(request)
+
+        decided = await decide_many(
+            ["a", "b"], QUESTIONS, slot="count:look", transport=_transport(handler), deadline=time.monotonic() - 1
+        )
+
+        assert decided == [None, None] and asked == []

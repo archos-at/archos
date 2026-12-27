@@ -1,0 +1,9 @@
+---
+# area: search
+# date: 2026-12-17
+fixes:
+  - >
+    A search that names only an OIB-Richtlinie now opens the whole guideline
+    in more phrasings, such as "OIB RL 2", "Richtlinie Nr. 2" or with a typo,
+    and only when that guideline is in the library. A question with a topic,
+    like "Fluchtweglänge in der OIB 2", is still searched by topic.

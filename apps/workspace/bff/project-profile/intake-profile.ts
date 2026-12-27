@@ -1,15 +1,11 @@
-/**
- * From wizard answers to the project profile and back: `buildIntakeProfile`, `mergeIntakeProfile`, `answersFromProfile`.
- */
-
 import { applyProjectProfilePatch, emptyProjectProfile } from './patch-engine'
 import type { ProjectAssumption, ProjectFact, ProjectPrimitiveValue, ProjectProfile, ProjectProfilePatchOperation } from './types'
-import { BUILDING_ID_IN_KEY, type BuildingInstance, answerKeyFor, buildingNumber, defaultBuildings, modeKeyFor } from './intake-building-keys'
+import { BUILDING_ID_IN_KEY, BUILDING_NAME_FACT, type BuildingInstance, answerKeyFor, buildingNumber, defaultBuildings, modeKeyFor } from './intake-building-keys'
 import { FEDERAL_STATE_TOKENS, type WriteTarget, buildingsFromAnswers, evaluateIntakeCondition, flattenIntakeQuestions, isIntakeAnswerProvided } from './intake-conditions'
-import { applyLegacyAnswerBridges } from './intake-legacy-answers'
+import { applyLegacyAnswerBridges, legacyFactsAnsweredAgain } from './intake-legacy-answers'
+import { encodePointerSegment } from './json-pointer'
 import type { IntakeAnswerMode, ProjectIntakeDefinition, ProjectIntakeQuestion, ProjectIntakeStage } from './intake-types'
 
-/** Resolve the fact/goal base key a question writes to. */
 export function resolveWriteTarget(writesTo: string | undefined): WriteTarget | null {
   if (!writesTo) return null
   const factMatch = writesTo.match(/^\/facts\/([^/]+)/)
@@ -17,14 +13,6 @@ export function resolveWriteTarget(writesTo: string | undefined): WriteTarget | 
   const goalMatch = writesTo.match(/^\/goals\/([^/]+)/)
   if (goalMatch) return { scope: 'goals', key: goalMatch[1] }
   return null
-}
-
-/** Namespace a base storage key with the building/zone instance it belongs to. */
-function instanceStorageKey(baseKey: string, buildingId?: string, zoneKey?: string): string {
-  let key = baseKey
-  if (buildingId) key += `@${buildingId}`
-  if (zoneKey) key += `@${zoneKey}`
-  return key
 }
 
 const NOW_SOURCE = 'onboarding' as const
@@ -35,13 +23,6 @@ interface BuildContext {
   unknowns: string[]
 }
 
-/**
- * Emit the right profile entry for a single answered/-unanswered question,
- * mapping the answer mode onto the three-state profile model:
- *   • confirmed value   → fact
- *   • estimated value   → assumption (unconfirmed)
- *   • open / unanswered → unknown
- */
 function emitAnswer(
   ctx: BuildContext,
   question: ProjectIntakeQuestion,
@@ -75,7 +56,7 @@ function emitAnswer(
     if (mode === 'estimated') {
       ctx.patch.push({
         op: 'add',
-        path: `/assumptions/${encodeKey(storageKey)}`,
+        path: `/assumptions/${encodePointerSegment(storageKey)}`,
         value: {
           value: numeric,
           status: 'unconfirmed',
@@ -90,7 +71,6 @@ function emitAnswer(
     return
   }
 
-  // Plain types.
   if (!isIntakeAnswerProvided(raw)) {
     ctx.unknowns.push(storageKey)
     return
@@ -106,25 +86,16 @@ function addFact(
   value: ProjectPrimitiveValue
 ): void {
   if (target.scope === 'goals') {
-    ctx.patch.push({ op: 'add', path: `/goals/${encodeKey(storageKey)}`, value })
+    ctx.patch.push({ op: 'add', path: `/goals/${encodePointerSegment(storageKey)}`, value })
   } else {
     ctx.patch.push({
       op: 'add',
-      path: `/facts/${encodeKey(storageKey)}`,
+      path: `/facts/${encodePointerSegment(storageKey)}`,
       value: { value, confidence: 'confirmed', source: NOW_SOURCE, updatedAt: ctx.now },
     })
   }
 }
 
-/** JSON-pointer-encode a storage key (the only special char we use is `~`/`/`). */
-function encodeKey(key: string): string {
-  return key.replaceAll('~', '~0').replaceAll('/', '~1')
-}
-
-/**
- * Build a {@link ProjectProfile} from collected intake answers, expanding the
- * building scope over every building and the zone scope over every selected use.
- */
 export function buildIntakeProfile(
   answers: Record<string, ProjectPrimitiveValue>,
   definition: ProjectIntakeDefinition,
@@ -136,8 +107,6 @@ export function buildIntakeProfile(
   const ctx: BuildContext = { now: new Date().toISOString(), patch: [], unknowns: [] }
   const buildings = options?.buildings ?? buildingsFromAnswers(answers)
 
-  // The name may have been captured at project creation; seed it so A1 is never
-  // asked twice, but let an explicit A1 answer (below) override it.
   const projectName = options?.projectName?.trim()
   if (projectName && !isIntakeAnswerProvided(answers['A1'])) {
     ctx.patch.push({
@@ -152,12 +121,11 @@ export function buildIntakeProfile(
     })
   }
 
-  // Record building names so an edit session can rebuild the list.
   if (buildings.length > 1 || buildings[0]?.name !== 'Bauwerk 1') {
     for (const building of buildings) {
       ctx.patch.push({
         op: 'add',
-        path: `/facts/${encodeKey(`building_name@${building.id}`)}`,
+        path: `/facts/${encodePointerSegment(`${BUILDING_NAME_FACT}@${building.id}`)}`,
         value: { value: building.name, confidence: 'confirmed', source: NOW_SOURCE, updatedAt: ctx.now },
       })
     }
@@ -178,15 +146,11 @@ export function buildIntakeProfile(
 
   const federalStatePath = '/facts/federal_state'
 
-  // A patch value is either a bare primitive or a fact envelope
-  // (`{ value, confidence, source, updatedAt }`) depending on which producer
-  // emitted it; both forms have to yield the same token here.
   const unwrapFactValue = (value: unknown): unknown =>
     typeof value === 'object' && value !== null && 'value' in value
       ? (value as { value: unknown }).value
       : value
 
-  // Derive country from federal_state for legacy profiles.
   const hasCountry = ctx.patch.some((p) => p.path === '/facts/country')
   const federalStatePatch = ctx.patch.find((p) => p.path === federalStatePath)
   if (!hasCountry && federalStatePatch) {
@@ -204,7 +168,6 @@ export function buildIntakeProfile(
     }
   }
 
-  // Derive federal_state for non-AT country.
   const countryFact = ctx.patch.find((p) => p.path === '/facts/country')
   const hasFederalState = ctx.patch.some((p) => p.path === federalStatePath)
   const countryValue = unwrapFactValue(countryFact?.value)
@@ -239,10 +202,9 @@ function emitStageForBuilding(
     if (!target) continue
     if (!evaluateIntakeCondition(question, answers, building.id)) continue
     const answerKey = answerKeyFor(question.id, building.id)
-    emitAnswer(ctx, question, answerKey, instanceStorageKey(target.key, building.id), target, answers)
+    emitAnswer(ctx, question, answerKey, answerKeyFor(target.key, building.id), target, answers)
   }
 
-  // Zones: one per selected use in this building's D0.
   if (!stage.zoneDefinitions && !stage.zoneCommon) return
   const selectedUses = answers[answerKeyFor('D0', building.id)]
   if (!Array.isArray(selectedUses)) return
@@ -260,7 +222,7 @@ function emitStageForBuilding(
         ctx,
         question,
         answerKey,
-        instanceStorageKey(target.key, building.id, use),
+        answerKeyFor(target.key, building.id, use),
         target,
         answers
       )
@@ -268,7 +230,6 @@ function emitStageForBuilding(
   }
 }
 
-/** Two profile values are the same when they are equal; a multi-select's order is not part of the answer. */
 function sameProfileValue(a: ProjectPrimitiveValue, b: ProjectPrimitiveValue): boolean {
   if (Array.isArray(a) && Array.isArray(b)) {
     const sortedB = [...b].sort()
@@ -277,15 +238,6 @@ function sameProfileValue(a: ProjectPrimitiveValue, b: ProjectPrimitiveValue): b
   return a === b
 }
 
-/**
- * What a rebuilt entry keeps of what the previous profile knew about its key
- * (ADR-0111): the `evidence` when the value is unchanged, so confirming a
- * suggestion in the wizard keeps the page it was found on, and the
- * `alternatives` a reading found, except one that equals the value now chosen.
- * The wizard builds values without either, so without this a save would erase
- * both. A rebuilt estimate (`onboarding_default`) is the person's own figure
- * and keeps no evidence, only the alternatives.
- */
 function carryOverProvenance<Entry extends ProjectFact | ProjectAssumption>(
   built: Record<string, Entry>,
   previous: ProjectProfile,
@@ -311,22 +263,32 @@ function carryOverProvenance<Entry extends ProjectFact | ProjectAssumption>(
   )
 }
 
-/**
- * Merge a freshly wizard-built profile over the previously stored one so a
- * whole-profile PUT can never destroy knowledge the wizard doesn't own
- * (agent-recorded novel facts/goals/unknowns, assumptions).
- *
- * Intake-owned keys are matched by their base key ignoring any `@bldgN` / `@zone`
- * suffix, so every scope instance the wizard produced is treated as wizard-owned.
- */
+function withoutRemovedBuildings(profile: ProjectProfile, buildings: readonly BuildingInstance[]): ProjectProfile {
+  const kept = new Set(buildings.map((building) => building.id))
+  const stays = (key: string): boolean => {
+    const buildingId = key.match(BUILDING_ID_IN_KEY)?.[1]
+    return buildingId === undefined || kept.has(buildingId)
+  }
+  const staying = <T>(entries: Record<string, T>): Record<string, T> =>
+    Object.fromEntries(Object.entries(entries).filter(([key]) => stays(key)))
+  return {
+    facts: staying(profile.facts),
+    goals: staying(profile.goals),
+    unknowns: profile.unknowns.filter(stays),
+    assumptions: staying(profile.assumptions),
+  }
+}
+
 export function mergeIntakeProfile(
   built: ProjectProfile,
-  previous: ProjectProfile | null | undefined,
-  definition: ProjectIntakeDefinition
+  stored: ProjectProfile | null | undefined,
+  definition: ProjectIntakeDefinition,
+  options?: { buildings?: readonly BuildingInstance[] }
 ): ProjectProfile {
-  if (!previous) return built
+  if (!stored) return built
+  const previous = options?.buildings ? withoutRemovedBuildings(stored, options.buildings) : stored
 
-  const intakeFactBaseKeys = new Set<string>(['project_name', 'building_name'])
+  const intakeFactBaseKeys = new Set<string>(['project_name', BUILDING_NAME_FACT])
   const intakeGoalBaseKeys = new Set<string>()
   for (const question of flattenIntakeQuestions(definition)) {
     const target = resolveWriteTarget(question.writesTo)
@@ -337,28 +299,36 @@ export function mergeIntakeProfile(
   const isIntakeFact = (key: string) => intakeFactBaseKeys.has(baseKeyOf(key))
   const isIntakeGoal = (key: string) => intakeGoalBaseKeys.has(baseKeyOf(key))
 
+  const answeredAgain = legacyFactsAnsweredAgain(previous, built)
   const facts = {
-    ...Object.fromEntries(Object.entries(previous.facts).filter(([key]) => !isIntakeFact(key))),
+    ...Object.fromEntries(Object.entries(previous.facts).filter(([key]) => !isIntakeFact(key) && !answeredAgain.has(key))),
     ...carryOverProvenance(built.facts, previous, { evidence: true }),
   }
   const goals = {
     ...Object.fromEntries(Object.entries(previous.goals).filter(([key]) => !isIntakeGoal(key))),
     ...built.goals,
   }
+  const estimatedAsBefore = (key: string): boolean => {
+    const before = previous.assumptions[key]
+    const now = built.assumptions[key]
+    return before !== undefined && now !== undefined && sameProfileValue(before.value, now.value)
+  }
   const assumptions = {
     ...Object.fromEntries(
       Object.entries(previous.assumptions).filter(
         ([key, assumption]) =>
-          // A reading's suggestion is not the wizard's to delete: it stays unless
-          // this save answers the key (a fact) or estimates it (an assumption).
-          // Everything else under an intake key is the wizard's own and is rebuilt.
           (!isIntakeFact(key) && !isIntakeGoal(key)) ||
+          estimatedAsBefore(key) ||
           (assumption.source === 'agent_suggested' &&
             !(key in built.facts) &&
             !(key in built.assumptions))
       )
     ),
-    ...carryOverProvenance(built.assumptions, previous, { evidence: false }),
+    ...carryOverProvenance(
+      Object.fromEntries(Object.entries(built.assumptions).filter(([key]) => !estimatedAsBefore(key))),
+      previous,
+      { evidence: false }
+    ),
   }
 
   const unknowns = [...built.unknowns]
@@ -372,10 +342,6 @@ export function mergeIntakeProfile(
   return { facts, goals, unknowns, assumptions }
 }
 
-/**
- * Reverse of {@link buildIntakeProfile}: seed wizard answers (and the building
- * list) from an already-saved profile so re-entering intake opens prefilled.
- */
 export function answersFromProfile(
   profile: ProjectProfile,
   definition: ProjectIntakeDefinition
@@ -385,7 +351,6 @@ export function answersFromProfile(
 } {
   const answers: Record<string, ProjectPrimitiveValue> = {}
 
-  // Rebuild the building list from stored building_name facts / suffixed keys.
   const foundIds = new Set<string>()
   const collectId = (key: string) => {
     const m = key.match(BUILDING_ID_IN_KEY)
@@ -400,7 +365,7 @@ export function answersFromProfile(
       : [...foundIds]
           .sort((a, b) => buildingNumber(a) - buildingNumber(b))
           .map((id, i) => {
-            const stored = profile.facts[`building_name@${id}`]?.value
+            const stored = profile.facts[`${BUILDING_NAME_FACT}@${id}`]?.value
             return { id, name: typeof stored === 'string' && stored ? stored : `Bauwerk ${i + 1}` }
           })
 
@@ -408,7 +373,6 @@ export function answersFromProfile(
     const target = resolveWriteTarget(question.writesTo)
     if (!target) return
 
-    // number_tri: fact → wert, assumption → geschaetzt, unknown → offen.
     if (question.type === 'number_tri') {
       const fact = profile.facts[storageKey]
       const assumption = profile.assumptions[storageKey]
@@ -424,7 +388,6 @@ export function answersFromProfile(
       return
     }
 
-    // yes_no_open: boolean fact → ja/nein, unknown → offen.
     if (question.type === 'yes_no_open') {
       const fact = profile.facts[storageKey]
       if (fact !== undefined && typeof fact.value === 'boolean') {
@@ -454,7 +417,7 @@ export function answersFromProfile(
       for (const building of buildings) {
         for (const q of stage.questions) {
           const target = resolveWriteTarget(q.writesTo)
-          if (target) readInto(q, answerKeyFor(q.id, building.id), instanceStorageKey(target.key, building.id))
+          if (target) readInto(q, answerKeyFor(q.id, building.id), answerKeyFor(target.key, building.id))
         }
         const uses = answers[answerKeyFor('D0', building.id)]
         if (Array.isArray(uses)) {
@@ -469,7 +432,7 @@ export function answersFromProfile(
                 readInto(
                   q,
                   answerKeyFor(q.id, building.id, use),
-                  instanceStorageKey(target.key, building.id, use)
+                  answerKeyFor(target.key, building.id, use)
                 )
             }
           }

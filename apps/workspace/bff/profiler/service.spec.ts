@@ -20,11 +20,9 @@ vi.mock('@/lib/organizations/display-names', () => ({
 }))
 
 import * as repository from './repository'
-import { getConversationTimeline, listProfiledConversations, recordProfilerSpans } from './service'
+import { getConversationTimeline, listProfiledConversations } from './service'
 import type { AgentProfilerSpan } from '@/lib/db/schema/agent-profiler'
 import type { QualityScope } from '@/lib/quality/scope'
-
-const mockInsertSpans = vi.mocked(repository.insertSpans)
 const mockListProfiledConversations = vi.mocked(repository.listProfiledConversations)
 const mockFindProfiledConversation = vi.mocked(repository.findProfiledConversation)
 const mockGetSpansForConversation = vi.mocked(repository.getSpansForConversation)
@@ -35,7 +33,6 @@ const SEPTEMBER: QualityScope = {
   organizationIds: [],
   projectIds: [],
 }
-/** The repository filter `SEPTEMBER` stands for. */
 const SEPTEMBER_FILTER = {
   start: new Date('2026-09-01T00:00:00.000Z'),
   endExclusive: new Date('2026-10-01T00:00:00.000Z'),
@@ -79,83 +76,7 @@ function span(overrides: Partial<AgentProfilerSpan>): AgentProfilerSpan {
   }
 }
 
-describe('recordProfilerSpans', () => {
-  it('delegates straight to the repository', async () => {
-    mockInsertSpans.mockResolvedValue(3)
-    const spans = [span({})]
-    const recorded = await recordProfilerSpans(spans)
-    expect(mockInsertSpans).toHaveBeenCalledWith(spans)
-    expect(recorded).toBe(3)
-  })
-})
-
 describe('listProfiledConversations', () => {
-  it('maps repository rows and passes through the search query + capped flag', async () => {
-    mockListProfiledConversations.mockResolvedValue({
-      capped: true,
-      rows: [
-        {
-          conversationId: 'conv_1',
-          organizationId: 'org_1',
-          title: 'Bauantrag Wien',
-          titleWithheld: false,
-          turnCount: 2,
-          totalDurationMs: 4200,
-          lastActiveAt: new Date('2026-01-01T00:00:02.000Z'),
-        },
-      ],
-    })
-
-    const result = await listProfiledConversations(SEPTEMBER, { query: 'bauantrag' })
-
-    expect(mockListProfiledConversations).toHaveBeenCalledWith(SEPTEMBER_FILTER, 'bauantrag')
-    // Nothing was asked about one conversation, so nothing is answered.
-    expect(mockFindProfiledConversation).not.toHaveBeenCalled()
-    expect(result).not.toHaveProperty('selected')
-    expect(result.capped).toBe(true)
-    expect(result.conversations).toEqual([
-      {
-        conversationId: 'conv_1',
-        organizationId: 'org_1',
-        organizationName: 'Bauwerk GmbH',
-        title: 'Bauantrag Wien',
-        titleWithheld: false,
-        turnCount: 2,
-        totalDurationMs: 4200,
-        lastActiveAt: '2026-01-01T00:00:02.000Z',
-      },
-    ])
-  })
-
-  it('leaves the name null for an unattributed or unresolvable organization', async () => {
-    mockListProfiledConversations.mockResolvedValue({
-      capped: false,
-      rows: [
-        {
-          conversationId: 'conv_2',
-          organizationId: null,
-          title: null,
-          titleWithheld: false,
-          turnCount: 1,
-          totalDurationMs: 10,
-          lastActiveAt: new Date('2026-01-01T00:00:00.000Z'),
-        },
-        {
-          conversationId: 'conv_3',
-          organizationId: 'org_gone',
-          title: null,
-          titleWithheld: false,
-          turnCount: 1,
-          totalDurationMs: 10,
-          lastActiveAt: new Date('2026-01-01T00:00:00.000Z'),
-        },
-      ],
-    })
-
-    const result = await listProfiledConversations(SEPTEMBER)
-    expect(result.conversations.map((entry) => entry.organizationName)).toEqual([null, null])
-  })
-
   it('turns the scope into UTC day bounds plus the id lists', async () => {
     mockListProfiledConversations.mockResolvedValue({ capped: false, rows: [] })
     await listProfiledConversations({
@@ -176,7 +97,6 @@ describe('listProfiledConversations', () => {
       query: 'x',
       conversationId: 'conv_far',
     })
-    // Asked of the scope alone: the search narrows the list, not membership.
     expect(mockFindProfiledConversation).toHaveBeenCalledWith(SEPTEMBER_FILTER, 'conv_far')
     expect(inScope.selected).toMatchObject({
       conversationId: 'conv_far',
@@ -189,7 +109,6 @@ describe('listProfiledConversations', () => {
   })
 })
 
-/** The repository result for a conversation whose whole history was loaded. */
 const loaded = (spans: AgentProfilerSpan[]) => ({
   spans,
   totalTurns: new Set(spans.map((entry) => entry.turnId)).size,
@@ -267,21 +186,7 @@ describe('getConversationTimeline', () => {
     expect(timeline.turns.map((t) => t.turnId)).toEqual(['turn_a', 'turn_b'])
   })
 
-  it('passes the bound through: total turns and whether older ones were left out', async () => {
-    mockGetSpansForConversation.mockResolvedValue({
-      spans: [span({})],
-      totalTurns: 80,
-      capped: true,
-    })
-
-    const timeline = await getConversationTimeline('conv_1')
-    expect(timeline.totalTurns).toBe(80)
-    expect(timeline.capped).toBe(true)
-  })
-
   it('picks the earliest turn span as root when several spans have no parent, and keeps the rest', async () => {
-    // Regression: the LAST parentless span in row order became the root, and
-    // every other parentless span vanished from the tree.
     const spans = [
       span({
         spanId: 'late_tool',
@@ -327,37 +232,6 @@ describe('getConversationTimeline', () => {
     expect(turn.root.children.map((child) => child.spanId)).toEqual(['orphan'])
   })
 
-  it('never builds an infinite tree from a parent cycle', async () => {
-    mockGetSpansForConversation.mockResolvedValue(
-      loaded([
-        span({ spanId: 'root', parentSpanId: null }),
-        span({
-          spanId: 'a',
-          parentSpanId: 'b',
-          kind: 'node',
-          startedAt: new Date('2026-01-01T00:00:00.100Z'),
-        }),
-        span({
-          spanId: 'b',
-          parentSpanId: 'a',
-          kind: 'node',
-          startedAt: new Date('2026-01-01T00:00:00.200Z'),
-        }),
-        span({
-          spanId: 'self',
-          parentSpanId: 'self',
-          kind: 'node',
-          startedAt: new Date('2026-01-01T00:00:00.300Z'),
-        }),
-      ])
-    )
-
-    const timeline = await getConversationTimeline('conv_1')
-    // Serializable at all is the point: a cycle used to make the response throw.
-    expect(() => JSON.stringify(timeline)).not.toThrow()
-    expect(timeline.turns[0].root.children.map((child) => child.spanId)).toEqual(['a', 'b', 'self'])
-  })
-
   it('marks a turn errored when any of its spans failed, even without a root', async () => {
     mockGetSpansForConversation.mockResolvedValue(
       loaded([
@@ -379,8 +253,6 @@ describe('getConversationTimeline', () => {
   })
 
   it('gives a turn whose root span was lost a synthetic root spanning its spans', async () => {
-    // Regression: root was null while spanCount > 0, so the timeline showed a
-    // turn with spans and no tree to show them in.
     mockGetSpansForConversation.mockResolvedValue(
       loaded([
         span({

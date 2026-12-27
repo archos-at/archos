@@ -1,92 +1,116 @@
-/**
- * The last step of an upload: record the document, or take the bytes back.
- *
- * Its own module because both upload paths — project documents and the Archiv —
- * need exactly this sequence, and because it is the one place that knows the
- * object and the row can disagree. Putting it in `./service` would drag the S3
- * client into a module the upload hot path imports for quota arithmetic; putting
- * it in either upload path would mean two copies of a compensating delete.
- *
- * ## The invariant it maintains
- *
- * A `documents` row implies its object exists. That is what every read path
- * assumes, and it is why the object is written first and the row second.
- *
- * The cost of that order is this module: admission can refuse AFTER the bytes
- * have landed, and a refused upload must not leave an object nothing references.
- * An orphan there is worse than it sounds — it is invisible to the UI, invisible
- * to the quota ledger (which counts rows), and findable only by a bucket-wide
- * sweep — so the delete is not tidiness, it is the difference between a bounded
- * failure and a slow leak.
- *
- * The delete is best-effort by necessity: if it fails there is nothing useful
- * left to do, since the caller is already reporting the refusal. It is logged
- * with enough to find the object and nothing that identifies a person.
- */
-
 import 'server-only'
+import { InsufficientStorageError, PayloadTooLargeError } from '@/lib/api/errors'
+import { bestEffort } from '@/lib/best-effort'
 import type { NewDocument } from '@/lib/db/schema/documents'
-import { discardObject } from './discard'
-import { admitDocumentWithinQuota, admitReplacementWithinQuota } from './service'
+import { insertDocument } from '@/lib/documents/repository'
+import { documentShelf } from '@/lib/documents/shelf'
+import { publishShelfChanged } from '@/lib/documents/shelf-live'
+import { files, FilesRefusal } from '@/lib/files/client'
+import { homeOf, type Housed } from '@/lib/files/home'
+import type { FilesFile } from '@/lib/files-contract/types.generated'
+import { getStorageQuotaBytes, STORAGE_QUOTA_EXCEEDED_MESSAGE } from './service'
 
-/**
- * Insert the row if the organization has room, and delete the object if it does
- * not.
- *
- * Throws whatever admission threw — `InsufficientStorageError` on a refusal — so
- * the caller's error handling is unchanged from when the quota was checked before
- * the upload.
- *
- * The discard is on ANY failure of the insert, not only on a quota refusal, and
- * that breadth is depended on rather than incidental. `fileGeneratedDocument`
- * loses an idempotency race as a `23505` from this insert (migration 0064's
- * unique index): the losing caller has already PUT an object under its OWN
- * document id, so if the discard only covered refusals those bytes would stay
- * behind with no row pointing at them — invisible to the UI and to the quota
- * ledger, exactly the orphan this module exists to prevent.
- */
-export async function admitOrDiscard(
-  bucket: string,
-  storageKey: string,
-  values: NewDocument,
-): Promise<void> {
+export interface StoredFile {
+  fileId: string
+  fileSize: number
+  contentHash: string
+  contentType: string
+}
+
+export const UNKNOWN_CONTENT_TYPE = 'application/octet-stream'
+
+export function contentHashOf(sha256: string): string {
+  return `sha256:${sha256}`
+}
+
+function storedAs(file: FilesFile): StoredFile {
+  return { fileId: file.id, fileSize: file.size, contentHash: contentHashOf(file.sha256), contentType: file.media }
+}
+
+async function admitted(
+  stored: (limit: number | undefined) => Promise<FilesFile>,
+  organizationId: string,
+  requestedBytes: number,
+  releasedBytes = 0,
+): Promise<StoredFile> {
+  const quotaBytes = await getStorageQuotaBytes(organizationId)
   try {
-    await admitDocumentWithinQuota(values)
+    return storedAs(await stored(quotaBytes === null ? undefined : quotaBytes + releasedBytes))
   } catch (error) {
-    await discardObject(bucket, storageKey)
+    if (!(error instanceof FilesRefusal)) throw error
+    if (error.refused.error === 'over_limit') {
+      throw new InsufficientStorageError(STORAGE_QUOTA_EXCEEDED_MESSAGE, {
+        quotaBytes: quotaBytes ?? 0,
+        usedBytes: error.refused.used ?? 0,
+        requestedBytes,
+      })
+    }
+    if (error.refused.error === 'too_large') throw new PayloadTooLargeError()
     throw error
   }
 }
 
-/**
- * The replace-path twin of {@link admitOrDiscard}.
- *
- * Same compensation on refusal, for the same reason: the object is already
- * written, and the row was not changed, so nothing will ever reference those
- * bytes again. The difference is which object gets discarded — on refusal the
- * NEW one, because the old row still points at the old key.
- */
-export async function admitReplacementOrDiscard(
-  bucket: string,
-  storageKey: string,
+export function storeFile(
   organizationId: string,
-  documentId: string,
-  next: {
-    storageKey: string
-    storageBucket: string | null
-    fileSize: number
-    contentType: string | null
-    contentHash: string | null
-    folderId: string | null
-    createdBy: string
-    /** The upload gesture these bytes came in with (migration 0110), or null. */
-    uploadBatchId?: string | null
-  },
-): Promise<void> {
+  housed: Housed,
+  bytes: { body: Blob | Uint8Array; contentType: string | null },
+  replacing: { releasedBytes: number } = { releasedBytes: 0 },
+): Promise<StoredFile> {
+  const length = bytes.body instanceof Blob ? bytes.body.size : bytes.body.byteLength
+  return admitted(
+    (limit) =>
+      files.upload(organizationId, crypto.randomUUID(), {
+        home: homeOf(housed),
+        limit,
+        contentType: bytes.contentType ?? UNKNOWN_CONTENT_TYPE,
+        body: bytes.body instanceof Blob ? bytes.body : new Uint8Array(bytes.body),
+      }),
+    organizationId,
+    length,
+    replacing.releasedBytes,
+  )
+}
+
+export function stageFile(
+  organizationId: string,
+  id: string,
+  home: string,
+  bytes: { body: ReadableStream<Uint8Array>; length: number; contentType: string },
+): Promise<StoredFile> {
+  return admitted(
+    (limit) => files.upload(organizationId, id, { home, limit, contentType: bytes.contentType, body: bytes.body, length: bytes.length }),
+    organizationId,
+    bytes.length,
+  )
+}
+
+export function copyFile(organizationId: string, housed: Housed, source: { fileId: string; fileSize: number }): Promise<StoredFile> {
+  return admitted(
+    (limit) => files.copy(organizationId, crypto.randomUUID(), { from: source.fileId, home: homeOf(housed), limit }),
+    organizationId,
+    source.fileSize,
+  )
+}
+
+export async function forgetFile(organizationId: string, fileId: string): Promise<void> {
+  await bestEffort(`forgetting file ${fileId}, which no row names`, () => files.forgetFile(organizationId, fileId))
+}
+
+export type AdmittedDocument = NewDocument & { fileId: string }
+
+export async function admitDocument(values: AdmittedDocument): Promise<void> {
+  await insertDocument(values)
+  publishShelfChanged(
+    values.organizationId,
+    documentShelf({ scope: values.scope, projectId: values.projectId ?? null, ownerUserId: values.ownerUserId ?? null }),
+  )
+}
+
+export async function admitOrForget(values: AdmittedDocument): Promise<void> {
   try {
-    await admitReplacementWithinQuota(organizationId, documentId, next)
+    await admitDocument(values)
   } catch (error) {
-    await discardObject(bucket, storageKey)
+    await forgetFile(values.organizationId, values.fileId)
     throw error
   }
 }

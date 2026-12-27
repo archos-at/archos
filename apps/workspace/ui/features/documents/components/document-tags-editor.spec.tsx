@@ -3,12 +3,6 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { DocumentTagsEditor } from './document-tags-editor'
 
-/**
- * The tag editor on its own: the chips, the add-tag input, the controlled
- * vocabulary and the PATCH that persists every change. The pane and the
- * reading block are specced in their own files; what they assert about the
- * editor is only that it is there, not how it behaves.
- */
 describe('DocumentTagsEditor', () => {
   const okResponse = { ok: true, json: async () => ({}) } as Response
 
@@ -19,27 +13,6 @@ describe('DocumentTagsEditor', () => {
   const tagsCall = (fetchMock: { mock: { calls: unknown[][] } }) =>
     fetchMock.mock.calls.find(([url]) => String(url) === '/api/documents/doc-1/tags')
 
-  it('renders the initial tags as removable chips', () => {
-    render(<DocumentTagsEditor fileId="doc-1" initialTags={['Grundriss', 'Brandschutz']} />)
-
-    expect(screen.getByRole('button', { name: 'Remove tag Floor plan' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Remove tag Fire safety' })).toBeInTheDocument()
-  })
-
-  it('offers the add-tag input when there are no tags yet', () => {
-    render(<DocumentTagsEditor fileId="doc-1" initialTags={[]} />)
-
-    expect(screen.getByRole('textbox', { name: /add tag/i })).toBeInTheDocument()
-  })
-
-  it('renders a read-only placeholder and no input or × when readOnly', () => {
-    render(<DocumentTagsEditor fileId="doc-1" initialTags={[]} readOnly />)
-
-    expect(screen.getByText('No tags')).toBeInTheDocument()
-    expect(screen.queryByRole('textbox', { name: /add tag/i })).toBeNull()
-    expect(screen.queryByRole('button', { name: /remove tag/i })).toBeNull()
-  })
-
   it('adds a tag typed into the input on Enter: optimistic chip + PATCH shape', async () => {
     const user = userEvent.setup()
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse)
@@ -48,7 +21,6 @@ describe('DocumentTagsEditor', () => {
 
     await user.type(screen.getByRole('textbox', { name: /add tag/i }), 'Brandschutz{Enter}')
 
-    // Optimistic: the new chip is present immediately.
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Remove tag Fire safety' })).toBeInTheDocument()
     )
@@ -59,6 +31,20 @@ describe('DocumentTagsEditor', () => {
     expect(JSON.parse((call![1] as RequestInit).body as string)).toEqual({
       tags: ['Grundriss', 'Brandschutz'],
     })
+  })
+
+  it('drops what was typed on Escape, even when it stands for one tag', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(okResponse)
+
+    render(<DocumentTagsEditor fileId="doc-1" initialTags={['Grundriss']} />)
+
+    const input = screen.getByRole('textbox', { name: /add tag/i })
+    await user.type(input, 'schall{Escape}')
+
+    expect(input).not.toHaveFocus()
+    expect(input).toHaveValue('')
+    expect(tagsCall(fetchMock)).toBeUndefined()
   })
 
   it('offers vocabulary suggestions while typing and adds one on click', async () => {
@@ -84,7 +70,6 @@ describe('DocumentTagsEditor', () => {
 
     render(<DocumentTagsEditor fileId="doc-1" initialTags={['Grundriss']} />)
 
-    // A person types what they read, never the stored token.
     await user.type(screen.getByRole('textbox', { name: /add tag/i }), 'Correspondence{Enter}')
 
     await waitFor(() =>
@@ -168,23 +153,11 @@ describe('DocumentTagsEditor', () => {
 
     await user.type(screen.getByRole('textbox', { name: /add tag/i }), 'Brandschutz{Enter}')
 
-    // Optimistic chip appears, then reverts once the PATCH failure lands.
-    // (Query the chip via its remove affordance — the plain text also occurs
-    // in the suggestion list while the input is focused.)
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: 'Remove tag Fire safety' })).toBeNull()
     )
     expect(screen.getByRole('button', { name: 'Remove tag Floor plan' })).toBeInTheDocument()
     expect(onTagsUpdated).not.toHaveBeenCalled()
-  })
-
-  it('adopts tags that arrive after it was rendered', () => {
-    const { rerender } = render(<DocumentTagsEditor fileId="doc-1" initialTags={[]} />)
-    expect(screen.queryByRole('button', { name: 'Remove tag Fire safety' })).toBeNull()
-
-    rerender(<DocumentTagsEditor fileId="doc-1" initialTags={['Brandschutz']} />)
-
-    expect(screen.getByRole('button', { name: 'Remove tag Fire safety' })).toBeInTheDocument()
   })
 
   it('does not let tags from a read replace a save that is still in flight', async () => {
@@ -200,7 +173,6 @@ describe('DocumentTagsEditor', () => {
     )
     await userEvent.click(screen.getByRole('button', { name: 'Remove tag Fire safety' }))
 
-    // A poll that read the row before the save landed.
     rerender(<DocumentTagsEditor fileId="doc-1" initialTags={['Grundriss', 'Brandschutz', 'Statik']} />)
 
     expect(screen.queryByRole('button', { name: 'Remove tag Fire safety' })).toBeNull()

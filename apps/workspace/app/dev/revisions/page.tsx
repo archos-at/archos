@@ -1,33 +1,5 @@
 'use client'
 
-/**
- * Dev preview for „Fassungen und Freigabe", the one section that says what a
- * document has been and where it stands now, framed at the rail's REAL width:
- * a 280px rail with p-4 on the sunken surface, so 248px of content. (A wider
- * card frame once hid every wrap the real rail has.)
- *
- * One block per question a reader arrives with:
- *
- *  - plain:      a single upload. No state word, no track: nobody approved it.
- *  - same:       three uploads under one name, numbered Fassung 3, 2, 1.
- *  - cross:      Index C with Index B and A linked under other names.
- *  - mixed:      both histories at once, merged by date.
- *  - review:     a report in review while Fassung 1 stays published; the
- *                round was sent to Sabine Gruber.
- *  - changes:    changes requested, with the reviewer's words.
- *  - replaced:   an older Fassung, opened: the newer document is the top row.
- *  - suggestion: Piloti's suggestion that this replaces another.
- *  - long:       long file names, middle-truncated; approved, waiting to be
- *                published.
- *
- * `?state=<id>` shows one block, for captures; `?open=1` opens the sections
- * that are shut at rest; `?locale=en` renders English.
- *
- * The section takes its client as a prop, so this page needs no backend. The
- * buttons that call the real routes (linking, deciding) fail here. 404s outside
- * development.
- */
-
 import type { JSX, ReactNode } from 'react'
 import { Suspense, useEffect } from 'react'
 import { notFound, useSearchParams } from 'next/navigation'
@@ -44,7 +16,6 @@ const MARKUS = 'user_markus'
 const SABINE = 'user_sabine'
 const CLARA = 'user_clara'
 const ME = 'user_me'
-/** What the listing resolves for the people who acted (`DocumentVersionListResponse.people`). */
 const PEOPLE = [
   { userId: ANNA, name: 'Anna Berger' },
   { userId: MARKUS, name: 'Markus Feld' },
@@ -84,7 +55,6 @@ function version(
   }
 }
 
-/** A person's upload, as the server stores it: born published, approved by nobody (migration 0137). */
 function upload(documentId: string, versionNumber: number, createdAt: string, by: string, state: DocumentVersionState = 'published') {
   return version(documentId, versionNumber, state, createdAt, {
     createdBy: by,
@@ -114,10 +84,13 @@ function fixtureClient(
     forkDraft: refuse,
     replaceContent: refuse,
     submit: refuse,
+    withdraw: refuse,
     approve: refuse,
     requestChanges: refuse,
     reject: refuse,
-    publish: refuse,
+    discard: refuse,
+    file: refuse,
+    restore: refuse,
     archive: refuse,
     diff: refuse,
   } as DocumentLifecycleClient
@@ -130,7 +103,7 @@ function file(id: string, filename: string, overrides: Partial<FileItem> = {}): 
     displayName: null,
     fileSize: 2_400_000,
     contentType: 'application/pdf',
-    status: 'ready',
+    status: 'completed',
     folderId: null,
     createdAt: '2026-09-02T07:30:00.000Z',
     errorMessage: null,
@@ -188,6 +161,27 @@ const BLOCKS: readonly Block[] = [
         canManage
         viewer={WRITER}
         client={fixtureClient('doc_plain', [upload('doc_plain', 1, '2026-09-02T07:30:00Z', ANNA)])}
+      />
+    ),
+  },
+  {
+    id: 'copied',
+    title: 'Ein Modell, das von selbst aus Archicad kommt',
+    note: 'Niemand lädt hier hoch: Jede Fassung sagt, aus wessen Archicad sie kommt und wann. Die neueste ist aktuell, sobald das Gebäude gelesen ist.',
+    render: () => (
+      <DocumentRevisions
+        file={file('doc_model', 'Lindengasse_12_v29.ifc', { status: 'processing', inFlight: { stage: 'model-read' }, versionCount: 3 })}
+        viewer={WRITER}
+        canManage
+        client={fixtureClient(
+          'doc_model',
+          [
+            { ...upload('doc_model', 3, '2026-12-22T12:22:09.000Z', ANNA), copiedAt: '2026-12-22T12:22:00.000Z' },
+            { ...upload('doc_model', 2, '2026-12-22T12:20:09.000Z', ME, 'superseded'), copiedAt: '2026-12-22T12:20:00.000Z' },
+            upload('doc_model', 1, '2026-12-22T09:05:00.000Z', MARKUS, 'superseded'),
+          ],
+          { publishedVersionId: 'doc_model_v3' },
+        )}
       />
     ),
   },
@@ -365,13 +359,15 @@ const BLOCKS: readonly Block[] = [
           canManage
           viewer={WRITER}
           client={fixtureClient('doc_long', [
-            version('doc_long', 1, 'approved', '2026-08-14T08:00:00Z', {
+            version('doc_long', 1, 'published', '2026-08-14T08:00:00Z', {
               submittedBy: ANNA,
               submittedAt: '2026-08-14T09:00:00Z',
               reviewedBy: MARKUS,
               reviewedAt: '2026-08-15T10:00:00Z',
               approvedBy: MARKUS,
               approvedAt: '2026-08-15T10:00:00Z',
+              publishedBy: MARKUS,
+              publishedAt: '2026-08-15T10:00:00Z',
             }),
           ])}
           onOpenDocument={() => undefined}
@@ -394,7 +390,6 @@ function Frame({ block }: { block: Block }): JSX.Element {
   )
 }
 
-/** Opens the sections that are shut at rest, once, so a capture shows the timeline. */
 function OpenShut({ enabled }: { enabled: boolean }): null {
   useEffect(() => {
     if (!enabled) return
@@ -418,7 +413,7 @@ function RevisionsPreview(): JSX.Element {
   const locale = params?.get('locale') === 'en' ? 'en' : 'de'
 
   return (
-    <I18nProvider key={locale} initialLocale={locale} fixedLocale>
+    <I18nProvider key={locale} initialLocale={locale}>
       <OpenShut enabled={params?.get('open') === '1'} />
       <main className="bg-background min-h-dvh">
         <div className="mx-auto flex w-full max-w-6xl flex-col gap-10 px-4 py-8 sm:px-6">
@@ -443,7 +438,6 @@ export default function RevisionsDevPage(): JSX.Element {
   if (process.env.NODE_ENV !== 'development') {
     notFound()
   }
-  // `useSearchParams` needs a Suspense boundary in the app router.
   return (
     <Suspense fallback={<div />}>
       <RevisionsPreview />

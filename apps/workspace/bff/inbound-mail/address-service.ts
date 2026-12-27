@@ -1,24 +1,7 @@
 import 'server-only'
-/**
- * A project's mail address, as a person reads and manages it (ADR-0138,
- * DECISION §7): `inbound-mail-address-{get,create,delete,rotate}`.
- *
- * **Reading never mints.** The PR this ports minted an address on the first
- * read, so a read wrote, an agent listing projects would give each one an
- * address, and an address existed nobody had decided to publish. Here a
- * project has an address only after its manager created one; the read says
- * `none` until then.
- *
- * Creating is idempotent (the active address, if there is one), replacing
- * revokes the old address at once and ends every follow on the project
- * (D31: whoever learned the old address could otherwise keep writing into a
- * followed thread), switching off revokes it and ends the follows too. The
- * rows are history: DELETE is not the app's (migration 0196), a token is never
- * minted twice, and a revoked address answers like one never minted.
- */
 
 import { captureServer } from '@/lib/analytics/posthog-server'
-import { ConflictError, NotFoundError } from '@/lib/api/errors'
+import { BadRequestError, ConflictError, NotFoundError } from '@/lib/api/errors'
 import { recordAuditEventAfterCommit } from '@/lib/audit/after-commit'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { InboundMailAddressRow } from '@/lib/db/schema/inbound-mail'
@@ -26,9 +9,10 @@ import { publishProjectChanged } from '@/lib/realtime/door-events'
 import { findProjectInOrg } from '@/lib/projects/repository'
 import { managesProject, requireAddressManager, requireMailReviewer } from './access'
 import { formatInboundAddress, inboundMailDomain, mintToken, projectSlug } from './address'
-import { settleFollowExpiring } from './announce'
+import { announceFollowsEnded, settleFollowExpiring } from './announce'
 import { auditFollowsEnded } from './audit'
 import { refusal } from './decision'
+import { forwardingAddressesOf, forwardingListProblem, type InboundMailForwardedFromBody } from './forwarding-addresses'
 import type { InboundMailAddressView } from './inbound-mail-wire'
 import {
   addressActivity,
@@ -36,22 +20,20 @@ import {
   insertAddress,
   ownDomainVerifiedShare,
   replaceAddress,
+  setForwardedFrom,
   switchOffAddress,
   type AddressChange,
   type NewAddress,
 } from './repository'
 
-/** Mints tried before giving up: 60 bits make one collision unlikely, three vanishingly so. */
 const MINT_ATTEMPTS = 3
 
-/** The deployment's inbound domain, or the refusal a write gets when it receives no mail. */
 function requireDomain(): string {
   const domain = inboundMailDomain()
   if (!domain) throw refusal('mail_not_received_here', 'This deployment receives no mail, so a project cannot have an address')
   return domain
 }
 
-/** The project's address as `inbound-mail-address-get` answers it. */
 async function addressView(session: AuthorizedSession, projectId: string): Promise<InboundMailAddressView> {
   const domain = inboundMailDomain()
   const [active, activity, share, canManage] = await Promise.all([
@@ -65,18 +47,18 @@ async function addressView(session: AuthorizedSession, projectId: string): Promi
     address: domain && active ? formatInboundAddress(active.slug, active.token, domain) : null,
     canManage,
     lastReceivedAt: activity.lastReceivedAt?.toISOString() ?? null,
+    receivedCount: activity.received,
     droppedLast30Days: activity.droppedLast30Days,
     ownDomainVerifiedShare: share,
+    forwardedFrom: domain && active ? active.forwardedFrom : [],
   }
 }
 
-/** The project's address (`inbound-mail-address-get`). Whoever reviews the project's mail may read it; it never mints one. */
 export async function getInboundMailAddress(session: AuthorizedSession, projectId: string): Promise<InboundMailAddressView> {
   await requireMailReviewer(session, projectId)
   return addressView(session, projectId)
 }
 
-/** A new address's row, as `session` mints it for the project. */
 async function newAddress(session: AuthorizedSession, projectId: string): Promise<NewAddress> {
   const project = await findProjectInOrg(projectId, session.organizationId)
   if (!project) throw new NotFoundError()
@@ -91,10 +73,10 @@ async function newAddress(session: AuthorizedSession, projectId: string): Promis
 
 function auditAddress(
   session: AuthorizedSession,
-  action: 'inbound_mail_address.created' | 'inbound_mail_address.rotated' | 'inbound_mail_address.deleted',
+  action: 'inbound_mail_address.created' | 'inbound_mail_address.rotated' | 'inbound_mail_address.deleted' | 'inbound_mail_address.forwards_changed',
   addressId: string,
   projectId: string,
-  extra: { previousAddressId?: string; followsEnded?: number } = {},
+  extra: { previousAddressId?: string; followsEnded?: number; forwards?: number } = {},
 ): void {
   recordAuditEventAfterCommit({
     action,
@@ -107,39 +89,33 @@ function auditAddress(
   })
 }
 
-/**
- * Give the project an address (`inbound-mail-address-create`, `project:manage`).
- * Idempotent: a project that has one answers it unchanged, and two creates
- * racing both answer the one that won.
- */
-export async function createInboundMailAddress(session: AuthorizedSession, projectId: string): Promise<InboundMailAddressView> {
+export async function createInboundMailAddress(
+  session: AuthorizedSession,
+  projectId: string,
+): Promise<InboundMailAddressView & { created: boolean }> {
   await requireAddressManager(session, projectId)
   requireDomain()
-  if (await findActiveAddress(projectId)) return addressView(session, projectId)
+  if (await findActiveAddress(projectId)) return { ...(await addressView(session, projectId)), created: false }
   for (let attempt = 0; attempt < MINT_ATTEMPTS; attempt += 1) {
     const written = await insertAddress(await newAddress(session, projectId))
     if (written.ok) {
       auditAddress(session, 'inbound_mail_address.created', written.value.id, projectId)
+      captureServer({ event: 'inbound_mail_address_created', distinctId: session.userId, organizationId: session.organizationId, properties: {} })
       publishProjectChanged(session.organizationId, projectId)
-      return addressView(session, projectId)
+      return { ...(await addressView(session, projectId)), created: true }
     }
-    if (written.conflict === 'active') return addressView(session, projectId)
+    if (written.conflict === 'active') return { ...(await addressView(session, projectId)), created: false }
   }
   throw new ConflictError('Could not mint a project mail address. Try again.')
 }
 
-/** After an address changed: the follows it ended, in the trail, their renewal rows settled, and the live hint. */
 async function afterAddressChange(session: AuthorizedSession, projectId: string, change: AddressChange): Promise<void> {
   auditFollowsEnded(session.organizationId, projectId, session.userId, change.followsEnded)
   await settleFollowExpiring(session.organizationId, change.followsEnded.map((follow) => follow.id))
+  await announceFollowsEnded(session.organizationId, projectId, change.followsEnded, 'address_rotated', session.userId)
   publishProjectChanged(session.organizationId, projectId)
 }
 
-/**
- * Replace the project's address with a new one (`inbound-mail-address-rotate`,
- * `project:manage`): the old one stops resolving at once, and every follow on
- * the project ends. A project without an address gets its first.
- */
 export async function rotateInboundMailAddress(session: AuthorizedSession, projectId: string): Promise<InboundMailAddressView> {
   await requireAddressManager(session, projectId)
   requireDomain()
@@ -161,11 +137,6 @@ export async function rotateInboundMailAddress(session: AuthorizedSession, proje
   throw new ConflictError('Could not mint a project mail address. Try again.')
 }
 
-/**
- * Switch the project's address off (`inbound-mail-address-delete`,
- * `project:manage`): mail to it bounces from now on, and the project's follows
- * end. Mail already held stays held. Idempotent: no address, nothing to do.
- */
 export async function deleteInboundMailAddress(session: AuthorizedSession, projectId: string): Promise<InboundMailAddressView> {
   await requireAddressManager(session, projectId)
   const change = await switchOffAddress(projectId, session.userId)
@@ -173,5 +144,27 @@ export async function deleteInboundMailAddress(session: AuthorizedSession, proje
     auditAddress(session, 'inbound_mail_address.deleted', change.previousAddressId, projectId)
     await afterAddressChange(session, projectId, change)
   }
+  return addressView(session, projectId)
+}
+
+export async function setInboundMailForwardedFrom(
+  session: AuthorizedSession,
+  projectId: string,
+  body: InboundMailForwardedFromBody,
+): Promise<InboundMailAddressView> {
+  await requireAddressManager(session, projectId)
+  const domain = requireDomain()
+  const problem = forwardingListProblem(body.forwardedFrom, domain)
+  if (problem) throw new BadRequestError('A forwarding address is not one the office can forward from', { reason: `forwarding_${problem}` })
+  const row = await setForwardedFrom(projectId, forwardingAddressesOf(body.forwardedFrom))
+  if (!row) throw new ConflictError('This project has no address to forward to. Create one first.')
+  auditAddress(session, 'inbound_mail_address.forwards_changed', row.id, projectId, { forwards: row.forwardedFrom.length })
+  captureServer({
+    event: 'inbound_mail_address_forwards_changed',
+    distinctId: session.userId,
+    organizationId: session.organizationId,
+    properties: { forwards: row.forwardedFrom.length },
+  })
+  publishProjectChanged(session.organizationId, projectId)
   return addressView(session, projectId)
 }

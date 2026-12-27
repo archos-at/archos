@@ -1,30 +1,8 @@
 'use client'
 
-/**
- * Closing a project (ADR-0098), in three steps, each one question:
- *
- *   1. **Abschluss**: how did it end (completed, or not realized) and in which
- *      month. Both are the closing's own facts: the Abschluss is no longer a
- *      field of the Steckbrief that a running project could carry, it is the
- *      month this step names. Below them, what closing changes, said once.
- *   2. **Was bleibt**: the closing debrief (`closing-debrief.tsx`, passed as
- *      `children`): how Piloti finds the project again, and what the office
- *      keeps from its memory, while that memory can still be written.
- *   3. **Ausmisten** (ADR-0092): Piloti's proposal of what the finished project
- *      no longer needs, labelled as an AI proposal (EU AI Act Art. 50), every
- *      item pre-selected and deselectable. Only what is still selected goes to
- *      the Papierkorb, and only when the person confirms; then it closes.
- *
- * The outcome is chosen, never preselected, unless an earlier close of this
- * project named one: a default would nudge a late tidy-up towards the wrong
- * record. Steps two and three ask nothing that is required: „Weiter" is open,
- * and closing without removing anything is always one button. The proposal is
- * a paid model call (a POST), so it is asked for once the person moves past
- * the first step, not when the dialog opens; step two is its time to arrive.
- */
-
-import { useEffect, useState, type JSX, type ReactNode } from 'react'
+import { useEffect, useState, type JSX, type ReactNode, useRef } from 'react'
 import { CircleCheck, CircleSlash, Sparkles } from 'lucide-react'
+import { useHeightGlide } from '@/components/motion/height-glide'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -37,6 +15,7 @@ import { Stepper } from '@/components/ui/stepper'
 import { CleanupRequestError, requestCleanupProposal, runCleanup } from '@/adapters/api/project-cleanup-client'
 import { useLocale, useTranslations } from '@/i18n'
 import { projectsCopy } from '@/i18n/namespaces/projects'
+import { nameWithoutMarkdownEnding } from '@/lib/documents/display-name'
 import type { CleanupProposal } from '@/lib/projects/cleanup-types'
 import { CLEANUP_PARTIALLY_UNDONE_REASON } from '@/lib/projects/cleanup-types'
 import { currentMonth, isMonth } from '@/lib/projects/month'
@@ -51,13 +30,10 @@ import type { ClosingChoice } from '../lib/use-project-lifecycle'
 
 export interface CloseProjectDialogProps {
   projectId: string
-  /** Where the project stands: its Beginn bounds the Abschluss, and an earlier close suggests one. */
   lifecycle: Pick<ProjectLifecycleView, 'startedOn' | 'suggestedEndedOn' | 'suggestedOutcome'>
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** Close the project as chosen; resolves true when it closed. */
   onClose: (choice: ClosingChoice) => Promise<boolean>
-  /** The second step: the closing debrief. */
   children?: ReactNode
 }
 
@@ -77,13 +53,14 @@ export function CloseProjectDialog({
   const { locale } = useLocale()
   const thisMonth = currentMonth()
   const [step, setStep] = useState(0)
+  const panel = useRef<HTMLDivElement>(null)
   const [furthest, setFurthest] = useState(0)
   const [outcome, setOutcome] = useState<ProjectOutcome | null>(lifecycle.suggestedOutcome ?? null)
   const [endedOn, setEndedOn] = useState<string>(() => defaultClosing(lifecycle.suggestedEndedOn, lifecycle.startedOn, thisMonth))
   const [load, setLoad] = useState<Load>({ state: 'loading' })
+  useHeightGlide(panel, `${step} ${load.state}`)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [pending, setPending] = useState(false)
-  /** Why the last attempt failed: in general, or with files possibly left in these folders. */
   const [error, setError] = useState<false | { partialIn: string[] | null }>(false)
 
   useEffect(() => {
@@ -96,7 +73,6 @@ export function CloseProjectDialog({
     setError(false)
   }, [open, lifecycle.suggestedOutcome, lifecycle.suggestedEndedOn, lifecycle.startedOn])
 
-  // The proposal, once per opening, as soon as the person is past step one.
   const askForProposal = open && furthest >= 1
   useEffect(() => {
     if (!askForProposal) return
@@ -149,13 +125,11 @@ export function CloseProjectDialog({
           proposedIds: items.map((item) => item.documentId),
           aiUsed: proposal.aiUsed,
         })
-        // Binned: what is left to retry, should the close itself fail, is the close.
         setSelected(new Set())
         setLoad({ state: 'ready', proposal: { ...proposal, items: [] } })
       }
       if (await onClose({ outcome, endedOn })) onOpenChange(false)
     } catch (error) {
-      // A refused clean-out may name the folders it could not fully undo.
       setError({ partialIn: error instanceof CleanupRequestError ? partiallyUndoneIn(error.body) : null })
     } finally {
       setPending(false)
@@ -164,7 +138,7 @@ export function CloseProjectDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent ref={panel} className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>{t('lifecycle.closeDialog.title')}</DialogTitle>
           <DialogDescription>{t(`lifecycle.closeDialog.steps.${STEPS[step]}.description`)}</DialogDescription>
@@ -180,7 +154,7 @@ export function CloseProjectDialog({
         />
 
         {step === 0 && (
-          <div className="space-y-5 text-sm" data-testid="close-step-ending">
+          <div className="arrives space-y-5 text-sm" data-testid="close-step-ending">
             <Field>
               <FieldLabel id="close-outcome-label">{t('lifecycle.closeDialog.outcome.label')}</FieldLabel>
               <ChoiceCardGroup
@@ -237,17 +211,17 @@ export function CloseProjectDialog({
 
         {/* Kept mounted while another step shows: a half-written lesson and a
             reading of the documents (a paid call) survive „Zurück" and „Weiter". */}
-        <div data-testid="close-step-keep" hidden={step !== 1}>
+        <div className="arrives" data-testid="close-step-keep" hidden={step !== 1}>
           {children}
         </div>
 
         {step === 2 && (
-          <div className="space-y-3 text-sm" data-testid="close-step-cleanup">
+          <div className="arrives space-y-3 text-sm" data-testid="close-step-cleanup">
             {load.state === 'loading' && <p data-testid="cleanup-loading">{t('cleanup.loading')}</p>}
             {load.state === 'failed' && <p className="text-muted-foreground">{t('cleanup.unavailable')}</p>}
 
             {proposal && (
-              <>
+              <div className="arrives space-y-3">
                 <Alert variant="info" data-testid="cleanup-notice">
                   <Sparkles aria-hidden />
                   <AlertDescription>{proposal.aiUsed ? t('cleanup.aiNotice') : t('cleanup.aiUnavailable')}</AlertDescription>
@@ -268,7 +242,7 @@ export function CloseProjectDialog({
                             className="mt-0.5"
                           />
                           <label htmlFor={id} className="min-w-0 flex-1 space-y-0.5">
-                            <span className="block truncate font-medium">{item.filename}</span>
+                            <span className="block truncate font-medium">{nameWithoutMarkdownEnding(item.filename)}</span>
                             {item.folderPath && <span className="text-muted-foreground block truncate text-xs">{item.folderPath}</span>}
                             <span className="text-muted-foreground block text-xs">
                               {item.aiReason ?? (item.rule ? t(`cleanup.rules.${item.rule}`) : '')}
@@ -285,7 +259,7 @@ export function CloseProjectDialog({
                   </ul>
                 )}
                 {items.length > 0 && <p className="text-muted-foreground text-xs">{t('cleanup.binNote')}</p>}
-              </>
+              </div>
             )}
 
             {error && (
@@ -314,15 +288,15 @@ export function CloseProjectDialog({
             <div className="flex flex-wrap gap-2">
               {selected.size > 0 && proposal && items.length > 0 ? (
                 <>
-                  <Button variant="outline" onClick={() => finish(false)} disabled={pending}>
+                  <Button variant="secondary" onClick={() => void finish(false)} disabled={pending}>
                     {t('cleanup.closeOnly')}
                   </Button>
-                  <Button onClick={() => finish(true)} disabled={pending}>
+                  <Button onClick={() => void finish(true)} disabled={pending}>
                     {t('cleanup.confirm', { count: selected.size })}
                   </Button>
                 </>
               ) : (
-                <Button onClick={() => finish(false)} disabled={pending || load.state === 'loading'}>
+                <Button onClick={() => void finish(false)} disabled={pending || load.state === 'loading'}>
                   {t('lifecycle.card.close')}
                 </Button>
               )}
@@ -334,7 +308,6 @@ export function CloseProjectDialog({
   )
 }
 
-/** The folders a clean-out that could not be fully undone may have left files in; null for any other failure. */
 function partiallyUndoneIn(body: unknown): string[] | null {
   if (!body || typeof body !== 'object') return null
   const details = (body as { details?: { reason?: unknown; folders?: unknown } }).details

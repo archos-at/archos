@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-10
+improvements:
+  - >
+    Messen works the moment a drawing opens: two clicks make a length, three or more points an area, and Enter or a double click ends it. The value stands at the line, „Als Anmerkung“ beside it writes it into an annotation, and „≈“ with „Maßstab prüfen“ shows only when the scale is in doubt.

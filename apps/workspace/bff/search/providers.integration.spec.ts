@@ -4,8 +4,7 @@
  * The search's annotation, folder and conversation providers against a REAL
  * Postgres through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/search/providers.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/search/providers.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  *
@@ -29,7 +28,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { SearchReach } from './reach'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/auth/membership-roles', () => ({
   resolveMembershipRoles: vi.fn(async () => ['member']),
 }))
@@ -55,7 +53,6 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
   let providers: typeof import('./providers')
   let reach: SearchReach
   const ids = { project: '', outside: '', hidden: '', restricted: '' }
-  /** The documents' question with no filter: the reach alone. */
   const ALL_DOCUMENTS = { filters: {}, citedBy: null, citing: null }
 
   const session = {
@@ -114,9 +111,9 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
     first(
       await inOrg(() =>
         db.execute<{ id: string }>(sql`
-          insert into documents (organization_id, project_id, scope, filename, storage_key, collection_name, created_by,
+          insert into documents (organization_id, project_id, scope, filename, file_id, collection_name, created_by,
                                  status, screening_outcome, folder_id)
-          values (${ORG}, ${projectId}::uuid, 'project', ${filename}, ${`k/${STAMP}/${projectId}/${filename}`},
+          values (${ORG}, ${projectId}::uuid, 'project', ${filename}, gen_random_uuid(),
                   ${`proj_sp_${projectId}`}, ${createdBy}, ${held ? 'quarantined' : 'completed'}, ${held ? null : 'clean'},
                   ${folderId}::uuid) returning id`)
       )
@@ -160,6 +157,7 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
       visibility = 'private',
       tags = [],
       deleted = false,
+      startedInPersonal = false,
     }: {
       title: string
       projectId?: string | null
@@ -167,6 +165,7 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
       visibility?: 'private' | 'project' | 'organization'
       tags?: string[]
       deleted?: boolean
+      startedInPersonal?: boolean
     }
   ) => {
     const tagArray =
@@ -176,18 +175,26 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
             sql`, `
           )}]::text[]`
         : sql`'{}'::text[]`
-    await inOrg(() =>
+    await withTenant({ organizationId: ORG, userId: createdBy }, () =>
       db.execute(sql`
-        insert into conversations (id, organization_id, created_by, title, project_id, visibility, tags, deleted_at)
+        insert into conversations (id, organization_id, created_by, title, project_id, visibility, tags, deleted_at, started_in_personal)
         values (${id}, ${ORG}, ${createdBy}, ${title}, ${projectId}::uuid, ${visibility}, ${tagArray},
-                ${deleted ? sql`now()` : null})`)
+                ${deleted ? sql`now()` : null}, ${startedInPersonal})`)
+    )
+  }
+
+  const message = async (conversationId: string, role: string, content: string, writer = READER) => {
+    await withTenant({ organizationId: ORG, userId: writer }, () =>
+      db.execute(sql`
+        insert into messages (conversation_id, organization_id, role, content)
+        values (${conversationId}, ${ORG}, ${role}, ${content})`)
     )
   }
 
   const titles = (hits: ReadonlyArray<{ title: string }>) => hits.map((hit) => hit.title).sort()
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
@@ -207,7 +214,6 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
     await folder(ids.outside, 'Verträge fremd')
 
     const shown = await documentIn(ids.project, 'EG.pdf')
-    // EG.pdf was read as a submission drawing EP-05; the other documents have no reading.
     const { toSearchFacets } = await import('./facets')
     const { upsertSearchFacets } = await import('./facets-repository')
     const reading = toSearchFacets(
@@ -258,11 +264,28 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
       title: 'Fluchtweg allgemein',
       projectId: null,
       createdBy: OTHER,
-      visibility: 'organization',
+      startedInPersonal: true,
     })
+    await withTenant({ organizationId: ORG, userId: OTHER }, () =>
+      db.execute(sql`
+        insert into resource_shares (organization_id, resource_type, resource_id, subject_user_id, role, granted_by)
+        values (${ORG}, 'conversation', ${`s_sp_unstamped_${STAMP}`}, ${READER}, 'viewer', ${OTHER})`)
+    )
+    await conversation(`s_sp_office_wide_${STAMP}`, {
+      title: 'Fluchtweg fürs ganze Büro',
+      projectId: null,
+      createdBy: OTHER,
+      visibility: 'organization',
+      startedInPersonal: true,
+    })
+    await conversation(`s_sp_legacy_${STAMP}`, { title: 'Fluchtweg alte Startseite', projectId: null })
     await conversation(`s_sp_tagged_${STAMP}`, { title: 'Stiegenhaus', tags: ['fire_safety'] })
+    await message(`s_sp_tagged_${STAMP}`, 'user', 'Wie hoch ist die Parapethöhe?')
+    await message(`s_sp_tagged_${STAMP}`, 'assistant', 'Die Parapethöhe beträgt 85 cm.')
+    await message(`s_sp_private_${STAMP}`, 'user', 'Parapethöhe im Bad', OTHER)
     const withheld = `s_sp_withheld_${STAMP}`
     await conversation(withheld, { title: 'Fluchtweg Personalakte' })
+    await message(withheld, 'user', 'Parapethöhe laut Akte')
     await inOrg(() =>
       db.execute(sql`
         insert into conversation_restricted_folders (organization_id, conversation_id, folder_id)
@@ -293,6 +316,7 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
       await db.execute(
         sql`delete from conversation_restricted_folders where organization_id = ${ORG}`
       )
+      await db.execute(sql`delete from resource_shares where organization_id = ${ORG}`)
       await db.execute(sql`delete from conversations where organization_id = ${ORG}`)
       await db.execute(sql`delete from projects where organization_id = ${ORG}`)
     })
@@ -344,7 +368,6 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
         { filters: { documentTypes: ['submission_drawing'], planNumber: 'ep 0' }, citedBy: null, citing: null },
         page
       )
-      // EG.pdf is the submission drawing EP-05; the reader's own held upload has no reading.
       expect(onDrawings.hits.map((hit) => hit.excerpt).sort()).toEqual(['Der Fluchtweg ist betroffen', 'Fluchtweg zu schmal'])
       expect(onDrawings.total).toBe(2)
       const onConcepts = await providers.searchAnnotations(
@@ -381,6 +404,59 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
         total: 0,
       })
     })
+
+    it('says the count stopped at the cap, and pages on to the last folder', async () => {
+      await inOrg(() =>
+        db.execute(sql`
+          insert into project_folders (organization_id, project_id, name, path)
+          select ${ORG}, ${ids.project}::uuid, 'Serie ' || n, 'Serie ' || n from generate_series(1, 1030) as n`)
+      )
+      const at = async (offset: number) => {
+        const { hits, ...counted } = await providers.searchFolders(reach, 'Serie', { limit: 100, offset })
+        return { shown: hits.length, ...counted }
+      }
+
+      expect(await at(0)).toEqual({ shown: 100, total: 1000, totalIsLowerBound: true })
+      expect(await at(900)).toEqual({ shown: 100, total: 1001, totalIsLowerBound: true })
+      expect(await at(1000)).toEqual({ shown: 30, total: 1030 })
+    })
+  })
+
+  describe('decisions', () => {
+    const decide = (statement: string, { projectId = ids.project, status = 'confirmed', internal = false, by = OTHER, reason = null, on = '2026-10-01' }: {
+      projectId?: string; status?: string; internal?: boolean; by?: string; reason?: string | null; on?: string
+    } = {}) =>
+      inOrg(() =>
+        db.execute(sql`
+          insert into project_decisions (organization_id, project_id, number, statement, status, internal, reason, decided_on, asked_user_id, confirmed_by, confirmed_at, created_by, written_by, by_agent)
+          select ${ORG}, ${projectId}::uuid, coalesce(max(number), 0) + 1, ${statement}, ${status}, ${internal}, ${reason}, ${on}::date, ${by},
+                 ${status === 'confirmed' ? by : null}, ${status === 'confirmed' ? sql`now()` : null}, ${by}, ${by}, false
+          from project_decisions where project_id = ${projectId}::uuid`)
+      )
+    const found = async (text: string, over: Partial<SearchReach> = {}) => (await providers.searchDecisions(session, { ...reach, ...over }, text, page)).hits
+
+    it('are found by any word in them, what holds first, and never those the reader may not read', async () => {
+      await decide('Flachdach extensiv begrünt')
+      await decide('Flachdach mit Kies', { status: 'unconfirmed', on: '2026-10-09' })
+      await decide('Flachdach verworfen', { status: 'not_decided' })
+      await decide('Flachdach im Fremdprojekt', { projectId: ids.outside })
+      await decide('Flachdach: Rabatt 4 %', { internal: true })
+      await decide('Flachdach: Honorar', { internal: true })
+      await decide('Flachdach intern notiert', { internal: true, by: READER, on: '2026-09-01' })
+      const hits = await found('flachDACH')
+      expect(hits.map(({ statement, standing }) => [statement, standing])).toEqual([
+        ['Flachdach extensiv begrünt', 'confirmed'],
+        ['Flachdach intern notiert', 'confirmed'],
+        ['Flachdach mit Kies', 'unconfirmed'],
+      ])
+      expect(hits[0]).toMatchObject({ projectName: 'Wohnbau', day: '2026-10-01', excerpt: null })
+    })
+
+    it('says where the word stands when the sentence does not hold it, and lies in no folder', async () => {
+      await decide('Stiege 2 bekommt einen Ausgang', { reason: 'Die Brandschutzbehörde verlangt es.' })
+      expect((await found('Stiege Brandschutzbehörde')).map(({ excerpt }) => excerpt)).toEqual(['Die Brandschutzbehörde verlangt es.'])
+      expect(await found('Stiege', { folderIds: [ids.restricted] })).toEqual([])
+    })
   })
 
   describe('conversations', () => {
@@ -394,8 +470,21 @@ describe.skipIf(!url)('the search providers against live Postgres', () => {
       expect(titles(tagged.hits)).toEqual(['Stiegenhaus'])
     })
 
+    it('finds a chat by what was written in it, and quotes the message', async () => {
+      const found = await providers.searchConversations(session, reach, 'Parapethöhe', page)
+      expect(found.hits.map((hit) => [hit.title, hit.excerpt])).toEqual([
+        ['Stiegenhaus', 'Die Parapethöhe beträgt 85 cm.'],
+      ])
+      expect((await providers.searchConversations(session, reach, 'Pa', page)).hits).toEqual([])
+    })
+
     it('does not find another person’s private conversation', async () => {
       const found = await providers.searchConversations(session, reach, 'privat', page)
+      expect(found).toEqual({ hits: [], total: 0 })
+    })
+
+    it('does not find another person’s chat without a project that is not shared with the reader, whatever its visibility says (0269)', async () => {
+      const found = await providers.searchConversations(session, reach, 'ganze Büro', page)
       expect(found).toEqual({ hits: [], total: 0 })
     })
 

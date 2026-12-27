@@ -1,5 +1,6 @@
 ---
 # area: building-law
+# date: 2026-11-10
 operators:
   - >
     Public sources are now read only through the isolated fetcher, in every

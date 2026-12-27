@@ -1,0 +1,5 @@
+# area: bim
+# date: 2026-12-16
+fixes:
+  - |
+    The right-click menu in the model viewer keeps a small gap to the window edge instead of sitting flush on it.

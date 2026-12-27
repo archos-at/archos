@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-22
+fixes:
+  - >
+    Undoing a move no longer takes a file away from the folder a colleague has
+    moved it to in the meantime. It stays there, and a message says so.

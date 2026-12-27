@@ -1,15 +1,3 @@
-/**
- * The Outlook archive import (ADR-0085): start one, send the archive in parts,
- * complete it, cancel it, list a project's imports.
- *
- * Authorization is the upload path's: `project:documents:write` on the project
- * to start and send, `project:view` to see that imports exist. An import
- * belongs to the person who started it; only they send its parts, complete or
- * cancel it, and a holder of `org:projects:administer` may cancel anyone's,
- * because a stuck twenty-gigabyte upload must not wait for its owner to return.
- * The job that files it is `./job.ts`.
- */
-
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from '@/lib/api/errors'
@@ -25,22 +13,10 @@ import { projectShelf } from '@/lib/documents/shelf'
 import { BFF_JOB_PRIORITY, requesterOf } from '@/lib/jobs-queue/types'
 import { enqueueJob } from '@/lib/jobs-queue/enqueue'
 import { formatBytes } from '@/lib/format'
+import { forgetBlobs, projectHome, storeBlob } from '@/lib/files/blobs'
 import { assertWithinStorageQuota } from '@/lib/storage/service'
 import { MAIL_ARCHIVE_EXTENSIONS, MAIL_IMPORT_PART_BYTES, maxArchiveBytes } from './config'
 import * as repository from './repository'
-import {
-  abortStagedUpload,
-  beginStagedUpload,
-  completeStagedUpload,
-  deleteStagedArchive,
-  isNoSuchUpload,
-  listStagedParts,
-  putStagedPart,
-  stagedArchiveSize,
-  stagingBucket,
-  stagingKey,
-  type UploadedPart,
-} from './staging'
 import {
   MAIL_IMPORT_LIST_PAGE_SIZE,
   type MailImportList,
@@ -51,18 +27,14 @@ import {
 } from './types'
 import { sealImportBatch } from './upload-batch'
 
-/**
- * One page of the project's imports, newest first (ADR-0131 rule 3). The
- * deployment's ceiling and part size ride along, so the dialog knows before a
- * start what it may send.
- */
+const ARCHIVE_PART_TYPE = 'application/octet-stream'
+
 export async function listMailImports(
   session: AuthorizedSession,
   projectId: string,
   query: MailImportListQuery = {},
 ): Promise<MailImportList> {
   await requireProjectAccess(session, projectId, 'project:view')
-  // The schema refused a cursor this list did not write; one that reaches here decodes.
   const cursor = query.cursor ? decodeDocumentListCursor(query.cursor) : null
   const page = await repository.listProjectMailImports(session.organizationId, projectId, {
     limit: query.limit ?? MAIL_IMPORT_LIST_PAGE_SIZE,
@@ -91,46 +63,25 @@ export async function startMailImport(
     throw new ConflictError('An import of yours is still running in this project.', { importId: open.id })
   }
 
-  // The row first, the multipart upload second: the unique index refuses a
-  // second open import of this person before anything exists in the store, so
-  // a refused start leaves no orphan upload behind.
-  const id = randomUUID()
-  const staged = { bucket: await stagingBucket(session.organizationId), key: stagingKey(session.organizationId, projectId, id) }
   const row = await repository.insertMailImport({
-    id,
+    id: randomUUID(),
     organizationId: session.organizationId,
     projectId,
     userId: session.userId,
     userEmail: session.email || null,
     filename: input.filename,
     sizeBytes: input.sizeBytes,
-    stagingBucket: staged.bucket,
-    stagingKey: staged.key,
   })
   if (!row) throw new ConflictError('An import of yours is still running in this project.')
-  let uploadId: string
-  try {
-    uploadId = await beginStagedUpload(staged)
-  } catch (error) {
-    await repository.updateMailImport(session.organizationId, id, ['uploading'], {
-      status: 'cancelled',
-      completedAt: new Date(),
-    })
-    throw error
-  }
-  const ready = await repository.updateMailImport(session.organizationId, id, ['uploading'], { uploadId })
-  return uploadPlan(ready ?? { ...row, uploadId }, session, [])
+  return uploadPlan(row, session)
 }
 
-/** The plan for a send that broke off: which parts the store already has. */
 export async function resumeMailImportUpload(
   session: AuthorizedSession,
   projectId: string,
   importId: string,
 ): Promise<MailImportUploadPlan> {
-  const row = await ownedUpload(session, projectId, importId)
-  const parts = await listStagedParts(staged(row), uploadIdOf(row))
-  return uploadPlan(row, session, parts.map((part) => part.partNumber))
+  return uploadPlan(await ownedUpload(session, projectId, importId), session)
 }
 
 export async function putMailImportPart(
@@ -146,10 +97,14 @@ export async function putMailImportPart(
   if (Number.isFinite(declared) && declared !== expected) {
     throw new BadRequestError(`Part ${partNumber} must be ${expected} bytes`, { expected, declared })
   }
-  const body = await readPart(request, expected, partNumber)
-  await putStagedPart(staged(row), uploadIdOf(row), partNumber, body)
-  // Touch the row: an upload still receiving parts is not a stale one.
-  await repository.updateMailImport(session.organizationId, row.id, ['uploading'], {})
+  const bytes = await readPart(request, expected, partNumber)
+  const fileId = await storeBlob(session.organizationId, { home: projectHome(projectId), contentType: ARCHIVE_PART_TYPE, bytes })
+  const { recorded, replaced } = await repository.recordMailImportPart(session.organizationId, row.id, partNumber, fileId)
+  if (!recorded) {
+    await forgetBlobs(session.organizationId, [fileId])
+    throw new ConflictError('The import is no longer receiving its archive.')
+  }
+  if (replaced) await forgetBlobs(session.organizationId, [replaced])
   return { partNumber }
 }
 
@@ -160,12 +115,12 @@ export async function completeMailImportUpload(
 ): Promise<MailImportView> {
   requireEnabled(session)
   const row = await ownedUpload(session, projectId, importId)
-  await joinParts(row)
+  const missing = missingParts(row.sizeBytes, row.partFileIds)
+  if (missing.length > 0) {
+    throw new ConflictError('The archive has not been sent completely.', { missingParts: missing.slice(0, 50) })
+  }
 
-  const queued = await repository.updateMailImport(session.organizationId, row.id, ['uploading'], {
-    status: 'queued',
-    uploadId: null,
-  })
+  const queued = await repository.updateMailImport(session.organizationId, row.id, ['uploading'], { status: 'queued' })
   if (!queued) throw new ConflictError('The import was cancelled meanwhile.')
   await enqueueJob({
     kind: 'mail_import',
@@ -176,7 +131,6 @@ export async function completeMailImportUpload(
   return toView(queued, session)
 }
 
-/** Whether `session` may cancel `row`: its starter, or whoever administers every project. */
 function mayCancel(row: MailImport, session: Pick<AuthorizedSession, 'userId' | 'role' | 'permissions'>): boolean {
   return row.userId === session.userId || hasPermission(session, ORG_PERMISSIONS.projectsAdminister)
 }
@@ -200,44 +154,26 @@ export async function cancelMailImport(
     inflightFolderId: null,
   })
   if (!cancelled) return toView((await repository.findMailImport(session.organizationId, projectId, importId)) ?? row, session)
-  // What was filed before the cancel still gets its summary.
   await sealImportBatch(cancelled)
-  await discardStaging(cancelled)
+  try {
+    await discardStaging(cancelled)
+  } catch (cause) {
+    console.error(`[mail-import] could not delete the staged archive of ${cancelled.id}:`, cause)
+  }
   return toView(cancelled, session)
 }
 
-/**
- * Join the staged parts into the archive. Safe to call again: a join whose
- * answer was lost (likely, for 750 parts behind a proxy) leaves the upload
- * gone and the object there, and that is read as done when its size is right.
- */
-async function joinParts(row: MailImport): Promise<void> {
-  let parts: UploadedPart[]
-  try {
-    parts = await listStagedParts(staged(row), uploadIdOf(row))
-  } catch (error) {
-    if (isNoSuchUpload(error) && (await stagedArchiveSize(staged(row))) === Number(row.sizeBytes)) return
-    throw error
-  }
-  const missing = missingParts(row.sizeBytes, parts)
-  if (missing.length > 0) {
-    throw new ConflictError('The archive has not been sent completely.', { missingParts: missing.slice(0, 50) })
-  }
-  await completeStagedUpload(staged(row), uploadIdOf(row), parts)
-}
-
-/**
- * Delete what an ended import left in storage: its parts, or its archive. A
- * running slice reading the archive meanwhile fails its read and, on the
- * retry, finds the import ended.
- */
 export async function discardStaging(row: MailImport): Promise<void> {
-  if (row.uploadId) await abortStagedUpload(staged(row), row.uploadId)
-  await deleteStagedArchive(staged(row))
+  const kept = await forgetBlobs(row.organizationId, heldParts(row.partFileIds))
+  if (kept.length > 0) throw new Error(`${kept.length} parts of the archive of import ${row.id} could not be forgotten yet`)
   await repository.updateMailImport(row.organizationId, row.id, MAIL_IMPORT_LIFECYCLE.finalStates, {
-    uploadId: null,
+    partFileIds: [],
     stagingDeletedAt: new Date(),
   })
+}
+
+export function heldParts(partFileIds: readonly (string | null)[]): string[] {
+  return partFileIds.filter((id): id is string => id !== null)
 }
 
 export function toView(
@@ -270,12 +206,10 @@ export function toView(
   }
 }
 
-/** How many parts an archive of `sizeBytes` is sent in. */
 export function partCountFor(sizeBytes: number): number {
   return Math.max(1, Math.ceil(sizeBytes / MAIL_IMPORT_PART_BYTES))
 }
 
-/** The exact size part `partNumber` must have; throws for a number outside the archive. */
 export function expectedPartSize(sizeBytes: number, partNumber: number): number {
   const count = partCountFor(sizeBytes)
   if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > count) {
@@ -284,25 +218,14 @@ export function expectedPartSize(sizeBytes: number, partNumber: number): number 
   return partNumber < count ? MAIL_IMPORT_PART_BYTES : sizeBytes - MAIL_IMPORT_PART_BYTES * (count - 1)
 }
 
-/** The part numbers the store does not hold at their exact size. */
-export function missingParts(sizeBytes: number, parts: readonly UploadedPart[]): number[] {
-  const held = new Map(parts.map((part) => [part.partNumber, part.size]))
+export function missingParts(sizeBytes: number, partFileIds: readonly (string | null)[]): number[] {
   const missing: number[] = []
   for (let n = 1; n <= partCountFor(sizeBytes); n += 1) {
-    if (held.get(n) !== expectedPartSize(sizeBytes, n)) missing.push(n)
+    if (!partFileIds[n - 1]) missing.push(n)
   }
   return missing
 }
 
-/**
- * The part's body, exactly `expected` bytes, through `readBoundedBody`. A
- * chunked request declares no length, and the transport ceiling in front of
- * the route is the upload one (hundreds of megabytes), so the read stops the
- * moment the body passes `expected` instead of buffering whatever a client
- * sends: this route's 400, as for a declared length that is wrong. A body that
- * ends short was cut in transit and is `readBoundedBody`'s 503
- * `body-truncated`, which the browser's `sendPart` retries like any 5xx.
- */
 async function readPart(request: Request, expected: number, partNumber: number): Promise<Uint8Array> {
   try {
     return await readBoundedBody(request, { expectedLength: expected, maxBytes: expected })
@@ -334,33 +257,24 @@ function requireEnabled(session: AuthorizedSession): void {
   if (!isMailImportEnabled(session)) throw new ForbiddenError('Mail import is not enabled for this organization')
 }
 
-/** The import, when it is the caller's and still receiving parts. */
 async function ownedUpload(session: AuthorizedSession, projectId: string, importId: string): Promise<MailImport> {
   await requireShelfWrite(session, projectShelf(projectId))
   const row = await repository.findMailImport(session.organizationId, projectId, importId)
   if (!row || row.userId !== session.userId) throw new NotFoundError('Import not found')
-  if (row.status !== 'uploading' || !row.uploadId) throw new ConflictError('The import is no longer receiving its archive.')
+  if (row.status !== 'uploading') throw new ConflictError('The import is no longer receiving its archive.')
   return row
 }
 
-function uploadPlan(row: MailImport, session: AuthorizedSession, uploadedParts: number[]): MailImportUploadPlan {
+function uploadPlan(row: MailImport, session: AuthorizedSession): MailImportUploadPlan {
+  const count = partCountFor(Number(row.sizeBytes))
   return {
     import: toView(row, session),
     partSize: MAIL_IMPORT_PART_BYTES,
-    partCount: partCountFor(Number(row.sizeBytes)),
-    uploadedParts,
+    partCount: count,
+    uploadedParts: Array.from({ length: count }, (_, index) => index + 1).filter((n) => row.partFileIds[n - 1]),
   }
 }
 
 function isOpen(row: MailImport): boolean {
   return row.status === 'uploading' || row.status === 'queued' || row.status === 'importing'
-}
-
-function staged(row: MailImport) {
-  return { bucket: row.stagingBucket, key: row.stagingKey }
-}
-
-function uploadIdOf(row: MailImport): string {
-  if (!row.uploadId) throw new ConflictError('The import is no longer receiving its archive.')
-  return row.uploadId
 }

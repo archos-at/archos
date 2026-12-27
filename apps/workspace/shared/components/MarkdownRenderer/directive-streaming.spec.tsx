@@ -1,12 +1,3 @@
-/**
- * A directive block while it streams: drawn as it arrives, never cut.
- *
- * The renderer parses a long answer block by block (`markdown-blocks.ts`),
- * cutting at a blank line once a block is long enough. A cut inside an open
- * `:::check` would end the block there, and the rows after the cut would be
- * parsed apart from their table, so they were lost. The splitter reads the
- * dialect's one fence scanner (`directiveDepths`) and never cuts inside.
- */
 import { render } from '@/test-utils'
 import { describe, expect, it } from 'vitest'
 
@@ -15,7 +6,6 @@ import { splitMarkdownBlocks } from './markdown-blocks'
 
 const ROWS = 25
 
-/** A long check, with blank lines around it and a long paragraph before, so the splitter wants to cut. */
 const LONG_CHECK = [
   'Einleitung. '.repeat(120).trim(),
   '',
@@ -48,16 +38,12 @@ describe('a long :::check', () => {
       const rows = container.querySelectorAll('tbody tr').length
       const written = lines.slice(0, end).filter((line) => /^\| Kriterium /.test(line)).length
       expect(rows).toBeGreaterThanOrEqual(previous)
-      // Every row written so far is drawn, as soon as the delimiter row is there.
       if (end > 5) expect(rows).toBe(written)
       previous = rows
     }
     rerender(<MarkdownRenderer content={LONG_CHECK} />)
-    // All passing, but the reader was reading it: the table stays open when
-    // the stream ends, so the page does not shrink under them.
     expect(container.querySelectorAll('tbody tr')).toHaveLength(ROWS)
     expect(container.textContent).not.toContain(`${ROWS} of ${ROWS} met`)
-    // Loaded as final, it collapses to its tally.
     const { container: loaded } = render(<MarkdownRenderer content={LONG_CHECK} />)
     expect(loaded.textContent).toContain(`${ROWS} of ${ROWS} met`)
   })
@@ -69,7 +55,6 @@ describe('a long :::check', () => {
     expect(rows).toHaveLength(2)
     expect(rows[1].textContent).not.toContain('not met')
     expect(container.querySelector('[data-testid="status-tally"]')).toBeNull()
-    // …but holds its line, so the tally fades in where the rows already are.
     expect(container.querySelector('[data-testid="status-tally-reserve"]')).not.toBeNull()
   })
 })
@@ -88,5 +73,30 @@ describe('holdHalfDirective', () => {
     expect(holdHalfDirective('Text\n:::check')).toBe('Text\n:::check')
     expect(holdHalfDirective('Text\n:::cases{by=escape_level_m}')).toBe('Text\n:::cases{by=escape_level_m}')
     expect(holdHalfDirective('Um 10:30')).toBe('Um 10:30')
+  })
+
+  it('holds a page element being typed until it can be drawn', () => {
+    for (const half of ['::p', '::page', '::page[Wandauf', '::page[Wandaufbau]', '::page[Wandaufbau]{href="/app/a', '::open-poi', '> ::file[Plan']) {
+      expect(holdHalfDirective(`Text\n${half}`)).toBe('Text\n')
+    }
+    expect(holdHalfDirective('Mit :person[Anna')).toBe('Mit ')
+    expect(holdHalfDirective('Mit :person[Anna]')).toBe('Mit ')
+    expect(holdHalfDirective('Mit :person[Anna]{user="us')).toBe('Mit ')
+  })
+
+  it('keeps a whole page element, and what only begins like one', () => {
+    for (const whole of ['::page[Wandaufbau]{href="/app/a"}', '::seite[x', 'std::page[x]', 'Mit :person[Anna]{user="u"}', 'Mit :person[Anna]{user="u"} und']) {
+      expect(holdHalfDirective(`Text\n${whole}`)).toBe(`Text\n${whole}`)
+    }
+  })
+
+  it('never shows the marks of a page element while it streams in', () => {
+    const page = 'Mit :person[Anna]{user="user_01"}.\n\n:::callout{tone="tip"}\nLüften.\n:::\n\n::page[Wandaufbau]{href="/app/a?doc=b"}\n\n::contents\n\nEnde'
+    const { container, rerender } = render(<MarkdownRenderer content="" isStreaming />)
+    for (let end = page.indexOf('['); end <= page.length; end++) {
+      rerender(<MarkdownRenderer content={page.slice(0, end)} isStreaming />)
+      expect(container.textContent).not.toMatch(/user|href|tone|::|\[/)
+    }
+    expect(container.textContent?.replace(/\s+/g, ' ')).toBe('Mit @Anna. Lüften. Wandaufbau Ende')
   })
 })

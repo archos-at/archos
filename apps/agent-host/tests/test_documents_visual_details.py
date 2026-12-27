@@ -1,11 +1,3 @@
-"""Tests for the document visual-details endpoint.
-
-``GET /v1/collections/{collection}/documents/{file}/visual-details`` returns the
-per-page VLM descriptions of a document's visual chunks (drawings/images/charts)
-for the file-preview "detailed information" section. Read-only and fail-open:
-an unsupported backend or a lookup error yields ``{"details": []}``.
-"""
-
 from unittest.mock import MagicMock
 
 import pytest
@@ -36,11 +28,9 @@ def _client(app):
 
 
 @pytest.mark.asyncio
-async def test_returns_details_from_backend():
+async def test_a_failed_read_is_no_document_without_readings():
     ingestor = MagicMock()
-    ingestor.get_document_visual_details.return_value = [
-        {"page": 1, "content_type": "drawing", "drawing_type": "grundriss", "scale": "1:100", "text": "Ein Grundriss."},
-    ]
+    ingestor.get_document_visual_details.side_effect = ConnectionError("qdrant unreachable")
     app = _make_app(ingestor)
     try:
         async with _client(app) as client:
@@ -48,29 +38,11 @@ async def test_returns_details_from_backend():
     finally:
         clear_active_ingestor()
 
-    assert res.status_code == 200
-    assert res.json()["details"][0]["drawing_type"] == "grundriss"
-    ingestor.get_document_visual_details.assert_called_once_with("proj_a", "plan.pdf")
-
-
-@pytest.mark.asyncio
-async def test_fail_open_on_backend_error():
-    ingestor = MagicMock()
-    ingestor.get_document_visual_details.side_effect = RuntimeError("chroma down")
-    app = _make_app(ingestor)
-    try:
-        async with _client(app) as client:
-            res = await client.get("/v1/collections/proj_a/documents/plan.pdf/visual-details")
-    finally:
-        clear_active_ingestor()
-
-    assert res.status_code == 200
-    assert res.json() == {"details": []}
+    assert res.status_code == 503
 
 
 @pytest.mark.asyncio
 async def test_reads_as_the_office_the_bff_names(monkeypatch):
-    """No office in the test setup: the route reads as the BFF's (ADR-0163), and refuses quietly without one."""
     from knowledge_layer.vector_store import office_read
 
     monkeypatch.setenv("INTERNAL_API_TOKEN", "test-token")
@@ -88,4 +60,4 @@ async def test_reads_as_the_office_the_bff_names(monkeypatch):
         clear_active_ingestor()
 
     assert named.json() == {"details": [{"office": True}]}
-    assert unnamed.json() == {"details": []}, "a project scope with no office is refused, never read unfiltered"
+    assert unnamed.status_code == 503, "a project scope with no office is refused, never read unfiltered"

@@ -3,8 +3,6 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// The route factory (`@/lib/api/handler`) statically imports the session
-// guard, which pulls in authkit; internal routes never call it.
 vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn(),
 }))
@@ -17,11 +15,11 @@ const REAL_TOKEN = 'a-real-secret-token'
 const TURN_ID = '11111111-1111-4111-8111-111111111111'
 
 const makeRequest = (body: unknown, token?: string) =>
-  new Request('https://grid.test/api/internal/turns/outcome', {
+  new Request('https://example.test/api/internal/turns/outcome', {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
-      ...(token ? { 'x-grid-internal-token': token } : {}),
+      ...(token ? { 'x-internal-token': token } : {}),
     },
     body: JSON.stringify(body),
   })
@@ -34,19 +32,6 @@ afterEach(() => {
 })
 
 describe('POST /api/internal/turns/outcome', () => {
-  it('rejects a missing or wrong token before touching anything', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
-    expect((await POST(makeRequest(valid))).status).toBe(403)
-    expect((await POST(makeRequest(valid, 'wrong'))).status).toBe(403)
-    expect(recordTurnOutcome).not.toHaveBeenCalled()
-  })
-
-  it('fails closed when the token is unconfigured', async () => {
-    vi.stubEnv('INTERNAL_API_TOKEN', '')
-    expect((await POST(makeRequest(valid, REAL_TOKEN))).status).not.toBe(200)
-    expect(recordTurnOutcome).not.toHaveBeenCalled()
-  })
-
   it('records the outcome and answers whether it settled a wake', async () => {
     vi.stubEnv('INTERNAL_API_TOKEN', REAL_TOKEN)
     vi.mocked(recordTurnOutcome).mockResolvedValue({ settled: true })

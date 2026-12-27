@@ -1,21 +1,19 @@
-/** The workspace search: one page office-wide, the same search in a project's files and on the office shelf. */
 export const search = {
   title: 'Search',
   scope: {
     office: 'Whole office',
     project: 'This project',
     projectFolder: 'This folder',
-    officeShelf: 'Office filing',
+    officeShelf: 'Office library',
   },
   field: {
     placeholder: {
       office: 'Search the whole office…',
       project: 'Search this project…',
-      office_shelf: 'Search the office filing…',
+      office_shelf: 'Search the office library…',
+      personal: 'Search My files…',
     },
-    /** On a phone, where the long placeholder is cut mid-word. */
     placeholderShort: 'Search…',
-    /** The modifier key of the shortcut shown in the field, where the platform is not a Mac. */
     label: 'Search',
     clear: 'Clear search',
   },
@@ -26,6 +24,7 @@ export const search = {
   },
   kinds: {
     document: 'Documents',
+    decision: 'Decisions',
     annotation: 'Annotations',
     folder: 'Folders',
     project: 'Projects',
@@ -38,7 +37,7 @@ export const search = {
   total: '{count, plural, one {# result} other {# results}}',
   totalAtLeast: 'at least {count}',
   summaryAtLeast: 'at least {count} results',
-  keys: '↑ ↓ to choose, Enter to open, Shift+F10 for actions, Esc to clear',
+  keys: '↑ ↓ to choose, Enter to open',
   loadMore: 'Show more',
   loadingMore: 'Loading…',
   loadMoreFailed: 'Could not load more. Try again.',
@@ -49,13 +48,15 @@ export const search = {
   empty: {
     title: 'Nothing found',
     description: 'Try other words, or only the start of a drawing number: “EP” finds EP-03 and EP-05.',
-    /** When one kind is chosen above the results. */
+    tip: {
+      words: { office: 'Try fewer words.', place: 'Try fewer words, or search the whole office.' },
+      word: { office: 'Try another word.', place: 'Try another word, or search the whole office.' },
+    },
     oneKind: 'Only {kind} are shown. The other kinds may hold a match.',
     allKinds: 'Show everything',
-    /** No match yet while shelves are still being read. */
     readingTitle: 'Nothing found yet',
     reading:
-      '{count, plural, one {{productName} is still reading one shelf, so matches can still appear there.} other {{productName} is still reading # shelves, so matches can still appear there.}}',
+      '{count, plural, one {One shelf is still being prepared for search, so matches can still appear there.} other {# shelves are still being prepared for search, so matches can still appear there.}}',
     includeArchived: 'Include archived',
     wholeOffice: 'Search the whole office',
     withFilters: 'The filters exclude everything that matched. Take one off, or clear them all.',
@@ -67,19 +68,46 @@ export const search = {
     short: '{kinds}: not searched with filters',
   },
   notes: {
-    buildingShort: '{count, plural, one {one shelf still being read} other {# shelves still being read}}',
-    /** The same, when a filter that is set depends on what Piloti reads there. */
+    buildingShort: '{count, plural, one {one shelf still being prepared for search} other {# shelves still being prepared for search}}',
     buildingFiltered:
-      '{count, plural, one {one shelf still being read, the filters may miss documents there} other {# shelves still being read, the filters may miss documents there}}',
+      '{count, plural, one {one shelf still being prepared, the filters may miss documents there} other {# shelves still being prepared, the filters may miss documents there}}',
     contentPartial: 'The search through what the documents say covered only part of this scope.',
+  },
+  contentFailed: {
+    title: 'The search inside documents is not answering right now',
+    empty: 'Only names and details were searched, and none match. The files themselves may still hold something.',
+    hits: 'The search inside documents is not answering right now. Only matches by name and details are shown.',
+  },
+  stillReading: {
+    short: '{count, plural, one {one file is still being read} other {# files are still being read}}',
+    none: '{count, plural, one {One file is still being read. What it says can be found once it is done.} other {# files are still being read. What they say can be found once they are done.}}',
+  },
+  suggestion: {
+    ask: 'Did you mean “{text}”?',
+    search: 'Search for “{text}”',
+  },
+  near: {
+    named: 'Among equally good matches, “{project}” comes first.',
+    unnamed: 'Among equally good matches, the project you came from comes first.',
+    off: 'Don’t prefer it',
+  },
+  older: {
+    hidden: 'Older revisions match too and are hidden.',
+    onlyOlder: 'Only an older revision that has been replaced matches.',
+    show: 'Show older ones',
   },
   passage: {
     page: 'p. {page}',
   },
   where: {
-    officeShelf: 'Office filing',
+    officeShelf: 'Office library',
+    personalShelf: 'My files',
     folder: 'Folder',
     separator: ' · ',
+  },
+  decision: {
+    appliesTo: 'Only for {part}',
+    standings: { open: 'Open', unconfirmed: 'Not confirmed', replaced: 'Replaced', outdated: 'No longer holds' },
   },
   document: {
     superseded: 'Replaced',
@@ -88,16 +116,38 @@ export const search = {
     changedAdded: '{fact} new: {after}',
     changedRemoved: '{fact} no longer stated',
     supersededHint: 'A newer version replaces this document',
+    newerRead: 'Newer version: Index {index}',
+    newerReadPlain: 'There is a newer version',
+    newerReadHint: '“{name}” was read as a newer version, but nobody has confirmed it',
+    revisionUnclear: 'Version unclear',
+    revisionUnclearHint: '“{name}” may be another version of this plan',
     pagesNotRead: '{count, plural, one {1 page not read} other {# pages not read}}',
     index: 'Index {index}',
+  },
+  understood: {
+    label: 'Read as',
+    fileType: 'File type {value}',
+    pattern: 'Name like {value}',
+    phrase: 'Exactly “{value}”',
+    exclude: 'Without “{value}”',
+    project: 'Project {value}',
+    uploader: 'Uploaded by {value}',
+    remove: 'Take “{token}” out of the search',
+    none: 'Searched with {parts}. Without one of them the search may find more.',
+    noFileTypeOffice: 'There is no {type} file in the whole office.',
+    noFileTypeHere: 'There is no {type} file here.',
+  },
+  similar: {
+    status: '{count, plural, one {# similar in meaning} other {# similar in meaning}}',
+    heading: 'Only similar in meaning',
+    hint: 'These do not contain the words, but say something similar.',
+    count: '{exact} · {similar} similar',
   },
   matchedOn: {
     label: 'Found in',
     name: 'file name',
-    /** What Piloti read about the document: title, parties, place, title block, references. The file view calls it the summary. */
     reading: 'summary',
     content: 'content',
-    /** The content matches the question by meaning, without holding its words. */
     meaning: 'content (by meaning)',
   },
   annotation: {
@@ -105,7 +155,8 @@ export const search = {
     kinds: {
       hint: 'Note',
       question: 'Question',
-      defect: 'Defect',
+      defect: 'Correction',
+      change: 'Change',
     },
     statuses: {
       proposed: 'Proposed',
@@ -132,7 +183,8 @@ export const search = {
     fileType: 'File type',
     uploader: 'Uploaded by',
     changedFact: 'Changed facts',
-    unread: '{count, plural, one {1 document not read yet, not in the counts above.} other {# documents not read yet, not in the counts above.}}',
+    withoutDetails:
+      '{count, plural, one {1 document has no type, parties or references recorded yet.} other {# documents have no type, parties or references recorded yet.}}',
     showAll: 'Show all ({count})',
     findPlaceholder: 'Filter…',
     findLabel: 'Filter {dimension}',
@@ -140,20 +192,13 @@ export const search = {
   },
   filters: {
     title: 'More filters',
-    /** The rail's first group, always open. */
     keyTitle: 'Drawing number and revision',
     sheetTitle: 'Filters',
     sheetDescription: 'Narrow the results by kind, project, drawing number and more. They apply as you set them.',
-    /** The sheet's primary action: back to the answer, its size on the button. */
     showResults: '{count, plural, one {Show # result} other {Show # results}}',
     showNone: 'No results',
     clearAllShort: 'Clear all',
     sheetClose: 'Close filters',
-    dateTokens: {
-      day: 'DD',
-      month: 'MM',
-      year: 'YYYY',
-    },
     toggle: 'Filters',
     toggleCount: 'Filters ({count})',
     clearAll: 'Clear all filters',
@@ -171,6 +216,7 @@ export const search = {
     max: 'Max.',
     scale: 'Scale',
     currentOnly: 'Current version only',
+    olderRevisions: 'Older revisions too',
     parties: 'Party',
     partyNameLabel: 'Name',
     partyNamePlaceholder: 'Name, e.g. Haas',
@@ -182,9 +228,18 @@ export const search = {
     factKey: 'Which fact',
     factValue: 'Value',
     cites: 'Cites',
+    citedBy: 'Cited by one document',
+    citing: 'Cites one document',
+    documentDate: 'Document date',
+    photographed: 'Taken',
+    annotationStatus: 'Annotation status',
+    annotationKind: 'Annotation kind',
+    assignedToMe: 'Annotations assigned to me',
+    createdByMe: 'Annotations I made',
     uploaded: 'Uploaded',
     uploadedByMe: 'Uploaded by me',
     uploadedBy: 'Uploaded by',
+    me: 'me',
     incompleteRead: 'Pages not fully read',
     factsChanged: 'Facts differ from the previous version',
     fileType: 'File type',
@@ -197,6 +252,10 @@ export const search = {
     rangeTo: 'up to {to}',
     yes: 'yes',
     rangeInvalid: 'The lower bound is above the upper one.',
+    numberProblems: {
+      notANumber: 'Enter a number, such as 2.5.',
+      ambiguous: 'Unclear whether that is a decimal or a thousands separator. Write the number without one, such as 1200.',
+    },
     factValueMissing: 'Enter a value.',
     factBoundMissing: 'Enter a minimum or a maximum.',
     suggestions: 'Suggestions from the documents',
@@ -265,6 +324,7 @@ export const search = {
     savedToast: 'Search saved',
     changeFailed: 'The change could not be saved.',
     deleteFailed: 'The search could not be deleted.',
+    undoFailed: 'The search is deleted and could not be brought back.',
     shared: 'Shared',
     fromColleague: 'Shared by a colleague',
     byColleague: 'Shared by {name}',
@@ -284,7 +344,7 @@ export const search = {
     summaryEverything: 'No words or filters',
   },
   mode: {
-    backToFiles: 'Back to files',
+    backToFiles: 'Back to documents',
     backToShelf: 'Back to the filing',
   },
   hitActions: {
@@ -308,21 +368,34 @@ export const search = {
     hints: { move: 'move', open: 'insert', close: 'close' },
   },
   palette: {
-    allResults: 'All results for “{text}”',
-    open: 'Open search',
-    noHits: 'Nothing found',
-    noHitsFor: 'Nothing found for “{text}”',
+    allResults: 'Open all results with filters',
+    allResultsCount: '{count, plural, one {Open the one result with filters} other {Open all # results with filters}}',
     continueInSearch: 'Open search with filters',
+    noHits: 'Nothing found',
+    noHitsFor: 'No content found for “{text}”',
     noHitsHint: 'Try another spelling or fewer words, or open the search with filters.',
     retry: 'Try again',
     retryHint: 'A second try is usually enough; otherwise check the connection.',
     ofTotal: '{shown} of {total}',
     allIn: 'In {project}',
-    recent: 'Recent searches',
-    hint: {
-      office:
-        'Documents by name, title block, type and content, plus annotations, folders, projects and chats across the office.',
-      project: 'Documents by name, title block, type and content, plus annotations, folders and chats in this project.',
+    recentOpened: 'Opened last',
+    opened: {
+      decision: 'Decision',
+      annotation: 'Annotation',
+      folder: 'Folder',
+      project: 'Project',
+      conversation: 'Chat',
+    },
+    kinds: {
+      all: 'Everything',
+      files: 'Files',
+      chats: 'Chats',
+      projects: 'Projects',
+    },
+    scope: {
+      office: 'across the office',
+      project: 'across the office, this project preferred',
+      projectShort: 'project preferred',
     },
   },
 }

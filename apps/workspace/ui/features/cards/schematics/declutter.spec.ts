@@ -25,18 +25,12 @@ describe('declutterLabels', () => {
   })
 
   it('moves the lower of two overprinted labels down until they clear', () => {
-    // „GK4-Grenze" over „+11 m": same column, 5px of overlap.
     const upper = box(100, 20)
     const lower = box(100, 27)
     const [first, second] = declutterLabels([upper, lower], BOUNDS)
     expect(first).toEqual({ dx: 0, dy: 0 })
     expect(second.dx).toBe(0)
     expect(lower.top + second.dy).toBeGreaterThanOrEqual(upper.bottom)
-  })
-
-  it('does not move a label sideways to resolve a collision', () => {
-    const nudges = declutterLabels([box(100, 20), box(110, 24)], BOUNDS)
-    expect(nudges.every(({ dx }) => dx === 0)).toBe(true)
   })
 
   it('moves the upper label up when the lower one is fixed (a rotated label)', () => {

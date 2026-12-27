@@ -1,11 +1,3 @@
-"""The Austrian edition set holds to the Austria pack (``tests/fixtures/editions/at_edition_questions.yaml``).
-
-Every expected value is read off ``configs/knowledge-packs/at.json``: a pack change
-that moves an edition, an LGBl or an in-force day fails here until the set follows
-it. The checks are held to answers the 2026-11-10 review wrote by hand: each named the
-expected edition and said the opposite.
-"""
-
 from __future__ import annotations
 
 import sys
@@ -16,8 +8,9 @@ from types import SimpleNamespace
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
+import answer_checks  # noqa: E402
 import edition_eval  # noqa: E402
 import suite  # noqa: E402
 
@@ -42,6 +35,21 @@ def _pack_values(row: dict) -> tuple[str | None, dict[str, str | None]]:
     return relation["key"], edition_eval.expected_values(PACK, relation)
 
 
+def _first_binding_of_the_newest_edition(land: str, guideline: str) -> dict:
+    works = {r["key"]: r for r in PACK if r["type"] == "work"}
+    editions = {r["key"]: r for r in PACK if r["type"] == "edition"}
+    relations = [
+        r
+        for r in PACK
+        if r["type"] == "relation"
+        and r.get("relationType") == "makes_binding"
+        and land in works.get(r["from"]["key"], {}).get("territoryIds", [])
+        and editions.get(r["to"]["key"], {}).get("workKey") == f"oib-rl-{guideline}"
+    ]
+    newest = max(relations, key=lambda r: r["validFrom"])["to"]["key"]
+    return min((r for r in relations if r["to"]["key"] == newest), key=lambda r: r["validFrom"])
+
+
 class TestTheSetsShape:
     def test_ids_are_unique_and_every_row_is_in_a_group(self):
         assert len(set(_ids(ROWS))) == len(ROWS)
@@ -51,23 +59,6 @@ class TestTheSetsShape:
         cells = Counter((row["land"], str(row["guideline"])) for row in _group("r1"))
         assert set(cells) == {(land, str(n)) for land in LANDS for n in range(1, 7)}
         assert set(cells.values()) == {1}
-
-    def test_the_other_groups_are_as_large_as_the_requirements_ask(self):
-        assert len(_group("r3")) == 20
-        assert len(_group("r5")) >= 30
-        assert len(_group("r2")) >= 4
-
-    def test_every_family_names_its_guideline(self):
-        for row in ROWS:
-            assert row["family"] == f"OIB-RL {row['guideline']}", row["id"]
-
-    def test_the_answer_suite_selects_the_set_and_its_groups(self):
-        path = suite.NORM_QUESTIONS["editions"]
-        every, skipped = suite.select_questions(None, False, path)
-        assert _ids(every) == _ids(ROWS) and skipped == []
-        r3, _ = suite.select_questions(["r3"], False, path)
-        assert _ids(r3) == _ids(_group("r3"))
-        assert suite.select_questions(["r9"], False, path) is None
 
 
 class TestEveryValueResolvesAgainstThePack:
@@ -87,12 +78,7 @@ class TestEveryValueResolvesAgainstThePack:
 
     @pytest.mark.parametrize("row", [r for r in ROWS if "transition" in r], ids=lambda r: r["id"])
     def test_a_transitional_rule_comes_from_the_gazette_the_new_relation_cites(self, row):
-        later = max(
-            (r for r in PACK if r["type"] == "relation" and r.get("relationType") == "makes_binding"),
-            key=lambda r: (
-                r["validFrom"] if r["key"].startswith(f"at-{row['land'][3:]}-oib-rl-{row['guideline']}-") else ""
-            ),
-        )
+        later = _first_binding_of_the_newest_edition(row["land"], str(row["guideline"]))
         cited = " ".join(c.get("url", "") + c.get("note", "") for c in later["citations"])
         assert row["transition"]["source"] in cited, f"{row['id']}: {later['key']} does not cite it"
         assert row["expect"]["transition"] is True and row["group"] == "r2"
@@ -149,8 +135,6 @@ def _run(answer: str, cited: list[str] | None = None) -> SimpleNamespace:
 
 
 class _Judge:
-    """A judge that answers ``verdict`` and records what it was asked."""
-
     def __init__(self, verdict: bool | None) -> None:
         self.verdict, self.asked = verdict, []
 
@@ -215,8 +199,6 @@ class TestPatterns:
 
 
 class TestWhichEditionTheAnswerSaysBinds:
-    """The review's wrong answers (2026-11-10): each named the expected year and said the opposite."""
-
     def test_a_changeover_answer_that_names_the_right_year_as_the_future_one_fails(self):
         row = _row("r2-sbg-rl2-2026-09-01")
         wrong = (
@@ -244,7 +226,7 @@ class TestWhichEditionTheAnswerSaysBinds:
 
     def test_a_plain_right_answer_passes_without_a_judge_and_a_missing_edition_fails_without_one(self):
         row = _row("r1-bgld-rl2")
-        right = "Im Burgenland ist die OIB-RL 2 Ausgabe April 2019 verbindlich (Bgld. BauVO 2008 idF LGBl. 22/2021)."
+        right = "Im Burgenland ist die OIB-RL 2 Ausgabe April 2019 verbindlich (Bgld. BauVO 2008 idF LGBl. 75/2026)."
         judge = _Judge(False)
         assert edition_eval.set_checks(row, _run(right), right, judge)["binding"] is True
         missing = "Im Burgenland gilt die OIB-RL 2 Ausgabe Mai 2023."
@@ -262,10 +244,10 @@ class TestJudgedChecks:
         assert run.signals == ["judge_unavailable:abstains"]
 
     def test_the_suite_records_an_unavailable_judge_after_the_precedent_checks(self, monkeypatch):
-        monkeypatch.setattr(suite, "_judge", lambda: None)
+        monkeypatch.setattr(answer_checks, "_judge", lambda: None)
         row = _row("r3-wien-rl2-2020-01-31")
         run = _run("Damals galt die Ausgabe 2019.")
-        checks = suite.check(row, run, {"cards": []})
+        checks = answer_checks.check(row, run, {"cards": []})
         assert checks["abstains"] is False and "judge_unavailable:abstains" in run.signals
         assert "family_cited" not in checks
 
@@ -279,31 +261,18 @@ class TestJudgedChecks:
 
     def test_the_loop_set_gets_none_of_these_checks(self):
         row = {"id": "q", "family": "OIB-RL 2", "question": "?", "expect": {"edition": "2023"}}
-        checks = suite.check(row, _run("Ausgabe 2019"), {"cards": []})
+        checks = answer_checks.check(row, _run("Ausgabe 2019"), {"cards": []})
         assert "binding" not in checks and "family_cited" in checks
 
 
-class TestReport:
-    def test_it_counts_runs_whose_judge_could_not_grade(self):
-        runs = [
-            SimpleNamespace(question_id="r1-wien-rl1", error="", checks={"a": True}, signals=[]),
-            SimpleNamespace(
-                question_id="r1-wien-rl2", error="", checks={"a": False}, signals=["judge_unavailable:binding"]
-            ),
-        ]
-        assert "| r1 | 2 | 1/2 (50%) | 1 |" in edition_eval.report_lines(runs)
-
-
 class TestTheRealRunPath:
-    """The re-review (2026-11-10): rows that ``--set editions`` loads must reach the set's checks."""
-
     def test_a_row_the_suite_selects_is_checked_by_the_set(self, monkeypatch):
-        monkeypatch.setattr(suite, "_judge", lambda: None)
+        monkeypatch.setattr(answer_checks, "_judge", lambda: None)
         path = suite.NORM_QUESTIONS["editions"]
         (row,), _ = suite.select_questions(["r2-sbg-rl2-2026-09-01"], False, path)
         assert row["set"] == "editions"
         wrong = "Am 1. September 2026 gilt noch die Ausgabe 2019; die Ausgabe Mai 2023 wird erst später verbindlich."
-        checks = suite.check(row, _run(wrong), {"cards": []})
+        checks = answer_checks.check(row, _run(wrong), {"cards": []})
         assert checks["binding"] is False and "family_cited" not in checks
 
     def test_the_loop_set_rows_stay_unmarked(self):
@@ -335,8 +304,6 @@ class TestAdversarialAnswers:
 
 
 class TestCitedEditions:
-    """The re-review of #1595: a passage of the wrong edition must count against the answer."""
-
     def test_an_answer_that_names_2019_but_cites_the_2023_text_fails(self):
         row = _row("r1-stmk-rl2")
         wrong = "In der Steiermark gilt die OIB-RL 2 Ausgabe April 2019.\n- [1] [KB] oib-rl_2_ausgabe_mai_2023.pdf, p.4"

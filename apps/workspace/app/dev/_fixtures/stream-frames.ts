@@ -1,22 +1,3 @@
-/**
- * Two live answers as the agent streamed them (2026-09-24, ADR-0066): the
- * masthead ahead of the prose, the prose deltas, the settled snapshot, the
- * live cards, and the terminal frame with its cards and anatomy, each stamped
- * with its second since the turn began.
- *
- * The `legal_basis` card each answer carried was retired by ADR-0069 and is
- * stripped from the recording, with the `[[card:1]]` marker that placed it.
- *
- * Recorded, not written: a one-off script ran each question through the real
- * workflow (`load_workflow` on `configs/config_oib_openrouter.yml`) and kept
- * every chunk of `result_stream()`: its content, its wire extras
- * (`STREAM_EXTRA_FIELDS` plus `stream_replace`), and `complete` for the
- * `finish_reason="stop"` chunk, `in_progress` for the rest. That is the chunk
- * stream `websocket_reconnect.py` turns into frames, read before the socket,
- * so the WebSocket's own timing is not in it. The replay at
- * `/dev/stream-replay` is only as honest as these.
- */
-
 export interface RecordedFrame {
   t: number
   status: 'in_progress' | 'complete'
@@ -26,7 +7,6 @@ export interface RecordedFrame {
   cards?: unknown[]
   answer_meta?: unknown
   answer_confidence?: 'low' | 'medium' | 'high'
-  /** Every other extra the frame carried, kept as recorded. */
   [extra: string]: unknown
 }
 
@@ -597,11 +577,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
     "sources": [
      {
       "number": 1,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.13",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.13",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -618,11 +598,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 2,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.30",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.30",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -639,11 +619,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 3,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.14",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.14",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -712,11 +692,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
     "sources": [
      {
       "number": 1,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.13",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.13",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -733,11 +713,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 2,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.30",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.30",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -754,11 +734,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 3,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.14",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.14",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -796,10 +776,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
     ],
     "read_sources": [
      {
-      "document_id": "doc:oib_knowledge:erlaeuterungen_oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:erlaeuterungen_oib-rl_2_ausgabe_mai_2023.pdf",
       "title": "Erläuterungen zu OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "erlaeuterungen_oib-rl_2_ausgabe_mai_2023.pdf, p.23",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib_explanatory_note",
@@ -808,10 +788,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 23
      },
      {
-      "document_id": "doc:oib_knowledge:oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
       "title": "OIB-Richtlinie 2.2, Ausgabe Mai 2023",
       "citation_key": "oib-richtlinie_2.2_ausgabe_mai_2023.pdf, p.7",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib",
@@ -820,10 +800,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 7
      },
      {
-      "document_id": "doc:oib_knowledge:oib-rl_2.3_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2.3_ausgabe_mai_2023.pdf",
       "title": "OIB-Richtlinie 2.3, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2.3_ausgabe_mai_2023.pdf, p.11",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib",
@@ -832,10 +812,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 11
      },
      {
-      "document_id": "doc:oib_knowledge:erlaeuterungen_oib-rl_2.3_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:erlaeuterungen_oib-rl_2.3_ausgabe_mai_2023.pdf",
       "title": "Erläuterungen zu OIB-Richtlinie 2.3, Ausgabe Mai 2023",
       "citation_key": "erlaeuterungen_oib-rl_2.3_ausgabe_mai_2023.pdf, p.13",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib_explanatory_note",
@@ -844,10 +824,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 13
      },
      {
-      "document_id": "doc:oib_knowledge:oib-rl_2.1_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2.1_ausgabe_mai_2023.pdf",
       "title": "OIB-Richtlinie 2.1, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2.1_ausgabe_mai_2023.pdf, p.6",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib",
@@ -856,10 +836,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 6
      },
      {
-      "document_id": "doc:oib_knowledge:erlaeuterungen_oib-rl_2.1_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:erlaeuterungen_oib-rl_2.1_ausgabe_mai_2023.pdf",
       "title": "Erläuterungen zu OIB-Richtlinie 2.1, Ausgabe Mai 2023",
       "citation_key": "erlaeuterungen_oib-rl_2.1_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib_explanatory_note",
@@ -868,10 +848,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 4
      },
      {
-      "document_id": "doc:oib_knowledge:oib-rl_4_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_4_ausgabe_mai_2023.pdf",
       "title": "OIB-Richtlinie 4, Ausgabe Mai 2023",
       "citation_key": "oib-rl_4_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib",
@@ -880,10 +860,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 4
      },
      {
-      "document_id": "doc:oib_knowledge:erlaeuterungen_oib-rl_4_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:erlaeuterungen_oib-rl_4_ausgabe_mai_2023.pdf",
       "title": "Erläuterungen zu OIB-Richtlinie 4, Ausgabe Mai 2023",
       "citation_key": "erlaeuterungen_oib-rl_4_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib_explanatory_note",
@@ -1525,11 +1505,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
     "sources": [
      {
       "number": 1,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.4",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -1546,11 +1526,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 2,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.5",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.5",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -1567,11 +1547,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 3,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.12",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.12",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -1588,11 +1568,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 4,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.13",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.13",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -1609,11 +1589,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 5,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.14",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.14",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -1630,11 +1610,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 6,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.15",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.15",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -1651,11 +1631,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 7,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.23",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.23",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -1672,11 +1652,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 8,
-      "document_id": "doc:oib_knowledge:oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-richtlinie_2.2_ausgabe_mai_2023.pdf, p.4",
       "title": "OIB-Richtlinie 2.2, Ausgabe Mai 2023",
       "citation_key": "oib-richtlinie_2.2_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -1693,11 +1673,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 9,
-      "document_id": "doc:oib_knowledge:oib-rl_2.3_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2.3_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2.3_ausgabe_mai_2023.pdf, p.4",
       "title": "OIB-Richtlinie 2.3, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2.3_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -1737,11 +1717,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
     "sources": [
      {
       "number": 1,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.4",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "knowledge_search",
@@ -1758,11 +1738,11 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
      },
      {
       "number": 2,
-      "document_id": "doc:oib_knowledge:oib-rl_2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2_ausgabe_mai_2023.pdf",
       "content": "[KB] oib-rl_2_ausgabe_mai_2023.pdf, p.5",
       "title": "OIB-Richtlinie 2, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2_ausgabe_mai_2023.pdf, p.5",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "source_type": "knowledge_layer",
       "tool": "read_passage",
@@ -1780,10 +1760,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
     ],
     "read_sources": [
      {
-      "document_id": "doc:oib_knowledge:oib-rl_2.1_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2.1_ausgabe_mai_2023.pdf",
       "title": "OIB-Richtlinie 2.1, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2.1_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib",
@@ -1792,10 +1772,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 4
      },
      {
-      "document_id": "doc:oib_knowledge:oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
       "title": "OIB-Richtlinie 2.2, Ausgabe Mai 2023",
       "citation_key": "oib-richtlinie_2.2_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib",
@@ -1804,10 +1784,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 4
      },
      {
-      "document_id": "doc:oib_knowledge:oib-rl_2.3_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:oib-rl_2.3_ausgabe_mai_2023.pdf",
       "title": "OIB-Richtlinie 2.3, Ausgabe Mai 2023",
       "citation_key": "oib-rl_2.3_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib",
@@ -1816,10 +1796,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 4
      },
      {
-      "document_id": "doc:oib_knowledge:erlaeuterungen_oib-rl_2.1_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:erlaeuterungen_oib-rl_2.1_ausgabe_mai_2023.pdf",
       "title": "Erläuterungen zu OIB-Richtlinie 2.1, Ausgabe Mai 2023",
       "citation_key": "erlaeuterungen_oib-rl_2.1_ausgabe_mai_2023.pdf, p.4",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib_explanatory_note",
@@ -1828,10 +1808,10 @@ export const STREAM_FRAMES: Record<'varianten' | 'oib2', RecordedTurn> = {
       "page": 4
      },
      {
-      "document_id": "doc:oib_knowledge:erlaeuterungen-zu-oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
+      "document_id": "doc:base_corpus:erlaeuterungen-zu-oib-richtlinie_2.2_ausgabe_mai_2023.pdf",
       "title": "Erläuterungen zu OIB-Richtlinie 2.2, Ausgabe Mai 2023",
       "citation_key": "erlaeuterungen-zu-oib-richtlinie_2.2_ausgabe_mai_2023.pdf, p.14",
-      "collection": "oib_knowledge",
+      "collection": "base_corpus",
       "shelf": "base",
       "kind": "building_law",
       "lane": "building_law_oib_explanatory_note",

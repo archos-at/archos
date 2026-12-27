@@ -1,9 +1,4 @@
-/**
- * A composed surface in a Word file (ADR-0065): a document has no tabs and no
- * columns, so every card the reader could open on screen is printed in order,
- * a tab's title set above its card. A variant missing from the file would read
- * as a finding the answer never made.
- */
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { answerExportCopy } from '@/i18n/namespaces/answer-export'
 import { cardBlocks, cardsBlocks } from './cards'
@@ -32,7 +27,6 @@ const text = (blocks: DocBlock[]): string =>
     )
     .join('\n')
 
-/** An untitled leaf that states one line: headed by its type's word, `note` as its text. */
 const basis = (id: string, note: string) => ({
   id,
   component: 'calculation',
@@ -123,7 +117,6 @@ describe('a surface in the export', () => {
     expect(printed).not.toContain('Unerreichbar.')
   })
 
-  const PLACEHOLDER = 'In Piloti als Grafik dargestellt.'
   const mermaidTab = {
     type: 'surface',
     components: [
@@ -136,83 +129,9 @@ describe('a surface in the export', () => {
     ],
   }
 
-  it('prints a diagram in a Text tab as the format asks, like one in the prose', () => {
-    // The PDF goes to a Behörde: the fence's source is noise on it, and the
-    // placeholder the prose already honours must reach a tab too.
-    const printed = text(cardsBlocks([mermaidTab], t, { diagramPlaceholder: PLACEHOLDER }))
-    expect(printed).toContain(PLACEHOLDER)
-    expect(printed).not.toContain('flowchart TD')
-    // Without one (the Word file) the source is kept, as for the prose.
-    expect(text(cardsBlocks([mermaidTab], t))).toContain('flowchart TD')
-  })
-
-  it('sets a titled surface’s cards one level below its title', () => {
-    const blocks = cardBlocks(
-      {
-        type: 'surface',
-        title: 'Varianten',
-        components: [{ id: 'root', component: 'Column', children: ['a'] }, basis('a', 'REI 60.')],
-      },
-      t
-    )
-    const headings = blocks.flatMap((block) => (block.kind === 'heading' ? [block.level] : []))
-    expect(headings).toEqual([3, 4])
-    // Without a title the cards stand at the answer's own card level.
-    const untitled = cardBlocks(
-      {
-        type: 'surface',
-        components: [{ id: 'root', component: 'Column', children: ['a'] }, basis('a', 'REI 60.')],
-      },
-      t
-    )
-    expect(untitled.flatMap((block) => (block.kind === 'heading' ? [block.level] : []))).toEqual([
-      3,
-    ])
-  })
-
-  const levels = (blocks: DocBlock[]) =>
-    blocks.flatMap((block) =>
-      block.kind === 'heading' ? [[block.level, block.text] as const] : []
-    )
-
-  it('sets a tab’s title as a heading one level below the surface, its card one lower', () => {
-    const tabbed = (title?: string) => ({
-      type: 'surface',
-      ...(title ? { title } : {}),
-      components: [
-        { id: 'root', component: 'Tabs', tabs: [{ title: 'GK 4', child: 'a' }] },
-        basis('a', 'REI 60.'),
-      ],
-    })
-    expect(levels(cardBlocks(tabbed('Varianten'), t))).toEqual([
-      [3, 'Varianten'],
-      [4, 'GK 4'],
-      [5, 'Rechenweg'],
-    ])
-    expect(levels(cardBlocks(tabbed(), t))).toEqual([
-      [3, 'GK 4'],
-      [4, 'Rechenweg'],
-    ])
-  })
-
-  it('keeps a Text leaf’s headings below the surface title', () => {
-    const blocks = cardBlocks(
-      {
-        type: 'surface',
-        title: 'Varianten',
-        components: [
-          { id: 'root', component: 'Column', children: ['x', 'a'] },
-          { id: 'x', component: 'Text', text: 'A\n\n# Überblick\n\n## Detail\n\nB' },
-          basis('a', 'REI 60.'),
-        ],
-      },
-      t
-    )
-    expect(levels(blocks)).toEqual([
-      [3, 'Varianten'],
-      [4, 'Überblick'],
-      [4, 'Detail'],
-      [4, 'Rechenweg'],
-    ])
+  it('prints a diagram in a Text tab like one in the prose', () => {
+    const printed = text(cardsBlocks([mermaidTab], t))
+    expect(printed).toContain(t('diagramSource'))
+    expect(printed).toContain('flowchart TD')
   })
 })

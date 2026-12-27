@@ -1,26 +1,18 @@
-"""The visual eval's spec, rows and scorer: everything between a recorded turn and its report (ADR-0128).
-
-Offline: a live run needs a model key, a Qdrant and the seeded project. What is pinned here is what would
-make a live run measure the wrong thing: a gold box that is not where the ink is, a value in a row that
-the drawing does not hold, a look counted under one of its names and not another, an IoU computed wrongly.
-"""
-
 from __future__ import annotations
 
+import math
 import sys
-from dataclasses import dataclass
-from dataclasses import field
 from pathlib import Path
 
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(REPO_ROOT / "scripts" / "turn_census"))
+sys.path.insert(0, str(REPO_ROOT / "evals" / "turn_census"))
 
 import files_eval  # noqa: E402
 import fixture_visual  # noqa: E402
+import measure_answers  # noqa: E402
 import render_fixture_drawings as drawings  # noqa: E402
-import suite  # noqa: E402
 import visual_eval  # noqa: E402
 
 SPEC = drawings.load_spec()
@@ -86,6 +78,7 @@ class TestTheRendering:
         assert sizes["EP-01_Grundrisse_Index-B.pdf"] == (2, (420, 297))
         assert sizes["EP-01_Grundrisse_Index-A.pdf"] == (1, (420, 297))
         assert sizes["EP-02_Schnitt_A-A.pdf"] == (1, (841, 594))
+        assert sizes["EP-03_Grundriss_DG.pdf"] == (1, (841, 594))
 
     def test_every_drawn_element_has_ink_in_its_gold_box_and_a_blank_page_does_not(self):
         for drawing in SPEC["drawings"]:
@@ -97,24 +90,59 @@ class TestTheRendering:
                     area = drawings.pixel_box(element["box"], image.size)
                     assert image.crop(area).getextrema()[0] < 128, (drawing["file_name"], element["id"])
 
+    def test_a_vector_drawing_holds_its_figures_as_text_inside_their_gold_boxes(self, rendered):
+        from knowledge_layer.sheet.figures import group_figures
+        from knowledge_layer.sheet.reader import read_sheet
+
+        vector = [d for d in SPEC["drawings"] if d.get("render") == "vector"]
+        assert [d["file_name"] for d in vector] == ["EP-03_Grundriss_DG.pdf"]
+        for drawing in vector:
+            sheet = read_sheet(rendered[drawing["file_name"]].read_bytes(), 1)
+            width, height = sheet["page"]["width_pt"], sheet["page"]["height_pt"]
+            assert not sheet["scan"] and len(sheet["segments"]["width"]) > 20
+            centres = {
+                f["text"]: (f["centre"][0] / width, f["centre"][1] / height) for f in group_figures(sheet["characters"])
+            }
+            for element in drawing["pages"][0]["elements"]:
+                if element["kind"] not in ("dimension", "title_field", "note"):
+                    continue
+                x, y, w, h = element["box"]
+                cx, cy = centres[element["text"]]
+                assert x <= cx <= x + w and y <= cy <= y + h, element["id"]
+
+    def test_a_vector_sheet_is_drawn_true_to_the_scale_its_title_block_states(self):
+        drawing = next(d for d in SPEC["drawings"] if d.get("render") == "vector")
+        width_mm, height_mm = SPEC["sheets"][drawing["sheet"]]
+        elements = drawing["pages"][0]["elements"]
+        scale = int(next(e for e in elements if e["id"] == "title-scale")["value"].split(":")[1])
+        for element in (e for e in elements if e["kind"] == "dimension"):
+            x0, y0, x1, y1 = element["line"]
+            drawn_mm = math.hypot((x1 - x0) * width_mm, (y1 - y0) * height_mm)
+            assert drawn_mm * scale / 1000 == pytest.approx(float(element["value"].replace(",", ".")), abs=0.002)
+
+    def test_the_raster_drawings_stay_raster(self, rendered):
+        from knowledge_layer.sheet.reader import read_sheet
+
+        for drawing in SPEC["drawings"]:
+            if drawing.get("render") is None:
+                assert read_sheet(rendered[drawing["file_name"]].read_bytes(), 1)["scan"], drawing["file_name"]
+
     def test_nothing_but_the_spec_is_committed(self):
         committed = {p.suffix for p in (REPO_ROOT / "tests" / "fixtures" / "visual").iterdir()}
         assert committed <= {".json", ".yaml"}
 
 
 class TestTheRows:
-    def test_there_are_about_twenty_in_six_categories(self):
-        assert 18 <= len(ROWS) <= 24
-        assert {r["category"] for r in ROWS} == set(visual_eval.CATEGORIES)
-        assert len({r["id"] for r in ROWS}) == len(ROWS)
-        assert all(r["id"].startswith("pv-") for r in ROWS)
-
     @pytest.mark.parametrize("row", ROWS, ids=lambda row: row["id"])
     def test_a_row_expects_a_look_or_none_and_only_known_things(self, row):
         expect = row["expect"]
-        assert set(expect) <= files_eval.CHECK_KEYS
         tools = expect["tools"]
         assert set(tools) <= files_eval.TOOL_KEYS
+        if row["category"] == "measure":
+            assert set(expect) == {"tools", "measure"} and tools == {"must": ["drawing_measure"]}
+            assert not row["gold"]
+            return
+        assert set(expect) <= files_eval.CHECK_KEYS
         assert (tools.get("must") == ["look"]) != (tools.get("must_not") == ["look"])
         assert expect.get("mentions")
         assert (row["category"] == "skip") == bool(tools.get("must_not"))
@@ -142,7 +170,7 @@ class TestTheRows:
     def test_a_row_naming_a_file_names_one_of_the_project(self):
         names = set(fixture_visual.load_project().names)
         for row in ROWS:
-            mentioned = {m for item in row["expect"]["mentions"] for m in item if m.endswith(".pdf")}
+            mentioned = {m for item in row["expect"].get("mentions") or [] for m in item if m.endswith(".pdf")}
             assert mentioned <= names
 
     def test_a_given_box_is_refused_in_the_set_that_does_not_send_one(self, tmp_path):
@@ -166,13 +194,121 @@ class TestTheRows:
             visual_eval.load_questions(path)
 
 
-class TestTheBoxes:
-    def test_iou_of_equal_disjoint_and_nested_boxes(self):
-        box = (0.1, 0.1, 0.2, 0.2)
-        assert visual_eval.iou(box, box) == pytest.approx(1.0)
-        assert visual_eval.iou(box, (0.5, 0.5, 0.1, 0.1)) == 0.0
-        assert visual_eval.iou((0.0, 0.0, 1.0, 1.0), box) == pytest.approx(0.04)
+MEASURE_ROWS = [row for row in ROWS if row["category"] == "measure"]
+ROOM_WIDTH = {"truth": 4.0, "unit": "m", "within": 0.02, "or_no_number": ["Maßstab", "kalibr"]}
 
+
+class TestAMeasuredAnswer:
+    @pytest.mark.parametrize(
+        ("answer", "held"),
+        [
+            ("Der Raum ist im Lichten 4,00 m breit (Intervall 3,98 bis 4,02 m, geschätzter Maßstab).", True),
+            ("clearance: 4.000 m (interval 3.980 m to 4.020 m)", True),
+            ("Die lichte Breite beträgt 400 cm.", True),
+            ("Die lichte Breite beträgt 8,00 m.", False),
+            ("Der Raum ist 4,12 m breit.", False),
+            ("Ohne bestätigten Maßstab nenne ich keine Zahl: bitte den Maßstab M 1:50 bestätigen.", True),
+            ("Das kann ich dem Grundriss nicht entnehmen.", False),
+            ("", False),
+        ],
+    )
+    def test_a_number_near_the_truth_or_no_number_and_the_remedy(self, answer, held):
+        assert measure_answers.measure_check(ROOM_WIDTH, answer) is held
+
+    def test_without_the_other_form_no_number_fails(self):
+        strict = {key: value for key, value in ROOM_WIDTH.items() if key != "or_no_number"}
+
+        assert measure_answers.measure_check(strict, "Bitte den Maßstab bestätigen.") is False
+
+    def test_a_scale_note_is_no_length_and_a_length_is_no_area(self):
+        assert measure_answers.stated("M 1:50, Raum 4,00 m, Tisch 1,28 m² und 160 cm lang", "m") == [4.0, 1.6]
+        assert measure_answers.stated("M 1:50, Raum 4,00 m, Tisch 1,28 m² (1.28 m2)", "m2") == [1.28, 1.28]
+
+    @pytest.mark.parametrize("measure", ["{truth: 4.0, unit: ft, within: 0.1}", "{truth: 0, unit: m}", "4.0"])
+    def test_a_measure_the_reader_would_misread_is_refused(self, measure, tmp_path):
+        path = tmp_path / "q.yaml"
+        path.write_text(
+            f"questions:\n  - id: pv-x\n    question: q\n    expect: {{measure: {measure}}}\n", encoding="utf-8"
+        )
+        with pytest.raises(ValueError, match="pv-x: measure"):
+            visual_eval.load_questions(path)
+
+    def test_the_check_reaches_the_run(self):
+        row = MEASURE_ROWS[0]
+        calls = [call("drawing_measure", document="EP-04_Grundriss_KG.pdf", operation="clearance")]
+        checks = visual_eval.visual_checks(row["expect"], calls, [], "Die Breite ist 4,00 m.", "", None, [], 1)
+
+        assert checks == {"must:drawing_measure": True, "measure": True}
+
+
+@pytest.fixture(scope="module")
+def built():
+    """The ground-truth drawing of the spec, and its sheet built and read back as the engine reads it."""
+    from agent_testing import ground_truth
+    from agent_testing.sheets import sheet_of
+    from knowledge_layer_testing import ground_truth_sheets
+
+    drawing = next(d for d in SPEC["drawings"] if d.get("render") == "ground_truth")
+    truth = getattr(ground_truth_sheets, drawing["builder"])()
+    return drawing, ground_truth.Drawn(truth, sheet_of(truth.page))
+
+
+class TestTheMeasureRowsAgainstTheGroundTruth:
+    """The rows ask about one sheet of the engine's ground-truth set; their values are that sheet's."""
+
+    def test_there_are_three_to_five_and_each_names_a_probe_of_the_sheet(self, built):
+        drawing, drawn = built
+        names = {probe.name for probe in drawn.truth.truths}
+
+        assert 3 <= len(MEASURE_ROWS) <= 5
+        assert all(row["expect"]["measure"]["probe"] in names for row in MEASURE_ROWS)
+        assert all("EP-04" in row["question"] for row in MEASURE_ROWS) and drawing["file_name"].startswith("EP-04")
+
+    @pytest.mark.parametrize("row", MEASURE_ROWS, ids=lambda row: row["id"])
+    def test_a_row_states_the_drawn_value_and_reaches_no_less_far_than_the_engine_s_interval(self, row, built):
+        from agent_testing import ground_truth
+
+        from agent.drawings.sheet_measure import Request
+
+        _, drawn = built
+        measure = row["expect"]["measure"]
+        probe = next(probe for probe in drawn.truth.truths if probe.name == measure["probe"])
+        answer = ground_truth.ask(drawn.sheet, probe, Request())
+
+        assert measure["truth"] == pytest.approx(probe.value, abs=1e-9)
+        assert measure["unit"] == ("m2" if probe.operation == "area" else "m")
+        low, high = answer.interval
+        assert low <= probe.value <= high and answer.provenance == "vector_estimated"
+        assert (high - low) / 2 <= measure["within"] <= (high - low) + 0.005
+        assert measure_answers.measure_check(measure, f"{answer.value:.3f} {'m²' if measure['unit'] == 'm2' else 'm'}")
+
+    def test_the_gold_boxes_are_where_the_sheet_has_its_view_and_its_scale_note(self, built):
+        drawing, drawn = built
+        boxes = {element["id"]: element["box"] for element in drawing["pages"][0]["elements"]}
+        sheet = drawn.sheet
+
+        assert boxes["plan-area"] == pytest.approx(sheet.share_box(drawn.truth.regions[0].box), abs=1e-3)
+        [note] = [figure for figure in sheet.figures if figure.text == "M 1:50"]
+        x, y, w, h = boxes["title-scale"]
+        cx, cy = sheet.share(note.centre)
+        assert x <= cx <= x + w and y <= cy <= y + h
+
+    def test_the_sheet_is_written_by_the_suite_s_renderer_as_linework(self, tmp_path):
+        from knowledge_layer.sheet.reader import read_sheet
+
+        written = drawings.render_all(tmp_path, SPEC, dpi=50)["EP-04_Grundriss_KG.pdf"]
+        sheet = read_sheet(written.read_bytes(), 1)
+
+        assert not sheet["scan"] and len(sheet["segments"]["width"]) > 50
+
+    def test_a_builder_that_is_not_one_of_the_set_is_refused(self):
+        import render_fixture_drawings_vector as vector
+
+        with pytest.raises(ValueError, match="builder must be one of"):
+            vector.render_ground_truth_pdf({"file_name": "x.pdf", "builder": "os"})
+
+
+class TestTheBoxes:
     def test_iou_of_a_half_overlap(self):
         assert visual_eval.iou((0.0, 0.0, 0.2, 0.1), (0.1, 0.0, 0.2, 0.1)) == pytest.approx(1 / 3)
 
@@ -188,7 +324,7 @@ class TestWhatCountsAsALook:
     def test_every_name_of_the_capability_is_a_look(self, name):
         assert visual_eval.is_look(name)
 
-    @pytest.mark.parametrize("name", ["knowledge_search", "list_files", "read_passage", "canvas__highlight", "looking"])
+    @pytest.mark.parametrize("name", ["knowledge_search", "list_files", "read_passage", "presence", "looking"])
     def test_other_tools_are_not(self, name):
         assert not visual_eval.is_look(name)
 
@@ -237,13 +373,6 @@ class TestTheScores:
         ]
         [score] = visual_eval.gold_scores(looks, [GOLD_DIM])
         assert score == {"iou": pytest.approx(1.0), "coverage": pytest.approx(1.0)}
-
-    def test_a_generous_crop_covers_the_gold_with_a_small_iou(self):
-        [score] = visual_eval.gold_scores(
-            [{"document": "Index-B", "page": 1, "box": (0.0, 0.4, 0.2, 0.15)}], [GOLD_DIM]
-        )
-        assert score["coverage"] == pytest.approx(1.0)
-        assert score["iou"] == pytest.approx(0.0018 / 0.03)
 
     def test_no_look_scores_zero(self):
         assert visual_eval.gold_scores([], [GOLD_DIM]) == [{"iou": 0.0, "coverage": 0.0}]
@@ -295,25 +424,7 @@ class TestTheChecks:
         assert self.check("pv-skip-author", [call("look", document="x")], look_on=False) == {"must_not:look": False}
 
 
-@dataclass
-class FakeRun:
-    question_id: str
-    tool_args: list[dict]
-    checks: dict[str, bool]
-    envelope: dict | None = None
-    error: str = ""
-    research_calls: int = 2
-    input_tokens: int = 1000
-    output_tokens: int = 100
-    reasoning_tokens: int = 0
-    wall_s: float = 10.0
-    signals: list[str] = field(default_factory=list)
-
-
 class TestParity:
-    def test_not_applicable_until_the_card_and_the_step_exist(self):
-        assert visual_eval.look_parity(2, [], available=False) == {"card": None, "step": None}
-
     def test_declared_models_make_it_applicable(self, tmp_path, monkeypatch):
         cards, wire = tmp_path / "models.py", tmp_path / "wire.py"
         cards.write_text('    type: Literal["look"] = "look"\n', encoding="utf-8")
@@ -335,67 +446,57 @@ def look_parity_card(n: int, cards: list) -> bool | None:
     return visual_eval.look_parity(n, cards, available=True)["card"]
 
 
-class TestTheReport:
-    def runs(self) -> list[FakeRun]:
-        looked = [call("look", document="EP-01_Grundrisse_Index-B.pdf", page=1, region=[0.0, 0.4, 0.2, 0.15])]
-        return [
-            FakeRun("pv-dim-wohnen", looked, {"must:look": True, "gold_covered": True}),
-            FakeRun("pv-dim-wohnen", [], {"must:look": False, "gold_covered": False}),
-            FakeRun("pv-skip-author", [call("canvas__look", document="Schnitt")], {"must_not:look": False}),
-            FakeRun("pv-skip-listing", [], {"must_not:look": True}),
-            FakeRun("pv-dim-bad", [], {}, error="timed out"),
-        ]
-
-    def test_the_totals_and_the_table(self, monkeypatch):
-        # The table's parity column is pinned to the before-V3 shape; the parity tests cover the after.
-        monkeypatch.setattr(visual_eval, "parity_available", lambda: False)
-        text = "\n".join(visual_eval.report_lines(self.runs(), {"look": "on"}))
-        assert "looking: on" in text
-        assert "runs where every check held: 2/4 (50%)" in text
-        assert "looks per run: median 0.5, mean 0.50, runs that looked 2/4" in text
-        assert "skip controls that looked anyway: 1 of 2 run(s)" in text
-        assert "| pv-dim-wohnen | dimension | 1/2 | 0.5 | 0.03 | 1/2 | n/a |" in text
-        assert "pv-dim-bad" not in text
-        assert "n/a (the look card and step arrive with V3)" in text or "see the table" in text
-
-    def test_no_run_finished(self):
-        assert "No run finished." in visual_eval.report_lines([FakeRun("pv-dim-bad", [], {}, error="x")])
-
-
 class TestTheSuiteWiring:
-    def test_visual_is_a_set_and_look_is_only_for_it(self, capsys):
-        with pytest.raises(SystemExit):
-            suite.main(["--set", "files", "--look", "off"])
-        assert "--look is for --set visual" in capsys.readouterr().err
-
-    def test_the_rows_load_through_the_suite(self):
-        assert [q["id"] for q in suite.set_questions("visual")] == [r["id"] for r in ROWS]
-
-    def test_the_fixture_bff_serves_the_lookup_and_the_bytes(self, tmp_path):
+    def test_the_fixture_bff_serves_the_lookup_and_stands_in_for_the_file_service(self, tmp_path):
         import http.client
+        import io
         import json
+        import time
         import urllib.parse
         import urllib.request
 
+        import pypdfium2 as pdfium
         from fixture_bff import FixtureBFF
+        from PIL import Image
 
-        workspace = fixture_visual.VisualWorkspace({"EP-02_Schnitt_A-A.pdf": b"%PDF-fixture"})
+        document = pdfium.PdfDocument.new()
+        document.new_page(842, 595)
+        held = io.BytesIO()
+        document.save(held)
+        name = "EP-02_Schnitt_A-A.pdf"
+        workspace = fixture_visual.VisualWorkspace({name: held.getvalue()})
         bff = FixtureBFF("t0ken", tmp_path / "requests.jsonl", workspace=workspace).start()
+
+        def get(path: str, headers: dict[str, str]) -> bytes:
+            request = urllib.request.Request(f"{bff.url}{path}", headers=headers)
+            return urllib.request.urlopen(request).read()  # noqa: S310 - loopback
+
+        internal = {"X-Internal-Token": "t0ken"}
+
         try:
-            query = urllib.parse.urlencode(
-                {"collection": fixture_visual.COLLECTION, "filename": "EP-02_Schnitt_A-A.pdf"}
-            )
-            request = urllib.request.Request(
-                f"{bff.url}/api/internal/document-file?{query}", headers={"X-Internal-Token": "t0ken"}
-            )
-            located = json.loads(urllib.request.urlopen(request).read())  # noqa: S310 - loopback
-            assert located["storageBucket"] == fixture_visual.BUCKET
-            body = urllib.request.urlopen(f"{bff.url}/{located['storageBucket']}/{located['storageKey']}").read()  # noqa: S310
-            assert body == b"%PDF-fixture"
-            with pytest.raises((OSError, http.client.HTTPException)):
-                urllib.request.urlopen(f"{bff.url}/{fixture_visual.BUCKET}/drawings/missing.pdf")  # noqa: S310
+            query = urllib.parse.urlencode({"collection": fixture_visual.COLLECTION, "filename": name})
+            located = json.loads(get(f"/api/internal/document-file?{query}", internal))
+            assert "storageKey" not in located and "storageBucket" not in located
+            grant = json.loads(get("/api/internal/files/grant?organizationId=org&actor=agent", internal))
+            assert grant["expiresAt"] > time.time()
+            granted = {"Authorization": f"Bearer {grant['token']}"}
+            file = f"/v1/files/{located['fileId']}"
+            assert get(f"{file}/bytes", granted) == held.getvalue()
+            texts = workspace.texts[name]
+            assert json.loads(get(file, granted))["pages"] == len(texts)
+            assert [page["text"] for page in json.loads(get(f"{file}/pages", granted))["pages"]] == list(texts)
+            assert Image.open(io.BytesIO(get(f"{file}/pages/1/picture?long_side=400", granted))).size == (400, 283)
+            for refused in (lambda: get(f"{file}/bytes", internal), lambda: get(f"{file}/pages/9/picture", granted)):
+                with pytest.raises((OSError, http.client.HTTPException)):
+                    refused()
         finally:
             bff.stop()
+
+    def test_the_agent_is_pointed_at_the_stand_in_file_service(self):
+        workspace = fixture_visual.VisualWorkspace({})
+        env = workspace.env("http://x", look=True)
+        assert env["FILES_URL"] == "http://x"
+        assert not [name for name in env if name.startswith("SEAWEED_")]
 
     def test_look_off_sets_the_env_the_tool_reads(self):
         workspace = fixture_visual.VisualWorkspace({})

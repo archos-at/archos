@@ -1,13 +1,6 @@
 /**
  * @vitest-environment node
  */
-/**
- * The generic settings save must not be a second way to switch zero data
- * retention. It used to accept `{"settings":{"zdrOnly":false}}` under
- * `org:settings:manage` alone — no `org:models:manage`, no feature flag, no
- * confirmation, and any JSON value. The refusal lives in `updateOrgSettings`;
- * this pins it at the route, where the bypass was, with the real service.
- */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const session = {
@@ -22,25 +15,35 @@ vi.mock('@/lib/auth/require-auth', () => ({
   requireAuthorizedSession: vi.fn().mockImplementation(async () => session),
 }))
 
-const stored: { settings: Record<string, unknown>; displayName: string | null } = { settings: {}, displayName: null }
-const upsertOrganization = vi.fn(async (row: { settings: Record<string, unknown>; displayName: string | null }) => {
-  stored.settings = row.settings
-  stored.displayName = row.displayName
+const stored: { settings: Record<string, unknown>; displayName: string | null; homeCountry: string | null } = {
+  settings: {},
+  displayName: null,
+  homeCountry: null,
+}
+const upsertOrganization = vi.fn(async (row: { settings?: Record<string, unknown>; displayName?: string | null }) => {
+  stored.settings = { ...stored.settings, ...row.settings }
+  if (row.displayName !== undefined) stored.displayName = row.displayName
+  return stored
 })
 vi.mock('@/lib/organizations/repository', () => ({
   findOrganization: vi.fn(async () => ({
     workosOrganizationId: 'org_1',
     displayName: stored.displayName,
     defaultLocale: 'de',
+    homeCountry: stored.homeCountry,
     settings: stored.settings,
   })),
-  upsertOrganization: (row: { settings: Record<string, unknown>; displayName: string | null }) =>
-    upsertOrganization(row),
+  upsertOrganization: (row: { settings?: Record<string, unknown>; displayName?: string | null }) => upsertOrganization(row),
+  createOrganizationRow: vi.fn(),
+  placeOrganization: vi.fn(async (_organizationId: string, homeCountry: string) => {
+    stored.homeCountry = homeCountry
+  }),
 }))
 
+const invalidateCached = vi.fn()
 vi.mock('@/lib/cache', () => ({
   getCached: vi.fn(async (_key: string, _ttl: number, loader: () => Promise<unknown>) => loader()),
-  invalidateCached: vi.fn(),
+  invalidateCached: (key: string) => invalidateCached(key),
 }))
 const invalidateBackendModelConfig = vi.fn()
 vi.mock('@/lib/model-config/backend-key', () => ({
@@ -69,6 +72,7 @@ describe('PUT /api/organization/settings', () => {
     vi.clearAllMocks()
     stored.settings = {}
     stored.displayName = null
+    stored.homeCountry = null
   })
 
   it.each([false, true, 'off', null])('refuses zdrOnly=%s with a 400 naming the ZDR route', async (value) => {
@@ -76,7 +80,6 @@ describe('PUT /api/organization/settings', () => {
     expect(res.status).toBe(400)
     expect((await res.json()).error).toContain('/api/organization/model-config/zdr')
     expect(upsertOrganization).not.toHaveBeenCalled()
-    // And the org is still ZDR: nothing was written.
     expect(await isZdrOnlyForOrg('org_1')).toBe(true)
   })
 
@@ -86,8 +89,6 @@ describe('PUT /api/organization/settings', () => {
     expect(upsertOrganization).not.toHaveBeenCalled()
   })
 
-  // Web search is a privacy switch (ADR-0022) with its own route, which the agent
-  // catalog marks a control; the generic save would be a second, unmarked door.
   it.each([false, true])('refuses webSearchEnabled=%s with a 400 naming the web-search route', async (value) => {
     const res = await put({ settings: { webSearchEnabled: value } })
     expect(res.status).toBe(400)
@@ -110,6 +111,21 @@ describe('PUT /api/organization/settings', () => {
       })
     )
     expect(invalidateBackendModelConfig).not.toHaveBeenCalled()
+  })
+
+  it('drops the cached name with a new one, so the shell shows it at once', async () => {
+    await put({ displayName: 'Büro Nord' })
+    expect(invalidateCached).toHaveBeenCalledWith('orgname:org_1')
+    invalidateCached.mockClear()
+    await put({ defaultLocale: 'en' })
+    expect(invalidateCached).not.toHaveBeenCalled()
+  })
+
+  it('audits the home country, which is stated once', async () => {
+    const res = await put({ homeCountry: 'AT' })
+    expect(res.status).toBe(200)
+    expect((await res.json()).settings.homeCountry).toBe('AT')
+    expect(recordAuditEvent).toHaveBeenCalledWith(expect.objectContaining({ metadata: { fields: 'homeCountry' } }))
   })
 })
 

@@ -1,0 +1,19 @@
+---
+# area: bim
+# date: 2026-12-25
+fixes:
+  - >
+    A toilet or a storage room such as „WC Wohnung 3“ or „Kinderwagenabstellraum“ is no longer checked against the
+    room height of a living room, and no longer reported as too low.
+  - >
+    Comparing two versions of a very large model no longer reports elements as added or removed that are in both. A
+    check whose elements are gone from the new version is now listed as well, with „nothing left to check“.
+  - >
+    If you export the checks of two models of one project as BCF, the topics of one no longer replace those of the
+    other. Topics you exported before this update come in as new ones once.
+  - >
+    A terrain or a scanned object with very many points is now drawn in the 3D view. Until now it was missing without
+    a notice.
+  - >
+    When a letterhead or a report is read as the source of your design, a coloured band on the page is no longer taken
+    for the colour of the text.

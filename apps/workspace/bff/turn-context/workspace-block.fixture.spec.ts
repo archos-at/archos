@@ -2,22 +2,13 @@
 /**
  * @vitest-environment node
  */
-/**
- * The workspace eval's WORKSPACE block, written by the production renderer
- * (ADR-0123). The fixture office (`tests/fixtures/workspace/office.json`) is
- * the source; this writes the block the real BFF would hand a turn of Lena
- * Berger's in its current project to `tests/fixtures/workspace/rendered.json`,
- * which `scripts/turn_census/fixture_workspace.py` serves with `{conversation}`
- * replaced by the run's conversation. A change to the block fails here until the
- * fixture is regenerated:
- *
- *   UPDATE_FIXTURES=1 npx vitest run bff/turn-context/workspace-block.fixture.spec.ts
- */
 
-import { readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { type WorkspaceFacts, renderWorkspaceBlock } from './workspace-block'
+import { describe, it } from 'vitest'
+import { expectGenerated } from '@/test-utils/generated-file'
+import { PRODUCT_NAME } from '@/lib/brand'
+import { MAX_MODEL_CHANGE_CHARS, MAX_WORKSPACE_PROPOSALS, MODEL_CHANGES_HEADER, type WorkspaceFacts, renderWorkspaceBlock } from './workspace-block'
 
 const DIR = join(process.cwd(), 'tests/fixtures/workspace')
 
@@ -35,34 +26,55 @@ function render(): string {
     organizationRole: 'admin',
     projectRole: 'project-admin',
     project,
-    // A new conversation of the asker's own: the eval's runs start with none.
-    conversation: { id: '{conversation}', audience: 'solo' },
+    conversation: { id: '{conversation}', workspaceRead: 'all' },
     inboxWaiting: office.reads['inbox-list'].items.filter((item) => !item.read).length,
     activeRuns: 0,
     proposals: [],
     proposalsTruncated: false,
+    cadStanding: { switchedOn: true, systems: ['windows', 'macos'], computers: [] },
   }
   const workspace = renderWorkspaceBlock(facts)
-  // The lines a turn's proposals add, with placeholders, so the fixture lists what a run filed as production would.
   const withOne = renderWorkspaceBlock({
     ...facts,
     proposals: [{ id: '{id}', kind: 'operation', status: 'proposed', summary: '{summary}' }],
   }).split('\n')
+  const proposed = withOne.findIndex((line) => line.includes('{summary}'))
+  const withModel = renderWorkspaceBlock({ ...facts, openModels: [{ name: '{model}', linked: true, selected: 0 }] }).split('\n')
+  const at = withModel.findIndex((line) => line.includes('{model}'))
   const fixture = {
     comment:
       'Written by bff/turn-context/workspace-block.fixture.spec.ts from office.json; served by ' +
-      'scripts/turn_census/fixture_workspace.py. Regenerate with UPDATE_FIXTURES=1.',
+      'evals/turn_census/fixture_workspace.py. Regenerate with `task generate`.',
     workspace,
-    proposalsHeader: withOne.at(-2),
-    proposalLine: withOne.at(-1),
+    proposalsHeader: withOne[proposed - 1],
+    proposalLine: withOne[proposed],
+    openModelLine: withModel[at],
+    modelChangesHeader: MODEL_CHANGES_HEADER,
+    largestWorkspaceChars: renderWorkspaceBlock({
+      ...facts,
+      proposals: many(MAX_WORKSPACE_PROPOSALS).map((id) => ({ id, kind: 'operation', status: 'proposed', summary: 'x'.repeat(500) })),
+      openModels: [{ name: 'x'.repeat(100), linked: true, selected: 1, overview }],
+      modelChanges: many(MAX_WORKSPACE_PROPOSALS).map((fact) => fact.repeat(MAX_MODEL_CHANGE_CHARS)),
+    }).length,
   }
-  return `${JSON.stringify(fixture, null, 1)}\n`
+  return `${JSON.stringify(fixture, null, 1).replaceAll(PRODUCT_NAME, '{productName}')}\n`
+}
+
+const many = (count: number): string[] => Array.from({ length: count }, (_, at) => `${at} ${'x'.repeat(60)}`)
+
+const overview = {
+  stories: many(40).map((name, index) => ({ index, name })),
+  composites: many(500),
+  compositeThicknesses: Object.fromEntries(many(500).map((name) => [name, 0.4275])),
+  compositeLayers: Object.fromEntries(many(80).map((name) => [name, [{ name: 'Ziegel', thickness: 0.4275 }]])),
+  layers: many(500).map((name) => ({ name, elements: 1 })),
+  zoneCategories: many(500),
+  choices: { Category_Position: many(500), Category_RenovationStatus: many(500), Category_StructuralFunction: many(500) },
 }
 
 describe('the workspace eval’s WORKSPACE block', () => {
   it('is what the production renderer writes for the fixture office', () => {
     const rendered = render()
-    if (process.env.UPDATE_FIXTURES === '1') writeFileSync(join(DIR, 'rendered.json'), rendered)
-    expect(readFileSync(join(DIR, 'rendered.json'), 'utf8')).toBe(rendered)
+    expectGenerated(join(DIR, 'rendered.json'), rendered)
   })
 })

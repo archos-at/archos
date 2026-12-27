@@ -12,16 +12,17 @@ vi.mock('@/lib/authz/projects', () => ({
   requireProjectAccess: vi.fn(),
 }))
 
-vi.mock('@/lib/retrieval-scope/collection-scope-request', () => ({
-  buildCollectionScopeFromRequest: vi.fn(),
+vi.mock('@/lib/conversation-context', () => ({
+  resolveConversationScope: vi.fn(),
 }))
 
-vi.mock('@/lib/project-profile/prompt-view', () => ({
+vi.mock('@/lib/project-profile/prompt-view-load', () => ({
   loadProjectPromptView: vi.fn(),
+}))
+vi.mock('@/lib/project-profile/prompt-view', () => ({
   loadProjectFederalState: vi.fn().mockResolvedValue(null),
 }))
 
-// Keep the test hermetic: the real digest builder requires a database.
 vi.mock('@/lib/projects/memory-service', () => ({
   buildProjectMemoryDigest: vi.fn(),
 }))
@@ -29,33 +30,33 @@ vi.mock('@/lib/projects/memory-service', () => ({
 import { GET } from '@/app/api/auth/websocket-scope/route'
 import { getUserSession } from '@/lib/auth/session'
 import { requireProjectAccess } from '@/lib/authz/projects'
-import { buildCollectionScopeFromRequest } from '@/lib/retrieval-scope/collection-scope-request'
-import { loadProjectPromptView } from '@/lib/project-profile/prompt-view'
+import { resolveConversationScope } from '@/lib/conversation-context'
+import { scopeWith } from '@/lib/conversation-context/context.fixtures'
+import type { ScopedCollection } from '@/lib/retrieval-scope/collection-scope'
+import { loadProjectPromptView } from '@/lib/project-profile/prompt-view-load'
 
 const mockGetUserSession = vi.mocked(getUserSession)
 const mockRequireProjectAccess = vi.mocked(requireProjectAccess)
-const mockBuildCollectionScopeFromRequest = vi.mocked(buildCollectionScopeFromRequest)
+const mockResolveConversationContext = vi.mocked(resolveConversationScope)
+
+function decided(shelves: ScopedCollection[], projectId: string | null) {
+  return scopeWith(shelves, projectId)
+}
+
+const header = (shelves: ScopedCollection[]) => Buffer.from(JSON.stringify(shelves)).toString('base64url')
 const mockLoadProjectPromptView = vi.mocked(loadProjectPromptView)
 
 describe('/api/auth/websocket-scope', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    delete process.env.REQUIRE_AUTH
+    vi.stubEnv('REQUIRE_AUTH', undefined)
     mockLoadProjectPromptView.mockResolvedValue(null)
   })
 
-  it('returns scope and header when auth is disabled', async () => {
-    process.env.REQUIRE_AUTH = 'false'
+  it('returns the turn context without shelves when auth is disabled', async () => {
+    vi.stubEnv('REQUIRE_AUTH', 'false')
     mockGetUserSession.mockResolvedValue(null)
-    mockBuildCollectionScopeFromRequest.mockResolvedValue({
-      scope: ['oib_knowledge'],
-      scopedCollections: [{ collection: 'oib_knowledge', shelf: 'base' }],
-      headerValue: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',
-      projectId: 'proj-1',
-      conversationId: 'conv-1',
-      projectCollectionName: undefined,
-      verifiedConversationId: undefined,
-    })
+    mockResolveConversationContext.mockResolvedValue(decided([], 'proj-1'))
 
     const req = new Request(
       'http://localhost:3000/api/auth/websocket-scope?projectId=proj-1&conversationId=conv-1'
@@ -65,27 +66,23 @@ describe('/api/auth/websocket-scope', () => {
     expect(res.status).toBe(200)
     const json = await res.json()
     expect(json).toEqual({
-      scope: ['oib_knowledge'],
-      scopedCollections: [{ collection: 'oib_knowledge', shelf: 'base' }],
-      header: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9',
-      // The route echoes the requested projectId so server.js can scope the socket,
-      // and the conversationId it authorized so the signed envelope carries it.
+      scope: [],
+      scopedCollections: [],
+      header: header([]),
       projectId: 'proj-1',
       conversationId: 'conv-1',
-      // Anonymous mode: nobody signs in, so the reflection stage gets a
-      // rollout's fixed answer — ON.
       memoryReflectionEnabled: true,
     })
     expect(mockRequireProjectAccess).not.toHaveBeenCalled()
-    expect(mockBuildCollectionScopeFromRequest).toHaveBeenCalledWith(null, {
-      projectId: 'proj-1',
-      conversationId: 'conv-1',
-      interactiveChat: true,
-    })
+    expect(mockResolveConversationContext).toHaveBeenCalledWith(
+      null,
+      { projectId: 'proj-1', conversationId: 'conv-1', kind: 'chat' },
+      { withoutShelves: true },
+    )
   })
 
   it('returns 401 when auth is required and there is no session', async () => {
-    process.env.REQUIRE_AUTH = 'true'
+    vi.stubEnv('REQUIRE_AUTH', 'true')
     mockGetUserSession.mockResolvedValue(null)
 
     const req = new Request('http://localhost:3000/api/auth/websocket-scope')
@@ -97,7 +94,7 @@ describe('/api/auth/websocket-scope', () => {
   })
 
   it('authorizes project access when auth is required and projectId is provided', async () => {
-    process.env.REQUIRE_AUTH = 'true'
+    vi.stubEnv('REQUIRE_AUTH', 'true')
     const session = {
       userId: 'user_1',
       email: 'a@b.com',
@@ -110,34 +107,24 @@ describe('/api/auth/websocket-scope', () => {
   featureFlags: null,
     }
     mockGetUserSession.mockResolvedValue(session)
-    mockBuildCollectionScopeFromRequest.mockResolvedValue({
-      scope: ['oib_knowledge', 'proj_proj-1'],
-      scopedCollections: [{ collection: 'oib_knowledge', shelf: 'base' }, { collection: 'proj_proj-1', shelf: 'project' }],
-      headerValue: 'scope-header',
-      projectId: 'proj-1',
-      conversationId: undefined,
-      projectCollectionName: undefined,
-      verifiedConversationId: undefined,
-    })
+    mockResolveConversationContext.mockResolvedValue(
+      decided([{ collection: 'base_corpus', shelf: 'base' }, { collection: 'proj_proj-1', shelf: 'project' }], 'proj-1')
+    )
 
     const req = new Request('http://localhost:3000/api/auth/websocket-scope?projectId=proj-1')
     const res = await GET(req)
 
     expect(res.status).toBe(200)
-    // Access enforcement lives in buildCollectionScopeFromRequest (covered by
-    // its own tests); the route must delegate with the session and NOT run a
-    // second, redundant check.
-    expect(mockBuildCollectionScopeFromRequest).toHaveBeenCalledWith(session, {
-      projectId: 'proj-1',
-      conversationId: undefined,
-      // The upgrade is the one interactive chat scope (ADR-0087).
-      interactiveChat: true,
-    })
+    expect(mockResolveConversationContext).toHaveBeenCalledWith(
+      session,
+      { projectId: 'proj-1', conversationId: undefined, kind: 'chat' },
+      { withoutShelves: true },
+    )
     expect(mockRequireProjectAccess).not.toHaveBeenCalled()
   })
 
   it('returns 403 on authorization failure', async () => {
-    process.env.REQUIRE_AUTH = 'true'
+    vi.stubEnv('REQUIRE_AUTH', 'true')
     const session = {
       userId: 'user_1',
       email: 'a@b.com',
@@ -150,8 +137,7 @@ describe('/api/auth/websocket-scope', () => {
   featureFlags: null,
     }
     mockGetUserSession.mockResolvedValue(session)
-    // The access check inside the scope builder rejects (tenancy/FGA denial).
-    mockBuildCollectionScopeFromRequest.mockRejectedValue(new NotFoundError())
+    mockResolveConversationContext.mockRejectedValue(new NotFoundError())
 
     const req = new Request('http://localhost:3000/api/auth/websocket-scope?projectId=proj-1')
     const res = await GET(req)
@@ -162,7 +148,7 @@ describe('/api/auth/websocket-scope', () => {
   })
 
   it('returns 500 for unexpected errors', async () => {
-    process.env.REQUIRE_AUTH = 'false'
+    vi.stubEnv('REQUIRE_AUTH', 'false')
     mockGetUserSession.mockRejectedValue(new Error('database unavailable'))
 
     const req = new Request('http://localhost:3000/api/auth/websocket-scope')

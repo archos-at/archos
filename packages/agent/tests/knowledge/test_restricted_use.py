@@ -1,10 +1,3 @@
-"""A chat turn's use of restricted folders, the agent's half (ADR-0087, ADR-0088).
-
-The BFF decides; these pin that the agent asks before anything reads the
-scope, keeps only what it may draw on, admits a tool round's restricted content
-before the model reads it, withholds what the BFF refuses, and fails closed.
-"""
-
 from __future__ import annotations
 
 import contextlib
@@ -12,29 +5,35 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
+from agent_testing.turn_decision import signed_decision
 from langchain_core.messages import ToolMessage
 
 from agent.common import bff_http
+from agent.common.tool_facts import ToolFacts
+from agent.common.tool_facts import collecting_facts
+from agent.common.tool_facts import with_facts
+from agent.common.turn_decision import bind_turn_decision
+from agent.common.turn_decision import reset_turn_decision
 from agent.knowledge import restricted_use as ru
 from agent.knowledge import scoping
 from agent.knowledge.restricted_use import WITHHELD_NOTICE
 from agent.knowledge.restricted_use import RestrictedUse
 from agent.knowledge.restricted_use import admit_tool_results
-from agent.knowledge.restricted_use import begin_restricted_use
 from agent.knowledge.restricted_use import bind_restricted_use
+from agent.knowledge.restricted_use import nothing_drawable
 from agent.knowledge.restricted_use import reset_restricted_use
+from agent.knowledge.restricted_use import restricted_use_from_decision
 from agent.knowledge.restricted_use import without_restricted
 from agent.knowledge.scoping import ScopedCollection
 from agent.project_context import RequestContext
 
 VERTRAEGE = "proj_p1_r0123456789ab"
 PERSONAL = "proj_p1_rbbbbbbbbbbbb"
-SCOPE = ["oib_knowledge", "proj_p1", VERTRAEGE, PERSONAL]
+SCOPE = ["base_corpus", "proj_p1", VERTRAEGE, PERSONAL]
+ENVELOPE = bff_http.SignedEnvelope(header="eyJ0dXJuIjoxfQ", signature="c2ln")
 
 
 class Bff:
-    """The restricted-use route: what each POST asked, and what it answers."""
-
     def __init__(self, answer: dict[str, Any] | None) -> None:
         self.answer = answer
         self.asked: list[dict[str, Any]] = []
@@ -60,7 +59,7 @@ def bound(use: RestrictedUse | None) -> Iterator[RestrictedUse | None]:
         reset_restricted_use(token)
 
 
-def _use(drawable=(), confined=False) -> RestrictedUse:
+def _use(drawable=(), confined=False, envelope=ENVELOPE) -> RestrictedUse:
     return RestrictedUse(
         organization_id="org",
         user_id="u1",
@@ -68,6 +67,7 @@ def _use(drawable=(), confined=False) -> RestrictedUse:
         project_id="p1",
         drawable=set(drawable),
         confined=confined,
+        envelope=envelope,
     )
 
 
@@ -77,42 +77,27 @@ def _request(**fields) -> RequestContext:
 
 
 class TestTurnStart:
-    async def test_an_open_scope_asks_nobody(self, bff):
-        assert await begin_restricted_use(_request(collection_scope=["proj_p1"], envelope_header="x"), "c1") is None
+    def test_a_turn_without_a_decision_draws_on_nothing_and_stays_confined(self, bff):
+        use = nothing_drawable(_request(envelope_header="x"), "c1", answer_message_id="answer-1")
+        assert use.drawable == set() and use.confined is True
+        assert use.answer_message_id == "answer-1"
         assert bff.asked == []
 
-    async def test_the_signed_scope_is_offered_and_only_what_the_bff_allows_is_drawable(self, bff):
-        bff.answer = {"drawable": [VERTRAEGE, "proj_other_r000000000000"], "recorded": []}
-        use = await begin_restricted_use(_request(envelope_header="x"), "c1")
-        assert bff.asked == [{"candidates": [VERTRAEGE, PERSONAL]}]
-        # Never more than was offered, whatever the answer says.
-        assert use is not None and use.drawable == {VERTRAEGE}
-        assert use.confined is False
-
-    async def test_a_recorded_folder_confines_the_conversation(self, bff):
-        bff.answer = {"drawable": [], "recorded": ["f-vertraege"]}
-        use = await begin_restricted_use(_request(envelope_header="x"), "c1")
-        assert use is not None and use.confined is True
-
-    async def test_an_unreachable_bff_leaves_nothing_drawable_and_the_turn_confined(self, bff):
-        bff.answer = None
-        use = await begin_restricted_use(_request(envelope_header="x"), "c1")
-        assert use is not None and use.drawable == set() and use.confined is True
-
-    async def test_an_unsigned_scope_vouches_for_nothing_and_asks_nobody(self, bff):
-        use = await begin_restricted_use(_request(), "c1")
-        assert use is not None and use.drawable == set() and use.confined is True
+    def test_the_decision_names_what_is_drawable_and_asks_nobody(self, bff):
+        decision = signed_decision(may={"restrictedCollections": [VERTRAEGE]}, recordedRestricted=True)
+        use = restricted_use_from_decision(decision, _request(), answer_message_id="answer-1")
+        assert use is not None and use.drawable == {VERTRAEGE} and use.confined is True
         assert bff.asked == []
 
-    async def test_no_conversation_to_record_in_draws_nothing(self, bff):
-        use = await begin_restricted_use(_request(envelope_header="x"), None)
-        assert use is not None and use.drawable == set()
-        assert bff.asked == []
+    def test_the_turns_signed_envelope_travels_with_the_use(self):
+        decision = signed_decision(may={"restrictedCollections": [VERTRAEGE]})
+        request = _request(envelope_header=ENVELOPE.header, envelope_signature=ENVELOPE.signature)
+        assert restricted_use_from_decision(decision, request).envelope == ENVELOPE
+        assert nothing_drawable(request, "c1").envelope == ENVELOPE
+        assert nothing_drawable(_request(), "c1").envelope is None
 
 
 class TestTheAnswerTravels:
-    """ADR-0093: the BFF marks the answer the turn writes, so its id rides every question."""
-
     @pytest.fixture
     def posted(self, monkeypatch) -> list[dict[str, Any]]:
         import json
@@ -135,44 +120,53 @@ class TestTheAnswerTravels:
 
         class _Opener:
             def open(self, request, timeout=None):  # noqa: ANN001, ARG002
-                seen.append(json.loads(request.data))
+                seen.append({**json.loads(request.data), "headers": dict(request.header_items())})
                 return _Response()
 
         monkeypatch.setattr(bff_http, "_opener", _Opener())
         return seen
 
-    async def test_the_turn_start_and_every_admission_name_the_answer(self, posted):
-        use = await begin_restricted_use(_request(envelope_header="x"), "c1", answer_message_id="answer-1")
-        assert use is not None
+    def test_every_admission_names_the_answer(self, posted):
+        use = _use()
+        use.answer_message_id = "answer-1"
         assert ru.admit(use, [VERTRAEGE]) == {VERTRAEGE}
-        assert [body.get("answerMessageId") for body in posted] == ["answer-1", "answer-1"]
+        assert [body.get("answerMessageId") for body in posted] == ["answer-1"]
 
-    async def test_no_answer_to_name_sends_none(self, posted):
-        await begin_restricted_use(_request(envelope_header="x"), "c1")
+    def test_no_answer_to_name_sends_none(self, posted):
+        ru.admit(_use(), [VERTRAEGE])
         assert "answerMessageId" not in posted[0]
+
+    def test_every_admission_forwards_the_turns_signed_envelope(self, posted):
+        ru.admit(_use(), [VERTRAEGE])
+        assert posted[0]["headers"]["X-request-context"] == ENVELOPE.header
+        assert posted[0]["headers"]["X-request-context-sig"] == ENVELOPE.signature
+
+    def test_without_an_envelope_nothing_is_asked_and_nothing_admitted(self, posted):
+        assert ru.admit(_use(envelope=None), [VERTRAEGE]) == set()
+        assert posted == []
 
 
 class TestTheScopeEveryReadPathTakes:
-    def _entries(self, monkeypatch) -> None:
-        monkeypatch.setattr(
-            scoping, "_parse_scope_payload", lambda _scope: [ScopedCollection(name, None) for name in SCOPE]
-        )
+    @pytest.fixture(autouse=True)
+    def _decided(self):
+        decision = signed_decision(may={"shelves": [{"collection": name, "shelf": "project"} for name in SCOPE]})
+        token = bind_turn_decision(decision)
+        yield
+        reset_turn_decision(token)
 
-    def test_keeps_only_the_restricted_collections_the_turn_may_draw_on(self, monkeypatch):
-        self._entries(monkeypatch)
+    def test_keeps_only_the_restricted_collections_the_turn_may_draw_on(self):
         with bound(_use(drawable={VERTRAEGE})):
             names = [entry.collection for entry in scoping.get_scoped_collections_from_context() or []]
-        assert names == ["oib_knowledge", "proj_p1", VERTRAEGE]
+        assert names == ["base_corpus", "proj_p1", VERTRAEGE]
 
-    def test_is_unchanged_outside_a_turn_with_restricted_scope(self, monkeypatch):
-        self._entries(monkeypatch)
+    def test_is_unchanged_outside_a_turn_with_restricted_scope(self):
         with bound(None):
             names = [entry.collection for entry in scoping.get_scoped_collections_from_context() or []]
         assert names == SCOPE
 
     def test_listing_never_includes_a_restricted_collection(self):
         entries = [ScopedCollection(name, None) for name in SCOPE]
-        assert [entry.collection for entry in without_restricted(entries)] == ["oib_knowledge", "proj_p1"]
+        assert [entry.collection for entry in without_restricted(entries)] == ["base_corpus", "proj_p1"]
 
 
 def _result(text: str, call_id: str = "call-1") -> ToolMessage:
@@ -181,7 +175,6 @@ def _result(text: str, call_id: str = "call-1") -> ToolMessage:
 
 class TestAToolRoundIsAdmittedBeforeTheModelReadsIt:
     async def test_restricted_content_outside_a_restricted_turn_is_withheld_without_asking(self, bff):
-        """No use bound: nothing could admit it, so it fails closed (ADR-0088)."""
         messages = [_result(f"Collection: {VERTRAEGE}\nHonorar pauschal")]
         with bound(None):
             out = await admit_tool_results(messages)
@@ -195,7 +188,6 @@ class TestAToolRoundIsAdmittedBeforeTheModelReadsIt:
         assert bff.asked == []
 
     async def test_a_collection_the_turn_may_not_draw_on_is_withheld_without_asking(self, bff):
-        """Only drawable collections are put to the BFF; any other restricted one is withheld."""
         bff.answer = {"admitted": [VERTRAEGE], "refused": []}
         personal = _result(f"Collection: {PERSONAL}\nGehalt", "call-1")
         contract = _result(f"Collection: {VERTRAEGE}\nHonorar pauschal", "call-2")
@@ -218,14 +210,11 @@ class TestAToolRoundIsAdmittedBeforeTheModelReadsIt:
 
 
 def _reported(text: str, collections: set[str], call_id: str = "call-1") -> ToolMessage:
-    return _result(text, call_id).model_copy(
-        update={"response_metadata": {ru.COLLECTIONS_READ_KEY: sorted(collections)}}
-    )
+    facts = ToolFacts(collections=sorted(collections))
+    return _result(text, call_id).model_copy(update={"artifact": with_facts(None, facts)})
 
 
 class TestToolsReportWhatTheyRead:
-    """The side channel: admission does not depend on a tool naming its collection in the text."""
-
     async def test_a_reported_read_is_admitted_though_the_text_names_no_collection(self, bff):
         bff.answer = {"admitted": [VERTRAEGE], "refused": []}
         message = _reported("Das Honorar beträgt pauschal 48.000 €.", {VERTRAEGE, "proj_p1"})
@@ -247,49 +236,30 @@ class TestToolsReportWhatTheyRead:
             out = await admit_tool_results([message])
         assert out[0].content == WITHHELD_NOTICE
 
-    async def test_the_wrapper_stamps_what_the_call_noted_onto_its_result(self):
-        async def execute(_request):
+    async def test_what_a_call_noted_is_its_fact_once_and_in_order(self):
+        with collecting_facts() as facts:
             ru.note_collections_read([VERTRAEGE, None, ""])
-            ru.note_collections_read(["proj_p1"])
-            return _result("Honorar")
-
-        message = await ru.report_collections_read(None, execute)
-        assert ru.collections_read(message) == {VERTRAEGE, "proj_p1"}
-        assert message.content == "Honorar"
-
-    async def test_a_call_that_noted_nothing_is_returned_as_it_was(self):
-        original = _result("Plan EG")
-
-        async def execute(_request):
-            return original
-
-        assert await ru.report_collections_read(None, execute) is original
+            ru.note_collections_read(["proj_p1", VERTRAEGE])
+        assert facts.collections == [VERTRAEGE, "proj_p1"]
 
     async def test_two_calls_never_share_what_they_read(self):
         import asyncio
 
-        async def call(collection: str) -> ToolMessage:
-            async def execute(_request):
+        async def call(collection: str) -> list[str]:
+            with collecting_facts() as facts:
                 await asyncio.sleep(0)
                 ru.note_collections_read([collection])
                 await asyncio.sleep(0)
-                return _result(collection)
+            return facts.collections
 
-            return await ru.report_collections_read(None, execute)
-
-        first, second = await asyncio.gather(call(VERTRAEGE), call(PERSONAL))
-        assert ru.collections_read(first) == {VERTRAEGE}
-        assert ru.collections_read(second) == {PERSONAL}
+        assert await asyncio.gather(call(VERTRAEGE), call(PERSONAL)) == [[VERTRAEGE], [PERSONAL]]
 
     async def test_a_note_in_a_worker_thread_reaches_the_call(self):
-        """``asyncio.to_thread`` copies the context; the set is the same object."""
         import asyncio
 
-        async def execute(_request):
+        with collecting_facts() as facts:
             await asyncio.to_thread(ru.note_collections_read, [VERTRAEGE])
-            return _result("Honorar")
-
-        assert ru.collections_read(await ru.report_collections_read(None, execute)) == {VERTRAEGE}
+        assert facts.collections == [VERTRAEGE]
 
     def test_a_note_outside_any_call_is_dropped(self):
         ru.note_collections_read([VERTRAEGE])
@@ -353,7 +323,6 @@ class TestNaming:
         assert use is not None and use.confined is True
 
     async def test_refused_content_is_withheld_with_the_same_call_id_and_leaves_the_scope(self, bff):
-        """A share raced the turn: the BFF refuses, the passages never reach the model."""
         bff.answer = {"admitted": [], "refused": [VERTRAEGE]}
         restricted = _result(f"Collection: {VERTRAEGE}\nHonorar pauschal", "call-1")
         open_one = _result("Collection: proj_p1\nPlan EG", "call-2")

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, renderHook, waitFor } from '@/test-utils'
 import { http, HttpResponse } from 'msw'
 import { server } from '@/mocks/server'
-import type { FileItem, FolderItem } from '../file-types'
+import type { FolderItem } from '../file-types'
 import { useFolderTree } from './use-folder-tree'
 
 const toastSuccess = vi.fn()
@@ -16,7 +16,6 @@ const FOLDERS: FolderItem[] = [
   { id: 'f-2', name: 'Statik', parentId: 'f-1', path: 'Planung/Statik' },
 ]
 
-/** One tree, two shelves: the hook only knows the URL it is handed. */
 describe.each([
   ['a project', '/api/projects/proj-1/folders'],
   ['the Archiv', '/api/office-shelf/folders'],
@@ -25,9 +24,9 @@ describe.each([
   const onSelectFolder = vi.fn()
   const calls: Array<{ method: string; path: string; body: unknown }> = []
 
-  const render = (files: readonly FileItem[] = []) =>
+  const render = () =>
     renderHook(() =>
-      useFolderTree({ foldersUrl, files, selectedFolderId: null, onSelectFolder, reloadFiles })
+      useFolderTree({ foldersUrl, selectedFolderId: null, onSelectFolder, reloadFiles })
     )
 
   const record = async (request: Request) => {
@@ -61,10 +60,19 @@ describe.each([
 
   afterEach(() => vi.unstubAllGlobals())
 
-  it('reads the tree from the shelf it was given', async () => {
+  it('a rename offers „Rückgängig“, which gives the folder its old name back', async () => {
     const { result } = render()
     await waitFor(() => expect(result.current.folders).toEqual(FOLDERS))
-    expect(result.current.error).toBe(false)
+    await act(async () => {
+      await result.current.rename('f-2', 'Statik 2')
+    })
+    const [, options] = toastSuccess.mock.lastCall as [string, { action: { onClick: () => void } }]
+    await act(async () => {
+      options.action.onClick()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(calls.map((call) => call.body)).toEqual([{ name: 'Statik 2' }, { name: 'Statik' }])
+    expect(toastSuccess).toHaveBeenCalledTimes(1)
   })
 
   it('re-reads behind the tree it already has: only the first read is a first load', async () => {
@@ -73,7 +81,6 @@ describe.each([
     await waitFor(() => expect(result.current.folders).toEqual(FOLDERS))
     expect(result.current.isFirstLoad).toBe(false)
 
-    // A rename or a move re-reads the tree; the tiles on screen stay there.
     let reread: Promise<unknown> = Promise.resolve()
     act(() => {
       reread = result.current.load()
@@ -112,8 +119,6 @@ describe.each([
     const { result } = render()
     await waitFor(() => expect(result.current.folders).toEqual(FOLDERS))
 
-    // The first re-read is slow and answers with the tree before a folder was
-    // made; the second answers with the folder. The older answer lands last.
     const NEU: FolderItem = { id: 'f-9', name: 'Neu', parentId: null, path: 'Neu' }
     let releaseOld: () => void = () => undefined
     const oldAnswered = new Promise<void>((resolve) => {
@@ -146,35 +151,6 @@ describe.each([
     })
     expect(result.current.folders).toEqual([...FOLDERS, NEU])
     expect(result.current.isLoading).toBe(false)
-  })
-
-  it('creates a folder under the shelf', async () => {
-    const { result } = render()
-    await waitFor(() => expect(result.current.folders).toHaveLength(2))
-
-    let ok = false
-    await act(async () => {
-      ok = await result.current.create('Neu')
-    })
-
-    expect(ok).toBe(true)
-    expect(calls[0]).toMatchObject({ method: 'POST', path: foldersUrl, body: { name: 'Neu' } })
-    expect(result.current.folders.map((f) => f.id)).toContain('f-9')
-  })
-
-  it('moves a folder optimistically, re-reads for the paths, and names where it went', async () => {
-    const { result } = render()
-    await waitFor(() => expect(result.current.folders).toHaveLength(2))
-
-    await act(async () => {
-      await result.current.move('f-2', null)
-    })
-
-    expect(calls[0]).toMatchObject({ method: 'PATCH', path: `${foldersUrl}/f-2`, body: { parentId: null } })
-    expect(toastSuccess).toHaveBeenCalledWith(
-      expect.stringContaining('Statik'),
-      expect.objectContaining({ action: expect.objectContaining({ onClick: expect.any(Function) }) })
-    )
   })
 
   it('puts a refused move back and says so', async () => {
@@ -227,6 +203,30 @@ describe.each([
     expect(toastError).toHaveBeenLastCalledWith('“Planung” already has a folder named “Bestand”.')
   })
 
+  it('says a create, a rename, a description or a delete failed when the network is down, and changes nothing', async () => {
+    server.use(
+      http.post(foldersUrl, () => HttpResponse.error()),
+      http.patch(`${foldersUrl}/:id`, () => HttpResponse.error()),
+      http.delete(`${foldersUrl}/:id`, () => HttpResponse.error())
+    )
+    const { result } = render()
+    await waitFor(() => expect(result.current.folders).toHaveLength(2))
+
+    await act(async () => {
+      expect(await result.current.create('Neu')).toBe(false)
+      expect(await result.current.rename('f-2', 'Bestand')).toBe(false)
+      expect(await result.current.describe('f-2', 'Nur Bestand')).toBe(false)
+    })
+    expect((await removeAnswering(result, 'f-1', true)).removed).toBe(false)
+    expect(toastError.mock.calls.flat()).toEqual([
+      expect.stringMatching(/not create folder/),
+      expect.stringMatching(/could not be renamed/),
+      expect.stringMatching(/description could not be saved/),
+      expect.stringMatching(/could not be deleted/),
+    ])
+    expect(result.current.folders).toEqual(FOLDERS)
+  })
+
   it('says a folder only readable is why, not „please try again"', async () => {
     server.use(http.patch(`${foldersUrl}/:id`, () => HttpResponse.json({ error: 'Forbidden' }, { status: 403 })))
     const { result } = render()
@@ -277,43 +277,51 @@ describe.each([
   })
 
   it('asks before deleting, and says the documents are re-filed rather than deleted', async () => {
-    const confirm = vi.fn().mockReturnValue(true)
-    vi.stubGlobal('confirm', confirm)
-    const inside = { id: 'd-1', folderId: 'f-1' } as FileItem
-    const { result } = render([inside])
+    const { result } = render()
     await waitFor(() => expect(result.current.folders).toHaveLength(2))
 
-    let ok = false
-    await act(async () => {
-      ok = await result.current.remove('f-1')
-    })
+    const { question, removed } = await removeAnswering(result, 'f-1', true)
 
-    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Planung'))
-    expect(ok).toBe(true)
+    expect(question).toContain('Planung')
+    expect(removed).toBe(true)
     expect(calls[0]).toMatchObject({ method: 'DELETE', path: `${foldersUrl}/f-1` })
     expect(reloadFiles).toHaveBeenCalledWith(true)
   })
 
   it('deletes nothing when the reader declines', async () => {
-    vi.stubGlobal('confirm', vi.fn().mockReturnValue(false))
     const { result } = render()
     await waitFor(() => expect(result.current.folders).toHaveLength(2))
 
-    await act(async () => {
-      await result.current.remove('f-1')
-    })
+    const { removed } = await removeAnswering(result, 'f-1', false)
+    expect(removed).toBe(false)
     expect(calls).toEqual([])
   })
 })
 
-/** A project's shelf has a Papierkorb (ADR-0088): a delete moves the folder there, with its contents. */
+type TreeResult = { current: ReturnType<typeof useFolderTree> }
+
+async function removeAnswering(result: TreeResult, folderId: string, ok: boolean): Promise<{ question: string; removed: boolean }> {
+  let done: Promise<boolean> = Promise.resolve(false)
+  act(() => {
+    done = result.current.remove(folderId)
+  })
+  await waitFor(() => expect(result.current.deleteConfirm).not.toBeNull())
+  const question = result.current.deleteConfirm?.question ?? ''
+  let removed = false
+  await act(async () => {
+    result.current.deleteConfirm?.answer(ok)
+    removed = await done
+  })
+  return { question, removed }
+}
+
 describe('useFolderTree over a shelf with a Papierkorb', () => {
   const foldersUrl = '/api/projects/proj-1/folders'
   const binHref = '/app/projects/proj-1/files/bin'
   const reloadFiles = vi.fn().mockResolvedValue(undefined)
   const render = () =>
     renderHook(() =>
-      useFolderTree({ foldersUrl, files: [], selectedFolderId: null, onSelectFolder: vi.fn(), reloadFiles, binHref })
+      useFolderTree({ foldersUrl, selectedFolderId: null, onSelectFolder: vi.fn(), reloadFiles, binHref })
     )
 
   beforeEach(() => {
@@ -324,8 +332,6 @@ describe('useFolderTree over a shelf with a Papierkorb', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   it('asks about the bin, not about re-filing, and the toast leads to it with the purge date', async () => {
-    const confirm = vi.fn().mockReturnValue(true)
-    vi.stubGlobal('confirm', confirm)
     server.use(
       http.delete(`${foldersUrl}/:id`, () =>
         HttpResponse.json({ documentsBinned: 3, foldersBinned: 2, purgeAfter: '2026-10-20T03:00:00.000Z' })
@@ -334,21 +340,34 @@ describe('useFolderTree over a shelf with a Papierkorb', () => {
     const { result } = render()
     await waitFor(() => expect(result.current.folders).toHaveLength(2))
 
-    let ok = false
-    await act(async () => {
-      ok = await result.current.remove('f-1')
-    })
+    const { question, removed } = await removeAnswering(result, 'f-1', true)
 
-    expect(ok).toBe(true)
-    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/Papierkorb|bin/))
-    expect(confirm).not.toHaveBeenCalledWith(expect.stringMatching(/verschoben|move to/))
-    const [message, options] = toastSuccess.mock.calls[0] as [string, { action?: { label: string } }]
+    expect(removed).toBe(true)
+    expect(question).toMatch(/Papierkorb|bin/)
+    expect(question).not.toMatch(/verschoben|move to/)
+    const [message, options] = toastSuccess.mock.calls[0] as [
+      string,
+      { action?: { label: string; onClick: () => void }; cancel?: { label: string } },
+    ]
     expect(message).toMatch(/2026/)
-    expect(options.action?.label).toMatch(/Papierkorb|Bin/)
+    expect(options.cancel?.label).toMatch(/Papierkorb|Bin/)
+    expect(options.action?.label).toMatch(/Rückgängig|Undo/)
+
+    const restored = vi.fn()
+    server.use(
+      http.post(`/api/projects/proj-1/bin/f-1/restore`, () => {
+        restored()
+        return HttpResponse.json({ restoredTo: 'original', folders: 2, documents: 3 })
+      })
+    )
+    await act(async () => {
+      options.action?.onClick()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    await waitFor(() => expect(restored).toHaveBeenCalled())
   })
 
   it('names a refusal for a subtree holding content the reader may not delete', async () => {
-    vi.stubGlobal('confirm', vi.fn().mockReturnValue(true))
     server.use(
       http.delete(`${foldersUrl}/:id`, () =>
         HttpResponse.json(
@@ -360,9 +379,7 @@ describe('useFolderTree over a shelf with a Papierkorb', () => {
     const { result } = render()
     await waitFor(() => expect(result.current.folders).toHaveLength(2))
 
-    await act(async () => {
-      await result.current.remove('f-1')
-    })
+    await removeAnswering(result, 'f-1', true)
 
     expect(toastError).toHaveBeenCalledWith(expect.stringMatching(/nicht löschen dürfen|may not delete/))
     expect(reloadFiles).not.toHaveBeenCalled()

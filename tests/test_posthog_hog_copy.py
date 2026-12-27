@@ -1,16 +1,10 @@
-"""The PostHog destinations under `deploy/posthog/` speak German to the team in
-Slack, but their code is English like the rest of the repo: every word a person
-reads comes from the destination's `copy` input, whose values live in
-`copy.de.json` beside the code. These checks keep German out of the `.hog`
-source and every key the code reads present in the dictionary.
-"""
-
 import json
 import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SUPPORT = ROOT / "deploy" / "posthog" / "support"
+DESTINATION_DIRS = [SUPPORT, ROOT / "deploy" / "posthog" / "website"]
 GERMAN_LETTERS = re.compile(r"[äöüÄÖÜß]")
 COPY_KEY = re.compile(r"\bcopy\.([a-z_]+)")
 
@@ -23,9 +17,9 @@ def _code_lines(path: Path) -> list[tuple[int, str]]:
     ]
 
 
-def _hog_files() -> list[Path]:
-    files = sorted(SUPPORT.glob("*.hog"))
-    assert files, f"no .hog files under {SUPPORT}"
+def _hog_files(directory: Path | None = None) -> list[Path]:
+    files = sorted(f for d in ([directory] if directory else DESTINATION_DIRS) for f in d.glob("*.hog"))
+    assert files, f"no .hog files under {directory or DESTINATION_DIRS}"
     return files
 
 
@@ -40,7 +34,11 @@ def test_no_destination_code_carries_german_words():
 
 
 def test_every_copy_key_the_code_reads_is_in_the_dictionary():
-    dictionary = json.loads((SUPPORT / "copy.de.json").read_text(encoding="utf-8"))
-    used = {key for path in _hog_files() for _, line in _code_lines(path) for key in COPY_KEY.findall(line)}
-    assert used, "no destination reads its copy input"
-    assert not used - set(dictionary), f"keys missing from copy.de.json: {sorted(used - set(dictionary))}"
+    for directory in DESTINATION_DIRS:
+        dictionary = json.loads((directory / "copy.de.json").read_text(encoding="utf-8"))
+        used = {
+            key for path in _hog_files(directory) for _, line in _code_lines(path) for key in COPY_KEY.findall(line)
+        }
+        assert used, f"no destination under {directory} reads its copy input"
+        missing = sorted(used - set(dictionary))
+        assert not missing, f"keys missing from {directory / 'copy.de.json'}: {missing}"

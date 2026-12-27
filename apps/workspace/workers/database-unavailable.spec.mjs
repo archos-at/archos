@@ -2,17 +2,20 @@
 /**
  * @vitest-environment node
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import {
+  TransactionFailed,
   UNAVAILABLE_DRIVER_CODES,
   UNAVAILABLE_ERRNOS,
   databaseUnavailableCode,
-  isDatabaseUnavailableCode,
+  namingTransactionFailures,
 } from './database-unavailable.js'
 import { databaseUnavailableCode as appDatabaseUnavailableCode } from '../bff/db/errors'
 import { classifyConsoleRecord } from '../observability/otel-logs.js'
+import { calleeName, callsTo, parseSource, ts, walk, sourcesNaming } from '../tests/test-utils/source-ast'
+import { srcEntries, srcPath } from '../tests/test-utils/source-tree'
 
 const UI_ROOT = path.resolve(__dirname, '..')
 
@@ -24,8 +27,9 @@ const NOT_AN_OUTAGE = ['23505', '23503', '22P02', '42P01', '40001', '57014', 'P0
 
 describe('databaseUnavailableCode', () => {
   it('knows every code family', () => {
-    for (const code of EVERY_CODE) expect(isDatabaseUnavailableCode(code), code).toBe(true)
-    for (const code of NOT_AN_OUTAGE) expect(isDatabaseUnavailableCode(code), code).toBe(false)
+    const failedWith = (code) => new TransactionFailed(false, Object.assign(new Error(code), { code }))
+    for (const code of EVERY_CODE) expect(databaseUnavailableCode(failedWith(code)), code).toBe(code)
+    for (const code of NOT_AN_OUTAGE) expect(databaseUnavailableCode(failedWith(code)), code).toBeUndefined()
   })
 
   it('finds the code where Drizzle hangs it, on the cause', () => {
@@ -37,6 +41,86 @@ describe('databaseUnavailableCode', () => {
   it('finds it on a worker’s bare postgres.js error', () => {
     const shutdown = Object.assign(new Error('the database system is starting up'), { code: '57P03' })
     expect(databaseUnavailableCode(shutdown)).toBe('57P03')
+  })
+
+  it('finds a socket errno on the error postgres.js rejects a query with, which it marks with the query', () => {
+    const refused = Object.defineProperties(Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), { code: 'ECONNREFUSED' }), {
+      query: { value: 'select 1' },
+      parameters: { value: [] },
+    })
+    expect(databaseUnavailableCode(refused)).toBe('ECONNREFUSED')
+  })
+
+  it('finds a socket errno under a transaction that failed before its body ran', () => {
+    const refused = Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), { code: 'ECONNREFUSED' })
+    expect(databaseUnavailableCode(new TransactionFailed(false, refused))).toBe('ECONNREFUSED')
+  })
+
+  it.each(UNAVAILABLE_ERRNOS)('is undefined for a fetch that failed with %s, which is no database', (code) => {
+    const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error(`getaddrinfo ${code} files`), { code }) })
+    expect(databaseUnavailableCode(fetchFailed)).toBeUndefined()
+    expect(databaseUnavailableCode(Object.assign(new Error(`connect ${code}`), { code }))).toBeUndefined()
+  })
+
+  it('is undefined for a fetch failure thrown inside a transaction body, which began', async () => {
+    const fetchFailed = new TypeError('fetch failed', { cause: Object.assign(new Error('connect ECONNREFUSED 10.0.0.9:8700'), { code: 'ECONNREFUSED' }) })
+    const sql = namingTransactionFailures({ begin: async (body) => body({}) })
+
+    const thrown = await sql.begin(async () => { throw fetchFailed }).catch((error) => error)
+
+    expect(thrown).toBe(fetchFailed)
+    expect(databaseUnavailableCode(thrown)).toBeUndefined()
+  })
+
+  it('names a transaction that failed before its body ran, and passes the mode on', async () => {
+    const refused = Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:5432'), { code: 'ECONNREFUSED' })
+    const begin = vi.fn(async () => { throw refused })
+    const sql = namingTransactionFailures({ begin })
+
+    const thrown = await sql.begin('read only', async () => undefined).catch((error) => error)
+
+    expect(begin).toHaveBeenCalledWith('read only', expect.any(Function))
+    expect(thrown).toBeInstanceOf(TransactionFailed)
+    expect(thrown.cause).toBe(refused)
+    expect(databaseUnavailableCode(thrown)).toBe('ECONNREFUSED')
+  })
+
+  it('names a connection that dropped after the body ran, before its COMMIT, which postgres.js throws bare', async () => {
+    const reset = Object.assign(new Error('read ECONNRESET'), { code: 'ECONNRESET' })
+    const sql = namingTransactionFailures({
+      begin: async (body) => {
+        await body({})
+        throw reset
+      },
+    })
+
+    const thrown = await sql.begin(async () => 'written').catch((error) => error)
+
+    expect(thrown).toBeInstanceOf(TransactionFailed)
+    expect(thrown.message).toBe('A transaction failed outside its body: read ECONNRESET')
+    expect(thrown.cause).toBe(reset)
+    expect(databaseUnavailableCode(thrown)).toBe('ECONNRESET')
+  })
+
+  it('passes a database error the driver rethrows at the end through unchanged, so its SQLSTATE stays on top', async () => {
+    const duplicate = Object.assign(new Error('duplicate key value violates unique constraint'), { name: 'PostgresError', code: '23505' })
+    const sql = namingTransactionFailures({
+      begin: async (body) => {
+        await body({})
+        throw duplicate
+      },
+    })
+
+    const thrown = await sql.begin(async () => undefined).catch((error) => error)
+
+    expect(thrown).toBe(duplicate)
+    expect(databaseUnavailableCode(thrown)).toBeUndefined()
+  })
+
+  it('settles a body that answers an array of queries the way postgres.js does, all of them', async () => {
+    const sql = namingTransactionFailures({ begin: async (body) => body({}) })
+
+    await expect(sql.begin(() => [Promise.resolve(1), Promise.resolve(2)])).resolves.toEqual([1, 2])
   })
 
   it('is undefined for a bad query and for anything that is not an error', () => {
@@ -74,30 +158,48 @@ describe('the log bridge reads the same code set', () => {
   })
 })
 
-describe('the code set is spelled once', () => {
-  // Three copies of this set existed (lib/db/errors.ts, the log bridge's
-  // regex, and the workers had none), and the regex had already lost EPIPE.
-  // A fourth copy fails here, by file name, rather than in a review.
-  // What a copy looks like: a quoted shutdown SQLSTATE, the regex form of it
-  // or of class 08, or a driver code no prose would mention. A log line that
-  // merely names a code, `database unavailable (57P03)`, is not a copy.
-  const SPELLED = /CONNECTION_DESTROYED|['"`]57P0[0-9]['"`]|57P0\[|08\[0-9A-Z\]/
-  const ROOTS = ['app', 'bff', 'ui', 'i18n', 'shared', 'types', 'utils', 'purger', 'workers', 'observability', 'server.js']
-  const HOME = path.join('workers', 'database-unavailable.js')
+const SCRIPT_EXTENSIONS = new Set(['js', 'cjs', 'mjs', 'ts', 'tsx'])
 
-  function sourceFiles(entry) {
-    const full = path.join(UI_ROOT, entry)
-    if (statSync(full).isFile()) return [entry]
-    return readdirSync(full).flatMap((name) =>
-      name === 'node_modules' ? [] : sourceFiles(path.join(entry, name)),
+const isScript = (file) => SCRIPT_EXTENSIONS.has(path.extname(file).slice(1)) && !/\.(spec|test)\./.test(file)
+
+function filesUnder(entry) {
+  const full = path.join(UI_ROOT, entry)
+  if (statSync(full).isFile()) return [entry]
+  return readdirSync(full).flatMap((name) => (name === 'node_modules' ? [] : filesUnder(path.join(entry, name))))
+}
+
+describe('every postgres client we run', () => {
+  it('is wrapped in namingTransactionFailures, so a transaction the driver failed outside its body reads as the database', () => {
+    const served = [...sourcesNaming(['postgres'], UI_ROOT), ...['purger', 'workers'].flatMap(filesUnder).filter(isScript)]
+    const bare = served.filter((file) =>
+      callsTo(parseSource(file, UI_ROOT), 'postgres').some((call) => !(ts.isCallExpression(call.parent) && calleeName(call.parent) === 'namingTransactionFailures')),
     )
+    expect(bare).toEqual([])
+  })
+})
+
+describe('the code set is spelled once', () => {
+  const SPELLED = /CONNECTION_DESTROYED|^57P0\d$|57P0\[|08\[0-9A-Z\]/
+  const SCANNED_DIRS = ['purger', 'workers', 'observability']
+  const HOME = path.join('workers', 'database-unavailable')
+
+  function spellings(source) {
+    const found = []
+    walk(source, (node) => {
+      if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isIdentifier(node) || ts.isRegularExpressionLiteral(node)) {
+        found.push(node.text)
+      }
+    })
+    return found
   }
 
   it('appears in no other source file', () => {
-    const copies = ROOTS.flatMap(sourceFiles)
-      .filter((file) => /\.(c?js|mjs|ts|tsx)$/.test(file) && !/\.(spec|test)\.|\.d\.ts$/.test(file))
-      .filter((file) => file !== HOME)
-      .filter((file) => SPELLED.test(readFileSync(path.join(UI_ROOT, file), 'utf8')))
+    const extra = [...readdirSync(UI_ROOT).filter((name) => name.startsWith('server.')), ...SCANNED_DIRS].flatMap(filesUnder)
+    const copies = [...srcEntries(UI_ROOT), ...extra]
+      .filter(isScript)
+      .filter((file) => file.slice(0, -path.extname(file).length) !== HOME)
+      .filter((file) => ['CONNECTION_DESTROYED', '57P0', '08['].some((code) => readFileSync(srcPath(file, UI_ROOT), 'utf8').includes(code)))
+      .filter((file) => spellings(parseSource(srcPath(file, UI_ROOT), UI_ROOT)).some((text) => SPELLED.test(text)))
     expect(copies).toEqual([])
   })
 })

@@ -42,12 +42,11 @@ describe('GET /api/organization/members', () => {
     expect(listOrganizationMembers).not.toHaveBeenCalled()
   })
 
-  it('returns the member directory for admins', async () => {
+  it('names the members to a billing admin, who sets their limits', async () => {
+    session.role = 'org-billing-admin'
+    session.permissions = ['org:budgets:manage']
     const res = await GET(request())
     expect(res.status).toBe(200)
-    const body = await res.json()
-    expect(body.members).toHaveLength(2)
-    expect(body.members[0]).toEqual({ id: 'user_abc', email: 'a@grid.com', name: 'Anna Architekt' })
-    expect(listOrganizationMembers).toHaveBeenCalledWith('org-1')
+    expect((await res.json()).members).toContainEqual({ id: 'user_abc', email: 'a@grid.com', name: 'Anna Architekt' })
   })
 })

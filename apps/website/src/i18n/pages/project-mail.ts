@@ -1,18 +1,4 @@
-/**
- * Copy of /e-mail-eingang/ (/en/project-mail/), the help page for project mail
- * (ADR-0137), both locales. `{name}` is the brand name, filled by `withName`;
- * `{domain}` is the brand domain, filled by the view; project mail is received
- * on its `inbox.` subdomain (ADR-0138). Two readers land here:
- * a member of an office that uses the product, from „Anleitung“ in the address
- * dialog, and somebody whose mail was not taken, from the link in the reply. So
- * it says plainly what happens to a mail sent to a project address.
- *
- * The `dkim` section keeps its id: the address dialog links to `#dkim`
- * (`anchors` in `contracts/public-site.json`, held here by `../public-site.test.ts`).
- */
-
 export interface ProjectMailSection {
-  /** The section's anchor, stable: links point at it. */
   id: string;
   heading: string;
   paragraphs: string[];
@@ -21,7 +7,7 @@ export interface ProjectMailSection {
 const de = {
   title: 'E-Mails an ein Projekt: der E-Mail-Eingang',
   description:
-    'Was mit einer E-Mail an die Adresse eines Projekts geschieht: Was jemand, der im Projekt ablegen darf, von der eigenen Adresse sendet und die eigene Domain bestätigt, wird direkt abgelegt. Alles andere wartet, bis eine Person es ablegt. Jede E-Mail wird auf Schadsoftware geprüft, keine von einem KI-Modell gelesen.',
+    'Jedes Projekt kann eine eigene E-Mail-Adresse haben. Post von berechtigten Mitgliedern wird in der Regel direkt abgelegt, alles andere wartet, bis eine Person es ablegt.',
   heading: 'E-Mails an ein Projekt.',
   lede: 'Für Büros, die die Funktion eingeschaltet haben, hat jedes Projekt in {name} eine eigene E-Mail-Adresse. Was ein Mitglied, das im Projekt ablegen darf, von der eigenen Adresse sendet und dessen Domain bestätigt, wird direkt abgelegt. Alles andere wartet im E-Mail-Eingang des Projekts, bis eine Person es ablegt.',
   sections: [
@@ -39,7 +25,7 @@ const de = {
       heading: 'Wofür die Adresse da ist.',
       paragraphs: [
         'Setzen Sie die Adresse des Projekts in Cc, wenn Sie an Behörde, Statik oder Bauherrschaft schreiben: Ihre eigene E-Mail wird direkt abgelegt, die Antworten der anderen landen im E-Mail-Eingang des Projekts. Unterlagen aus Ihrem Mailprogramm können Sie an sie weiterleiten.',
-        'Sie finden die Adresse auf der Projektübersicht, unter „Adresse“ im E-Mail-Eingang, unter „Per E-Mail senden …“ beim Hochladen und in den Projekteinstellungen unter „Dokumente & Index“.',
+        'Sie finden die Adresse auf der Projektübersicht, unter „Adresse“ im E-Mail-Eingang, in den Dateien unter „Neu“ bei „Per E-Mail senden …“ und in den Projekteinstellungen unter „Dokumente & Index“.',
       ],
     },
     {
@@ -121,7 +107,7 @@ const de = {
 const en: typeof de = {
   title: 'Mail to a project: Project mail',
   description:
-    'What happens to a mail sent to a project’s address: what someone who may file in the project sends from their own address, verified by their own domain, is filed directly. Everything else waits until a person files it. Every mail is scanned for malware, and none is read by an AI model.',
+    'Every project can have its own e-mail address. Mail from members who may file is usually filed directly; everything else waits until a person files it.',
   heading: 'Mail to a project.',
   lede: 'For offices that have switched it on, every project in {name} has its own e-mail address. What a member who may file in the project sends from their own address, verified by their domain, is filed directly. Everything else waits in the project’s Project mail until a person files it.',
   sections: [
@@ -139,7 +125,7 @@ const en: typeof de = {
       heading: 'What the address is for.',
       paragraphs: [
         'Put the project’s address in Cc when you write to the authority, the structural engineer or the client: your own mail is filed directly, and the others’ replies land in Project mail. You can forward documents from your mail program to it.',
-        'You find the address on the project overview, under “Address” in Project mail, under “Send by mail …” when uploading, and in the project settings under “Documents & index”.',
+        'You find the address on the project overview, under “Address” in Project mail, in the files under “New” at “Send by mail …”, and in the project settings under “Documents & index”.',
       ],
     },
     {

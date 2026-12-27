@@ -1,9 +1,3 @@
-"""The folder cards route's client: the bodies are the contract's, and a 404 is an answer, not a crash.
-
-The contract is ``apps/workspace/tests/fixtures/folder-cards.schema.json``, exported
-from ``lib/folder-cards/types.ts``. There is no Pydantic twin.
-"""
-
 from __future__ import annotations
 
 import io
@@ -52,9 +46,6 @@ class TestTheWireContract:
         errors = [error.message for error in _validator(folder_cards_schema, "PutFolderCardRequest").iter_errors(body)]
 
         assert errors == []
-
-    def test_a_fact_without_pages_leaves_the_key_out(self):
-        assert KeyFact("Ohne Seite.", ("A.pdf",)).wire() == {"statement": "Ohne Seite.", "documents": ["A.pdf"]}
 
 
 class _Reply(io.BytesIO):

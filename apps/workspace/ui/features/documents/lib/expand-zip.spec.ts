@@ -3,17 +3,25 @@
  */
 import { describe, expect, it } from 'vitest'
 import { strToU8, zipSync } from 'fflate'
+import { zipOfRawNames } from '@/test-utils/zip-raw-names'
 import { stampRelativePath } from './dropped-entries'
-import { MAX_ZIP_ENTRIES, expandZips } from './expand-zip'
+import { expandZips } from './expand-zip'
+import { MAX_ZIP_ENTRIES } from './zip-admission'
 import { isZipArchive, withZipAccepted } from './zip-types'
 
 const text = (value: string): Uint8Array => strToU8(value)
 
-/** A real archive, made the way a person's tool would. */
 const zipFile = (name: string, entries: Record<string, Uint8Array>): File =>
   new File([zipSync(entries) as BlobPart], name, { type: 'application/zip' })
 
 const pathOf = (file: File): string => file.webkitRelativePath
+
+const zipFileOfRawNames = (name: string, entries: ReadonlyArray<readonly [Uint8Array, string]>): File =>
+  new File([zipOfRawNames(entries) as BlobPart], name, { type: 'application/zip' })
+
+const CODE_PAGE_850: Readonly<Record<string, number>> = { ä: 0x84, Ü: 0x9a, ß: 0xe1 }
+
+const codePage850 = (value: string): Uint8Array => Uint8Array.from(value, (char) => CODE_PAGE_850[char] ?? char.charCodeAt(0))
 
 describe('isZipArchive', () => {
   it('takes a zip and leaves a model that merely ends in "zip"', () => {
@@ -32,16 +40,6 @@ describe('withZipAccepted', () => {
 })
 
 describe('expandZips', () => {
-  it('hands loose files through untouched and in order', async () => {
-    const a = new File(['a'], 'a.pdf')
-    const b = new File(['b'], 'b.pdf')
-
-    const { files, notes } = await expandZips([a, b])
-
-    expect(files).toEqual([a, b])
-    expect(notes).toEqual([])
-  })
-
   it('keeps an archive\'s own top-level folder', async () => {
     const zip = zipFile('Einreichung.zip', {
       'Wohnbau/EG/grundriss.pdf': text('pdf'),
@@ -52,6 +50,31 @@ describe('expandZips', () => {
 
     expect(files.map(pathOf)).toEqual(['Wohnbau/EG/grundriss.pdf', 'Wohnbau/OG/grundriss.pdf'])
     expect(files.map((file) => file.name)).toEqual(['grundriss.pdf', 'grundriss.pdf'])
+  })
+
+  it('reads a name macOS packed in UTF-8 without marking it as the name it is, composed', async () => {
+    const zip = zipFileOfRawNames('Einreichung.zip', [[strToU8('Einreichung/Gebäude/Straße.pdf'.normalize('NFD')), 'pdf']])
+
+    const { files } = await expandZips([zip])
+
+    expect(files.map(pathOf)).toEqual(['Einreichung/Gebäude/Straße.pdf'])
+    expect(files.map((file) => file.name)).toEqual(['Straße.pdf'])
+  })
+
+  it('reads a name Windows packed in its DOS code page as the name it is', async () => {
+    const zip = zipFileOfRawNames('Plaene.zip', [[codePage850('Pläne/Übersicht Straße.pdf'), 'pdf']])
+
+    const { files } = await expandZips([zip])
+
+    expect(files.map(pathOf)).toEqual(['Pläne/Übersicht Straße.pdf'])
+  })
+
+  it('keeps a name the archive marks as UTF-8', async () => {
+    const zip = zipFile('Plaene.zip', { 'Pläne/Straße.pdf': text('pdf') })
+
+    const { files } = await expandZips([zip])
+
+    expect(files.map(pathOf)).toEqual(['Pläne/Straße.pdf'])
   })
 
   it('puts loose members under a folder named after the archive', async () => {
@@ -85,17 +108,6 @@ describe('expandZips', () => {
     expect(files.map(pathOf)).toEqual(['Mix/A/x.pdf', 'Mix/B/y.pdf'])
   })
 
-  it('carries the bytes and the MIME type a picker would have given', async () => {
-    const zip = zipFile('Doku.zip', { 'Doku/bericht.pdf': text('%PDF-1.7'), 'Doku/notiz.txt': text('hallo') })
-
-    const { files } = await expandZips([zip])
-
-    const pdf = files.find((file) => file.name === 'bericht.pdf')!
-    expect(pdf.type).toBe('application/pdf')
-    expect(await pdf.text()).toBe('%PDF-1.7')
-    expect(files.find((file) => file.name === 'notiz.txt')!.type).toBe('text/plain')
-  })
-
   it('drops what macOS and Office put in archives without being asked', async () => {
     const zip = zipFile('Mac.zip', {
       'Mac/plan.pdf': text('plan'),
@@ -125,7 +137,6 @@ describe('expandZips', () => {
 
     const { files } = await expandZips([zip])
 
-    // Not decided here: the validator that already reports a type by name does.
     expect(files.map((file) => file.name)).toEqual(['inner.zip', 'tool.exe'])
   })
 

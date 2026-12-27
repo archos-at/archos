@@ -1,83 +1,44 @@
-"""Base-collection metadata filter: the page-chunk exclusion, ``exclude_file_names``, caller filters."""
-
 from knowledge_layer.register import KnowledgeRetrievalConfig
 from knowledge_layer.search import scope as search_scope
 
-#: What every base-corpus search carries, whatever else is configured.
 NO_PAGE_CHUNKS = {"chunking": {"$ne": "page"}}
+NO_CHANGE_DOCUMENTS = {"doc_class": {"$nin": ["oib_aenderung"]}}
 
 
 class TestBaseCollectionFilters:
-    def test_page_chunks_are_excluded_even_when_nothing_is_configured(self):
-        """The cover page and the Impressum are never evidence — see ``_NON_EVIDENCE_CHUNKING``."""
-        config = KnowledgeRetrievalConfig(collection_name="oib_knowledge")
-        assert search_scope.base_collection_filters(config, None) == NO_PAGE_CHUNKS
+    def test_page_chunks_and_change_documents_are_left_out_of_a_rule_question(self):
+        assert search_scope.base_collection_filters(None) == {"$and": [NO_PAGE_CHUNKS, NO_CHANGE_DOCUMENTS]}
 
-    def test_exclusions_become_nin_clause_sorted_and_deduped(self):
-        config = KnowledgeRetrievalConfig(
-            collection_name="oib_knowledge", exclude_file_names=["b.pdf", "a.pdf", "b.pdf"]
-        )
-        assert search_scope.base_collection_filters(config, None) == {
-            "$and": [NO_PAGE_CHUNKS, {"file_name": {"$nin": ["a.pdf", "b.pdf"]}}]
-        }
+    def test_a_change_question_reads_the_change_documents(self):
+        assert search_scope.base_collection_filters(None, changes=True) == NO_PAGE_CHUNKS
 
-    def test_caller_filters_are_anded_with_the_page_exclusion(self):
-        config = KnowledgeRetrievalConfig(collection_name="oib_knowledge")
+    def test_caller_filters_are_anded_with_both_exclusions(self):
         caller = {"content_type": "text"}
-        assert search_scope.base_collection_filters(config, caller) == {"$and": [NO_PAGE_CHUNKS, caller]}
+        assert search_scope.base_collection_filters(caller) == {"$and": [NO_PAGE_CHUNKS, NO_CHANGE_DOCUMENTS, caller]}
 
-    def test_caller_filters_anded_with_exclusions(self):
-        config = KnowledgeRetrievalConfig(collection_name="oib_knowledge", exclude_file_names=["x.pdf"])
+    def test_caller_filters_are_anded_with_the_page_exclusion_of_a_change_question(self):
         caller = {"content_type": "text"}
-        assert search_scope.base_collection_filters(config, caller) == {
-            "$and": [NO_PAGE_CHUNKS, {"file_name": {"$nin": ["x.pdf"]}}, caller]
-        }
-
-    def test_the_filter_is_never_empty(self):
-        """It used to return None when nothing was configured; the page exclusion is unconditional."""
-        config = KnowledgeRetrievalConfig(collection_name="oib_knowledge")
-        assert search_scope.base_collection_filters(config, None) is not None
+        assert search_scope.base_collection_filters(caller, changes=True) == {"$and": [NO_PAGE_CHUNKS, caller]}
 
 
 class TestBaseCollectionProfileRouting:
-    """Country-profile base-collection routing — behavior-neutral for Austria.
-
-    The AT profile's ``corpus_collection`` IS the configured ``oib_knowledge``,
-    so profile-aware routing returns the same base and leaves the assembled
-    collection set unchanged. This guards that the new seam (for country #2)
-    does not shift Austria's retrieval scope.
-    """
-
     def test_resolved_base_matches_configured_collection_for_austria(self):
-        config = KnowledgeRetrievalConfig(collection_name="oib_knowledge")
-        assert search_scope.resolve_base_collection(config) == "oib_knowledge"
+        config = KnowledgeRetrievalConfig(collection_name="base_corpus")
+        assert search_scope.resolve_base_collection(config) == "base_corpus"
 
     def test_target_collections_unchanged_when_profile_equals_config(self):
         config = KnowledgeRetrievalConfig(
-            collection_name="oib_knowledge",
+            collection_name="base_corpus",
             include_base_collection=True,
             include_session_collection=True,
         )
         base = search_scope.resolve_base_collection(config)
-        # profile == config → the profile-resolved base yields the same set as
-        # the legacy config-only resolution.
-        assert search_scope._resolve_target_collections(
-            config, "s_abc", base
-        ) == search_scope._resolve_target_collections(config, "s_abc")
-        assert search_scope._resolve_target_collections(config, "s_abc", base) == ["oib_knowledge", "s_abc"]
-
-    def test_target_collections_default_base_is_backward_compatible(self):
-        # The legacy two-arg call (no base_collection) still resolves to the
-        # configured collection_name — existing callers are unaffected.
-        config = KnowledgeRetrievalConfig(
-            collection_name="oib_knowledge",
-            include_base_collection=True,
-        )
-        assert search_scope._resolve_target_collections(config, None) == ["oib_knowledge"]
+        scoped = search_scope.scoped_collections_for_site(config, "s_abc", base)
+        assert scoped == search_scope.scoped_collections_for_site(config, "s_abc")
+        assert [entry.collection for entry in scoped] == ["base_corpus", "s_abc"]
 
 
 def test_explicit_non_default_collection_is_never_rerouted():
-    """Test/bench configs pointing at a custom collection keep it verbatim."""
     from knowledge_layer.register import KnowledgeRetrievalConfig
     from knowledge_layer.search import resolve_base_collection
 

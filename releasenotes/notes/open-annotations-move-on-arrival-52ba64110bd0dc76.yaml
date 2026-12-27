@@ -1,0 +1,7 @@
+---
+# area: documents
+# date: 2026-12-10
+features:
+  - >
+    When a new revision of a drawing has been compared, the open annotations of the earlier one move to it by
+    themselves: to the place the comparison found, or to the same spot on the page where it could not be sure.

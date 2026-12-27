@@ -1,0 +1,13 @@
+---
+# area: projects
+# date: 2026-12-22
+improvements:
+  - >
+    Every value in a project's „Steckbrief“ says where it comes from: which file
+    it was read from, and who in the office confirmed or entered it.
+fixes:
+  - >
+    The same address in another order or spelling, or with a staircase and a
+    door, no longer counts as a contradiction.
+  - >
+    The project overview names the phase in German, for example „Ausführung“.

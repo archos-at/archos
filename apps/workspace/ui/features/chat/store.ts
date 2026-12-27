@@ -1,41 +1,26 @@
-/**
- * Chat Store
- *
- * Combined Zustand store composed from 3 slices:
- * - Messages slice (streaming, thinking, file cards)
- * - Sessions slice (conversations CRUD, persistence)
- * - Interaction slice (the open HITL prompt and its send path)
- *
- * A deep-research run keeps no state here: it is a message in the thread
- * (ADR-0062) and its block subscribes to its own stream (`features/runs`).
- */
-
 import { create } from 'zustand'
 import { devtools, persist } from 'zustand/middleware'
 import type { ChatStore } from './types'
 
-/**
- * The persisted chat store plus a client-only hydration flag (C5). `hasHydrated`
- * is NOT part of the persisted `ChatStore` union (owned in types.ts) — it is a
- * transient boolean layered on here so ChatArea can show a message-list skeleton
- * until the persisted store has finished rehydrating from storage.
- */
 export type ChatStoreWithHydration = ChatStore & {
-  /** True once persist rehydration has settled (or found nothing to restore). */
   hasHydrated: boolean
 }
 import { createMessagesSlice } from './stores/messages-store'
 import { createSessionsSlice } from './stores/sessions-store'
+import { resetDraftDataSources } from './stores/session-navigation'
 import { createInteractionSlice } from './stores/interaction-store'
-import { chatIndexKey, createResilientStorage } from './stores/chat-storage'
+import { createChatReadingSlice } from './stores/chat-reading'
+import { chatIndexKey, createResilientStorage, type PersistedChatState } from './stores/chat-storage'
 import { moveStoredChat } from './stores/chat-storage-rename'
+export { linkedSession, serverSideKey } from './stores/server-sides'
+export { wasMintedHere, wasOnServerBefore } from './conversation-on-server'
+import { sideKeyOf } from './lib/project-scope'
 import {
   logStoreHydration,
   logExternalStorageEvent,
 } from './lib/storage-logger'
 
 const CHAT_STORE_NAME = 'chat-store'
-/** The store's name before ADR-0145; its keys move once (`chat-storage-rename.ts`). */
 const LEGACY_CHAT_STORE_NAME = 'aiq-chat-store'
 
 const chatStorage = () => {
@@ -55,30 +40,25 @@ export const useChatStore = create<ChatStoreWithHydration>()(
         ...createMessagesSlice(set, get, store),
         ...createSessionsSlice(set, get, store),
         ...createInteractionSlice(set, get, store),
-        // Client-only hydration flag (C5); flipped true in onRehydrateStorage.
+        ...createChatReadingSlice(set, get, store),
         hasHydrated: false,
       }),
       {
-        // The prefix of every key the chat store writes (`stores/chat-storage.ts`).
         name: CHAT_STORE_NAME,
         storage: chatStorage(),
-        partialize: (state) => ({
+        partialize: (state): PersistedChatState => ({
           currentUserId: state.currentUserId,
           conversations: state.conversations,
           currentConversation: state.currentConversation,
           composerDrafts: state.composerDrafts,
+          composerMentions: state.composerMentions,
+          lastChatBySide: state.lastChatBySide,
         }),
         onRehydrateStorage: () => (state) => {
-          // Mark hydration settled regardless of whether persisted data existed
-          // (or the rehydrate errored) so ChatArea's skeleton always resolves to
-          // the real thread / WelcomeState instead of hanging on the skeleton.
           useChatStore.setState({ hasHydrated: true })
           if (!state || typeof window === 'undefined') return
           queueMicrotask(() => {
             const store = useChatStore.getState()
-            // Rehydration is async and can land AFTER a project page has set
-            // projectId; re-apply it so setProjectId's guard clears a
-            // persisted currentConversation from another project (UX-8).
             if (store.projectId) store.setProjectId(store.projectId)
           })
         },
@@ -88,18 +68,15 @@ export const useChatStore = create<ChatStoreWithHydration>()(
   )
 )
 
-// ============================================================
-// Selectors
-// ============================================================
+useChatStore.subscribe((state, previous) => {
+  const open = state.currentConversation
+  if (!open && previous.currentConversation) resetDraftDataSources()
+  if (!open || open.id === previous.currentConversation?.id) return
+  const side = sideKeyOf(open.projectId)
+  if (state.lastChatBySide[side] === open.id) return
+  useChatStore.setState({ lastChatBySide: { ...state.lastChatBySide, [side]: open.id } })
+})
 
-/**
- * A connection error the backend's health can clear (`useConnectionRecovery`).
- * `connection.server_incompatible` is not one: an agent rolled back to an
- * older socket answers `/health` like any other, so a healthy poll would
- * dismiss a true message and start a ladder that ends the same way. That card
- * goes when a socket says hello (`dismissConnectionErrors` on open), which the
- * reader's next question tries.
- */
 export const selectHasRecoverableConnectionError = (state: ChatStore): boolean =>
   state.currentConversation?.messages.some(
     (m) =>
@@ -108,13 +85,9 @@ export const selectHasRecoverableConnectionError = (state: ChatStore): boolean =
       m.errorData.errorCode !== 'connection.server_incompatible'
   ) ?? false
 
-// ============================================================
-// Storage Event Monitoring (for debugging session clearing)
-// ============================================================
-
 if (typeof window !== 'undefined') {
   const initialState = useChatStore.getState()
-  logStoreHydration(true, initialState.conversations?.length ?? 0, initialState.currentUserId)
+  logStoreHydration(initialState.conversations?.length ?? 0, initialState.currentUserId)
 
   window.addEventListener('storage', (event) => {
     if (event.key === chatIndexKey(CHAT_STORE_NAME)) {

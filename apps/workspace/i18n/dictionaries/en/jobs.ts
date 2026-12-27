@@ -1,55 +1,34 @@
-/**
- * Tasks with timing — a request, optionally on a timer, and the week it makes.
- *
- * A task fires its prompt into a fresh run the way a person opening a new
- * chat and typing would — once, or on the rhythm from step 2. A skill is
- * reached the same way it is in a chat: by typing `/name` into the request,
- * which the model then chooses to use. Nothing here attaches one, and the
- * skill toolbox itself lives in the `skills` namespace.
- *
- * Two things this namespace now owns that it did not: the TIMETABLE's copy,
- * and a three-step WIZARD's. Both exist because a rhythm is the one thing in
- * the product a person cannot check by looking at it — so the surface spends
- * its words on making the commitment legible ("Every Monday at 06:00", the next
- * three real dates) rather than on naming cron fields.
- */
 export const jobs = {
-  title: 'Tasks',
+  title: 'Automations',
   backToList: 'Back to list',
-  loadError: 'The tasks could not be loaded.',
+  loadError: 'The automations could not be loaded.',
   tryAgain: 'Try again',
 
   list: {
-    heading: 'Tasks',
+    heading: 'Automations',
     empty: {
-      title: 'No tasks yet',
+      title: 'No automations yet',
       description:
-        'A task is a request with or without a rhythm. Write it once, say when it runs, and let {productName} research and file the report while you are somewhere else.',
-      action: 'New task',
+        'An automation is a request with or without a rhythm. Write it once, say when it runs, and let {productName} research and file the report while you are somewhere else.',
+      action: 'New automation',
     },
     manualOnly: 'Manual only',
     onceOn: 'Once on {time}',
     onceDone: 'Done',
-    // Terse on purpose: both sit on ONE footer line of a card, and the German
-    // equivalents overflow it at grid width.
     nextRun: 'Next {time}',
     lastRun: 'Last {time}',
     neverRun: 'Never run',
     disabled: 'Paused',
-    enableAria: 'Resume task “{name}”',
-    disableAria: 'Pause task “{name}”',
-    toggleError: 'The task could not be updated.',
+    enableAria: 'Resume automation “{name}”',
+    disableAria: 'Pause automation “{name}”',
+    toggleError: 'The automation could not be updated.',
     withSkill: 'Skill: {name}',
     noSkill: 'No skill',
     output: {
       chat: 'Chat',
-      'deep-research': 'Report',
     },
   },
 
-  card: {
-    openAria: 'Open task “{name}”',
-  },
 
   actions: {
     edit: 'Edit',
@@ -57,106 +36,79 @@ export const jobs = {
     delete: 'Delete',
   },
 
-  /** The week grid. See `schedule-timetable.tsx` for why it exists at all. */
-  timetable: {
-    title: 'The week',
-    legend: 'Tasks on this grid',
-    thisWeek: 'This week',
-    today: 'Today',
-    previousWeek: 'Previous week',
-    nextWeek: 'Next week',
-    /** The band is cropped to the hours that carry something. */
-    showFullDay: 'Show all 24 hours',
-    showActiveHours: 'Show active hours only',
-    nothing: 'Nothing',
-    /** The marked break standing in for a long empty stretch of the day. */
-    gap: '{hours} h',
-    /** A cron the parser could not read — named, never silently left off. */
-    unplaceable: 'Not shown on the grid: {names}',
-    emptyNoSchedules: 'Nothing scheduled yet',
-    emptyNoSchedulesHint: 'Create a task with a rhythm and this week fills in.',
-    emptyThisWeek: 'Nothing fires this week',
-  },
 
   schedule: {
-    /** How often — the four answers the wizard offers. */
     frequency: {
       hourly: 'Hourly',
       daily: 'Daily',
       weekly: 'Weekly',
       monthly: 'Monthly',
     },
-    // The humanized sentence on a card and in the drawer, built from the cron.
-    summaryHourly: 'Hourly at :{minute}',
+    summaryHourly: 'Every hour at :{minute}',
     summaryDaily: 'Daily at {time}',
     summaryWeekly: 'Every {weekday} at {time}',
-    /** Monday–Friday is a phrase people use; five names in a row is not. */
-    summaryWeekdays: 'Weekdays at {time}',
-    summaryMonthly: 'Monthly on the {day}. at {time}',
-    /** A cron the composer cannot express, shown verbatim rather than guessed at. */
-    summaryCustom: 'Custom ({cron})',
+    summaryWeekdays: 'Monday to Friday at {time}',
+    summaryMonthly: 'Monthly on day {day} at {time}',
+    summaryCustom: 'On a custom schedule ({cron})',
     inTimezone: '{summary} · {timezone}',
   },
 
   run: {
     submitted: 'Started.',
-    submittedDetail: 'It is running now — follow it under Tasks.',
+    submittedDetail: 'It is running now — follow it under Automations.',
     skipped: 'Skipped',
     error: 'That could not be started.',
-    disabled: 'Resume the task before running it.',
+    disabled: 'Resume the automation before running it.',
   },
 
   deleteDialog: {
-    title: 'Delete task',
-    description: 'This permanently deletes “{name}” and its history. This cannot be undone.',
-    confirm: 'Delete task',
+    title: 'Delete “{name}”?',
+    description: 'No new run starts. The chats so far stay in the project.',
+    confirm: 'Delete',
     cancel: 'Cancel',
-    error: 'The task could not be deleted.',
+    error: 'The automation could not be deleted.',
   },
 
   builder: {
-    /** The rail. Three steps, one required decision each — see the wizard's docstring. */
     stepsLabel: 'Steps',
     stepProgress: 'Step {current} of {total}',
     steps: {
-      task: 'Task',
+      task: 'Automation',
       schedule: 'When',
       review: 'Review',
       taskTitle: 'What should {productName} do?',
       taskHint:
-        'Write it exactly as you would type it into a new chat. {productName} starts with no other context.',
-      scheduleTitle: 'When should it run?',
-      scheduleHint:
-        'Once, recurring or on request — the next times are shown underneath, to check before you commit.',
-      reviewTitle: 'Ready',
-      reviewHint: 'This is what will happen. Nothing has been saved yet.',
+        'Write the request like a message in the chat. Say everything it needs, because {productName} does not read your other chats for it.',
+      scheduleTitle: 'When should the automation run?',
+      scheduleHint: 'Once, regularly, or only when you start it yourself.',
+      reviewTitle: 'Does this look right?',
+      reviewHint: 'Nothing has been saved yet.',
     },
     next: 'Continue',
     back: 'Back',
     cancel: 'Cancel',
-    create: 'Create task',
-    save: 'Save task',
+    create: 'Create automation',
+    save: 'Save automation',
     saving: 'Saving…',
 
     nameLabel: 'Name',
     namePlaceholder: 'e.g. Weekly OIB fire-safety scan',
-    nameHint: 'What this is called in the list. Left empty, the first line above is used.',
+    nameHint: 'What the automation is called in the list. If you leave it empty, the first line of the request becomes the name.',
     nameRequired: 'A name is required.',
     nameTooLong: 'The name is too long (max 200 characters).',
 
     promptLabel: 'The request',
     promptPlaceholder:
       'Check the current project documents for open fire-safety points and list every deviation with its OIB clause.',
-    promptHint: 'This is what fires, word for word, every time.',
+    promptHint: '{productName} gets this request on every run.',
     promptRequired: 'A request is required.',
     promptTooLong: 'The request is too long (max 8000 characters).',
 
-    /** Everything behind the one disclosure per step. */
     advancedSources: 'Data sources',
-    advancedSchedule: 'Timezone and cron',
+    advancedSchedule: 'Time zone and custom schedule',
 
     sourcesSection: 'Data sources',
-    sourcesSummary: '{count} extra sources',
+    sourcesSummary: '{count, plural, one {# extra source} other {# extra sources}}',
     knowledgeAlways:
       'Project documents, the OIB knowledge base and Austrian law (RIS) — always included in every run',
     additionalSourcesLabel: 'Additional sources',
@@ -164,93 +116,61 @@ export const jobs = {
       'Add sources beyond the knowledge base. Leave all unchecked to allow every available source.',
     sourcesAll: 'All available sources',
     sourcesLoading: 'Loading sources…',
-    sourcesError: 'Sources could not be loaded — the task will use all available sources.',
+    sourcesError: 'Sources could not be loaded — the automation will use all available sources.',
 
     scheduleSection: 'When',
     cadence: {
-      label: 'When should this task run',
+      label: 'When should this automation run',
       once: 'Once',
       onceHint: 'On a date you choose. After that it is done.',
       recurring: 'Recurring',
-      recurringHint: 'On a rhythm, again and again.',
+      recurringHint: 'For example every Monday, until you pause it.',
       manual: 'Manual only',
       manualHint: 'Runs only when you press “Run now”.',
     },
-    dueAtLabel: 'Due date',
-    dueAtHint: 'In your local time. The task runs exactly once.',
+    dueAtLabel: 'Date and time',
+    dueAtHint: 'In your local time. The automation runs exactly once.',
+    dueAtRequired: 'Choose a date and time',
     presetLabel: 'How often',
-    timeLabel: 'At',
-    minuteLabel: 'At minute',
-    minutePast: '{minute} past the hour',
-    weekdayLabel: 'On',
-    weekdayHint: 'Pick as many days as you need — Mon to Fri reads as “weekdays”.',
-    monthDayLabel: 'On the',
-    monthDayValue: '{day}.',
-    /**
-     * The next real fire times — the claim, made checkable.
-     *
-     * "Times", not "runs": a run that has not happened is not a run, and the
-     * word for the ones that HAVE is Tasks. Future and past need different
-     * nouns or the surface says the same word about two different things.
-     */
+    timeLabel: 'Time',
+    minuteLabel: 'Minute',
+    minutePast: '{minute} minutes past the hour',
+    weekdayLabel: 'Days',
+    weekdayHint: 'Choose one or more days.',
+    monthDayLabel: 'Day of the month',
+    monthDayValue: '{day}',
     upcomingLabel: 'Next times',
-    upcomingNone: 'This never fires — it only runs when started by hand.',
+    upcomingNone: 'With these settings the automation never starts by itself.',
 
-    customCronLabel: 'Write a cron expression',
+    customCronLabel: 'Write a custom schedule as a cron expression',
     customCronHint: 'For rhythms the four options above cannot express.',
     cronLabel: 'Cron expression',
     cronPlaceholder: '0 6 * * 1',
     cronHint: 'Five fields: minute hour day-of-month month day-of-week.',
     cronInvalid: 'Enter a valid 5-field cron expression.',
-    timezoneLabel: 'Timezone',
-    timezoneHint: 'The task fires by the clock in this zone, daylight saving included.',
+    timezoneLabel: 'Time zone',
+    timezoneHint: 'The automation starts by the clock in this time zone, also after daylight saving changes.',
 
     enabledLabel: 'Active',
-    enabledHint: 'A paused task never fires and cannot be run by hand.',
+    enabledHint: 'A paused automation does not start, not even by hand.',
 
-    /**
-     * The review step's one sentence. A task always produces the same thing —
-     * a researched report, filed in the project — so the noun is part of the
-     * sentence rather than a slot the wizard once filled from a choice.
-     */
-    reviewSentence: '{productName} researches a report {cadence} and files it in the project.',
-    reviewSentenceOnce: '{productName} researches a report and files it in the project — once, on {dueAt}.',
-    reviewSentenceManual:
-      '{productName} researches a report and files it in the project, each time you start it by hand.',
+    reviewSentence: '{cadence}, {productName} writes a report. You then find it on this automation.',
+    reviewSentenceOnce: 'Once, on {dueAt}, {productName} writes a report. You then find it on this automation.',
+    reviewSentenceManual: 'Each time you press “Run now”, {productName} writes a report. You then find it on this automation.',
+    reviewSentenceSkill: '{productName} works with {skill}.',
 
     createAndRun: 'Create and run now',
     saveAndRun: 'Save and run now',
-    runNowFailed: 'The task is saved; the first run could not be started.',
+    runNowFailed: 'The automation is saved; the first run could not be started.',
 
-    createSuccess: 'Task created.',
-    updateSuccess: 'Task saved.',
-    saveError: 'The task could not be saved.',
+    createSuccess: 'Automation created.',
+    updateSuccess: 'Automation saved.',
+    saveError: 'The automation could not be saved.',
 
     preview: {
-      title: 'What the agent receives',
+      title: 'Show the request',
       subtitle:
-        'The exact text submitted. The server builds this same prompt at fire time.',
-    },
-  },
-
-  history: {
-    title: 'Task history',
-    loading: 'Loading tasks…',
-    loadError: 'The history could not be loaded.',
-    empty: 'This task has not run yet.',
-    /**
-     * Both doors lead to the same place, the thread the run narrates itself in
-     * (ADR-0062) — the words differ because a live run is watched and a
-     * finished one is read. „View report" and „View thinking" went with the
-     * side panel that held them apart.
-     */
-    openChat: 'Open chat',
-    viewProgress: 'View progress',
-    scheduler: 'Scheduler',
-    trigger: {
-      manual: 'Manual',
-      schedule: 'Scheduled',
-      delegated: 'From chat',
+        '{productName} gets this text on every run, together with the basis and your decisions on earlier runs.',
     },
   },
 }

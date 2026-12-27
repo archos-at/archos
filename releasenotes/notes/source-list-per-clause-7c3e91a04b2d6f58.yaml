@@ -1,0 +1,9 @@
+---
+# area: answers
+# date: 2026-12-16
+fixes:
+  - >
+    An answer that cites several points of one guideline from the same page
+    now lists each source at its own point. Before, every source from that
+    page showed the first point, for example "Pkt. 11.2.2" for the rows on
+    11.2.3 and 11.2.4.

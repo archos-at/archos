@@ -1,19 +1,11 @@
-/**
- * The persisted chat store never writes a live turn's growth (the streaming
- * answer, the question's reasoning steps), writes a composer draft a moment
- * after the last keystroke, and writes everything else at once.
- *
- * Every delta flush is a store update, and each update used to prune,
- * serialize and write the whole history to localStorage on the main thread:
- * 74 writes of 1.3 MB for one twelve-second answer, measured on
- * `/dev/stream-chat`. Coalesced to one write per two seconds, it was still a
- * regular hitch on a phone, for bytes a reload drops on read.
- */
-
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { StorageValue } from 'zustand/middleware'
 import type { ChatMessage, Conversation } from '../types'
-import { chatMessagesKey, createResilientStorage, readStoredChat } from './chat-storage'
+import { PERSISTED_CHAT_FIELDS, chatMessagesKey, createResilientStorage, type PersistedChatState } from './chat-storage'
+import { readStoredChat } from '@/test-utils/stored-chat'
+import { spyableStorage } from '@/test-utils/spyable-storage'
+
+vi.stubGlobal('localStorage', spyableStorage())
 
 const KEY = 'chat-store-spec'
 
@@ -26,8 +18,8 @@ const message = (content: string, isStreaming: boolean): ChatMessage => ({
   isStreaming,
 })
 
-// The store keeps a field it did not change as the same object; so must the fixtures.
 const NO_DRAFTS: Record<string, string> = {}
+const NO_MENTIONS: PersistedChatState['composerMentions'] = {}
 
 const OTHER: Conversation = {
   id: 'c2',
@@ -52,8 +44,6 @@ const value = (
   isStreaming: boolean,
   { others = [] as Conversation[], drafts = NO_DRAFTS } = {}
 ) => {
-  // Every field but the messages is the same object from call to call, as
-  // the store keeps what a flush does not touch.
   const conversation: Conversation = { ...OPEN, messages: [message(content, isStreaming)] }
   const state = {
     currentUserId: 'u1',
@@ -61,6 +51,8 @@ const value = (
     currentConversation: conversation,
     pendingInteraction: null,
     composerDrafts: drafts,
+    composerMentions: NO_MENTIONS,
+    lastChatBySide: {},
   }
   return { state, version: 0 } as StorageValue<typeof state>
 }
@@ -115,8 +107,6 @@ describe('createResilientStorage', () => {
   })
 
   test('what a reload reads is the same whether or not the growth was written', async () => {
-    // `getItem` drops an answer still marked streaming; that is why skipping
-    // its growth loses nothing a reload could use.
     const storage = createResilientStorage()!
     storage.setItem(KEY, value('a', true))
     const restored = await storage.getItem(KEY)
@@ -130,8 +120,6 @@ describe('createResilientStorage', () => {
     const getItem = vi.spyOn(localStorage, 'getItem')
     const setItem = vi.spyOn(localStorage, 'setItem')
 
-    // What `persist` hands over for a loading flag or a thinking step: a new
-    // wrapper around the very same persisted fields.
     storage.setItem(KEY, { ...first, state: { ...first.state } })
     expect(getItem).not.toHaveBeenCalled()
     expect(setItem).not.toHaveBeenCalled()
@@ -148,15 +136,37 @@ describe('createResilientStorage', () => {
     vi.advanceTimersByTime(1_000)
     expect(stored()?.composerDrafts).toEqual({ c1: 'Entwurf' })
 
-    // The skip lets it through to the write path, which serializes the index
-    // to compare it with what is stored. (Whether the field is serialized is
-    // the index's business.)
     const current = stored()!
     const stringify = vi.spyOn(JSON, 'stringify')
     const withNewField = { ...first.state, composerDrafts: current.composerDrafts, later: 1 }
     storage.setItem(KEY, { ...first, state: withNewField as typeof first.state })
     expect(stringify).toHaveBeenCalledTimes(1)
     stringify.mockRestore()
+  })
+
+  test('every field the store persists comes back after a reload (#1544: the chat last open on each side was dropped)', async () => {
+    const open = { ...OPEN, messages: [message('a', false)] }
+    const state: PersistedChatState = {
+      currentUserId: 'u1',
+      conversations: [open, OTHER],
+      currentConversation: open,
+      composerDrafts: { c1: 'Entwurf' },
+      composerMentions: { c1: [{ targetId: 'u-anna', display: 'Anna Weber' }] },
+      lastChatBySide: { p1: 'c2', '': 'c1' },
+    }
+    createResilientStorage()!.setItem(KEY, { state, version: 0 })
+    vi.advanceTimersByTime(1_000)
+
+    const restored = (await createResilientStorage()!.getItem(KEY))!.state
+    const shown = (from: PersistedChatState, field: keyof PersistedChatState): string =>
+      JSON.stringify(
+        field === 'conversations'
+          ? from.conversations.map((c) => c.id)
+          : field === 'currentConversation'
+            ? from.currentConversation?.id
+            : from[field]
+      )
+    for (const field of PERSISTED_CHAT_FIELDS) expect([field, shown(restored, field)]).toEqual([field, shown(state, field)])
   })
 
   test('a conversation deleted while an answer streams leaves storage at once', () => {
@@ -166,11 +176,8 @@ describe('createResilientStorage', () => {
     expect(storedIds()).toEqual(['c1', 'c2'])
 
     storage.setItem(KEY, value('abc', true))
-    // Not skipped: a browser that dies now must not bring it back.
     expect(storedIds()).toEqual(['c1'])
     expect(localStorage.getItem(chatMessagesKey(KEY, 'c2'))).toBeNull()
-    // The live turn's growth still is not written with it: the open
-    // conversation's messages are what the first write stored.
     expect(storedContent()).toBe('a')
   })
 
@@ -180,13 +187,11 @@ describe('createResilientStorage', () => {
     storage.setItem(KEY, first)
     const setItem = vi.spyOn(localStorage, 'setItem')
     for (const typed of ['N', 'Na', 'Nac', 'Nach']) {
-      // A keystroke changes the drafts and nothing else.
       storage.setItem(KEY, { ...first, state: { ...first.state, composerDrafts: { c1: typed } } })
       vi.advanceTimersByTime(100)
     }
     expect(setItem).not.toHaveBeenCalled()
     vi.advanceTimersByTime(1_000)
-    // One write, of the index alone: a draft costs no conversation.
     expect(setItem).toHaveBeenCalledTimes(1)
     expect(setItem.mock.calls[0]?.[0]).toBe(`${KEY}:index`)
     expect(stored()?.composerDrafts).toEqual({ c1: 'Nach' })
@@ -234,6 +239,8 @@ describe('createResilientStorage', () => {
         conversations: [conversation],
         currentConversation: conversation,
         composerDrafts: NO_DRAFTS,
+        composerMentions: NO_MENTIONS,
+        lastChatBySide: {},
       }
       return { state, version: 0 } as StorageValue<typeof state>
     }

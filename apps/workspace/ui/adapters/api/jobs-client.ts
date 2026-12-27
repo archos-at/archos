@@ -1,60 +1,31 @@
-/**
- * Tasks API client
- *
- * Typed fetch client for a project's tasks (`/api/projects/[id]/tasks…`) and
- * the runs of one task (`/api/projects/[id]/runs?taskId=…`). Same-origin BFF
- * routes; the wire is `lib/tasks/task-wire.ts` (ADR-0131: a task is the
- * definition, a task run one attempt at it).
- *
- * In this feature a task is still called a job (`Job`, `listJobs`): the
- * schedule wizard, card and timetable were written against that name, and the
- * name is this module's, not the wire's.
- *
- * A task's runs always produce the same thing: a researched report, filed
- * into the project. The server owns validation (cron / min-interval, prompt
- * length, name rules); this client only transports the documented shapes and
- * surfaces the BFF error envelope (`{ error, code }`).
- */
-
 import type { TaskPage, TaskRunPage, TaskRunView, TaskView } from '@/lib/tasks/task-wire'
+import type { TaskKind, TaskReview } from '@/lib/tasks/task-vocabulary'
+import type { TaskBriefInput } from '@/lib/tasks/brief'
+import type { RerunMode, TaskGrounding } from '@/lib/tasks/grounding'
+import type { EditTemplateInput, SaveAsTemplateInput, TaskTemplatePage, TaskTemplateView } from '@/lib/task-templates/wire'
 import { ApiRequestError } from './api-error'
 
-// ============================================================
-// Types
-// ============================================================
-
-/** A project's task, as the wire carries it. */
 export type Job = TaskView
 
-/** One run of a task, as the wire carries it. */
 export type JobRun = TaskRunView
 
-/** The page a project's task list is read in: every task the Tasks tab shows. */
 export const TASK_LIST_PAGE = 200
 
-/** Job create payload (`POST …/jobs`). */
 export interface CreateJobInput {
   name: string
   prompt: string
-  // No `output`. A standing task is always a research run that files a report;
-  // the wire stopped carrying the choice with the wizard step that asked it.
-  /** Omit (or null) for a job with no skill attached. */
   skillName?: string | null
   dataSources?: string[] | null
+  grounding?: TaskGrounding | null
+  templateId?: string | null
+  brief?: TaskBriefInput | null
   enabled?: boolean
   scheduleCron?: string | null
   scheduleTimezone?: string
-  /** ISO-8601 instant for a one-off task. Mutually exclusive with a cron. */
   dueAt?: string | null
 }
 
-/**
- * Partial update payload for `PATCH …/jobs/[jobId]`.
- *
- * `skillName: null` DETACHES the skill; omitting the field leaves the current
- * attachment alone.
- */
-export type UpdateJobInput = Partial<CreateJobInput>
+export type UpdateJobInput = Partial<CreateJobInput> & { followTemplate?: true }
 
 export interface ListJobRunsParams {
   limit?: number
@@ -62,33 +33,20 @@ export interface ListJobRunsParams {
 
 export interface ListProjectRunsParams {
   limit: number
+  kind?: TaskKind
 }
 
-// ============================================================
-// Errors
-// ============================================================
-
-/**
- * Carries the BFF error `code` (e.g. `UNPROCESSABLE`, `CONFLICT`) alongside
- * the HTTP status so callers can react structurally — e.g. render cron
- * validation feedback inline vs. show a generic failure alert.
- */
 export class JobApiError extends ApiRequestError {
   readonly code: string | null
-  /** The raw server error message (without the client-added context prefix). */
   readonly serverMessage: string | null
 
-  constructor(message: string, status: number, code: string | null, serverMessage: string | null) {
-    super(message, status)
+  constructor(message: string, status: number, code: string | null, serverMessage: string | null, details: Readonly<Record<string, unknown>> | null = null) {
+    super(message, status, null, details)
     this.name = 'JobApiError'
     this.code = code
     this.serverMessage = serverMessage
   }
 }
-
-// ============================================================
-// Helpers
-// ============================================================
 
 const jobsBase = (projectId: string): string =>
   `/api/projects/${encodeURIComponent(projectId)}/tasks`
@@ -98,40 +56,32 @@ const runsBase = (projectId: string): string =>
 
 const parseErrorEnvelope = async (
   response: Response,
-): Promise<{ message: string | null; code: string | null }> => {
+): Promise<{ message: string | null; code: string | null; details?: Readonly<Record<string, unknown>> | null }> => {
   const text = await response.text().catch(() => '')
   if (!text) return { message: null, code: null }
   try {
-    const parsed = JSON.parse(text) as { error?: unknown; code?: unknown }
+    const parsed = JSON.parse(text) as { error?: unknown; code?: unknown; details?: Readonly<Record<string, unknown>> }
     const message = typeof parsed.error === 'string' ? parsed.error : null
     const code = typeof parsed.code === 'string' ? parsed.code : null
-    return { message, code: code ?? null }
+    return { message, code: code ?? null, details: parsed.details }
   } catch {
     return { message: text, code: null }
   }
 }
 
 const throwJobApiError = async (response: Response, context: string): Promise<never> => {
-  const { message, code } = await parseErrorEnvelope(response)
+  const { message, code, details } = await parseErrorEnvelope(response)
   throw new JobApiError(
     `${context}: ${response.status}${message ? ` - ${message}` : ''}`,
     response.status,
     code,
     message,
+    details,
   )
 }
 
 const jsonHeaders: HeadersInit = { 'Content-Type': 'application/json' }
 
-// ============================================================
-// Project jobs API
-// ============================================================
-
-/**
- * A project's tasks, newest first: one page of {@link TASK_LIST_PAGE}, which
- * is more than a project's Tasks tab has ever held. A project past it shows the
- * newest page; the cursor is there for the day one needs the rest.
- */
 export const listJobs = async (projectId: string): Promise<Job[]> => {
   const response = await fetch(`${jobsBase(projectId)}?limit=${TASK_LIST_PAGE}`, { headers: jsonHeaders })
   if (!response.ok) await throwJobApiError(response, 'Failed to list tasks')
@@ -139,20 +89,27 @@ export const listJobs = async (projectId: string): Promise<Job[]> => {
   return data.tasks ?? []
 }
 
-/** Fetch a single job with its saved skill snapshot, if it has one. */
 export const getJob = async (projectId: string, jobId: string): Promise<Job> => {
-  const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}`, {
-    headers: jsonHeaders,
-  })
-  if (!response.ok) await throwJobApiError(response, 'Failed to load job')
+  const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}`, { headers: jsonHeaders })
+  if (!response.ok) await throwJobApiError(response, 'Failed to read the task')
   return (await response.json()) as Job
 }
 
-/**
- * Create a job. The server validates the prompt and the cron, and snapshots the
- * attached skill (when there is one) so a later edit to that skill cannot
- * change what this job sends.
- */
+export interface ReviewConfirmations {
+  release?: boolean
+  intoProjectFiles?: boolean
+}
+
+export const reviewRun = async (projectId: string, runId: string, decision: TaskReview, confirmed: ReviewConfirmations = {}): Promise<JobRun> => {
+  const response = await fetch(`${runsBase(projectId)}/${encodeURIComponent(runId)}/review`, {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify({ decision, ...confirmed }),
+  })
+  if (!response.ok) await throwJobApiError(response, 'Failed to review the run')
+  return ((await response.json()) as { run: JobRun }).run
+}
+
 export const createJob = async (projectId: string, input: CreateJobInput): Promise<Job> => {
   const response = await fetch(jobsBase(projectId), {
     method: 'POST',
@@ -164,7 +121,6 @@ export const createJob = async (projectId: string, input: CreateJobInput): Promi
   return parsed.task
 }
 
-/** Patch a job (re-resolves the snapshot and recomputes next_run_at). */
 export const updateJob = async (
   projectId: string,
   jobId: string,
@@ -179,33 +135,35 @@ export const updateJob = async (
   return (await response.json()) as Job
 }
 
-/** Delete a task. Its runs stay, no longer linked to it. */
 export const deleteJob = async (projectId: string, jobId: string): Promise<void> => {
   const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}`, {
     method: 'DELETE',
     headers: jsonHeaders,
+    keepalive: true,
   })
-  // 204 or 200 both count as success.
   if (!response.ok) await throwJobApiError(response, 'Failed to delete job')
 }
 
-/**
- * Fire a task manually. Answers the run that was recorded: `queued` or
- * `running` when the backend took it, `skipped` (an org cap, a 429) or `error`
- * with the reason in `error` — neither of those is a thrown error. A disabled
- * task yields 409, surfaced as a thrown error.
- */
-export const runJob = async (projectId: string, jobId: string): Promise<JobRun> => {
+export interface RunJobOptions {
+  mode?: RerunMode
+  fromRunId?: string
+}
+
+export const runJob = async (
+  projectId: string,
+  jobId: string,
+  options: RunJobOptions = {},
+): Promise<JobRun> => {
   const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}/run`, {
     method: 'POST',
     headers: jsonHeaders,
+    body: JSON.stringify({ mode: options.mode ?? 'latest', ...(options.fromRunId ? { fromRunId: options.fromRunId } : {}) }),
   })
   if (!response.ok) await throwJobApiError(response, 'Failed to run task')
   const parsed = (await response.json()) as { run: JobRun }
   return parsed.run
 }
 
-/** One task's runs, newest first: the first page of the project's run list, filtered to the task. */
 export const listJobRuns = async (
   projectId: string,
   jobId: string,
@@ -219,16 +177,71 @@ export const listJobRuns = async (
   return data.runs ?? []
 }
 
-/**
- * A project's runs across every task, newest first: the first `limit` of the
- * project's run list, the feed the Tasks timeline groups.
- */
 export const listProjectRuns = async (
   projectId: string,
   params: ListProjectRunsParams,
 ): Promise<JobRun[]> => {
-  const response = await fetch(`${runsBase(projectId)}?limit=${params.limit}`)
+  const search = new URLSearchParams({ limit: String(params.limit) })
+  if (params.kind) search.set('kind', params.kind)
+  const response = await fetch(`${runsBase(projectId)}?${search.toString()}`)
   if (!response.ok) await throwJobApiError(response, 'Failed to list project runs')
   const data = (await response.json()) as Partial<TaskRunPage>
   return data.runs ?? []
+}
+
+export const setJobPinned = async (projectId: string, jobId: string, pinned: boolean): Promise<Job> => {
+  const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}`, {
+    method: 'PATCH',
+    headers: jsonHeaders,
+    body: JSON.stringify({ pinned }),
+  })
+  if (!response.ok) await throwJobApiError(response, 'Failed to pin task')
+  return (await response.json()) as Job
+}
+
+export const saveJobAsTemplate = async (
+  projectId: string,
+  jobId: string,
+  input: SaveAsTemplateInput = {},
+): Promise<TaskTemplateView> => {
+  const response = await fetch(`${jobsBase(projectId)}/${encodeURIComponent(jobId)}/template`, {
+    method: 'POST',
+    headers: jsonHeaders,
+    body: JSON.stringify(input),
+  })
+  if (!response.ok) await throwJobApiError(response, 'Failed to save the task as a template')
+  const parsed = (await response.json()) as { template: TaskTemplateView }
+  return parsed.template
+}
+
+export const listTaskTemplates = async (projectId: string): Promise<TaskTemplateView[]> => {
+  const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/task-templates`, {
+    headers: jsonHeaders,
+  })
+  if (!response.ok) await throwJobApiError(response, 'Failed to list task templates')
+  const data = (await response.json()) as Partial<TaskTemplatePage>
+  return data.templates ?? []
+}
+
+const templateUrl = (projectId: string, templateId: string): string =>
+  `/api/projects/${encodeURIComponent(projectId)}/task-templates/${encodeURIComponent(templateId)}`
+
+export const editTaskTemplate = async (
+  projectId: string,
+  templateId: string,
+  input: EditTemplateInput,
+): Promise<TaskTemplateView> => {
+  const response = await fetch(templateUrl(projectId, templateId), {
+    method: 'PATCH',
+    headers: jsonHeaders,
+    body: JSON.stringify(input),
+  })
+  if (!response.ok) await throwJobApiError(response, 'Failed to edit the template')
+  const parsed = (await response.json()) as { template: TaskTemplateView }
+  return parsed.template
+}
+
+export const deleteTaskTemplate = async (projectId: string, templateId: string): Promise<void> => {
+  const response = await fetch(templateUrl(projectId, templateId), { method: 'DELETE', headers: jsonHeaders })
+  if (!response.ok) await throwJobApiError(response, 'Failed to delete the template')
 }

@@ -1,0 +1,7 @@
+---
+# area: administration
+# date: 2026-12-15
+fixes:
+  - >
+    Changing your office's highlight colour in the chat no longer leaves a pale red ground under
+    it: wherever you change it, the ground becomes the same pale tint of your own colour.

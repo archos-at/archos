@@ -1,46 +1,27 @@
 import { type FC, memo } from 'react'
-import { FileText } from 'lucide-react'
-import { AgentPrompt, AgentResponse, ErrorBanner, UserMessage } from '@/features/chat'
+import { AgentPrompt, AgentResponse, AskedQuestions, ErrorBanner, MessageFiles, UserMessage } from '@/features/chat'
+import { ConnectorCallLine } from '@/features/chat/open-approval'
 import type { ChatMessage } from '@/features/chat/types'
+import type { MessageFile } from '@/features/chat/message-files'
 import type { UserMessageAuthor } from '@/features/chat/components/UserMessage'
-import type { Finding, Findings } from '@/lib/conversations/message-findings'
+import type { Findings } from '@/lib/conversations/message-findings'
 import { RunBlockMessage } from '@/features/runs/components/RunBlockMessage'
 import { useTranslations } from '@/i18n'
 import { commonCopy } from '@/i18n/namespaces/common'
-import { researchCopy } from '@/i18n/namespaces/research'
 import { SourceDeletedNote } from '@/components/projects/source-deleted-note'
 
-/**
- * Message renderer that dispatches to the correct component based on message type
- */
 interface MessageRendererProps {
   message: ChatMessage
-  /** Id of the conversation these messages belong to (for the memory chip). */
   conversationId?: string | null
-  /** The active project — the run block reads its live ledger through it. */
   projectId?: string | null
   onErrorDismiss?: (messageId: string) => void
-  /** Resend the last user message + dismiss this error card (retry affordance). */
   onErrorRetry?: (messageId: string) => void
-  /** The reader's showReasoningSkills preference (fetched once by ChatArea). */
-  showReasoning?: boolean
-  /**
-   * Who wrote this message. Present ONLY in a shared thread — absent means "render
-   * exactly as before", which is what keeps a solo thread unchanged.
-   */
   author?: UserMessageAuthor
-  /** This message continues a run by the same author (no repeated header). */
   grouped?: boolean
-  /** The reader, so a mention of them can be marked in the text. */
   currentUserId?: string | null
-  /** Who a restored prompt was addressed to, for the read-only line (ADR-0037). */
   promptAddresseeName?: string | null
-  /** The previous run's findings in this thread, for a report's change marks. */
   previousFindings?: Findings
-  /** Commission a run to clear an open finding; absent when the thread cannot. */
-  onCommissionFinding?: (finding: Finding) => Promise<boolean>
-  /** „Bericht fortschreiben" for a finished run's message. */
-  onContinueRun?: (message: ChatMessage) => Promise<void>
+  files?: readonly MessageFile[]
 }
 
 const MessageRendererComponent: FC<MessageRendererProps> = ({
@@ -49,16 +30,13 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
   projectId,
   onErrorDismiss,
   onErrorRetry,
-  showReasoning = false,
   author,
   grouped,
   currentUserId,
   promptAddresseeName,
   previousFindings,
-  onCommissionFinding,
-  onContinueRun,
+  files,
 }) => {
-  const tFileStatus = useTranslations(researchCopy)
   const tCommon = useTranslations(commonCopy)
   const messageType = message.messageType || (message.role === 'user' ? 'user' : 'assistant')
 
@@ -72,10 +50,33 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
           grouped={grouped}
           mentions={message.mentions}
           currentUserId={currentUserId}
+          answerExcerpt={message.answerExcerpt?.text}
+          sentAutomatically={message.sentAutomatically}
+          files={files && <MessageFiles files={files} conversationId={conversationId} />}
         />
       )
 
-    case 'prompt':
+    case 'prompt': {
+      const isAddressee = !message.promptFor || message.promptFor === currentUserId
+      if (message.promptProposalId) {
+        return (
+          <ConnectorCallLine
+            proposalId={message.promptProposalId}
+            summary={message.content}
+            waitsFor={isAddressee ? undefined : { name: promptAddresseeName ?? null }}
+          />
+        )
+      }
+      if (message.promptQuestions) {
+        return (
+          <AskedQuestions
+            questions={message.promptQuestions}
+            answers={message.promptResponse}
+            isAddressee={isAddressee}
+            addresseeName={promptAddresseeName}
+          />
+        )
+      }
       return (
         <AgentPrompt
           content={message.content}
@@ -83,47 +84,35 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
           isResponded={message.isPromptResponded}
           response={message.promptResponse}
           timestamp={message.timestamp}
-          // `promptFor` is present only on a prompt restored from the server
-          // (ADR-0037). Absent means a live prompt, where this browser holds the
-          // socket and IS the addressee. Present and not us means a colleague's
-          // question: read-only, because the agent tier refuses our answer anyway.
-          isAddressee={!message.promptFor || message.promptFor === currentUserId}
+          isAddressee={isAddressee}
           addresseeName={promptAddresseeName}
         />
       )
+    }
 
     case 'agent_response': {
-      // Short answers from the agent displayed in the chat area. Built once,
-      // here, because a RUN's message renders the same card beneath its block
-      // once the run has a report — and the prop mapping must exist in one place.
       const answer = (
         <>
           <AgentResponse
-            // An answer removed with its source folder shows the removal note
-            // in the reader's language, not the stored German text (ADR-0088).
             content={message.erasedAt ? tCommon('derivedSource.erased') : message.content}
             timestamp={message.timestamp}
             answerDurationMs={message.answerDurationMs}
             cards={message.cards}
             citations={message.citations}
             conversationId={conversationId}
-            // Both feed the „Piloti hat sich gemerkt" chip, which is now a fact
-            // about THIS TURN rather than a poll of the conversation's memory:
-            // the reflection stage's frame lands on `stages`, and a
-            // `memory_proposal` counts only once `cardInteractions` says the
-            // reader said yes.
             cardInteractions={message.cardInteractions}
             stages={message.stages}
             answerMeta={message.answerMeta}
             findings={message.findings}
             previousFindings={previousFindings}
-            onCommissionFinding={onCommissionFinding}
             answerConfidence={message.answerConfidence}
             answerConfidenceCappedReason={message.answerConfidenceCappedReason}
             answerConfidenceReason={message.answerConfidenceReason}
             confidenceCheck={message.confidenceCheck}
             answerConfidenceVersion={message.answerConfidenceVersion}
+            confidencePending={message.confidencePending}
             lookupFoundNothing={message.lookupFoundNothing}
+            restsOnRecords={message.restsOnRecords}
             citationsRemoved={message.citationsRemoved}
             readSources={message.readSources}
             researchTruncated={message.researchTruncated}
@@ -131,12 +120,10 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
             degradedReasons={message.degradedReasons}
             skillsActivated={message.skillsActivated}
             skillsHidden={message.skillsHidden}
-            showReasoning={showReasoning}
             messageId={message.id}
             isStreaming={message.isStreaming}
             stopped={message.stopped === true}
-            // A turn that failed under a written answer: the words stay, marked
-            // as cut off, and stop typing at the failure.
+            interrupted={message.interrupted === true}
             failed={message.failed === true}
             routingDecision={message.routingDecision}
             retrievalLedger={message.retrievalLedger}
@@ -147,17 +134,6 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
           )}
         </>
       )
-      // A message that carries a run ledger IS a run (ADR-0062): the block
-      // renders from the ledger, and the answer card above becomes the report
-      // beneath it once the run has one. Nothing else about the message
-      // changes — same row, same id, same deep-link target.
-      //
-      // The answer card is now the whole of it. The Python worker still stamps
-      // `deep_research_job_id` into every run message's metadata, and that used
-      // to reach `AgentResponse` as `jobId` and grow a "Bericht anzeigen"
-      // button on the finished block — a door that opened the legacy research
-      // panel OVER the run it belongs to. `AgentResponse` no longer takes those
-      // props, so the report is read where the reader already is.
       if (message.runLedger) {
         return (
           <RunBlockMessage
@@ -165,47 +141,13 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
             projectId={projectId}
             conversationId={conversationId}
             answer={answer}
-            onContinue={onContinueRun ? () => onContinueRun(message) : null}
           />
         )
       }
       return answer
     }
 
-    case 'file':
-      // File operation messages show upload/ingest status. The wire status is
-      // never shown raw: anything this build cannot word falls back to
-      // "Available" rather than leaking `success`/`deleted` into the thread.
-      if (!message.fileData) {
-        return null
-      }
-      // FileCard was removed in an earlier refactor — file display is handled
-      // by FileSourceCard in the panel; the thread keeps this status line.
-      const fileStatus = message.fileData.fileStatus
-      const fileStatusLabel =
-        fileStatus === 'uploading'
-          ? tFileStatus('fileSourceCard.statusUploading')
-          : fileStatus === 'ingesting'
-            ? tFileStatus('fileSourceCard.statusIngesting')
-            : fileStatus === 'success'
-              ? tFileStatus('fileSourceCard.statusAvailable')
-              : fileStatus === 'error'
-                ? tFileStatus('fileSourceCard.statusError')
-                : tFileStatus('fileSourceCard.statusAvailable')
-      return (
-        <div
-          className="bg-muted flex items-center gap-2 rounded-bubble px-4 py-2  shadow-xs"
-          role="status"
-        >
-          <FileText className="text-muted-foreground size-4" aria-hidden="true" />
-          <span className="text-muted-foreground text-sm">
-            {message.fileData.fileName} ({fileStatusLabel})
-          </span>
-        </div>
-      )
-
     case 'error':
-      // Error banners (dismissable)
       if (!message.errorData) {
         return null
       }
@@ -221,8 +163,6 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
       )
 
     case 'assistant':
-      // Assistant messages (full reports) are not shown in chat area
-      // They are displayed in the Details Panel instead
       return null
 
     default:
@@ -230,17 +170,9 @@ const MessageRendererComponent: FC<MessageRendererProps> = ({
   }
 }
 
-/**
- * Memoized so a per-token store update (which streams into ONE message) only
- * re-renders that one bubble, not every message in the thread.
- *
- * The messages store rebuilds only the object of the message it mutates and
- * preserves references for all others (`[...messages.slice(0, -1), updated]`),
- * so message-object identity is an exact, load-bearing signal that this
- * message's id/content/isStreaming (and every other field) is unchanged. We
- * pair it with the small set of scalar/callback props the renderer actually
- * uses — all of which are stable across renders.
- */
+const sameFiles = (a: readonly MessageFile[] = [], b: readonly MessageFile[] = []): boolean =>
+  a.length === b.length && a.every((file, index) => file.fileName === b[index]?.fileName)
+
 const areMessageRendererPropsEqual = (
   prev: MessageRendererProps,
   next: MessageRendererProps
@@ -252,14 +184,10 @@ const areMessageRendererPropsEqual = (
   prev.conversationId === next.conversationId &&
   prev.projectId === next.projectId &&
   prev.previousFindings === next.previousFindings &&
-  prev.onCommissionFinding === next.onCommissionFinding &&
-  prev.onContinueRun === next.onContinueRun &&
-  prev.showReasoning === next.showReasoning &&
-  // Authorship is derived per render (from the roster + the reader), so compare
-  // its fields rather than the object — otherwise every roster refresh would
-  // re-render every bubble in the thread.
+  sameFiles(prev.files, next.files) &&
   prev.grouped === next.grouped &&
   prev.currentUserId === next.currentUserId &&
+  prev.promptAddresseeName === next.promptAddresseeName &&
   Boolean(prev.author) === Boolean(next.author) &&
   prev.author?.userId === next.author?.userId &&
   prev.author?.name === next.author?.name &&

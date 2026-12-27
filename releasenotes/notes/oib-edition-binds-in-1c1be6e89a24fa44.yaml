@@ -1,0 +1,7 @@
+---
+# area: building-law
+# date: 2026-12-16
+improvements:
+  - >
+    A passage from an OIB guideline now says which edition it comes from and in which Länder that edition is binding
+    today, also when the project has no site yet and when an outside agent searches through the workspace.

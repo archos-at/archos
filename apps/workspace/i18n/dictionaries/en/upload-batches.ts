@@ -1,23 +1,15 @@
-/**
- * What one upload brought in, and a project's uploads over time (ADR-0086).
- *
- * The status words („Citable", „Reading", „Quarantined", „Failed", „Filed")
- * are NOT here: the summary reads them from `files.status.*`, so a count and
- * the badge beside a file cannot name one state two ways.
- */
 export const uploadBatches = {
   summary: {
     title: 'What arrived',
     loading: 'Loading the summary…',
-    // Where the upload went, when the project's name cannot be read.
     place: {
       project: 'Project',
-      office_shelf: 'Office filing',
+      office_shelf: 'Office library',
       session: 'Chat',
     },
     open: {
       project: 'Open files',
-      office_shelf: 'Open Office filing',
+      office_shelf: 'Open Office library',
       session: 'Open chat',
     },
     state: {
@@ -40,8 +32,6 @@ export const uploadBatches = {
     },
     excluded: {
       title: 'Not uploaded',
-      // Stopped by the name check: in the browser (the file never left the
-      // computer), by the server, or in the mail import (nothing was stored).
       description:
         'The name check did not upload these files, and none of them was stored. Your office marks these terms in file and folder names as sensitive.',
       listLabel: 'Files not uploaded, by term',
@@ -50,13 +40,13 @@ export const uploadBatches = {
       title: 'Files',
       root: {
         project: 'Project folder',
-        office_shelf: 'Office filing',
+        office_shelf: 'Office library',
         session: 'Chat',
       },
       empty: 'No file from this upload reached {productName}.',
       pages: '{count, plural, one {# page} other {# pages}}',
-      openInFiles: 'Open in Files',
-      openInOfficeShelf: 'Open in Office filing',
+      openInFiles: 'Open in Documents',
+      openInOfficeShelf: 'Open in Office library',
       changedHint: 'A new revision of a document that was already here. The previous one stays readable under “Revisions and approval”.',
       protectedHint: 'Filed in a folder with its own access list. The lock on the folder shows who may open and change it.',
       requestRelease: 'Ask for a review',

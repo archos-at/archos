@@ -1,0 +1,6 @@
+---
+# area: documents
+# date: 2026-12-03
+fixes:
+  - |
+    Counting looks at each symbol sharp and with its surroundings, and knows doors drawn as a diagonal line, so doors and WCs on real plans are found.

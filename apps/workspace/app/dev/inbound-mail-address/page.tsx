@@ -1,18 +1,5 @@
 'use client'
 
-/**
- * Dev preview of the project's mail address (ADR-0137): the settings card
- * (`InboundMailAddressCard`, Settings › Dokumente) and the dialog the upload
- * menu's „Per E-Mail senden …“ opens (`InboundMailAddressDialog`, with
- * `&dialog=1`), over the fixture address client:
- *
- * `?variant=manager|member|off|off-member|unavailable|long-address|loading|error|refusals|own-dkim-missing`
- *
- * The manager's buttons work against the fixture (replace, switch off,
- * create). `&locale=en`, `&chrome=0` as on `/dev/inbound-mail`. Not linked
- * from anywhere; the `/dev` layout 404s outside development.
- */
-
 import type { JSX } from 'react'
 import { use, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -32,13 +19,17 @@ export default function InboundMailAddressDevPage({ searchParams }: { searchPara
   const cardClient = useMemo(() => fixtureAddressClient(ADDRESS_VARIANTS[variant]), [variant])
   const dialogClient = useMemo(() => fixtureAddressClient(ADDRESS_VARIANTS[variant]), [variant])
   return (
-    <I18nProvider initialLocale={locale} fixedLocale>
+    <I18nProvider initialLocale={locale}>
       <main className="bg-background min-h-dvh px-4 py-8 md:px-8" data-testid="inbound-mail-address-preview">
         <div className="mx-auto flex max-w-3xl flex-col gap-4">
-          <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setOpen(true)}>
-            Per E-Mail senden …
-          </Button>
           <InboundMailAddressCard key={variant} projectId={PROJECT_ID} projectName={PROJECT_NAME} client={cardClient} />
+          {/* Preview chrome, not product: the dialog is what Dateien › Neu › „Per E-Mail senden …“ opens. A press
+              of that name floating over the card read as part of it, sending something to someone unnamed. */}
+          {params.chrome !== '0' && (
+            <Button type="button" variant="inline" className="w-fit text-xs" onClick={() => setOpen(true)} data-testid="dev-open-address-dialog">
+              Vorschau: Dialog aus „Neu › Per E-Mail senden …“ öffnen
+            </Button>
+          )}
         </div>
         <InboundMailAddressDialog projectId={PROJECT_ID} projectName={PROJECT_NAME} open={open} onOpenChange={setOpen} client={dialogClient} />
         {params.chrome !== '0' && <DevVariantStrip base="/dev/inbound-mail-address" variants={Object.keys(ADDRESS_VARIANTS)} current={variant} locale={locale} />}

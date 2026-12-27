@@ -8,11 +8,6 @@ import { useTranslations } from '@/i18n'
 import { intakeFilingStepCopy } from '@/i18n/namespaces/intake-filing-step'
 import { cn } from '@/lib/utils'
 
-/**
- * Takes a folder let go on it, and only there: the drop stops at this element,
- * so on the Ablage a folder dropped here becomes the tree to confirm rather than
- * going straight to the page's own upload.
- */
 export function FolderDropTarget({
   onFiles,
   disabled = false,
@@ -31,6 +26,7 @@ export function FolderDropTarget({
     },
     disabled,
     acceptZip: true,
+    projectFolder: true,
   })
   return (
     <div className={cn('relative', className)} {...dragHandlers}>
@@ -46,11 +42,6 @@ export function FolderDropTarget({
   )
 }
 
-/**
- * The Ablage before a folder is chosen: one calm, dashed area that takes the
- * project folder by drop or opens the folder picker on a click, and under it
- * the quiet way to pick single files instead.
- */
 export function FolderDropArea({
   onFiles,
   onPickFolder,
@@ -70,7 +61,7 @@ export function FolderDropArea({
           type="button"
           onClick={onPickFolder}
           disabled={disabled}
-          className="border-border bg-card hover:border-ring focus-visible:ring-ring/60 flex w-full flex-col items-center justify-center gap-3 rounded-[14px] border-2 border-dashed px-6 py-14 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 disabled:opacity-60 md:py-20"
+          className="border-border bg-card hover:border-ring focus-visible:ring-ring/60 flex w-full flex-col items-center justify-center gap-3 rounded-[12px] border-2 border-dashed px-6 py-14 text-center transition-colors focus-visible:ring-2 disabled:opacity-60 md:py-20"
         >
           <span className="bg-muted text-muted-foreground flex size-12 items-center justify-center rounded-full">
             <FolderUp className="size-6" aria-hidden />

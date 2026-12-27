@@ -1,22 +1,22 @@
-/** projects namespace — populated during component i18n. */
 export const projects = {
+  portfolio: {
+    title: 'Project overview',
+    searchPlaceholder: 'Search projects …',
+    more: 'More projects',
+    matches: 'Matching projects',
+  },
   list: {
     heading: 'Projects',
     description:
-      'Every building project in one workspace: documents, members, tasks, research and chat, with Office filing and building law at hand.',
+      'Every building project in one workspace: documents, members, tasks, research and chat, with Office library and building law at hand.',
     loading: 'Loading projects…',
     searchPlaceholder: 'Name, place or client…',
     searchAria: 'Search projects by name, address or client',
     searchReset: 'Reset search',
     resume: {
-      // Shown when the rail is filled by the viewer's own activity…
       heading: 'Pick up where you left off',
-      // …and when they have not worked in any project yet, so the rail is
-      // filled by project recency instead. Never claim a "continue" that isn't.
       fallbackHeading: 'Your projects',
     },
-    // "More", not "All": this list is everything minus the resume rail, and a
-    // count that disagrees with the heading above it is worse than a plainer word.
     more: {
       heading: 'More projects',
     },
@@ -28,10 +28,10 @@ export const projects = {
       description: 'Neither a name, an address nor a client matches your search.',
       clear: 'Clear search',
     },
+    loadError: 'Your projects could not be loaded.',
     empty: {
-      title: 'Start your first project',
-      description:
-        '{productName} is the workspace in which a planning office runs a building project. Create a project to bring its documents, members, and chat together. {productName} works in it and cites every source.',
+      title: 'You are not in a project yet',
+      description: 'Projects appear here as soon as a colleague adds you or you create one yourself.',
       action: 'Create your first project',
     },
     filter: {
@@ -55,10 +55,9 @@ export const projects = {
   projectRecord: {
     heading: 'Project record',
     dialogDescription: 'Where, when and with whom. This stays once the project is closed.',
-    edit: 'Edit',
-    showAll: 'Show all',
     done: 'Done',
-    addressMissing: 'No address yet; it is entered in the brief.',
+    address: 'Address',
+    addressMissing: 'Not recorded',
     period: 'Period',
     since: 'since {start}',
     until: 'until {end}',
@@ -73,10 +72,7 @@ export const projects = {
     clear: 'Clear',
     periodSaved: 'Start saved.',
     people: 'People involved',
-    peopleCount: '{count, plural, one {# person} other {# people}}',
-    formerCount: '{count} former',
-    more: '{count, plural, one {# more person} other {# more people}}',
-    noPeople: 'Nobody entered yet.',
+    noPeople: 'Nobody entered',
     peopleHint:
       "The project's members are listed here on their own. Add whoever worked on it without a {productName} account: external planners, the client, former staff.",
     rosterUnknown: "The project's members could not be loaded just now. Only what was entered is shown.",
@@ -126,9 +122,8 @@ export const projects = {
     cancel: 'Cancel',
     removed: '{count} files moved to the bin.',
     error: 'Clearing out did not work; the project is still open.',
-    /** The clean-out failed and could not be fully undone (ADR-0092): where to look. */
     partial:
-      'Clearing out did not work and could not be fully undone. Some files may still be in a folder „{folders}“ inside their folder, or in the Papierkorb. The project is still open.',
+      'Clearing out did not work and could not be fully undone. Some files may still be in a folder “{folders}” inside their folder, or in the bin. The project is still open.',
     rules: {
       'lock-file': 'Lock file of an Office program',
       'temp-file': 'Temporary file',
@@ -161,20 +156,13 @@ export const projects = {
     },
     card: {
       heading: 'Project status',
-      track: 'Project lifecycle',
-      activeDescription: 'In progress. Its members work in it, and scheduled tasks run.',
-      pausedDescription:
-        'Waiting, for a permit or a client decision, say. It stays editable and visible only to its members; scheduled tasks do not run, and it is no longer listed under “Active”.',
-      closedDescription:
-        'Read-only and readable by the whole office, as a reference for future projects. Folders with their own access list stay restricted. Reopened, it is editable again and visible only to its members.',
-      closedFacts: '{outcome} · completion {month}',
-      closedOn: 'Closed in {productName} on {date}',
-      pausedOn: 'Paused since {date}',
-      whichOne: 'Pause when the project is waiting and will go on. Close when the work is over, built or not.',
+      pauseHint: 'When the project is waiting and will go on.',
+      closeHint: 'When the work is over, built or not.',
       pause: 'Pause',
       resume: 'Resume',
       close: 'Close project',
       reopen: 'Reopen project',
+      delete: 'Delete project',
     },
     closeDialog: {
       title: 'Close project',
@@ -213,7 +201,7 @@ export const projects = {
         heading: 'What changes',
         readOnly: 'Files, folders, the brief and project memory become read-only.',
         office: 'Everyone in the office can read the project and ask about it. Folders with their own access list stay restricted.',
-        stops: 'Deep research and scheduled tasks stop running.',
+        stops: 'Scheduled tasks stop running.',
         reopen: 'You can reopen it at any time.',
       },
     },
@@ -232,14 +220,12 @@ export const projects = {
         edit: 'Add in the brief',
         suggested: 'Suggestion from the documents',
         accept: 'Accept',
-        oibEdition: 'OIB-Richtlinien {edition}',
         labels: {
           federal_state: 'Federal state',
           building_class: 'Building class',
           construction_method: 'Construction',
           uses: 'Uses',
           work_type: 'Kind of work',
-          oibEdition: 'OIB edition',
         },
       },
       extract: {
@@ -303,23 +289,21 @@ export const projects = {
       cancelled: 'Not realized',
     },
     lastActivity: 'Last activity',
-    /** The viewer's OWN last message in the project — not the project's. */
     yourActivity: 'You were last here',
     document: 'document',
     documents: 'documents',
     docLabel: '{count} {unit}',
     open: 'Open {name}',
-    overview: 'Overview',
-    overviewAria: 'Open overview of {name}',
-    /** `ProjectMailWaiting`: mail waiting in the project's E-Mail-Eingang, for a reader who may file it. */
+    settings: 'Project settings',
+    settingsAria: 'Project settings of {name}',
     mailWaiting: '{count, plural, one {# mail waits} other {# mails wait}}',
     mailWaitingAria: '{count, plural, one {# mail waits to be filed in {name}} other {# mails wait to be filed in {name}}}',
   },
   officeShelfCard: {
-    title: 'Office filing',
+    title: 'Office library',
     subtitle:
       "Your office's organization-wide knowledge — shared documents and proven details, available in every project.",
-    aria: 'Open Office filing',
+    aria: 'Open Office library',
   },
   dialog: {
     newProject: 'New project',
@@ -349,8 +333,25 @@ export const projects = {
     address: {
       searching: 'Searching…',
       suggestions: 'Address suggestions',
+      nothing: 'No matching address found.',
+      unreachable: 'The address register cannot be reached right now.',
       keepTyped: 'Or leave it as it is: {productName} takes the address as you type it.',
       attribution: '© OpenStreetMap contributors',
+      checked: 'Checked in the address register',
+      notOfficial: 'Found on the map, not official',
+      unchecked: 'Not checked, kept as typed',
+      registerAsOf: 'Address register as of {date}',
+      authority: 'Building authority: {name}',
+      authorityOpen: 'Building authority not determined yet',
+      addNumber: 'Now add the house number, then pick the address.',
+      reason: {
+        incomplete: 'The register needs a street, house number and place.',
+        no_register: 'No address register covers this country yet.',
+        no_register_hit: 'The register has no such address.',
+        ambiguous: 'Several addresses fit in this municipality.',
+        multi_leaf: 'Addresses in several municipalities fit.',
+        conflict: 'The place does not match the postcode.',
+      },
     },
     site: {
       countryLabel: 'Country',
@@ -438,8 +439,8 @@ export const projects = {
     tryAgain: 'Try again',
     emptyTitle: 'No research runs yet',
     emptyDescription:
-      'Deep research runs appear here once you ask {productName} an involved question in Chat. It works through the project’s files, Office filing and building law, and returns a cited report you can revisit.',
-    emptyAction: 'Start a run in Chat',
+      'Deep research has been retired. Reports from earlier runs stay readable here; ask {productName} your involved question in Chat instead.',
+    emptyAction: 'Ask in Chat',
     viewReport: 'View report',
     viewProgress: 'View progress',
   },
@@ -459,24 +460,30 @@ export const projects = {
       saveFailed: 'We could not save the project brief. Please try again.',
     },
     conflictReload: 'Refresh',
+    conflictMerged: 'This brief was changed in the meantime. The new answers are filled in; check them before saving.',
     draftSaved: 'Draft saved on this device',
     salvage: {
       partial:
         'Parts of the existing project brief could not be loaded and will be replaced when you save.',
       full: 'The existing project brief could not be loaded. Anything you enter here will replace it when you save.',
     },
-    eyebrowEdit: 'Edit project brief',
-    eyebrowCreate: 'Project setup',
-    titleFallback: 'Tell {productName} about this project',
-    subtitle:
-      'About 2 minutes. {productName} uses this brief to work on your building and to show which OIB guidelines apply.',
+    moduleName: 'Module {module}',
     moduleNav: 'Modules',
     moduleNavAria: 'Wizard modules',
+    basisStep: {
+      importantTitle: 'Especially important for this project',
+      importantOne: 'This document follows from your answers.',
+      importantMany: 'These {count} documents follow from your answers.',
+      importantWithout: 'Without them, {productName} answers questions about them only with reservations.',
+      recommended: 'strongly recommended',
+      moreTitle: 'Further documents',
+      moreHint: 'Optional, and can be added at any time.',
+    },
     documentRole: {
+      loadFailed: 'The assignments could not be loaded.',
       takePhoto: 'Take photo',
       loading: 'Loading assignments …',
       boundAria: 'Assigned as {role}',
-      suggested: 'suggested',
       unbindAria: 'Stop keeping {name} as {role}',
       heldUntilSave: 'assigned when you save',
       discardAria: 'Do not keep {name} as {role}',
@@ -543,9 +550,6 @@ export const projects = {
       remove: 'remove',
       add: 'Add building',
     },
-    upload: {
-      hint: 'Store the document in the Files tab',
-    },
     derived: {
       badge: 'from the brief',
     },
@@ -596,12 +600,6 @@ export const projects = {
       judgeFailed:
         'The language model that decides who may read this note gave no usable answer, so the note is restricted to every restricted folder of the chat.',
     },
-    time: {
-      justNow: 'just now',
-      minutesAgo: '{count}m ago',
-      hoursAgo: '{count}h ago',
-      daysAgo: '{count}d ago',
-    },
     errors: {
       requestFailed: 'Request failed ({status})',
       loadFailed: 'Failed to load project memory',
@@ -614,8 +612,7 @@ export const projects = {
     updated: 'Note updated.',
     deleted: 'Note removed.',
     heading: 'Project memory',
-    description: 'What {productName} has learned about this project — editable.',
-    // Who reads (ADR-0180): the one line under the heading.
+    description: 'What {productName} has learned about this project. You can edit it.',
     audience: 'Every member of this project sees these notes.',
     addMemory: 'Add note',
     kindAria: 'Kind of note',
@@ -711,7 +708,7 @@ export const projects = {
       viewAll: 'View all',
       emptyTitle: 'No files yet',
       emptyDescription:
-        'Upload building documents — drawings, reports, the Bauordnung excerpts — so {productName} can cite your project when it answers.',
+        'Upload building documents — drawings, reports, building code excerpts — so {productName} can cite your project when it answers.',
       emptyAction: 'Upload files',
     },
   },

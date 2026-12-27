@@ -1,40 +1,25 @@
-/**
- * The evidence of Piloti's answer, for the agent that asked (ADR-0124).
- *
- * Read from what the answer's message already stores, never recomputed:
- * `metadata.citations` (the sources the answer cited, ADR-0125's per-sentence
- * provenance rides beside it) and `metadata.provenance.answerConfidence`.
- * Nothing is added to the message, so nothing here is more than the person
- * would see on the same answer in their own thread.
- *
- * A source's link is the UI's own citation link (`?cite=` on the conversation,
- * `features/chat/lib/citations/deep-link.ts`): it opens the thread at that
- * answer's citation, at the cited page. The conversation is the asker's own
- * private thread, so only the asker can follow it.
- *
- * Pure: no database, no session.
- */
-
 import { buildCitationModel } from '@/features/chat/lib/citations/build'
 import { CITATION_PARAM, encodeCitationLink } from '@/features/chat/lib/citations/deep-link'
-import { citedLoci, isHttpUrl, refHost } from '@/features/chat/lib/citations/model'
+import { citedLoci, isHttpUrl, locusNumbers } from '@/features/chat/lib/citations/model'
+import { isTextFileName } from '@/lib/documents/text-file-name'
+import { sourceLabel, sourceTitle } from '@/shared/citation-sources'
 import { decodeCitations } from '@/features/chat/lib/citations/persistence'
 import { describeResource } from '@/lib/sharing/registry'
+import { gradeMayStillLand, isDoubt, type ConfidenceFinding } from '@/lib/conversations/confidence-check'
 import { sanitizeProvenance } from '@/lib/conversations/message-provenance'
+import { sanitizeStages } from '@/lib/conversations/message-stages'
 import { type CitationStylePayload } from '@/lib/base-knowledge/wire/citation-style'
 import { FALLBACK_CITATION_STYLES } from '@/shared/citation-style-fallback'
-import { sourceLine } from '@/shared/citation-style'
 import type { AskAnswerEvidence } from './ask-wire'
+import { isRecord } from '@/lib/agent-api/json-record'
 
 interface EvidenceMessage {
   metadata: unknown
   createdAt: Date | string
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value)
+const UNTITLED_SOURCE = 'Untitled source'
 
-/** The conversation's link in the app: absolute where the deployment pins its origin. */
 function threadPath(conversationId: string, projectId: string | null, origin: string | null): string {
   const path = describeResource('conversation').deepLink(conversationId, { projectId: projectId ?? undefined })
   return origin ? `${origin}${path}` : path
@@ -53,46 +38,83 @@ function sourcesOf(
   for (const document of buildCitationModel({ citations })) {
     const loci = citedLoci(document)
     if (loci.length === 0) continue
-    // A web or RIS source links out; a document opens in the thread at its page.
-    const outbound = document.url && isHttpUrl(document.url) ? document.url : null
-    const pages = new Set<number | undefined>()
+    // Without a stored copy whose licence can be read, a building-law text is quoted only when it is published.
+    const mayQuote = document.storedDocumentId !== undefined || document.kind !== 'building_law' || document.line?.public_url !== undefined
+    const places = new Map<string, NonNullable<AskAnswerEvidence['sources']>[number]>()
     for (const locus of loci) {
-      if (pages.has(locus.page)) continue
-      pages.add(locus.page)
-      sources.push({
+      const place = isTextFileName(document.fileName) ? locus.key : `${locus.page ?? ''}|${locus.clause ?? ''}`
+      const numbers = [...locusNumbers(locus)]
+      const held = places.get(place)
+      if (held) {
+        if (numbers.length > 0) held.numbers = [...new Set([...(held.numbers ?? []), ...numbers])]
+        continue
+      }
+      const address = document.url ?? (locus.page === undefined ? document.line?.public_url : undefined)
+      const source: NonNullable<AskAnswerEvidence['sources']>[number] = {
         documentId: document.id,
-        name: document.title,
+        ...(document.storedDocumentId && { storedDocumentId: document.storedDocumentId }),
+        name: sourceTitle(document, UNTITLED_SOURCE),
         ...(locus.page !== undefined && { page: locus.page }),
         ...(locus.clause !== undefined && { clause: locus.clause }),
         kind: document.kind,
-        url: outbound ?? `${base}&${CITATION_PARAM}=${encodeCitationLink({ document, locus })}`,
-        // The line the browser's copy writes, dated by the answer.
-        citation: sourceLine({ ...document, host: refHost({ document }), locus: locus.clause, page: locus.page }, answeredAt, thread.styles),
-      })
+        url: address && isHttpUrl(address) ? address : `${base}&${CITATION_PARAM}=${encodeCitationLink({ document, locus })}`,
+        ...(numbers.length > 0 && { numbers }),
+        ...(mayQuote && locus.snippet && { quote: locus.snippet }),
+        ...(locus.regions && { regions: locus.regions }),
+        citation: sourceLabel({ document, locus }, { untitled: UNTITLED_SOURCE, now: answeredAt, styles: thread.styles, withUrl: true }),
+        ...(document.line?.route?.provision
+          ? {
+              binding: [document.line.route.provision, document.line.route.designation && `(${document.line.route.designation})`]
+                .filter(Boolean)
+                .join(' '),
+            }
+          : {}),
+      }
+      places.set(place, source)
+      sources.push(source)
     }
   }
   return sources
 }
 
-function confidenceOf(message: EvidenceMessage): AskAnswerEvidence['confidence'] {
+const withReasons = (findings: ConfidenceFinding[]): NonNullable<AskAnswerEvidence['doubts']> =>
+  findings.flatMap(({ statement, reason }) => (statement && reason ? [{ statement, reason }] : []))
+
+function confidenceOf(
+  message: EvidenceMessage,
+  now: Date,
+): Pick<AskAnswerEvidence, 'confidence' | 'confidencePending' | 'doubts' | 'conditionsNotMentioned'> {
   const metadata = isRecord(message.metadata) ? message.metadata : {}
   const provenance = sanitizeProvenance(metadata.provenance)
-  if (!provenance?.answerConfidence) return undefined
+  const stage = sanitizeStages(metadata.stages)?.confidence
+  if (!stage) {
+    const mayStillLand = gradeMayStillLand(new Date(message.createdAt), now.getTime())
+    return provenance?.confidencePending && mayStillLand ? { confidencePending: true } : {}
+  }
+  if (!stage.answerConfidence) return {}
+  const { findings } = stage.confidenceCheck
+  const doubted = findings.filter(isDoubt)
+  const doubts = withReasons(doubted)
+  const conditionsNotMentioned = withReasons(findings.filter((finding) => !isDoubt(finding)))
+  const reason = doubted.map((finding) => finding.reason || finding.statement).join(' ')
   return {
-    level: provenance.answerConfidence,
-    ...(provenance.answerConfidenceReason && { reason: provenance.answerConfidenceReason }),
-    ...(provenance.answerConfidenceCappedReason && { cappedReason: provenance.answerConfidenceCappedReason }),
-    ...(provenance.lookupFoundNothing && { lookupFoundNothing: true as const }),
+    ...(doubts.length > 0 && { doubts }),
+    ...(conditionsNotMentioned.length > 0 && { conditionsNotMentioned }),
+    confidence: {
+      level: stage.answerConfidence,
+      ...(reason && { reason }),
+      ...(stage.answerConfidenceCappedReason && { cappedReason: stage.answerConfidenceCappedReason }),
+      ...(provenance?.lookupFoundNothing && { lookupFoundNothing: true as const }),
+    },
   }
 }
 
-/** The sources and confidence the answer's message stores; a key is absent where the message has none. */
 export function answerEvidence(
   message: EvidenceMessage,
   thread: { conversationId: string; projectId: string | null; origin?: string | null; styles?: CitationStylePayload },
+  now: Date = new Date(),
 ): AskAnswerEvidence {
   const styles = thread.styles ?? FALLBACK_CITATION_STYLES
   const sources = sourcesOf(message, { ...thread, origin: thread.origin ?? null, styles })
-  const confidence = confidenceOf(message)
-  return { ...(sources.length > 0 && { sources }), ...(confidence && { confidence }) }
+  return { ...(sources.length > 0 && { sources }), ...confidenceOf(message, now) }
 }

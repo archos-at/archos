@@ -4,28 +4,34 @@ import type { JSX, KeyboardEvent, ReactNode } from 'react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { BookOpenCheck, FilterX, Hourglass, List, SearchX, SlidersHorizontal, Table2 } from 'lucide-react'
+import { ArrowUpNarrowWide, BookOpenCheck, FilterX, History, Hourglass, List, SearchX, SlidersHorizontal, Table2 } from 'lucide-react'
 
+import { Arrival } from '@/components/motion/height-arrival'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { LoadError } from '@/components/ui/load-error'
 import { SearchField } from '@/components/ui/search-field'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
-import { PHONE_QUERY, useIsMobile } from '@/hooks/use-is-mobile'
+import { MobileLayoutOnly } from '@/components/ui/layout-only'
+import { PHONE_QUERY } from '@/hooks/use-is-mobile'
+import { useIsMobileOnceKnown } from '@/hooks/use-is-mobile-once-known'
 import { useMediaQuery } from '@/hooks/use-media-query'
 import { useLocale, useTranslations } from '@/i18n'
 import { searchCopy } from '@/i18n/namespaces/search'
+import type { SearchView } from '@/lib/search/saved-search-wire'
 import { SEARCH_KINDS, type DocumentHit, type SearchFacetDimension, type SearchHit, type SearchKind, type SearchResponse } from '@/lib/search/search-wire'
 import { clearFilters } from '../lib/active-filters'
 import type { SearchExportFormat } from '../lib/search-client'
 import { toggleFacet } from '../lib/search-facets'
 import { hitHref } from '../lib/search-hrefs'
-import { useSearchReturn } from '../hooks/use-search-return'
+import { useFilterNames } from '../hooks/use-filter-names'
+import { useSearchPageLink, useSearchReturn } from '../hooks/use-search-return'
 import { surfaceScope, type SearchSurface } from '../lib/search-surface'
-import { activeFilterCount, filtersByReading, officeSearchHref, withView, type SearchUrlState, type SearchView } from '../lib/search-url'
+import { activeFilterCount, filtersByReading, officeSearchHref, preferredProject, severalKinds, withOlderRevisions, type SearchUrlState } from '../lib/search-url'
 import { kindCountsKnown, type SectionView } from '../lib/sections'
 import { HitMenuProvider, type HitMenuState } from './hit-actions-menu'
 import { SearchActiveFilters } from './search-active-filters'
+import { UnderstoodChips, understoodNone } from './understood-chips'
 import {
   ChoiceStrip,
   EmptyActions,
@@ -39,6 +45,7 @@ import {
   SearchFrame,
   SearchNote,
   SearchToolbar,
+  useSwitchedView,
 } from './search-atoms'
 import { SearchExportMenu } from './search-export-menu'
 import { SearchFacetRail } from './search-facet-rail'
@@ -52,7 +59,6 @@ export interface SearchWorkspaceViewProps {
   surface: SearchSurface
   state: SearchUrlState
   onStateChange: (next: SearchUrlState) => void
-  /** What the field shows, ahead of `state.text` while the reader types. */
   fieldValue: string
   onFieldChange: (value: string) => void
   response: SearchResponse | null
@@ -61,20 +67,15 @@ export interface SearchWorkspaceViewProps {
   failed: boolean
   onRetry: () => void
   onLoadMore: (kind: SearchKind) => void
-  /** Absent: no export offered. Offered in the register view only, where the Planliste it writes is on screen. */
   onExport?: (format: SearchExportFormat) => void
   exporting?: boolean
-  /** The saved searches control (`SavedSearchesMenu`), wired by the caller: one button, saving included. */
   savedSearches?: ReactNode
-  /** Controls before the view switch: the way back to the Dateien. */
   leading?: ReactNode
   currentUserId?: string
   autoFocus?: boolean
-  /** Open the rail's further filters from the start, and under `md` the filter sheet. */
   filtersOpen?: boolean
 }
 
-/** The hits in the order the arrow keys walk them: the list's sections in turn, or the register's rows. */
 function walkOrder(view: SearchView, sections: Partial<Record<SearchKind, SectionView>>): SearchHit[] {
   if (view === 'register') return sections.document?.hits ?? []
   return SEARCH_KINDS.flatMap((kind) => sections[kind]?.hits ?? [])
@@ -82,27 +83,9 @@ function walkOrder(view: SearchView, sections: Partial<Record<SearchKind, Sectio
 
 const hitKey = (hit: SearchHit): string => `${hit.kind}:${hit.id}`
 
-/** The platform's key for "the menu of the thing I am on": Shift+F10, or the keyboard's own menu key. */
 export const isMenuKey = (event: Pick<KeyboardEvent, 'key' | 'shiftKey'>): boolean =>
   event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)
 
-/**
- * The search, at any scope: the field, the facets and filters beside the
- * result, the result as a list of what matched or as the register. It holds
- * no question of its own; the question is `state`, which the caller keeps in
- * the URL (`SearchWorkspace`) or, in the preview, in memory.
- *
- * The toolbar is set as the Dateien header sets its own: the view as an icon
- * pair, the secondary actions as quiet icon buttons with their name on hover
- * (saved searches, and in the register the export), so no row of equal
- * labelled buttons competes with the field. Under `md` the rail is a sheet
- * behind „Filter“, the one labelled control, so the first result sits under
- * the field.
- *
- * The keyboard: ⌘K / Strg+K focuses the field from anywhere on the page; in
- * the field ↑ and ↓ walk the results, Enter opens the one marked, Shift+F10
- * (or the menu key) opens the marked document's ⋯, Escape clears the words.
- */
 export function SearchWorkspaceView({
   surface,
   state,
@@ -127,15 +110,15 @@ export function SearchWorkspaceView({
   const { locale } = useLocale()
   const router = useRouter()
   const from = useSearchReturn()
-  const sheetLayout = useIsMobile()
+  const toSearchPage = useSearchPageLink()
+  const sheetLayout = useIsMobileOnceKnown() === true
   const phone = useMediaQuery(PHONE_QUERY)
   const [sheetOpen, setSheetOpen] = useState(filtersOpen)
   const field = useRef<HTMLInputElement | null>(null)
   const filterCount = activeFilterCount(state)
+  const switched = useSwitchedView(state.view)
   const officeWide = surface.kind === 'office'
 
-  // ⌘K / Strg+K: here it is the field, the page's own command line. Caught
-  // before the shell's palette chord, which would open the palette over it.
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent): void => {
       if (event.key.toLowerCase() !== 'k' || !(event.metaKey || event.ctrlKey) || event.altKey || event.shiftKey) return
@@ -154,11 +137,9 @@ export function SearchWorkspaceView({
 
   const order = useMemo(() => walkOrder(state.view, sections), [state.view, sections])
   const [activeKey, setActiveKey] = useState<string | null>(null)
-  // The keys are taught where they work: in the field, until the first arrow.
   const [fieldFocused, setFieldFocused] = useState(false)
   const [menuKey, setMenuKey] = useState<string | null>(null)
   const hitMenus = useMemo<HitMenuState>(() => ({ openKey: menuKey, onOpenKeyChange: setMenuKey }), [menuKey])
-  // The combobox's ids: each kind's listbox (or the register's table) and each hit's option.
   const idPrefix = useId()
   const listId = (kind: SearchKind): string => `${idPrefix}-list-${kind}`
   const registerId = `${idPrefix}-register`
@@ -166,7 +147,6 @@ export function SearchWorkspaceView({
   const activeHit = order.find((hit) => hitKey(hit) === activeKey)
   const controls =
     state.view === 'register' ? registerId : SEARCH_KINDS.filter((kind) => (sections[kind]?.hits.length ?? 0) > 0).map(listId).join(' ')
-  // A new answer starts the walk again at the top.
   const [seen, setSeen] = useState(response)
   if (seen !== response) {
     setSeen(response)
@@ -202,30 +182,29 @@ export function SearchWorkspaceView({
     }
   }
 
-  const projectName = (id: string): string | null =>
-    response?.facets?.project?.find((facet) => facet.value === id)?.label ??
-    (sections.document?.hits as DocumentHit[] | undefined)?.find((hit) => hit.projectId === id)?.projectName ??
-    null
+  const names = useFilterNames(response, currentUserId)
 
   const onFacet = (dimension: SearchFacetDimension, value: string): void => onStateChange(toggleFacet(state, dimension, value))
-  // The register shows the documents alone, so it counts them alone.
   const visibleSections = (state.view === 'register' ? [sections.document] : Object.values(sections)).filter(
     (section): section is SectionView => Boolean(section)
   )
   const anyHits = visibleSections.some((section) => section.hits.length > 0)
   const total = visibleSections.reduce((sum, section) => sum + section.total, 0)
+  const similar = visibleSections.reduce((sum, section) => sum + (section.similar ?? 0), 0)
   const lowerBound = visibleSections.some((section) => section.totalIsLowerBound)
+  const olderHidden = Boolean(state.filters.currentOnly) && visibleSections.some((section) => section.olderHidden)
+  const showOlder = (): void => onStateChange(withOlderRevisions(state, true))
+  const near = officeWide ? preferredProject(state) : null
+  const nearName = near ? (response?.facets?.project?.find((facet) => facet.value === near)?.label ?? null) : null
   const documents = sections.document as SectionView<DocumentHit> | undefined
-  // A phone cut the long placeholder mid-word: there it is one word.
   const placeholder = phone ? t('field.placeholderShort') : t(`field.placeholder.${surface.kind}`)
   const building = response?.building.length ?? 0
+  const stillReading = response?.stillReading ?? 0
+  const suggestion = response?.suggestion ?? null
   const oneKind = state.view === 'list' && state.kinds?.length === 1 ? state.kinds[0] : null
-  // Kinds a filter that is set cannot narrow are not searched (`setAsideKinds`); the list says which, once.
   const setAside = state.view === 'list' ? (response?.setAside ?? {}) : {}
   const kindTabs = SEARCH_KINDS.filter((kind) => officeWide || kind !== 'project')
-  // Every tab its count, or none: a count shows only once it is known (`kindCountsKnown`).
   const countsKnown = kindCountsKnown(response, kindTabs)
-  // On a phone the note is one line and the greyed tab carries the whole sentence.
   const setAsideNotes = (['document_filters', 'annotation_filters'] as const).flatMap((reason) => {
     const named = SEARCH_KINDS.filter((kind) => setAside[kind] === reason && (officeWide || kind !== 'project'))
     if (named.length === 0) return []
@@ -234,22 +213,23 @@ export function SearchWorkspaceView({
   })
   const setAsideNote = setAsideNotes.map((note) => (phone ? note.short : note.long))
 
-  const status = failed
+  const contentFailed = response?.contentFailed === true
+  const status = failed || (contentFailed && !anyHits && !loading)
     ? null
     : response === null || loading
       ? t('loading')
       : lowerBound
         ? t('summaryAtLeast', { count: total })
-        : t('total', { count: total })
-  // The shelves still being read are said once, short, in the status line;
-  // when a filter that is set depends on what they hold, the same clause says
-  // what that costs.
-  // On a phone the short clause always: the line above the first hit stays one line.
+        : similar > 0 && similar < total
+          ? `${t('total', { count: total - similar })} · ${t('similar.status', { count: similar })}`
+          : t('total', { count: total })
   const buildingNote = filtersByReading(state) && !phone ? 'notes.buildingFiltered' : 'notes.buildingShort'
-  const statusLine = status && building > 0 && anyHits && !loading ? `${status} · ${t(buildingNote, { count: building })}` : status
+  const waiting = [
+    building > 0 ? t(buildingNote, { count: building }) : null,
+    stillReading > 0 ? t('stillReading.short', { count: stillReading }) : null,
+  ].filter(Boolean)
+  const statusLine = status && anyHits && !loading ? [status, ...waiting].join(' · ') : status
 
-  // The typed filters an office reaches for first lead, always open; the
-  // counts follow; the rest waits behind „Weitere Filter“.
   const rail = (
     <>
       <SearchKeyFilters state={state} onChange={onStateChange} />
@@ -257,23 +237,37 @@ export function SearchWorkspaceView({
         state={state}
         facets={response?.facets ?? null}
         onToggle={onFacet}
-        unread={response?.unread ?? null}
+        withoutDetails={response?.withoutDetails ?? null}
         showProjects={officeWide}
         extras={{ partyRole: <PartyNameFilter state={state} onChange={onStateChange} />, cites: <CitesFilter state={state} onChange={onStateChange} /> }}
       />
-      <SearchFilterForm state={state} onChange={onStateChange} currentUserId={currentUserId} defaultOpen={filtersOpen} />
+      {response || failed ? <SearchFilterForm state={state} onChange={onStateChange} currentUserId={currentUserId} defaultOpen={filtersOpen} /> : null}
     </>
   )
 
-  // An empty answer offers the ways out that can change it, not a sentence about them.
   const emptyActions = [
+    contentFailed ? (
+      <Button key="retry" type="button" variant={suggestion ? 'secondary' : 'default'} size="sm" onClick={onRetry} data-testid="search-empty-retry">
+        {t('retry')}
+      </Button>
+    ) : null,
+    suggestion ? (
+      <Button key="suggestion" type="button" size="sm" onClick={() => onStateChange({ ...state, text: suggestion })} data-testid="search-empty-suggestion">
+        {t('suggestion.search', { text: suggestion })}
+      </Button>
+    ) : null,
+    olderHidden ? (
+      <Button key="older" type="button" variant="secondary" size="sm" onClick={showOlder} data-testid="search-empty-older">
+        {t('older.show')}
+      </Button>
+    ) : null,
     filterCount > 0 ? (
-      <Button key="clear" type="button" variant="outline" size="sm" onClick={() => onStateChange(clearFilters(state))} data-testid="search-empty-clear">
+      <Button key="clear" type="button" variant="secondary" size="sm" onClick={() => onStateChange(clearFilters(state))} data-testid="search-empty-clear">
         {t('filters.clearAll')}
       </Button>
     ) : null,
     oneKind ? (
-      <Button key="kinds" type="button" variant="outline" size="sm" onClick={() => onStateChange({ ...state, kinds: null })} data-testid="search-empty-all-kinds">
+      <Button key="kinds" type="button" variant="secondary" size="sm" onClick={() => onStateChange({ ...state, kinds: null })} data-testid="search-empty-all-kinds">
         {t('empty.allKinds')}
       </Button>
     ) : null,
@@ -281,7 +275,7 @@ export function SearchWorkspaceView({
       <Button
         key="archived"
         type="button"
-        variant="outline"
+        variant="secondary"
         size="sm"
         onClick={() => onStateChange({ ...state, filters: { ...state.filters, includeArchived: true } })}
         data-testid="search-empty-archived"
@@ -290,25 +284,43 @@ export function SearchWorkspaceView({
       </Button>
     ),
     officeWide ? null : (
-      <Button key="office" asChild variant="outline" size="sm">
-        <Link href={officeSearchHref(state)} data-testid="search-empty-office">
+      <Button key="office" asChild variant="secondary" size="sm">
+        <Link href={toSearchPage(officeSearchHref(state))} data-testid="search-empty-office">
           {t('empty.wholeOffice')}
         </Link>
       </Button>
     ),
   ].filter(Boolean)
-  const emptyDescription =
-    building > 0
+  const understoodEmpty = understoodNone(t, response?.understood, !officeWide, locale)
+  const readingEmpty = stillReading > 0 ? t('stillReading.none', { count: stillReading }) : null
+  const typedWords = state.text.trim().split(/\s+/).filter(Boolean).length
+  const emptyTip =
+    typedWords === 0
+      ? undefined
+      : response?.planNumbersKnown
+        ? t('empty.description')
+        : t(`empty.tip.${typedWords > 1 ? 'words' : 'word'}.${officeWide ? 'office' : 'place'}`)
+  const emptyDescription = contentFailed
+    ? [t('contentFailed.empty'), suggestion ? t('suggestion.ask', { text: suggestion }) : null].filter(Boolean).join(' ')
+    : suggestion
+    ? [t('suggestion.ask', { text: suggestion }), readingEmpty].filter(Boolean).join(' ')
+    : olderHidden
+    ? t('older.onlyOlder')
+    : readingEmpty
+    ? readingEmpty
+    : building > 0
       ? t('empty.reading', { count: building })
-      : filterCount > 0
+      : understoodEmpty
+        ? understoodEmpty
+        : filterCount > 0
         ? t('empty.withFilters')
         : oneKind
           ? t('empty.oneKind', { kind: t(`kinds.${oneKind}`) })
-          : t('empty.description')
+          : emptyTip
 
   return (
     <SearchFrame
-      rail={sheetLayout ? null : rail}
+      rail={rail}
       toolbar={
         <>
           <SearchToolbar
@@ -336,7 +348,7 @@ export function SearchWorkspaceView({
                   size="icon-sm"
                   value={state.view}
                   onValueChange={(value) => {
-                    if (value === 'list' || value === 'register') onStateChange(withView(state, value as SearchView))
+                    if (value === 'list' || value === 'register') onStateChange({ ...state, view: value })
                   }}
                   aria-label={t('views.label')}
                 >
@@ -347,10 +359,10 @@ export function SearchWorkspaceView({
                     <Table2 aria-hidden />
                   </ToggleGroupItem>
                 </ToggleGroup>
-                {sheetLayout ? (
+                <MobileLayoutOnly>
                   <Button
                     type="button"
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     aria-haspopup="dialog"
                     aria-expanded={sheetOpen}
@@ -360,13 +372,15 @@ export function SearchWorkspaceView({
                     <SlidersHorizontal aria-hidden />
                     {filterCount > 0 ? t('filters.toggleCount', { count: filterCount }) : t('filters.toggle')}
                   </Button>
-                ) : null}
+                </MobileLayoutOnly>
                 {savedSearches}
                 {onExport && state.view === 'register' ? <SearchExportMenu onExport={onExport} busy={exporting} /> : null}
               </>
             }
           />
-          <SearchActiveFilters state={state} onChange={onStateChange} projectName={projectName} />
+          {state.text.trim() ? (
+            <UnderstoodChips understood={response?.understood} text={state.text} onText={(text) => onStateChange({ ...state, text })} />
+          ) : null}
           {sheetLayout ? (
             <FilterSheet
               open={sheetOpen}
@@ -391,7 +405,7 @@ export function SearchWorkspaceView({
             type="single"
             segmented
             size="sm"
-            value={state.kinds?.length === 1 ? state.kinds[0] : ALL_KINDS}
+            value={severalKinds(state) ? '' : (state.kinds?.[0] ?? ALL_KINDS)}
             onValueChange={(value) => {
               if (value) onStateChange({ ...state, kinds: value === ALL_KINDS ? null : [value as SearchKind] })
             }}
@@ -412,7 +426,7 @@ export function SearchWorkspaceView({
                   data-testid={`search-kind-${kind}`}
                 >
                   {t(`kinds.${kind}`)}
-                  {section ? <KindCount>{section.totalIsLowerBound ? `${section.total}+` : section.total}</KindCount> : null}
+                  {section && !(section.totalIsLowerBound && section.total === 0) ? <KindCount>{section.totalIsLowerBound ? `${section.total}+` : section.total}</KindCount> : null}
                 </ToggleGroupItem>
               )
             })}
@@ -425,32 +439,79 @@ export function SearchWorkspaceView({
         {statusLine}
         {status && anyHits && fieldFocused && activeKey === null ? <KeysHint>{` · ${t('keys')}`}</KeysHint> : null}
       </ResultsStatus>
+      <SearchActiveFilters state={state} onChange={onStateChange} names={names} />
       {setAsideNote.map((note) => (
         <SearchNote key={note} icon={FilterX} testId="search-note-set-aside">
           {note}
         </SearchNote>
       ))}
-      {response?.contentPartial ? (
-        <SearchNote icon={BookOpenCheck} testId="search-note-partial">
-          {t('notes.contentPartial')}
-        </SearchNote>
-      ) : null}
+      <Arrival>
+        {contentFailed && anyHits && !failed ? (
+          <SearchNote
+            icon={SearchX}
+            testId="search-note-content-failed"
+            action={
+              <Button type="button" variant="link" size="sm" onClick={onRetry} data-testid="search-content-retry">
+                {t('retry')}
+              </Button>
+            }
+          >
+            {t('contentFailed.hits')}
+          </SearchNote>
+        ) : null}
+      </Arrival>
+      <Arrival>
+        {response?.contentPartial && !contentFailed ? (
+          <SearchNote icon={BookOpenCheck} testId="search-note-partial">
+            {t('notes.contentPartial')}
+          </SearchNote>
+        ) : null}
+      </Arrival>
+      <Arrival>
+        {near && anyHits && !failed ? (
+          <SearchNote
+            icon={ArrowUpNarrowWide}
+            testId="search-note-near"
+            action={
+              <Button type="button" variant="link" size="sm" onClick={() => onStateChange({ ...state, nearProjectId: null })} data-testid="search-near-off">
+                {t('near.off')}
+              </Button>
+            }
+          >
+            {nearName ? t('near.named', { project: nearName }) : t('near.unnamed')}
+          </SearchNote>
+        ) : null}
+      </Arrival>
+      <Arrival>
+        {olderHidden && anyHits && !failed ? (
+          <SearchNote
+            icon={History}
+            testId="search-note-older"
+            action={
+              <Button type="button" variant="link" size="sm" onClick={showOlder} data-testid="search-show-older">
+                {t('older.show')}
+              </Button>
+            }
+          >
+            {t('older.hidden')}
+          </SearchNote>
+        ) : null}
+      </Arrival>
       {failed ? (
         <LoadError title={t('error')} description={t('errorHint')} onRetry={onRetry} />
       ) : response === null ? (
         loading ? <ResultsSkeleton /> : null
       ) : !anyHits ? (
         <EmptyState
-          icon={building > 0 ? Hourglass : SearchX}
-          title={building > 0 ? t('empty.readingTitle') : t('empty.title')}
+          icon={!contentFailed && building + stillReading > 0 ? Hourglass : SearchX}
+          title={contentFailed ? t('contentFailed.title') : building + stillReading > 0 ? t('empty.readingTitle') : t('empty.title')}
           description={emptyDescription}
           action={emptyActions.length > 0 ? <EmptyActions>{emptyActions}</EmptyActions> : undefined}
-          // Bare, as Dateien draws a filter that matches nothing: the answer is the page, not a card on it.
           variant="bare"
           data-testid="search-empty"
         />
       ) : (
-        <ResultsBody stale={loading}>
+        <ResultsBody key={state.view} switched={switched} stale={loading}>
           <HitMenuProvider value={hitMenus}>
           {state.view === 'register' ? (
             <SearchRegister
@@ -467,7 +528,7 @@ export function SearchWorkspaceView({
             <SearchResultList
               sections={sections}
               onLoadMore={onLoadMore}
-              text={state.text}
+              text={response?.understood ? response.understood.terms.join(' ') : state.text}
               activeKey={activeKey}
               listId={listId}
               optionId={optionId}

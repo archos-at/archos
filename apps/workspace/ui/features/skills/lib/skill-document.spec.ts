@@ -1,4 +1,6 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
+import { parse as parseYaml } from 'yaml'
 import { parseSkillDocument, renderSkillDocument, renderSkillDocumentParts } from './skill-document'
 
 describe('renderSkillDocument', () => {
@@ -41,11 +43,9 @@ describe('renderSkillDocument', () => {
       body: '',
       metadata: { flag: 'false', count: '12', word: 'chat', empty: '' },
     })
-    // `false` and `12` would come back as a boolean and a number.
     expect(frontmatter).toContain('flag: "false"')
     expect(frontmatter).toContain('count: "12"')
     expect(frontmatter).toContain('empty: ""')
-    // …but an ordinary word stays bare, so the document reads as hand-written.
     expect(frontmatter).toContain('word: chat')
   })
 
@@ -67,39 +67,9 @@ describe('renderSkillDocument', () => {
     const { frontmatter } = renderSkillDocumentParts({ name: 'x', description, body: '' })
 
     expect(frontmatter).toContain('description: >-')
-    // Every wrapped line is indented under the key, and no word was lost.
     const folded = frontmatter.split('description: >-\n')[1].split('\n---')[0]
     expect(folded.split('\n').every((line) => line.startsWith('  '))).toBe(true)
     expect(folded.replace(/\s+/g, ' ').trim()).toBe(description)
-  })
-
-  it('splits at the seam progressive disclosure cares about', () => {
-    const { frontmatter, body } = renderSkillDocumentParts({
-      name: 'x',
-      description: 'd',
-      body: '  # Title\n\ninstructions  ',
-    })
-    // Level 1: always in context.
-    expect(frontmatter.startsWith('---')).toBe(true)
-    expect(frontmatter.endsWith('---')).toBe(true)
-    // Level 2: loaded only on activation, trimmed of authoring whitespace.
-    expect(body).toBe('# Title\n\ninstructions')
-  })
-
-  it('is deterministic — the preview IS what gets stored', () => {
-    const input = {
-      name: 'oib-brandschutz',
-      description: 'Prüft Brandschutz.',
-      body: 'Schritte',
-      metadata: { 'grid-execution': 'chat' },
-    }
-    expect(renderSkillDocument(input)).toBe(renderSkillDocument(input))
-  })
-
-  it('omits the body section entirely when there is no body yet', () => {
-    expect(renderSkillDocument({ name: 'x', description: 'd', body: '   ' })).toBe(
-      '---\nname: x\ndescription: d\n---\n',
-    )
   })
 })
 
@@ -111,8 +81,6 @@ describe('parseSkillDocument', () => {
   }
 
   it('round-trips everything the renderer emits', () => {
-    // The pair is only useful if it is a pair: whatever the form renders, the
-    // advanced section must be able to read back into the same fields.
     const input = {
       name: 'oib-brandschutz',
       description:
@@ -121,6 +89,25 @@ describe('parseSkillDocument', () => {
       metadata: { 'grid-execution': 'chat', 'grid-cards': 'calculation,stair_diagram' },
     }
     expect(ok(renderSkillDocument(input))).toEqual({ ...input, ignoredKeys: [] })
+  })
+
+  it.each([
+    ['a short description of two lines', 'Prüft den Plan.\nNur vor der Einreichung.'],
+    [
+      'a long description with paragraphs and an indented list',
+      'Prüft Bauteile und Fluchtwege gegen die Richtlinie, bevor jemand einreicht.\n\nEinsetzen:\n  - vor der Einreichung\n---\nSonst nicht.',
+    ],
+  ])('round-trips %s', (_label, description) => {
+    const input = { name: 'x', description, body: 'b', metadata: { note: 'eins\nzwei: \\n "drei"' } }
+    const document = renderSkillDocument(input)
+    expect(ok(document)).toEqual({ ...input, ignoredKeys: [] })
+    const [, frontmatter] = /^---\n([\s\S]*?)\n---$/m.exec(document)!
+    expect(parseYaml(frontmatter)).toEqual({ name: 'x', description, metadata: input.metadata })
+  })
+
+  it('reads an empty line in a folded block as a line break', () => {
+    const value = ok(['---', 'name: x', 'description: >-', '  one', '  two', '', '  three', '---'].join('\n'))
+    expect(value.description).toBe('one two\nthree')
   })
 
   it('reads a hand-written document: quotes, folded blocks and a body with fences', () => {
@@ -143,11 +130,8 @@ describe('parseSkillDocument', () => {
       ].join('\n'),
     )
     expect(value.name).toBe('oib-check')
-    // A folded scalar is ONE string, not the lines it was wrapped onto.
     expect(value.description).toBe('Checks the thing. Use when somebody asks about the thing.')
     expect(value.metadata).toEqual({ 'grid-execution': 'deep-research' })
-    // The `---` search stops at the first closing fence, so a body that talks
-    // about frontmatter is body, not frontmatter.
     expect(value.body).toContain('name: not-frontmatter')
   })
 

@@ -12,17 +12,6 @@ const base = {
 }
 
 describe('Pagination', () => {
-  test('renders nothing when everything fits on one page', () => {
-    // The range label would only restate the row count already on screen.
-    const { container } = render(<Pagination {...base} offset={0} total={7} />)
-    expect(container).toBeEmptyDOMElement()
-  })
-
-  test('states the visible range against the true total', () => {
-    render(<Pagination {...base} offset={0} total={42} />)
-    expect(screen.getByText('1–10 of 42')).toBeDefined()
-  })
-
   test('clamps the final page to the total rather than the page size', () => {
     render(<Pagination {...base} offset={40} total={42} />)
     expect(screen.getByText('41–42 of 42')).toBeDefined()

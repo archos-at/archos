@@ -1,21 +1,19 @@
-# Frontend tier (apps/workspace) and the tenant-isolation suite.
-#
-# Included by the root Taskfile.yml with `flatten: true`: task names stay literal
-# (`workspace:test`). Shared vars (UI, SITE, PY, ...) and env live in the root file.
-
 version: '3'
 
 tasks:
-  # ── workspace (apps/workspace) ─────────────────────────────────────────────────
-
   workspace:install:
     desc: Install UI dependencies
     dir: '{{.UI}}'
     cmds:
-      # Bun is the toolchain, never the runtime (ADR-0103). Do not
-      # add `--bun`: it exports NODE_OPTIONS=--bun, and Turbopack's PostCSS step
-      # spawns a real `node`, which rejects the flag and fails the build.
       - bun install --frozen-lockfile
+      - task: release:artifacts
+
+  workspace:e2e:
+    desc: 'Browser tests of the UI in real Chromium (apps/workspace/e2e, playwright-core): each bundles the real component into a page it serves itself'
+    dir: '{{.UI}}/e2e'
+    cmds:
+      - ../node_modules/.bin/playwright-core install chromium || node ../../../scripts/browser/chromium.mjs
+      - bun test --timeout=30000
 
   workspace:build:jobs:
     desc: Bundle the bff-jobs slice entry into dist-jobs/slice.mjs, what `BFF_JOBS_MODE=inprocess` imports
@@ -29,34 +27,35 @@ tasks:
     cmds:
       - bun run a11y {{.CLI_ARGS}}
 
+  workspace:phone-audit:
+    desc: 'Every /dev preview route at 390 and 360 with a touch screen: fails on a page wider than the phone and on a control under 44x44 not in ci/phone-audit-baseline.json. Starts its own `next dev` (PHONE_AUDIT_BASE_URL uses a running one); `-- --shard 1/4` for a quarter; `-- --write-baseline` records. See scripts/phone-audit.mjs'
+    dir: '{{.UI}}'
+    cmds:
+      - bun run phone-audit {{.CLI_ARGS}}
+
   workspace:lint:
     desc: 'Lint the UI (oxlint, the repo rules included as a JS plugin) and its module seams (dependency-cruiser). CI: task workspace:lint -- --format=github'
     dir: '{{.UI}}'
     cmds:
-      # Extra arguments reach oxlint: CI passes `--format=github`, which turns
-      # each finding into an annotation on the pull request's diff.
       - bun run lint {{.CLI_ARGS}}
-      # The module seams (dependency-cruiser): lib ↛ UI, components ↛ features,
-      # no deep or circular feature imports, server-only stays server-side.
-      # Known violations pass, new ones and stale baseline entries fail.
-      # docs/contributing/module-seams.md
       - bun run lint:seams
 
   workspace:types:
-    desc: Typecheck the UI, specs included (next build checks production code only)
+    desc: 'The one type check of the UI (tsrs, ADR-0209), specs and Next''s generated route types included: `next build` skips it (typescript.ignoreBuildErrors)'
     dir: '{{.UI}}'
     cmds:
-      # `bun check`: TypeScript 7's checker, built into the pinned Bun (ADR-0103).
-      # Extra arguments reach it, so `-- bff/foo.ts` checks one file and its
-      # imports. No `.tsbuildinfo`: every run checks the whole project, in seconds.
       - bun run type-check {{.CLI_ARGS}}
+
+  features:
+    desc: 'Print the feature map: each use case with its features, then each area with its features and their parts'
+    dir: '{{.UI}}'
+    cmds:
+      - bun scripts/print-features.ts
 
   workspace:blast-radius:
     desc: 'Hold each hub module to the specs it reached when recorded (-- --update rewrites the baseline, -- --top 30 lists the widest)'
     dir: '{{.UI}}'
     cmds:
-      # How many specs a one-line change to a module selects, from esbuild's
-      # import graph, against scripts/blast-radius.baseline.json. A few seconds.
       - node scripts/blast-radius.mjs {{.CLI_ARGS}}
 
   workspace:test:
@@ -65,11 +64,11 @@ tasks:
     cmds:
       - bun run test
 
-  workspace:test:ci:
-    desc: UI tests with the json and json-summary coverage reporters
+  workspace:test:coverage:
+    desc: UI tests with line coverage (text and lcov, under apps/workspace/coverage)
     dir: '{{.UI}}'
     cmds:
-      - bun run test:ci -- --coverage.reporter=json-summary --coverage.reporter=json
+      - bun run test:coverage
 
   db:test:rls:
     desc: >-
@@ -77,6 +76,11 @@ tasks:
       restricted runtime role (ADR-0041). Needs PostgreSQL server binaries.
     cmds:
       - bash scripts/rls-test-db.sh
+
+  db:test:rls:if-postgres:
+    desc: 'db:test:rls where PostgreSQL server binaries are installed, a notice where they are not (task verify runs this)'
+    cmds:
+      - 'if bash scripts/rls-test-db.sh --can-run; then "{{.TASK_EXE}}" db:test:rls; else echo "db:test:rls skipped; the Workspace job in CI runs it. Install postgresql, or set PGBIN, to run it here."; fi'
 
   workspace:search:latency:
     desc: >-
@@ -96,73 +100,57 @@ tasks:
       - bash scripts/rls-test-db.sh --only bff/site-resolution/register-spike.integration.spec.ts
 
   workspace:test:shard:
-    desc: 'One shard of the UI suite, as a blob report (CI: SHARD=1/8 task workspace:test:shard)'
-    dir: '{{.UI}}'
-    cmds:
-      # `--reporter=blob` writes the blob that workspace:test:merge stitches into one
-      # run and one coverage set. The default reporter is added beside it, since
-      # a blob alone prints nothing: a red shard's log then names the failing
-      # tests instead of ending at the step's exit code.
-      # Coverage must be collected per shard — it cannot be recomputed at merge
-      # time, because each shard only ever loaded its own slice of the app.
-      #
-      # `--outputFile` is EXPLICIT rather than left to the reporter's default,
-      # and `test:merge` pins the same directory. Vitest moved that default
-      # from `.vitest-reports/` to `.vitest/blob/` in v5, which broke the
-      # round-trip silently: the shard wrote one place, ci.yml uploaded another,
-      # and `Frontend coverage` failed at the far end with an ENOENT naming a
-      # directory nothing in this repo mentions. Pinned here, a future move of
-      # the default cannot reach the workflow. The name carries the shard
-      # (`blob-1-6.json`) because all six artifacts are downloaded into one
-      # directory with `merge-multiple: true`, where a fixed name would
-      # overwrite five of them.
-      #
-      # On GitHub Actions the github-actions reporter is added as well. Vitest
-      # adds it on its own only while no reporter is named, and this task names
-      # two, so without it a failing test is a log line instead of an
-      # annotation on the pull request's diff.
-      #
-      # COVERAGE=false leaves the instrumentation out, as CI always does:
-      # nothing gates on UI coverage. Locally, workspace:test:merge still
-      # stitches instrumented shards into one coverage set.
-      - bun run test:shard -- --shard={{.SHARD}} --reporter=default{{if .GITHUB_ACTIONS}} --reporter=github-actions{{end}} --outputFile=.vitest-reports/blob-{{.SHARD | replace "/" "-"}}.json{{if eq .COVERAGE "false"}} --coverage.enabled=false{{end}}
-
-  workspace:test:durations:
-    desc: Re-record the per-file times the UI shards split by (tests/vitest-durations.json)
-    dir: '{{.UI}}'
-    cmds:
-      # Re-run when the workspace shards' times in CI drift apart.
-      - TZ=UTC bunx vitest run --reporter=json --outputFile=.vitest-reports/durations.json
-      - node scripts/record-vitest-durations.mjs .vitest-reports/durations.json
-
-  workspace:test:related:
-    desc: 'One shard of the UI specs that reach the given files (CI on a pull request: SHARD=1/8 FILES="...")'
+    desc: 'One shard of the UI suite, split by recorded time (CI: SHARD=1/4 task workspace:test:shard)'
     dir: '{{.UI}}'
     requires:
-      vars: [SHARD, FILES]
+      vars: [SHARD]
+    vars:
+      WORKERS:
+        sh: node {{.UI}}/scripts/spec-workers.mjs
     cmds:
-      # `related` walks every spec's import graph and keeps the ones that reach
-      # FILES (a spec named in FILES is kept as itself); `--shard` then splits
-      # what is left. No coverage: a selection's coverage is a fraction of the
-      # app, and a comment built from it would mislead. The full run on the
-      # push to develop carries it. Each path is quoted: a Next route group
-      # (`app/app/(shell)/…`) is a syntax error to the shell unquoted.
-      - TZ=UTC bunx vitest related --run {{range splitList " " .FILES}}{{shellQuote .}} {{end}}--shard={{.SHARD}} --passWithNoTests --reporter=default{{if .GITHUB_ACTIONS}} --reporter=github-actions{{end}}
+      - bun run test:specs --parallel={{.WORKERS}} --shard={{.SHARD}} --timings=tests/test-timings.json
+      - cmd: bun run test:rules
+        if: '[ "{{index (splitList "/" .SHARD) 0}}" = 1 ]'
 
-  workspace:test:merge:
-    desc: Merge sharded blob reports into one result + the coverage CI comments on
+  workspace:test:durations:
+    desc: Re-record the per-file times the UI shards split by (tests/test-timings.json)
     dir: '{{.UI}}'
     cmds:
-      - >-
-        bun run test:merge --
-        --coverage.reporter=json-summary --coverage.reporter=json
-        --coverage.reporter=text-summary
+      - rm -rf .timings && mkdir .timings
+      - for: ['1', '2', '3', '4']
+        cmd: >-
+          echo '{"version":1,"files":{}}' > .timings/{{.ITEM}}.json &&
+          bun run test:specs --parallel="$(node scripts/spec-workers.mjs)" --shard={{.ITEM}}/4
+          --timings=.timings/{{.ITEM}}.json --timings=tests/test-timings.json --update-timings
+      - node scripts/merge-test-timings.mjs .timings tests/test-timings.json
+      - rm -rf .timings
+
+  workspace:test:changed:
+    desc: 'The UI specs a change since BASE reaches (`bun test --changed`), then the named SPECS that read the tree; CI runs one SHARD of each (SHARD=1/4)'
+    dir: '{{.UI}}'
+    requires:
+      vars: [BASE]
+    vars:
+      WORKERS:
+        sh: node {{.UI}}/scripts/spec-workers.mjs
+    cmds:
+      - bun run test:specs --parallel={{.WORKERS}} --shard={{.SHARD | default "1/1"}} --changed={{shellQuote .BASE}} --pass-with-no-tests --timings=tests/test-timings.json
+      - cmd: bun run test:specs --parallel={{.WORKERS}} --shard={{.SHARD | default "1/1"}} --pass-with-no-tests --timings=tests/test-timings.json {{range splitList " " (.SPECS | default "")}}{{shellQuote (print "./" .)}} {{end}}
+        if: '[ -n "{{.SPECS}}" ]'
+      - cmd: bun run test:rules
+        if: '[ "{{index (splitList "/" (.SHARD | default "1/1")) 0}}" = 1 ] && { ! git diff --quiet {{shellQuote .BASE}} -- eslint-rules || [ -n "$(git ls-files --others --exclude-standard -- eslint-rules)" ]; }'
 
   workspace:build:
     desc: Production build of the UI
     dir: '{{.UI}}'
     cmds:
       - bun run build
+
+  workspace:analyze:
+    desc: 'Production build that also writes Turbopack bundle analysis to .next/diagnostics/analyze; `bunx next analyze` in apps/workspace opens the interactive view'
+    dir: '{{.UI}}'
+    cmds:
+      - bun run build --analyze
 
   workspace:provision:authz:
     desc: 'Check WorkOS authz drift against the catalog (add `-- --apply` to reconcile)'
@@ -178,9 +166,6 @@ tasks:
 
   workspace:provision:flags:
     desc: 'Check every registry feature flag exists in WorkOS (read-only; needs WORKOS_API_KEY)'
-    # Read-only and with no --apply: flag creation has no SDK binding, so the
-    # fix is always a dashboard step. A registry slug WorkOS lacks is off for
-    # every organization, which is why a missing one fails the run.
     dir: '{{.UI}}'
     cmds:
       - bun scripts/check-workos-flags.ts
@@ -193,10 +178,6 @@ tasks:
 
   workspace:cards:check:
     desc: The committed Zod card schema still matches contracts/cards/schemas.json
-    # The other half of the `card-schemas` pre-commit hook. That hook skips this
-    # stage where apps/workspace/node_modules is absent, which is every repo-lint
-    # CI run, so the check lives here too and the workspace job runs it after
-    # `workspace:install`. Running the generator IS the check.
     cmds:
       - node apps/workspace/scripts/generate-card-schemas.mjs
       - git diff --exit-code -- apps/workspace/shared/cards/generated.ts
@@ -205,6 +186,7 @@ tasks:
     desc: Everything CI runs for the workspace tier
     cmds:
       - task: workspace:cards:check
+      - task: files:clients:check
       - task: workspace:lint
       - task: workspace:types
       - task: workspace:blast-radius

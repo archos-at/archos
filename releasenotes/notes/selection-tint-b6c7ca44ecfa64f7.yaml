@@ -1,0 +1,7 @@
+---
+# area: bim
+# date: 2026-12-15
+fixes:
+  - |
+    A selected component in an IFC model now keeps its own colour under a tint of ink and an outline, instead of turning solid black.
+    A selected floor slab or room no longer reads as a hole in the model.

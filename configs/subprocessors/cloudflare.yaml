@@ -1,5 +1,4 @@
 id: cloudflare
-kind: processor
 status: active
 order: 70
 name: Cloudflare, Inc.
@@ -21,7 +20,7 @@ deletion:
 hosts: [api.cloudflare.com, mx.cloudflare.net]
 env: [CLOUDFLARE_API_TOKEN]
 evidence:
-  - docs/adr/0138-project-mail-arrives-through-cloudflare-email-routing-and-a-signed-worker.md
+  - docs/decisions.md
   - deploy/pulumi/src/platform/inbound-mail-worker.js
   - docs/compliance/inbound-mail-review-2026-10.md
   - deploy/pulumi/src/platform/dns.ts

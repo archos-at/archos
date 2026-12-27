@@ -9,21 +9,21 @@
  * same set. A mocked drizzle handle cannot disagree with the fixture that
  * mocked it; this can.
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/search/document-repository.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/search/document-repository.integration.spec.ts
  *
  * `task db:test:rls` (scripts/rls-test-db.sh) builds that database and runs it.
  */
 
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { DossierFact } from '@/lib/documents/dossier'
+import { setSupersededBy } from '@/lib/documents/repository/person-facts'
 import type { DocumentMetadata } from '@/lib/documents/reconcile-status'
 import { makeProject } from '@/test-utils/db-fixtures'
 import type { DocumentQuery, DocumentSearchRow, FacetKey } from './document-repository'
 import type { SearchReach } from './reach'
 import type { DocumentFilters, SearchSort } from './search-wire'
 
-vi.mock('server-only', () => ({}))
 
 const url = process.env.TEST_DATABASE_URL
 const STAMP = Date.now()
@@ -47,12 +47,11 @@ interface Seed {
   createdAt: string
   status?: string
   held?: boolean
-  /** The screening verdict on record; default none, which passes once the row settled. */
   outcome?: 'clean'
   archived?: boolean
   contentType?: string
   superseded?: boolean
-  /** No reading: the document has no projection row. */
+  replacedFacts?: DossierFact[]
   metadata: DocumentMetadata | null
 }
 
@@ -77,11 +76,6 @@ const coverage = (pages: number, notRead: number) => ({
   reasons: {},
 })
 
-/**
- * The office. A1..A13 in the measured organization, B1 in another one.
- * A7 sits in a hidden folder, A8 and A11 are other people's held uploads, A9
- * is the reader's own held upload, A10 is archived, A12 has no reading.
- */
 const SEEDS: Seed[] = [
   {
     key: 'A1',
@@ -89,6 +83,7 @@ const SEEDS: Seed[] = [
     filename: 'EP-05_Grundriss_EG_C.pdf',
     createdBy: OTHER,
     createdAt: '2026-03-01T10:00:00Z',
+    replacedFacts: [fact('building_class', '4'), fact('storeys_above_ground', '4'), fact('building_height', '14.5')],
     metadata: {
       summary: 'Grundriss Erdgeschoss mit Fluchtwegen',
       tags: ['oib_2', 'plan'],
@@ -102,8 +97,6 @@ const SEEDS: Seed[] = [
         dates: [{ kind: 'issued', date: '2026-03-12' }],
         place: { address: 'Hauptstraße 1', municipality: 'Wien', state: 'Wien' },
         facts: [fact('building_class', 'GK 4'), fact('storeys_above_ground', '5'), fact('building_height', '14,5')],
-        // Index C against Index B (A2): one more storey.
-        changes: [{ key: 'storeys_above_ground', before: '4', after: '5', page: 1 }],
       }),
       docReferences: [
         { kind: 'norm', key: 'önorm b 1600', label: 'ÖNORM B 1600', pages: [1] },
@@ -118,7 +111,6 @@ const SEEDS: Seed[] = [
     where: 'p1',
     filename: 'EP-05_Grundriss_EG_B.pdf',
     createdBy: OTHER,
-    // 00:30 on 1 March in Vienna: an upload of that day, though UTC says February.
     createdAt: '2026-02-28T23:30:00Z',
     superseded: true,
     metadata: {
@@ -214,6 +206,7 @@ const SEEDS: Seed[] = [
     filename: 'Geheim_Brandschutzplan.pdf',
     createdBy: ME,
     createdAt: '2026-04-10T08:00:00Z',
+    replacedFacts: [fact('building_class', '3')],
     metadata: {
       summary: 'Brandschutzpläne, vertraulich',
       tags: ['oib_2'],
@@ -223,7 +216,6 @@ const SEEDS: Seed[] = [
         parties: [{ role: 'engineer', name: 'Geheim GmbH' }],
         place: { municipality: 'Wien', state: 'Wien' },
         facts: [fact('building_class', '4')],
-        changes: [{ key: 'building_class', before: '3', after: '4', page: 1 }],
       }),
       docReferences: [{ kind: 'norm', key: 'önorm b 1600', label: 'ÖNORM B 1600', pages: [1] }],
       pageCount: 9,
@@ -237,13 +229,13 @@ const SEEDS: Seed[] = [
     createdBy: OTHER,
     createdAt: '2026-04-11T08:00:00Z',
     held: true,
+    replacedFacts: [fact('building_class', '3')],
     metadata: {
       summary: 'Brandschutzpläne aus dem Upload',
       dossier: dossier({
         documentType: 'fire_safety_concept',
         place: { municipality: 'Wien', state: 'Wien' },
         facts: [fact('building_class', '4')],
-        changes: [{ key: 'building_class', before: '3', after: '4', page: 1 }],
       }),
       docReferences: [{ kind: 'norm', key: 'önorm b 1600', label: 'ÖNORM B 1600', pages: [1] }],
       pageCount: 5,
@@ -292,8 +284,6 @@ const SEEDS: Seed[] = [
     contentType: 'image/vnd.dwg',
     createdBy: OTHER,
     createdAt: '2026-04-15T08:00:00Z',
-    // Screened clean, then indexing failed: readable to all. Without a verdict
-    // a failed upload stays held from everyone but its uploader (ADR-0086).
     status: 'failed',
     outcome: 'clean',
     metadata: {
@@ -322,10 +312,8 @@ const SEEDS: Seed[] = [
   },
 ]
 
-/** What the reader may see office-wide with no flags: everything but A7, A8, A10, A11 and B1. */
 const VISIBLE = ['A1', 'A2', 'A3', 'A4', 'A5', 'A6', 'A9', 'A12', 'A13']
 const FACET_KEYS: FacetKey[] = ['documentType', 'tag', 'project', 'partyRole', 'municipality', 'cites', 'status', 'fileType', 'changedFact']
-/** The sorts this spec states the expected order of; scale, folder and status are covered by their own cases. */
 type CheckedSort = Exclude<SearchSort, 'relevance' | 'scale' | 'folder' | 'status' | 'author'>
 const SORTS: CheckedSort[] = [
   'name',
@@ -342,6 +330,7 @@ const SORTS: CheckedSort[] = [
 describe.skipIf(!url)('the search documents SQL against Postgres', () => {
   let db: ReturnType<typeof import('@/lib/db').getDb>
   let withTenant: typeof import('@/lib/db/tenant-context').withTenant
+  let firstSteps: typeof import('./first-steps-repository')
   let repo: typeof import('./document-repository')
   const ids: Record<string, string> = {}
   const keyOf: Record<string, string> = {}
@@ -350,7 +339,6 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
 
   const inTenant = <T>(org: string, run: () => Promise<T>): Promise<T> => withTenant({ organizationId: org, userId: ME }, run)
 
-  /** The reach the gates would build for ME office-wide, by hand. */
   function officeReach(overrides: { reviewP1?: boolean; reviewShelf?: boolean } = {}): SearchReach {
     return {
       organizationId: ORG,
@@ -404,10 +392,11 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     withTenant = (await import('@/lib/db/tenant-context')).withTenant
     db = (await import('@/lib/db')).getDb()
     repo = await import('./document-repository')
+    firstSteps = await import('./first-steps-repository')
     const { toSearchFacets } = await import('./facets')
     const { upsertSearchFacets } = await import('./facets-repository')
 
@@ -442,10 +431,10 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       const rows = await inTenant(org, () =>
         db.execute<{ id: string }>(sql`
           INSERT INTO documents
-            (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, folder_id,
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, folder_id,
              content_type, created_at, lifecycle, screening_outcome)
           VALUES
-            (${org}, ${seed.createdBy}, ${seed.filename}, ${`k/${seed.key}`}, ${collectionOf(seed.where)}, ${status},
+            (${org}, ${seed.createdBy}, ${seed.filename}, gen_random_uuid(), ${collectionOf(seed.where)}, ${status},
              ${scope}, ${projectId}::uuid, ${folderId}::uuid, ${seed.contentType ?? 'application/pdf'},
              ${seed.createdAt}::timestamptz, ${seed.archived ? 'archived' : 'active'},
              ${seed.held ? 'quarantined' : (seed.outcome ?? null)})
@@ -454,7 +443,10 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       const id = String(Array.from(rows)[0].id)
       ids[seed.key] = id
       keyOf[id] = seed.key
-      const row = toSearchFacets({ documentId: id, organizationId: org, superseded: seed.superseded === true }, seed.metadata)
+      const row = toSearchFacets(
+        { documentId: id, organizationId: org, superseded: seed.superseded === true, replacedFacts: seed.replacedFacts },
+        seed.metadata
+      )
       if (row) expect(await upsertSearchFacets(org, [row])).toBe(1)
     }
   }, 120_000)
@@ -483,14 +475,10 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
     it('never names a hidden folder, a held upload of another person or another organization in a facet count', async () => {
       const facets = await repo.documentFacetCounts(officeReach(), query(), FACET_KEYS)
       const count = (facet: string, value: string): number => facets[facet].find((entry) => entry.value === value)?.count ?? 0
-      // A3 only: A7 is hidden, A8 held, nothing of B1.
       expect(count('documentType', 'fire_safety_concept')).toBe(1)
       expect(count('documentType', 'correspondence')).toBe(0)
-      // A1 only; A7 (hidden), A8 (held) and B1 (other office) cite it too.
       expect(count('cites', 'norm:önorm b 1600')).toBe(1)
-      // A1 and A6; A7, A8 and B1 are in Wien too.
       expect(count('municipality', 'Wien')).toBe(2)
-      // A1, A2, A9, A12: never A7, A8, A10.
       expect(count('project', projectIds.p1)).toBe(4)
       expect(count('project', projectIds.pb)).toBe(0)
       expect(count('status', 'quarantined')).toBe(1)
@@ -523,7 +511,6 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
     it('finds, counts and shows what a Fassung changed, never for a hidden or held document', async () => {
       expect(await found(officeReach(), query({ factsChanged: true }))).toEqual(keys('A1'))
       expect(await found(officeReach(), query({ changedFacts: ['storeys_above_ground', 'units'] }))).toEqual(keys('A1'))
-      // A7 (hidden) and A8 (held) changed their Gebäudeklasse; the reader sees neither.
       expect(await found(officeReach(), query({ changedFacts: ['building_class'] }))).toEqual([])
       expect(await found(officeReach({ reviewP1: true }), query({ changedFacts: ['building_class'] }))).toEqual(keys('A8'))
       const facets = await repo.documentFacetCounts(officeReach(), query(), ['changedFact'])
@@ -534,12 +521,60 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(unchanged.rows[0].changedFacts).toEqual([])
     })
 
-    it('counts the documents in reach Piloti has not read, whatever the filters, and none it may not see', async () => {
-      // A9 (the reader's own held upload) and A12; never B1's office or a hidden folder.
-      expect(await repo.countUnreadDocuments(officeReach(), false)).toBe(2)
-      expect(await repo.countUnreadDocuments(officeReach(), true)).toBe(2)
+    it('names the documents another one replaces, only inside the organization and the collection of both', async () => {
+      const { listReplacedDocuments } = await import('./facets-repository')
+      for (const older of ['A2', 'A5']) await setSupersededBy(ORG, ids[older], ids.A1)
+      await setSupersededBy(ORG_B, ids.B1, ids.A1)
+      try {
+        expect(await listReplacedDocuments(ORG, [ids.A1, ids.A3])).toEqual([
+          { id: ids.A2, projectId: projectIds.p1, folderId: null, replacedBy: { id: ids.A1, folderId: folderIds.visible } },
+        ])
+        expect(await listReplacedDocuments(ORG_B, [ids.A1])).toEqual([])
+      } finally {
+        for (const older of ['A2', 'A5']) await setSupersededBy(ORG, ids[older], null)
+        await setSupersededBy(ORG_B, ids.B1, null)
+      }
+    })
+
+    it('counts the documents in reach no details are recorded for, whatever the filters, and none it may not see', async () => {
+      expect(await repo.countDocumentsWithoutDetails(officeReach(), false)).toBe(2)
+      expect(await repo.countDocumentsWithoutDetails(officeReach(), true)).toBe(2)
       const p2Only: SearchReach = { ...officeReach(), projects: officeReach().projects.slice(1), officeShelf: null }
-      expect(await repo.countUnreadDocuments(p2Only, false)).toBe(0)
+      expect(await repo.countDocumentsWithoutDetails(p2Only, false)).toBe(0)
+    })
+
+    it('takes spellings and the count of files still being read only from what the reader may open', async () => {
+      const anyInitial = [...'abcdefghijklmnopqrstuvwxyzäöü0123456789']
+      const everyWord = (await firstSteps.listDocumentNameWords(officeReach(), {}, anyInitial)).join(' ')
+      expect((await firstSteps.listDocumentNameWords(officeReach(), {}, ['g'])).every((word) => /^g/i.test(word))).toBe(true)
+      const visible = await found(officeReach(), query())
+      const nameOf = (key: string): string => SEEDS.find((seed) => seed.key === key)!.filename
+      const wordsOf = (key: string): string[] => nameOf(key).split(/[\s_.,;:()/-]+/).filter(Boolean)
+      for (const key of visible) for (const word of wordsOf(key)) expect(everyWord).toContain(word)
+      const allowed = new Set(visible.flatMap(wordsOf))
+      const secret = SEEDS.filter((seed) => !visible.includes(seed.key) && !seed.archived).flatMap((seed) => wordsOf(seed.key)).filter((word) => word.length > 3 && !allowed.has(word))
+      expect(secret.length).toBeGreaterThan(0)
+      const words = new Set(everyWord.split(' '))
+      for (const word of secret) expect(words.has(word)).toBe(false)
+
+      const reading = visible.filter((key) => !SEEDS.find((seed) => seed.key === key)!.held && ['pending', 'processing'].includes(SEEDS.find((seed) => seed.key === key)!.status ?? ''))
+      expect(await firstSteps.countDocumentsStillReading(officeReach(), false)).toBe(reading.length)
+    })
+
+    it('knows plan numbers only where the reader reaches a document that carries one', async () => {
+      expect(await firstSteps.reachesPlanNumbers(officeReach(), false)).toBe(true)
+      const nowhere: SearchReach = { ...officeReach(), projects: [], officeShelf: null }
+      expect(await firstSteps.reachesPlanNumbers(nowhere, false)).toBe(false)
+    })
+
+    it('answers the icon of a page and none for another file', async () => {
+      const { withPlatformAccess } = await import('@/lib/db/tenant-context')
+      await withPlatformAccess('test page icon', () =>
+        db.execute(sql`INSERT INTO pages (document_id, organization_id, edited_by, icon) VALUES (${ids.A1}::uuid, ${ORG}, ${ME}, '📋')`)
+      )
+      const { rows, total } = await repo.searchDocumentPage(officeReach(), query(), ALL)
+      expect(total).toBe(VISIBLE.length)
+      expect(rows.filter(({ pageIcon }) => pageIcon !== null).map(({ id, pageIcon }) => [keyOf[id], pageIcon])).toEqual([['A1', '📋']])
     })
 
     it('shows archived rows only when asked', async () => {
@@ -555,6 +590,31 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       const shelf: SearchReach = { ...reach, scope: { kind: 'office_shelf' }, projects: [] }
       expect(await found(shelf, query())).toEqual(keys('A5', 'A6'))
       expect(await found({ ...reach, projects: [], officeShelf: null }, query())).toEqual([])
+    })
+
+    it('leaves out an office shelf document filed in a folder the office shelf hides, and its folder', async () => {
+      const [standards] = Array.from(
+        await inTenant(ORG, () =>
+          db.execute<{ id: string }>(sql`
+            INSERT INTO project_folders (organization_id, project_id, scope, name, path)
+            VALUES (${ORG}, NULL, 'office_shelf', 'Grundlagen des Büros', 'Grundlagen des Büros')
+            RETURNING id`)
+        )
+      )
+      const hiddenId = String(standards.id)
+      const fileA6 = (folderId: string | null): Promise<unknown> =>
+        inTenant(ORG, () => db.execute(sql`UPDATE documents SET folder_id = ${folderId}::uuid WHERE id = ${ids.A6}::uuid`))
+      await fileA6(hiddenId)
+      try {
+        const reach = officeReach()
+        const shelf: SearchReach = { ...reach, scope: { kind: 'office_shelf' }, projects: [] }
+        const ordner: SearchReach = { ...shelf, officeShelf: { ...reach.officeShelf!, hiddenFolderIds: [hiddenId] } }
+        expect(await found(shelf, query())).toEqual(keys('A5', 'A6'))
+        expect(await found(ordner, query())).toEqual(keys('A5'))
+      } finally {
+        await fileA6(null)
+        await inTenant(ORG, () => db.execute(sql`DELETE FROM project_folders WHERE id = ${hiddenId}::uuid`))
+      }
     })
 
     it('reads the folder path of each row from the shelf root, nested names joined by a slash, the root as empty', async () => {
@@ -602,7 +662,6 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(await repo.readReferenceSubject(reach, ids.A8)).toBeNull()
       expect(await repo.readReferenceSubject(reach, ids.B1)).toBeNull()
       expect(await repo.readReferenceSubject(officeReach({ reviewP1: true }), ids.A8)).not.toBeNull()
-      // Archived is still a document one may cite.
       expect(await repo.readReferenceSubject(reach, ids.A10)).not.toBeNull()
     })
   })
@@ -662,6 +721,41 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(await found(officeReach(), query(filters))).toEqual(keys(...expected))
     })
 
+    it('finds a party, a place and a citation that start with a capital umlaut, however typed', async () => {
+      const { toSearchFacets } = await import('./facets')
+      const { upsertSearchFacets } = await import('./facets-repository')
+      const rows = await inTenant(ORG, () =>
+        db.execute<{ id: string }>(sql`
+          INSERT INTO documents
+            (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, content_type)
+          VALUES (${ORG}, ${ME}, 'Lageplan.pdf', gen_random_uuid(), ${C2}, 'completed', 'project', ${projectIds.p2}::uuid, 'application/pdf')
+          RETURNING id`)
+      )
+      const id = String(Array.from(rows)[0].id)
+      try {
+        const metadata: DocumentMetadata = {
+          dossier: dossier({
+            parties: [{ role: 'client', name: 'Ögussa Immobilien' }],
+            place: { address: 'Übelbacher Straße 2', municipality: 'Öblarn', state: 'Steiermark' },
+          }),
+          docReferences: [{ kind: 'norm', key: 'o-1', label: 'Übersicht Bestand', pages: [1] }],
+        }
+        await upsertSearchFacets(ORG, [toSearchFacets({ documentId: id, organizationId: ORG, superseded: false }, metadata)!])
+        const typed: DocumentFilters[] = [
+          { parties: [{ name: 'ögussa' }] },
+          { place: 'übelbacher' },
+          { municipalities: ['Öblarn'] },
+          { cites: ['Übersicht'] },
+        ]
+        for (const filters of typed) {
+          const { rows: hits } = await repo.searchDocumentPage(officeReach(), query(filters), ALL)
+          expect(hits.map((hit) => hit.id), JSON.stringify(filters)).toEqual([id])
+        }
+      } finally {
+        await inTenant(ORG, () => db.execute(sql`DELETE FROM documents WHERE id = ${id}::uuid`))
+      }
+    })
+
     it('finds the documents a document cites, and those citing it', async () => {
       const citedBy = await repo.searchDocumentPage(officeReach(), { ...query(), citedBy: { planKeys: ['ep05'], documentTypes: [] } }, ALL)
       expect(citedBy.rows.map((row) => keyOf[row.id]).sort()).toEqual(keys('A1', 'A2'))
@@ -684,7 +778,6 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
     })
 
     it('reads ä ö ü ß and ae oe ue ss as one spelling in the reading, the stemmer still folding a plural', async () => {
-      // „Flaechenwidmung“ and „Flächenwidmung“ found different documents (migration 0188).
       expect(await found(officeReach(), query({}, { text: 'Brandschutzplaene', contentKeys: [] }))).toEqual(keys('A3'))
       expect(await found(officeReach(), query({}, { text: 'Ingenieurbuero', contentKeys: [] }))).toEqual(keys('A3'))
       expect(await found(officeReach(), query({}, { text: 'Hauptstrasse', contentKeys: [] }))).toEqual(keys('A1'))
@@ -697,8 +790,8 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
         await inTenant(ORG, () =>
           db.execute<{ id: string }>(sql`
             INSERT INTO documents
-              (organization_id, created_by, filename, storage_key, collection_name, status, scope, project_id, content_type)
-            VALUES (${ORG}, ${ME}, ${name}, 'k/umlaut', ${C2}, 'completed', 'project', ${projectIds.p2}::uuid, 'application/pdf')
+              (organization_id, created_by, filename, file_id, collection_name, status, scope, project_id, content_type)
+            VALUES (${ORG}, ${ME}, ${name}, gen_random_uuid(), ${C2}, 'completed', 'project', ${projectIds.p2}::uuid, 'application/pdf')
             RETURNING id`)
         )
       )
@@ -719,18 +812,78 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(candidates.map((candidate) => candidate.id)).not.toContain(ids.A2)
     })
 
+    it('matches a name word by word, the marks between words ignored, so "EG Grundriss" finds EP-05_Grundriss_EG', async () => {
+      for (const typed of ['Grundriss EG', 'EG Grundriss', 'grundriss-eg']) {
+        const { rows } = await repo.searchDocumentPage(officeReach(), query({}, { text: typed, contentKeys: [] }), ALL)
+        expect(rows.filter((row) => row.matchedName).map((row) => keyOf[row.id]).sort(), typed).toEqual(keys('A1', 'A2'))
+      }
+    })
+
+    it('narrows to the names a wildcard matches', async () => {
+      const text = { text: 'EP 05', contentKeys: [], nameTerms: [], patterns: ['EP-05*C'] }
+      expect(await found(officeReach(), query({}, text))).toEqual(keys('A1'))
+    })
+
+    it('keeps only what holds a quoted phrase, in the name or what the reading says', async () => {
+      const text = { text: 'Brandschutzpläne zeigen', contentKeys: [], phrases: ['Brandschutzpläne zeigen'], query: '"Brandschutzpläne zeigen"' }
+      expect(await found(officeReach(), query({}, text))).toEqual(keys('A3'))
+      const reversed = { text: 'zeigen Brandschutzpläne', contentKeys: [], phrases: ['zeigen Brandschutzpläne'], query: '"zeigen Brandschutzpläne"' }
+      expect(await found(officeReach(), query({}, reversed))).toEqual([])
+    })
+
+    it('leaves out what names or says a left-out word, with text or without', async () => {
+      const text = { text: 'Grundriss', contentKeys: [], query: 'Grundriss -ältere' }
+      const hits = await found(officeReach(), { ...query({}, text), leaveOut: { words: ['ältere'], fileTypes: [] } })
+      expect(hits).toContain('A1')
+      expect(hits).not.toContain('A2')
+      const all = await found(officeReach(), query())
+      const withoutOld = await found(officeReach(), { ...query(), leaveOut: { words: ['ältere'], fileTypes: [] } })
+      expect(all).toContain('A2')
+      expect(withoutOld).toEqual(all.filter((key) => key !== 'A2'))
+    })
+
+    it('leaves out a file type', async () => {
+      const all = await found(officeReach(), query())
+      const withoutPdf = await found(officeReach(), { ...query(), leaveOut: { words: [], fileTypes: ['pdf'] } })
+      expect(withoutPdf.length).toBeGreaterThan(0)
+      expect(withoutPdf.length).toBeLessThan(all.length)
+      for (const key of withoutPdf) expect(key).not.toMatch(/^A1$|^A2$|^A3$/)
+    })
+
+    it('ranks a hit only near in meaning last and counts it apart', async () => {
+      const text = { text: 'Grundriss', contentKeys: [contentKey('A4'), contentKey('A3')], similarKeys: [contentKey('A4')] }
+      const { rows, total, similar } = await repo.searchDocumentPage(officeReach(), query({}, text), { ...ALL, sort: 'relevance' })
+      expect(total).toBe(4)
+      expect(similar).toBe(1)
+      expect(keyOf[rows[rows.length - 1].id]).toBe('A4')
+      expect(rows.find((row) => keyOf[row.id] === 'A4')?.similarOnly).toBe(true)
+    })
+
+    it('puts the project the reader is in first among equally good matches, and keeps the rest', async () => {
+      const text = { text: 'Grundriss', contentKeys: [contentKey('A4'), contentKey('A3')] }
+      const order = async (nearProjectId?: string): Promise<string[]> =>
+        (await repo.searchDocumentPage(officeReach(), query({}, text), { ...ALL, sort: 'relevance', nearProjectId })).rows.map((row) => keyOf[row.id])
+      const plain = await order()
+      const projectOf = (key: string): Where => SEEDS.find((seed) => seed.key === key)!.where
+      for (const [near, id] of [['p1', projectIds.p1], ['p2', projectIds.p2]] as const) {
+        const here = (key: string): boolean => projectOf(key).startsWith(near)
+        const stable = (tier: string[]): string[] => [...tier.filter(here), ...tier.filter((key) => !here(key))]
+        expect(await order(id)).toEqual([...stable(plain.slice(0, 2)), ...stable(plain.slice(2))])
+      }
+    })
+
     it('matches a plan number by its prefix, spaces and hyphens ignored', async () => {
       expect(await found(officeReach(), query({}, { text: 'EP05', contentKeys: [] }))).toEqual(keys('A1', 'A2'))
       expect(await found(officeReach(), query({}, { text: 'ap 1', contentKeys: [] }))).toEqual(keys('A13'))
     })
 
-    it('ranks the content search first under relevance, in its order', async () => {
+    it('ranks the names that hold every word first, then the content search in its order', async () => {
       const text = { text: 'Grundriss', contentKeys: [contentKey('A4'), contentKey('A3')] }
       const { rows, total } = await repo.searchDocumentPage(officeReach(), query({}, text), { ...ALL, sort: 'relevance' })
       expect(total).toBe(4)
-      expect(rows.map((row) => keyOf[row.id]).slice(0, 2)).toEqual(['A4', 'A3'])
-      expect(rows.map((row) => keyOf[row.id]).slice(2).sort()).toEqual(keys('A1', 'A2'))
-      expect(rows[2].matchedName).toBe(true)
+      expect(rows.map((row) => keyOf[row.id]).slice(0, 2).sort()).toEqual(keys('A1', 'A2'))
+      expect(rows.map((row) => keyOf[row.id]).slice(2)).toEqual(['A4', 'A3'])
+      expect(rows[0].matchedName).toBe(true)
     })
   })
 
@@ -831,8 +984,10 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
 
       expect(await write(true)).toBe(1)
       expect(await current()).not.toContain('A4')
+      expect(await repo.findsSupersededDocument(officeReach(), query({ currentOnly: true }, { text: seed.filename, contentKeys: [] }))).toBe(true)
       expect(await write(false)).toBe(1)
       expect(await current()).toContain('A4')
+      expect(await repo.findsSupersededDocument(officeReach(), query({ currentOnly: true }, { text: seed.filename, contentKeys: [] }))).toBe(false)
     })
 
     it('marks a synced shelf stale without unsyncing it, and lets the next search claim its refresh at once', async () => {
@@ -844,7 +999,6 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       const p2 = { kind: 'project' as const, projectId: projectIds.p2 }
       await markShelfSynced(ORG, p1, '7@x')
       expect(await claimShelfRefresh(ORG, p1, 10 * 60 * 1000)).toBe(true)
-      // p2 has a claim and no sync: the CHECK keeps its fingerprint null.
       expect(await claimShelfRefresh(ORG, p2, 10 * 60 * 1000)).toBe(true)
 
       await markShelvesStale(ORG, [p1, p2])
@@ -858,17 +1012,6 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(await claimShelfRefresh(ORG, p1, 10 * 60 * 1000)).toBe(true)
       expect(await claimShelfRefresh(ORG, p2, 10 * 60 * 1000)).toBe(true)
     })
-
-    it('finds the documents a settled Fassung names, by file name, in its collection and organization only', async () => {
-      const { listCollectionDocumentsForProjection } = await import('./facets-repository')
-      const a4 = SEEDS.find((candidate) => candidate.key === 'A4')!
-
-      const listed = await listCollectionDocumentsForProjection(ORG, C2, [a4.filename, 'nicht-da.pdf'])
-
-      expect(listed.map((row) => row.id)).toEqual([ids.A4])
-      expect(await listCollectionDocumentsForProjection(ORG_B, C2, [a4.filename])).toEqual([])
-      expect(await listCollectionDocumentsForProjection(ORG, C1, [a4.filename])).toEqual([])
-    })
   })
 
   describe('completions (POST /api/search/suggest)', () => {
@@ -877,7 +1020,6 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       const { suggestValues } = await import('./suggest-repository')
       return suggestValues(reach, query(filters), { limit: 10, ...request })
     }
-    /** Only project p2: what a reader of the other project alone reaches. */
     const p2Only = (): SearchReach => ({ ...officeReach(), projects: officeReach().projects.slice(1), officeShelf: null })
 
     it('completes a party from the start of any word, case and accents ignored, a document counted once', async () => {
@@ -888,14 +1030,11 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
         { value: 'Atelier Nord ZT GmbH', label: 'Atelier Nord ZT GmbH', count: 2 },
       ])
       expect((await suggest(officeReach(), { dimension: 'party', prefix: 'sud' })).map((entry) => entry.value)).toEqual(['Ingenieurbüro Süd'])
-      // Within a role: Atelier Nord is no client.
       expect(await suggest(officeReach(), { dimension: 'party', prefix: 'atel', role: 'client' })).toEqual([])
-      // Not the middle of a word.
       expect(await suggest(officeReach(), { dimension: 'party', prefix: 'telier' })).toEqual([])
     })
 
     it('never names a value held only by a hidden folder, a held upload, another project or another office', async () => {
-      // A7 (hidden folder) names Geheim GmbH and EP-07; A8 (held) and B1 (other office) cite ÖNORM B 1600 too.
       expect(await suggest(officeReach(), { dimension: 'party', prefix: 'geh' })).toEqual([])
       expect(await suggest(officeReach(), { dimension: 'planNumber', prefix: 'ep-07' })).toEqual([])
       const everyParty = await suggest(officeReach(), { dimension: 'party', prefix: '' })
@@ -904,15 +1043,12 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(await suggest(officeReach(), { dimension: 'cites', prefix: 'onorm' })).toEqual([
         { value: 'norm:önorm b 1600', label: 'ÖNORM B 1600', count: 1 },
       ])
-      // A reader of project p2 alone never learns what project p1 holds.
       expect(await suggest(p2Only(), { dimension: 'party', prefix: 'atel' })).toEqual([])
       expect(await suggest(p2Only(), { dimension: 'cites', prefix: 'önorm' })).toEqual([])
-      // The project's reviewer sees the held upload, and so its citation.
       expect((await suggest(officeReach({ reviewP1: true }), { dimension: 'cites', prefix: 'önorm' }))[0]?.count).toBe(2)
     })
 
     it('completes a place, a drawing number, a scale, a revision and a fact, one value however it is written', async () => {
-      // Wien is A1's and A6's municipality and state: one value, two documents.
       expect(await suggest(officeReach(), { dimension: 'place', prefix: 'wi' })).toEqual([{ value: 'Wien', label: 'Wien', count: 2 }])
       expect((await suggest(officeReach(), { dimension: 'place', prefix: 'hauptstr' }))[0]?.value).toBe('Hauptstraße 1')
       const plan = await suggest(officeReach(), { dimension: 'planNumber', prefix: 'EP0' })
@@ -925,7 +1061,6 @@ describe.skipIf(!url)('the search documents SQL against Postgres', () => {
       expect(await suggest(officeReach(), { dimension: 'fact', factKey: 'gross_floor_area', prefix: '24' })).toEqual([
         { value: '2400', label: '2400', count: 1 },
       ])
-      // Another fact's value is no value of this one.
       expect(await suggest(officeReach(), { dimension: 'fact', factKey: 'building_height', prefix: '24' })).toEqual([])
     })
 

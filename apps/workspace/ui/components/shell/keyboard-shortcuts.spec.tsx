@@ -2,10 +2,12 @@ import { render, screen, waitFor, within } from '@/test-utils'
 import { act, fireEvent } from '@testing-library/react'
 import { vi, describe, test, expect, beforeEach } from 'vitest'
 import { KeyboardShortcuts } from './keyboard-shortcuts'
-import { projectIdFromPathname } from './command-palette'
 import { SHORTCUTS_PREFERENCE_KEY } from '@/hooks/use-shortcuts-preference'
 import { ShellSearchButton } from './shell-search-button'
 import { useShellOverlays } from './shell-overlays'
+import { useProjectOverview } from './project-overview-entry'
+import { useRailSide } from './rail-side'
+import { JUMP_HINTS_AFTER_MS } from './shortcuts'
 
 const push = vi.fn()
 let pathname = '/app/projects'
@@ -25,7 +27,6 @@ const projects = [
   { id: 'p2', name: 'Donau Loft' },
 ]
 
-// cmdk scrolls the selected item into view; happy-dom may not implement it.
 if (!Element.prototype.scrollIntoView) {
   Element.prototype.scrollIntoView = () => {}
 }
@@ -36,9 +37,8 @@ describe('KeyboardShortcuts', () => {
   beforeEach(() => {
     push.mockClear()
     window.localStorage.removeItem(SHORTCUTS_PREFERENCE_KEY)
-    // The palette's open state is a module store now; a test that opened it
-    // would otherwise hand an open palette to the next one.
-    useShellOverlays.setState({ paletteOpen: false })
+    useShellOverlays.setState({ paletteOpen: false, paletteSummon: 'keyboard' })
+    useProjectOverview.setState({ open: false })
     pathname = '/app/projects'
     vi.stubGlobal(
       'fetch',
@@ -46,91 +46,41 @@ describe('KeyboardShortcuts', () => {
     )
   })
 
-  test('⌘K opens the palette with project + general groups', async () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
-
-    pressCmdK()
-
-    expect(await screen.findByPlaceholderText('Type a command or search…')).toBeInTheDocument()
-    // Projects arrive from the existing GET /api/projects endpoint.
-    expect(await screen.findByText('Alpine Tower')).toBeInTheDocument()
-    expect(screen.getByText('Donau Loft')).toBeInTheDocument()
-    expect(screen.getByText('Projects')).toBeInTheDocument()
-    expect(screen.getByText('General')).toBeInTheDocument()
-    // Global actions, navigation-only.
-    expect(screen.getByText('New project')).toBeInTheDocument()
-    expect(screen.getByText('Organization')).toBeInTheDocument()
-    expect(screen.getByText('Profile')).toBeInTheDocument()
-    expect(screen.getByText('Toggle theme')).toBeInTheDocument()
-    expect(screen.getByText('Sign out')).toBeInTheDocument()
-    // Outside a project there is no current-project section group.
-    expect(screen.queryByText('Current project')).toBeNull()
-  })
-
-  test('inside a project the palette lists the section commands', async () => {
+  test('⌘K opens the search with where to go next, and keeps what is rarely wanted for who types it', async () => {
     pathname = '/app/projects/p1/chat'
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     pressCmdK()
 
-    expect(await screen.findByText('Current project')).toBeInTheDocument()
-    // Click-dummy IA (spec §5): Chat/Files/Settings + Setup (intake).
-    for (const section of ['Chat', 'Files', 'Overview', 'Setup']) {
-      expect(screen.getByText(section)).toBeInTheDocument()
+    expect(await screen.findByPlaceholderText('Find files, chats and projects …')).toBeInTheDocument()
+    for (const entry of ['Go to', 'Documents', 'General', 'New project', 'All projects']) {
+      expect(screen.getByText(entry)).toBeInTheDocument()
     }
-    // Members/Research left the IA (FB-9/FB-10). "Overview" is listed above,
-    // as the project hub's name.
-    expect(screen.queryByText('Members')).toBeNull()
-    expect(screen.queryByText('Research')).toBeNull()
+    for (const gone of ['Current project', 'Alpine Tower', 'Setup', 'Profile', 'Toggle theme', 'Sign out']) {
+      expect(screen.queryByText(gone)).toBeNull()
+    }
   })
 
-  test('org and sign-out entries follow their capability props', async () => {
-    render(<KeyboardShortcuts authRequired={false} canViewOrganization={false} />)
-
-    pressCmdK()
-
-    expect(await screen.findByText('New project')).toBeInTheDocument()
-    expect(screen.queryByText('Organization')).toBeNull()
-    expect(screen.queryByText('Sign out')).toBeNull()
-  })
-
-  test('? opens the shortcuts cheatsheet', async () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
-
+  test('the cheatsheet’s list takes the focus, so the arrow keys scroll it', async () => {
+    render(<KeyboardShortcuts authRequired />)
     fireEvent.keyDown(window, { key: '?', shiftKey: true })
-
-    expect(await screen.findByText('Keyboard shortcuts')).toBeInTheDocument()
-    // Grouped: what the shell binds, where you can jump, what the chat does.
-    // As headings: the jump to the Chat section is a row with the same word.
-    for (const group of ['General', 'Jump to', 'Chat']) {
-      expect(screen.getByRole('heading', { level: 3, name: group })).toBeInTheDocument()
-    }
-    expect(screen.getByText('Open the command palette')).toBeInTheDocument()
-    expect(screen.getByText('Close a dialog or menu')).toBeInTheDocument()
-    // Composer rows document the send / newline bindings.
-    expect(screen.getByText('Send message')).toBeInTheDocument()
-    expect(screen.getByText('New line')).toBeInTheDocument()
-    expect(screen.getByText('Pick a numbered option')).toBeInTheDocument()
+    const list = await screen.findByRole('region', { name: 'Keyboard shortcuts' })
+    expect(list).toHaveAttribute('tabindex', '0')
+    expect(within(list).getByText('All projects')).toBeInTheDocument()
   })
 
   test('the cheatsheet documents every jump the handler actually binds', async () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization canAccessOfficeShelf />)
+    render(<KeyboardShortcuts authRequired canAccessOfficeShelf />)
 
     fireEvent.keyDown(window, { key: '?', shiftKey: true })
 
     await screen.findByText('Keyboard shortcuts')
-    // Rows are derived from the shared IA, so they carry the rail's own labels.
-    // Scoped to the jump group: the composer's group is headed "Chat" too.
     const jumps = within(document.querySelector<HTMLElement>('[data-shortcut-group="navigation"]')!)
-    for (const label of ['All projects', 'Organization', 'Chat', 'Files', 'Office filing', 'Overview']) {
+    for (const label of ['All projects', 'Organization', 'Chat', 'Documents', 'Office library', 'Project settings']) {
       expect(jumps.getByText(label)).toBeInTheDocument()
     }
-    // Flag-gated sections stay out until their flag is on.
     expect(screen.queryByText('Skills')).toBeNull()
     expect(screen.queryByText('Knowledge')).toBeNull()
-    // The keycaps show the leader sequence, not a bare letter. Asserted
-    // against the <kbd> elements rather than the row text — the label "Files"
-    // contains an F, so a text assertion would pass without a keycap.
     const filesRow = document.querySelector('[data-shortcut="jump-f"]')
     const caps = Array.from(filesRow?.querySelectorAll('kbd') ?? []).map((cap) => cap.textContent)
     expect(caps).toEqual(['G', 'F'])
@@ -138,27 +88,28 @@ describe('KeyboardShortcuts', () => {
   })
 
   test('a gated-off shortcut group row disappears with its feature', async () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     fireEvent.keyDown(window, { key: '?', shiftKey: true })
 
     await screen.findByText('Keyboard shortcuts')
-    // Mentions only exist where collaboration is on.
     expect(screen.queryByText('Mention a colleague')).toBeNull()
   })
 
-  test('g then p navigates to the projects list', async () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+  test('g then p opens the project overview where you are, at once', async () => {
+    render(<KeyboardShortcuts authRequired />)
 
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'p' })
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/app/projects'))
+    await waitFor(() => expect(useProjectOverview.getState()).toMatchObject({ open: true, summon: 'keyboard' }))
+    expect(push).not.toHaveBeenCalled()
+    useProjectOverview.getState().setOpen(false)
   })
 
   test('g then a section key jumps within the project the user is in', async () => {
     pathname = '/app/projects/p1/chat'
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'f' })
@@ -166,19 +117,9 @@ describe('KeyboardShortcuts', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith('/app/projects/p1/files'))
   })
 
-  test('a project-scoped jump outside a project does nothing', () => {
-    pathname = '/app/profile'
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
-
-    fireEvent.keyDown(window, { key: 'g' })
-    fireEvent.keyDown(window, { key: 'f' })
-
-    expect(push).not.toHaveBeenCalled()
-  })
-
   test('cross-project doorways jump from anywhere, and stay gated', async () => {
     pathname = '/app/profile'
-    const { unmount } = render(<KeyboardShortcuts authRequired canViewOrganization canAccessOfficeShelf />)
+    const { unmount } = render(<KeyboardShortcuts authRequired canAccessOfficeShelf />)
 
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'a' })
@@ -186,7 +127,7 @@ describe('KeyboardShortcuts', () => {
 
     unmount()
     push.mockClear()
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'a' })
@@ -194,59 +135,44 @@ describe('KeyboardShortcuts', () => {
   })
 
   test('a lone modifier keypress does not spend the armed leader', async () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     fireEvent.keyDown(window, { key: 'g' })
-    // Reaching for a capital letter fires a Shift keydown of its own. It
-    // cannot complete a sequence, so it must not cost the user their `g`.
     fireEvent.keyDown(window, { key: 'Shift', shiftKey: true })
     fireEvent.keyDown(window, { key: 'CapsLock' })
     fireEvent.keyDown(window, { key: 'p' })
 
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/app/projects'))
+    await waitFor(() => expect(useProjectOverview.getState().open).toBe(true))
   })
 
   test('Escape cancels a pending leader sequence', () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     fireEvent.keyDown(window, { key: 'g' })
-    // Escape is a real key, not a modifier: it means "never mind". Ignoring
-    // every multi-character key would leave the leader armed here, so a `p`
-    // typed straight after a cancel would still navigate.
     fireEvent.keyDown(window, { key: 'Escape' })
     fireEvent.keyDown(window, { key: 'p' })
 
     expect(push).not.toHaveBeenCalled()
+    expect(useProjectOverview.getState().open).toBe(false)
   })
 
   test('an unbound second key disarms the leader instead of navigating', () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'z' })
     expect(push).not.toHaveBeenCalled()
 
-    // The leader is spent: a following `p` is a fresh key, not a completion.
     fireEvent.keyDown(window, { key: 'p' })
     expect(push).not.toHaveBeenCalled()
-  })
-
-  test('a bare modifier keypress does not spend the armed leader', async () => {
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
-
-    fireEvent.keyDown(window, { key: 'g' })
-    // Reaching for a modifier is not a completion — the leader stays armed.
-    fireEvent.keyDown(window, { key: 'Shift', shiftKey: true })
-    fireEvent.keyDown(window, { key: 'p' })
-
-    await waitFor(() => expect(push).toHaveBeenCalledWith('/app/projects'))
+    expect(useProjectOverview.getState().open).toBe(false)
   })
 
   test('plain-key shortcuts do not fire while typing in an input', async () => {
     render(
       <>
         <input aria-label="Field" />
-        <KeyboardShortcuts authRequired canViewOrganization />
+        <KeyboardShortcuts authRequired />
       </>,
     )
 
@@ -264,9 +190,8 @@ describe('KeyboardShortcuts', () => {
     window.localStorage.setItem(SHORTCUTS_PREFERENCE_KEY, 'false')
     const addListener = vi.spyOn(window, 'addEventListener')
 
-    const { container } = render(<KeyboardShortcuts authRequired canViewOrganization />)
+    const { container } = render(<KeyboardShortcuts authRequired />)
 
-    // Zero global keydown listeners registered while gated off.
     expect(addListener.mock.calls.filter(([type]) => type === 'keydown')).toHaveLength(0)
     expect(container).toBeEmptyDOMElement()
 
@@ -275,47 +200,81 @@ describe('KeyboardShortcuts', () => {
     fireEvent.keyDown(window, { key: 'g' })
     fireEvent.keyDown(window, { key: 'p' })
 
-    expect(screen.queryByPlaceholderText('Type a command or search…')).toBeNull()
+    expect(screen.queryByPlaceholderText('Find files, chats and projects …')).toBeNull()
     expect(screen.queryByText('Keyboard shortcuts')).toBeNull()
     expect(push).not.toHaveBeenCalled()
 
     addListener.mockRestore()
   })
 
-  test('the header search button opens the same palette ⌘K does', async () => {
+  test('a click on the search button gives the palette its entrance; ⌘K opens it in one frame', async () => {
     render(
       <>
         <ShellSearchButton />
-        <KeyboardShortcuts authRequired canViewOrganization />
+        <KeyboardShortcuts authRequired />
       </>,
     )
-    expect(screen.queryByPlaceholderText('Type a command or search…')).toBeNull()
 
     fireEvent.click(screen.getByTestId('shell-search'))
+    const clicked = await screen.findByRole('dialog')
+    expect(clicked).not.toHaveAttribute('data-instant')
+    expect(clicked.className).toContain('data-[state=open]:animate-in')
 
-    expect(await screen.findByPlaceholderText('Type a command or search…')).toBeInTheDocument()
-    // A phone has no Escape: the palette carries its own way out.
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
-    await waitFor(() => expect(screen.queryByPlaceholderText('Type a command or search…')).toBeNull())
-    expect(useShellOverlays.getState().paletteOpen).toBe(false)
+    act(() => useShellOverlays.getState().setPaletteOpen(false))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    pressCmdK()
+    const keyed = await screen.findByRole('dialog')
+    expect(keyed).toHaveAttribute('data-instant', 'true')
+    expect(keyed.className).not.toMatch(/animate-in|zoom-in-95/)
   })
 
   test('with shortcuts off the keys are inert, but the search button still opens the palette', async () => {
     window.localStorage.setItem(SHORTCUTS_PREFERENCE_KEY, 'false')
-    render(<KeyboardShortcuts authRequired canViewOrganization />)
+    render(<KeyboardShortcuts authRequired />)
 
     pressCmdK()
-    expect(screen.queryByPlaceholderText('Type a command or search…')).toBeNull()
+    expect(screen.queryByPlaceholderText('Find files, chats and projects …')).toBeNull()
 
     act(() => useShellOverlays.getState().setPaletteOpen(true))
-    expect(await screen.findByPlaceholderText('Type a command or search…')).toBeInTheDocument()
+    expect(await screen.findByPlaceholderText('Find files, chats and projects …')).toBeInTheDocument()
+  })
+
+  test('the first key of a jump, held for a moment, shows the second keys; a jump or a pause takes them away', async () => {
+    const shown = () => useShellOverlays.getState().jumpHints
+    render(<KeyboardShortcuts authRequired />)
+
+    fireEvent.keyDown(window, { key: 'g' })
+    expect(shown()).toBe(false)
+    await waitFor(() => expect(shown()).toBe(true))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(shown()).toBe(false)
+
+    fireEvent.keyDown(window, { key: 'g' })
+    fireEvent.keyDown(window, { key: 'o' })
+    await new Promise((resolve) => setTimeout(resolve, JUMP_HINTS_AFTER_MS + 40))
+    expect(shown()).toBe(false)
+  })
+
+  test('on a page of the office a jump stays with the side the rail shows, and the rail moves at once', () => {
+    pathname = '/app/inbox'
+    useRailSide.getState().stand({ mode: 'project', projectId: 'p2' })
+    render(<KeyboardShortcuts authRequired />)
+
+    fireEvent.keyDown(window, { key: 'g' })
+    fireEvent.keyDown(window, { key: 'f' })
+
+    expect(push).toHaveBeenCalledExactlyOnceWith('/app/projects/p2/files')
+    expect(useRailSide.getState().pending).toEqual({ mode: 'project', projectId: 'p2', path: '/app/projects/p2/files' })
+    useRailSide.getState().settle()
+    useRailSide.getState().stand(null)
   })
 
   test('keydown listener is removed on unmount', () => {
     const addListener = vi.spyOn(window, 'addEventListener')
     const removeListener = vi.spyOn(window, 'removeEventListener')
 
-    const { unmount } = render(<KeyboardShortcuts authRequired canViewOrganization />)
+    const { unmount } = render(<KeyboardShortcuts authRequired />)
     const added = addListener.mock.calls.filter(([type]) => type === 'keydown')
     expect(added).toHaveLength(1)
 
@@ -325,18 +284,5 @@ describe('KeyboardShortcuts', () => {
 
     addListener.mockRestore()
     removeListener.mockRestore()
-  })
-})
-
-describe('projectIdFromPathname', () => {
-  test('extracts the id from project routes', () => {
-    expect(projectIdFromPathname('/app/projects/p1')).toBe('p1')
-    expect(projectIdFromPathname('/app/projects/p1/files')).toBe('p1')
-  })
-
-  test('returns null outside a project', () => {
-    expect(projectIdFromPathname('/app/projects')).toBeNull()
-    expect(projectIdFromPathname('/app/profile')).toBeNull()
-    expect(projectIdFromPathname('')).toBeNull()
   })
 })

@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-17
+fixes:
+  - >
+    „Offen“ in the derivation no longer lists a search that found nothing when a search of the same kind
+    that worked asked the same and the answer cites a source from there.
+    A searched act reads as it is named („WBTV 2023, LGBl. 14/2024“), not as a folder path.

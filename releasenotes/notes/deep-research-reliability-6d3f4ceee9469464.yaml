@@ -1,4 +1,6 @@
 ---
+# area: tasks
+# date: 2026-09-03
 fixes:
   - >
     Answers no longer show source references that were removed during safety

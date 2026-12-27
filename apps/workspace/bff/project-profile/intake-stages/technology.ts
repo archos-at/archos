@@ -1,12 +1,9 @@
-/** Stage E, Technik & Energie: building services and energy. */
-
 import type { ProjectIntakeStage } from '../intake-types'
 
 export const TECHNOLOGY_STAGE: ProjectIntakeStage = {
   id: 'E',
   title: 'Technik & Energie',
   scope: 'building',
-  repeatable: true,
   description: 'Wärmeversorgung, PV, Lüftung und anlagentechnischer Brandschutz je Bauwerk.',
   questions: [
     {
@@ -25,9 +22,6 @@ export const TECHNOLOGY_STAGE: ProjectIntakeStage = {
       writesTo: '/facts/heat_supply/value',
     },
     {
-      // v1.0's E2 (PV) + E3 (Lüftung) + E4 (Kühlung) + E6 (Versickerung)
-      // as one multi-select; the four boolean keys are bridged in
-      // `answersFromProfile`.
       id: 'E2',
       label: 'Weitere Technik angedacht',
       type: 'multi_select',
@@ -63,7 +57,6 @@ export const TECHNOLOGY_STAGE: ProjectIntakeStage = {
       id: 'E4',
       label: 'Aufzug geplant?',
       type: 'yes_no_open',
-      hint: 'Die Aufzugspflicht wird später aus Geschoßanzahl und Landesrecht abgeleitet und gegen diese Angabe geprüft.',
       conditions: [{ param: 'C1', op: 'equals', value: 'building' }],
       writesTo: '/facts/elevator/value',
     },

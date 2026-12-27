@@ -19,46 +19,30 @@ import type { FileAssignee } from './project-file-workspace'
 export function AssignPopover({
   documentId,
   assignees,
-  currentUserId,
   onChanged,
   onPick,
+  onClear,
   pickOnly = false,
   access = 'read',
   self,
-  triggerLabel,
   trigger,
 }: {
   documentId: string
   assignees: readonly FileAssignee[]
-  currentUserId?: string
   onChanged: (next: FileAssignee[]) => void
   onPick?: (person: FileAssignee) => void
+  onClear?: () => void
   pickOnly?: boolean
-  /**
-   * Whom the list offers: who may open the document (a document's assignee),
-   * or `write`, who may change it (a mark's Zuständige, who must answer and
-   * close it). The server checks the pick again either way.
-   */
   access?: 'read' | 'write'
-  /**
-   * The reader, picked by „Mir zuweisen" in `pickOnly` mode (a mark's
-   * Zuständige). Absent there, it is not offered: asking a colleague is not
-   * asking yourself.
-   */
   self?: FileAssignee | null
-  triggerLabel?: string
-  /** Viewport-dressed trigger. Default is the tonal „Ändern“ / „Zuweisen“: it changes who is responsible. */
   trigger?: ReactElement
 }) {
   const t = useTranslations(filesCopy)
-  // The people search says what it searches, in the words every people search
-  // of the app uses (the project's members), not the ask dialog's „An“.
   const tPeople = useTranslations(membersCopy)
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
-  const sessionUserId = useChatStore((state) => state.currentUserId)
-  const actorId = currentUserId ?? sessionUserId ?? undefined
+  const actorId = useChatStore((state) => state.currentUserId)
   const alreadyMine = Boolean(actorId && assignees.some((person) => person.userId === actorId))
   const [people, setPeople] = useState<FileAssignee[]>([])
   const [loading, setLoading] = useState(false)
@@ -76,7 +60,6 @@ export function AssignPopover({
         setPeople(candidates)
       })
       .catch(() => {
-        // A failed load must not pose as "nobody in this project".
         if (!cancelled) {
           setPeople([])
           setLoadError(true)
@@ -100,16 +83,6 @@ export function AssignPopover({
     })
   }, [people, query])
 
-  /**
-   * The write that failed, kept so the retry can be the SAME action.
-   *
-   * Both writes used to `return` on a non-ok response and had no `catch` at
-   * all: a refused assignment did exactly nothing on screen — no error, no
-   * change, no clue — while the READ path beside it reported its failure and
-   * offered a retry. Silence in a popover whose whole job is to say who is
-   * responsible reads as success, and going offline turned the click into an
-   * unhandled rejection on top.
-   */
   const [failedWrite, setFailedWrite] = useState<{
     kind: 'assign' | 'unassign'
     userId: string
@@ -138,8 +111,8 @@ export function AssignPopover({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         {trigger ?? (
-          <Button type="button" variant="secondary" size="sm">
-            {triggerLabel ?? (assignees.length > 0 ? t('assignment.edit') : t('assignment.assign'))}
+          <Button type="button" variant="secondary" size="sm" data-attr="assign-open">
+            {assignees.length > 0 ? t('assignment.edit') : t('assignment.assign')}
           </Button>
         )}
       </PopoverTrigger>
@@ -147,7 +120,7 @@ export function AssignPopover({
         align="start"
         className="w-72 space-y-2 p-3 duration-quick ease-out motion-reduce:animate-none"
       >
-        {!pickOnly &&
+        {(!pickOnly || onClear) &&
           assignees.map((person) => {
             const label = person.name || person.email || person.userId
             return (
@@ -160,10 +133,15 @@ export function AssignPopover({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-7"
+                    className="size-7 pointer-coarse:size-11"
                     disabled={busy}
                     aria-label={`${label} · ${t('assignment.unassigned')}`}
-                    onClick={() => void write('unassign', person.userId, label)}
+                    onClick={() => {
+                      if (!onClear) return void write('unassign', person.userId, label)
+                      onClear()
+                      setOpen(false)
+                    }}
+                    data-attr="assign-remove"
                   >
                     <X className="size-3.5" aria-hidden />
                   </Button>
@@ -179,6 +157,7 @@ export function AssignPopover({
             className="w-full"
             disabled={busy}
             onClick={() => void write('assign', actorId, t('assignment.assignToMe'))}
+            data-attr="assign-to-me"
           >
             {t('assignment.assignToMe')}
           </Button>
@@ -209,7 +188,7 @@ export function AssignPopover({
               type="button"
               variant="secondary"
               size="sm"
-              className="h-7"
+              className="h-7 text-xs"
               disabled={busy}
               onClick={() => void write(failedWrite.kind, failedWrite.userId, failedWrite.name)}
             >
@@ -241,7 +220,7 @@ export function AssignPopover({
                 type="button"
                 variant="secondary"
                 size="sm"
-                className="h-7"
+                className="h-7 text-xs"
                 onClick={() => setAttempt((current) => current + 1)}
               >
                 {t('assignment.tryAgain')}
@@ -260,6 +239,7 @@ export function AssignPopover({
                 >
                   <button
                     type="button"
+                    data-attr="assign-person-pick"
                     disabled={busy || (!pickOnly && assigned)}
                     onClick={() => {
                       if (onPick) {

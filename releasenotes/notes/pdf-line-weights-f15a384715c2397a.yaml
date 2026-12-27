@@ -1,0 +1,6 @@
+---
+# area: bim
+# date: 2026-12-16
+features:
+  - |
+    A Grundriss or Schnitt saved as PDF draws each element type with its own pen width, cut walls heaviest and furniture finest, so the plan reads at a glance.

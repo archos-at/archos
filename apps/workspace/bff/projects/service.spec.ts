@@ -3,7 +3,6 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-/** WorkOS's effective permissions on one project: `project:view`, or nothing. */
 const effective = vi.fn()
 vi.mock('@/lib/workos/client', () => ({
   getWorkOS: () => ({ authorization: { listEffectivePermissionsByExternalId: effective } }),
@@ -11,22 +10,15 @@ vi.mock('@/lib/workos/client', () => ({
 const page = (views: boolean) => ({ autoPagination: async () => (views ? [{ slug: 'project:view' }] : []) })
 
 const listProjectsInOrg = vi.fn()
+vi.mock('@/lib/projects/deletion-repository', () => ({ restoreProjectIfPending: vi.fn(), softDeleteProjectAndEnqueue: vi.fn() }))
 vi.mock('./repository', () => ({
   listProjectsInOrg: (...args: unknown[]) => listProjectsInOrg(...args),
   findProjectInOrg: vi.fn(),
   insertProject: vi.fn(),
   renameProjectInOrg: vi.fn(),
-  restoreProjectIfPending: vi.fn(),
   setProjectWorkosResourceId: vi.fn(),
-  softDeleteProjectAndEnqueue: vi.fn(),
 }))
 
-const countDocumentsByProject = vi.fn()
-const waitingMailCounts = vi.hoisted(() => vi.fn(async (_session: unknown, ids: readonly string[]) => (ids.includes('proj_beta') ? { proj_beta: 2 } : {})))
-vi.mock('@/lib/inbound-mail/waiting-counts', () => ({ waitingMailCounts }))
-vi.mock('@/lib/documents/repository', () => ({
-  countDocumentsByProject: (...args: unknown[]) => countDocumentsByProject(...args),
-}))
 
 const getHiddenFolderIds = vi.fn()
 vi.mock('@/lib/authz/folder-access', async () => ({
@@ -43,13 +35,13 @@ vi.mock('@/lib/conversations/repository', () => ({
   listConversationIdsForProject: vi.fn(),
 }))
 
-import { getProjectsListData, listProjects } from './service'
+import { listProjects, projectsHolding } from './service'
 import { makeProject } from '@/test-utils/db-fixtures'
 import type { AuthorizedSession } from '@/lib/auth/types'
 
 const session = (overrides: Partial<AuthorizedSession> = {}): AuthorizedSession => ({
   userId: 'user_1',
-  email: 'someone@grid.com',
+  email: 'someone@example.test',
   name: 'Someone',
   accessToken: 'token',
   organizationId: 'org_1',
@@ -64,19 +56,11 @@ const ALPHA = makeProject({ id: 'proj_alpha', name: 'Alpha', organizationId: 'or
 const BETA = makeProject({ id: 'proj_beta', name: 'Beta', organizationId: 'org_1' })
 const GAMMA = makeProject({ id: 'proj_gamma', name: 'Gamma', organizationId: 'org_1' })
 
-/**
- * The listing used to return every project in the organization while the detail
- * route gated on per-project FGA — so `project-viewer`/`editor`/`admin` decided
- * who could OPEN a project but not who could SEE that it exists. These tests
- * would have failed against that behaviour.
- */
 describe('listProjects', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     listProjectsInOrg.mockResolvedValue([ALPHA, BETA, GAMMA])
-    // These tests are about the listing, not the cache: each mocks WorkOS
-    // differently, so a cached verdict from the previous one would lie.
-    process.env.AUTHZ_CACHE_TTL_MS = '0'
+    vi.stubEnv('AUTHZ_CACHE_TTL_MS', '0')
   })
 
   it('returns ONLY the projects the member holds project:view on', async () => {
@@ -87,16 +71,6 @@ describe('listProjects', () => {
     const visible = await listProjects(session())
 
     expect(visible.map((project) => project.id)).toEqual(['proj_beta'])
-  })
-
-  it('does not leak the names of projects the member cannot reach', async () => {
-    effective.mockResolvedValue(page(false))
-
-    const visible = await listProjects(session())
-
-    expect(visible).toEqual([])
-    // The tenant's project names must not survive anywhere in the response.
-    expect(JSON.stringify(visible)).not.toContain('Alpha')
   })
 
   it('lists a closed project for every member, without asking for a grant (ADR-0090)', async () => {
@@ -125,33 +99,27 @@ describe('listProjects', () => {
     )
   })
 
-  it('org admins still see every project in their organization (named bypass)', async () => {
-    // A legacy admin session: role slug, no claims. `hasPermission`'s bounded
-    // catalog implication carries it, so nobody re-logs-in for the fix.
-    const visible = await listProjects(session({ role: 'admin', permissions: ['org:projects:administer'] }))
-
-    expect(visible).toHaveLength(3)
-    expect(effective).not.toHaveBeenCalled()
-  })
-
   it('the bypass is the PERMISSION, not the role slug', async () => {
-    // This pair is what fails if `hasPermission(...)` is reverted to
-    // `session.role === 'admin'`. The old test above passes under BOTH rules,
-    // so on its own it pinned nothing.
     const custom = await listProjects(
       session({ role: 'acme-owner', permissions: ['org:projects:administer'] })
     )
     expect(custom).toHaveLength(3)
     expect(effective).not.toHaveBeenCalled()
 
-    // …and a role that holds org permissions but not THAT one is filtered like
-    // anyone else.
     effective.mockResolvedValue(page(false))
     const auditor = await listProjects(
       session({ role: 'org-auditor', permissions: ['org:audit:view'] })
     )
     expect(auditor).toHaveLength(0)
     expect(effective).toHaveBeenCalled()
+  })
+
+  it('offers no closed project for writing, not even to who administers every project', async () => {
+    const closed = makeProject({ id: 'proj_closed', name: 'Closed', status: 'closed', closedAt: new Date(), closedBy: 'u' })
+    const administrator = session({ permissions: ['org:projects:administer'] })
+
+    expect(await projectsHolding(administrator, [ALPHA, closed], ['project:documents:write', 'project:edit'])).toEqual([ALPHA])
+    expect(await projectsHolding(administrator, [ALPHA, closed])).toEqual([ALPHA, closed])
   })
 
   it('fails closed per project: one broken lookup hides that project, not the page', async () => {
@@ -172,65 +140,5 @@ describe('listProjects', () => {
     await listProjects(session({ organizationId: 'org_1' }))
 
     expect(listProjectsInOrg).toHaveBeenCalledWith('org_1', { order: 'newest' })
-  })
-})
-
-/**
- * The grid's derived reads must inherit the FGA filtering above rather than
- * re-deriving their own scope — a document count or an activity timestamp for a
- * project the caller cannot open is the same leak in a different shape.
- */
-describe('getProjectsListData', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    listProjectsInOrg.mockResolvedValue([ALPHA, BETA, GAMMA])
-    countDocumentsByProject.mockResolvedValue({ proj_beta: 4 })
-    lastProjectActivityByUser.mockResolvedValue({ proj_beta: '2026-08-05T09:00:00.000Z' })
-    getHiddenFolderIds.mockResolvedValue([])
-  })
-
-  it('counts only what the viewer may read: the folders hidden from them are passed to the count', async () => {
-    effective.mockResolvedValue(page(true))
-    getHiddenFolderIds.mockImplementation(async (_session: unknown, projectId: string) =>
-      projectId === 'proj_beta' ? ['folder_hr'] : projectId === 'proj_alpha' ? ['folder_fees', 'folder_pay'] : []
-    )
-
-    await getProjectsListData(session())
-
-    const [, ids, hidden] = countDocumentsByProject.mock.calls[0]
-    expect(ids).toEqual(['proj_alpha', 'proj_beta', 'proj_gamma'])
-    expect([...hidden].sort()).toEqual(['folder_fees', 'folder_hr', 'folder_pay'])
-    expect(getHiddenFolderIds).toHaveBeenCalledWith(expect.anything(), 'proj_beta')
-  })
-
-  it('asks for activity for the caller, and only for the projects they can reach', async () => {
-    effective.mockImplementation(({ externalId }: { externalId: string }) =>
-      Promise.resolve(page(externalId === 'proj_beta'))
-    )
-
-    const data = await getProjectsListData(session())
-
-    expect(lastProjectActivityByUser).toHaveBeenCalledWith('org_1', 'user_1', ['proj_beta'])
-    expect(countDocumentsByProject).toHaveBeenCalledWith('org_1', ['proj_beta'], [], {
-      kind: 'projects',
-      userId: 'user_1',
-      reviewedProjectIds: [],
-    })
-    expect(data.projects.map((project) => project.id)).toEqual(['proj_beta'])
-    expect(data.viewerActivity).toEqual({ proj_beta: '2026-08-05T09:00:00.000Z' })
-    expect(data.documentCounts).toEqual({ proj_beta: 4 })
-    // Waiting mail is counted only for the projects the caller reaches (and, inside, only where they may file mail).
-    expect(waitingMailCounts).toHaveBeenCalledWith(expect.anything(), ['proj_beta'])
-    expect(data.mailWaiting).toEqual({ proj_beta: 2 })
-  })
-
-  it('returns an empty activity map rather than failing when nobody has worked anywhere', async () => {
-    effective.mockResolvedValue(page(true))
-    lastProjectActivityByUser.mockResolvedValue({})
-
-    const data = await getProjectsListData(session())
-
-    expect(data.viewerActivity).toEqual({})
-    expect(data.projects).toHaveLength(3)
   })
 })

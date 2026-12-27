@@ -1,0 +1,10 @@
+generation.database = "none"
+
+[phases.stateful]
+enabled = false
+
+[checks.positive_data_acceptance]
+expected-statuses = ["2xx", "400", "401", "403", "404", "409", "416", "507"]
+
+[checks.not_a_server_error]
+expected-statuses = ["2xx", "3xx", "4xx", "507"]

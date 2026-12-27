@@ -1,34 +1,20 @@
 'use client'
 
-/**
- * The „E-Mails“ tab of a thread document's preview (ADR-0137, D16): the
- * E-Mail-Verlauf as the mails it holds, where the well beside it shows the
- * document they render into.
- *
- * Top to bottom: how many mails of this thread still wait in the
- * E-Mail-Eingang (for whoever may file them), the follow control, and one row
- * per mail, newest first (`MailThreadEntryItem`). A link (`?mailEntry=`) or a
- * citation (its section heading) scrolls to its entry and marks it.
- *
- * Every write is one call of the thread's client, then the tab reads the
- * thread again: following and ending a follow (`FollowControl`), detaching a
- * mail (`DetachDialog`, which also tells the shelf that two documents have a
- * new Fassung). The thread document's Fassungen are read once, after the
- * thread, for „Vergleichen“ and the detach confirmation's numbers.
- */
-
 import type { JSX } from 'react'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { Inbox } from 'lucide-react'
+import { PresentRows } from '@/components/motion/presence-list'
+import { WhileOpen } from '@/components/ui/while-open'
 import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { ItemList } from '@/components/ui/item'
 import { LoadError } from '@/components/ui/load-error'
+import { SectionLabel } from '@/components/ui/section-label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { inboundMailPaths } from '@/lib/inbound-mail/paths'
-import { useTranslations } from '@/i18n'
+import { useLocale, useTranslations } from '@/i18n'
 import { notifyDocumentsChanged } from '@/lib/documents/document-changes'
 import type { DocumentVersionView } from '@/lib/documents/lifecycle-types'
 import type { MailThreadEntryDetachResultView, MailThreadEntryView, MailThreadView } from '@/lib/mail-thread/mail-thread-wire'
@@ -37,23 +23,19 @@ import { mailThreadClient, type MailThreadClient } from './client'
 import { DetachDialog } from './detach-dialog'
 import { FollowControl } from './follow-control'
 import { MailThreadEntryItem } from './mail-thread-entry'
-import { currentVersionNumber, entriesNewestFirst, entriesSayingTrust, focusedEntryId, mayWrite } from './mail-thread-model'
+import { TopicChips } from './topic-chips'
+import { entriesNewestFirst, entriesSayingTrust, focusedEntryId, mayWrite } from './mail-thread-model'
 import { mailThreadCopy } from '@/i18n/namespaces/mail-thread'
 
 type Load = { kind: 'loading' } | { kind: 'failed' } | { kind: 'ready'; view: MailThreadView }
 
 export interface MailThreadTabProps {
   projectId: string
-  /** The thread document (the preview's file). */
   documentId: string
   threadId: string
-  /** The thread document's folder, where a mail detached into a new thread goes. */
   folderId: string | null
-  /** The reader, to find their own follow; null where the surface does not know them. */
   viewerUserId: string | null
-  /** The entry a link (`?mailEntry=`) or a citation (its heading) points at. */
   focus?: { entryId?: string | null; heading?: string | null }
-  /** The `/dev/mail-thread` preview opens the detach dialog for this entry, to capture it. */
   openDetachFor?: string
   client?: MailThreadClient
   className?: string
@@ -71,6 +53,7 @@ export function MailThreadTab({
   className,
 }: MailThreadTabProps): JSX.Element {
   const t = useTranslations(mailThreadCopy)
+  const { locale } = useLocale()
   const [load, setLoad] = useState<Load>({ kind: 'loading' })
   const [versions, setVersions] = useState<DocumentVersionView[] | null>(null)
   const [detaching, setDetaching] = useState<MailThreadEntryView | null>(null)
@@ -81,7 +64,6 @@ export function MailThreadTab({
         const view = await client.get(projectId, threadId, signal)
         if (signal?.aborted) return
         setLoad({ kind: 'ready', view })
-        // The Fassungen follow the thread; without them the tab still says everything but „Vergleichen“.
         client.versions(documentId).then(
           (listing) => !signal?.aborted && setVersions(listing.versions),
           () => undefined,
@@ -129,7 +111,13 @@ export function MailThreadTab({
   }
 
   const writable = mayWrite(view)
-  const current = currentVersionNumber(versions, view.entries)
+  const waitingWords = (count: number): string =>
+    view.followed && view.waitingReasons.length > 0
+      ? t('tab.waitingAnyway', {
+          count,
+          reasons: new Intl.ListFormat(locale, { type: 'disjunction' }).format(view.waitingReasons.map((reason) => t(`tab.waitingReasons.${reason}`))),
+        })
+      : t('tab.waiting', { count })
   const entries = entriesNewestFirst(view.entries)
   const sayingTrust = entriesSayingTrust(entries)
 
@@ -138,18 +126,23 @@ export function MailThreadTab({
     toast.success(targetName ? t('detach.done', { name: targetName }) : t('detach.doneNew'), {
       description: result.followsEnded > 0 ? t('detach.followsEnded', { count: result.followsEnded }) : undefined,
     })
-    // Both thread documents have a new Fassung: the shelf reads them again.
     notifyDocumentsChanged()
     void read()
   }
 
   return (
-    <div className={cn('flex flex-col gap-3', className)} data-testid="mail-thread-tab" data-state="ready">
+    <div className={cn('animate-arrive flex flex-col gap-3 motion-reduce:animate-none', className)} data-testid="mail-thread-tab" data-state="ready">
+      {view.partyName && (
+        <p className="text-foreground text-sm font-medium [overflow-wrap:anywhere]" data-testid="mail-thread-party-name">
+          {view.partyName}
+        </p>
+      )}
+      <TopicChips projectId={projectId} topics={view.topics} target={{ kind: 'thread', threadId: view.id }} canEdit={view.canEditTopics} onChanged={() => void read()} />
       {view.waitingCount !== null && view.waitingCount > 0 && (
         <p className="text-foreground flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs" data-testid="mail-thread-waiting">
           <span className="inline-flex min-w-0 items-start gap-1.5">
             <Inbox className="text-muted-foreground mt-px size-3.5 shrink-0" aria-hidden />
-            <span className="min-w-0">{t('tab.waiting', { count: view.waitingCount })}</span>
+            <span className="min-w-0">{waitingWords(view.waitingCount)}</span>
           </span>
           <Button asChild variant="inline" className="touch-target">
             <Link href={inboundMailPaths(projectId).list({ status: 'waiting', outcome: null })}>{t('tab.waitingOpen')}</Link>
@@ -162,39 +155,50 @@ export function MailThreadTab({
       {entries.length === 0 ? (
         <EmptyState icon={Inbox} title={t('tab.empty')} data-testid="mail-thread-empty" />
       ) : (
-        // A rail section sets its rows on a card: muted text straight on the sunken rail is 4.41:1.
-        <ItemList as="ol" className="bg-card" aria-label={t('tab.timeline')} data-testid="mail-thread-entries">
-          {entries.map((entry) => (
-            <MailThreadEntryItem
-              key={entry.id}
-              projectId={projectId}
-              documentId={documentId}
-              threadId={view.id}
-              entry={entry}
-              versions={versions}
-              focused={entry.id === focused}
-              showTrust={sayingTrust.has(entry.id)}
-              // The thread's only mail cannot leave it (`last_entry`): the document is deleted instead.
-              onDetach={writable && view.entries.length > 1 ? setDetaching : undefined}
-              client={client}
-            />
-          ))}
-        </ItemList>
+        <div className="flex flex-col gap-2">
+          {/* The document beside it reads oldest first, as a record does; the list reads as an inbox does, and says so. */}
+          {entries.length > 1 && (
+            <SectionLabel as="p" data-testid="mail-thread-order">
+              {t('tab.order')}
+            </SectionLabel>
+          )}
+          <ItemList as="ol" className="bg-card" aria-label={t('tab.timeline')} data-testid="mail-thread-entries">
+            <PresentRows>
+              {entries.map((entry) => (
+                <MailThreadEntryItem
+                  key={entry.id}
+                  projectId={projectId}
+                  documentId={documentId}
+                  threadId={view.id}
+                  entry={entry}
+                  versions={versions}
+                  focused={entry.id === focused}
+                  showTrust={sayingTrust.has(entry.id)}
+                  onDetach={writable && view.entries.length > 1 ? setDetaching : undefined}
+                  canEditTopics={view.canEditTopics}
+                  onTopicsChanged={() => void read()}
+                  client={client}
+                />
+              ))}
+            </PresentRows>
+          </ItemList>
+        </div>
       )}
 
-      {detaching && (
-        <DetachDialog
-          open
-          onOpenChange={(open) => !open && setDetaching(null)}
-          projectId={projectId}
-          thread={view}
-          entry={detaching}
-          currentVersion={current}
-          folderId={folderId}
-          client={client}
-          onDetached={detached}
-        />
-      )}
+      <WhileOpen value={detaching}>
+        {(entry, stands) => (
+          <DetachDialog
+            open={stands}
+            onOpenChange={(open) => !open && setDetaching(null)}
+            projectId={projectId}
+            thread={view}
+            entry={entry}
+            folderId={folderId}
+            client={client}
+            onDetached={detached}
+          />
+        )}
+      </WhileOpen>
     </div>
   )
 }

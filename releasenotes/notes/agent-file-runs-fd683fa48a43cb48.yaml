@@ -1,0 +1,8 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    An agent you connect to ARCHOS now handles moving, copying, deleting and sorting many files at once in three tools:
+    file-run-start begins the work, file-run-get follows it, and file-run-change settles name clashes, applies a sort or
+    undoes it. The 22 tools it used before still work.

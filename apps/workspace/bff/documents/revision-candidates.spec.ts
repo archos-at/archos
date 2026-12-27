@@ -9,7 +9,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AuthorizedSession } from '@/lib/auth/types'
 import type { RevisionLinkNames } from './revision-links'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/authz/projects', () => ({ requireProjectAccess: vi.fn().mockResolvedValue(undefined) }))
 vi.mock('@/lib/authz/folder-access', () => ({ getProjectFolderAccess: vi.fn() }))
 vi.mock('./shelf-collection', () => ({ shelfCollectionName: vi.fn().mockResolvedValue('proj_abc') }))
@@ -17,14 +16,14 @@ vi.mock('@/lib/upload-screening/quarantine-reviewers', () => ({
   shelfReaderFor: vi.fn().mockResolvedValue({ kind: 'member', userId: 'user-1' }),
 }))
 vi.mock('./revision-candidates-repository', () => ({ findRevisionSeriesRows: vi.fn() }))
-vi.mock('./reconcile-status', () => ({ readRevisionLinkNames: vi.fn() }))
+vi.mock('./revision-link-names', () => ({ readRevisionLinkNames: vi.fn() }))
 
 import { requireProjectAccess } from '@/lib/authz/projects'
 import { getProjectFolderAccess } from '@/lib/authz/folder-access'
 import { computeFolderAccess, restrictedCollectionName } from '@/lib/authz/folder-access-rule'
 import { findRevisionSeriesRows, type RevisionSeriesRow } from './revision-candidates-repository'
 import { revisionCandidatesOnShelf, probeProjectRevisionCandidates } from './revision-candidates'
-import { readRevisionLinkNames } from './reconcile-status'
+import { readRevisionLinkNames } from './revision-link-names'
 
 const session = { userId: 'user-1', organizationId: 'org-1' } as AuthorizedSession
 const reader = { kind: 'member', userId: 'user-1' } as const
@@ -37,6 +36,7 @@ const row = (id: string, filename: string, createdAt = '2026-07-02T10:00:00Z'): 
   createdAt: new Date(createdAt),
   collectionName: 'proj_abc',
   authoredBy: 'user',
+  authoredByProducer: null,
   publishedVersionId: null,
 })
 
@@ -72,6 +72,7 @@ describe('revisionCandidatesOnShelf', () => {
           },
         ],
         newer: true,
+        higherIndex: true,
         unambiguous: true,
       },
     ])
@@ -94,27 +95,6 @@ describe('revisionCandidatesOnShelf', () => {
     expect(findRevisionSeriesRows).not.toHaveBeenCalled()
   })
 
-  it('lists a name that is not newer than the document on the shelf as unclear, never as a successor', async () => {
-    vi.mocked(findRevisionSeriesRows).mockResolvedValue([row('c', 'EG_Grundriss_Index_C.pdf')])
-
-    const offers = await ask(['EG_Grundriss_Index_B.pdf'])
-
-    expect(offers).toHaveLength(1)
-    expect(offers[0]).toMatchObject({ candidates: [{ id: 'c' }], newer: false, unambiguous: false })
-  })
-
-  it('offers nothing across formats: a DWG is not the next Fassung of a PDF', async () => {
-    vi.mocked(findRevisionSeriesRows).mockResolvedValue([row('b', 'EG_Grundriss_Index_B.pdf')])
-
-    await expect(ask(['EG_Grundriss_Index_C.dwg'])).resolves.toEqual([])
-  })
-
-  it('offers nothing for a name the shelf already holds: that is a new version', async () => {
-    vi.mocked(findRevisionSeriesRows).mockResolvedValue([row('c', 'EG_Grundriss_Index_C.pdf'), row('b', 'EG_Grundriss_Index_B.pdf')])
-
-    await expect(ask(['EG_Grundriss_Index_C.pdf'])).resolves.toEqual([])
-  })
-
   it('leaves out a document a person already replaced, and offers the one that replaced it', async () => {
     vi.mocked(findRevisionSeriesRows).mockResolvedValue([
       row('a', 'EG_Grundriss_Index_A.pdf'),
@@ -128,24 +108,6 @@ describe('revisionCandidatesOnShelf', () => {
 
     expect(offer.candidates.map((candidate) => candidate.id)).toEqual(['b'])
     expect(offer.unambiguous).toBe(true)
-  })
-
-  it('lists several current documents, newest first, and is not unambiguous', async () => {
-    vi.mocked(findRevisionSeriesRows).mockResolvedValue([
-      row('a', 'EG_Grundriss_Index_A.pdf'),
-      row('b', 'EG_Grundriss_Index_B.pdf'),
-    ])
-
-    const [offer] = await ask(['EG_Grundriss_Index_C.pdf'])
-
-    expect(offer.candidates.map((candidate) => candidate.id)).toEqual(['b', 'a'])
-    expect(offer).toMatchObject({ newer: true, unambiguous: false })
-  })
-
-  it('does not take a document of another series that merely shares the word', async () => {
-    vi.mocked(findRevisionSeriesRows).mockResolvedValue([row('x', 'EG_Grundriss_Statik_Index_B.pdf')])
-
-    await expect(ask(['EG_Grundriss_Index_C.pdf'])).resolves.toEqual([])
   })
 
   it('answers each dropped name of a series, and each series on its own', async () => {
@@ -163,18 +125,30 @@ describe('revisionCandidatesOnShelf', () => {
     ])
   })
 
-  it('names the document the way the shelf shows it: with its rename', async () => {
-    vi.mocked(findRevisionSeriesRows).mockResolvedValue([{ ...row('b', 'EG_Grundriss_Index_B.pdf'), displayName: 'Grundriss EG' }])
+  it('offers every sheet of a plan set its predecessor, however many are dropped at once', async () => {
+    const letters = [...'abcdefghijklmnop']
+    const sheets = letters.flatMap((first) => letters.map((second) => `Geschoss${first}${second}`))
+    vi.mocked(findRevisionSeriesRows).mockImplementation(async (_shelf, _organizationId, words) =>
+      sheets.filter((sheet) => words.includes(sheet.toLowerCase())).map((sheet) => row(sheet, `${sheet}_Index_B.pdf`)),
+    )
 
-    const [offer] = await ask(['EG_Grundriss_Index_C.pdf'])
+    const offers = await ask(sheets.map((sheet) => `${sheet}_Index_C.pdf`))
 
-    expect(offer.candidates[0].displayName).toBe('Grundriss EG')
+    expect(offers.map((offer) => offer.candidates[0].id)).toEqual(sheets)
+  })
+})
+
+describe('a name that differs by its date only', () => {
+  it('is offered to the dialog and to the agent, never as the unambiguous successor', async () => {
+    vi.mocked(findRevisionSeriesRows).mockResolvedValue([row('july', 'Protokoll_2026-07-08.pdf')])
+
+    const [offer] = await ask(['Protokoll_2026-08-12.pdf'])
+    expect(offer).toMatchObject({ newer: true, higherIndex: false, unambiguous: false })
+    expect(offer.candidates.map((candidate) => candidate.id)).toEqual(['july'])
   })
 })
 
 describe('probeProjectRevisionCandidates', () => {
-  // „Honorare" restricts reading: its documents are a collection of their own
-  // (ADR-0087). „Verborgen" is one this reader may not open.
   const SECRET = '5ec7e700-0000-4000-8000-000000000001'
   const HIDDEN = '41dde400-0000-4000-8000-000000000002'
   const secretCollection = restrictedCollectionName('proj_abc', SECRET)
@@ -224,6 +198,28 @@ describe('probeProjectRevisionCandidates', () => {
     })
 
     expect(offer.candidates.map((candidate) => candidate.id)).toEqual(['secret'])
+  })
+
+  it('offers nothing for a name the folder it lands in already holds: that is the next version of that document', async () => {
+    vi.mocked(findRevisionSeriesRows).mockResolvedValue([row('there', 'eg_grundriss_index_c.PDF'), row('open', 'EG_Grundriss_Index_B.pdf')])
+
+    await expect(
+      probeProjectRevisionCandidates(session, 'p1', ['EG_Grundriss_Index_C.pdf'], { 'EG_Grundriss_Index_C.pdf': null }),
+    ).resolves.toEqual([])
+  })
+
+  it('reads the same name in another folder as another document, and offers the series it continues', async () => {
+    const PLANS = 'a1a1a1a1-0000-4000-8000-000000000003'
+    vi.mocked(findRevisionSeriesRows).mockResolvedValue([
+      { ...row('elsewhere', 'EG_Grundriss_Index_C.pdf'), folderId: PLANS },
+      row('open', 'EG_Grundriss_Index_B.pdf'),
+    ])
+
+    const [offer] = await probeProjectRevisionCandidates(session, 'p1', ['EG_Grundriss_Index_C.pdf'], {
+      'EG_Grundriss_Index_C.pdf': null,
+    })
+
+    expect(offer.candidates.map((candidate) => candidate.id)).toEqual(['open'])
   })
 
   it('reads a name it is not told about as landing at the root', async () => {

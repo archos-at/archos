@@ -1,67 +1,140 @@
-# Hosts and variables the scan finds that carry no data out of the cluster,
-# each with the reason. An entry that no longer occurs fails the check.
 hosts:
   gesetzefinden.at: a site that republishes a legal source's texts (a source record's copy_hosts), never fetched
   jusline.at: a site that republishes a legal source's texts (a source record's copy_hosts), never fetched
   lexfind.at: a site that republishes a legal source's texts (a source record's copy_hosts), never fetched
   data.legilux.public.lu: the JOLux ontology's namespace in Fedlex's SPARQL query, never fetched
-  docs.oasis-open.org: the Akoma Ntoso XML namespace (packages/public-sources/src/engines/akn.py), never fetched
+  docs.oasis-open.org: the Akoma Ntoso XML namespace (packages/public-sources/src/public_sources/engines/akn.py), never fetched
   publications.europa.eu: EU language-authority IRIs in Fedlex's SPARQL query, compared as identifiers, never fetched
   cv.iptc.org: an IPTC digital-source-type vocabulary term in AI provenance metadata, never fetched
   iptc.org: an XMP namespace in AI provenance metadata, never fetched
   ns.adobe.com: an XMP namespace in AI provenance metadata, never fetched
+  majestic.com: "a link to the ranking of websites, beside the credit its licence asks for (CC BY 3.0); a person's click opens it"
+  creativecommons.org: "the licence of that ranking, a link in the same credit; a person's click opens it"
+  www.linkedin.com: "a link to the company's own profile in the website's footer and structured data; a person's click opens it"
   www.geonames.org: the attribution of the bundled postal-code data (CC BY 4.0), never fetched
-  1.2.0.3: a version-like example in a comment
-  aspmx.l.google.com: an example in a comment (another domain's MX, which project mail never touches)
   budurl.com: a URL shortener the citation sanitizer strips, never fetched
   short.io: a URL shortener the citation sanitizer strips, never fetched
   t.co: a URL shortener the citation sanitizer strips, never fetched
   tinyurl.com: a URL shortener the citation sanitizer strips, never fetched
   yourls.org: a URL shortener the citation sanitizer strips, never fetched
   cloudflare-dns.com: the operator's project-mail smoke script resolves MX records through it; no product data
-  smtp.google.com: the operator's project-mail smoke script sends a test mail through it; no product data
-  gv.at: an example sender domain in the operator's smoke script
   docs.hatchet.run: a documentation link in a comment
   esm.sh: Excalidraw's font fallback CDN; copy-excalidraw-assets.mjs stages every font so it is never fetched
   gateway.envoyproxy.io: a Kubernetes API group name, never fetched
-  vcluster.cnpg.io: a Kubernetes API group name, never fetched
-  integrate.api.nvidia.com: the removed NIM host, named so config_validation can refuse an llm entry on it
-  ma37.wien.gv.at: an example sender domain in a docstring
+  postgresql.cnpg.io: a Kubernetes API group name (CNPG), never fetched
+  clusters.postgresql.cnpg.io: a Kubernetes resource name (CNPG's Cluster), never fetched
+  rabbitmq.com: a Kubernetes API group name (the RabbitMQ operator), never fetched
+  rabbitmqclusters.rabbitmq.com: a Kubernetes resource name (the RabbitMQ operator's cluster), never fetched
+  integrate.api.nvidia.com: the removed NIM host, named so credential_resolution can refuse a base URL on it
   wien.gv.at: a source link in a docstring and the registry, shown to people
-  news.buero.at: an example sender domain
-  xn--mller-kva.at: an example sender domain
-  xample.org: an example address in a component
-  notopenrouter.ai: an example of a non-OpenRouter host in a comment
   schema.org: a structured-data vocabulary identifier, never fetched
   www.sitemaps.org: an XML namespace, never fetched
   www.dsb.gv.at: a link to the Austrian data protection authority, shown to people
-  accounts.google.com: an example issuer in a docstring
-  agentskills.io: a link to the Agent Skills format, shown to people
   app.example.at: an example address in a comment
-  app.piloti.at: our own app's domain
   piloti.at: our own domain
-  arxiv.org: an example in a docstring
-  weathercams.faa.gov: an example in a comment
-  cdn.plot.ly: the tokenomics report (a developer tool) loads plotly when a developer opens it
-  ec.europa.eu: a link on the legal page (the EU complaint platform)
   errors.pydantic.dev: a link inside pydantic error text
   json-schema.org: a JSON Schema dialect identifier, never fetched
+  static.modelcontextprotocol.io: the schema identifier an MCP server card carries, never fetched
   www.w3.org: an XML namespace, never fetched
   schemas.openxmlformats.org: an Office XML namespace, never fetched
-  langfuse.com: links to Langfuse documentation in comments
-  oib.at: an example in a comment
+  schemas.microsoft.com: an Office XML namespace, never fetched
   www.oib.or.at: a link to the OIB guidelines, shown to people
+  www.notion.so: a link of an imported page a person may click, and the icon names its callouts are told apart by; the app loads nothing from it
   www.openstreetmap.org: a link a person may click to see a photo's location; the app loads nothing from it
   www.wien.gv.at: a source link in the norm registry, shown to people
+  data.gv.at: a link in the public-sources reader's User-Agent string, never fetched
+  vilmapflaum.com: the photographer's site, linked in the photo credit on the website's home page; the page loads nothing from it
+  www.instagram.com: the photographer's Instagram, linked in the photo credit on the website's home page; the page loads nothing from it
+  feld72.at: a pilot office's site, linked from its logo on the website; the page loads nothing from it
+  gernergernerplus.com: a pilot office's site, linked from its logo on the website; the page loads nothing from it
+  arxiv.org: two research papers, linked where the website cites their figures; the page loads nothing from it
+  atlas.noe.gv.at: Lower Austria's online map; the website's building-law pages link it; the page loads nothing from it
+  atlas.vorarlberg.at: Vorarlberg's online map; the website's building-law pages link it; the page loads nothing from it
+  geodaten.bgld.gv.at: Burgenland's online map; the website's building-law pages link it; the page loads nothing from it
+  gis.ktn.gv.at: Carinthia's online map; the website's building-law pages link it; the page loads nothing from it
+  gis.stmk.gv.at: Styria's online map; the website's building-law pages link it; the page loads nothing from it
+  kagis.ktn.gv.at: Carinthia's online map; the website's building-law pages link it; the page loads nothing from it
+  maps.tirol.gv.at: Tyrol's online map; the website's building-law pages link it; the page loads nothing from it
+  noe.gv.at: Lower Austria's state government; the website's building-law pages link it; the page loads nothing from it
+  vorarlberg.at: Vorarlberg's state government; the website's building-law pages link it; the page loads nothing from it
+  www.bauberufe.eu: a teaching sheet on how plans are drawn; two glossary pages of the website link it; the page loads nothing from it
+  www.bmwet.gv.at: the Austrian economics ministry; the website's building-law pages link it; the page loads nothing from it
+  www.doris.at: Upper Austria's online map; the website's building-law pages link it; the page loads nothing from it
+  www.kommunikation.steiermark.at: Styria's state government; the website's building-law pages link it; the page loads nothing from it
+  www.landesentwicklung.steiermark.at: Styria's state government; the website's building-law pages link it; the page loads nothing from it
+  www.salzburg.gv.at: Salzburg's state government; the website's building-law pages link it; the page loads nothing from it
+  www.technik.steiermark.at: Styria's state government; the website's building-law pages link it; the page loads nothing from it
+  www.tirol.gv.at: Tyrol's state government; the website's building-law pages link it; the page loads nothing from it
+  bak.de: the German chamber of architects, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  huggingface.co: the published dataset of the Anthropic Economic Index, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  www.arching.at: the Austrian chamber of architects and engineers, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  www.dabonline.de: a German architecture journal, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  www.onetonline.org: the US occupation database, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  www.riba.org: the British institute of architects, linked where the website's page on AI in architecture cites it; the page loads nothing from it
+  architektur.rudolf-mueller.de: a page of the vendor Rudolf Müller, linked where the website's comparison page cites it; the page loads nothing from it
+  bauki.eu: a page of the vendor BauKI UG, linked where the website's comparison page cites it; the page loads nothing from it
+  genjus.manz.at: a page of the vendor MANZ, linked where the website's comparison page cites it; the page loads nothing from it
+  help.openai.com: a page of the vendor OpenAI, linked where the website's comparison page cites it; the page loads nothing from it
+  learn.microsoft.com: a page of the vendor Microsoft, linked where the website's comparison page cites it; the page loads nothing from it
+  notebook.google: a page of the vendor Google, linked where the website's comparison page cites it; the page loads nothing from it
+  privacy.claude.com: a page of the vendor Anthropic, linked where the website's comparison page cites it; the page loads nothing from it
+  reiner.ai: a page of the vendor AI Mapping GmbH, linked where the website's comparison page cites it; the page loads nothing from it
+  shop.forum-verlag.com: a page of the vendor Forum Verlag Herkert, linked where the website's comparison page cites it; the page loads nothing from it
+  support.claude.com: a page of the vendor Anthropic, linked where the website's comparison page cites it; the page loads nothing from it
+  support.google.com: a page of the vendor Google, linked where the website's comparison page cites it; the page loads nothing from it
+  www.chaos.com: a page of the vendor Chaos, linked where the website's comparison page cites it; the page loads nothing from it
+  www.solibri.com: a page of the vendor Solibri, linked where the website's comparison page cites it; the page loads nothing from it
+  www.weka.de: a page of the vendor WEKA, linked where the website's comparison page cites it; the page loads nothing from it
+  claude.com: a page of the vendor Anthropic, linked where the website's comparison page cites it; the page loads nothing from it
+  help.solibri.com: a page of the vendor Solibri, linked where the website's comparison page cites it; the page loads nothing from it
+  shop.weka.de: a page of the vendor WEKA, linked where the website's comparison page cites it; the page loads nothing from it
+  support.microsoft.com: a page of the vendor Microsoft, linked where the website's comparison page cites it; the page loads nothing from it
+  api.indexnow.org: an operator's script (apps/website/scripts/submit-to-search.mjs) sends it the public addresses of our own website; no product data
   eur-lex.europa.eu: a citation in the EU knowledge pack (configs/knowledge-packs/eu.json), a source a reviewer opens; nothing fetches it
+  a1.net: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  aon.at: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  arcor.de: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  bluewin.ch: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  chello.at: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  email.de: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  freenet.de: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  gmail.com: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  gmx.at: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  gmx.ch: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  gmx.com: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  gmx.de: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  gmx.net: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  googlemail.com: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  hispeed.ch: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  icloud.com: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  inode.at: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  kabsi.at: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  mac.com: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  mail.com: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  mail.de: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  mailbox.org: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  me.com: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  msn.com: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  online.de: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  posteo.at: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  posteo.de: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  protonmail.com: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  sunrise.ch: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  t-online.de: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  tele2.at: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  tuta.io: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  tutanota.com: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  utanet.at: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  web.de: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  yandex.com: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  ymail.com: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
+  zoho.com: a public mail provider's domain (apps/workspace/bff/mail-thread/public-mail-domains.ts), compared against a sender's address, never contacted
 model_vendors:
   qdrant: Qdrant's built-in BM25 (qdrant/bm25), computed inside our own Qdrant
 posthog_destinations:
   01a163d8-dfc6-0000-3e2d-82d9d653bc47: the older feedback workflow, archived on 2026-10-27 (deploy/posthog/README.md); it posts nothing
 env:
-  DEFAULT_BASE_URL: a Python constant in ris-adapter (src/client.py), not a variable; it holds RIS's base URL from configs/sources/at/ris/source.yml, whose hosts public-sources.yaml lists
   A11Y_BASE_URL: the accessibility audit script's target, our own app
-  ACCESS_KEY: a constant's name in the storage migration script, not a variable
   ADMIN_TOKEN: a token our own admin routes check
   ANSWER_CARDS_KEY: a constant's name, not a variable
   AUTH_CUSTOM_CLIENT_SECRET: Langfuse's sign-in secret, in the cluster
@@ -70,20 +143,16 @@ env:
   CMS_REVALIDATE_TOKEN: a token between our own website and CMS
   CMS_SOCIAL_HANDOFF_API_KEY: a key for our own website CMS
   CORPUS_EXPORT_TOKEN: a token our own internal route checks
-  COVERAGE_KEY: a constant's name, not a variable
   DEFAULT_ACCOUNT_KEY: a constant's name, not a variable
-  DST_ACCESS_KEY: the storage migration script's target, our own object store
-  DST_ENDPOINT: the storage migration script's target, our own object store
-  DST_SECRET_KEY: the storage migration script's target, our own object store
-  SRC_ACCESS_KEY: the storage migration script's source, our own object store
-  SRC_ENDPOINT: the storage migration script's source, our own object store
-  SRC_SECRET_KEY: the storage migration script's source, our own object store
-  MINIO_ACCESS_KEY: the retired in-cluster MinIO, read by the storage migration script
-  MINIO_ENDPOINT: the retired in-cluster MinIO, read by the storage migration script
-  MINIO_SECRET_KEY: the retired in-cluster MinIO, read by the storage migration script
-  SECRET_KEY: a constant's name in the storage migration script, not a variable
+  FILES_CALLBACK_TOKEN: our own file service's token to our own internal routes
+  FILES_CALLER_KEY: the public keys our own file service verifies its callers' tokens by
+  FILES_GRANT_TOKEN: a token our own internal route checks
+  FILES_SIGNING_KEY: the key our own BFF signs its file service tokens with
+  FILES_MODEL_CALLS_PER_KEY: how many model calls the file service has in flight on one key, a count
+  FILING_CHOICE_METADATA_KEY: a constant's name (a key in a document's metadata), not a variable
+  MAX_CONNECTOR_URL: a constant's name (the longest address of a connector), not a variable
+  PHONE_AUDIT_BASE_URL: the phone audit script's target, our own app
   ENCRYPTION_KEY: Langfuse's encryption key, in the cluster
-  FILING_CHOICE_METADATA_KEY: a constant's name, not a variable
   HATCHET_CLIENT_TOKEN: the token of our own Hatchet
   HATCHET_TOKEN_SECRET: the secret of our own Hatchet
   INBOUND_MAIL_SIGNING_KEY: signs mail between the Cloudflare Worker and our BFF (cloudflare.yaml)
@@ -97,16 +166,13 @@ env:
   LANGFUSE_SECRET_KEY: our own Langfuse's project key
   LANGFUSE_S3_BATCH_EXPORT_SECRET_ACCESS_KEY: Langfuse's key for our own SeaweedFS
   LANGFUSE_S3_EVENT_UPLOAD_SECRET_ACCESS_KEY: Langfuse's key for our own SeaweedFS
-  LEADER_KEY: a constant's name (a keyboard shortcut), not a variable
   LOGIN_PHOTO_URL: the brand build's photo for the AuthKit page, a file we host
   NEXTAUTH_SECRET: Langfuse's sign-in secret, in the cluster
   NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN: PostHog's public project token; the host it is sent to is in posthog.yaml
   POSTHOG_PROJECT_TOKEN: PostHog's public project token; the host it is sent to is in posthog.yaml
+  POSTHOG_APP_HOST: our own app's host, sent as the app_host label on the Python tiers' events (posthog.yaml)
   PUBLIC_POSTHOG_PROJECT_TOKEN: PostHog's public project token; the host it is sent to is in posthog.yaml
-  OPENROUTER_KEY: read by development scripts as OPENROUTER_API_KEY (openrouter.yaml)
-  PAYLOAD_SECRET: our own website CMS's secret
   PLATFORM_MCP_ADMISSION_TOKEN: a token our own internal route checks
-  QDRANT_READ_ONLY_KEY: our own Qdrant's read-only key
   QDRANT__STORAGE__SNAPSHOTS_CONFIG__S3_CONFIG__ACCESS_KEY: Qdrant's key for our own SeaweedFS
   QDRANT__STORAGE__SNAPSHOTS_CONFIG__S3_CONFIG__SECRET_KEY: Qdrant's key for our own SeaweedFS
   REDACTED_TOKEN: a constant's name, not a variable
@@ -114,41 +180,106 @@ env:
   S3_SECRET_KEY: a key for our own SeaweedFS
   SEAWEED_ACCESS_KEY: a key for our own SeaweedFS
   SEAWEED_SECRET_KEY: a key for our own SeaweedFS
-  SEAWEED_BACKEND_READ_SECRET_KEY: a key for our own SeaweedFS
   SEAWEED_LANGFUSE_ACCESS_KEY: a key for our own SeaweedFS
   SEAWEED_LANGFUSE_SECRET_KEY: a key for our own SeaweedFS
-  SEAWEED_READONLY_ACCESS_KEY: a key for our own SeaweedFS
-  SEAWEED_READONLY_SECRET_KEY: a key for our own SeaweedFS
   SEAWEED_TENANT_ADMIN_ACCESS_KEY: a key for our own SeaweedFS
   SEAWEED_TENANT_ADMIN_SECRET_KEY: a key for our own SeaweedFS
   SECRET_ACCESS_KEY: CNPG's key for our own object store
   SESSION_KEY: agentgateway's session key, in the cluster
   SITE_URL: our own website's address
-  STAGE_SECONDS_KEY: a constant's name, not a variable
   TRACE_CLIENT_ID_HMAC_SECRET: an HMAC key for pseudonyms in our own traces
   TRACE_USER_IDENTITY_HMAC_SECRET: an HMAC key for pseudonyms in our own traces
   WEB_PUSH_VAPID_PRIVATE_KEY: signs our push messages (web-push.yaml); never sent
   WEB_PUSH_VAPID_PUBLIC_KEY: identifies our push messages to the browser's push service (web-push.yaml)
-  NVIDIA_API_KEY: credential_resolution maps the removed NIM host to it; config_validation refuses an llm entry on NIM at boot
-# Every direct runtime dependency of an image says where it talks to. A vendor
-# SDK is in its row's `sdks` (it reaches the vendor's default host with no URL in
-# our code); everything else is here, under the reason it opens no flow of its own.
 packages:
   'no network of its own: UI, parsing, rendering, formatting, validation, crypto':
+    - 'js:@expo-google-fonts/hanken-grotesk'
+    - 'js:source-code-pro'
+    - 'js:source-sans'
+    - 'rs:axum'
+    - 'rs:backon'
+    - 'rs:base64'
+    - 'rs:bpe-openai'
+    - 'rs:bytes'
+    - 'rs:calamine'
+    - 'rs:caseless'
+    - 'rs:clap'
+    - 'rs:csv'
+    - 'rs:encoding_rs'
+    - 'rs:fancy-regex'
+    - 'rs:futures'
+    - 'rs:hayro'
+    - 'rs:hex'
+    - 'rs:httpdate'
+    - 'rs:icu_segmenter'
+    - 'rs:image'
+    - 'rs:jpeg-decoder'
+    - 'rs:jsonschema'
+    - 'py:jsonschema'
+    - 'rs:jsonwebtoken'
+    - 'rs:kamadak-exif'
+    - 'rs:lazy-regex'
+    - 'rs:metrics'
+    - 'rs:metrics-exporter-prometheus'
+    - 'rs:moka'
+    - 'rs:opentelemetry'
+    - 'rs:opentelemetry_sdk'
+    - 'rs:quick-xml'
+    - 'rs:regex'
+    - 'rs:reqwest-ssrf-guard'
+    - 'rs:schemars'
+    - 'rs:secrecy'
+    - 'rs:serde'
+    - 'rs:serde_json'
+    - 'rs:serde_path_to_error'
+    - 'rs:sha2'
+    - 'rs:strum'
+    - 'rs:subtle'
+    - 'rs:text-splitter'
+    - 'rs:thiserror'
+    - 'rs:time'
+    - 'rs:tokio'
+    - 'rs:tower'
+    - 'rs:tower-http'
+    - 'rs:tracing'
+    - 'rs:tracing-subscriber'
+    - 'rs:unicode-normalization'
+    - 'rs:unicode-properties'
+    - 'rs:utoipa'
+    - 'rs:utoipa-axum'
+    - 'rs:uuid'
+    - 'rs:zip'
+    - 'js:compression'
     - 'js:d3-array'
+    - 'js:@tiptap/extension-blockquote'
+    - 'js:@tiptap/extension-code'
+    - 'js:@tiptap/extension-code-block'
+    - 'js:@tiptap/extension-image'
+    - 'js:@tiptap/extension-list'
+    - 'js:@tiptap/extension-table'
+    - 'js:@tiptap/extensions'
+    - 'js:@tiptap/markdown'
+    - 'js:@tiptap/pm'
+    - 'js:@tiptap/react'
+    - 'js:@tiptap/starter-kit'
+    - 'js:@ui-sdk/core'
+    - 'js:@ui-sdk/react'
     - 'js:github-slugger'
     - 'js:micromark'
     - 'js:micromark-extension-gfm'
     - 'js:remark-frontmatter'
     - 'js:remark-mdx'
     - 'js:remark-parse'
+    - 'js:remark-stringify'
     - 'js:safe-regex2'
+    - 'js:tldts'
     - 'js:unified'
     - 'js:@xstate/react'
     - 'js:xstate'
     - 'js:yaml'
     - 'js:graphql'
     - 'js:jose'
+    - 'js:ipaddr.js'
     - 'js:sharp'
     - 'js:@payloadcms/richtext-lexical'
     - 'js:@payloadcms/translations'
@@ -163,6 +294,7 @@ packages:
     - 'js:@citation-js/plugin-ris'
     - 'js:@dagrejs/dagre'
     - 'js:@ifc-lite/data'
+    - 'js:@ifc-lite/drawing-2d'
     - 'js:@ifc-lite/geometry'
     - 'js:@ifc-lite/parser'
     - 'js:@ifc-lite/renderer'
@@ -227,6 +359,7 @@ packages:
     - 'js:remark-gfm'
     - 'js:remark-math'
     - 'js:roughjs'
+    - 'js:saxes'
     - 'js:server-only'
     - 'js:sonner'
     - 'js:structured-headers'
@@ -249,29 +382,50 @@ packages:
     - 'py:lxml'
     - 'py:mail-parser-reply'
     - 'py:matplotlib'
+    - 'py:openpyxl'
     - 'py:pillow'
     - 'py:py3langid'
     - 'py:pydantic'
     - 'py:pygments'
+    - 'py:pypdfium2'
     - 'py:python-dotenv'
     - 'py:python-multipart'
+    - 'py:pyyaml'
     - 'py:regex'
     - 'py:shapely'
+    - 'py:starlette'
     - 'py:striprtf'
+    - 'py:uvicorn'
     - 'py:validators'
+  'the Archicad connector on the office''s computer: Tapir talks to Archicad on that computer, the MCP SDK runs it over stdio, the keychain of the system keeps the sign-in, TLS checks against the trust store of the system; it reaches only our own host':
+    - 'py:certifi'
+    - 'py:keyring'
+    - 'py:mcp'
+    - 'py:tapir-archicad-mcp'
+    - 'py:truststore'
   'assets it would fetch are self-hosted: Excalidraw fonts (EXCALIDRAW_ASSET_PATH), pdf.js cmaps and fonts (public/pdfjs), PDF fonts from local files, Geist from the package':
     - 'js:@excalidraw/excalidraw'
     - 'js:pdfjs-dist'
     - 'js:@react-pdf/renderer'
     - 'js:geist'
+  'served from our own host to sandboxed HTML views (scripts/copy-view-libs.mjs, public/view-libs); opens no flow':
+    - 'js:chart.js'
+    - 'js:d3'
+    - 'js:lucide'
+    - 'js:three'
   'a client that connects only to the address we give it: a service in the cluster (in-cluster.yaml), our own routes, or a host a row names':
+    - 'rs:object_store'
+    - 'rs:opentelemetry-otlp'
+    - 'rs:qdrant-client'
+    - 'rs:redis'
+    - 'rs:reqwest'
+    - 'rs:sqlx'
+    - 'rs:tonic'
     - 'js:@payloadcms/db-postgres'
     - 'js:@payloadcms/storage-s3'
     - 'js:@payloadcms/plugin-mcp'
     - 'js:@astrojs/node'
     - 'js:@a2a-js/sdk'
-    - 'js:@aws-sdk/client-s3'
-    - 'js:@aws-sdk/s3-request-presigner'
     - 'js:@hatchet-dev/typescript-sdk'
     - 'js:@langfuse/client'
     - 'js:@modelcontextprotocol/client'
@@ -287,10 +441,11 @@ packages:
     - 'js:ioredis'
     - 'js:postgres'
     - 'js:rate-limiter-flexible'
+    - 'js:undici'
     - 'js:ws'
     - 'py:asyncpg'
-    - 'py:boto3'
     - 'py:hatchet-sdk'
+    - 'py:httpcore'
     - 'py:httpx'
     - 'py:langfuse'
     - 'py:langgraph-checkpoint-postgres'
@@ -298,6 +453,9 @@ packages:
     - 'py:pyjwt'
     - 'py:redis'
     - 'py:sqlalchemy'
+    - 'py:websockets'
+  'the code runner''s sandbox runtime; its isolates get no network (apps/code-runner/config.capnp)':
+    - 'js:workerd'
   'DNS lookups of a mail sender''s domain (DKIM, DMARC, SPF) through the cluster''s resolver; no message content':
     - 'js:mailauth'
   'the agent runtime and its frameworks: network only through the models and exporters the rows above name':

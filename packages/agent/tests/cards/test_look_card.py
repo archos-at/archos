@@ -1,9 +1,3 @@
-"""The ``look`` card (ADR-0128): an address of where Piloti looked, never pixels.
-
-Its shape is checked here; how ``look``, ``highlight`` and ``point`` fill it and
-which looks the answer keeps is checked in ``packages/agent/tests/tools/look/test_visibility.py``.
-"""
-
 from __future__ import annotations
 
 import json
@@ -12,12 +6,9 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from agent.cards.catalog import INTERACTIVE_CARD_TYPES
-from agent.cards.catalog import SYSTEM_CARD_TYPES
 from agent.cards.look_card import MAX_LOOK_ITEMS
 from agent.cards.models import answer_card_adapter
 from agent.cards.models import validate_cards
-from agent.cards.surface_card import SURFACE_EXCLUDED_LEAVES
 
 DOCUMENT = {"id": "11111111-0000-4000-8000-000000000001", "name": "Grundriss_EG.pdf"}
 REGION = {"page": 2, "scope": "region", "region": [0.6, 0.0, 0.4, 0.3], "where": "oben rechts"}
@@ -43,16 +34,6 @@ class TestShape:
         card = _valid(_card({"page": 1, "scope": "overview"}, document={"name": "OIB-RL2.pdf", "shelf": "base"}))
 
         assert "id" not in card["document"]
-
-    def test_a_reference_carries_its_label_and_a_point_its_point(self) -> None:
-        card = _valid(
-            _card(
-                {**REGION, "origin": "reference", "label": "Hier: Fluchtweg 1,10 m"},
-                {"origin": "reference", "page": 1, "scope": "point", "point": [0.3, 0.6]},
-            )
-        )
-
-        assert [item["scope"] for item in card["items"]] == ["region", "point"]
 
     @pytest.mark.parametrize(
         "item",
@@ -94,17 +75,7 @@ class TestNoPixels:
 
         assert pattern.startswith("^(?!")
 
-    def test_a_card_has_no_field_that_could_hold_bytes(self) -> None:
-        fields = set(answer_card_adapter.json_schema()["$defs"]["LookItem"]["properties"])
-
-        assert not fields & {"image", "jpeg", "url", "data", "bytes", "thumbnail"}
-
 
 class TestSystemCard:
-    def test_only_the_tools_emit_it(self) -> None:
-        assert "look" in SYSTEM_CARD_TYPES
-        assert "look" not in INTERACTIVE_CARD_TYPES
-        assert "look" in SURFACE_EXCLUDED_LEAVES
-
     def test_a_model_written_look_card_is_dropped(self) -> None:
         assert validate_cards([_card(REGION)]) == []

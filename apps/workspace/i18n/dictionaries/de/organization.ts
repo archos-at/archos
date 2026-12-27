@@ -1,51 +1,60 @@
 import type { en } from '../en'
 
-/** The organization management page (admin). */
 export const organization: typeof en.organization = {
   title: 'Organisation',
   subtitle: 'Verwalten Sie Ihre Organisation, ihre Mitglieder und Zugriffe.',
   loading: 'Organisation wird geladen…',
   memberSubtitle: 'Ihr Verbrauch und Ihre Organisation auf einen Blick.',
-  backToApp: 'Zurück zu den Projekten',
+  backToApp: 'Zurück zum Chat',
   nav: {
     label: 'Organisationsbereiche',
     overview: 'Übersicht',
     access: 'Personen & Zugriff',
-    models: 'Modelle',
+    cad: 'Archicad & Rechner',
+    models: 'Künstliche Intelligenz',
+    connectors: 'Konnektoren',
     budgets: 'Nutzung & Budgets',
     storage: 'Speicher',
     screening: 'Sensible Daten',
+    design: 'Erscheinungsbild',
     quarantine: 'Quarantäne',
     downloads: 'Download-Protokoll',
-    compliance: 'Compliance',
-    enterprise: 'Enterprise',
+    compliance: 'Änderungsprotokoll',
+    enterprise: 'Anmeldung & Anbindung',
   },
-  /** Seitentitel der Bereichsrouten — eine Überschrift pro Route, nicht pro Karte. */
   sections: {
     overview: {
       title: 'Übersicht',
       subtitle:
-        'Ihre Organisation auf einen Blick — Name, Domains, Mitglieder und die {productName}-Einstellungen, die für alle darin gelten.',
+        'Die Angaben zu Ihrem Büro und die {productName}-Einstellungen, die für alle darin gelten.',
     },
     access: {
       title: 'Personen & Zugriff',
       subtitle:
         'Wer in der Organisation ist, welche Rolle die Einzelnen haben und was diese Rolle erlaubt.',
     },
+    cad: {
+      title: 'Archicad & Rechner',
+      subtitle: 'Wie {productName} in Archicad ins Büro kommt, welche Rechner verbunden sind und was kopiert wird.',
+    },
     models: {
-      title: 'Modelle',
+      title: 'Künstliche Intelligenz',
       subtitle:
-        'Mit welchem Modell jeder Teil des Agenten arbeitet — und ob dafür der Plattformschlüssel oder Ihr eigener verwendet wird.',
+        'Welches KI-Modell welche Arbeit macht, und ob sie über {productName} bezahlt wird oder über ein eigenes Konto Ihres Büros beim KI-Anbieter.',
+    },
+    connectors: {
+      title: 'Konnektoren',
+      subtitle: 'Mit welchen Diensten {productName} für alle im Büro arbeiten darf, und ob Mitglieder eigene hinzufügen dürfen.',
     },
     budgets: {
       title: 'Nutzung & Budgets',
       subtitle:
-        'LLM-Ausgaben im Verhältnis zu den Limits, gegen die sie geprüft werden. Administratoren sehen die gesamte Organisation, alle anderen ihren eigenen Verbrauch.',
+        'Was Ihr Büro je Modell verbraucht hat und welche Limits vor jeder Anfrage geprüft werden.',
     },
     storage: {
       title: 'Speicher',
       subtitle:
-        'Wie viel Dokumentenspeicher diese Organisation belegt und welches Kontingent ihn begrenzt.',
+        'Wie viel Platz Ihre Dokumente belegen und wie viel Ihr Büro belegen darf.',
     },
     screening: {
       title: 'Sensible Daten',
@@ -59,31 +68,30 @@ export const organization: typeof en.organization = {
     downloads: {
       title: 'Download-Protokoll',
       subtitle:
-        'Wer welches Dokument heruntergeladen hat und wer eines in einem Ordner mit eigener Zugriffsliste geöffnet hat. Befristet aufbewahrt, nur für Sicherheit und Nachvollziehbarkeit.',
+        'Wer welches Dokument heruntergeladen und wer eines in einem Ordner mit eigener Zugriffsliste geöffnet hat.',
     },
     compliance: {
-      title: 'Compliance',
+      title: 'Änderungsprotokoll',
       subtitle:
-        'Der Audit-Trail jeder privilegierten Änderung, dazu Legal Holds und Löschungen, mit denen Sie für Ihre Daten geradestehen.',
+        'Wer was an Einstellungen, Budgets und Aufbewahrungssperren Ihres Büros geändert hat.',
     },
     enterprise: {
-      title: 'Enterprise',
+      title: 'Anmeldung & Anbindung',
       subtitle:
-        'SSO, Directory Sync, Domain-Verifizierung und Audit-Log-Streaming — die WorkOS-Steuerung, die nur Administratoren berühren dürfen.',
+        'Anmeldung mit dem Bürokonto (Single Sign-on), Abgleich mit Ihrem Personenverzeichnis, eigene Domains und die Weitergabe des Änderungsprotokolls. Außerdem können Sie nicht gelesene Dateien erneut lesen lassen. Nur Administratoren können das ändern.',
+      subtitleWithoutConnections:
+        'Hier können Sie nicht gelesene Dateien erneut lesen lassen. Die Anmeldung mit dem Bürokonto, der Abgleich mit Ihrem Personenverzeichnis und eigene Domains lassen sich mit Ihrem Konto nicht einstellen.',
+      subtitleWithoutReingest:
+        'Anmeldung mit dem Bürokonto (Single Sign-on), Abgleich mit Ihrem Personenverzeichnis, eigene Domains und die Weitergabe des Änderungsprotokolls. Nur Administratoren können das ändern.',
+      subtitleNothingToSet:
+        'Die Anmeldung mit dem Bürokonto, der Abgleich mit Ihrem Personenverzeichnis und eigene Domains lassen sich mit Ihrem Konto nicht einstellen.',
     },
   },
-  /**
-   * Organisation -> Download-Protokoll (ADR-0088): wer welches Dokument
-   * heruntergeladen hat, und wer eines in einem Ordner mit eigener
-   * Zugriffsliste geöffnet hat. Personenbezogene Daten über Mitarbeitende:
-   * Die Seite sagt, wozu sie dient, wie lange sie aufbewahrt wird und dass
-   * ihr Lesen selbst protokolliert wird.
-   */
   downloadLog: {
     purpose:
-      'Dieses Protokoll dient der Sicherheit und der Nachvollziehbarkeit: Es zeigt, wer ein Dokument heruntergeladen oder in einem Ordner mit eigener Zugriffsliste geöffnet hat. Es ist keine Auswertung der Tätigkeit und wird nicht zur Beurteilung von Personen verwendet.',
+      'Dieses Protokoll dient der Sicherheit und der Nachvollziehbarkeit. Es ist keine Auswertung der Tätigkeit und wird nicht zur Beurteilung von Personen verwendet.',
     retention: 'Einträge werden {days} Tage aufbewahrt und danach automatisch gelöscht.',
-    readRecorded: 'Jedes Lesen dieser Seite wird im Audit-Log festgehalten: wer nachgesehen hat und mit welchen Filtern.',
+    readRecorded: 'Jedes Lesen dieser Seite wird im Änderungsprotokoll festgehalten: wer nachgesehen hat und mit welchen Filtern.',
     filters: {
       label: 'Download-Protokoll filtern',
       person: 'Person',
@@ -108,7 +116,7 @@ export const organization: typeof en.organization = {
     access: { download: 'Download', open: 'Geöffnet' },
     columns: { when: 'Wann', person: 'Person', action: 'Was', document: 'Dokument', place: 'Wo' },
     place: {
-      officeShelf: 'Büroablage',
+      officeShelf: 'Bürobibliothek',
       session: 'Chat-Anhang',
       project: 'Projekt',
       root: 'Projektebene',
@@ -139,9 +147,7 @@ export const organization: typeof en.organization = {
       error: 'Die Aufbewahrung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
     },
   },
-  /** Personen & Zugriff: Mitgliederverzeichnis, Rollenkatalog, Berechtigungsübersicht. */
   access: {
-    /** Accessible name of the sub-tab strip when it is wider than the screen. */
     tabsScrollable: 'Bereiche, seitlich scrollbar',
     people: {
       title: 'Personen',
@@ -151,6 +157,7 @@ export const organization: typeof en.organization = {
       columnRole: 'Rolle',
       columnStatus: 'Status',
       noRole: 'Keine Rolle',
+      status: { active: 'aktiv', inactive: 'inaktiv', pending: 'eingeladen' },
       empty: 'Dieser Organisation ist noch niemand beigetreten.',
       loadError:
         'Das Mitgliederverzeichnis konnte gerade nicht geladen werden. Rollen lassen sich unten trotzdem ändern.',
@@ -158,12 +165,10 @@ export const organization: typeof en.organization = {
     roles: {
       title: 'Rollen',
       description: 'Die Rollen, die diese Organisation vergeben kann, und was jede davon freischaltet.',
-      // Singular/Plural wählt hier die Komponente. Neue gezählte Strings
-      // schreiben stattdessen einen Plural-Block (siehe `i18n/translate.ts`).
       permissionCountOne: '1 Berechtigung',
       permissionCountOther: '{count} Berechtigungen',
       platformNotice:
-        'Nur für Plattform-Personal. Diese Rollen liegen in der Organisation „GRID Platform“ und können hier nicht vergeben werden.',
+        'Nur für Plattform-Personal. Diese Rollen liegen in der Plattform-Organisation und können hier nicht vergeben werden.',
     },
     permissions: {
       title: 'Berechtigungen',
@@ -186,10 +191,6 @@ export const organization: typeof en.organization = {
         'Für die Verwaltung von Personen und Rollen wird die Berechtigung „Personen und Rollen verwalten“ benötigt. Ein Organisations-Admin kann sie vergeben.',
     },
   },
-  /**
-   * Personen & Zugriff → Eigene Rollen (ADR-0087): Rollen, die ein Büro in
-   * WorkOS anlegt und im Reiter „Personen“ zuweist.
-   */
   customRoles: {
     title: 'Eigene Rollen',
     description:
@@ -250,7 +251,6 @@ export const organization: typeof en.organization = {
         'Diese Rolle hat noch jemand. Geben Sie diesen Personen zuerst im Reiter „Personen“ eine andere Rolle.',
       error: 'Die Rolle konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.',
     },
-    /** Eine Bezeichnung und eine Zeile je Organisationsberechtigung, Schlüssel = Slug nach `org:`, `:` als `_`. */
     permission: {
       settings_manage: {
         name: 'Organisationseinstellungen verwalten',
@@ -259,18 +259,22 @@ export const organization: typeof en.organization = {
       models_manage: { name: 'KI-Modelle verwalten', hint: 'Mit welchem Modell jeder Teil von {productName} arbeitet.' },
       budgets_manage: { name: 'Budgets verwalten', hint: 'Ausgabenlimits und Verbrauch der ganzen Organisation.' },
       compliance_manage: { name: 'Compliance verwalten', hint: 'Legal Holds und Löschungen.' },
-      audit_view: { name: 'Audit-Log ansehen', hint: 'Das Protokoll jeder privilegierten Änderung.' },
+      audit_view: { name: 'Änderungsprotokoll ansehen', hint: 'Das Protokoll jeder privilegierten Änderung.' },
       downloads_view: {
         name: 'Download-Protokoll ansehen',
         hint: 'Wer welches Dokument heruntergeladen hat. Das Lesen wird selbst protokolliert.',
       },
       office_shelf_manage: {
-        name: 'Büroablage verwalten',
-        hint: 'Dokumente in der Büroablage hochladen, löschen und neu einlesen. Lesen dürfen alle.',
+        name: 'Bürobibliothek verwalten',
+        hint: 'Dateien und Ordner in der Bürobibliothek hochladen, löschen und neu einlesen. Lesen und Seiten schreiben dürfen alle.',
       },
       skills_manage: {
         name: 'Skills verwalten',
         hint: 'Skills des Büros schreiben, ändern und löschen. Verwenden dürfen sie alle.',
+      },
+      design_systems_manage: {
+        name: 'Erscheinungsbild verwalten',
+        hint: 'Das Erscheinungsbild der Dateien des Büros anlegen, ändern und löschen. Es gilt für alle.',
       },
       projects_create: { name: 'Projekte anlegen', hint: 'Neue Projekte beginnen.' },
       projects_administer: {
@@ -284,8 +288,6 @@ export const organization: typeof en.organization = {
     },
   },
   overview: {
-    title: 'Übersicht',
-    description: 'Ihre Organisation auf einen Blick.',
     name: 'Name',
     id: 'Organisations-ID',
     domains: 'Domains',
@@ -306,9 +308,9 @@ export const organization: typeof en.organization = {
   },
   settings: {
     title: 'Organisationseinstellungen',
-    description: '{productName}-spezifische Einstellungen für Ihre Organisation.',
+    description: 'Gelten für alle in Ihrem Büro.',
     displayName: 'Anzeigename',
-    displayNameHint: 'Wird innerhalb von {productName} angezeigt. Leer lassen, um den WorkOS-Organisationsnamen zu verwenden.',
+    displayNameHint: 'Wird innerhalb von {productName} angezeigt. Leer lassen, um den Namen zu verwenden, unter dem Ihr Büro angelegt wurde.',
     displayNamePlaceholder: 'z. B. Acme Architektur GmbH',
     defaultLocale: 'Standardsprache für neue Mitglieder',
     defaultLocaleHint: 'Neue Mitglieder starten in dieser Sprache, bis sie ihre eigene wählen.',
@@ -324,12 +326,6 @@ export const organization: typeof en.organization = {
     saveError: 'Die Organisationseinstellungen konnten nicht gespeichert werden. Bitte versuchen Sie es erneut.',
     loadError: 'Die Organisationseinstellungen konnten gerade nicht geladen werden. Bitte laden Sie die Seite neu.',
   },
-  /**
-   * Organisation → Anweisungen: der Anweisungsblock, unter dem jede Antwort
-   * dieser Organisation geschrieben wird. Der Hinweis nennt die Grenze
-   * ausdrücklich, weil sie der Punkt ist: stehende Vorlieben zu Form, Fokus und
-   * Ablauf — keine Regel, die Piloti aushebelt, und kein normativer Wert.
-   */
   instructions: {
     title: 'Anweisungen',
     description:
@@ -350,8 +346,39 @@ export const organization: typeof en.organization = {
     loadError: 'Die Anweisungen konnten gerade nicht geladen werden. Bitte laden Sie die Seite neu.',
   },
   members: {
-    title: 'Mitglieder',
-    description: 'Laden Sie Personen ein, weisen Sie Rollen zu und verwalten Sie den Zugriff.',
+    title: 'Rolle ändern, entfernen, Einladung zurückziehen',
+    description: 'Die Liste darunter gibt es nur auf Englisch. Zum Entfernen klicken Sie in der Zeile der Person ganz rechts auf „⋯“ und dann auf „Remove user“. Erst das rote „Remove“ im nächsten Fenster entfernt sie, sofort und endgültig. „Cancel“ bricht ab. Im selben Menü ändert „Edit role“ die Rolle, und bei einer offenen Einladung zieht „Revoke invitation“ sie zurück.',
+  },
+  invite: {
+    title: 'Kolleginnen und Kollegen einladen',
+    description: 'Die Person bekommt eine Mail mit einem Link und ist nach der Anmeldung in Ihrem Büro. Projekte öffnen Sie ihr danach in den Projekteinstellungen unter „Mitglieder“.',
+    email: 'E-Mail-Adresse',
+    emailPlaceholder: 'name@ihr-buero.at',
+    emailInvalid: 'Geben Sie eine gültige E-Mail-Adresse ein.',
+    role: 'Rolle im Büro',
+    rolePlaceholder: 'Rolle wählen',
+    roleMissing: 'Wählen Sie eine Rolle.',
+    roles: {
+      member: 'Mitglied',
+      admin: 'Administrator',
+      'org-auditor': 'Prüfung (nur Änderungsprotokoll)',
+      'org-billing-admin': 'Budgets',
+      'org-compliance-officer': 'Compliance',
+      'org-knowledge-manager': 'Bürobibliothek',
+      'org-user-admin': 'Personen und Rollen',
+    },
+    submit: 'Einladung senden',
+    sent: 'Einladung an {email} gesendet.',
+    open: 'Eingeladen, noch nicht beigetreten',
+    openLine: '{role} · gültig bis {date}',
+    errors: {
+      'already-member': 'Diese Person ist schon in Ihrem Büro.',
+      'already-invited': 'An diese Adresse ist schon eine Einladung offen.',
+      'unknown-role': 'Diese Rolle gibt es in Ihrem Büro nicht mehr. Laden Sie die Seite neu.',
+      'role-exceeds-own': 'Sie können nur Rollen vergeben, deren Rechte Sie selbst haben.',
+      failed: 'Die Einladung wurde nicht gesendet. Bitte versuchen Sie es erneut.',
+      loadFailed: 'Offene Einladungen konnten nicht geladen werden.',
+    },
   },
   advanced: {
     title: 'Erweitert',
@@ -362,16 +389,16 @@ export const organization: typeof en.organization = {
     directoryDescription: 'Mitglieder automatisch aus Ihrem Verzeichnis bereitstellen und entfernen.',
     domains: 'Domain-Verifizierung',
     domainsDescription: 'Verifizieren Sie Domains, die Ihrer Organisation gehören.',
-    auditLogs: 'Audit-Log-Streaming',
-    auditLogsDescription: 'Streamen Sie Audit-Ereignisse an Ihr SIEM oder Ihren Logging-Anbieter.',
+    auditLogs: 'Weitergabe des Änderungsprotokolls',
+    auditLogsDescription: 'Geben Sie die Einträge des Änderungsprotokolls laufend an Ihre Sicherheits- oder Protokollsoftware weiter.',
     reingestFailed: {
-      title: 'Fehlgeschlagene Erfassungen erneut lesen',
+      title: 'Nicht gelesene Dateien erneut lesen',
       description:
-        'Liest jede Datei erneut, die nicht gelesen werden konnte. Was bereits funktioniert, bleibt unangetastet.',
-      action: 'Fehlgeschlagene Erfassungen erneut lesen',
-      busy: 'Wird erneut gelesen.',
-      started: 'Die erneute Lesung läuft im Hintergrund und setzt sich nach einem Neustart fort.',
-      failed: 'Die erneute Lesung konnte nicht gestartet werden. Bitte versuchen Sie es erneut.',
+        '{productName} versucht jede Datei erneut, die nicht gelesen werden konnte. Gelesene Dateien bleiben, wie sie sind.',
+      action: 'Nicht gelesene Dateien erneut lesen',
+      busy: 'Wird gestartet…',
+      started: '{productName} liest die Dateien im Hintergrund erneut.',
+      failed: 'Die Dateien konnten nicht erneut gelesen werden. Bitte versuchen Sie es noch einmal.',
     },
   },
   notAdmin: {
@@ -380,11 +407,27 @@ export const organization: typeof en.organization = {
       'Nur Organisations-Administratoren können die Organisation verwalten. Wenden Sie sich an einen Administrator, wenn Sie Zugriff benötigen.',
   },
   models: {
-    title: 'KI-Modellkonfiguration',
+    title: 'Verwendete Modelle',
     description:
-      'Wählen Sie, mit welchem OpenRouter-Modell jede Agentengruppe arbeitet. Änderungen gelten sofort für neue Chats; jeder Speichervorgang erzeugt eine neue Version, zu der Sie zurückkehren können.',
+      'Eine Änderung gilt sofort für neue Chats. Jedes Speichern ergibt eine Version, zu der Sie zurückkehren können.',
+    groups: {
+      agent: {
+        label: 'Antworten im Chat',
+        description: 'Beantwortet Fragen, schlägt dafür in Unterlagen, Vorschriften und im Web nach und liest ein neues Projekt ein.',
+      },
+      small: {
+        label: 'Hilfsarbeiten',
+        description: 'Kurze Arbeiten rund um jede Antwort: Suche vorbereiten und ordnen, Antwort prüfen, Folgefragen, Zitate berichtigen, Notizen und Zusammenfassungen von Dokumenten.',
+      },
+      vision: {
+        label: 'Bilder und Pläne',
+        description: 'Liest Bilder und Zeichnungen wie Grundrisse, Schnitte und Ansichten: beschreiben, Text erkennen, genau hinsehen, Planstände vergleichen.',
+      },
+    },
     defaultModel: 'Plattform-Standard',
     defaultBadge: 'Standard',
+    maker: 'Von {company}, {country}',
+    makerWithoutCountry: 'Von {company}',
     overrideBadge: 'Override',
     discard: 'Änderungen verwerfen',
     unsavedChanges: 'Ungespeicherte Änderungen — als neue Version speichern oder verwerfen.',
@@ -416,47 +459,43 @@ export const organization: typeof en.organization = {
     byokCatalogHint:
       'Ihr Organisationsschlüssel ({provider}) ist aktiv: Die Auswahl zeigt die Modelle, die IHR Provider-Konto anbietet, und der gesamte Traffic wird darüber abgerechnet. Wird der Schlüssel entfernt, gilt wieder der Plattformkatalog.',
     pickerLoadError: 'Die Modellliste konnte nicht geladen werden.',
-    saveErrorZdrUnavailable:
-      'Die Zero-Data-Retention-Liste konnte nicht geladen werden; die Modelle ließen sich daher nicht prüfen. Es wurde nichts gespeichert – bitte versuchen Sie es gleich noch einmal.',
-    zdrTitle: 'Zero Data Retention',
-    /** Phone-only toggle on the long zero-data-retention paragraph. */
-    zdrHintMore: 'Mehr anzeigen',
-    zdrHintLess: 'Weniger anzeigen',
-    zdrHint:
-      'Standardmäßig aktiv. Jede Anfrage, die {productName} für Ihre Organisation über OpenRouter an ein KI-Modell sendet, geht ausschließlich an Endpunkte, die weder Prompts noch Antworten speichern: Chat- und Rechercheantworten, Rückfragen, das Lesen von Dokumenten beim Hochladen (Beschreibungen von Zeichnungen, Texterkennung, Embeddings, Zusammenfassungen, Klassifizierung), das Reranking von Suchergebnissen, Titel und Zusammenfassungen von Chats, Konsistenzprüfungen und Skill-Prüfungen. Kann die Einstellung nicht gelesen werden, gilt die Beschränkung trotzdem, und nur Modelle mit einem solchen Endpunkt sind auswählbar. Wo ein Modell in der EU betrieben wird, wird dieser Standort bevorzugt. Nicht erfasst: Websuchanfragen gehen an den Websuche-Anbieter (Tavily), der kein Modellanbieter ist.',
+    saveErrorZdrUnavailable: 'Die Liste der Anbieter, die nichts speichern, ließ sich nicht laden; die Modelle ließen sich daher nicht prüfen. Es wurde nichts gespeichert. Bitte versuchen Sie es gleich noch einmal.',
+    zdrTitle: 'KI-Anbieter speichern nichts',
+    zdrHint: 'Fragen, Dokumente und Antworten Ihres Büros gehen nur an Anbieter, die nichts davon speichern oder zum Trainieren verwenden. Standardmäßig an.',
+    zdrDetails: 'Was genau?',
+    zdrDetailsTitle: 'Was „KI-Anbieter speichern nichts“ genau heißt',
+    zdrDetailsWho: 'Jede Anfrage, die {productName} für Ihr Büro über OpenRouter an ein KI-Modell schickt, geht nur an Anbieter, die weder die Anfrage noch die Antwort speichern (Zero Data Retention).',
+    zdrDetailsWhat: 'Das gilt für alles: Antworten im Chat und bei Recherchen, Rückfragen, das Lesen hochgeladener Dokumente (Zeichnungen beschreiben, Text erkennen, Suchindex, Zusammenfassungen, Einordnen), das Sortieren von Suchergebnissen, Titel und Zusammenfassungen von Chats, Prüfungen auf Widersprüche und von Skills.',
+    zdrDetailsFallback: 'Lässt sich die Einstellung nicht lesen, gilt sie trotzdem, und auswählbar sind nur Modelle bei solchen Anbietern. Wird ein Modell in der EU betrieben, geht die Anfrage bevorzugt dorthin.',
+    zdrDetailsExcept: 'Nicht erfasst: Suchanfragen im Web gehen an den Suchanbieter Tavily, der kein KI-Modell betreibt.',
     zdrNotApplicable:
       'Der eigene {provider}-Schlüssel Ihrer Organisation ist aktiv; Anfragen gehen daher direkt an diesen Anbieter und nicht über OpenRouter. Ob dort Daten gespeichert werden, regelt Ihr Vertrag mit {provider}; {productName} kann das nicht durchsetzen. Ihre gespeicherte Einstellung bleibt erhalten und gilt wieder, sobald Sie zum Plattformschlüssel oder zu einem OpenRouter-Schlüssel wechseln.',
-    zdrError: 'Zero Data Retention konnte nicht geändert werden. Bitte versuchen Sie es erneut.',
-    zdrErrorForbidden:
-      'Sie können Zero Data Retention nicht ändern: Dafür brauchen Sie die Berechtigung „KI-Modelle verwalten“, und die Modellkonfiguration muss für Ihre Organisation freigeschaltet sein.',
-    zdrDisableTitle: 'Zero Data Retention deaktivieren?',
-    zdrDisableDescription:
-      'Ohne Zero Data Retention dürfen die Modellanbieter hinter OpenRouter die Prompts, hochgeladenen Dokumente, Zeichnungen und Antworten Ihrer Organisation speichern und – je nach Anbieter – zum Training ihrer Modelle verwenden. Das gilt ab der nächsten Anfrage für alle Mitglieder Ihrer Organisation.',
-    zdrDisableAcknowledge:
-      'Mir ist bewusst, dass Prompts, Dokumente, Zeichnungen und Antworten dieser Organisation dann von Modellanbietern gespeichert und zum Training verwendet werden können.',
-    zdrDisableConfirm: 'Zero Data Retention deaktivieren',
-    zdrOffTitle: 'Zero Data Retention ist deaktiviert',
-    zdrOffBody:
-      'Die Modellanbieter hinter OpenRouter dürfen Prompts, Dokumente, Zeichnungen und Antworten Ihrer Organisation speichern und – je nach Anbieter – zum Training verwenden. Sie können die Einstellung oben jederzeit ohne Bestätigung wieder aktivieren.',
-    zdrBlockedSummary:
-      '{count, plural, one {# Funktion kann} other {# Funktionen können}} mit dem aktuellen Modell nicht unter Zero Data Retention laufen. Siehe die markierten Zeilen unten.',
-    zdrBlockedNotZdr:
-      '{model} ({source}) hat keinen Zero-Data-Retention-Endpunkt. Anfragen für diese Funktion werden abgelehnt, bis Sie hier ein ZDR-fähiges Modell wählen.',
-    zdrBlockedCapability:
-      '{model} ({source}) hat zwar Zero-Data-Retention-Endpunkte, aber keiner unterstützt, was diese Funktion benötigt. Anfragen für diese Funktion werden abgelehnt, bis Sie hier ein anderes Modell wählen.',
+    zdrError: 'Die Einstellung ließ sich nicht ändern. Bitte versuchen Sie es erneut.',
+    zdrErrorForbidden: 'Sie können das nicht ändern: Dafür brauchen Sie die Berechtigung „KI-Modelle verwalten“, und die Modellkonfiguration muss für Ihre Organisation freigeschaltet sein.',
+    zdrDisableTitle: 'Speichern bei KI-Anbietern erlauben?',
+    zdrDisableDescription: 'Dann dürfen die Anbieter hinter OpenRouter die Fragen, hochgeladenen Dokumente, Zeichnungen und Antworten Ihres Büros speichern und je nach Anbieter zum Trainieren ihrer Modelle verwenden. Das gilt ab der nächsten Anfrage für alle in Ihrem Büro.',
+    zdrDisableAcknowledge: 'Mir ist bewusst, dass Fragen, Dokumente, Zeichnungen und Antworten dieses Büros dann von KI-Anbietern gespeichert und zum Trainieren verwendet werden können.',
+    zdrDisableConfirm: 'Speichern erlauben',
+    zdrBlockedNotZdr: '{model} ({source}) gibt es bei keinem Anbieter, der nichts speichert. Anfragen für diese Funktion werden abgelehnt, bis Sie hier ein anderes Modell wählen.',
+    zdrBlockedCapability: '{model} ({source}) gibt es zwar bei Anbietern, die nichts speichern, aber keiner kann, was diese Funktion braucht. Anfragen dafür werden abgelehnt, bis Sie hier ein anderes Modell wählen.',
     zdrSource: {
       org: 'Ihre Auswahl',
       platform: 'Plattform-Standard',
       workflow: 'Workflow-Konfiguration',
     },
-    zdrCoverageUnknown:
-      'Die Zero-Data-Retention-Liste konnte nicht geladen werden; ob das Modell jeder Funktion einen ZDR-Endpunkt hat, ist daher unbekannt. Anfragen bleiben auf ZDR-Endpunkte beschränkt; Anfragen ohne passenden Endpunkt werden abgelehnt.',
-    zdrUnresolved:
-      'Das Standardmodell dieser Funktion konnte nicht ermittelt werden; ob es einen Zero-Data-Retention-Endpunkt hat, ist unbekannt.',
-    zdrListUnavailable:
-      'Die Zero-Data-Retention-Liste konnte nicht geladen werden; deshalb kann gerade kein Modell angeboten werden. Bitte versuchen Sie es gleich noch einmal.',
-    noZdrResults: 'Kein Modell mit Zero-Data-Retention-Endpunkt passt zu Ihrer Suche.',
-    noZdrMark: 'Kein Zero-Data-Retention-Endpunkt',
+    keeping: {
+      met: 'Die KI-Anbieter behalten nichts von Ihrem Büro. Fragen, Dokumente und Antworten werden dort nicht gespeichert und nicht zum Trainieren verwendet, bei jedem Modell, das Ihr Büro nutzt.',
+      refused: 'Die KI-Anbieter behalten nichts von Ihrem Büro. Deshalb {count, plural, one {ist {models} gesperrt: Dieses Modell gibt} other {sind {models} gesperrt: Diese Modelle gibt}} es nur bei Anbietern, die Daten behalten können. Fragen dafür werden abgelehnt, bis Ihr Büro ein anderes Modell wählt.',
+      refusedUnnamed: 'Die KI-Anbieter behalten nichts von Ihrem Büro. Deshalb {count, plural, one {ist ein Modell Ihres Büros gesperrt: Dieses Modell gibt} other {sind # Modelle Ihres Büros gesperrt: Diese Modelle gibt}} es nur bei Anbietern, die Daten behalten können. Fragen dafür werden abgelehnt, bis Ihr Büro ein anderes Modell wählt.',
+      modelsUnchecked: 'Die KI-Anbieter behalten nichts von Ihrem Büro: Jede Frage geht nur an Anbieter, die nichts speichern. Ob es jedes Modell Ihres Büros bei einem solchen Anbieter gibt, lässt sich gerade nicht prüfen. Für ein Modell, das es dort nicht gibt, werden Fragen abgelehnt.',
+      keyUnchecked: 'Ob die KI-Anbieter etwas von Ihrem Büro behalten, lässt sich gerade nicht sicher sagen. Über {productName} geht jede Frage nur an Anbieter, die nichts speichern. Ob Ihr Büro stattdessen einen eigenen Zugang zu einem KI-Anbieter nutzt, lässt sich gerade nicht lesen; über einen eigenen Zugang entscheidet das der Anbieter.',
+      allowed: 'Die KI-Anbieter dürfen behalten, was Ihr Büro ihnen schickt: Fragen, Dokumente und Antworten dürfen sie speichern und je nach Anbieter zum Trainieren verwenden. So hat es Ihr Büro eingestellt.',
+      unenforceable: 'Ob die KI-Anbieter etwas von Ihrem Büro behalten, regelt Ihr Vertrag mit dem Anbieter: Ihr Büro verlangt, dass nichts gespeichert wird, nutzt aber einen eigenen Zugang direkt beim KI-Anbieter, und dort lässt sich das nicht durchsetzen. Die Fragen werden beantwortet.',
+    },
+    zdrUnresolved: 'Das Standardmodell dieser Funktion ließ sich nicht ermitteln; ob es bei einem Anbieter läuft, der nichts speichert, ist unbekannt.',
+    zdrListUnavailable: 'Die Liste der Anbieter, die nichts speichern, ließ sich nicht laden; deshalb kann gerade kein Modell angeboten werden. Bitte versuchen Sie es gleich noch einmal.',
+    noZdrResults: 'Kein Modell bei einem Anbieter, der nichts speichert, passt zu Ihrer Suche.',
+    noZdrMark: 'Bei keinem Anbieter, der nichts speichert',
     rejection: {
       unknown_group: 'Diese Funktion gibt es nicht mehr.',
       not_in_catalog: '{model} ist nicht im Modellkatalog.',
@@ -473,7 +512,7 @@ export const organization: typeof en.organization = {
   byok: {
     title: 'LLM-API-Schlüssel (BYOK)',
     description:
-      'Bringen Sie Ihren eigenen LLM-Provider-Schlüssel mit: Research-Traffic wird über Ihr Provider-Konto abgerechnet und der Schlüssel pro Organisation verschlüsselt in WorkOS Vault abgelegt. Schlüssel werden vor der Aktivierung live geprüft; Rotation und Widerruf werden auditiert.',
+      'Bringen Sie Ihren eigenen LLM-Provider-Schlüssel mit: Research-Traffic wird über Ihr Provider-Konto abgerechnet und der Schlüssel pro Organisation verschlüsselt in WorkOS Vault abgelegt. Schlüssel werden vor der Aktivierung live geprüft; Jeder Wechsel und Widerruf wird im Änderungsprotokoll festgehalten.',
     loading: 'Zugangsdaten werden geladen…',
     loadError: 'Die LLM-Zugangsdaten konnten nicht geladen werden.',
     noCredential: 'Kein Organisationsschlüssel verbunden — {productName} nutzt den Plattformschlüssel.',
@@ -509,8 +548,6 @@ export const organization: typeof en.organization = {
     },
     label: 'Bezeichnung',
     labelPlaceholder: 'z. B. Firmen-OpenRouter-Konto',
-    // Labels for the BYOK key field, not a key. detect-secrets matches on the
-    // `apiKey` identifier regardless of the value being German UI copy.
     apiKey: 'API-Schlüssel', // pragma: allowlist secret
     apiKeyPlaceholder: 'sk-…', // pragma: allowlist secret
     apiKeyHint:
@@ -532,31 +569,21 @@ export const organization: typeof en.organization = {
     history: 'Schlüsselverlauf',
     revokedOn: 'erstellt {date}',
   },
-  /** Speicher: belegte Bytes im Verhältnis zum Kontingent, das Uploads stoppt. */
   storage: {
-    title: 'Dokumentenspeicher',
-    description:
-      'Jedes hochgeladene Dokument wird aufbewahrt, damit es erneut gelesen, neu eingebettet und geprüft werden kann. Das Kontingent verhindert, dass eine Organisation den gemeinsamen Speicher füllt.',
     used: 'Belegt',
     ofQuota: '{used} von {quota}',
     noQuota: '{used} belegt (kein Kontingent)',
     overQuota: 'Kontingent erreicht — neue Uploads werden abgelehnt, bis Platz frei wird',
     nearQuota: 'Fast voll — neue Uploads werden bald abgelehnt',
     projectDocuments: 'Projektdokumente',
-    officeShelfDocuments: 'Büroablage',
-    /** Count-neutral: wird auch bei genau einem Dokument gerendert. */
+    officeShelfDocuments: 'Bürobibliothek',
     documentCount: 'Dokumente: {count}',
-    /** Die Obergrenze je Datei, nur lesend; `size` kommt mit Einheit. */
     maxFileSize: 'Max. Dateigröße je Upload',
     setByPlatform:
       'Ihr Speicherkontingent und die maximale Dateigröße werden von {productName} festgelegt. Wenden Sie sich an den Support, wenn Sie mehr benötigen.',
     loadError: 'Speichernutzung konnte nicht geladen werden.',
   },
   budgets: {
-    title: 'Verbrauch & Budgets',
-    description:
-      'Verbrauch pro Modell im Verhältnis zu Ihren Organisationslimits. Jede Anfrage wird während der Ausführung erfasst; Limits werden vor jeder Anfrage durchgesetzt.',
-    memberTitle: 'Ihr Verbrauch',
     memberDescription:
       'Ihr eigener Verbrauch im Verhältnis zu Ihren Organisationslimits. Ist ein Budget aufgebraucht, wird der Chat pausiert, bis eine Administratorin oder ein Administrator das Limit erhöht.',
     today: 'Heute',
@@ -568,10 +595,17 @@ export const organization: typeof en.organization = {
     unitCredits: 'Punkte',
     unitTokens: 'Tokens',
     ownKeyNote:
-      'Ihre Organisation arbeitet mit einem eigenen Anbieterschlüssel. Der Verbrauch wird in Tokens auf Ihrer eigenen Rechnung gezählt; {productName} berechnet dafür keine Punkte.',
+      'Ihre Organisation nutzt ein eigenes Konto beim KI-Anbieter. Der Verbrauch wird in Tokens auf Ihrer eigenen Rechnung gezählt; {productName} berechnet dafür keine Punkte.',
     overLimit: 'Budget ausgeschöpft — neue Anfragen werden blockiert',
+    workTitle: 'Laufende Arbeit',
+    ingestTitle: 'Einlesen von Unterlagen',
+    ingestNote:
+      'Das Einlesen hochgeladener Unterlagen zählt nicht gegen Tages- und Monatslimit. Es hat ein eigenes Kontingent pro Monat, das für das ganze Büro gilt.',
+    ingestNoteExplicit:
+      'Das Einlesen hochgeladener Unterlagen zählt nicht gegen Tages- und Monatslimit. Es hat ein eigenes Kontingent pro Monat, das für das ganze Büro gilt und für Ihr Büro eigens festgelegt ist.',
+    ingestOverLimit: 'Kontingent ausgeschöpft — neue Unterlagen werden gespeichert, aber erst nach einer Erhöhung gelesen',
     legendTitle: 'Verbrauch nach Modell',
-    legendEmpty: 'In diesem Zeitraum wurde noch keine LLM-Nutzung erfasst.',
+    legendEmpty: 'In diesem Zeitraum wurde nichts verbraucht.',
     trendTitle: 'Letzte 30 Tage',
     trendEmpty: 'In den letzten 30 Tagen wurde keine Nutzung erfasst.',
     otherModels: 'Weitere Modelle',
@@ -584,7 +618,7 @@ export const organization: typeof en.organization = {
     dailyLimit: 'Tageslimit ({unit})',
     monthlyLimit: 'Monatslimit ({unit})',
     noLimitPlaceholder: 'Kein Limit',
-    limitInvalid: 'Eine Zahl ab 0 eingeben oder leer lassen für kein Limit.',
+    limitInvalid: 'Eine Zahl von 0 bis 99.999.999 eingeben oder leer lassen für kein Limit.',
     saveLimits: 'Limits speichern',
     limitsSaved: 'Budgetlimits gespeichert',
     limitsRejected: 'Die Limits wurden nicht gespeichert: Ein Betrag liegt außerhalb dessen, was erlaubt ist.',
@@ -619,13 +653,32 @@ export const organization: typeof en.organization = {
     loadError: 'Die Verbrauchsdaten konnten nicht geladen werden.',
   },
   audit: {
-    title: 'Audit-Logs',
+    title: 'Protokoll der Änderungen',
     description:
-      'Jede privilegierte Änderung — Budgets, Modellkonfiguration, Einstellungen, Legal Holds — wird im WorkOS-Audit-Trail Ihrer Organisation erfasst. Der Viewer öffnet sich in einem neuen Tab und kann Ereignisse exportieren.',
-    open: 'Audit-Logs ansehen',
-    error: 'Der Audit-Log-Viewer konnte nicht geöffnet werden.',
+      'Änderungen an Budgets, KI-Modellen, Einstellungen und Aufbewahrungssperren werden aufgezeichnet. Das Protokoll öffnet sich in einem neuen Tab und lässt sich dort exportieren.',
+    open: 'Protokoll ansehen',
+    error: 'Das Protokoll konnte nicht geöffnet werden.',
   },
-  /** Sensible Daten → „Inhalte aus gelöschten Ordnern" (ADR-0088). */
+  confidentialRelease: {
+    title: 'Freigabe vertraulicher Inhalte',
+    description:
+      'Ein Entwurf, der auf eingeschränkten Ordnern oder anderen Projekten beruht, lässt sich auch dort ablegen, wo nicht alle diese Quellen lesen dürfen: Wer ablegt, sieht die Quellen und bestätigt, dass der Entwurf nichts Vertrauliches enthält. Jede Freigabe steht im Änderungsprotokoll.',
+    label: 'Freigabe vertraulicher Inhalte verbieten',
+    hint: 'Eingeschaltet bleibt so ein Entwurf dort, wo seine Quellen es erlauben, und niemand kann ihn freigeben.',
+    saved: 'Gespeichert.',
+    saveError: 'Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+    readOnly: 'Nur Organisations-Admins können das ändern.',
+  },
+  memberConnectors: {
+    title: 'Eigene Konnektoren der Mitglieder',
+    description:
+      'Mitglieder können Dienste mit einem MCP-Server selbst verbinden. {productName} verwendet sie nur für die Person, die den Konnektor hinzugefügt hat. Sie bestätigt, dass sie dafür verantwortlich ist.',
+    label: 'Mitglieder dürfen eigene Konnektoren hinzufügen',
+    hint: 'Wenn das ausgeschaltet ist, sind schon hinzugefügte Konnektoren pausiert. Konnektoren, die das Büro für alle hinzufügt, bleiben.',
+    saved: 'Gespeichert.',
+    saveError: 'Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
+    readOnly: 'Nur Organisations-Admins können das ändern.',
+  },
   deletedFolderContent: {
     title: 'Inhalte aus gelöschten Ordnern',
     description:
@@ -646,10 +699,8 @@ export const organization: typeof en.organization = {
       'Wie lange abgeleitete Inhalte bleiben, nachdem ihre Quelle gelöscht ist, entscheidet Ihre Organisation hier.',
     saved: 'Gespeichert.',
     saveError: 'Die Einstellung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
-    loadError: 'Die Einstellung konnte nicht geladen werden.',
     readOnly: 'Nur Organisations-Admins können das ändern.',
   },
-  /** Sensible Daten: die Liste, gegen die Piloti jeden Upload prüft (ADR-0086). */
   screening: {
     title: 'Prüfliste',
     description:
@@ -694,15 +745,15 @@ export const organization: typeof en.organization = {
     readOnly: 'Ändern können diese Listen nur Personen mit der Berechtigung „Organisationseinstellungen verwalten“.',
     loadError: 'Die Listen konnten gerade nicht geladen werden.',
   },
-  /** Quarantäne: Dateien, die die Inhaltsprüfung zurückgehalten hat (ADR-0086). */
   quarantine: {
     listLabel: 'Zurückgehaltene Dateien',
     empty: 'Nichts wartet auf Prüfung',
     emptyHint:
       'Hält die Inhaltsprüfung eine Datei zurück, erscheint sie hier. Sie sehen die Dateien, die Sie prüfen dürfen.',
+    more: 'Es sind mehr Dateien zurückgehalten, als diese Liste zeigt. Die nächsten rücken nach, sobald Sie entscheiden.',
     whereProject: 'Projekt {name}',
     whereProjectUnknown: 'Ein Projekt',
-    whereOfficeShelf: 'Büroablage',
+    whereOfficeShelf: 'Bürobibliothek',
     whereSession: 'Chat-Anhang',
     noReason: 'Kein Grund gespeichert. Öffnen Sie die Datei, um selbst zu prüfen.',
     unscreened:
@@ -713,7 +764,10 @@ export const organization: typeof en.organization = {
     releaseTitle: '„{name}“ zulassen?',
     releaseDescription:
       '{productName} liest die Datei dann wie jeden anderen Upload: Sprachmodelle sehen ihren Inhalt, und die Suche findet sie. Ihre Entscheidung wird mit Ihrem Namen protokolliert.',
+    releaseMailDescription:
+      'Danach sehen alle die E-Mail, die auf den Ordner zugreifen können. {productName} liest sie nicht. Ihre Entscheidung wird mit Ihrem Namen protokolliert.',
     released: '„{name}“ ist zugelassen und wird gelesen.',
+    releasedMail: '„{name}“ ist freigegeben.',
     releaseError: 'Die Datei konnte nicht zugelassen werden. Bitte versuchen Sie es erneut.',
     changed: 'Jemand hat diese Datei schon bearbeitet. Die Liste ist jetzt aktuell.',
     delete: 'Löschen',
@@ -723,8 +777,6 @@ export const organization: typeof en.organization = {
     deleteError: 'Die Datei konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.',
     deleteErrorSession: 'Einen Chat-Anhang können nur Personen löschen, die an diesem Chat beteiligt sind.',
     loadError: 'Die Quarantäne konnte gerade nicht geladen werden.',
-    // Mehrfachauswahl: mehrere zurückgehaltene Dateien auf einmal zulassen oder
-    // löschen, etwa alle, die nur wegen einer vermeintlichen Kartennummer warten.
     selectRow: '„{name}“ auswählen',
     selectAll: 'Alle angezeigten auswählen',
     selected: '{count} ausgewählt',
@@ -741,8 +793,6 @@ export const organization: typeof en.organization = {
     someFailed:
       '{count, plural, one {Über eine Datei ließ sich nicht entscheiden. Sie bleibt ausgewählt.} other {Über # Dateien ließ sich nicht entscheiden. Sie bleiben ausgewählt.}}',
     decideError: 'Die Entscheidung konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
-    // Mit den Regeln von heute erneut prüfen: die Prüfung wurde verbessert oder
-    // das Büro hat seine Liste geändert. Gibt nichts frei, was die Regeln halten.
     recheck: 'Erneut prüfen',
     recheckHint:
       'Prüft die Dateien noch einmal mit den heute geltenden Regeln. Was nicht mehr anschlägt, liest {productName} wie jeden Upload; was weiterhin anschlägt, kommt hierher zurück.',
@@ -761,58 +811,10 @@ export const organization: typeof en.organization = {
       unscreened: 'Nicht geprüft',
     },
   },
-  /** What Piloti learned about the office's conventions, to confirm or decline (ADR-0129). */
   baseKnowledge: {
-    title: 'Grundlagen des Büros',
-    description: 'Normen, Kommentare und Weisungen, die Ihr Büro besitzt. {productName} antwortet nur für Ihr Büro aus ihnen, nennt Ausgabe und letzte Prüfung und warnt, wenn die Prüfung zu alt ist.',
-    add: 'Aus der Büroablage erfassen',
-    upload: 'Datei hochladen',
-    uploadHint: 'Für eine gekaufte Norm: Die Datei wird abgelegt, ihr Text erst nach Ihrer Bestätigung gelesen.',
-    pick: 'Dokument wählen',
-    noCandidates: 'Alle Dokumente der Büroablage sind bereits erfasst, oder sie ist leer.',
-    propose: 'Vorschlag erstellen',
-    proposed: 'Vorschlag',
-    proposedHint: 'Vorgeschlagen aus dem Dateinamen. Den Text liest {productName} erst, wenn Sie bestätigen.',
-    confirm: 'Bestätigen',
-    attest: 'Unsere Lizenz deckt die Nutzung durch alle im Büro.',
-    attestAi: 'Unsere Lizenz deckt auch die Verarbeitung durch die gehosteten KI-Dienste (Indexieren, Lesen, Zitieren).',
-    metadataOnly: 'Nur Metadaten',
-    metadataOnlyHint: 'Der Text wird nicht verwendet: {productName} nennt die Norm und ihre Ausgabe, liest und zitiert sie aber nicht.',
-    allowAi: 'Lizenz deckt KI-Verarbeitung',
-    check: 'Als aktuell geprüft',
-    remove: 'Entfernen',
-    removeConfirm: 'Dokument und Grundlage entfernen? {productName} zitiert es danach nicht mehr.',
-    checkedAt: 'Zuletzt geprüft {date}',
-    neverChecked: 'Noch nie geprüft',
-    overdue: 'Prüfung überfällig',
-    edition: 'Ausgabe {label}',
-    licensed: 'Lizenziert',
-    appliesIn: 'Gilt in {territories}',
-    addressedTo: 'Weisung von {authorities}',
-    empty: 'Noch keine Grundlagen erfasst. Wählen Sie ein Dokument aus der Büroablage.',
-    loadError: 'Die Grundlagen konnten nicht geladen werden.',
-    saveError: 'Das konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.',
-    field: {
-      kind: 'Art',
-      designation: 'Bezeichnung',
-      title: 'Titel',
-      editionLabel: 'Ausgabe',
-      territoryIds: 'Geltungsbereich (ISO, z. B. AT-9)',
-      authority: 'Behörde (für Weisungen)',
-      licenceClass: 'Lizenz',
-    },
-    kind: {
-      technical_standard: 'Norm',
-      guideline: 'Richtlinie',
-      commentary: 'Kommentar',
-      authority_directive: 'Weisung',
-      statute: 'Gesetz',
-    },
-    licence: {
-      licensed: 'Lizenziert (gekauft)',
-      public_restricted: 'Öffentlich, eingeschränkt',
-      public_open: 'Öffentlich, frei',
-    },
+    title: 'Normen & Richtlinien',
+    description: 'Die Normen, Kommentare und Weisungen Ihres Büros liegen in der Bürobibliothek unter Normen & Richtlinien. Dort laden Sie sie hoch, ordnen sie in Themen, bestätigen und prüfen sie. {productName} antwortet nur für Ihr Büro aus ihnen.',
+    open: 'Normen & Richtlinien öffnen',
   },
   officeConventions: {
     title: 'Was {productName} über das Büro gelernt hat',

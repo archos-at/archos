@@ -1,0 +1,8 @@
+---
+# area: answers
+# date: 2026-12-16
+fixes:
+  - >
+    When a search finds more than fits at once, {productName} now reads the rest
+    of it back instead of failing and searching again, and the Herleitung no
+    longer lists that rereading as a step of its own.

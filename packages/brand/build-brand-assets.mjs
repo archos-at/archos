@@ -48,6 +48,7 @@ const brandRoot = dirname(fileURLToPath(import.meta.url))
 const repoRoot = resolve(brandRoot, '../..')
 const siteRoot = resolve(repoRoot, 'apps/website')
 const uiRoot = resolve(repoRoot, 'apps/workspace')
+const setupArt = resolve(repoRoot, 'apps/archicad-addon/installer/windows/art')
 const MASTER = resolve(brandRoot, 'mark.svg')
 const LOGO_FONT = resolve(brandRoot, 'fonts/Switzer-Semibold.woff2')
 
@@ -88,7 +89,6 @@ const logoFont = fontkit.openSync(LOGO_FONT)
 /** Cap height in em, measured on the outlines (the font's OS/2 value is the design's, 0.723). */
 const CAP = logoFont.layout('H').glyphs[0].path.bbox.maxY / logoFont.unitsPerEm
 
-// ── The icon ────────────────────────────────────────────────────────────────
 /**
  * A 96-unit tile, at two sizes of the glyph:
  * - the launcher icons (manifest, home screen, 180 px and up) keep the
@@ -154,7 +154,6 @@ const masterSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${TILE} 
 </svg>
 `
 
-// ── The share card ──────────────────────────────────────────────────────────
 /**
  * 1200 x 630, the stacked lockup (brand-basis.md, "Logo"): the wordmark, and the
  * tagline below it at the gap X, left-aligned, with at least X of clear space
@@ -165,7 +164,6 @@ function shareCard() {
   const word = name.toLocaleUpperCase('de')
   /** The right edge of `text`'s ink per unit of font size. */
   const reach = (text, opts = {}) => outline(logoFont, text, { size: 1, ...opts }).ink.right
-  // 136 px, or smaller for a longer name: the word keeps its clear space X to the right edge.
   const wordSize = Math.min(136, (W - left) / (reach(word, { tracking: TRACKING }) + CAP))
   const x = wordSize * CAP
   const claimSize = Math.min(52, (W - left - x) / reach(tagline))
@@ -183,8 +181,14 @@ function shareCard() {
 `
 }
 
-// ── Check ───────────────────────────────────────────────────────────────────
 const named = namedMark(masterSvg, name)
+
+function setupWordmark() {
+  const word = name.toLocaleUpperCase('de')
+  const { ink } = outline(logoFont, word, { size: 100, tracking: TRACKING })
+  return `${outline(logoFont, word, { size: 100, x: -ink.left, y: -ink.top, tracking: TRACKING }).d}\n`
+}
+const SETUP_WORDMARK = resolve(setupArt, 'wordmark.txt')
 
 if (process.argv.includes('--check')) {
   const problems = []
@@ -198,6 +202,7 @@ if (process.argv.includes('--check')) {
     const text = readFileSync(path, 'utf8')
     if (withInlineGlyph(text, path) !== text) problems.push(`${path} does not draw the master's glyph.`)
   }
+  if (readFileSync(SETUP_WORDMARK, 'utf8') !== setupWordmark()) problems.push(`${SETUP_WORDMARK} is not the wordmark.`)
   for (const p of problems) console.error(p)
   if (problems.length) {
     console.error('Run node packages/brand/build-brand-assets.mjs.')
@@ -207,7 +212,6 @@ if (process.argv.includes('--check')) {
   process.exit(0)
 }
 
-// ── Rasters ─────────────────────────────────────────────────────────────────
 const sharp = createRequire(resolve(siteRoot, 'package.json'))('sharp')
 
 /** The glyph at the clear-space size X on a tile; `radius` 0 is full bleed, for launchers and iOS that cut their own shape. */
@@ -252,9 +256,6 @@ function write(path, data) {
 }
 
 const favicon = ico(await Promise.all([16, 32, 48].map(async (size) => ({ size, data: await png(named, size) }))))
-// iOS rounds the corners itself and paints transparency black, so the touch
-// icon is full-bleed and opaque. The maskable icon is the dark variant: ink
-// ground, warm-white glyph, well inside the 80% safe circle a launcher crops to.
 const touch = await sharp(await png(launcher(PAPER, INK, 0), 180)).flatten({ background: PAPER }).png().toBuffer()
 const manifestIcons = {
   'icons/icon-192.png': await png(launcher(PAPER, INK, RADIUS), 192),
@@ -263,7 +264,22 @@ const manifestIcons = {
 }
 const card = await sharp(Buffer.from(shareCard())).png({ compressionLevel: 9 }).toBuffer()
 
+const lowerLeftOfInstaller = (mark) =>
+  sharp({ create: { width: 160, height: 160, channels: 4, background: '#0000' } })
+    .composite([{ input: mark, left: 48, top: 0 }])
+    .withMetadata({ density: 144 })
+    .png({ compressionLevel: 9 })
+    .toBuffer()
+
+const setupIcon = ico(
+  await Promise.all([16, 24, 32, 48, 64, 256].map(async (size) => ({ size, data: await png(launcher(INK, PAPER, RADIUS), size) })))
+)
+
 write(MASTER, masterSvg)
+write(SETUP_WORDMARK, setupWordmark())
+write(resolve(setupArt, 'setup.ico'), setupIcon)
+for (const [file, ground, letter] of [['background', INK, PAPER], ['background-dark', PAPER, INK]])
+  write(resolve(setupArt, `../../macos/art/${file}.png`), await lowerLeftOfInstaller(await png(launcher(ground, letter, RADIUS), 112)))
 for (const path of SVG_COPIES) write(path, named)
 write(resolve(siteRoot, 'public/favicon.ico'), favicon)
 write(resolve(siteRoot, 'public/apple-touch-icon.png'), touch)

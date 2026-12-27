@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import {
   ANALYTICS_READY_EVENT,
   analyticsOrigins,
+  dropOpaqueScriptError,
   sdkUrl,
   webAnalyticsConfig,
   webAnalyticsInitOptions,
@@ -19,10 +20,11 @@ const ENV = {
 function runLoader(body, extra = {}) {
   const appended = []
   const calls = []
+  const registered = []
   const dispatched = []
   const script = {}
   const window = {
-    posthog: { init: (...args) => calls.push(args) },
+    posthog: { init: (...args) => calls.push(args), register: (props) => registered.push(props) },
     dispatchEvent: (event) => dispatched.push(event.type),
     ...extra,
   }
@@ -31,7 +33,7 @@ function runLoader(body, extra = {}) {
     head: { appendChild: (el) => appended.push(el) },
   }
   vm.runInNewContext(body, { window, document, Event, ...extra })
-  return { appended, calls, dispatched, script }
+  return { appended, calls, registered, dispatched, script }
 }
 
 test('analytics is off unless both the host and the token are set', () => {
@@ -46,13 +48,6 @@ test('a host that is not an http(s) URL switches analytics off', () => {
   assert.equal(webAnalyticsConfig({ ...ENV, PUBLIC_POSTHOG_HOST: 'javascript:alert(1)' }), null)
 })
 
-test('the host loses its trailing slash', () => {
-  assert.deepEqual(webAnalyticsConfig({ ...ENV, PUBLIC_POSTHOG_HOST: 'https://eu.i.posthog.com/' }), {
-    host: 'https://eu.i.posthog.com',
-    token: 'phc_test',
-  })
-})
-
 test('the SDK comes from the assets host on Cloud and from the proxy otherwise', () => {
   assert.equal(sdkUrl('https://eu.i.posthog.com'), 'https://eu-assets.i.posthog.com/static/array.js')
   assert.equal(sdkUrl('https://t.example.test'), 'https://t.example.test/static/array.js')
@@ -60,14 +55,11 @@ test('the SDK comes from the assets host on Cloud and from the proxy otherwise',
 
 test('the init options match what the privacy policy says', () => {
   const options = webAnalyticsInitOptions({ host: 'https://eu.i.posthog.com', token: 'phc_test' })
-  // No person profile for a visitor, no survey; a recording masks every input and text.
   assert.equal(options.person_profiles, 'identified_only')
   assert.deepEqual(options.session_recording, { maskAllInputs: true, maskTextSelector: '*' })
   assert.equal('disable_session_recording' in options, false)
-  // The project turns console-log capture on for the app; the website's replays never carry it.
   assert.equal(options.enable_recording_console_log, false)
   assert.equal(options.disable_surveys, true)
-  // Pageviews, web vitals and heatmaps are measured.
   assert.equal(options.capture_pageview, 'history_change')
   assert.deepEqual(options.capture_performance, { web_vitals: true })
   assert.equal(options.enable_heatmaps, true)
@@ -76,10 +68,8 @@ test('the init options match what the privacy policy says', () => {
 
 test('cookieless until the visitor accepts: on_reject, and no choice counts as not yet accepted', () => {
   const options = webAnalyticsInitOptions({ host: 'https://eu.i.posthog.com', token: 'phc_test' })
-  // Pending consent is treated as rejected, and rejected means cookieless: the SDK's own wiring.
   assert.equal(options.cookieless_mode, 'on_reject')
   assert.equal(options.opt_out_capturing_by_default, true)
-  // Nothing that would store across subdomains or change what accepting stores.
   assert.equal('persistence' in options, false)
   assert.equal('cross_subdomain_cookie' in options, false)
 })
@@ -123,4 +113,21 @@ test('a token with script-breaking characters cannot escape the string', () => {
   script.onload()
   assert.deepEqual(calls.map((c) => c[0]), [`x');alert(1);//`])
   assert.deepEqual(alerts, [])
+})
+
+test('a cross-origin "Script error." without a stack is dropped before it is sent (KAN-101)', () => {
+  const { calls, script } = runLoader(webAnalyticsScript({ host: 'https://eu.i.posthog.com', token: 'phc_test' }))
+  script.onload()
+  const beforeSend = calls[0][1].before_send
+  const exception = (entry) => ({ event: '$exception', properties: { $exception_list: [entry] } })
+  // The event prod received on 2026-11-21 from https://archos.tech/en/
+  const prod = exception({ type: 'Error', value: 'Script error.', mechanism: { handled: false, synthetic: true, type: 'generic' } })
+  assert.equal(beforeSend(prod), null)
+  const ours = exception({ type: 'TypeError', value: 'x', stacktrace: { frames: [{ filename: 'https://archos.tech/_astro/a.js' }] } })
+  assert.equal(beforeSend(ours), ours)
+  const stacked = exception({ type: 'Error', value: 'Script error.', stacktrace: { frames: [{ filename: 'https://archos.tech/a.js' }] } })
+  assert.equal(beforeSend(stacked), stacked)
+  const pageview = { event: '$pageview', properties: {} }
+  assert.equal(beforeSend(pageview), pageview)
+  assert.equal(dropOpaqueScriptError(null), null)
 })

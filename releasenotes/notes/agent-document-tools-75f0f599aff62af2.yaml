@@ -1,0 +1,10 @@
+---
+# area: agents
+# date: 2026-12-16
+improvements:
+  - >
+    An agent you connect to ARCHOS now lists, reads, finds, uploads and changes
+    documents with eight tools instead of more than fifty: document-update renames,
+    moves, tags, archives, deletes and restores a document, and document-read reads
+    a text file, a drawing or a building model. It finds them more often when you
+    ask in German, and the tools it used before still work.

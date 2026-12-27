@@ -1,24 +1,8 @@
-/**
- * The PDF viewer's own atoms: the sheet a page is drawn on, and the small copy
- * of it the page rail shows.
- *
- * One sheet for every place a page appears — the page itself, the page-shaped
- * placeholder it arrives into, the thumbnail — so the three cannot drift apart
- * on the first token retune. A page is paper in both themes: the stage around
- * it carries the theme, the sheet stays white, the way a printed page on a
- * dark desk is still white.
- */
-
 import type { ComponentProps, JSX } from 'react'
 import { forwardRef } from 'react'
 import { FOCUS_RING } from '@/components/ui/focus-ring'
 import { cn } from '@/lib/utils'
 
-/**
- * A raised sheet of paper: white, a soft shadow and a hairline, with the
- * hairline promoted to ink under `prefers-contrast: more`, where a sheet that
- * only a shadow separates from a pale stage disappears.
- */
 export const PageSheet = forwardRef<HTMLDivElement, ComponentProps<'div'>>(function PageSheet(
   { className, ...props },
   ref,
@@ -36,26 +20,21 @@ export const PageSheet = forwardRef<HTMLDivElement, ComponentProps<'div'>>(funct
   )
 })
 
-/**
- * One entry in the page rail: a button holding a small sheet and its number.
- * The current page wears an ink ring around its sheet — the same ink as focus,
- * held off the sheet by a gap so the two never read as one — and its number
- * goes to full ink.
- */
 export function PageThumbnailButton({
   current,
   number,
+  name,
   className,
   children,
   ...props
-}: ComponentProps<'button'> & { current: boolean; number: number }): JSX.Element {
+}: ComponentProps<'button'> & { current: boolean; number: number; name?: string }): JSX.Element {
   return (
     <button
       type="button"
       aria-current={current ? 'page' : undefined}
       className={cn(
-        'group/thumb flex w-full shrink-0 flex-col items-center gap-1 rounded-md p-1.5 outline-none',
-        'hover:bg-accent/60 transition-colors duration-quick ease-out',
+        'group/thumb flex w-full shrink-0 flex-col items-center gap-1 rounded-md p-1.5',
+        'hover:bg-hover transition-colors duration-quick ease-out',
         FOCUS_RING,
         className,
       )}
@@ -72,11 +51,11 @@ export function PageThumbnailButton({
       <span
         aria-hidden
         className={cn(
-          'text-[11px] leading-none tabular-nums',
+          'max-w-full truncate text-[11px] tabular-nums',
           current ? 'text-foreground font-medium' : 'text-muted-foreground contrast-more:text-foreground',
         )}
       >
-        {number}
+        {name ? `${number} ${name}` : number}
       </span>
     </button>
   )

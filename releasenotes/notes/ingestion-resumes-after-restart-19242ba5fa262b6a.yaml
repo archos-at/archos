@@ -1,4 +1,6 @@
 ---
+# area: documents
+# date: 2026-10-07
 fixes:
   - >
     Documents that were being processed while Piloti was updated now resume

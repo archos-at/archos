@@ -1,23 +1,9 @@
-/**
- * The one visibility predicate over `documents` (ADR-0086, amended 2026-10-08).
- *
- * A person's upload is held back from its upload until its screening passes:
- * only its uploader and the quarantine's reviewers may see it, list it, probe
- * its name, read its bytes, open its model or change it. Three rounds of repair
- * found reader after reader that forgot a `status = 'quarantined'` check
- * (the overview, the name probes, the IFC list, document roles, the sharing
- * registry, the version workflow, delete and move, the status read, the agent's
- * version read). The status was a fact every reader had to remember. Now the
- * reader is an argument every query takes, and this function is the one place
- * it becomes SQL. `document-visibility.spec.ts` fails for a query over the
- * table that does not compose it, unless its allowlist says why that query
- * must see every row.
- */
-
 import 'server-only'
-import { and, eq, inArray, isNotNull, isNull, ne, not, notInArray, or, sql, type SQL } from 'drizzle-orm'
+import { and, eq, inArray, isNull, ne, notInArray, or, sql, type SQL } from 'drizzle-orm'
 import { documents } from '@/lib/db/schema/documents'
+import { isNotTrue } from '@/lib/db/predicates'
 import { IN_FLIGHT_DOCUMENT_STATUSES, columnStatuses } from './document-status'
+import { NAMESPACED_AGENT_PRODUCERS } from './agent-namespace'
 import {
   SCREENING_PASSED_OUTCOMES,
   UNSCREENED_SETTLED_STATUSES,
@@ -30,52 +16,44 @@ export {
   memberReader,
   REVIEWER_READER,
   SCREENED_ONLY,
+  screenedFor,
   type DocumentReader,
   type InternalDocumentRead,
   type ShelfReader,
 } from './document-reader'
 
-/**
- * `hasPassedScreening` (`./document-reader`) as SQL. Two-valued on purpose: an
- * `IN` over a NULL verdict is NULL, not false, and `heldAtRest` negates this.
- */
 function passedScreening(): SQL {
   return and(
     ne(documents.status, 'quarantined'),
+    sql`${documents.screenedHash} IS NOT DISTINCT FROM ${documents.contentHash}`,
     or(
       ne(documents.authoredBy, 'user'),
-      and(
-        // The verdict judged the bytes the row holds now (migration 0123).
-        sql`${documents.screenedHash} IS NOT DISTINCT FROM ${documents.contentHash}`,
-        or(
-          and(isNotNull(documents.screeningOutcome), inArray(documents.screeningOutcome, [...SCREENING_PASSED_OUTCOMES])),
-          and(isNull(documents.screeningOutcome), inArray(documents.status, [...UNSCREENED_SETTLED_STATUSES])),
-        ),
-      ),
+      inArray(documents.screeningOutcome, [...SCREENING_PASSED_OUTCOMES]),
+      and(isNull(documents.screeningOutcome), inArray(documents.status, [...UNSCREENED_SETTLED_STATUSES])),
     ),
   ) as SQL
 }
 
-/**
- * `isHeldAtRest` (`./document-reader`) as SQL: the rows the reviewers' queue
- * lists and a release may take, whether the gate quarantined them or never
- * reached a verdict on them.
- */
 export function heldAtRest(): SQL {
-  return and(not(passedScreening()), notInArray(documents.status, columnStatuses(IN_FLIGHT_DOCUMENT_STATUSES))) as SQL
+  return and(isNotTrue(passedScreening()), notInArray(documents.status, columnStatuses(IN_FLIGHT_DOCUMENT_STATUSES))) as SQL
 }
 
-/** A held row this shelf reader may still see: one they uploaded, or any when they review. */
 function heldRowFor(reader: ShelfReader): SQL {
   return reader.kind === 'reviewer' ? sql`true` : eq(documents.createdBy, reader.userId)
 }
 
-/**
- * The rows of `documents` this reader may see, as a predicate to AND into a
- * query's WHERE. `undefined` for a reader who sees every row (a reviewer, an
- * internal read), which `and()` drops.
- */
 export function documentVisibleTo(reader: DocumentReader): SQL | undefined {
+  const screened = screenedRowsFor(reader)
+  if (reader.kind === 'internal') return screened
+  return and(onlyOwnPersonalRows(reader), screened)
+}
+
+function onlyOwnPersonalRows(reader: Exclude<DocumentReader, { kind: 'internal' }>): SQL {
+  const owner = 'userId' in reader ? reader.userId : null
+  return (owner ? or(ne(documents.scope, 'personal'), eq(documents.ownerUserId, owner)) : ne(documents.scope, 'personal')) as SQL
+}
+
+function screenedRowsFor(reader: DocumentReader): SQL | undefined {
   switch (reader.kind) {
     case 'internal':
     case 'reviewer':
@@ -100,4 +78,9 @@ export function documentVisibleTo(reader: DocumentReader): SQL | undefined {
     case 'screened-only':
       return passedScreening()
   }
+}
+
+/** The rows `uniq_documents_live_name_per_collection` keeps one name each for: a name lookup that reads fewer misses the row an insert then collides with. */
+export function underLiveNameIndex(): SQL {
+  return or(eq(documents.authoredBy, 'user'), inArray(documents.authoredByProducer, [...NAMESPACED_AGENT_PRODUCERS])) as SQL
 }

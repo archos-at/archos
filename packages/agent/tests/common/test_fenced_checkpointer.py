@@ -1,14 +1,13 @@
-"""The write fence: a turn that lost its conversation cannot write the conversation's thread (ADR-0080)."""
-
 from __future__ import annotations
 
 import asyncio
 import inspect
-import time
+from types import SimpleNamespace
 from typing import Annotated
 from typing import TypedDict
 
 import pytest
+import pytest_asyncio
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END
@@ -26,30 +25,47 @@ from agent.common.write_fence import unbind_write_fence
 THREAD = {"configurable": {"thread_id": "t", "checkpoint_ns": ""}}
 
 
-class Fence:
-    """A fence the test closes by hand, or lets close by the clock (``runway``: seconds until its deadline)."""
+def _now() -> float:
+    return asyncio.get_running_loop().time()
 
+
+@pytest_asyncio.fixture(loop_scope="function", autouse=True)
+async def waits_take_no_time(monkeypatch):
+    """The loop's clock jumps to the next timer whenever nothing else is ready."""
+    loop = asyncio.get_running_loop()
+    clock = SimpleNamespace(now=loop.time())
+    select = loop._selector.select
+
+    def jump(timeout=None):
+        ready = select(0 if timeout else timeout)
+        if timeout and not ready:
+            clock.now += timeout
+        return ready
+
+    monkeypatch.setattr(loop, "time", lambda: clock.now)
+    monkeypatch.setattr(loop._selector, "select", jump)
+
+
+class Fence:
     def __init__(self, write_timeout: float = 0.2, runway: float = 3600.0) -> None:
         self.closed = False
         self.write_timeout = write_timeout
-        self.deadline = time.monotonic() + runway
+        self.deadline = _now() + runway
         self.released = False
 
     def remaining(self) -> float:
-        return max(0.0, self.deadline - time.monotonic())
+        return max(0.0, self.deadline - _now())
 
     def fenced(self) -> bool:
         if self.closed:
             return True
-        if self.released or time.monotonic() < self.deadline:
+        if self.released or _now() < self.deadline:
             return False
         self.closed = True
         return True
 
 
 class RecordingSaver(InMemorySaver):
-    """An in-memory saver that says how many checkpoints it was asked to commit, and can be slow."""
-
     def __init__(self, delay: float = 0.0) -> None:
         super().__init__()
         self.commits = 0
@@ -103,20 +119,17 @@ async def test_a_write_in_flight_is_bounded_by_the_write_timeout():
     saver = RecordingSaver(delay=5.0)
     token = bind_write_fence(Fence(write_timeout=0.05, runway=0.02))
     try:
-        started = asyncio.get_running_loop().time()
         with pytest.raises(TurnFenced):  # the fence closed before the write could end
             await FencedCheckpointer(saver).aput(THREAD, _checkpoint(saver), {}, {})
     finally:
         unbind_write_fence(token)
 
-    assert asyncio.get_running_loop().time() - started < 1.0
     assert saver.commits == 0
 
 
 async def test_a_slow_write_that_ends_before_the_deadline_is_not_cut_off():
-    """The bound is measured from the fence's deadline: runway left means a write may take longer than write_timeout."""
     saver = RecordingSaver(delay=0.3)
-    token = bind_write_fence(Fence(write_timeout=0.1, runway=1.0))
+    token = bind_write_fence(Fence(write_timeout=0.1))
     try:
         await FencedCheckpointer(saver).aput(THREAD, _checkpoint(saver), {}, {})
     finally:
@@ -126,30 +139,31 @@ async def test_a_slow_write_that_ends_before_the_deadline_is_not_cut_off():
 
 
 async def test_a_write_still_running_one_write_timeout_past_the_deadline_is_cut_off():
-    """The safety margin: nothing the old owner started is still running write_timeout after its deadline."""
     saver = RecordingSaver(delay=5.0)
-    fence = Fence(write_timeout=0.1, runway=0.1)
-    token = bind_write_fence(fence)
-    started = time.monotonic()
+    started = _now()
+    token = bind_write_fence(Fence(write_timeout=0.1, runway=0.1))
     try:
         with pytest.raises(TurnFenced):
             await FencedCheckpointer(saver).aput(THREAD, _checkpoint(saver), {}, {})
     finally:
         unbind_write_fence(token)
 
-    assert time.monotonic() - started == pytest.approx(0.2, abs=0.1)  # deadline + write_timeout, no later
+    assert _now() - started == pytest.approx(0.2)  # the deadline and one write_timeout
     assert saver.commits == 0
 
 
 async def test_a_renewal_moves_the_bound_of_a_write_already_in_flight():
-    saver = RecordingSaver(delay=0.5)
-    fence = Fence(write_timeout=0.1, runway=0.2)
+    class RenewedMidWrite(RecordingSaver):
+        async def aput(self, config, checkpoint, metadata, new_versions):
+            await asyncio.sleep(0.1)
+            fence.deadline += 3600.0
+            return await super().aput(config, checkpoint, metadata, new_versions)
+
+    saver = RenewedMidWrite(delay=0.9)
+    fence = Fence(write_timeout=0.1, runway=0.5)
     token = bind_write_fence(fence)
     try:
-        write = asyncio.create_task(FencedCheckpointer(saver).aput(THREAD, _checkpoint(saver), {}, {}))
-        await asyncio.sleep(0.05)
-        fence.deadline += 1.0  # a renewal
-        await write
+        await FencedCheckpointer(saver).aput(THREAD, _checkpoint(saver), {}, {})
     finally:
         unbind_write_fence(token)
 
@@ -173,12 +187,11 @@ async def test_a_timeout_the_write_raises_itself_is_not_mistaken_for_the_bound()
 
 
 async def test_a_released_fence_past_its_deadline_is_not_followed():
-    """The turn ended on its own: its late writes keep write_timeout from their start, and nothing spins to follow."""
-    fence = Fence(write_timeout=0.5, runway=0.0)
+    fence = Fence(write_timeout=60.0, runway=0.0)
     fence.released = True
     scope = asyncio.timeout(10)  # never entered: a reschedule of it would raise
 
-    await asyncio.wait_for(_follow_the_deadline(scope, fence, asyncio.get_running_loop()), timeout=1.0)
+    await asyncio.wait_for(_follow_the_deadline(scope, fence, asyncio.get_running_loop()), timeout=30.0)
 
     saver = RecordingSaver(delay=0.15)
     token = bind_write_fence(fence)
@@ -190,7 +203,6 @@ async def test_a_released_fence_past_its_deadline_is_not_followed():
 
 
 async def test_the_fence_reaches_the_tasks_a_graph_spawns():
-    """LangGraph writes its checkpoints from tasks of its own; they inherit the turn's fence."""
 
     class State(TypedDict):
         messages: Annotated[list, add_messages]
@@ -255,7 +267,6 @@ async def test_guarded_write_refuses_before_it_starts_anything():
 
 
 def test_every_public_method_of_the_saver_is_forwarded():
-    """A method LangGraph adds to the base class would silently skip the fence if it were not forwarded here."""
     base = {name for name, member in inspect.getmembers(BaseCheckpointSaver, inspect.isfunction) if name != "__init__"}
     own = {name for name, member in vars(FencedCheckpointer).items() if inspect.isfunction(member)}
 

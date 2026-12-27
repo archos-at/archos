@@ -1,14 +1,5 @@
 'use client'
 
-/**
- * One organization's spend for the platform operator, drawn with the office's
- * own Budgets components (`features/budgets/components/usage-overview.tsx`), so
- * an operator on a call with an office sees what the office sees: the same
- * meters against the same limits, the same 30-day trend and the same model mix,
- * in the office's unit. Below them, the member table without its limit
- * editors; the allowance is changed from the overview's budget dialog.
- */
-
 import { type FC, useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
@@ -55,14 +46,14 @@ export const PlatformOrgUsageView: FC<{ organizationId: string }> = ({ organizat
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Button asChild variant="link" size="sm" className="text-muted-foreground h-auto p-0">
+        <Button asChild variant="link" size="sm" className="text-muted-foreground h-auto p-0 text-xs">
           <Link href="/app/platform">
             <ArrowLeft className="size-3.5" aria-hidden />
             {t('orgUsage.back')}
           </Link>
         </Button>
       </div>
-      <PageHeader title={data ? name : t('orgUsage.title')} subtitle={t('orgUsage.subtitle')} />
+      <PageHeader title={data ? name : t('orgUsage.title')} titleOnPhone subtitle={t('orgUsage.subtitle')} />
       <SectionCard
         title={t('orgUsage.cardTitle')}
         description={t('orgUsage.cardDescription')}

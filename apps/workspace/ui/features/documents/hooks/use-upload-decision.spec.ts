@@ -15,11 +15,6 @@ function pathed(relativePath: string): File {
   return file
 }
 
-/**
- * ADR-0086: the decision hook plans every durable-shelf upload against the
- * office's screening, so what the policy names opens the dialog instead of
- * going straight out, and a release re-plans without re-reading anything.
- */
 describe('useUploadDecision — upload screening', () => {
   it('opens the dialog for a loose file the policy names, instead of sending it', async () => {
     const sendDirect = vi.fn()
@@ -114,16 +109,12 @@ describe('useUploadDecision — what the operating system left in the folder', (
   })
 })
 
-/**
- * ADR-0099: a name that continues a document already on the shelf is a reason
- * to ask, even when nothing of that name exists, and the reader's answers
- * re-plan like a release does.
- */
 describe('useUploadDecision — Fassungen across names', () => {
   const answer = (name: string, ids = ['b']) => ({
     name,
     candidates: ids.map((id) => ({ id, filename: `${id}.pdf`, displayName: null, label: `Index ${id.toUpperCase()}` })),
     newer: true,
+    higherIndex: true,
     unambiguous: ids.length === 1,
   })
   const base = { documents: [] as never[], folders: [], currentFolderId: null }
@@ -183,6 +174,26 @@ describe('useUploadDecision — Fassungen across names', () => {
         ['Ansicht_Nord_Index_B.pdf', 'f-einreichung'],
       ]),
     )
+  })
+
+  it('offers each of two files of one name the document it continues in its own folder', async () => {
+    const offers = vi.fn(async (names: readonly string[], landsIn: ReadonlyMap<string, string | null>) =>
+      names.filter((name) => name.startsWith('Grundriss')).map((name) => answer(name, [`b-${landsIn.get(name)}`])),
+    )
+    const { result } = renderHook(() => useUploadDecision())
+    const folders = [
+      { id: 'eg', parentId: null, name: 'EG', path: 'EG' },
+      { id: 'og', parentId: null, name: 'OG', path: 'OG' },
+    ]
+    const files = [pathed('EG/Grundriss_Index_C.pdf'), pathed('OG/Grundriss_Index_C.pdf'), pathed('OG/Schnitt_Index_C.pdf')]
+
+    await act(async () => {
+      await result.current.propose({ documents: [], folders, currentFolderId: null, files, revisionOffers: offers }, vi.fn())
+    })
+
+    await waitFor(() => expect(result.current.plan?.files.map((planned) => planned.revisionOf?.of.id)).toEqual(['b-eg', 'b-og', undefined]))
+    expect(result.current.plan?.files.map((planned) => planned.revisionOf?.chosen)).toEqual([true, true, undefined])
+    expect(offers.mock.calls.map(([names]) => names)).toEqual([['Grundriss_Index_C.pdf', 'Schnitt_Index_C.pdf'], ['Grundriss_Index_C.pdf']])
   })
 
   it('makes no request at all for names without an index or a date', async () => {
@@ -249,5 +260,42 @@ describe('useUploadDecision — Fassungen across names', () => {
     })
 
     expect(settled!.plan.files[0].revisionOf?.chosen).toBe(false)
+  })
+})
+
+describe('useUploadDecision: a folder reviewed where it was chosen', () => {
+  const existing = {
+    id: 'd1', filename: 'EG.pdf', displayName: null, fileSize: 99, contentType: 'application/pdf', status: 'completed', folderId: null,
+    originPath: null, contentHash: null, createdAt: '2026-01-01T00:00:00Z', errorMessage: null, summary: null, pageCount: null,
+    chunkCount: null, contentTypes: null, tags: null, topics: null, capture: null, assignees: [], authoredBy: 'user' as const,
+  }
+
+  it('settles without a second dialog, and leaves behind what the policy holds back', async () => {
+    const { result } = renderHook(() => useUploadDecision({ folderReviewed: true }))
+    let settled: unknown = null
+    await act(async () => {
+      settled = await result.current.propose(
+        { files: [pathed('Haus/EG.pdf'), pathed('Haus/Architektenvertrag.pdf')], documents: [], folders: [], currentFolderId: null },
+        vi.fn()
+      )
+    })
+    expect(settled).toMatchObject({ files: [{ action: 'new' }, { action: 'excluded' }] })
+    expect(result.current.open).toBe(false)
+  })
+
+  it('still asks when a file is already there under its name', async () => {
+    const { result } = renderHook(() => useUploadDecision({ folderReviewed: true }))
+    await act(async () => {
+      await result.current.propose(
+        {
+          files: [pathed('Haus/EG.pdf')],
+          documents: [{ ...existing, folderId: 'f1' }],
+          folders: [{ id: 'f1', parentId: null, name: 'Haus', path: 'Haus' }],
+          currentFolderId: null,
+        },
+        vi.fn()
+      )
+    })
+    expect(result.current.open).toBe(true)
   })
 })

@@ -1,0 +1,288 @@
+import { act, fireEvent, render, screen, within } from '@/test-utils'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
+import type { TaskRunView, TaskView } from '@/lib/tasks/task-wire'
+import { SCHEDULE_SKIPPED_BECAUSE } from '@/lib/projects/project-status'
+import type { GroundingSnapshot, TaskGroundingView } from '@/lib/tasks/grounding'
+
+const listJobRuns = vi.fn()
+const runJob = vi.fn()
+vi.mock('@/adapters/api/jobs-client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/adapters/api/jobs-client')>()),
+  listJobRuns: (...args: unknown[]) => listJobRuns(...args),
+  runJob: (...args: unknown[]) => runJob(...args),
+}))
+
+const { TaskPage } = await import('./task-page')
+
+const back = vi.fn()
+
+const DOC_A = '00000000-0000-4000-8000-00000000000a'
+const DOC_B = '00000000-0000-4000-8000-00000000000b'
+
+const version = (versionId: string, versionLabel: string) => ({
+  versionId,
+  versionNumber: 4,
+  versionLabel,
+  versionAt: '2026-12-01T08:00:00.000Z',
+})
+
+const now: TaskGroundingView = {
+  documents: [
+    { documentId: DOC_A, name: 'B_GR_EG', current: version('va2', 'Index E') },
+    { documentId: DOC_B, name: 'Raumliste', current: version('vb1', 'V3') },
+  ],
+  guidelines: [],
+}
+
+const read = (pinnedFrom: GroundingSnapshot['pinnedFrom'] = null): GroundingSnapshot => ({
+  documents: [
+    { documentId: DOC_A, name: 'B_GR_EG', ...version('va1', 'Index D') },
+    { documentId: DOC_B, name: 'Raumliste', ...version('vb1', 'V3') },
+  ],
+  guidelines: [],
+  pinnedFrom,
+})
+
+const run = (overrides: Partial<TaskRunView> = {}): TaskRunView =>
+  ({
+    id: 'r1',
+    taskId: 't1',
+    kind: 'document',
+    title: 'Grundrisse abgleichen',
+    goal: null,
+    status: 'succeeded',
+    review: null,
+    reviewReason: null,
+    filedDocumentId: null,
+    conversationId: null,
+    runMessageId: null,
+    trigger: 'manual',
+    requesterUserId: 'u1',
+    requesterName: 'T. Baumeister',
+    createdAt: '2026-12-01T09:00:00.000Z',
+    finishedAt: '2026-12-01T09:05:00.000Z',
+    error: null,
+    grounding: read(),
+    ...overrides,
+  }) as TaskRunView
+
+const task: TaskView = {
+  id: 't1',
+  projectId: 'p1',
+  name: 'Grundrisse abgleichen',
+  prompt: 'Vergleiche.',
+  skillName: null,
+  output: 'chat',
+  dataSources: null,
+  grounding: now,
+  pinnedAt: null,
+  templateId: null,
+  template: null,
+  enabled: true,
+  scheduleCron: null,
+  scheduleTimezone: 'Europe/Vienna',
+  dueAt: null,
+  nextRunAt: null,
+  lastRunAt: null,
+  createdBy: 'u1',
+  createdAt: '2026-11-20T09:00:00.000Z',
+  updatedAt: '2026-11-20T09:00:00.000Z',
+}
+
+async function renderPage(runs: TaskRunView[], shown: TaskView = task) {
+  listJobRuns.mockResolvedValue(runs)
+  render(
+    <TaskPage
+      projectId="p1"
+      task={shown}
+      lastRun={runs[0] ?? null}
+      lastGroundedRun={null}
+      canManage
+      canPin
+      onChanged={() => {}}
+      onDelete={() => {}}
+      onChangeInChat={() => {}}
+      onEdit={() => {}}
+      onRan={() => {}}
+      onBack={back}
+    />,
+  )
+  await act(async () => {
+    await Promise.resolve()
+  })
+}
+
+beforeEach(() => {
+  listJobRuns.mockReset()
+  runJob.mockReset()
+  back.mockReset()
+})
+
+describe('a file with a newer version since the last run', () => {
+  test('the task says how many, and marks the file in its basis', async () => {
+    await renderPage([run()])
+    expect(screen.getByTestId('task-basis-newer')).toHaveTextContent('1 file has a newer version since the last run')
+    const [marked, same] = screen.getAllByTestId('task-basis-file')
+    expect(marked).toHaveTextContent('B_GR_EG· Index D· newer: Index E')
+    expect(same).toHaveTextContent('Raumliste· V3')
+    expect(within(same).queryByTestId('task-basis-newer-mark')).toBeNull()
+  })
+
+  test('the run lists the version it read, and what is newer now', async () => {
+    await renderPage([run()])
+    expect(screen.queryByTestId('run-ledger-files')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('run-ledger-files-toggle'))
+    const [a, b] = screen.getAllByTestId('run-ledger-file')
+    expect(a).toHaveTextContent('B_GR_EG · Index D · newer: Index E')
+    expect(b).toHaveTextContent('Raumliste · V3')
+    expect(within(b).queryByTestId('run-ledger-file-newer')).toBeNull()
+    fireEvent.click(screen.getByTestId('run-ledger-files-toggle'))
+    expect(screen.queryByTestId('run-ledger-files')).not.toBeInTheDocument()
+  })
+
+  test('a run can be repeated on the versions it read', async () => {
+    await renderPage([run()])
+    fireEvent.click(screen.getByTestId('run-ledger-repeat'))
+    expect(runJob).toHaveBeenCalledWith('p1', 't1', { mode: 'exact', fromRunId: 'r1' })
+  })
+})
+
+test('a run on earlier versions names one date, the one of the versions it read, and a neutral change', async () => {
+  await renderPage([
+    run({ id: 'r2', createdAt: '2026-12-08T09:00:00.000Z', grounding: read({ runId: 'r1', runAt: '2026-11-28T09:00:00.000Z' }) }),
+  ])
+  const row = screen.getByTestId('run-ledger-row')
+  expect(within(row).getByTestId('run-ledger-basis')).toHaveTextContent(/versions of 28 Nov/)
+  expect(within(row).getByTestId('run-ledger-basis')).not.toHaveTextContent(/08 Dec|8 Dec/)
+  fireEvent.click(within(row).getByTestId('run-ledger-files-toggle'))
+  const change = within(row).getByTestId('run-ledger-change')
+  expect(change.className).not.toMatch(/error|destructive|warning/)
+})
+
+describe('a click on a run', () => {
+  const inChat = run({ conversationId: 's_run_1', runMessageId: 'm-1' })
+
+  test('opens the chat of the run', async () => {
+    await renderPage([inChat])
+    expect(screen.getByRole('link', { name: /Open the chat of the run/ })).toHaveAttribute(
+      'href',
+      '/app/projects/p1/chat?session=s_run_1&run=r1#message-m-1',
+    )
+    expect(screen.queryByTestId('run-ledger-problem')).toBeNull()
+  })
+
+  test('leaves the files of the run a control of their own', async () => {
+    await renderPage([inChat])
+    const toggle = screen.getByTestId('run-ledger-files-toggle')
+    expect(toggle.closest('a')).toBeNull()
+    fireEvent.click(toggle)
+    expect(screen.getByTestId('run-ledger-files')).toBeInTheDocument()
+  })
+
+  test('is not offered on a run that never got a chat, which says why in its row', async () => {
+    await renderPage([run({ status: 'skipped', error: SCHEDULE_SKIPPED_BECAUSE.paused, grounding: null })])
+    const row = screen.getByTestId('run-ledger-row')
+    expect(within(row).queryByRole('link')).toBeNull()
+    expect(within(row).getByTestId('run-ledger-problem')).toHaveTextContent('The project was paused, so the automation did not run.')
+  })
+})
+
+test('a paused automation is not run by hand', async () => {
+  await renderPage([], { ...task, scheduleCron: '0 8 * * 2', enabled: false })
+  expect(screen.getByTestId('task-page-run')).toBeDisabled()
+  expect(screen.getByTestId('task-page-toggle-enabled')).toHaveTextContent('Resume')
+})
+
+describe('a file of the basis the reader may not open', () => {
+  test('the task and the run say it is part of the basis, without naming it', async () => {
+    const onlyHidden = { documents: [], guidelines: [], pinnedFrom: null, hiddenDocuments: 1 }
+    await renderPage([run({ grounding: onlyHidden })])
+    fireEvent.click(screen.getByTestId('run-ledger-files-toggle'))
+    const lines = screen.getAllByTestId('basis-hidden')
+    expect(lines.length).toBeGreaterThan(0)
+    for (const line of lines) expect(line).toHaveTextContent('The basis includes a file you may not open.')
+  })
+
+  test('the task counts it beside the files the reader can open', async () => {
+    await renderPage([], { ...task, grounding: { ...now, hiddenDocuments: 2 } })
+    expect(screen.getAllByTestId('task-basis-file')).toHaveLength(2)
+    expect(screen.getByTestId('basis-hidden')).toHaveTextContent('The basis includes 2 files you may not open.')
+  })
+})
+
+describe('a run the schedule recorded without reading anything', () => {
+  const skipped = run({ id: 'r3', status: 'skipped', createdAt: '2026-12-08T09:00:00.000Z', grounding: null })
+  const before = run({ id: 'r0', createdAt: '2026-11-20T09:00:00.000Z' })
+
+  test('hides no newer version', async () => {
+    await renderPage([skipped, run(), before])
+    expect(screen.getByTestId('task-basis-newer')).toHaveTextContent('1 file has a newer version')
+  })
+
+  test('does not make the run after it a first run', async () => {
+    const after = run({ id: 'r4', createdAt: '2026-12-09T09:00:00.000Z' })
+    await renderPage([after, skipped, before])
+    fireEvent.click(screen.getAllByTestId('run-ledger-files-toggle')[0])
+    expect(screen.getAllByTestId('run-ledger-change')[0]).not.toHaveTextContent('first run')
+  })
+
+  test('the oldest row shown of a longer history does not claim to be the first', async () => {
+    const many = Array.from({ length: 21 }, (_, index) =>
+      run({ id: `m${index}`, grounding: index === 20 ? null : read() }),
+    )
+    await renderPage(many)
+    const toggles = screen.getAllByTestId('run-ledger-files-toggle')
+    expect(toggles).toHaveLength(20)
+    fireEvent.click(toggles[19])
+    expect(screen.getByTestId('run-ledger-change')).not.toHaveTextContent('first run')
+  })
+})
+
+test('one failed poll does not end the polling of an active run', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    await renderPage([run({ status: 'running' })])
+    listJobRuns.mockRejectedValueOnce(new Error('offline'))
+    listJobRuns.mockResolvedValue([run()])
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_100)
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_100)
+    })
+    expect(screen.getByTestId('run-ledger-row')).toHaveAttribute('data-status', 'succeeded')
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+test('a run started elsewhere reaches the open page', async () => {
+  listJobRuns.mockResolvedValue([run()])
+  const page = (lastRun: TaskRunView) => (
+    <TaskPage
+      projectId="p1"
+      task={task}
+      lastRun={lastRun}
+      lastGroundedRun={null}
+      canManage
+      canPin
+      onChanged={() => {}}
+      onDelete={() => {}}
+      onChangeInChat={() => {}}
+      onEdit={() => {}}
+      onRan={() => {}}
+      onBack={back}
+    />
+  )
+  const view = render(page(run()))
+  await act(async () => {
+    await Promise.resolve()
+  })
+  const next = run({ id: 'r9', createdAt: '2026-12-09T09:00:00.000Z' })
+  listJobRuns.mockResolvedValue([next, run()])
+  view.rerender(page(next))
+  await act(async () => {
+    await Promise.resolve()
+  })
+  expect(screen.getAllByTestId('run-ledger-row')).toHaveLength(2)
+})

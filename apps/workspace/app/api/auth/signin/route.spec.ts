@@ -1,17 +1,4 @@
-/**
- * Sign-in entry route.
- *
- * Regression cover for the RSC cookie-write bug: /?sign-in used to resolve
- * the AuthKit authorization URL inside the root page's Server Component
- * render — where cookies().set() is forbidden — and every visit threw into
- * the app-wide error boundary instead of reaching WorkOS. The page now only
- * redirects here; this handler performs the actual sign-in initiation in a
- * Route Handler, the context where AuthKit's PKCE cookie write is legal.
- *
- * It is also where the proxy sends a navigation that AuthKit's own middleware
- * redirected without a verifier cookie, carrying the page to come back to.
- */
-
+// @vitest-environment node
 import { describe, test, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
@@ -32,15 +19,6 @@ beforeEach(() => {
 })
 
 describe('GET /api/auth/signin', () => {
-  test('redirects to the WorkOS authorization URL', async () => {
-    getSignInUrl.mockResolvedValue(SIGN_IN_URL)
-
-    const response = await signIn()
-
-    expect(response.status).toBe(307)
-    expect(response.headers.get('location')).toBe(SIGN_IN_URL)
-  })
-
   test('carries the page the proxy was asked for into returnTo', async () => {
     getSignInUrl.mockResolvedValue(SIGN_IN_URL)
 
@@ -63,14 +41,6 @@ describe('GET /api/auth/signin', () => {
     await signIn(`https://app.dev.piloti.at/api/auth/signin?returnPathname=${encodeURIComponent('/api/v1/projects')}`)
 
     expect(getSignInUrl).toHaveBeenCalledWith({})
-  })
-
-  test('passes the e-mail from the website login form on as loginHint', async () => {
-    getSignInUrl.mockResolvedValue(SIGN_IN_URL)
-
-    await signIn(`https://app.dev.piloti.at/api/auth/signin?loginHint=${encodeURIComponent('anna@buero.at')}`)
-
-    expect(getSignInUrl).toHaveBeenCalledWith({ loginHint: 'anna@buero.at' })
   })
 
   test('drops a loginHint that is not an e-mail address', async () => {

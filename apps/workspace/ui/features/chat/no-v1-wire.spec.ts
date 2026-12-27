@@ -3,41 +3,31 @@
  * @vitest-environment node
  */
 
-/**
- * The old wire is gone from the chat and the socket adapter
- * (docs/design/chat-wire-v2.md, definition of done 5).
- *
- * The agent runtime's "Function Start/Complete" frames, the `## Trace-Lanes` text block and
- * the function-name parser were the v1 reading of the stream. v2 steps are
- * typed, so none of them has a reader left; a match here is a reader somebody
- * brought back.
- */
-import { readdirSync, readFileSync } from 'node:fs'
-import { join, relative } from 'node:path'
 import { describe, expect, test } from 'vitest'
+import { nodesOf, parseSource, productionSources, ts } from '@/test-utils/source-ast'
 
-const SRC = join(process.cwd(), 'ui')
-const ROOTS = ['features/chat', 'adapters/api'].map((dir) => join(SRC, dir))
-const THIS_FILE = join(SRC, 'features/chat/no-v1-wire.spec.ts')
+const WIRE_DIRS = ['ui/features/chat', 'ui/adapters/api']
 
-// Assembled, so this file does not match itself.
-const V1_WIRE = new RegExp(
-  ['Function (Start|Complete)', '## Trace-Lanes', 'parseFunction' + 'Name'].join('|')
-)
+const V1_WIRE = new RegExp(['Function (Start|Complete)', '## Trace-Lanes', 'parseFunction' + 'Name'].join('|'))
 
-const filesUnder = (dir: string): string[] =>
-  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-    const path = join(dir, entry.name)
-    if (entry.isDirectory()) return filesUnder(path)
-    return /\.(ts|tsx)$/.test(entry.name) ? [path] : []
-  })
+type NameOrLiteral = ts.Identifier | ts.StringLiteralLike | ts.RegularExpressionLiteral | ts.TemplateHead | ts.TemplateMiddle | ts.TemplateTail
+
+const namesOrLiterals = (source: ts.SourceFile): NameOrLiteral[] =>
+  nodesOf(
+    source,
+    (n): n is NameOrLiteral =>
+      ts.isIdentifier(n) ||
+      ts.isStringLiteralLike(n) ||
+      ts.isRegularExpressionLiteral(n) ||
+      ts.isTemplateHead(n) ||
+      ts.isTemplateMiddle(n) ||
+      ts.isTemplateTail(n)
+  )
 
 describe('no v1 wire reader in the chat or the socket adapter', () => {
   test('no file names a Function frame, a Trace-Lanes block or the function-name parser', () => {
-    const offenders = ROOTS.flatMap(filesUnder)
-      .filter((file) => file !== THIS_FILE)
-      .filter((file) => V1_WIRE.test(readFileSync(file, 'utf8')))
-      .map((file) => relative(SRC, file))
+    const offenders = productionSources(process.cwd(), WIRE_DIRS)
+      .filter((file) => namesOrLiterals(parseSource(file)).some((node) => V1_WIRE.test(node.text)))
     expect(offenders).toEqual([])
   })
 })

@@ -1,0 +1,63 @@
+{
+ "pair": "g02-fire-rating",
+ "project_id": "1d661ced-a911-44e5-8a81-f803e8ae147d",
+ "older_id": "67fc633a-3ea9-4621-a5f4-a5032cf4ee2b",
+ "newer_id": "4c85f702-7d8f-4968-8324-e9173bb8a065",
+ "linked_at": "2026-12-10T12:01:55Z",
+ "compare": {
+  "1": {
+   "seconds": null,
+   "response": {
+    "regions": [
+     {
+      "page": 1,
+      "x": 0.47619,
+      "y": 0.51178,
+      "w": 0.01905,
+      "h": 0.01347,
+      "label": "\"REI 60\" now \"REI 30\"",
+      "triage": {
+       "kind": "label",
+       "sure": 0.55,
+       "matters": 0.875
+      }
+     }
+    ],
+    "moves": [],
+    "method": "geometry",
+    "facts": {
+     "places": 1,
+     "anchors": 46
+    }
+   }
+  }
+ },
+ "notice_checked_at": "2026-12-10T12:12:15Z",
+ "annotations": [
+  {
+   "authorKind": "agent",
+   "kind": "change",
+   "status": "open",
+   "page": 1,
+   "x": 0.47619,
+   "y": 0.51178,
+   "w": 0.01905,
+   "h": 0.01347,
+   "title": "REI 30, war REI 60",
+   "change": {
+    "guard": "fire_rating"
+   },
+   "createdAt": "2026-12-10T12:04:20Z"
+  }
+ ],
+ "langfuse": [
+  {
+   "name": "decide.revision:triage",
+   "traceId": "043e70e0f789fac1a69245555f254125",
+   "totalCost": 7.3668e-05,
+   "startTime": "2026-12-10T12:12"
+  }
+ ],
+ "langfuse_checked": true,
+ "langfuse_window": "2026-12-10T12:02:30Z/12:40:00Z: the four triage calls of these compares, no notice call"
+}

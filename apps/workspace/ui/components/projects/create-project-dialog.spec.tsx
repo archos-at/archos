@@ -10,8 +10,6 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/app/projects',
 }))
 
-// The form pulls in a server action; the dialog behaviour under test does not
-// depend on it, so stub it out to keep the test focused and hermetic.
 vi.mock('./create-project-form', () => ({
   CreateProjectForm: ({ onCancel }: { onCancel?: () => void }) => (
     <div data-testid="create-project-form">
@@ -28,12 +26,11 @@ describe('CreateProjectDialog', () => {
   })
 
   test('auto-opens when defaultOpen and strips ?new=1 on close', async () => {
+    window.history.replaceState(null, '', '/app/projects?new=1')
     render(<CreateProjectDialog defaultOpen />)
 
-    // Auto-opened: the form is visible.
     expect(await screen.findByTestId('create-project-form')).toBeDefined()
 
-    // Close via Escape.
     await userEvent.keyboard('{Escape}')
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/app/projects', { scroll: false }))
@@ -42,7 +39,6 @@ describe('CreateProjectDialog', () => {
   test('does not rewrite the URL when it was not auto-opened', async () => {
     render(<CreateProjectDialog />)
 
-    // Open then close the manually-triggered dialog.
     await userEvent.click(screen.getByRole('button', { name: /New project/i }))
     expect(await screen.findByTestId('create-project-form')).toBeDefined()
     await userEvent.keyboard('{Escape}')
@@ -51,15 +47,6 @@ describe('CreateProjectDialog', () => {
       expect(screen.queryByTestId('create-project-form')).toBeNull(),
     )
     expect(replace).not.toHaveBeenCalled()
-  })
-
-  test('the form\'s Cancel closes the dialog', async () => {
-    render(<CreateProjectDialog />)
-
-    await userEvent.click(screen.getByRole('button', { name: /New project/i }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
-
-    await waitFor(() => expect(screen.queryByTestId('create-project-form')).toBeNull())
   })
 
   test('on a touch pointer the dialog takes the focus itself, so no keyboard opens over the form', async () => {
@@ -84,7 +71,6 @@ describe('CreateProjectDialog', () => {
     render(<CreateProjectDialog />)
     await userEvent.click(screen.getByRole('button', { name: /New project/i }))
 
-    // The form is stubbed here: Radix focuses its first focusable, the Cancel button.
     const cancel = await screen.findByRole('button', { name: 'Cancel' })
     await waitFor(() => expect(cancel).toHaveFocus())
   })

@@ -1,15 +1,9 @@
-/**
- * One channel in a component: what goes up says whether it is motion, and a
- * channel that closed says nothing more under its peer, whoever still holds
- * its `send`.
- */
-
 import { act, render, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { UpstreamBase } from '@/lib/realtime/types'
 import type { ChannelPostOptions } from './connection'
 import type { RosterEntry } from './presence'
-import { useChannel, useRosterSelector, type ChannelLink, type ChannelFrame, type SnapshotStore } from './use-channel'
+import { useChannel, type ChannelLink, type ChannelFrame, type SnapshotStore } from './use-channel'
 
 type Event = { kind: string; peer?: { peerId: string; userId: string; name: string; kind: 'person' | 'piloti' } }
 
@@ -60,7 +54,6 @@ describe('useChannel', () => {
     expect(posts.at(-1)?.msg.presence).toBe('gone')
     const said = posts.length
 
-    // A timer that outlived the component (the cursor chat's linger) still holds `send`.
     send({ cursor: null, chat: null })
     send({ selected: null })
     vi.advanceTimersByTime(30_000)
@@ -86,7 +79,10 @@ describe('the roster as a store', () => {
       post: () => undefined,
     }
     const say = (event: Moved) => act(() => deliver?.({ kind: 'event', event }))
-    const frame = () => act(() => vi.advanceTimersByTime(20))
+    const frame = () =>
+      act(() => {
+        vi.advanceTimersByTime(20)
+      })
     return { link, say, frame }
   }
 
@@ -115,35 +111,5 @@ describe('the roster as a store', () => {
     expect(renders).toBe(settled)
     expect(roster!.get().find((entry) => entry.peer.peerId === ANNA.peerId)?.state).toBe(19)
     expect(roster!.get().find((entry) => entry.peer.peerId === JAKOB.peerId)).toBe(jakob)
-  })
-
-  it('re-renders a selector only when what it reads changed', () => {
-    const { link, say, frame } = liveLink()
-    let reads = 0
-    function Host() {
-      const { roster } = useChannel<Moved, number>('doc:a', { enabled: true, link, parse: (event) => event as Moved, presence: MOVES })
-      return <Count roster={roster} />
-    }
-    function Count({ roster }: { roster: SnapshotStore<readonly RosterEntry<number>[]> }) {
-      reads += 1
-      const count = useRosterSelector(roster, (entries) => entries.length)
-      return <span>{count}</span>
-    }
-    const view = render(<Host />)
-    say({ kind: 'cursor', peer: ANNA, x: 1 })
-    frame()
-    expect(view.container.textContent).toBe('1')
-    const settled = reads
-
-    for (let x = 2; x < 12; x += 1) {
-      say({ kind: 'cursor', peer: ANNA, x })
-      frame()
-    }
-    expect(reads).toBe(settled)
-
-    say({ kind: 'cursor', peer: JAKOB, x: 1 })
-    frame()
-    expect(view.container.textContent).toBe('2')
-    expect(reads).toBe(settled + 1)
   })
 })

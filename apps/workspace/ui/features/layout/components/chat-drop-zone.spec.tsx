@@ -1,7 +1,3 @@
-/**
- * The chat panel is the drop target, not the composer card: a file let go over
- * the transcript is attached, and while attaching is closed the panel says why.
- */
 import { act, fireEvent, render, screen, waitFor } from '@/test-utils'
 import { describe, expect, test, vi } from 'vitest'
 import { ChatDropZone, useChatDropTarget, type ChatDropTarget } from './chat-drop-zone'
@@ -12,7 +8,6 @@ vi.mock('@/shared/context', () => ({
     fileUpload: {
       acceptedTypes: '.pdf',
       acceptedMimeTypes: ['application/pdf'],
-      maxTotalSizeMB: 100,
       maxFileSize: 100 * 1024 * 1024,
       maxTotalSize: 100 * 1024 * 1024,
       maxFileCount: 10,
@@ -23,7 +18,6 @@ vi.mock('@/shared/context', () => ({
 const plan = new File(['%PDF'], 'Grundriss.pdf', { type: 'application/pdf' })
 const transfer = (files: File[]) => ({ types: ['Files'], files, items: [] })
 
-/** A composer stand-in: it only registers, as InputArea does. */
 function Composer({ target }: { target: ChatDropTarget | null }) {
   useChatDropTarget(target)
   return <p>Composer</p>
@@ -39,24 +33,13 @@ function Panel({ target }: { target: ChatDropTarget | null }) {
 }
 
 describe('ChatDropZone', () => {
-  test('attaches a file let go over the transcript', async () => {
-    const attach = vi.fn()
-    render(<Panel target={{ attach, refusal: null }} />)
-
-    fireEvent.dragEnter(screen.getByText('Transcript'), { dataTransfer: transfer([plan]) })
-    expect(screen.getByTestId('chat-drop-overlay')).toHaveTextContent('Drop files to upload')
-    fireEvent.drop(screen.getByText('Transcript'), { dataTransfer: transfer([plan]) })
-
-    await waitFor(() => expect(attach).toHaveBeenCalledWith([plan]))
-  })
-
   test('says why while attaching is closed, and attaches nothing', async () => {
     const attach = vi.fn()
-    render(<Panel target={{ attach, refusal: 'Piloti is answering.' }} />)
+    render(<Panel target={{ attach, refusal: 'The agent is answering.' }} />)
 
     fireEvent.dragEnter(screen.getByText('Transcript'), { dataTransfer: transfer([plan]) })
     const overlay = screen.getByTestId('chat-drop-overlay')
-    expect(overlay).toHaveTextContent('Piloti is answering.')
+    expect(overlay).toHaveTextContent('The agent is answering.')
     expect(overlay).toHaveAttribute('data-refused')
     fireEvent.drop(screen.getByText('Transcript'), { dataTransfer: transfer([plan]) })
 
@@ -71,7 +54,6 @@ describe('ChatDropZone', () => {
 
     fireEvent.dragEnter(screen.getByText('Transcript'), { dataTransfer: transfer([plan]) })
     expect(screen.queryByTestId('chat-drop-overlay')).toBeNull()
-    // `fireEvent` answers false when a handler cancelled the event.
     expect(fireEvent.drop(screen.getByText('Transcript'), { dataTransfer: transfer([plan]) })).toBe(true)
   })
 

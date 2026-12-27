@@ -1,0 +1,17 @@
+---
+# area: building-law
+# date: 2026-12-19
+fixes:
+  - >
+    In the tables of the OIB guidelines, two values set one under the other in
+    a cell now read apart, as "REI 60 / EI 60" or "≤ 2 Wohnungen /
+    1 Betriebseinheit", instead of run together. A requirement that spans
+    several columns, such as Außentreppen across all four GK 5 variants of
+    Tabelle 2b, now stands in each of them.
+operators:
+  - >
+    Passages are cut anew (CUT_VERSION 9): after the deploy the file service's
+    sweep cuts again every document whose page reads it kept. Twenty-two
+    documents of the base corpus read differently (OIB guidelines 2, 2.1, 2.3,
+    4, 5 and 6, their explanatory notes and change lists); no passage loses a
+    word and the change lists keep every mark.

@@ -1,6 +1,7 @@
 // @ts-check
 /**
- * Deleting Langfuse traces: the one client the purger and the scheduler share.
+ * Deleting Langfuse traces: the one client the purger and the maintenance sweeps
+ * (`bff/scheduling/sweeps.ts`) share.
  *
  * Langfuse keeps every prompt and answer a turn produced (ADR-0044), and its
  * automatic retention is an Enterprise feature, so two jobs of ours do the
@@ -9,8 +10,8 @@
  *   - **erasure** (`purger/`): a conversation that is erased takes its traces
  *     with it. They are found by `sessionId`, because `langfuse.session.id` is
  *     the conversation id on every span (`langfuse_trace_attributes.py`).
- *   - **retention** (`scheduler/`): a daily sweep deletes traces older than the
- *     retention window, a bounded number of batches per run.
+ *   - **retention** (the trace retention sweep): traces older than the retention
+ *     window are deleted, a bounded number of batches per run.
  *
  * ## The API shapes, and where they were checked
  *
@@ -25,7 +26,7 @@
  *   not one of the legacy endpoints v4 switches off.
  * - **List:** `GET /api/public/traces` IS switched off. Langfuse v4 answers it
  *   with 404 under the default write mode (`events_only`; the route is
- *   `rejectInEventsOnlyMode`), and Piloti is heading there from `dual`. So the
+ *   `rejectInEventsOnlyMode`), and the platform is heading there from `dual`. So the
  *   traces are found through `GET /api/public/v2/observations`: `sessionId`,
  *   `isRootObservation`, `toStartTime` (exclusive), `fields`, `limit` (max
  *   1000) and an opaque `cursor`, answering `{ data: [{ traceId, ... }],
@@ -190,7 +191,6 @@ function createTraceClient(config, fetchImpl = fetch) {
       throw transportError(error)
     }
     if (!res.ok) {
-      // The path only: no query (it carries a conversation id), no body.
       const transient = res.status === 429 || res.status >= 500
       throw new LangfuseError(`Langfuse ${method} ${path} answered ${res.status}`, {
         status: res.status,
@@ -268,14 +268,10 @@ async function flushBatches(client, pending, { all, room }) {
  * @returns {Promise<{ traces: number, batches: number }>}
  */
 async function eraseSessionTraces(client, sessionId) {
-  // Without this an empty id is a request with no `sessionId` filter, which is
-  // every trace in the project.
   if (typeof sessionId !== 'string' || sessionId.trim() === '') {
     throw new TypeError('eraseSessionTraces needs a session id')
   }
   const pending = new Set()
-  // Every trace id seen, not only those waiting: one trace's spans arrive on
-  // several pages, and the count should say traces, not sightings.
   const seen = new Set()
   let batches = 0
   for await (const page of client.observationPages({ sessionId, fields: 'core,basic' })) {
@@ -300,10 +296,7 @@ async function eraseSessionTraces(client, sessionId) {
 /** One retention run: how many batches may be sent, and how many list pages read. */
 const DEFAULT_MAX_BATCHES = 50
 const DEFAULT_MAX_PAGES = 100
-/**
- * Wall-clock budget of one retention run. The scheduler's tick waits for it, and
- * the tick also fires schedules, so a slow Langfuse may not hold it for long.
- */
+/** Wall-clock budget of one retention run; what is left goes in the next one. */
 const DEFAULT_MAX_DURATION_MS = 120_000
 
 /**

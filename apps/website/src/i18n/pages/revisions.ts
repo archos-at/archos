@@ -1,19 +1,5 @@
-/**
- * Copy of the plan revision page, both locales. `{name}` is the brand name, filled by
- * `withName`. Text only: images, links and structure live in `src/views/RevisionsView.astro`.
- *
- * Evidence for each claim (Belegpflicht):
- * - recognising a new revision, the three ways to compare, marking on request, the inbox note,
- *   the current revision: releasenotes/notes/dokument-mit-allen-fassungen-*.yaml;
- * - "what changed" page by page with values: releasenotes/notes/compare-fassungen-pages-*.yaml;
- * - carrying annotations over, due dates and reminders: releasenotes/notes/anmerkungen-fassung-fristen-*.yaml;
- * - a revision against the room schedule: owner decision D16 (live), the home gallery's screenshot;
- * - folders and ZIP uploads: VISION.md ("Files and the Büroablage").
- * The automatic comparison when a revision is filed sits behind a feature flag
- * (the release note "notices a new Fassung"), so the page does not promise it.
- */
 const de = {
-  title: 'Planstände vergleichen',
+  title: 'Planstände vergleichen mit KI',
   description:
     'Zwei Fassungen eines Plans nebeneinander, überlagert oder per Wischen. {name} markiert, was sich geändert hat, und sagt es in Worten.',
   hero: {
@@ -46,6 +32,7 @@ const de = {
   requirements: {
     title: 'Gegen das, was gilt.',
     text: 'Ein Planstand ist erst geprüft, wenn er gegen die Vorgaben abgeglichen ist: Raumprogramm, Wünsche der Bauherrschaft, Baurecht. {name} liest Plan und Projektunterlagen und zeigt Abweichungen mit Quelle, etwa eine Raumhöhe, die 10 cm unter dem Raumprogramm liegt.',
+    lawLink: 'Baurecht durchsuchen',
     imageAlt: '{name}-Prüfung: Raumhöhe 10 cm zu niedrig, mit Quellen aus Raumprogramm und Schnitt, daneben der markierte Schnitt',
   },
   round: {
@@ -83,9 +70,9 @@ const de = {
 };
 
 const en: typeof de = {
-  title: 'Comparing plan revisions',
+  title: 'Compare drawing revisions with AI',
   description:
-    'Two revisions of a plan side by side, overlaid or with a swipe. {name} marks what changed and says it in words.',
+    'Two revisions of a drawing side by side, overlaid or with a swipe. {name} marks what changed and says it in words.',
   hero: {
     title: 'Comparing plan revisions.',
     text: 'Every new revision changes something. {name} shows what: side by side, overlaid or with a swipe, and on request marked on the plan.',
@@ -116,6 +103,7 @@ const en: typeof de = {
   requirements: {
     title: 'Against what applies.',
     text: 'A revision is not checked until it has been compared with the requirements: room schedule, the client’s wishes, building law. {name} reads the plan and the project documents and shows deviations with their source, such as a ceiling height 10 cm below the room schedule.',
+    lawLink: 'Search building law',
     imageAlt: '{name} check: ceiling height 10 cm too low, with sources from the room schedule and the section, beside the marked section',
   },
   round: {

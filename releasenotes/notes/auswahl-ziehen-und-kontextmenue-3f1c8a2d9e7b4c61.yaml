@@ -1,0 +1,9 @@
+---
+# area: documents
+# date: 2026-12-02
+improvements:
+  - >
+    When you have selected several files, dragging one of them now moves all of
+    them into the folder you drop them on, and a right-click on the selection
+    offers to move them all or clear the selection, instead of acting on the
+    one file under the pointer.

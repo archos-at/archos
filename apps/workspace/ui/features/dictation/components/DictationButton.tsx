@@ -1,24 +1,6 @@
 'use client'
 
-/**
- * The composer's microphone. Press to record, press again (or wait 45 seconds)
- * to stop; the text arrives through `onTranscript`.
- *
- * Two pieces, because a phone needs both. {@link DictationControl} is the
- * button in the composer's control row: it keeps its place and its size in
- * every state, so the row never reflows under a thumb that is about to press
- * Stop. {@link DictationStrip} is what a touch screen shows while it records:
- * a full-width bar above the row with the level, the time against the limit,
- * and the whole bar as the target that ends the recording. With a mouse the
- * row control carries the level and the time itself and the strip stays out.
- *
- * When this browser cannot dictate, the button stays visible and says why: on
- * hover and keyboard focus through its tooltip, and on a tap through
- * `onExplain`, because a touch screen has no hover and a disabled button
- * answers a finger with nothing at all.
- */
-
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore, type MouseEvent, type PointerEvent } from 'react'
 import { Loader2, Mic, Square } from 'lucide-react'
 import { AudioWave } from '@/components/ui/audio-wave'
 import { Button } from '@/components/ui/button'
@@ -30,34 +12,24 @@ import { MAX_DICTATION_SECONDS } from '@/lib/dictation/contract'
 import { formatDurationElapsed } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useDictation, type DictationErrorKey, type DictationState } from '../hooks/use-dictation'
+import { DICTATION_SHORTCUT } from '../lib/shortcut'
 
 export interface DictationButtonProps {
-  /** The UI language: a wording hint for the transcript, never its language. */
   locale: string
-  /** The composer cannot take input right now (no permission, busy). */
   disabled?: boolean
   onTranscript: (text: string) => void
-  /** A translated message for the composer's usual inline error. */
   onError: (message: string) => void
-  /** A translated reason, when the reader taps a microphone this browser cannot use. */
   onExplain?: (reason: string) => void
-  /** Where a {@link LiveDictationStrip} elsewhere in the composer reads this button's state. */
+  readContext?: () => string
   channel?: DictationChannel
 }
 
-/** What one microphone is doing, and how to stop it: what the strip needs from the button. */
 export interface DictationSnapshot {
   state: DictationState
   toggle: () => void
+  release: (heldMs: number) => void
 }
 
-/**
- * The button's state, readable by a strip rendered somewhere else.
- *
- * A recording publishes a new level every 60ms. Lifting the hook into the
- * composer would re-render the whole composer at that rate; through this
- * channel only the button and the strip do.
- */
 export interface DictationChannel {
   get: () => DictationSnapshot
   publish: (snapshot: DictationSnapshot) => void
@@ -65,7 +37,7 @@ export interface DictationChannel {
 }
 
 export function createDictationChannel(): DictationChannel {
-  let snapshot: DictationSnapshot = { state: { phase: 'checking' }, toggle: () => {} }
+  let snapshot: DictationSnapshot = { state: { phase: 'checking' }, toggle: () => {}, release: () => {} }
   const listeners = new Set<() => void>()
   return {
     get: () => snapshot,
@@ -82,53 +54,84 @@ export function createDictationChannel(): DictationChannel {
   }
 }
 
-/** The hook and the row control in one; with a `channel`, a strip elsewhere follows it. */
 export function DictationButton({
   locale,
   disabled = false,
   onTranscript,
   onError,
   onExplain,
+  readContext,
   channel,
 }: DictationButtonProps) {
   const t = useTranslations(chatCopy)
-  const { state, toggle } = useDictation({
+  const { state, toggle, release } = useDictation({
     locale,
     onTranscript,
     onError: (key: DictationErrorKey) => onError(t(`dictation.errors.${key}`)),
+    readContext,
   })
   useEffect(() => {
-    channel?.publish({ state, toggle })
-  }, [channel, state, toggle])
+    const idle = () => {}
+    channel?.publish(disabled ? { state, toggle: idle, release: idle } : { state, toggle, release })
+  }, [channel, disabled, state, toggle, release])
   return (
     <DictationControl
       state={state}
       locale={locale}
       disabled={disabled}
       onToggle={toggle}
+      onRelease={release}
       onExplain={onExplain}
     />
   )
 }
+
+function usePressAndHold(onPress: () => void, onRelease?: (heldMs: number) => void) {
+  const pressedAt = useRef<number | null>(null)
+  return {
+    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => {
+      if (event.button !== 0) return
+      const startedAt = performance.now()
+      pressedAt.current = startedAt
+      onPress()
+      const finish = () => {
+        window.removeEventListener('pointerup', finish)
+        window.removeEventListener('pointercancel', finish)
+        if (pressedAt.current !== startedAt) return
+        pressedAt.current = null
+        onRelease?.(performance.now() - startedAt)
+      }
+      window.addEventListener('pointerup', finish)
+      window.addEventListener('pointercancel', finish)
+    },
+    onClick: (event: MouseEvent<HTMLButtonElement>) => {
+      if (event.detail === 0) onPress()
+    },
+    onContextMenu: (event: MouseEvent<HTMLButtonElement>) => event.preventDefault(),
+  }
+}
+
+const HOLDABLE = 'touch-manipulation select-none [-webkit-touch-callout:none]'
 
 export interface DictationControlProps {
   state: DictationState
   locale: string
   disabled?: boolean
   onToggle: () => void
-  /** Called with the translated reason when an unavailable microphone is pressed. */
+  onRelease?: (heldMs: number) => void
   onExplain?: (reason: string) => void
 }
 
-/** The button for one dictation state, with no behaviour of its own (the `/dev/dictation` preview draws each). */
 export function DictationControl({
   state,
   locale,
   disabled = false,
   onToggle,
+  onRelease,
   onExplain,
 }: DictationControlProps) {
   const t = useTranslations(chatCopy)
+  const press = usePressAndHold(onToggle, onRelease)
   if (state.phase === 'unavailable' || state.phase === 'checking') {
     const reason = state.phase === 'unavailable' ? t(`dictation.unavailable.${state.reason}`) : t('dictation.start')
     return (
@@ -146,6 +149,7 @@ export function DictationControl({
               if (state.phase === 'unavailable') onExplain?.(reason)
             }}
             data-testid="dictation-unavailable"
+            data-attr="dictation-unavailable"
           >
             <Mic className="size-4" aria-hidden="true" />
           </Button>
@@ -163,19 +167,26 @@ export function DictationControl({
       <Button
         variant="ghost"
         size="sm"
-        // On a touch screen the strip above the row carries the level and the
-        // time, so the button stays a 44px square and the row does not reflow.
-        className="text-destructive hover:text-destructive pointer-coarse:size-11 pointer-coarse:px-0 h-[34px] gap-1.5 rounded-lg px-2.5 tabular-nums"
-        onClick={onToggle}
+        className={cn(
+          'text-destructive hover:text-destructive pointer-coarse:size-11 pointer-coarse:px-0 @max-sm:min-w-[34px] @max-sm:px-0 relative h-[34px] gap-1.5 rounded-lg px-2.5 tabular-nums',
+          HOLDABLE
+        )}
+        {...press}
         aria-label={`${t('dictation.stop')} (${t('dictation.recording', { elapsed })})`}
-        title={t('dictation.stop')}
+        aria-keyshortcuts="Escape"
+        title={t('dictation.stopHint')}
         data-testid="dictation-recording"
+        data-attr="dictation-stop"
       >
         <Square className="size-3 fill-current" aria-hidden="true" />
-        <AudioWave levels={state.levels} className="pointer-coarse:hidden" />
-        <span aria-hidden="true" className="pointer-coarse:hidden">
+        <AudioWave levels={state.levels} className="pointer-coarse:hidden @max-md:hidden" />
+        <span aria-hidden="true" className="pointer-coarse:hidden @max-sm:hidden">
           {elapsed}
         </span>
+        <RecordingDot
+          className="absolute end-0.5 top-0.5 hidden size-2 @max-sm:flex pointer-coarse:hidden"
+          data-testid="dictation-recording-dot"
+        />
       </Button>
     )
   }
@@ -186,10 +197,8 @@ export function DictationControl({
     <Button
       variant="ghost"
       size="icon"
-      className="text-subtle size-[34px] rounded-lg"
-      onClick={onToggle}
-      // Pressable while the microphone opens, even in a composer that has since
-      // gone read-only: a permission prompt nobody answers is ended by a second press.
+      className={cn('text-subtle size-[34px] rounded-lg', HOLDABLE)}
+      {...press}
       disabled={starting ? false : disabled || busy}
       aria-label={
         state.phase === 'transcribing'
@@ -199,14 +208,16 @@ export function DictationControl({
             : t('dictation.start')
       }
       aria-busy={busy}
+      aria-keyshortcuts={DICTATION_SHORTCUT}
       title={
         state.phase === 'transcribing'
           ? t('dictation.transcribing')
           : starting
             ? t('dictation.starting')
-            : t('dictation.startHint', { seconds: MAX_DICTATION_SECONDS })
+            : t('dictation.startHint', { minutes: MAX_DICTATION_SECONDS / 60 })
       }
       data-testid="dictation-button"
+      data-attr="dictation-start"
     >
       {busy ? (
         <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -217,6 +228,15 @@ export function DictationControl({
   )
 }
 
+function RecordingDot({ className, ...rest }: { className?: string; 'data-testid'?: string }) {
+  return (
+    <span className={cn('relative flex size-2.5 shrink-0', className)} aria-hidden="true" {...rest}>
+      <span className="bg-destructive/50 absolute inset-0 animate-ping rounded-full motion-reduce:animate-none" />
+      <span className="bg-destructive relative size-full rounded-full" />
+    </span>
+  )
+}
+
 export interface DictationStripProps {
   state: DictationState
   locale: string
@@ -224,12 +244,6 @@ export interface DictationStripProps {
   className?: string
 }
 
-/**
- * The recording, at the width of the composer: what a touch screen shows while
- * the microphone is open. Renders nothing outside recording and transcribing,
- * and nothing on a fine pointer (`pointer-coarse:flex`), where the row control
- * already shows the same two facts.
- */
 export function DictationStrip({ state, locale, onToggle, className }: DictationStripProps) {
   const tCapture = useTranslations(captureCopy)
   if (state.phase === 'transcribing') {
@@ -260,18 +274,14 @@ export function DictationStrip({ state, locale, onToggle, className }: Dictation
       type="button"
       onClick={onToggle}
       data-testid="dictation-strip"
-      // The whole bar is the Stop: the target a thumb finds without looking.
+      data-attr="dictation-stop"
       aria-label={`${tCapture('dictation.tapToInsert')} (${elapsed})`}
       className={cn(
-        'bg-muted/70 focus-visible:ring-ring/50 pointer-coarse:flex relative mt-2 hidden min-h-12 w-full items-center gap-3 overflow-hidden rounded-lg px-3.5 text-left focus-visible:outline-none focus-visible:ring-2 active:scale-[0.99] motion-reduce:active:scale-100',
+        'bg-muted/70 focus-visible:ring-ring/50 pointer-coarse:flex relative mt-2 hidden min-h-12 w-full items-center gap-3 overflow-hidden rounded-lg px-3.5 text-left focus-visible:ring-2 active:scale-[0.99] motion-reduce:active:scale-100',
         className
       )}
     >
-      {/* A dot that breathes: the one sign the microphone is open. */}
-      <span className="relative flex size-2.5 shrink-0" aria-hidden="true">
-        <span className="bg-destructive/50 absolute inset-0 animate-ping rounded-full motion-reduce:animate-none" />
-        <span className="bg-destructive relative size-2.5 rounded-full" />
-      </span>
+      <RecordingDot />
       <span className="flex min-w-0 flex-1 flex-col leading-tight">
         <span className="text-foreground text-sm font-medium">{tCapture('dictation.recording')}</span>
         <span className="text-muted-foreground text-xs tabular-nums">
@@ -283,7 +293,7 @@ export function DictationStrip({ state, locale, onToggle, className }: Dictation
         {tCapture('dictation.tapToInsert')}
       </span>
       {/* How much of the limit is spent: a recording that stops by itself at
-          45 seconds should not surprise anyone who could see it coming. */}
+          the limit should not surprise anyone who could see it coming. */}
       <span
         aria-hidden="true"
         className="bg-foreground/25 duration-base absolute inset-x-0 bottom-0 h-0.5 origin-left transition-transform ease-out motion-reduce:transition-none"
@@ -293,7 +303,11 @@ export function DictationStrip({ state, locale, onToggle, className }: Dictation
   )
 }
 
-/** {@link DictationStrip} following a {@link DictationButton} through its channel. */
+export function useDictationUnderWay(channel: DictationChannel): boolean {
+  const underWay = () => ['recording', 'transcribing'].includes(channel.get().state.phase)
+  return useSyncExternalStore(channel.subscribe, underWay, underWay)
+}
+
 export function LiveDictationStrip({ channel, locale }: { channel: DictationChannel; locale: string }) {
   const { state, toggle } = useSyncExternalStore(channel.subscribe, channel.get, channel.get)
   return <DictationStrip state={state} locale={locale} onToggle={toggle} />

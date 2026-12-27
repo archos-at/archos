@@ -1,0 +1,10 @@
+---
+# area: documents
+# date: 2026-12-03
+improvements:
+  - >
+    Reviewing a drawing needs no modes: click a room for its area, click a
+    symbol to count all alike, drag to measure, and compare with an older
+    revision or a room list from one bar at the foot. A strip under the title
+    says what was read and, on a scan, that measuring is approximate, and open
+    annotations from an older revision fold into one line you can carry over.

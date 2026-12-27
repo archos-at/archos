@@ -4,8 +4,7 @@
  * Which edition applied, against a REAL Postgres (migration 0206, ADR-0171),
  * every office read through the restricted runtime role:
  *
- *   TEST_DATABASE_URL=postgres://app_rw@host:port/app \
- *     npx vitest run bff/base-knowledge/time/time.integration.spec.ts
+ *   bash scripts/rls-test-db.sh --only bff/base-knowledge/time/time.integration.spec.ts
  *
  * The platform records are seeded the only way they can be (migration 0205):
  * through a change request, reviewed, approved and released to stable. The
@@ -15,9 +14,9 @@
 
 import { sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { AuthorizedSession } from '@/lib/auth/types'
 import { publishedRequest } from '../platform/testing/lifecycle'
 
-vi.mock('server-only', () => ({}))
 vi.mock('@/lib/workos/feature-flags', () => ({ isOrgFeatureEnabled: async () => true }))
 vi.mock('@/lib/knowledge/service', () => ({
   reingestKnowledgeBaseDocuments: async () => ({
@@ -97,7 +96,7 @@ describe.skipIf(!url)('editions in time against Postgres', () => {
   }
 
   beforeAll(async () => {
-    process.env.APP_DATABASE_URL = url
+    vi.stubEnv('APP_DATABASE_URL', url)
     const context = await import('@/lib/db/tenant-context')
     withTenant = context.withTenant
     withPlatformAccess = context.withPlatformAccess
@@ -226,7 +225,6 @@ describe.skipIf(!url)('editions in time against Postgres', () => {
       ['LGBl. 1/2015', '2015-02-01', '2023-01-01', false],
       ['LGBl. 2023/1', '2023-01-01', null, true],
     ])
-    // `EU` follows `AT` where another spec in the same database published the Austria pack's dated parent.
     expect((await repository.readTerritoryChain(ORG, NODE, '2026-11-10')).slice(0, 3)).toEqual([NODE, 'AT-3', 'AT'])
   })
 
@@ -238,7 +236,6 @@ describe.skipIf(!url)('editions in time against Postgres', () => {
       referenceDate: { date: '2022-10-01', territoryId: NODE },
       transitions: [{ outcome: 'old_law' }],
     })
-    // Positive control: filed after the boundary, the new edition.
     expect(await answerFor(ORG, { filedOn: '2023-02-01', decidedOn: 'pending' })).toMatchObject({
       edition: { label: 'LGBl. 2023/1' },
     })
@@ -246,7 +243,6 @@ describe.skipIf(!url)('editions in time against Postgres', () => {
 
   it('reads the zone a day is in from the territory record, through the office’s entitlement', async () => {
     expect(await repository.readTerritoryZones(ORG, [NODE, 'AT-3', 'AT'])).toEqual({ AT: 'Europe/Vienna' })
-    // An office not entitled to Austria does not read its record: no zone, so an open procedure is undetermined, never the server's day.
     expect(await repository.readTerritoryZones(OUTSIDER, ['AT'])).toEqual({})
     const read = await repository.readWorkInTime(ORG, workId())
     const chain = await repository.readTerritoryChain(ORG, NODE, '2026-11-10')
@@ -284,6 +280,21 @@ describe.skipIf(!url)('editions in time against Postgres', () => {
     expect(rows.map((row) => row.definition)).toEqual([
       'CHECK (((in_force_to IS NULL) OR (in_force_from IS NULL) OR (in_force_to > in_force_from)))',
     ])
+  })
+
+  it('lists the works an office reads by id, narrowed by territory and words, and no other office’s', async () => {
+    const works = await import('./works')
+    const as = (organizationId: string) => ({ organizationId }) as AuthorizedSession
+    const listed = await works.listWorks(as(ORG), { territoryId: NODE, q: key('noe-bo'), limit: 200 }, NOW)
+    expect(listed.nextCursor).toBeNull()
+    expect(listed.works).toEqual([
+      { id: workId(), designation: null, title: 'Bauordnung (fixture)', kind: 'statute', territoryIds: ['AT-3'] },
+    ])
+    expect((await works.listWorks(as(ORG), { territoryId: 'DE', q: key('noe-bo'), limit: 200 }, NOW)).works).toEqual([])
+    expect((await works.listWorks(as(ORG), { q: key('noe-bo'), limit: 200, cursor: workId() }, NOW)).works).toEqual([])
+    expect((await works.listWorks(as(OUTSIDER), { q: key('noe-bo'), limit: 200 }, NOW)).works).toEqual([])
+    expect(await works.readableWorkIds(ORG)).toContain(workId())
+    expect(await works.readableWorkIds(OUTSIDER)).not.toContain(workId())
   })
 
   it('an office not entitled to Austria reads no such work', async () => {
