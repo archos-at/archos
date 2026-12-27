@@ -3,7 +3,6 @@
   "agent-ask-get",
   "annotation-get",
   "annotation-list",
-  "annotation-recheck",
   "annotation-viewpoint-get",
   "answer-annotation-draft",
   "answer-feedback-list",
