@@ -14,11 +14,19 @@ export const GET = internalApiRoute(
   'llm-credential',
   async ({ request }) => {
     const { organizationId } = parseQuery(request, querySchema)
-    const [credential, platformKey] = await withTenant({ organizationId }, () =>
-      Promise.all([resolveActiveCredentialForBackend(organizationId), resolveOfficeKey(organizationId)])
+    const [credential, held] = await withTenant({ organizationId }, () =>
+      Promise.all([
+        resolveActiveCredentialForBackend(organizationId),
+        resolveOfficeKey(organizationId).then(
+          (platformKey) => ({ platformKey, platformKeyUnavailable: false }),
+          (refused: unknown) => ({ platformKey: null, platformKeyUnavailable: true, refused })
+        ),
+      ])
     )
+    if (!credential && 'refused' in held) throw held.refused
+    const { platformKey, platformKeyUnavailable } = held
     return NextResponse.json(
-      { credential, platformKey },
+      { credential, platformKey, platformKeyUnavailable },
       { headers: { 'Cache-Control': 'no-store' } }
     )
   },

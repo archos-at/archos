@@ -59,6 +59,8 @@ async function created(organizationId: string): Promise<ServedOfficeKey> {
     secret = await storeSecret(organizationId, id, apiKey)
     kept = await insertOfficeKeyIfNone({ organizationId, id, openrouterHash: hash, keyFingerprint: fingerprint, ...secret })
   } catch (error) {
+    const stored = await getOfficeKey(organizationId)
+    if (stored?.id === id) return { apiKey, keyFingerprint: fingerprint }
     await discard(organizationId, id, hash, secret)
     throw error
   }

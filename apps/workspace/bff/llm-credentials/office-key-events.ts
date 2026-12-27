@@ -1,7 +1,14 @@
 import 'server-only'
 import { captureServer, SYSTEM_DISTINCT_ID } from '@/lib/analytics/posthog-server'
 
-export type OfficeKeyProblem = 'not_created' | 'unreadable' | 'gone_at_openrouter' | 'disabled_at_openrouter' | 'not_maintained'
+export type OfficeKeyProblem =
+  | 'not_created'
+  | 'unreadable'
+  | 'gone_at_openrouter'
+  | 'disabled_at_openrouter'
+  | 'not_maintained'
+  | 'no_office_known'
+  | 'held_by_nobody'
 
 export function announceOfficeKeyProblem(organizationId: string, problem: OfficeKeyProblem): void {
   captureServer({ event: 'office_model_key_problem', distinctId: SYSTEM_DISTINCT_ID, organizationId, properties: { problem } })

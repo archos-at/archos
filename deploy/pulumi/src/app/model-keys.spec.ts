@@ -117,6 +117,10 @@ describe("the key that creates one key per office", () => {
     expect(tiers.frontend.find((e) => e.name === "OFFICE_MODEL_KEYS_FOR")?.value).toBe("org_a");
   });
 
+  it("is demanded once an office is switched on", async () => {
+    await expect(load({ [key("officeModelKeysFor")]: "all" })).rejects.toThrow("openrouterManagementKey");
+  });
+
   it("is nowhere on a stack that has none", async () => {
     const { tiers, stringData } = await load({});
     expect(stringData).not.toHaveProperty("OPENROUTER_MANAGEMENT_KEY");

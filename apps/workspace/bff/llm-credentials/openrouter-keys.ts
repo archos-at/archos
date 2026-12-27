@@ -13,6 +13,8 @@ const keySchema = z.object({
   disabled: z.boolean(),
   limit: z.number().nullable(),
   usage_monthly: z.number(),
+  name: z.string(),
+  created_at: z.string(),
 })
 const keyPageSchema = z.object({ data: z.array(keySchema) })
 
@@ -28,7 +30,11 @@ export interface OpenrouterKey {
   disabled: boolean
   limitUsd: number | null
   usedThisMonthUsd: number
+  office: string | null
+  createdAt: Date
 }
+
+const OFFICE_KEY_NAME = /^office (org_[A-Za-z0-9]+)$/
 
 function managementKey(): string {
   return (process.env.OPENROUTER_MANAGEMENT_KEY ?? '').trim()
@@ -85,7 +91,14 @@ export async function listOpenrouterKeys(): Promise<Map<string, OpenrouterKey>> 
   for (let page = 0; page < MAX_KEY_PAGES; page += 1) {
     const { data } = await manage(keyPageSchema, `/keys?include_disabled=true&offset=${page * KEYS_PER_PAGE}`, 'GET')
     for (const key of data) {
-      keys.set(key.hash, { hash: key.hash, disabled: key.disabled, limitUsd: key.limit, usedThisMonthUsd: key.usage_monthly })
+      keys.set(key.hash, {
+        hash: key.hash,
+        disabled: key.disabled,
+        limitUsd: key.limit,
+        usedThisMonthUsd: key.usage_monthly,
+        office: OFFICE_KEY_NAME.exec(key.name)?.[1] ?? null,
+        createdAt: new Date(key.created_at),
+      })
     }
     if (data.length < KEYS_PER_PAGE) return keys
   }

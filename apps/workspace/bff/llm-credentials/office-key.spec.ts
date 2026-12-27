@@ -112,6 +112,22 @@ describe('resolveOfficeKey', () => {
     expect(calls('DELETE')).toHaveLength(1)
   })
 
+  it('keeps the key when only the answer of the database was lost', async () => {
+    vi.mocked(insertOfficeKeyIfNone).mockImplementation(async (row) => {
+      vi.mocked(getOfficeKey).mockResolvedValue({ ...heldRow(), ...row, createdAt: new Date() } as never)
+      throw new Error('connection lost')
+    })
+    expect(await resolveOfficeKey(org)).toMatchObject({ apiKey: CREATED })
+    expect(calls('DELETE')).toHaveLength(0)
+  })
+
+  it('deletes nothing while nobody can say whether the key was stored', async () => {
+    vi.mocked(getOfficeKey).mockResolvedValueOnce(null).mockRejectedValue(new Error('database down'))
+    vi.mocked(insertOfficeKeyIfNone).mockRejectedValue(new Error('connection lost'))
+    await expect(resolveOfficeKey(org)).rejects.toThrow('database down')
+    expect(calls('DELETE')).toHaveLength(0)
+  })
+
   it('creates nothing for an organization WorkOS does not know', async () => {
     getOrganization.mockRejectedValue(Object.assign(new Error('missing'), { status: 404 }))
     await expect(resolveOfficeKey(org)).rejects.toMatchObject({ status: 404 })

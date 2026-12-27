@@ -14,8 +14,8 @@ import { resolveIngestLimit } from '@/lib/budgets/ingest-allowance'
 import { getOrgBudget } from '@/lib/budgets/policy-lookup'
 import { officeKeyLimitUsd } from './office-key-limit'
 
-const budgeted = (monthlyLimit: number | null, ingest: number | null) => {
-  vi.mocked(getOrgBudget).mockResolvedValue({ monthlyLimit } as never)
+const budgeted = (monthlyLimit: number | null, ingest: number | null, dailyLimit: number | null = null) => {
+  vi.mocked(getOrgBudget).mockResolvedValue({ monthlyLimit, dailyLimit } as never)
   vi.mocked(resolveIngestLimit).mockResolvedValue({ limit: ingest } as never)
 }
 
@@ -36,11 +36,22 @@ describe('officeKeyLimitUsd', () => {
     expect((await officeKeyLimitUsd('org_1')) - ingestSpentUsd).toBeGreaterThan(100)
   })
 
+  it('takes a month of daily budgets where there is no monthly one', async () => {
+    budgeted(null, 10_000, 1_000)
+    expect(await officeKeyLimitUsd('org_1')).toBe(513)
+  })
+
   it.each([
-    [null, 10_000],
-    [10_000, null],
-  ])('still caps an office without a budget (%s) or without an ingest allowance (%s)', async (budget, ingest) => {
+    [null, 10_000, 750],
+    [10_000, null, 750],
+    [null, 100_000, 1875],
+  ])('caps an unlimited budget (%s) or ingest allowance (%s) without eating into the other', async (budget, ingest, usd) => {
     budgeted(budget, ingest)
-    expect(await officeKeyLimitUsd('org_1')).toBe(500)
+    expect(await officeKeyLimitUsd('org_1')).toBe(usd)
+  })
+
+  it('stays within what OpenRouter takes as a limit', async () => {
+    budgeted(10_000, 999_999_999_999)
+    expect(await officeKeyLimitUsd('org_1')).toBe(999_999)
   })
 })

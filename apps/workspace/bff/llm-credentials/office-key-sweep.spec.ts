@@ -7,6 +7,7 @@ const workos = vi.hoisted(() => ({ listOrganizations: vi.fn(), getOrganization: 
 vi.mock('@/lib/workos/client', () => ({ getWorkOS: () => ({ organizations: workos }) }))
 vi.mock('@/lib/db/tenant-context', () => ({ withTenant: vi.fn((_scope: unknown, run: () => unknown) => run()) }))
 vi.mock('./office-key', () => ({ resolveOfficeKey: vi.fn() }))
+vi.mock('./service', () => ({ isOrgOnOwnKey: vi.fn(async () => false) }))
 vi.mock('./office-key-limit', () => ({ officeKeyLimitUsd: vi.fn(async () => 250) }))
 vi.mock('./office-key-repository', () => ({ listOfficeKeys: vi.fn(), bookedOnOurKeysUsd: vi.fn(async () => 11.5) }))
 vi.mock('./office-key-events', () => ({
@@ -19,6 +20,7 @@ import { resolveOfficeKey } from './office-key'
 import { announceModelBalance, announceOfficeKeyProblem, announceOfficeKeySnapshot } from './office-key-events'
 import { bookedOnOurKeysUsd, listOfficeKeys } from './office-key-repository'
 import { sweepOfficeKeys } from './office-key-sweep'
+import { isOrgOnOwnKey } from './service'
 
 const NOW = new Date('2027-01-20T10:00:00Z')
 const openrouter = vi.fn<typeof fetch>()
@@ -34,6 +36,8 @@ const key = (organizationId: string, over: object = {}) => ({
   disabled: false,
   limit: 250,
   usage_monthly: 12,
+  name: `office ${organizationId}`,
+  created_at: '2026-12-28T00:00:00Z',
   ...over,
 })
 const offices = (...ids: string[]) =>
@@ -108,6 +112,35 @@ describe('sweepOfficeKeys', () => {
     vi.stubEnv('OFFICE_MODEL_KEYS_FOR', '')
     expect(await sweepOfficeKeys(NOW)).toMatchObject({ disabled: 0 })
     expect(patches()).toEqual([])
+    expect(announceOfficeKeyProblem).toHaveBeenCalledWith('org_a', 'no_office_known')
+  })
+
+  it('leaves the key of an office taken off the list alone and compares nothing', async () => {
+    vi.stubEnv('OFFICE_MODEL_KEYS_FOR', 'org_b')
+    keys = [key('org_a', { disabled: true, limit: 1 })]
+    await sweepOfficeKeys(NOW)
+    expect(patches()).toEqual([])
+    expect(announceOfficeKeyProblem).not.toHaveBeenCalled()
+    expect(announceOfficeKeySnapshot).not.toHaveBeenCalled()
+  })
+
+  it('compares nothing for an office that pays on a key of its own', async () => {
+    vi.mocked(isOrgOnOwnKey).mockResolvedValueOnce(true)
+    await sweepOfficeKeys(NOW)
+    expect(announceOfficeKeySnapshot).not.toHaveBeenCalled()
+  })
+
+  it('reports the balance also when WorkOS cannot be asked', async () => {
+    workos.listOrganizations.mockRejectedValue(new Error('WorkOS down'))
+    await expect(sweepOfficeKeys(NOW)).rejects.toThrow('WorkOS down')
+    expect(announceModelBalance).toHaveBeenCalledWith(20)
+  })
+
+  it('reports a key named after an office that no row holds, once it had time to be stored', async () => {
+    const orphan = { hash: 'hash-orphan' }
+    keys = [key('org_a'), key('org_a', orphan), key('org_b', { hash: 'hash-new', created_at: NOW.toISOString() })]
+    await sweepOfficeKeys(NOW)
+    expect(vi.mocked(announceOfficeKeyProblem).mock.calls).toEqual([['org_a', 'held_by_nobody']])
   })
 
   it.each([
@@ -141,7 +174,7 @@ describe('sweepOfficeKeys', () => {
   })
 
   it('reads every page of keys', async () => {
-    const many = Array.from({ length: 100 }, (_, index) => key(`org_${index}`))
+    const many = Array.from({ length: 100 }, (_, index) => key(`org_${index}`, { name: 'someone else' }))
     openrouter.mockImplementation(async (url) => {
       if (String(url).endsWith('/credits')) return Response.json({ data: { total_credits: 1, total_usage: 0 } })
       return Response.json({ data: String(url).includes('offset=100') ? [key('org_a')] : many })

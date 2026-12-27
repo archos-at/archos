@@ -90,6 +90,13 @@ FROM (
 ) AS account
 UNION ALL
 SELECT
+    '[Schlüssel] Seit 2 h keine Prüfung der Büroschlüssel und des Guthabens bei OpenRouter' AS rule,
+    toFloat(if(count() > 0 AND max(timestamp) < now() - INTERVAL 2 HOUR, 1, 0)) AS breach
+FROM events
+WHERE event = 'model_balance_snapshot' AND timestamp > now() - INTERVAL 7 DAY AND timestamp <= now()
+    AND coalesce(toString(properties.app_host), '') NOT IN ('app.dev.piloti.at', 'app.dev.archos.tech')
+UNION ALL
+SELECT
     concat('[Kosten] OpenRouter und unser Verbrauchsbuch weichen ab: ', arrayStringConcat(groupArrayIf(concat(org, ' (', toString(round(openrouter, 2)), ' zu ', toString(round(ledger, 2)), ' USD)'), apart), ', ')) AS rule,
     toFloat(countIf(apart)) AS breach
 FROM (
